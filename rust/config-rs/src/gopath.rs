@@ -34,6 +34,11 @@ pub fn abs(path: &str) -> Result<String> {
 /// Go `os.ReadFile(path)` with Go's `*PathError` texts for the common failures (`open`:
 /// missing, permission, not a directory; `read`: a directory). Other errors decline.
 pub fn read_file(path: &str) -> Result<Vec<u8>> {
+    read_file_at(path, std::path::Path::new(path))
+}
+
+/// [`read_file`] of the OS path `os` whose Go text (in error messages) is `path`.
+pub fn read_file_at(path: &str, os: &std::path::Path) -> Result<Vec<u8>> {
     use gosys::errno::consts::{EACCES, EISDIR, ENOENT, ENOTDIR, EPERM};
     use std::io::Read;
     let fail = |op: &str, e: &std::io::Error, known: &[i64]| match gosys::oserror::path_error(
@@ -42,8 +47,8 @@ pub fn read_file(path: &str) -> Result<Vec<u8>> {
         Ok(t) => go_err(t),
         Err(_) => unsupported(format!("reading {path}: {e}")),
     };
-    let mut f = std::fs::File::open(path)
-        .map_err(|e| fail("open", &e, &[ENOENT, EPERM, EACCES, ENOTDIR]))?;
+    let mut f =
+        std::fs::File::open(os).map_err(|e| fail("open", &e, &[ENOENT, EPERM, EACCES, ENOTDIR]))?;
     let mut buf = Vec::new();
     f.read_to_end(&mut buf)
         .map_err(|e| fail("read", &e, &[EISDIR]))?;

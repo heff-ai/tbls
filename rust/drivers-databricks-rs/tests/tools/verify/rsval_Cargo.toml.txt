@@ -1,0 +1,7 @@
+[package]
+name = "rsval"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+drivers-databricks-rs = { path = "/home/user/tbls/rust/drivers-databricks-rs" }
+[workspace]

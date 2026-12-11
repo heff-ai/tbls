@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37184/mockdb?loadBalanced=true&connectTimeoutMS=300",
+ "error": "connection() error occurred during connection handshake: dial tcp 127.0.0.1:37184: connect: connection refused",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "lb"
+}

@@ -54,6 +54,14 @@ driver.analyze(&mut s)?;
   `servercertificate` / `tlsmin` (`parseTLS`, `SetupTLS`, their conflicts and file errors),
   `columnencryption`, `multisubnetfailover`, `notraceid`, `guid conversion`, `epa enabled` /
   `MSSQL_USE_EPA`, `change password`, `workstation id`, `app name`, `serverspn`.
+- Case handling as Go's: connection-string keys and `encrypt` values go through
+  `strings.ToLower`, file extensions through `filepath.Ext` + `strings.ToLower`, instance names
+  and NTLM user / LM password through `strings.ToUpper` (Go's simple per-rune mappings: `İ`
+  lowers to `i`, `Σ` always to `σ`, `ß` and the ligatures stay as they are, the Greek with
+  ypogegrammeni upper-case to their title-case forms), `yes` / `no` / `Enabled` / `Disabled`
+  and the `fedauth` workflow names through `strings.EqualFold` (KELVIN SIGN folds to `k`,
+  LONG S to `s`); `%q` texts (`strconv.Quote`) with Go's printability tables
+  (`crates/azidentity/src/gostr.rs`).
 - Dialing: SQL Server Browser for `host\instance` without a port (`getInstances` over UDP
   1434: `CLNT_UCAST_INST`, or `CLNT_UCAST_DAC` with `protocol=admin`; failures only lead to
   `no instance matching '..' returned from host '..'`; instance names compared as
@@ -157,10 +165,13 @@ service principal with secret or PEM certificate, managed identity (IMDS, App Se
   protocol error; in verifying setups a failed read inside PRELOGIN packets (`cannot read
   handshake packet: ...`, e.g. `tlsmin=1.3` against a TLS 1.2 server) because
   `gohttp::tls` formats socket errors itself (see "Needs other crates").
-- ADO / ODBC connection strings (dburl never produces them), connection-string keys that
-  differ only in case or several duplicate keys (Go reports one at random), `time.Duration`
-  overflows of huge timeouts, `ZONEINFO` with `timezone`, non-UTF-8 SQL Browser data,
-  instance names Rust upper-cases differently from Go (`ß`).
+- ADO / ODBC connection strings (dburl never produces them; `azuresql:///db` with no host
+  becomes `sqlserver:?...`, which go-mssqldb parses as one), connection-string keys that
+  differ only in case (also through `strings.ToLower`, e.g. `İ` and `i`, KELVIN SIGN and `k`)
+  or several duplicate keys (Go reports one at random), `time.Duration` overflows of huge
+  timeouts, `ZONEINFO` with `timezone`, non-UTF-8 SQL Browser data.
+- `AZURE_*`, `IDENTITY_*`, `MSI_*`, `IMDS_*`, `SYSTEM_ACCESSTOKEN` or `MSSQL_USE_EPA` values that
+  are not UTF-8 (decided in `cmd-rs/src/source.rs`).
 - Dial errors gonet declines (Go's cgo resolver, ...), parallel `multiSubnetFailover` dials
   that fail with different texts (Go reports the last to arrive), I/O errors after login,
   malformed or unexpected TDS streams (`Invalid TDS stream: ...`), RETURNVALUE tokens,
@@ -197,7 +208,16 @@ Differential runs against Go `./tbls` (output, stderr, exit status), harness in
 |---|---:|---:|---:|---:|
 | `ms_cases.py.txt` (front door vs Go: TLS verification, `hostnameincertificate`, `servercertificate`, `encrypt=strict`, dsn.tls, NTLMv2 / NTLM2 / NTLMv1 / `authenticator`, SQL Browser incl. DAC, routing, collations, msdsn parameters, failover, protocol errors) | 81 | 80 | 1 | 0 |
 | `az_cases.py.txt` (driver vs Go, request for request: every request's method, target, headers in order and form body, plus output: secret / certificate / assertion / workload / password / managed identity (IMDS, App Service) / environment / default chain, retries, `Retry-After`, OpenID and discovery errors, custom authority hosts, token response errors, validation errors) | 76 | 75 | 1 | 0 |
-| `az_cases.py.txt` through the front door (`FRONT=1`) | see below | | | |
+| `az_cases.py.txt` through the front door (`FRONT=1`) | 76 | 75 | 1 | 0 |
+| Adversarial verification (second agent), all through the front door: | | | | |
+| `verify_adv1.py.txt` (msdsn parameters, odd hosts, ports, schemes, duplicate keys, certificate files, dsn.tls; no server) | 105 | 97 | 8 | 0 |
+| `verify_adv2.py.txt` (`verify_adv.sql.txt`: every column type, sparse / computed / temporal / partitioned / XML / spatial / columnstore / filtered indexes, schema-bound and encrypted views, synonyms, INSTEAD OF and disabled triggers, TVF / MTVF / TVP procedures, Unicode and bracketed names; json, yaml, md, ls, dot, plantuml, lint) | 8 | 8 | 0 | 0 |
+| `verify_adv3.py.txt` (`verify_adv3.sql.txt`: ', ' in an index column, encrypted trigger, invisible FK parent, compatibility level 100, cp1252 data, logins without database / disabled / must-change, long login fields, packet sizes, encrypt modes, doc / diff / coverage) | 44 | 36 | 8 | 0 |
+| `verify_adv4.py.txt` (change password on a MUST_CHANGE login, reset before each run) | 6 | 6 | 0 | 0 |
+| `verify_adv5.py.txt` (TLS: wrong host, CN only, wildcard, IP only, SHA-1, RSA 1024, expired, not yet valid, ECDSA P-256 / P-384, Ed25519, RSA-PSS, v1 and self-signed, intermediate with and without chain, TLS 1.3 only / 1.2 only, `encrypt=strict` with these, `servercertificate`, `hostnameincertificate`, dsn.tls) | 192 | 177 | 15 | 0 |
+| `verify_adv6.py.txt` (Unicode case mapping and folding in keys, values, `fedauth`, extensions, `%q`) | 30 | 28 | 2 | 0 |
+| `verify_adv7.py.txt` (SQL Browser instance names and NTLM v1 / v2 with `ß`, `ſ`, Greek) | 11 | 11 | 0 | 0 |
+| `verify_az_adv.py.txt` (azuresql URL shapes, tenant / client id edges, token / OIDC / discovery response shapes, proxy / DNS / TLS failures, authority hosts, managed identity, environment and default chain extras, every validation error) | AZ_ADV | | | |
 
 The declines are the expected ones: `tlsmin=1.3` against a TLS 1.2 server (gohttp, see
 above) and the default chain reaching the Azure CLI (ADR-020). Servers: a throwaway SQL

@@ -4,7 +4,9 @@
 Usage: run.py cases.py [filter]
 Each case: name, url (the dsn) or config (whole .tbls.yml text), optional args, env (None
 removes a variable), files ({relative path: (mode, text)} written into a fresh HOME), timeout.
-The front door's fallbacks are counted with RUST_ANYTHING_FALLBACK_LOG.
+The front door's fallbacks are counted with RUST_ANYTHING_FALLBACK_LOG. Files the command
+writes into its working directory (doc output) are compared too. $PROBE_SCRATCH is where the
+per-case directories go.
 """
 import json, os, re, shutil, subprocess, sys, tempfile, time
 
@@ -25,6 +27,10 @@ def run(binary, case, workdir, home, fallback_log=None):
         env["RUST_ANYTHING_FALLBACK_LOG"] = fallback_log
     args = [a.replace("{WD}", workdir) for a in case.get("args", ["out", "-t", "json"])]
     cmd = [binary] + args + ["-c", os.path.join(workdir, "cfg.yml")]
+    for _ in range(120):  # another agent may be relinking the front door
+        if os.path.exists(binary):
+            break
+        time.sleep(1)
     t = time.time()
     try:
         p = subprocess.run(cmd, cwd=workdir, env=env, capture_output=True, timeout=case.get("timeout", 60))
@@ -39,7 +45,16 @@ def run(binary, case, workdir, home, fallback_log=None):
         b = re.sub(rb'want "[A-Za-z0-9+/=]{24}"\+', rb'want "NONCE"+', b)
         b = re.sub(rb"server signature: \"[^\"]*\"", rb"server signature: SIG", b)
         return b.replace(home.encode(), b"{HOME}").replace(workdir.encode(), b"{WD}")
-    return rc, norm(out), norm(err), time.time() - t
+    files = []
+    for root, dirs, fs in os.walk(workdir):
+        dirs[:] = sorted(d for d in dirs if os.path.join(root, d) != home)
+        for f in sorted(fs):
+            fp = os.path.join(root, f)
+            rel = os.path.relpath(fp, workdir)
+            if rel in ("cfg.yml", "fallback.log"):
+                continue
+            files.append((rel, norm(open(fp, "rb").read())))
+    return rc, norm(out), norm(err), time.time() - t, files
 
 
 def setup_home(case, base):
@@ -69,7 +84,7 @@ def main():
             continue
         outs = []
         for binary in (GO, RS):
-            with tempfile.TemporaryDirectory(dir="/tmp/claude-0/s/471792556918/scratchpad/w7v-pg") as wd:
+            with tempfile.TemporaryDirectory(dir=os.environ.get("PROBE_SCRATCH", "/tmp/claude-0/s/471792556918/scratchpad/w7x-pg")) as wd:
                 home = setup_home(case, wd)
                 text = case.get("config") or ("dsn: " + json.dumps(case["url"]) + "\n")
                 with open(os.path.join(wd, "cfg.yml"), "w") as f:
@@ -80,17 +95,22 @@ def main():
                 reason = open(fl).read() if declined else ""
                 outs.append((r, declined, reason))
         (go, _, _), (rs, declined, reason) = outs
-        same = go[:3] == rs[:3]
+        same = go[:3] == rs[:3] and go[4] == rs[4]
         kind = "declined" if declined else ("identical" if same else "mismatch")
         stats[kind] += 1
         first = (go[1] or go[2]).decode(errors="replace").splitlines()[:1]
         print(f"{kind:9} {case['name']:34} exit={go[0]} go={go[3]:.1f}s rs={rs[3]:.1f}s  {first[0][:140] if first else ''}")
+        if declined:
+            print("   reason:", reason.strip().splitlines()[-1][:300] if reason.strip() else "?")
         if declined and not same and go[0] != "timeout":
             stats["declined_output_differs"] = stats.get("declined_output_differs", 0) + 1
             print("   (declined, but the output through the fallback differs)")
         if not same:
             print("   GO:", go[0], go[1][:500], go[2][:500])
             print("   RS:", rs[0], rs[1][:500], rs[2][:500])
+            if go[4] != rs[4]:
+                gf, rf = dict(go[4]), dict(rs[4])
+                print("   FILES differ:", sorted(k for k in set(gf) | set(rf) if gf.get(k) != rf.get(k))[:10])
         results.append({"name": case["name"], "kind": kind, "exit": go[0]})
     print(json.dumps(stats))
 

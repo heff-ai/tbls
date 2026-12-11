@@ -43,6 +43,10 @@ def norm_req(r):
     for k, v in r.get("headers") or []:
         if k.lower() in ("client-request-id", "x-ms-client-request-id"):
             v = "<uuid>"
+            # MSAL's user realm request carries a second Client-Request-Id when Go's map
+            # order puts it there (azidentity's header copy): Go's own randomness.
+            if hs and hs[-1] == [k, v]:
+                continue
         hs.append([k, v])
     body = r.get("body") or ""
     if "client_assertion=" in body and "jwt-bearer" in body:

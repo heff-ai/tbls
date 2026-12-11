@@ -1,0 +1,28 @@
+-- Users of adv4.py.txt (run as w7 on the throwaway 24.4 server's HTTP port, one per line).
+CREATE USER ro IDENTIFIED BY 'x' SETTINGS readonly=1
+CREATE USER cons IDENTIFIED BY 'x' SETTINGS max_threads=4 MIN 1 MAX 8
+CREATE USER quota1 IDENTIFIED BY 'x'
+CREATE USER iprestr IDENTIFIED BY 'x' HOST IP '10.9.9.9'
+CREATE USER nopass IDENTIFIED WITH no_password
+CREATE USER sha IDENTIFIED WITH sha256_password BY 'pw'
+CREATE USER dsha IDENTIFIED WITH double_sha1_password BY 'pw'
+CREATE USER bc IDENTIFIED WITH bcrypt_password BY 'pw'
+CREATE USER `ü s@r` IDENTIFIED BY 'pä:ss'
+CREATE USER limited IDENTIFIED BY 'x'
+GRANT SELECT ON w7db.* TO limited
+CREATE USER nogrant IDENTIFIED BY 'x'
+CREATE USER ro2 IDENTIFIED BY 'x' SETTINGS readonly=2
+CREATE USER slow IDENTIFIED BY 'x' SETTINGS max_execution_time=0.000001
+CREATE USER lim IDENTIFIED BY 'x' SETTINGS max_result_rows=1, result_overflow_mode='break'
+CREATE USER lim2 IDENTIFIED BY 'x' SETTINGS limit=2
+CREATE USER defdb IDENTIFIED BY 'x' DEFAULT DATABASE w7db
+CREATE USER expired IDENTIFIED BY 'x' VALID UNTIL '2020-01-01'
+CREATE USER ssl IDENTIFIED WITH ssl_certificate CN 'nobody'
+CREATE USER notbl IDENTIFIED BY 'x'
+GRANT SELECT ON w7db.* TO notbl
+REVOKE SELECT ON system.* FROM notbl
+GRANT SELECT ON system.* TO ro, cons, ro2, slow, lim, lim2, defdb, sha, dsha, bc, `ü s@r`, limited
+-- adv9.py.txt
+CREATE USER `a:b` IDENTIFIED BY 'c'
+GRANT SELECT ON system.* TO `a:b`
+-- also: CREATE USER nl IDENTIFIED BY 'a<newline>b' (a password with a line feed)

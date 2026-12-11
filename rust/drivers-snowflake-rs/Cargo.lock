@@ -68,6 +68,7 @@ dependencies = [
  "gohttp",
  "gonet",
  "goslog",
+ "gostdio",
  "gosys",
  "hmac 0.12.1",
  "schema-rs",
@@ -603,6 +604,14 @@ name = "goslog"
 version = "0.1.0"
 dependencies = [
  "gojson",
+]
+
+[[package]]
+name = "gostdio"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
 ]
 
 [[package]]

@@ -165,7 +165,9 @@ fn add_client_cert_from_bytes(
                 // x509.DecryptPEMBlock / pkcs8.ParsePKCS8PrivateKey, then pem.Encode of the
                 // plaintext under the block's own type.
                 let key = match dek {
-                    Some(dek) => crate::pemkey::decrypt_pem_block(dek, &block.bytes, password.as_bytes())?,
+                    Some(dek) => {
+                        crate::pemkey::decrypt_pem_block(dek, &block.bytes, password.as_bytes())?
+                    }
                     None => crate::pemkey::decrypt_pkcs8(&block.bytes, password.as_bytes())?,
                 };
                 key_blocks.push(crate::pemkey::pem_encode(&block.type_, &key).into());
@@ -184,7 +186,11 @@ fn add_client_cert_from_bytes(
         return Err(Error::Go("failed to find PRIVATE KEY".into()));
     }
     let certs = cert_blocks.join(&b'\n');
-    let keys = key_blocks.iter().map(|k| k.as_ref()).collect::<Vec<&[u8]>>().join(&b'\n');
+    let keys = key_blocks
+        .iter()
+        .map(|k| k.as_ref())
+        .collect::<Vec<&[u8]>>()
+        .join(&b'\n');
     let cert = gohttp::tls::x509_key_pair(&certs, &keys).map_err(from_gohttp)?;
     cfg.certificates.push(cert);
     if let Some(der) = first_cert

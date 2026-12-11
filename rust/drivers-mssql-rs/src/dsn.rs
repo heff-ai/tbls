@@ -95,17 +95,20 @@ pub struct Config {
     pub params: BTreeMap<String, String>,
 }
 
-/// Go `strconv.Quote`, as `datasource_rs` reproduces it.
+use azidentity::gostr::{equal_fold_ascii as equal_fold, to_lower, to_upper};
+
+/// `strconv.Quote` (`%q`).
 pub(crate) fn quote(s: &str) -> Result<String> {
-    datasource_rs::goquote::go_quote(s).map_err(|e| Error::Unsupported(e.to_string()))
+    Ok(azidentity::gostr::quote(s))
 }
 
 /// go-mssqldb `parseBoolParam` (`yes`/`no`, then `strconv.ParseBool`), with its error text.
 fn parse_bool_param(s: &str) -> Result<std::result::Result<bool, String>> {
-    if s.eq_ignore_ascii_case("yes") {
+    // strings.EqualFold
+    if equal_fold(s, "yes") {
         return Ok(Ok(true));
     }
-    if s.eq_ignore_ascii_case("no") {
+    if equal_fold(s, "no") {
         return Ok(Ok(false));
     }
     Ok(match s {
@@ -179,7 +182,7 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
     let query = u.query().map_err(|e| Error::Unsupported(e.to_string()))?;
     let mut lowered: BTreeMap<String, Vec<&String>> = BTreeMap::new();
     for k in query.keys() {
-        lowered.entry(k.to_lowercase()).or_default().push(k);
+        lowered.entry(to_lower(k)).or_default().push(k);
     }
     if lowered.values().any(|ks| ks.len() > 1) {
         return Err(Error::Unsupported(
@@ -190,7 +193,7 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
     for (k, v) in &query {
         if v.len() > 1 {
             failing.push(format!("key {k} provided more than once"));
-        } else if res.contains_key(&k.to_lowercase()) {
+        } else if res.contains_key(&to_lower(k)) {
             failing.push(format!(
                 "key {} provided more than once (connection string keys are case-insensitive; remove the duplicate)",
                 quote(k)?
@@ -208,7 +211,7 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
     }
     for (k, v) in query {
         if let Some(v) = v.into_iter().next() {
-            res.insert(k.to_lowercase(), v);
+            res.insert(to_lower(&k), v);
         }
     }
     Ok(res)
@@ -427,7 +430,7 @@ pub fn parse(dsn: &str) -> Result<Config> {
         Some((h, i)) => (h.to_string(), i.to_string()),
         None => (server.to_string(), String::new()),
     };
-    if host == "." || host.to_uppercase() == "(LOCAL)" || host.is_empty() {
+    if host == "." || to_upper(&host) == "(LOCAL)" || host.is_empty() {
         host = "localhost".to_string();
     }
     if protocol == Protocol::Admin && instance.is_empty() {
@@ -447,8 +450,8 @@ pub fn parse(dsn: &str) -> Result<Config> {
     if let Some(c) = get("columnencryption") {
         column_encryption = match parse_bool_param(c)? {
             Ok(b) => b,
-            Err(_) if c.eq_ignore_ascii_case("enabled") => true,
-            Err(_) if c.eq_ignore_ascii_case("disabled") => false,
+            Err(_) if equal_fold(c, "Enabled") => true,
+            Err(_) if equal_fold(c, "Disabled") => false,
             Err(e) => {
                 // Go prints the zero bool, not the text.
                 return Err(Error::Go(format!("invalid columnencryption 'false' : {e}")));
@@ -459,8 +462,8 @@ pub fn parse(dsn: &str) -> Result<Config> {
     if let Some(m) = get("multisubnetfailover") {
         multi_subnet_failover = match parse_bool_param(m)? {
             Ok(b) => b,
-            Err(_) if m.eq_ignore_ascii_case("enabled") => true,
-            Err(_) if m.eq_ignore_ascii_case("disabled") => false,
+            Err(_) if equal_fold(m, "Enabled") => true,
+            Err(_) if equal_fold(m, "Disabled") => false,
             Err(e) => {
                 // Go prints the zero bool, not the text.
                 return Err(Error::Go(format!(
@@ -539,7 +542,7 @@ fn parse_tls(
     let mut trust = false;
     let mut strict = false;
     let encryption = match get("encrypt") {
-        Some(e) => match e.to_lowercase().as_str() {
+        Some(e) => match to_lower(e).as_str() {
             "mandatory" | "yes" | "1" | "t" | "true" => Encryption::Required,
             "disable" => Encryption::Disabled,
             "strict" => {
@@ -603,7 +606,7 @@ fn parse_tls(
         let pem = read_certificate(server_certificate).map_err(|e| match e {
             Error::Go(m) => setup_err(format!(
                 "cannot read server certificate {}: {m}",
-                quote(server_certificate).unwrap_or_default()
+                azidentity::gostr::quote(server_certificate)
             )),
             u => u,
         })?;
@@ -622,7 +625,7 @@ fn parse_tls(
     let pem = read_certificate(certificate).map_err(|e| match e {
         Error::Go(m) => setup_err(format!(
             "cannot read certificate {}: {m}",
-            quote(certificate).unwrap_or_default()
+            azidentity::gostr::quote(certificate)
         )),
         u => u,
     })?;
@@ -642,7 +645,7 @@ fn parse_tls(
 /// go-mssqldb `readCertificate`: `.pem` files as they are, `.der` files PEM-encoded.
 fn read_certificate(path: &str) -> Result<Vec<u8>> {
     let ext = match path.rfind(['.', '/']) {
-        Some(i) if path.as_bytes().get(i) == Some(&b'.') => path[i..].to_lowercase(),
+        Some(i) if path.as_bytes().get(i) == Some(&b'.') => to_lower(&path[i..]),
         _ => String::new(),
     };
     let read = |p: &str| {

@@ -59,3 +59,12 @@ Rust returns one of the orders Go can produce.
 - `tests/clock.rs`: injected clock, real clock, `TZ` handling.
 - `examples/eval_lines.rs` evaluates JSON lines for differential runs
   (`--tz`, `--now SEC.NANOS`).
+- `probes/zoneinfo_probe.py <scratch>` (2026-12-11): `tbls coverage --when` with `timezone`,
+  `date` and `now` through Go `./tbls` and the front door, over `ZONEINFO` as a directory, a
+  file, a symlink loop, an unreadable file, good / corrupt / missing zips and a directory
+  named `*.zip`, and `TZ` names, paths, POSIX rules and bad files for `Local`: 213 identical,
+  0 declined, 0 different. It found two differences now fixed in `gotime.rs`: a malformed zone
+  file under `ZONEINFO` reports `unknown time zone X` as Go (whose `firstErr = err` there
+  assigns the outer nil error), and a `*.zip` that opens but cannot be read (a directory) is
+  `corrupt zip file X`, not the errno. A non-UTF-8 `ZONEINFO` is still read lossily (open
+  point: Go uses the bytes).

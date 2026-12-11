@@ -434,21 +434,9 @@ fn instance_key(s: &[u8]) -> String {
         .replace("\\u", "\\x")
 }
 
-/// Go `strings.ToUpper` (simple per-rune mapping; declines where Rust's differs).
+/// Go `strings.ToUpper` (simple per-rune mapping, as Go's tables give it).
 fn go_to_upper(s: &str) -> Result<String> {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        let mut up = c.to_uppercase();
-        match (up.next(), up.next()) {
-            (Some(u), None) => out.push(u),
-            _ => {
-                return Err(Error::Unsupported(format!(
-                    "strings.ToUpper of {c:?} (no single-rune upper case in Rust)"
-                )));
-            }
-        }
-    }
-    Ok(out)
+    Ok(azidentity::gostr::to_upper(s))
 }
 
 /// The SQL Server Browser reply (`parseInstances` / `parseDAC`): instance name -> port.

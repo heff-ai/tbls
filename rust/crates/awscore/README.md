@@ -15,7 +15,10 @@ means the caller declines (never a guessed text).
 
 - `env` (`Env`: `os.Getenv` over the process environment or a fixed one, plus the `os.Setenv`
   overlay tbls' `datasource` applies), `rt` (`Runtime`: clock, random reader, sleeping and the
-  SDK logger, deterministic in tests), `ini` (the SDK's INI parser).
+  SDK logger, deterministic in tests; the logger's `SDK <date time> WARN` line is one write to
+  `os.Stderr` through `crates/gostdio`, so a failing stderr is ignored as in Go instead of
+  panicking, and a broken pipe kills with SIGPIPE; proved by `rust/scripts/stdio_harness.py`
+  cases `dynamo-warn*`), `ini` (the SDK's INI parser).
 - `awscfg`: `config.LoadDefaultConfig` (`NewEnvConfig`, shared config / credentials files,
   profiles, `sso-session`, `services`, region, endpoint URLs, retry / defaults modes, CA
   bundle, account id endpoint mode, auth scheme preference); `awscfg::read_file` is
@@ -65,6 +68,22 @@ Linux is run here.
   `AWS_LOGIN_CACHE_DIRECTORY` shapes, web identity token files missing / a directory / with a
   NUL byte, and config and credentials files that are directories (2026-12-10: 34 identical,
   0 declined, 0 different; no request leaves the machine).
+- Adversarial proofs (Linux, 2026-12-11): `probes/adv_paths_probe.py <scratch>` (ELOOP,
+  ENOTDIR, ENAMETOOLONG, EACCES under a capability-less root, sockets and `/proc/self/mem`
+  (ENXIO / EIO: declined), SSO and login caches that are directories, loops, sockets, empty or
+  bad JSON, `HOME` values `/`, `.`, `..`, `/..`, `~`, `h/.`, `//`, a home without search
+  permission, non-UTF-8 values (declined); 163 cases: 146 identical, 17 declined, 0 different) and
+  `probes/ssowrite_probe.py <scratch>` (a token refresh against a local HTTP stand-in: cache
+  modes 0, 200, 400, 600, 644, 777, 1644, 2700, 4755, 7777 under umask 0, 022 and 077, an
+  unwritable cache directory, unreadable / read-only / symlinked / hardlinked caches, cleaned
+  `HOME`; files and modes compared; 39 cases: 38 identical, 1 declined, 0 different).
+- A non-UTF-8 value in a process variable awscore reads (`AWS_*`, `HOME`, `USERPROFILE`,
+  `REQUEST_METHOD`, `_X_AMZN_TRACE_ID`) declines in `load_default_config` (`Env::non_utf8_var`):
+  Go uses the bytes (paths it opens and prints), `Env::lookup` could only pass them on with
+  replacement characters. Other users of `Env` (the MongoDB AWS provider) should call it too.
+- A cached SSO token with a numeric unknown field (`marshal_token` cannot re-encode Go's
+  float64) declines before the refresh request instead of after it, so the Go fallback does not
+  refresh twice.
 - Random bytes (invocation ids, retry jitter): `/dev/urandom` on Unix, `getrandom` on windows.
 
 Needs a real machine: on windows, `USERPROFILE` paths in the shared config and SSO cache, the

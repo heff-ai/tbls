@@ -1,0 +1,33 @@
+// ocsp_outer probe: ocsp.ParseResponseForCert's error for each hex input line (stdin),
+// printed as one JSON line {"in": hex, "err": text}.
+package main
+
+import (
+	"bufio"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"golang.org/x/crypto/ocsp"
+)
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	enc := json.NewEncoder(os.Stdout)
+	for sc.Scan() {
+		b, err := hex.DecodeString(sc.Text())
+		if err != nil {
+			panic(err)
+		}
+		_, err = ocsp.ParseResponseForCert(b, nil, nil)
+		msg := "<nil>"
+		if err != nil {
+			msg = err.Error()
+		}
+		if err := enc.Encode(map[string]string{"in": sc.Text(), "err": msg}); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	}
+}

@@ -19,11 +19,21 @@ fn saslprep_matches_xdg_stringprep() {
         let v: Vec<String> = serde_json::from_str(line).unwrap();
         match prepare(&v[0]) {
             Ok(o) => {
-                assert_eq!((o.as_str(), ""), (v[1].as_str(), v[2].as_str()), "{:?}", v[0]);
+                assert_eq!(
+                    (o.as_str(), ""),
+                    (v[1].as_str(), v[2].as_str()),
+                    "{:?}",
+                    v[0]
+                );
                 same += 1;
             }
             Err(Failure::Go(e)) => {
-                assert_eq!(("", e.as_str()), (v[1].as_str(), v[2].as_str()), "{:?}", v[0]);
+                assert_eq!(
+                    ("", e.as_str()),
+                    (v[1].as_str(), v[2].as_str()),
+                    "{:?}",
+                    v[0]
+                );
                 same += 1;
             }
             Err(Failure::Unsupported(_)) => declined += 1,

@@ -1,0 +1,45 @@
+K = "/tmp/claude-0/s/471792556918/scratchpad/w7v-mssql/pki"
+CASES = []
+def c(name, url, env=None, args=None, tls=None, timeout=120):
+    dsn = {"url": url}
+    if tls is not None: dsn["tls"] = tls
+    CASES.append({"name": name, "dsn": dsn, "env": env or {}, "timeout": timeout, **({"args": args} if args else {})})
+ports = "wronghost cnonly wild iponly sha1 rsa1024 expired notyet ecdsa p384 ed pss v1 selfv1 leaf leafchain tls13 tls12 ecdsa12 ed12 pss12 v1_12".split()
+for i, n in enumerate(ports):
+    p = 47530 + i
+    L = f"ms://SA:x@localhost:{p}/master"
+    I = f"ms://SA:x@127.0.0.1:{p}/master"
+    c(f"{n}-ca", f"{L}?encrypt=true&certificate={K}/ca.pem")
+    c(f"{n}-ca-ip", f"{I}?encrypt=true&certificate={K}/ca.pem")
+    c(f"{n}-sys", f"{L}?encrypt=true", env={"SSL_CERT_FILE": K + "/ca.pem"})
+    c(f"{n}-trust", f"{L}?encrypt=true&trustservercertificate=true")
+    c(f"{n}-default", L)
+    c(f"{n}-login-only", f"{L}?encrypt=false")
+    c(f"{n}-dsn-tls", L, tls={"ca": K + "/ca.pem"})
+c("wild-hic", f"ms://SA:x@localhost:47532/master?encrypt=true&certificate={K}/ca.pem&hostnameincertificate=a.test")
+c("wild-hic-deep", f"ms://SA:x@localhost:47532/master?encrypt=true&certificate={K}/ca.pem&hostnameincertificate=a.b.test")
+c("wild-hic-upper", f"ms://SA:x@localhost:47532/master?encrypt=true&certificate={K}/ca.pem&hostnameincertificate=A.TEST")
+c("wronghost-hic", f"ms://SA:x@localhost:47530/master?encrypt=true&certificate={K}/ca.pem&hostnameincertificate=other.test")
+c("wronghost-hic-dot", f"ms://SA:x@localhost:47530/master?encrypt=true&certificate={K}/ca.pem&hostnameincertificate=other.test.")
+c("iponly-hic-ip", f"ms://SA:x@localhost:47533/master?encrypt=true&certificate={K}/ca.pem&hostnameincertificate=127.0.0.1")
+c("leaf-inter-ca", f"ms://SA:x@localhost:47544/master?encrypt=true&certificate={K}/inter.pem")
+c("leafchain-inter-ca", f"ms://SA:x@localhost:47545/master?encrypt=true&certificate={K}/inter.pem")
+c("servercert-ecdsa", f"ms://SA:x@localhost:47538/master?encrypt=true&servercertificate={K}/ecdsa.pem")
+c("servercert-expired", f"ms://SA:x@localhost:47536/master?encrypt=true&servercertificate={K}/expired.pem")
+c("servercert-leafchain-leaf", f"ms://SA:x@localhost:47545/master?encrypt=true&servercertificate={K}/leaf.pem")
+c("servercert-leafchain-chain", f"ms://SA:x@localhost:47545/master?encrypt=true&servercertificate={K}/leafchain.pem")
+c("servercert-v1", f"ms://SA:x@localhost:47542/master?encrypt=true&servercertificate={K}/v1.pem")
+c("servercert-other", f"ms://SA:x@localhost:47542/master?encrypt=true&servercertificate={K}/selfv1.pem")
+c("cert-chainfile-as-ca", f"ms://SA:x@localhost:47544/master?encrypt=true&certificate={K}/leafchain.pem")
+c("cert-selfv1-as-ca", f"ms://SA:x@localhost:47543/master?encrypt=true&certificate={K}/selfv1.pem")
+c("cert-v1-as-ca", f"ms://SA:x@localhost:47542/master?encrypt=true&certificate={K}/v1.pem")
+c("cert-garbage-pem", f"ms://SA:x@localhost:47547/master?encrypt=true&certificate={K}/ca.key.pem")
+for name, p in [("expired", 47560), ("ecdsa", 47561), ("v1", 47562), ("wronghost", 47563), ("ed", 47564)]:
+    c(f"strict-{name}-ca", f"ms://SA:x@localhost:{p}/master?encrypt=strict&certificate={K}/ca.pem")
+    c(f"strict-{name}-sys", f"ms://SA:x@localhost:{p}/master?encrypt=strict", env={"SSL_CERT_FILE": K + "/ca.pem"})
+    c(f"strict-{name}-servercert", f"ms://SA:x@localhost:{p}/master?encrypt=strict&servercertificate={K}/{name}.pem")
+c("tls13-min13", f"ms://SA:x@localhost:47546/master?encrypt=true&certificate={K}/ca.pem&tlsmin=1.3")
+c("tls13-trust-min13", f"ms://SA:x@localhost:47546/master?encrypt=true&trustservercertificate=true&tlsmin=1.3")
+c("tls12-trust-min13", f"ms://SA:x@localhost:47547/master?encrypt=true&trustservercertificate=true&tlsmin=1.3")
+c("tls12-min11", f"ms://SA:x@localhost:47547/master?encrypt=true&certificate={K}/ca.pem&tlsmin=1.1")
+c("tls12-min-junk", f"ms://SA:x@localhost:47547/master?encrypt=true&certificate={K}/ca.pem&tlsmin=junk")

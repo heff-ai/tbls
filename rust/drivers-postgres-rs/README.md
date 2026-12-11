@@ -139,7 +139,9 @@ driver.analyze(&mut s)?;
   that fails; protocol surprises (malformed messages, a message longer than 64 MiB that
   arrives whole, multiple result sets).
 - GSSAPI/SSPI (lib/pq's own errors are reproduced; tbls does not register a GSS provider).
-- Values lib/pq would decode as non-text types into string destinations, non-UTF-8 text.
+- Values lib/pq would decode as non-text types into string destinations, non-UTF-8 text; an
+  empty `bool` value (lib/pq's `textDecode` reads `s[0]` in `rows.Next` and Go panics).
+- database/sql's second pooled connection reaching another server than the first (see below).
 - Server error texts that are not UTF-8 (a server whose `lc_messages` is in a legacy encoding
   before `client_encoding` applies): Go prints the raw bytes.
 - Two or more run-time parameters (unknown DSN keys) when the startup fails: Go sends them in
@@ -160,7 +162,11 @@ database/sql's pool: Go runs the per-table queries on a second pooled connection
 table list is still open. The port opens that connection where Go does (the first table) and
 keeps it open, so its `.pgpass` warnings and its errors are Go's (a role with
 `CONNECTION LIMIT 1` fails with `pq: too many connections for role "..." (53300)`), but it
-reads every result on the first connection (the server answers are the same).
+reads every result on the first connection (the server answers are the same). With several
+hosts that second connection can reach another server (lib/pq moves on when the first host
+admits one connection of the role, or fails over): Go then asks the other server with the
+first one's table oids. The port declines when the second connection's host (index in the
+host list, peer address or socket path) differs from the first's.
 
 Not modeled: which pooled connection runs which query. A server that ends an idle
 connection while Go's pool holds it (`idle_session_timeout`) makes Go reconnect (and print
@@ -221,6 +227,54 @@ the `.pgpass` warning once more) where the port's busy connection never idles.
   pointer (`datasource-rs`), a `.pgpass` line over 64 KiB, `replication=true`, a startup
   packet with an empty key, a truncated `R` message (Go panics), an unexpected Bind response
   (`pq: unexpected Bind response`, protocol surprise), and the declines listed above.
+- Second adversarial verification (2026-12-11, `tests/probes/adv2_*.txt`, results in
+  `adv2_result.txt`): the 224 cases above (221 / 3 / 0) and the first verifier's fake-server
+  suites (fake2 37 / 3 / 0, fake3 24 / 4 / 0, fake3b 14 / 0 / 0) re-run unchanged, then 2,328
+  new cases against throwaway `w7x-*` servers (`adv2_containers.sh.txt`): PostgreSQL 10, 11,
+  12, 13, 14, 16, 17 (alpine) and 15, 18 with `testdata/ddl` and `adv2_schema.sql.txt`
+  (inheritance, foreign tables, identity / stored / virtual generated columns, dropped
+  columns, extension types, overloaded / aggregate / window functions, constraint triggers,
+  hash and default partitions, temporal foreign keys, every `can not parse foreign key` /
+  `not found` / `can not detect table name` path), role settings (`statement_timeout`,
+  `transaction_timeout`, `idle_session_timeout`, `search_path`, `role`, read-only,
+  `debug_print_parse`), catalogs whose deparse fails in the middle of a result, every
+  pg_hba method (ident, LDAP, RADIUS, PAM, GSS, reject, cert, no entry), certificates Go
+  rejects or accepts in odd ways (P-521, SHA-1, EKU/KU, critical extension, URI SANs,
+  negative serial, RSA-PSS, RSA 1024 / 8200, NotBefore in the future, non-CA, name-constrained
+  and pathlen intermediates) and TLS parameters (CBC, ChaCha20, CCM, P-384 / P-521 / X448 /
+  FFDHE groups), two scripted servers (`adv2_fakesrv4.py.txt`: odd values in every catalog
+  column; `adv2_fakesrv5.py.txt`: SSLRequest answers and malformed
+  startup messages), and a sweep of every lib/pq key and `PG*` variable with 15 odd values.
+
+| second verifier cases | total | identical | declined | mismatched |
+|---|---:|---:|---:|---:|
+| PostgreSQL 10-18 × testdata / `adv2_schema`: json, md, yaml, dot, mermaid, plantuml, config, `ls`, `lint`, `doc` files | 152 | 152 | 0 | 0 |
+| role settings and privileges | 66 | 62 | 4 | 0 |
+| certificates and TLS parameters | 211 | 113 | 98 † | 0 |
+| pg_hba methods, `.pgpass` warnings with `idle_session_timeout` | 84 | 81 | 3 | 0 |
+| catalogs that fail to deparse mid-result | 36 | 36 | 0 | 0 |
+| `target_session_attrs` on 10-17, read-only roles, `TimeZone` | 161 | 161 | 0 | 0 |
+| multi-host: the second pooled connection on another server | 22 | 18 | 4 ‡ | 0 |
+| SCRAM iteration counts, odd role / database names, passwords, `.pgpass` | 68 | 67 | 1 | 0 |
+| fake catalog values (`adv2_fakesrv4`) | 104 | 82 | 22 | 0 |
+| fake SSLRequest answers, malformed startup messages | 74 | 39 | 35 | 0 |
+| every lib/pq key and `PG*` variable × 15 values | 1,350 | 1,350 | 0 | 0 |
+| **all** | **2,328** | **2,161** | **167** | **0** |
+
+  Fixed by this verifier (each was a mismatch first): ‡ database/sql's second pooled
+  connection reaching another host of a multi-host DSN (a role with `CONNECTION LIMIT 1` on
+  the first host: Go asked the second server with the first one's table oids and printed
+  tables without columns; the port answered from the first server) now declines; an empty
+  `bool` value (Go panics in lib/pq's `textDecode`) and an ErrorResponse without its NUL
+  terminators while connecting (Go panics in `readBuf`) decline instead of answering. Also
+  lib/pq's PBKDF2 now keys HMAC once (a 20,000-byte password took 3 s in a debug build,
+  enough to trip a `connect_timeout` Go meets). † Declines that belong to `crates/gohttp`:
+  P-521 server certificates, an unknown critical extension or URI-only SANs, a negative
+  serial, a name-constrained intermediate, RSA-PSS and RSA > 8192-bit keys, CBC-only and CCM-
+  only servers, X448 / FFDHE-only groups, a handshake the server rejects. The other declines:
+  Go's own non-determinism (`idle_session_timeout=1`, `transaction_timeout=1`: Go fails with
+  `driver: bad connection` or not), Go panics on fake servers, `binary_parameters` against
+  the scripted server, a text-typed `is_nullable`, dburl's `%#v` dump (`datasource-rs`).
 - `tests/live.rs` (needs the compose databases; run with `TBLS_LIVE_DB=1 cargo test`):
   117 cases in `tests/fixtures/cases.json` against PostgreSQL 9.5 (55432), 15 (55413) and 18
   (55418): `testdb` (read only) and databases built from `tests/fixtures/sql/*.sql`

@@ -18,7 +18,7 @@ pub use datasource::{
     Analysis, DriverKind, Dsn, MysqlTlsRegister, SqlTarget, Tls, analyze, analyze_json,
     analyze_json_string, analyze_json_string_or_file, analyze_with_ext_driver,
     analyze_with_mysql_tls, analyze_with_path, decode_ext_driver_output, go_exit_status_message,
-    prepare_azuresql_url,
+    prepare_azuresql_url, read_go_file_at,
 };
 pub use dburl::{DbUrl, Parsed};
 pub use error::{Error, Result};

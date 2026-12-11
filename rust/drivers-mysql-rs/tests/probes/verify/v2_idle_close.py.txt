@@ -1,0 +1,15 @@
+CASES = []
+PX = "/tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv/px.sh"
+def c(name, url, mode, target=47401, args=None, port=47451):
+    case = {"name": name, "dsn": {"url": url}, "env": {}, "timeout": 60, "pre": f"{PX} {port} {target} {mode}"}
+    if args: case["args"] = args
+    CASES.append(case)
+U = "my://root:mypass@127.0.0.1:47451/testdb"
+for conn in (1, 2, 3):
+    for k in range(1, 16 if conn == 1 else 6):
+        c(f"idle-{conn}-{k}", U, f"idle:{conn}:{k}")
+for k in range(1, 6):
+    c(f"idle-ls-1-{k}", U, f"idle:1:{k}", args=["ls"])
+    c(f"idle-interp-1-{k}", U + "?interpolateParams=true", f"idle:1:{k}")
+    c(f"idle-tls-1-{k}", U + "?tls=skip-verify", f"idle:1:{k}")
+    c(f"idle-maria-1-{k}", "maria://root:mypass@127.0.0.1:47451/testdb", f"idle:1:{k}", target=47403)

@@ -1,0 +1,110 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"math"
+	"math/big"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/apache/arrow/go/v12/arrow/decimal128"
+)
+
+func appendFloat(dst []byte, f float64, bits int) []byte {
+	abs := math.Abs(f)
+	format := byte('f')
+	if abs != 0 {
+		if bits == 64 && (abs < 1e-6 || abs >= 1e21) || bits == 32 && (float32(abs) < 1e-6 || float32(abs) >= 1e21) {
+			format = 'e'
+		}
+	}
+	dst = strconv.AppendFloat(dst, f, format, -1, bits)
+	if format == 'e' {
+		n := len(dst)
+		if n >= 4 && dst[n-4] == 'e' && dst[n-3] == '-' && dst[n-2] == '0' {
+			dst[n-2] = dst[n-1]
+			dst = dst[:n-1]
+		}
+	}
+	return dst
+}
+
+func stripLeadingNegative(s string) (string, bool) {
+	if dateStartsWithNegative(s) {
+		for i := range s {
+			if i > 0 {
+				return s[i:], true
+			}
+		}
+	}
+	return s, false
+}
+
+func parseInLocation(format, s string) (time.Time, error) {
+	var neg bool
+	s, neg = stripLeadingNegative(s)
+	d, err := time.ParseInLocation(format, s, time.UTC)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if neg {
+		d = d.AddDate(-2*d.Year(), 0, 0)
+	}
+	return d, nil
+}
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for sc.Scan() {
+		kind, arg, _ := strings.Cut(sc.Text(), "\t")
+		var out string
+		switch kind {
+		case "f64", "f32":
+			bits, _ := strconv.ParseUint(arg, 16, 64)
+			f := math.Float64frombits(bits)
+			if kind == "f32" {
+				f = float64(math.Float32frombits(uint32(bits)))
+				out = strconv.FormatFloat(f, 'g', -1, 32) + "|" + string(appendFloat(nil, f, 32))
+			} else {
+				out = strconv.FormatFloat(f, 'g', -1, 64) + "|" + string(appendFloat(nil, f, 64))
+			}
+		case "dec":
+			v, sc_, _ := strings.Cut(arg, " ")
+			bi, _ := new(big.Int).SetString(v, 10)
+			n := decimal128.FromBigInt(bi)
+			s, _ := strconv.Atoi(sc_)
+			out = strconv.FormatFloat(n.ToFloat64(int32(s)), 'g', -1, 64) + "|" + ExactString(n, int32(s))
+		case "ts", "date":
+			layout := "2006-01-02 15:04:05.999999999"
+			if kind == "date" {
+				layout = "2006-01-02"
+			}
+			t, err := parseInLocation(layout, arg)
+			if err != nil {
+				out = "ERR"
+			} else {
+				out = t.Format(time.RFC3339Nano) + "|" + t.String()
+			}
+		case "nanos":
+			n, _ := strconv.ParseInt(arg, 10, 64)
+			t := time.Unix(0, n).UTC()
+			out = t.Format(time.RFC3339Nano) + "|" + t.String()
+		case "days":
+			n, _ := strconv.ParseInt(arg, 10, 64)
+			t := time.Unix(n*86400, 0).UTC()
+			out = t.String()
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\n", kind, arg, out)
+	}
+}
+func dateStartsWithNegative(val string) bool {
+	return strings.HasPrefix(val, aMinus) || strings.HasPrefix(val, uMinus)
+}
+const uMinus = "\u2212"
+const aMinus = "\x2D"

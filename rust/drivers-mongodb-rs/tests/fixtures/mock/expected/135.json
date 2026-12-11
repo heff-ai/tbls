@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://Cargo.toml.sock/mockdb?serverSelectionTimeoutMS=500",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: cargo.toml.sock, Type: Unknown, Last error: dial unix cargo.toml.sock: connect: no such file or directory }, ] }",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "unix"
+}

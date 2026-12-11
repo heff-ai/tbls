@@ -132,3 +132,12 @@ Not covered by a recording: `diff-postgres18-vs-postgres` (no recorded schema of
 config-less postgres run; `DiffSchemas` is covered by the probe), and the occurrences /
 percents of `doc-mongo` (not serialized in the JSON; restored from the recorded cells).
 Fixtures and probes: see `tests/fixtures/README.md`.
+
+## Doc paths that are not UTF-8
+
+`GoEnv.escaped` (the front door's escaped run, `config_rs::argbytes`): `c.doc_path` may hold
+escapes; every file-system call goes through `GoEnv::os_path`, which uses the bytes they stand
+for, and `os.ReadDir` names come back escaped (sorted by their bytes). The paths printed and
+the error texts keep the escapes; `cmd-rs` turns them into Go's bytes after checking that
+nothing else printed can hold an escape character (a schema holding U+10FF80..U+10FFFF, or
+user templates, decline). `diff` with such a doc path declines in `cmd-rs`.

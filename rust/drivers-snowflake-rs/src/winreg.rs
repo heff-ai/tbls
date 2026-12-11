@@ -103,7 +103,15 @@ pub fn windows_os_version() -> String {
     let path = wide(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
     let mut h: HKEY = std::ptr::null_mut();
     // SAFETY: `path` is NUL-terminated, `h` is a valid out pointer.
-    let r = unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.as_ptr(), 0, KEY_QUERY_VALUE, &mut h) };
+    let r = unsafe {
+        RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            path.as_ptr(),
+            0,
+            KEY_QUERY_VALUE,
+            &mut h,
+        )
+    };
     if r != ERROR_SUCCESS {
         return format!("cannot open Windows registry key: {}", errno_text(r));
     }

@@ -665,7 +665,10 @@ pub(crate) fn decode_config(src: &str, c: &mut Config) -> crate::Result<()> {
     let root = std::mem::take(&mut c.root);
     let include_labels = std::mem::take(&mut c.include_labels);
     let merged_dict = std::mem::take(&mut c.merged_dict);
+    // Not a Go field: whether this is an escaped run (crate::argbytes).
+    let escaped = c.escaped;
     *c = Config::from_val(v);
+    c.escaped = escaped;
     if !zero {
         c.path = path;
         c.root = root;

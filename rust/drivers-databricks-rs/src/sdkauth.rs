@@ -932,10 +932,13 @@ impl IdSource {
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                         Err(E::go(format!("file {} does not exist", go_quote(p))))
                     }
-                    Err(e) => match gosys::oserror::path_error_any("open", p, &e) {
-                        Ok(t) => Err(E::go(t)),
-                        Err(m) => unsup(m),
-                    },
+                    Err(e) => {
+                        match gosys::oserror::path_error_any(crate::goutil::read_file_op(&e), p, &e)
+                        {
+                            Ok(t) => Err(E::go(t)),
+                            Err(m) => unsup(m),
+                        }
+                    }
                 }
             }
         }
@@ -1749,10 +1752,12 @@ fn find_databricks_cli(env: &dyn Env, cli_path: &str) -> R<()> {
                     Ok(())
                 }
             }
-            Err(e) => match gosys::oserror::path_error_any("open", p, &e) {
-                Ok(t) => Err(E::go(t)),
-                Err(m) => unsup(m),
-            },
+            Err(e) => {
+                match gosys::oserror::path_error_any(crate::goutil::read_file_op(&e), p, &e) {
+                    Ok(t) => Err(E::go(t)),
+                    Err(m) => unsup(m),
+                }
+            }
         }
     };
     let find_in_path = |name: &str| -> R<()> {

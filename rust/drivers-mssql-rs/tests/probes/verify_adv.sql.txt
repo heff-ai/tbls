@@ -1,0 +1,98 @@
+CREATE DATABASE w7adv COLLATE Latin1_General_100_CS_AS_SC;
+GO
+USE w7adv;
+GO
+CREATE SCHEMA [odd schema];
+GO
+CREATE SCHEMA ünï;
+GO
+CREATE TYPE dbo.Phone FROM varchar(20) NOT NULL;
+GO
+CREATE TYPE dbo.TT AS TABLE (a int, b nvarchar(10));
+GO
+CREATE SEQUENCE dbo.seq1 START WITH 5 INCREMENT BY 3;
+GO
+CREATE TABLE dbo.Users (
+  id int IDENTITY(10,5) NOT NULL CONSTRAINT pk_users PRIMARY KEY,
+  [Name] nvarchar(50) COLLATE Japanese_CI_AS NOT NULL,
+  name2 varchar(max) NULL,
+  phone dbo.Phone,
+  flag bit NOT NULL DEFAULT ((1)),
+  money_col money, small_money smallmoney,
+  dec_col decimal(38,10), num_col numeric(5,0), flt float(24), rl real,
+  dt datetime2(3) DEFAULT SYSUTCDATETIME(), dto datetimeoffset(7), d date, t time(0), sdt smalldatetime, ddt datetime,
+  g uniqueidentifier DEFAULT NEWSEQUENTIALID(),
+  x xml, geo geography, geom geometry, h hierarchyid,
+  v sql_variant, bin varbinary(max), fixbin binary(16), img image, txt text COLLATE Latin1_General_CI_AS, ntxt ntext COLLATE Latin1_General_CI_AS,
+  rv rowversion,
+  comp AS (id * 2) PERSISTED,
+  comp2 AS (upper([Name])),
+  sparse_col int SPARSE NULL,
+  nseq int DEFAULT (NEXT VALUE FOR dbo.seq1),
+  ch nchar(3), c char(1),
+  [we]]ird col] int, [col, with comma] int, [日本語] nvarchar(10),
+  CONSTRAINT ck_users CHECK (id > 0 AND [Name] <> N'ü'),
+  CONSTRAINT uq_users_name UNIQUE ([Name], phone)
+);
+GO
+EXEC sp_addextendedproperty 'MS_Description', 123, 'SCHEMA', 'dbo', 'TABLE', 'Users';
+EXEC sp_addextendedproperty 'MS_Description', N'line1
+line2 "q" <b>', 'SCHEMA', 'dbo', 'TABLE', 'Users', 'COLUMN', 'id';
+EXEC sp_addextendedproperty 'MS_Description', N'', 'SCHEMA', 'dbo', 'TABLE', 'Users', 'COLUMN', 'Name';
+EXEC sp_addextendedproperty 'MS_Description', 0x41, 'SCHEMA', 'dbo', 'TABLE', 'Users', 'COLUMN', 'name2';
+GO
+CREATE TABLE [odd schema].[child table] (
+  id int NOT NULL, uid int NOT NULL, uname nvarchar(50) COLLATE Japanese_CI_AS NOT NULL, uphone dbo.Phone,
+  CONSTRAINT [pk child] PRIMARY KEY NONCLUSTERED (id DESC),
+  CONSTRAINT fk_child_users FOREIGN KEY (uid) REFERENCES dbo.Users(id) ON DELETE CASCADE ON UPDATE NO ACTION,
+  CONSTRAINT fk_child_users2 FOREIGN KEY (uname, uphone) REFERENCES dbo.Users([Name], phone) NOT FOR REPLICATION
+);
+ALTER TABLE [odd schema].[child table] NOCHECK CONSTRAINT fk_child_users2;
+CREATE CLUSTERED INDEX cix ON [odd schema].[child table](uid) WITH (FILLFACTOR = 80);
+CREATE INDEX ix_filtered ON [odd schema].[child table](uname) INCLUDE (uphone) WHERE uname IS NOT NULL;
+GO
+CREATE TABLE ünï.Selfref (id int PRIMARY KEY, parent int NULL REFERENCES ünï.Selfref(id), CHECK (parent <> id));
+GO
+CREATE TABLE dbo.Temporal (id int PRIMARY KEY, v int, vf datetime2 GENERATED ALWAYS AS ROW START NOT NULL, vt datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (vf, vt)) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.TemporalHistory));
+GO
+CREATE TABLE dbo.Heap (a int, b int);
+CREATE NONCLUSTERED COLUMNSTORE INDEX ncci ON dbo.Heap(a, b);
+CREATE TABLE dbo.Spatial (id int PRIMARY KEY, g geometry);
+CREATE SPATIAL INDEX six ON dbo.Spatial(g) WITH (BOUNDING_BOX = (0, 0, 100, 100));
+CREATE TABLE dbo.Xmlt (id int PRIMARY KEY, x xml);
+CREATE PRIMARY XML INDEX pxi ON dbo.Xmlt(x);
+GO
+CREATE PARTITION FUNCTION pf (int) AS RANGE LEFT FOR VALUES (10, 20);
+CREATE PARTITION SCHEME ps AS PARTITION pf ALL TO ([PRIMARY]);
+CREATE TABLE dbo.Parted (id int NOT NULL, k int NOT NULL, CONSTRAINT pk_parted PRIMARY KEY (id, k)) ON ps(k);
+GO
+CREATE VIEW dbo.v_users WITH SCHEMABINDING AS SELECT id, [Name] FROM dbo.Users WHERE id > 1;
+GO
+CREATE UNIQUE CLUSTERED INDEX vix ON dbo.v_users(id);
+GO
+CREATE VIEW [odd schema].[v child] AS
+-- comment with 'quote'
+SELECT c.*, u.flag FROM [odd schema].[child table] c JOIN Users u ON u.id = c.uid
+GO
+CREATE VIEW dbo.v_enc WITH ENCRYPTION AS SELECT 1 AS one;
+GO
+CREATE SYNONYM dbo.syn_users FOR dbo.Users;
+GO
+CREATE TRIGGER dbo.tr_users ON dbo.Users AFTER INSERT, UPDATE AS BEGIN SET NOCOUNT ON; END;
+GO
+CREATE TRIGGER [odd schema].tr_v ON [odd schema].[v child] INSTEAD OF INSERT AS BEGIN SELECT 1; END;
+GO
+DISABLE TRIGGER dbo.tr_users ON dbo.Users;
+GO
+CREATE PROCEDURE dbo.p1 @a int = 1, @b nvarchar(10) OUTPUT, @t dbo.TT READONLY AS BEGIN SELECT @a; END;
+GO
+CREATE FUNCTION dbo.f_scalar (@x int) RETURNS int WITH SCHEMABINDING AS BEGIN RETURN @x * 2; END;
+GO
+CREATE FUNCTION dbo.f_itvf (@x int) RETURNS TABLE AS RETURN (SELECT id FROM dbo.Users WHERE id = @x);
+GO
+CREATE FUNCTION dbo.f_mtvf () RETURNS @r TABLE (a int) AS BEGIN INSERT @r VALUES (1); RETURN; END;
+GO
+CREATE PROCEDURE ünï.[proc with space] AS SELECT 1;
+GO
+CREATE TABLE dbo.NoPK (a int NULL, b varchar(10) NULL);
+GO

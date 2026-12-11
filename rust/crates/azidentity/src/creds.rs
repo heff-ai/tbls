@@ -220,11 +220,19 @@ impl Confidential {
             Error::Go(t) => CredErr::Other(t, None),
             Error::Unsupported(t) => CredErr::Unsupported(t),
         })?;
-        let disabled = self.disable_discovery || tenant.to_lowercase() == "adfs";
-        let a = match new_authority(&authority, true, disabled) {
+        // WithInstanceDiscovery(false) also turns authority validation off.
+        let disabled = self.disable_discovery || crate::gostr::to_lower(&tenant) == "adfs";
+        let a = match new_authority(&authority, !disabled, disabled) {
             Ok(a) => a,
             Err(Fail::Go(e)) => return Err(CredErr::Other(e.text, None)),
             Err(Fail::Unsupported(t)) => return Err(CredErr::Unsupported(t)),
+        };
+        // confidentialClient passes WithTenantID(tenant) to the silent and the token request
+        // (MSAL rebuilds the authority when its first path segment is another tenant); the
+        // error is the request's.
+        let a = match crate::msal::with_tenant(a, &tenant) {
+            Ok(a) => a,
+            Err(f) => return Err(from_msal(self.name, f)),
         };
         let scopes = vec![scope.to_string()];
         let r = self.acquire(&a, &scopes);
@@ -328,12 +336,14 @@ impl Public {
             Error::Go(t) => CredErr::Other(t, None),
             Error::Unsupported(t) => CredErr::Unsupported(t),
         })?;
-        let disabled = self.disable_discovery || tenant.to_lowercase() == "adfs";
-        let a = match new_authority(&authority, true, disabled) {
+        // WithInstanceDiscovery(false) also turns authority validation off.
+        let disabled = self.disable_discovery || crate::gostr::to_lower(&tenant) == "adfs";
+        let a = match new_authority(&authority, !disabled, disabled) {
             Ok(a) => a,
             Err(Fail::Go(e)) => return Err(CredErr::Other(e.text, None)),
             Err(Fail::Unsupported(t)) => return Err(CredErr::Unsupported(t)),
         };
+        // azidentity's publicClient passes no WithTenantID for its own tenant.
         let scopes = vec![scope.to_string()];
         self.ropc(&a, &scopes)
             .map_err(|f| from_msal(CRED_USER_PASSWORD, f))
@@ -687,7 +697,7 @@ pub fn new_environment_credential(opts: &Options, env: Getenv<'_>) -> Result<Cre
         let password = getenv(env, "AZURE_CLIENT_CERTIFICATE_PASSWORD");
         let (certs, key) = parse_certs_for_env(&cert_path, &data, password.as_bytes())?;
         if let Some(v) = env("AZURE_CLIENT_SEND_CERTIFICATE_CHAIN") {
-            opts.send_certificate_chain = v == "1" || v.to_lowercase() == "true";
+            opts.send_certificate_chain = v == "1" || crate::gostr::to_lower(&v) == "true";
         }
         return new_client_certificate_credential(&tenant, &client_id, certs, key, &opts, env);
     }
@@ -713,7 +723,9 @@ fn parse_certs_for_env(
 ) -> Result<(Vec<Certificate>, PrivateKey)> {
     crate::cert::parse_certificates(data, password).map_err(|e| match e {
         Error::Go(t) => Error::Go(format!(
-            "failed to parse \"{path}\" due to error \"{t}\". This may be due to a limitation of this module's certificate loader. Consider calling NewClientCertificateCredential instead"
+            "failed to parse {} due to error {}. This may be due to a limitation of this module's certificate loader. Consider calling NewClientCertificateCredential instead",
+            crate::gostr::quote(path),
+            crate::gostr::quote(&t)
         )),
         u => u,
     })
@@ -736,23 +748,24 @@ pub fn new_default_azure_credential(opts: &Options, env: Getenv<'_>) -> Result<C
     check_logging(env)?;
     let (mut use_env, mut use_wi, mut use_mi, mut tools) = (true, true, true, true);
     if let Some(atc) = env("AZURE_TOKEN_CREDENTIALS") {
-        let l = atc.to_lowercase();
+        // strings.EqualFold (KELVIN SIGN and LONG S fold to `k` / `s`).
+        let is = |w: &str| crate::gostr::equal_fold_ascii(&atc, w);
         (use_env, use_wi, use_mi, tools) = match atc.as_str() {
             "dev" => (false, false, false, true),
             "prod" => (true, true, true, false),
-            _ if l == "environmentcredential" => (true, false, false, false),
-            _ if l == "workloadidentitycredential" => (false, true, false, false),
-            _ if l == "managedidentitycredential" => (false, false, true, false),
-            _ if l == "azureclicredential"
-                || l == "azuredeveloperclicredential"
-                || l == "azurepowershellcredential" =>
+            _ if is("EnvironmentCredential") => (true, false, false, false),
+            _ if is("WorkloadIdentityCredential") => (false, true, false, false),
+            _ if is("ManagedIdentityCredential") => (false, false, true, false),
+            _ if is("AzureCLICredential")
+                || is("AzureDeveloperCLICredential")
+                || is("AzurePowerShellCredential") =>
             {
                 (false, false, false, true)
             }
             _ => {
                 return Err(Error::Go(format!(
                     "invalid AZURE_TOKEN_CREDENTIALS value {}. Valid values are \"dev\", \"prod\", or the name of any credential type in the default chain. See https://aka.ms/azsdk/go/identity/docs#DefaultAzureCredential for more information",
-                    crate::cert::json_str(&atc)
+                    crate::gostr::quote(&atc)
                 )));
             }
         };

@@ -1,0 +1,23 @@
+T = "/tmp/claude-0/s/471792556918/scratchpad/w7v-ch/tls"
+SC = ["good","expired","future","cnonly","selfsigned","otherca","wronghost","iponly","sha1","p384","p521","p256","clientauth",
+      "chainok","chainmissing","wildcard","needcert13","needcert12","tls12","cbc12","tls10","dhe12","rsakx12","chacha12",
+      "sha384","closeafter","p384_12","ecdsa_cbc12","aes256gcm13"]
+CASES = []
+env = {"SSL_CERT_FILE": T + "/ca.crt"}
+for i, n in enumerate(SC):
+    for proto, base, tmpl in (("nat", 47200, "ch://default@{h}:{p}/w7db?secure=true{x}"),
+                              ("https", 47300, "ch+https://default@{h}:{p}/w7db?secure=true{x}")):
+        for h, x, tag in (("localhost", "", ""), ("127.0.0.1", "", "ip"), ("127.0.0.1", "&skip_verify=true", "skip")):
+            if tag and n not in ("good", "iponly", "wronghost", "expired", "selfsigned", "cnonly", "needcert13", "cbc12", "p521", "tls10", "dhe12"):
+                continue
+            d = tmpl.format(h=h, p=base + i, x=x)
+            CASES.append({"name": f"{proto}-{n}-{tag}", "args": ["out", "-t", "json", "--dsn", d], "env": env})
+for x in ("&tls_server_name=localhost", "&tls_server_name=other.example", "&tls_server_name=127.0.0.1"):
+    for proto, tmpl in (("nat", "ch://default@127.0.0.1:47206/w7db?secure=true"), ("https", "ch+https://default@127.0.0.1:47306/w7db?secure=true")):
+        CASES.append({"name": f"{proto}-wronghost{x}", "args": ["out", "-t", "json", "--dsn", tmpl + x], "env": env})
+CASES.append({"name": "nat-noca", "args": ["out", "-t", "json", "--dsn", "ch://default@localhost:47200/w7db?secure=true"], "env": {"SSL_CERT_FILE": "/nonexistent"}})
+CASES.append({"name": "https-noca", "args": ["out", "-t", "json", "--dsn", "ch+https://default@localhost:47300/w7db?secure=true"], "env": {"SSL_CERT_FILE": "/nonexistent"}})
+CASES.append({"name": "nat-certdir", "args": ["out", "-t", "json", "--dsn", "ch://default@localhost:47200/w7db?secure=true"], "env": {"SSL_CERT_FILE": "/nonexistent", "SSL_CERT_DIR": T}})
+CASES.append({"name": "nat-cafile-dir", "args": ["out", "-t", "json", "--dsn", "ch://default@localhost:47200/w7db?secure=true"], "env": {"SSL_CERT_FILE": T}})
+for m in range(23):
+    CASES.append({"name": f"fake-{m}", "args": ["out", "-t", "json", "--dsn", f"ch://default@127.0.0.1:{39100+m}/db"]})

@@ -62,7 +62,11 @@ pub fn connect(
         }
         _ => return Err(module_error(format!("no such module: {module}"))),
     };
-    declare(module, &decl)
+    match lower.as_str() {
+        "fts3" | "fts4" | "fts5" => declare_module(module, &tab.name, &decl, true),
+        // rtree declared its table already (and checked it).
+        _ => declare(module, &decl),
+    }
 }
 
 /// The pragmas of the Go build that are eponymous table-valued functions (`pragma_<name>`):
@@ -338,18 +342,59 @@ pub fn eponymous(name: &str) -> Option<Result<Vec<Column>, Error>> {
     Some(declare(name, &decl))
 }
 
+/// Why `sqlite3_declare_vtab` failed.
+enum DeclareError {
+    /// The declared `CREATE TABLE` was rejected with this message (what
+    /// `sqlite3_errmsg(db)` holds afterwards), e.g. `duplicate column name: a`.
+    Build(String),
+    /// Anything this port does not model.
+    Other(Error),
+}
+
 /// `sqlite3_declare_vtab` + the HIDDEN processing of `vtabCallConstructor`.
 pub(crate) fn declare(module: &str, decl: &str) -> Result<Vec<Column>, Error> {
+    declare_vtab(module, decl).map_err(|e| match e {
+        DeclareError::Build(m) => unsupported(module, m),
+        DeclareError::Other(e) => e,
+    })
+}
+
+/// `declare` for a module whose constructor passes the error on: `duplicate column name`
+/// (from user-chosen column names, e.g. `fts4(a, a)` or `fts5(t)` in a table `t` whose
+/// hidden column is also `t`) is the one rejection this port reproduces; `ctor_failed`
+/// says whether the module leaves `*pzErr` unset (fts3/fts4/fts5: `vtable constructor
+/// failed: <table>`) or copies `sqlite3_errmsg(db)` (rtree).
+fn declare_module(
+    module: &str,
+    table: &str,
+    decl: &str,
+    ctor_failed: bool,
+) -> Result<Vec<Column>, Error> {
+    match declare_vtab(module, decl) {
+        Ok(c) => Ok(c),
+        Err(DeclareError::Build(m)) if m.starts_with("duplicate column name: ") => {
+            Err(module_error(if ctor_failed {
+                format!("vtable constructor failed: {table}")
+            } else {
+                m
+            }))
+        }
+        Err(DeclareError::Build(m)) => Err(unsupported(module, m)),
+        Err(DeclareError::Other(e)) => Err(e),
+    }
+}
+
+fn declare_vtab(module: &str, decl: &str) -> Result<Vec<Column>, DeclareError> {
     let def = match Parser::new(decl).and_then(|mut p| p.parse_schema_stmt()) {
         Ok(Stmt::Table(d)) => d,
         _ => {
-            return Err(unsupported(
+            return Err(DeclareError::Other(unsupported(
                 module,
                 format!("declaration does not parse: {decl}"),
-            ));
+            )));
         }
     };
-    let t = build_table(&def, true, 0).map_err(|e| unsupported(module, e))?;
+    let t = build_table(&def, true, 0).map_err(DeclareError::Build)?;
     let mut cols = t.cols;
     for c in cols.iter_mut() {
         let ty = c.decltype().unwrap_or_default();
@@ -629,10 +674,13 @@ fn fts3(schema: &Schema, table: &str, module: &str, args: &[String]) -> Result<S
     {
         return Err(module_error(format!("error parsing prefix parameter: {p}")));
     }
-    for n in &notindexed {
-        if !names.iter().any(|c| c.len() == n.len() && stricmp(c, n)) {
-            return Err(module_error(format!("no such column: {n}")));
-        }
+    // sqlite3Fts3ErrMsg replaces the message each time: the last unmatched one is reported.
+    if let Some(n) = notindexed
+        .iter()
+        .rev()
+        .find(|n| !names.iter().any(|c| c.len() == n.len() && stricmp(c, n)))
+    {
+        return Err(module_error(format!("no such column: {n}")));
     }
     if compress.is_some() != uncompress.is_some() {
         let miss = if compress.is_none() {
@@ -1085,8 +1133,7 @@ fn rtree(
     if stopped {
         return Err(module_error("Auxiliary rtree columns must be last"));
     }
-    let cols = declare(M, &sql)?;
-    let _ = cols;
+    declare_module(M, table, &sql, false)?;
     let n_dim = n_dim2 / 2;
     if n_dim < 1 {
         return Err(module_error("Too few columns for an rtree table"));
@@ -1184,6 +1231,22 @@ mod tests {
                 ]
             )
             .is_ok()
+        );
+        // sqlite3Fts3ErrMsg keeps the last message: the last unmatched notindexed= column.
+        assert!(
+            matches!(fts3(&schema, "f", "fts4", &["a".into(), "notindexed=x".into(), "notindexed=y".into()]), Err(Error::Sqlite(m)) if m == "no such column: y")
+        );
+    }
+
+    #[test]
+    fn duplicate_declared_columns() {
+        // fts3/fts4/fts5 leave *pzErr unset when sqlite3_declare_vtab fails; rtree copies
+        // sqlite3_errmsg(db).
+        assert!(
+            matches!(declare_module("fts4", "t", "CREATE TABLE x('docid', 't' HIDDEN, docid HIDDEN, '__langid' HIDDEN)", true), Err(Error::Sqlite(m)) if m == "vtable constructor failed: t")
+        );
+        assert!(
+            matches!(declare_module("rtree", "t", "CREATE TABLE x(id INT,a REAL,A REAL);", false), Err(Error::Sqlite(m)) if m == "duplicate column name: A")
         );
     }
 

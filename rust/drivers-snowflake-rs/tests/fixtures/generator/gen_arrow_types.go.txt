@@ -1,0 +1,153 @@
+// gen_arrow_types: Arrow IPC streams (arrow-go v18.4.0, gosnowflake's version) of one
+// typed column, for drivers-snowflake-rs' probe_auth.py arrow_* cases. Prints a JSON
+// object: case name -> {"type", "scale", "b64"} (the row type and rowsetBase64).
+package main
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"math"
+	"os"
+
+	"github.com/apache/arrow-go/v18/arrow"
+	"github.com/apache/arrow-go/v18/arrow/array"
+	"github.com/apache/arrow-go/v18/arrow/decimal128"
+	"github.com/apache/arrow-go/v18/arrow/ipc"
+	"github.com/apache/arrow-go/v18/arrow/memory"
+)
+
+type spec struct {
+	typ   string
+	scale int
+	dt    arrow.DataType
+	fill  func(b array.Builder)
+}
+
+func stream(dt arrow.DataType, fill func(b array.Builder)) string {
+	schema := arrow.NewSchema([]arrow.Field{{Name: "CURRENT_VERSION()", Type: dt, Nullable: true}}, nil)
+	var buf bytes.Buffer
+	w := ipc.NewWriter(&buf, ipc.WithSchema(schema))
+	b := array.NewRecordBuilder(memory.DefaultAllocator, schema)
+	fill(b.Field(0))
+	rec := b.NewRecord()
+	if err := w.Write(rec); err != nil {
+		panic(err)
+	}
+	if err := w.Close(); err != nil {
+		panic(err)
+	}
+	return base64.StdEncoding.EncodeToString(buf.Bytes())
+}
+
+func i64(v int64) func(array.Builder) {
+	return func(b array.Builder) { b.(*array.Int64Builder).Append(v) }
+}
+
+func tsStruct(ep int64, fr int32) func(array.Builder) {
+	return func(b array.Builder) {
+		sb := b.(*array.StructBuilder)
+		sb.Append(true)
+		sb.FieldBuilder(0).(*array.Int64Builder).Append(ep)
+		sb.FieldBuilder(1).(*array.Int32Builder).Append(fr)
+	}
+}
+
+func tz2(v int64, tz int32) func(array.Builder) {
+	return func(b array.Builder) {
+		sb := b.(*array.StructBuilder)
+		sb.Append(true)
+		sb.FieldBuilder(0).(*array.Int64Builder).Append(v)
+		sb.FieldBuilder(1).(*array.Int32Builder).Append(tz)
+	}
+}
+
+func tz3(ep int64, fr, tz int32) func(array.Builder) {
+	return func(b array.Builder) {
+		sb := b.(*array.StructBuilder)
+		sb.Append(true)
+		sb.FieldBuilder(0).(*array.Int64Builder).Append(ep)
+		sb.FieldBuilder(1).(*array.Int32Builder).Append(fr)
+		sb.FieldBuilder(2).(*array.Int32Builder).Append(tz)
+	}
+}
+
+func decf(exp int16, mant []byte) func(array.Builder) {
+	return func(b array.Builder) {
+		sb := b.(*array.StructBuilder)
+		sb.Append(true)
+		sb.FieldBuilder(0).(*array.Int16Builder).Append(exp)
+		sb.FieldBuilder(1).(*array.BinaryBuilder).Append(mant)
+	}
+}
+
+func f64(v float64) func(array.Builder) {
+	return func(b array.Builder) { b.(*array.Float64Builder).Append(v) }
+}
+
+func main() {
+	tsS := arrow.StructOf(arrow.Field{Name: "epoch", Type: arrow.PrimitiveTypes.Int64}, arrow.Field{Name: "fraction", Type: arrow.PrimitiveTypes.Int32})
+	tz2S := arrow.StructOf(arrow.Field{Name: "epoch", Type: arrow.PrimitiveTypes.Int64}, arrow.Field{Name: "timezone", Type: arrow.PrimitiveTypes.Int32})
+	tz3S := arrow.StructOf(arrow.Field{Name: "epoch", Type: arrow.PrimitiveTypes.Int64}, arrow.Field{Name: "fraction", Type: arrow.PrimitiveTypes.Int32}, arrow.Field{Name: "timezone", Type: arrow.PrimitiveTypes.Int32})
+	decS := arrow.StructOf(arrow.Field{Name: "exponent", Type: arrow.PrimitiveTypes.Int16}, arrow.Field{Name: "significand", Type: arrow.BinaryTypes.Binary})
+	big, _ := decimal128.FromString("123456789012345678901234567890", 38, 0)
+	cases := map[string]spec{
+		"fixed_i8":         {"fixed", 0, arrow.PrimitiveTypes.Int8, func(b array.Builder) { b.(*array.Int8Builder).Append(-5) }},
+		"fixed_i16_s2":     {"fixed", 2, arrow.PrimitiveTypes.Int16, func(b array.Builder) { b.(*array.Int16Builder).Append(12345) }},
+		"fixed_i32":        {"fixed", 0, arrow.PrimitiveTypes.Int32, func(b array.Builder) { b.(*array.Int32Builder).Append(-2147483648) }},
+		"fixed_i64":        {"fixed", 0, arrow.PrimitiveTypes.Int64, i64(math.MaxInt64)},
+		"fixed_i64_s3_neg": {"fixed", 3, arrow.PrimitiveTypes.Int64, i64(-5)},
+		"fixed_i64_s18":    {"fixed", 18, arrow.PrimitiveTypes.Int64, i64(math.MinInt64)},
+		"fixed_dec_s0":     {"fixed", 0, &arrow.Decimal128Type{Precision: 38, Scale: 0}, func(b array.Builder) { b.(*array.Decimal128Builder).Append(big) }},
+		"fixed_dec_s5_neg": {"fixed", 5, &arrow.Decimal128Type{Precision: 38, Scale: 5}, func(b array.Builder) { b.(*array.Decimal128Builder).Append(decimal128.FromI64(-7)) }},
+		"fixed_dec_s37":    {"fixed", 37, &arrow.Decimal128Type{Precision: 38, Scale: 37}, func(b array.Builder) { b.(*array.Decimal128Builder).Append(big) }},
+		"fixed_float":      {"fixed", 0, arrow.PrimitiveTypes.Float64, f64(1.5)},
+		"unknown_type_int": {"foo", 1, arrow.PrimitiveTypes.Int64, i64(42)},
+		"real_1_5":         {"real", 0, arrow.PrimitiveTypes.Float64, f64(1.5)},
+		"real_big":         {"real", 0, arrow.PrimitiveTypes.Float64, f64(1e21)},
+		"real_small":       {"real", 0, arrow.PrimitiveTypes.Float64, f64(1.25e-7)},
+		"real_mid":         {"real", 0, arrow.PrimitiveTypes.Float64, f64(123456789.0)},
+		"real_tenth":       {"real", 0, arrow.PrimitiveTypes.Float64, f64(0.1)},
+		"real_nan":         {"real", 0, arrow.PrimitiveTypes.Float64, f64(math.NaN())},
+		"real_neginf":      {"real", 0, arrow.PrimitiveTypes.Float64, f64(math.Inf(-1))},
+		"real_negzero":     {"real", 0, arrow.PrimitiveTypes.Float64, f64(math.Copysign(0, -1))},
+		"real_as_int":      {"real", 0, arrow.PrimitiveTypes.Int64, i64(1)},
+		"boolean_true":     {"boolean", 0, arrow.FixedWidthTypes.Boolean, func(b array.Builder) { b.(*array.BooleanBuilder).Append(true) }},
+		"boolean_false":    {"boolean", 0, arrow.FixedWidthTypes.Boolean, func(b array.Builder) { b.(*array.BooleanBuilder).Append(false) }},
+		"variant":          {"variant", 0, arrow.BinaryTypes.String, func(b array.Builder) { b.(*array.StringBuilder).Append("{\n  \"a\": 1\n}") }},
+		"object":           {"object", 0, arrow.BinaryTypes.String, func(b array.Builder) { b.(*array.StringBuilder).Append("{\"k\":[1,2]}") }},
+		"array":            {"array", 0, arrow.BinaryTypes.String, func(b array.Builder) { b.(*array.StringBuilder).Append("[1,2]") }},
+		"text_upper":       {"TEXT", 0, arrow.BinaryTypes.String, func(b array.Builder) { b.(*array.StringBuilder).Append("8.40.1") }},
+		"binary":           {"binary", 0, arrow.BinaryTypes.Binary, func(b array.Builder) { b.(*array.BinaryBuilder).Append([]byte("hi there")) }},
+		"date":             {"date", 0, arrow.FixedWidthTypes.Date32, func(b array.Builder) { b.(*array.Date32Builder).Append(19000) }},
+		"date_neg":         {"date", 0, arrow.FixedWidthTypes.Date32, func(b array.Builder) { b.(*array.Date32Builder).Append(-719162) }},
+		"time_i64_s9":      {"time", 9, arrow.PrimitiveTypes.Int64, i64(45296789000123)},
+		"time_i32_s3":      {"time", 3, arrow.PrimitiveTypes.Int32, func(b array.Builder) { b.(*array.Int32Builder).Append(45296789) }},
+		"time_i32_s0":      {"time", 0, arrow.PrimitiveTypes.Int32, func(b array.Builder) { b.(*array.Int32Builder).Append(86399) }},
+		"ntz_i64_s9":       {"timestamp_ntz", 9, arrow.PrimitiveTypes.Int64, i64(1700000000123456789)},
+		"ntz_i64_s3_neg":   {"timestamp_ntz", 3, arrow.PrimitiveTypes.Int64, i64(-1500)},
+		"ntz_struct":       {"timestamp_ntz", 9, tsS, tsStruct(1700000000, 5)},
+		"ltz_i64_s6":       {"timestamp_ltz", 6, arrow.PrimitiveTypes.Int64, i64(1700000000123456)},
+		"ltz_struct":       {"timestamp_ltz", 9, tsS, tsStruct(-86400, 999999999)},
+		"tz_struct2":       {"timestamp_tz", 3, tz2S, tz2(1700000000123, 1980)},
+		"tz_struct3":       {"timestamp_tz", 9, tz3S, tz3(1700000000, 1, 1440-330)},
+		"decfloat":         {"decfloat", 0, decS, decf(-2, []byte{0x30, 0x39})},
+		"decfloat_neg":     {"decfloat", 0, decS, decf(3, []byte{0xff, 0x85})},
+		"decfloat_one":     {"decfloat", 0, decS, decf(0, []byte{0x07})},
+		"decfloat_zero":    {"decfloat", 0, decS, decf(5, []byte{0x00})},
+		"null_ntz_struct":  {"timestamp_ntz", 9, tsS, func(b array.Builder) { b.AppendNull() }},
+		"null_fixed":       {"fixed", 0, arrow.PrimitiveTypes.Int64, func(b array.Builder) { b.AppendNull() }},
+		"null_time_i16":    {"time", 0, arrow.PrimitiveTypes.Int16, func(b array.Builder) { b.AppendNull() }},
+		"object_as_int":    {"object", 0, arrow.PrimitiveTypes.Int64, i64(3)},
+		"null_type":        {"null", 0, arrow.BinaryTypes.String, func(b array.Builder) { b.(*array.StringBuilder).Append("x") }},
+	}
+	out := map[string]any{}
+	for name, c := range cases {
+		out[name] = map[string]any{"type": c.typ, "scale": c.scale, "b64": stream(c.dt, c.fill)}
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(out); err != nil {
+		panic(err)
+	}
+}

@@ -6,6 +6,7 @@
 //! Errors are [`Error::Go`] with Go's exact message, or [`Error::Unsupported`] for
 //! behavior that is not reproduced (the caller falls back to the Go original).
 
+pub mod argbytes;
 pub mod config;
 pub mod error;
 pub mod gopath;

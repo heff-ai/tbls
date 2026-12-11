@@ -35,7 +35,11 @@ impl Compressor {
 /// The connection's compressor after the handshake (`clientMethodLoop`): the client's
 /// methods in order, the first one the server also names (exact match), mapped
 /// case-insensitively; a matched name that is none of the three leaves no compressor.
-pub fn negotiate(client: &[String], server: &[String], zlib_level: Option<i64>) -> Option<Compressor> {
+pub fn negotiate(
+    client: &[String],
+    server: &[String],
+    zlib_level: Option<i64>,
+) -> Option<Compressor> {
     if server.is_empty() {
         return None;
     }
@@ -111,7 +115,8 @@ pub fn decompress(id: u8, size: i32, data: &[u8]) -> Result<Vec<u8>> {
                 .map_err(|_| bad("snappy"))?
         }
         2 => {
-            let mut out = miniz_oxide::inflate::decompress_to_vec_zlib(data).map_err(|_| bad("zlib"))?;
+            let mut out =
+                miniz_oxide::inflate::decompress_to_vec_zlib(data).map_err(|_| bad("zlib"))?;
             if out.len() < size {
                 return Err(bad("zlib short"));
             }
@@ -139,7 +144,12 @@ mod tests {
     #[test]
     fn round_trips() {
         let data: Vec<u8> = (0..5000u32).flat_map(|i| (i % 97).to_le_bytes()).collect();
-        for c in [Compressor::Snappy, Compressor::Zlib(6), Compressor::Zlib(0), Compressor::Zstd] {
+        for c in [
+            Compressor::Snappy,
+            Compressor::Zlib(6),
+            Compressor::Zlib(0),
+            Compressor::Zstd,
+        ] {
             let z = compress(c, &data).unwrap();
             let n = i32::try_from(data.len()).unwrap();
             assert_eq!(decompress(c.id(), n, &z).unwrap(), data, "{c:?}");
@@ -154,7 +164,13 @@ mod tests {
             Some(Compressor::Zstd)
         );
         assert_eq!(negotiate(&v(&["snappy"]), &v(&["zlib"]), None), None);
-        assert_eq!(negotiate(&v(&["ZLIB"]), &v(&["ZLIB"]), Some(9)), Some(Compressor::Zlib(9)));
-        assert_eq!(negotiate(&v(&["foo", "zlib"]), &v(&["foo", "zlib"]), None), None);
+        assert_eq!(
+            negotiate(&v(&["ZLIB"]), &v(&["ZLIB"]), Some(9)),
+            Some(Compressor::Zlib(9))
+        );
+        assert_eq!(
+            negotiate(&v(&["foo", "zlib"]), &v(&["foo", "zlib"]), None),
+            None
+        );
     }
 }

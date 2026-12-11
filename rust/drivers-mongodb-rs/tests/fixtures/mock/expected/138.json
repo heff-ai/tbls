@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://MONGOMOCK.SOCK/mockdb?serverSelectionTimeoutMS=500",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: mongomock.sock:27017, Type: Unknown, Last error: dial tcp: lookup mongomock.sock on 203.0.113.53:53: no such host }, ] }",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "unix"
+}

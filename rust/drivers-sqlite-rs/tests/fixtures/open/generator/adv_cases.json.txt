@@ -1,0 +1,3297 @@
+[
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j000 db444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j000 db444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j000 db444",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j000 db666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j000 db666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j000 db666",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j000 db644",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j000 db644",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j000 db644",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 200 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j200 db444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 200 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j200 db444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 200 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j200 db444",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 200 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j200 db666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 200 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j200 db666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 200 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j200 db666",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 200 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j200 db644",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 200 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j200 db644",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 200 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j200 db644",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 444 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j444 db444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 444 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j444 db444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 444 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j444 db444",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 444 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j444 db666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 444 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j444 db666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 444 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j444 db666",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 444 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j444 db644",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 444 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j444 db644",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 444 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j444 db644",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 666 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j666 db444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 666 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j666 db444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 666 hot_journal.db-journal",
+"chmod 444 hot_journal.db"
+],
+"name": "hj j666 db444",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 666 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j666 db666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 666 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j666 db666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 666 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"name": "hj j666 db666",
+"nobody": true
+},
+{
+"dsn": "{d}/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 666 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j666 db644",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 666 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j666 db644",
+"nobody": true
+},
+{
+"dsn": "file:{d}/hot_journal.db?mode=rw",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 666 hot_journal.db-journal",
+"chmod 644 hot_journal.db"
+],
+"name": "hj j666 db644",
+"nobody": true
+},
+{
+"dsn": "{d}/sub/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db* sub/",
+"chmod 666 sub/hot_journal.db sub/hot_journal.db-journal",
+"chmod 555 sub"
+],
+"name": "hj dir555",
+"nobody": true
+},
+{
+"dsn": "{d}/sub/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db* sub/",
+"chmod 666 sub/hot_journal.db sub/hot_journal.db-journal",
+"chmod 1777 sub"
+],
+"name": "hj sticky",
+"nobody": true
+},
+{
+"dsn": "file:{d}/sub/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db* sub/",
+"chmod 666 sub/hot_journal.db sub/hot_journal.db-journal",
+"chmod 555 sub"
+],
+"name": "hj dir555",
+"nobody": true
+},
+{
+"dsn": "file:{d}/sub/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db* sub/",
+"chmod 666 sub/hot_journal.db sub/hot_journal.db-journal",
+"chmod 1777 sub"
+],
+"name": "hj sticky",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 000 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w000 db444 shmNone",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 000 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w000 db444 shmNone",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w000 db444 shm000",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w000 db444 shm000",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w000 db444 shm444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w000 db444 shm444",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w000 db444 shm666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w000 db444 shm666",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 000 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w000 db666 shmNone",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 000 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w000 db666 shmNone",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w000 db666 shm000",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w000 db666 shm000",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w000 db666 shm444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w000 db666 shm444",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w000 db666 shm666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 000 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w000 db666 shm666",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 444 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w444 db444 shmNone",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 444 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w444 db444 shmNone",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w444 db444 shm000",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w444 db444 shm000",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w444 db444 shm444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w444 db444 shm444",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w444 db444 shm666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w444 db444 shm666",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 444 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w444 db666 shmNone",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 444 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w444 db666 shmNone",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w444 db666 shm000",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w444 db666 shm000",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w444 db666 shm444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w444 db666 shm444",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w444 db666 shm666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 444 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w444 db666 shm666",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 666 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w666 db444 shmNone",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 666 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w666 db444 shmNone",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w666 db444 shm000",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w666 db444 shm000",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w666 db444 shm444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w666 db444 shm444",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w666 db444 shm666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w666 db444 shm666",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 666 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w666 db666 shmNone",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 666 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w666 db666 shmNone",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w666 db666 shm000",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w666 db666 shm000",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w666 db666 shm444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w666 db666 shm444",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w666 db666 shm666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 666 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w666 db666 shm666",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 200 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w200 db444 shmNone",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 200 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w200 db444 shmNone",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w200 db444 shm000",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w200 db444 shm000",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w200 db444 shm444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w200 db444 shm444",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w200 db444 shm666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 444 wal_committed.db"
+],
+"name": "wal w200 db444 shm666",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 200 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w200 db666 shmNone",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"chmod 200 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w200 db666 shmNone",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w200 db666 shm000",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 000 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w200 db666 shm000",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w200 db666 shm444",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 444 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w200 db666 shm444",
+"nobody": true
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w200 db666 shm666",
+"nobody": true
+},
+{
+"dsn": "file:{d}/wal_committed.db?mode=ro",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"touch wal_committed.db-shm",
+"chmod 666 wal_committed.db-shm",
+"chmod 200 wal_committed.db-wal",
+"chmod 666 wal_committed.db"
+],
+"name": "wal w200 db666 shm666",
+"nobody": true
+},
+{
+"dsn": "{d}/e.db",
+"files": [
+"hot_journal.db-journal:e.db-journal"
+],
+"sh": [
+"touch e.db"
+],
+"name": "empty+journal"
+},
+{
+"dsn": "file:{d}/e.db?mode=ro",
+"files": [
+"hot_journal.db-journal:e.db-journal"
+],
+"sh": [
+"touch e.db"
+],
+"name": "empty+journal ro"
+},
+{
+"dsn": "{d}/e.db",
+"files": [
+"hot_journal.db-journal:e.db-journal"
+],
+"sh": [],
+"name": "nodb+journal"
+},
+{
+"dsn": "{d}/e.db",
+"files": [
+"wal_committed.db-wal:e.db-wal"
+],
+"sh": [
+"touch e.db"
+],
+"name": "empty+wal"
+},
+{
+"dsn": "file:{d}/e.db?mode=ro",
+"files": [
+"wal_committed.db-wal:e.db-wal"
+],
+"sh": [
+"touch e.db"
+],
+"name": "empty+wal ro"
+},
+{
+"dsn": "{d}/e.db",
+"files": [
+"wal_committed.db-wal:e.db-wal"
+],
+"sh": [],
+"name": "nodb+wal"
+},
+{
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db",
+"wal_committed.db-wal:plain.db-wal"
+],
+"sh": [],
+"name": "plain+foreign wal"
+},
+{
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db",
+"hot_journal.db-journal:plain.db-journal"
+],
+"sh": [],
+"name": "plain+foreign journal"
+},
+{
+"dsn": "file:{d}/plain.db?mode=ro",
+"files": [
+"plain.db",
+"hot_journal.db-journal:plain.db-journal"
+],
+"sh": [],
+"name": "plain+foreign journal ro"
+},
+{
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"printf \"\" > plain.db-wal"
+],
+"name": "plain+empty wal"
+},
+{
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"printf \"\\0\\0\\0\\0\" > plain.db-journal"
+],
+"name": "plain+zero journal"
+},
+{
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"head -c 4096 /dev/urandom > plain.db-wal"
+],
+"name": "plain+garbage wal"
+},
+{
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"printf \"\\xd9\\xd5\\x05\\xf9\\x20\\xa1\\x63\\xd7\" > plain.db-journal"
+],
+"name": "plain+journal magic only"
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"head -c 32768 /dev/urandom > wal_committed.db-shm"
+],
+"name": "wal garbage shm"
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"head -c 100 /dev/zero > wal_committed.db-shm"
+],
+"name": "wal zero shm"
+},
+{
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"head -c 32768 /dev/zero > wal_committed.db-shm"
+],
+"name": "wal zero shm big"
+},
+{
+"dsn": "{d}/link.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db* sub/",
+"ln -s sub/hot_journal.db link.db"
+],
+"name": "link->sub hot"
+},
+{
+"dsn": "{d}/link.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db sub/",
+"ln -s sub/hot_journal.db link.db",
+"mv hot_journal.db-journal link.db-journal"
+],
+"name": "link journal decoy"
+},
+{
+"dsn": "{d}/link.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"mkdir sub",
+"mv wal_committed.db sub/",
+"ln -s sub/wal_committed.db link.db",
+"mv wal_committed.db-wal link.db-wal"
+],
+"name": "link wal decoy"
+},
+{
+"dsn": "{d}/link.db/x",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db link.db"
+],
+"name": "link as dir"
+},
+{
+"dsn": "{d}/l1/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s . l1"
+],
+"name": "self dir link"
+},
+{
+"dsn": "{d}/l1/../plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"mkdir -p a/b",
+"ln -s a/b l1"
+],
+"name": "dotdot after link"
+},
+{
+"dsn": "{d}/l1",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s ../../../../../../../../..{d}/plain.db l1"
+],
+"name": "rel up root"
+},
+{
+"dsn": "{d}/s98",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db s0",
+"ln -s s0 s1",
+"ln -s s1 s2",
+"ln -s s2 s3",
+"ln -s s3 s4",
+"ln -s s4 s5",
+"ln -s s5 s6",
+"ln -s s6 s7",
+"ln -s s7 s8",
+"ln -s s8 s9",
+"ln -s s9 s10",
+"ln -s s10 s11",
+"ln -s s11 s12",
+"ln -s s12 s13",
+"ln -s s13 s14",
+"ln -s s14 s15",
+"ln -s s15 s16",
+"ln -s s16 s17",
+"ln -s s17 s18",
+"ln -s s18 s19",
+"ln -s s19 s20",
+"ln -s s20 s21",
+"ln -s s21 s22",
+"ln -s s22 s23",
+"ln -s s23 s24",
+"ln -s s24 s25",
+"ln -s s25 s26",
+"ln -s s26 s27",
+"ln -s s27 s28",
+"ln -s s28 s29",
+"ln -s s29 s30",
+"ln -s s30 s31",
+"ln -s s31 s32",
+"ln -s s32 s33",
+"ln -s s33 s34",
+"ln -s s34 s35",
+"ln -s s35 s36",
+"ln -s s36 s37",
+"ln -s s37 s38",
+"ln -s s38 s39",
+"ln -s s39 s40",
+"ln -s s40 s41",
+"ln -s s41 s42",
+"ln -s s42 s43",
+"ln -s s43 s44",
+"ln -s s44 s45",
+"ln -s s45 s46",
+"ln -s s46 s47",
+"ln -s s47 s48",
+"ln -s s48 s49",
+"ln -s s49 s50",
+"ln -s s50 s51",
+"ln -s s51 s52",
+"ln -s s52 s53",
+"ln -s s53 s54",
+"ln -s s54 s55",
+"ln -s s55 s56",
+"ln -s s56 s57",
+"ln -s s57 s58",
+"ln -s s58 s59",
+"ln -s s59 s60",
+"ln -s s60 s61",
+"ln -s s61 s62",
+"ln -s s62 s63",
+"ln -s s63 s64",
+"ln -s s64 s65",
+"ln -s s65 s66",
+"ln -s s66 s67",
+"ln -s s67 s68",
+"ln -s s68 s69",
+"ln -s s69 s70",
+"ln -s s70 s71",
+"ln -s s71 s72",
+"ln -s s72 s73",
+"ln -s s73 s74",
+"ln -s s74 s75",
+"ln -s s75 s76",
+"ln -s s76 s77",
+"ln -s s77 s78",
+"ln -s s78 s79",
+"ln -s s79 s80",
+"ln -s s80 s81",
+"ln -s s81 s82",
+"ln -s s82 s83",
+"ln -s s83 s84",
+"ln -s s84 s85",
+"ln -s s85 s86",
+"ln -s s86 s87",
+"ln -s s87 s88",
+"ln -s s88 s89",
+"ln -s s89 s90",
+"ln -s s90 s91",
+"ln -s s91 s92",
+"ln -s s92 s93",
+"ln -s s93 s94",
+"ln -s s94 s95",
+"ln -s s95 s96",
+"ln -s s96 s97",
+"ln -s s97 s98"
+],
+"name": "chain99"
+},
+{
+"dsn": "{d}/s99",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db s0",
+"ln -s s0 s1",
+"ln -s s1 s2",
+"ln -s s2 s3",
+"ln -s s3 s4",
+"ln -s s4 s5",
+"ln -s s5 s6",
+"ln -s s6 s7",
+"ln -s s7 s8",
+"ln -s s8 s9",
+"ln -s s9 s10",
+"ln -s s10 s11",
+"ln -s s11 s12",
+"ln -s s12 s13",
+"ln -s s13 s14",
+"ln -s s14 s15",
+"ln -s s15 s16",
+"ln -s s16 s17",
+"ln -s s17 s18",
+"ln -s s18 s19",
+"ln -s s19 s20",
+"ln -s s20 s21",
+"ln -s s21 s22",
+"ln -s s22 s23",
+"ln -s s23 s24",
+"ln -s s24 s25",
+"ln -s s25 s26",
+"ln -s s26 s27",
+"ln -s s27 s28",
+"ln -s s28 s29",
+"ln -s s29 s30",
+"ln -s s30 s31",
+"ln -s s31 s32",
+"ln -s s32 s33",
+"ln -s s33 s34",
+"ln -s s34 s35",
+"ln -s s35 s36",
+"ln -s s36 s37",
+"ln -s s37 s38",
+"ln -s s38 s39",
+"ln -s s39 s40",
+"ln -s s40 s41",
+"ln -s s41 s42",
+"ln -s s42 s43",
+"ln -s s43 s44",
+"ln -s s44 s45",
+"ln -s s45 s46",
+"ln -s s46 s47",
+"ln -s s47 s48",
+"ln -s s48 s49",
+"ln -s s49 s50",
+"ln -s s50 s51",
+"ln -s s51 s52",
+"ln -s s52 s53",
+"ln -s s53 s54",
+"ln -s s54 s55",
+"ln -s s55 s56",
+"ln -s s56 s57",
+"ln -s s57 s58",
+"ln -s s58 s59",
+"ln -s s59 s60",
+"ln -s s60 s61",
+"ln -s s61 s62",
+"ln -s s62 s63",
+"ln -s s63 s64",
+"ln -s s64 s65",
+"ln -s s65 s66",
+"ln -s s66 s67",
+"ln -s s67 s68",
+"ln -s s68 s69",
+"ln -s s69 s70",
+"ln -s s70 s71",
+"ln -s s71 s72",
+"ln -s s72 s73",
+"ln -s s73 s74",
+"ln -s s74 s75",
+"ln -s s75 s76",
+"ln -s s76 s77",
+"ln -s s77 s78",
+"ln -s s78 s79",
+"ln -s s79 s80",
+"ln -s s80 s81",
+"ln -s s81 s82",
+"ln -s s82 s83",
+"ln -s s83 s84",
+"ln -s s84 s85",
+"ln -s s85 s86",
+"ln -s s86 s87",
+"ln -s s87 s88",
+"ln -s s88 s89",
+"ln -s s89 s90",
+"ln -s s90 s91",
+"ln -s s91 s92",
+"ln -s s92 s93",
+"ln -s s93 s94",
+"ln -s s94 s95",
+"ln -s s95 s96",
+"ln -s s96 s97",
+"ln -s s97 s98",
+"ln -s s98 s99"
+],
+"name": "chain100"
+},
+{
+"dsn": "{d}/s100",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db s0",
+"ln -s s0 s1",
+"ln -s s1 s2",
+"ln -s s2 s3",
+"ln -s s3 s4",
+"ln -s s4 s5",
+"ln -s s5 s6",
+"ln -s s6 s7",
+"ln -s s7 s8",
+"ln -s s8 s9",
+"ln -s s9 s10",
+"ln -s s10 s11",
+"ln -s s11 s12",
+"ln -s s12 s13",
+"ln -s s13 s14",
+"ln -s s14 s15",
+"ln -s s15 s16",
+"ln -s s16 s17",
+"ln -s s17 s18",
+"ln -s s18 s19",
+"ln -s s19 s20",
+"ln -s s20 s21",
+"ln -s s21 s22",
+"ln -s s22 s23",
+"ln -s s23 s24",
+"ln -s s24 s25",
+"ln -s s25 s26",
+"ln -s s26 s27",
+"ln -s s27 s28",
+"ln -s s28 s29",
+"ln -s s29 s30",
+"ln -s s30 s31",
+"ln -s s31 s32",
+"ln -s s32 s33",
+"ln -s s33 s34",
+"ln -s s34 s35",
+"ln -s s35 s36",
+"ln -s s36 s37",
+"ln -s s37 s38",
+"ln -s s38 s39",
+"ln -s s39 s40",
+"ln -s s40 s41",
+"ln -s s41 s42",
+"ln -s s42 s43",
+"ln -s s43 s44",
+"ln -s s44 s45",
+"ln -s s45 s46",
+"ln -s s46 s47",
+"ln -s s47 s48",
+"ln -s s48 s49",
+"ln -s s49 s50",
+"ln -s s50 s51",
+"ln -s s51 s52",
+"ln -s s52 s53",
+"ln -s s53 s54",
+"ln -s s54 s55",
+"ln -s s55 s56",
+"ln -s s56 s57",
+"ln -s s57 s58",
+"ln -s s58 s59",
+"ln -s s59 s60",
+"ln -s s60 s61",
+"ln -s s61 s62",
+"ln -s s62 s63",
+"ln -s s63 s64",
+"ln -s s64 s65",
+"ln -s s65 s66",
+"ln -s s66 s67",
+"ln -s s67 s68",
+"ln -s s68 s69",
+"ln -s s69 s70",
+"ln -s s70 s71",
+"ln -s s71 s72",
+"ln -s s72 s73",
+"ln -s s73 s74",
+"ln -s s74 s75",
+"ln -s s75 s76",
+"ln -s s76 s77",
+"ln -s s77 s78",
+"ln -s s78 s79",
+"ln -s s79 s80",
+"ln -s s80 s81",
+"ln -s s81 s82",
+"ln -s s82 s83",
+"ln -s s83 s84",
+"ln -s s84 s85",
+"ln -s s85 s86",
+"ln -s s86 s87",
+"ln -s s87 s88",
+"ln -s s88 s89",
+"ln -s s89 s90",
+"ln -s s90 s91",
+"ln -s s91 s92",
+"ln -s s92 s93",
+"ln -s s93 s94",
+"ln -s s94 s95",
+"ln -s s95 s96",
+"ln -s s96 s97",
+"ln -s s97 s98",
+"ln -s s98 s99",
+"ln -s s99 s100"
+],
+"name": "chain101"
+},
+{
+"dsn": "{d}/s101",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db s0",
+"ln -s s0 s1",
+"ln -s s1 s2",
+"ln -s s2 s3",
+"ln -s s3 s4",
+"ln -s s4 s5",
+"ln -s s5 s6",
+"ln -s s6 s7",
+"ln -s s7 s8",
+"ln -s s8 s9",
+"ln -s s9 s10",
+"ln -s s10 s11",
+"ln -s s11 s12",
+"ln -s s12 s13",
+"ln -s s13 s14",
+"ln -s s14 s15",
+"ln -s s15 s16",
+"ln -s s16 s17",
+"ln -s s17 s18",
+"ln -s s18 s19",
+"ln -s s19 s20",
+"ln -s s20 s21",
+"ln -s s21 s22",
+"ln -s s22 s23",
+"ln -s s23 s24",
+"ln -s s24 s25",
+"ln -s s25 s26",
+"ln -s s26 s27",
+"ln -s s27 s28",
+"ln -s s28 s29",
+"ln -s s29 s30",
+"ln -s s30 s31",
+"ln -s s31 s32",
+"ln -s s32 s33",
+"ln -s s33 s34",
+"ln -s s34 s35",
+"ln -s s35 s36",
+"ln -s s36 s37",
+"ln -s s37 s38",
+"ln -s s38 s39",
+"ln -s s39 s40",
+"ln -s s40 s41",
+"ln -s s41 s42",
+"ln -s s42 s43",
+"ln -s s43 s44",
+"ln -s s44 s45",
+"ln -s s45 s46",
+"ln -s s46 s47",
+"ln -s s47 s48",
+"ln -s s48 s49",
+"ln -s s49 s50",
+"ln -s s50 s51",
+"ln -s s51 s52",
+"ln -s s52 s53",
+"ln -s s53 s54",
+"ln -s s54 s55",
+"ln -s s55 s56",
+"ln -s s56 s57",
+"ln -s s57 s58",
+"ln -s s58 s59",
+"ln -s s59 s60",
+"ln -s s60 s61",
+"ln -s s61 s62",
+"ln -s s62 s63",
+"ln -s s63 s64",
+"ln -s s64 s65",
+"ln -s s65 s66",
+"ln -s s66 s67",
+"ln -s s67 s68",
+"ln -s s68 s69",
+"ln -s s69 s70",
+"ln -s s70 s71",
+"ln -s s71 s72",
+"ln -s s72 s73",
+"ln -s s73 s74",
+"ln -s s74 s75",
+"ln -s s75 s76",
+"ln -s s76 s77",
+"ln -s s77 s78",
+"ln -s s78 s79",
+"ln -s s79 s80",
+"ln -s s80 s81",
+"ln -s s81 s82",
+"ln -s s82 s83",
+"ln -s s83 s84",
+"ln -s s84 s85",
+"ln -s s85 s86",
+"ln -s s86 s87",
+"ln -s s87 s88",
+"ln -s s88 s89",
+"ln -s s89 s90",
+"ln -s s90 s91",
+"ln -s s91 s92",
+"ln -s s92 s93",
+"ln -s s93 s94",
+"ln -s s94 s95",
+"ln -s s95 s96",
+"ln -s s96 s97",
+"ln -s s97 s98",
+"ln -s s98 s99",
+"ln -s s99 s100",
+"ln -s s100 s101"
+],
+"name": "chain102"
+},
+{
+"dsn": "{d}/s198",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db s0",
+"ln -s s0 s1",
+"ln -s s1 s2",
+"ln -s s2 s3",
+"ln -s s3 s4",
+"ln -s s4 s5",
+"ln -s s5 s6",
+"ln -s s6 s7",
+"ln -s s7 s8",
+"ln -s s8 s9",
+"ln -s s9 s10",
+"ln -s s10 s11",
+"ln -s s11 s12",
+"ln -s s12 s13",
+"ln -s s13 s14",
+"ln -s s14 s15",
+"ln -s s15 s16",
+"ln -s s16 s17",
+"ln -s s17 s18",
+"ln -s s18 s19",
+"ln -s s19 s20",
+"ln -s s20 s21",
+"ln -s s21 s22",
+"ln -s s22 s23",
+"ln -s s23 s24",
+"ln -s s24 s25",
+"ln -s s25 s26",
+"ln -s s26 s27",
+"ln -s s27 s28",
+"ln -s s28 s29",
+"ln -s s29 s30",
+"ln -s s30 s31",
+"ln -s s31 s32",
+"ln -s s32 s33",
+"ln -s s33 s34",
+"ln -s s34 s35",
+"ln -s s35 s36",
+"ln -s s36 s37",
+"ln -s s37 s38",
+"ln -s s38 s39",
+"ln -s s39 s40",
+"ln -s s40 s41",
+"ln -s s41 s42",
+"ln -s s42 s43",
+"ln -s s43 s44",
+"ln -s s44 s45",
+"ln -s s45 s46",
+"ln -s s46 s47",
+"ln -s s47 s48",
+"ln -s s48 s49",
+"ln -s s49 s50",
+"ln -s s50 s51",
+"ln -s s51 s52",
+"ln -s s52 s53",
+"ln -s s53 s54",
+"ln -s s54 s55",
+"ln -s s55 s56",
+"ln -s s56 s57",
+"ln -s s57 s58",
+"ln -s s58 s59",
+"ln -s s59 s60",
+"ln -s s60 s61",
+"ln -s s61 s62",
+"ln -s s62 s63",
+"ln -s s63 s64",
+"ln -s s64 s65",
+"ln -s s65 s66",
+"ln -s s66 s67",
+"ln -s s67 s68",
+"ln -s s68 s69",
+"ln -s s69 s70",
+"ln -s s70 s71",
+"ln -s s71 s72",
+"ln -s s72 s73",
+"ln -s s73 s74",
+"ln -s s74 s75",
+"ln -s s75 s76",
+"ln -s s76 s77",
+"ln -s s77 s78",
+"ln -s s78 s79",
+"ln -s s79 s80",
+"ln -s s80 s81",
+"ln -s s81 s82",
+"ln -s s82 s83",
+"ln -s s83 s84",
+"ln -s s84 s85",
+"ln -s s85 s86",
+"ln -s s86 s87",
+"ln -s s87 s88",
+"ln -s s88 s89",
+"ln -s s89 s90",
+"ln -s s90 s91",
+"ln -s s91 s92",
+"ln -s s92 s93",
+"ln -s s93 s94",
+"ln -s s94 s95",
+"ln -s s95 s96",
+"ln -s s96 s97",
+"ln -s s97 s98",
+"ln -s s98 s99",
+"ln -s s99 s100",
+"ln -s s100 s101",
+"ln -s s101 s102",
+"ln -s s102 s103",
+"ln -s s103 s104",
+"ln -s s104 s105",
+"ln -s s105 s106",
+"ln -s s106 s107",
+"ln -s s107 s108",
+"ln -s s108 s109",
+"ln -s s109 s110",
+"ln -s s110 s111",
+"ln -s s111 s112",
+"ln -s s112 s113",
+"ln -s s113 s114",
+"ln -s s114 s115",
+"ln -s s115 s116",
+"ln -s s116 s117",
+"ln -s s117 s118",
+"ln -s s118 s119",
+"ln -s s119 s120",
+"ln -s s120 s121",
+"ln -s s121 s122",
+"ln -s s122 s123",
+"ln -s s123 s124",
+"ln -s s124 s125",
+"ln -s s125 s126",
+"ln -s s126 s127",
+"ln -s s127 s128",
+"ln -s s128 s129",
+"ln -s s129 s130",
+"ln -s s130 s131",
+"ln -s s131 s132",
+"ln -s s132 s133",
+"ln -s s133 s134",
+"ln -s s134 s135",
+"ln -s s135 s136",
+"ln -s s136 s137",
+"ln -s s137 s138",
+"ln -s s138 s139",
+"ln -s s139 s140",
+"ln -s s140 s141",
+"ln -s s141 s142",
+"ln -s s142 s143",
+"ln -s s143 s144",
+"ln -s s144 s145",
+"ln -s s145 s146",
+"ln -s s146 s147",
+"ln -s s147 s148",
+"ln -s s148 s149",
+"ln -s s149 s150",
+"ln -s s150 s151",
+"ln -s s151 s152",
+"ln -s s152 s153",
+"ln -s s153 s154",
+"ln -s s154 s155",
+"ln -s s155 s156",
+"ln -s s156 s157",
+"ln -s s157 s158",
+"ln -s s158 s159",
+"ln -s s159 s160",
+"ln -s s160 s161",
+"ln -s s161 s162",
+"ln -s s162 s163",
+"ln -s s163 s164",
+"ln -s s164 s165",
+"ln -s s165 s166",
+"ln -s s166 s167",
+"ln -s s167 s168",
+"ln -s s168 s169",
+"ln -s s169 s170",
+"ln -s s170 s171",
+"ln -s s171 s172",
+"ln -s s172 s173",
+"ln -s s173 s174",
+"ln -s s174 s175",
+"ln -s s175 s176",
+"ln -s s176 s177",
+"ln -s s177 s178",
+"ln -s s178 s179",
+"ln -s s179 s180",
+"ln -s s180 s181",
+"ln -s s181 s182",
+"ln -s s182 s183",
+"ln -s s183 s184",
+"ln -s s184 s185",
+"ln -s s185 s186",
+"ln -s s186 s187",
+"ln -s s187 s188",
+"ln -s s188 s189",
+"ln -s s189 s190",
+"ln -s s190 s191",
+"ln -s s191 s192",
+"ln -s s192 s193",
+"ln -s s193 s194",
+"ln -s s194 s195",
+"ln -s s195 s196",
+"ln -s s196 s197",
+"ln -s s197 s198"
+],
+"name": "chain199"
+},
+{
+"dsn": "{d}/s199",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db s0",
+"ln -s s0 s1",
+"ln -s s1 s2",
+"ln -s s2 s3",
+"ln -s s3 s4",
+"ln -s s4 s5",
+"ln -s s5 s6",
+"ln -s s6 s7",
+"ln -s s7 s8",
+"ln -s s8 s9",
+"ln -s s9 s10",
+"ln -s s10 s11",
+"ln -s s11 s12",
+"ln -s s12 s13",
+"ln -s s13 s14",
+"ln -s s14 s15",
+"ln -s s15 s16",
+"ln -s s16 s17",
+"ln -s s17 s18",
+"ln -s s18 s19",
+"ln -s s19 s20",
+"ln -s s20 s21",
+"ln -s s21 s22",
+"ln -s s22 s23",
+"ln -s s23 s24",
+"ln -s s24 s25",
+"ln -s s25 s26",
+"ln -s s26 s27",
+"ln -s s27 s28",
+"ln -s s28 s29",
+"ln -s s29 s30",
+"ln -s s30 s31",
+"ln -s s31 s32",
+"ln -s s32 s33",
+"ln -s s33 s34",
+"ln -s s34 s35",
+"ln -s s35 s36",
+"ln -s s36 s37",
+"ln -s s37 s38",
+"ln -s s38 s39",
+"ln -s s39 s40",
+"ln -s s40 s41",
+"ln -s s41 s42",
+"ln -s s42 s43",
+"ln -s s43 s44",
+"ln -s s44 s45",
+"ln -s s45 s46",
+"ln -s s46 s47",
+"ln -s s47 s48",
+"ln -s s48 s49",
+"ln -s s49 s50",
+"ln -s s50 s51",
+"ln -s s51 s52",
+"ln -s s52 s53",
+"ln -s s53 s54",
+"ln -s s54 s55",
+"ln -s s55 s56",
+"ln -s s56 s57",
+"ln -s s57 s58",
+"ln -s s58 s59",
+"ln -s s59 s60",
+"ln -s s60 s61",
+"ln -s s61 s62",
+"ln -s s62 s63",
+"ln -s s63 s64",
+"ln -s s64 s65",
+"ln -s s65 s66",
+"ln -s s66 s67",
+"ln -s s67 s68",
+"ln -s s68 s69",
+"ln -s s69 s70",
+"ln -s s70 s71",
+"ln -s s71 s72",
+"ln -s s72 s73",
+"ln -s s73 s74",
+"ln -s s74 s75",
+"ln -s s75 s76",
+"ln -s s76 s77",
+"ln -s s77 s78",
+"ln -s s78 s79",
+"ln -s s79 s80",
+"ln -s s80 s81",
+"ln -s s81 s82",
+"ln -s s82 s83",
+"ln -s s83 s84",
+"ln -s s84 s85",
+"ln -s s85 s86",
+"ln -s s86 s87",
+"ln -s s87 s88",
+"ln -s s88 s89",
+"ln -s s89 s90",
+"ln -s s90 s91",
+"ln -s s91 s92",
+"ln -s s92 s93",
+"ln -s s93 s94",
+"ln -s s94 s95",
+"ln -s s95 s96",
+"ln -s s96 s97",
+"ln -s s97 s98",
+"ln -s s98 s99",
+"ln -s s99 s100",
+"ln -s s100 s101",
+"ln -s s101 s102",
+"ln -s s102 s103",
+"ln -s s103 s104",
+"ln -s s104 s105",
+"ln -s s105 s106",
+"ln -s s106 s107",
+"ln -s s107 s108",
+"ln -s s108 s109",
+"ln -s s109 s110",
+"ln -s s110 s111",
+"ln -s s111 s112",
+"ln -s s112 s113",
+"ln -s s113 s114",
+"ln -s s114 s115",
+"ln -s s115 s116",
+"ln -s s116 s117",
+"ln -s s117 s118",
+"ln -s s118 s119",
+"ln -s s119 s120",
+"ln -s s120 s121",
+"ln -s s121 s122",
+"ln -s s122 s123",
+"ln -s s123 s124",
+"ln -s s124 s125",
+"ln -s s125 s126",
+"ln -s s126 s127",
+"ln -s s127 s128",
+"ln -s s128 s129",
+"ln -s s129 s130",
+"ln -s s130 s131",
+"ln -s s131 s132",
+"ln -s s132 s133",
+"ln -s s133 s134",
+"ln -s s134 s135",
+"ln -s s135 s136",
+"ln -s s136 s137",
+"ln -s s137 s138",
+"ln -s s138 s139",
+"ln -s s139 s140",
+"ln -s s140 s141",
+"ln -s s141 s142",
+"ln -s s142 s143",
+"ln -s s143 s144",
+"ln -s s144 s145",
+"ln -s s145 s146",
+"ln -s s146 s147",
+"ln -s s147 s148",
+"ln -s s148 s149",
+"ln -s s149 s150",
+"ln -s s150 s151",
+"ln -s s151 s152",
+"ln -s s152 s153",
+"ln -s s153 s154",
+"ln -s s154 s155",
+"ln -s s155 s156",
+"ln -s s156 s157",
+"ln -s s157 s158",
+"ln -s s158 s159",
+"ln -s s159 s160",
+"ln -s s160 s161",
+"ln -s s161 s162",
+"ln -s s162 s163",
+"ln -s s163 s164",
+"ln -s s164 s165",
+"ln -s s165 s166",
+"ln -s s166 s167",
+"ln -s s167 s168",
+"ln -s s168 s169",
+"ln -s s169 s170",
+"ln -s s170 s171",
+"ln -s s171 s172",
+"ln -s s172 s173",
+"ln -s s173 s174",
+"ln -s s174 s175",
+"ln -s s175 s176",
+"ln -s s176 s177",
+"ln -s s177 s178",
+"ln -s s178 s179",
+"ln -s s179 s180",
+"ln -s s180 s181",
+"ln -s s181 s182",
+"ln -s s182 s183",
+"ln -s s183 s184",
+"ln -s s184 s185",
+"ln -s s185 s186",
+"ln -s s186 s187",
+"ln -s s187 s188",
+"ln -s s188 s189",
+"ln -s s189 s190",
+"ln -s s190 s191",
+"ln -s s191 s192",
+"ln -s s192 s193",
+"ln -s s193 s194",
+"ln -s s194 s195",
+"ln -s s195 s196",
+"ln -s s196 s197",
+"ln -s s197 s198",
+"ln -s s198 s199"
+],
+"name": "chain200"
+},
+{
+"dsn": "{d}/s200",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db s0",
+"ln -s s0 s1",
+"ln -s s1 s2",
+"ln -s s2 s3",
+"ln -s s3 s4",
+"ln -s s4 s5",
+"ln -s s5 s6",
+"ln -s s6 s7",
+"ln -s s7 s8",
+"ln -s s8 s9",
+"ln -s s9 s10",
+"ln -s s10 s11",
+"ln -s s11 s12",
+"ln -s s12 s13",
+"ln -s s13 s14",
+"ln -s s14 s15",
+"ln -s s15 s16",
+"ln -s s16 s17",
+"ln -s s17 s18",
+"ln -s s18 s19",
+"ln -s s19 s20",
+"ln -s s20 s21",
+"ln -s s21 s22",
+"ln -s s22 s23",
+"ln -s s23 s24",
+"ln -s s24 s25",
+"ln -s s25 s26",
+"ln -s s26 s27",
+"ln -s s27 s28",
+"ln -s s28 s29",
+"ln -s s29 s30",
+"ln -s s30 s31",
+"ln -s s31 s32",
+"ln -s s32 s33",
+"ln -s s33 s34",
+"ln -s s34 s35",
+"ln -s s35 s36",
+"ln -s s36 s37",
+"ln -s s37 s38",
+"ln -s s38 s39",
+"ln -s s39 s40",
+"ln -s s40 s41",
+"ln -s s41 s42",
+"ln -s s42 s43",
+"ln -s s43 s44",
+"ln -s s44 s45",
+"ln -s s45 s46",
+"ln -s s46 s47",
+"ln -s s47 s48",
+"ln -s s48 s49",
+"ln -s s49 s50",
+"ln -s s50 s51",
+"ln -s s51 s52",
+"ln -s s52 s53",
+"ln -s s53 s54",
+"ln -s s54 s55",
+"ln -s s55 s56",
+"ln -s s56 s57",
+"ln -s s57 s58",
+"ln -s s58 s59",
+"ln -s s59 s60",
+"ln -s s60 s61",
+"ln -s s61 s62",
+"ln -s s62 s63",
+"ln -s s63 s64",
+"ln -s s64 s65",
+"ln -s s65 s66",
+"ln -s s66 s67",
+"ln -s s67 s68",
+"ln -s s68 s69",
+"ln -s s69 s70",
+"ln -s s70 s71",
+"ln -s s71 s72",
+"ln -s s72 s73",
+"ln -s s73 s74",
+"ln -s s74 s75",
+"ln -s s75 s76",
+"ln -s s76 s77",
+"ln -s s77 s78",
+"ln -s s78 s79",
+"ln -s s79 s80",
+"ln -s s80 s81",
+"ln -s s81 s82",
+"ln -s s82 s83",
+"ln -s s83 s84",
+"ln -s s84 s85",
+"ln -s s85 s86",
+"ln -s s86 s87",
+"ln -s s87 s88",
+"ln -s s88 s89",
+"ln -s s89 s90",
+"ln -s s90 s91",
+"ln -s s91 s92",
+"ln -s s92 s93",
+"ln -s s93 s94",
+"ln -s s94 s95",
+"ln -s s95 s96",
+"ln -s s96 s97",
+"ln -s s97 s98",
+"ln -s s98 s99",
+"ln -s s99 s100",
+"ln -s s100 s101",
+"ln -s s101 s102",
+"ln -s s102 s103",
+"ln -s s103 s104",
+"ln -s s104 s105",
+"ln -s s105 s106",
+"ln -s s106 s107",
+"ln -s s107 s108",
+"ln -s s108 s109",
+"ln -s s109 s110",
+"ln -s s110 s111",
+"ln -s s111 s112",
+"ln -s s112 s113",
+"ln -s s113 s114",
+"ln -s s114 s115",
+"ln -s s115 s116",
+"ln -s s116 s117",
+"ln -s s117 s118",
+"ln -s s118 s119",
+"ln -s s119 s120",
+"ln -s s120 s121",
+"ln -s s121 s122",
+"ln -s s122 s123",
+"ln -s s123 s124",
+"ln -s s124 s125",
+"ln -s s125 s126",
+"ln -s s126 s127",
+"ln -s s127 s128",
+"ln -s s128 s129",
+"ln -s s129 s130",
+"ln -s s130 s131",
+"ln -s s131 s132",
+"ln -s s132 s133",
+"ln -s s133 s134",
+"ln -s s134 s135",
+"ln -s s135 s136",
+"ln -s s136 s137",
+"ln -s s137 s138",
+"ln -s s138 s139",
+"ln -s s139 s140",
+"ln -s s140 s141",
+"ln -s s141 s142",
+"ln -s s142 s143",
+"ln -s s143 s144",
+"ln -s s144 s145",
+"ln -s s145 s146",
+"ln -s s146 s147",
+"ln -s s147 s148",
+"ln -s s148 s149",
+"ln -s s149 s150",
+"ln -s s150 s151",
+"ln -s s151 s152",
+"ln -s s152 s153",
+"ln -s s153 s154",
+"ln -s s154 s155",
+"ln -s s155 s156",
+"ln -s s156 s157",
+"ln -s s157 s158",
+"ln -s s158 s159",
+"ln -s s159 s160",
+"ln -s s160 s161",
+"ln -s s161 s162",
+"ln -s s162 s163",
+"ln -s s163 s164",
+"ln -s s164 s165",
+"ln -s s165 s166",
+"ln -s s166 s167",
+"ln -s s167 s168",
+"ln -s s168 s169",
+"ln -s s169 s170",
+"ln -s s170 s171",
+"ln -s s171 s172",
+"ln -s s172 s173",
+"ln -s s173 s174",
+"ln -s s174 s175",
+"ln -s s175 s176",
+"ln -s s176 s177",
+"ln -s s177 s178",
+"ln -s s178 s179",
+"ln -s s179 s180",
+"ln -s s180 s181",
+"ln -s s181 s182",
+"ln -s s182 s183",
+"ln -s s183 s184",
+"ln -s s184 s185",
+"ln -s s185 s186",
+"ln -s s186 s187",
+"ln -s s187 s188",
+"ln -s s188 s189",
+"ln -s s189 s190",
+"ln -s s190 s191",
+"ln -s s191 s192",
+"ln -s s192 s193",
+"ln -s s193 s194",
+"ln -s s194 s195",
+"ln -s s195 s196",
+"ln -s s196 s197",
+"ln -s s197 s198",
+"ln -s s198 s199",
+"ln -s s199 s200"
+],
+"name": "chain201"
+},
+{
+"dsn": "{d}/s201",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db s0",
+"ln -s s0 s1",
+"ln -s s1 s2",
+"ln -s s2 s3",
+"ln -s s3 s4",
+"ln -s s4 s5",
+"ln -s s5 s6",
+"ln -s s6 s7",
+"ln -s s7 s8",
+"ln -s s8 s9",
+"ln -s s9 s10",
+"ln -s s10 s11",
+"ln -s s11 s12",
+"ln -s s12 s13",
+"ln -s s13 s14",
+"ln -s s14 s15",
+"ln -s s15 s16",
+"ln -s s16 s17",
+"ln -s s17 s18",
+"ln -s s18 s19",
+"ln -s s19 s20",
+"ln -s s20 s21",
+"ln -s s21 s22",
+"ln -s s22 s23",
+"ln -s s23 s24",
+"ln -s s24 s25",
+"ln -s s25 s26",
+"ln -s s26 s27",
+"ln -s s27 s28",
+"ln -s s28 s29",
+"ln -s s29 s30",
+"ln -s s30 s31",
+"ln -s s31 s32",
+"ln -s s32 s33",
+"ln -s s33 s34",
+"ln -s s34 s35",
+"ln -s s35 s36",
+"ln -s s36 s37",
+"ln -s s37 s38",
+"ln -s s38 s39",
+"ln -s s39 s40",
+"ln -s s40 s41",
+"ln -s s41 s42",
+"ln -s s42 s43",
+"ln -s s43 s44",
+"ln -s s44 s45",
+"ln -s s45 s46",
+"ln -s s46 s47",
+"ln -s s47 s48",
+"ln -s s48 s49",
+"ln -s s49 s50",
+"ln -s s50 s51",
+"ln -s s51 s52",
+"ln -s s52 s53",
+"ln -s s53 s54",
+"ln -s s54 s55",
+"ln -s s55 s56",
+"ln -s s56 s57",
+"ln -s s57 s58",
+"ln -s s58 s59",
+"ln -s s59 s60",
+"ln -s s60 s61",
+"ln -s s61 s62",
+"ln -s s62 s63",
+"ln -s s63 s64",
+"ln -s s64 s65",
+"ln -s s65 s66",
+"ln -s s66 s67",
+"ln -s s67 s68",
+"ln -s s68 s69",
+"ln -s s69 s70",
+"ln -s s70 s71",
+"ln -s s71 s72",
+"ln -s s72 s73",
+"ln -s s73 s74",
+"ln -s s74 s75",
+"ln -s s75 s76",
+"ln -s s76 s77",
+"ln -s s77 s78",
+"ln -s s78 s79",
+"ln -s s79 s80",
+"ln -s s80 s81",
+"ln -s s81 s82",
+"ln -s s82 s83",
+"ln -s s83 s84",
+"ln -s s84 s85",
+"ln -s s85 s86",
+"ln -s s86 s87",
+"ln -s s87 s88",
+"ln -s s88 s89",
+"ln -s s89 s90",
+"ln -s s90 s91",
+"ln -s s91 s92",
+"ln -s s92 s93",
+"ln -s s93 s94",
+"ln -s s94 s95",
+"ln -s s95 s96",
+"ln -s s96 s97",
+"ln -s s97 s98",
+"ln -s s98 s99",
+"ln -s s99 s100",
+"ln -s s100 s101",
+"ln -s s101 s102",
+"ln -s s102 s103",
+"ln -s s103 s104",
+"ln -s s104 s105",
+"ln -s s105 s106",
+"ln -s s106 s107",
+"ln -s s107 s108",
+"ln -s s108 s109",
+"ln -s s109 s110",
+"ln -s s110 s111",
+"ln -s s111 s112",
+"ln -s s112 s113",
+"ln -s s113 s114",
+"ln -s s114 s115",
+"ln -s s115 s116",
+"ln -s s116 s117",
+"ln -s s117 s118",
+"ln -s s118 s119",
+"ln -s s119 s120",
+"ln -s s120 s121",
+"ln -s s121 s122",
+"ln -s s122 s123",
+"ln -s s123 s124",
+"ln -s s124 s125",
+"ln -s s125 s126",
+"ln -s s126 s127",
+"ln -s s127 s128",
+"ln -s s128 s129",
+"ln -s s129 s130",
+"ln -s s130 s131",
+"ln -s s131 s132",
+"ln -s s132 s133",
+"ln -s s133 s134",
+"ln -s s134 s135",
+"ln -s s135 s136",
+"ln -s s136 s137",
+"ln -s s137 s138",
+"ln -s s138 s139",
+"ln -s s139 s140",
+"ln -s s140 s141",
+"ln -s s141 s142",
+"ln -s s142 s143",
+"ln -s s143 s144",
+"ln -s s144 s145",
+"ln -s s145 s146",
+"ln -s s146 s147",
+"ln -s s147 s148",
+"ln -s s148 s149",
+"ln -s s149 s150",
+"ln -s s150 s151",
+"ln -s s151 s152",
+"ln -s s152 s153",
+"ln -s s153 s154",
+"ln -s s154 s155",
+"ln -s s155 s156",
+"ln -s s156 s157",
+"ln -s s157 s158",
+"ln -s s158 s159",
+"ln -s s159 s160",
+"ln -s s160 s161",
+"ln -s s161 s162",
+"ln -s s162 s163",
+"ln -s s163 s164",
+"ln -s s164 s165",
+"ln -s s165 s166",
+"ln -s s166 s167",
+"ln -s s167 s168",
+"ln -s s168 s169",
+"ln -s s169 s170",
+"ln -s s170 s171",
+"ln -s s171 s172",
+"ln -s s172 s173",
+"ln -s s173 s174",
+"ln -s s174 s175",
+"ln -s s175 s176",
+"ln -s s176 s177",
+"ln -s s177 s178",
+"ln -s s178 s179",
+"ln -s s179 s180",
+"ln -s s180 s181",
+"ln -s s181 s182",
+"ln -s s182 s183",
+"ln -s s183 s184",
+"ln -s s184 s185",
+"ln -s s185 s186",
+"ln -s s186 s187",
+"ln -s s187 s188",
+"ln -s s188 s189",
+"ln -s s189 s190",
+"ln -s s190 s191",
+"ln -s s191 s192",
+"ln -s s192 s193",
+"ln -s s193 s194",
+"ln -s s194 s195",
+"ln -s s195 s196",
+"ln -s s196 s197",
+"ln -s s197 s198",
+"ln -s s198 s199",
+"ln -s s199 s200",
+"ln -s s200 s201"
+],
+"name": "chain202"
+},
+{
+"dsn": "{d}/s202",
+"files": [
+"plain.db"
+],
+"sh": [
+"ln -s plain.db s0",
+"ln -s s0 s1",
+"ln -s s1 s2",
+"ln -s s2 s3",
+"ln -s s3 s4",
+"ln -s s4 s5",
+"ln -s s5 s6",
+"ln -s s6 s7",
+"ln -s s7 s8",
+"ln -s s8 s9",
+"ln -s s9 s10",
+"ln -s s10 s11",
+"ln -s s11 s12",
+"ln -s s12 s13",
+"ln -s s13 s14",
+"ln -s s14 s15",
+"ln -s s15 s16",
+"ln -s s16 s17",
+"ln -s s17 s18",
+"ln -s s18 s19",
+"ln -s s19 s20",
+"ln -s s20 s21",
+"ln -s s21 s22",
+"ln -s s22 s23",
+"ln -s s23 s24",
+"ln -s s24 s25",
+"ln -s s25 s26",
+"ln -s s26 s27",
+"ln -s s27 s28",
+"ln -s s28 s29",
+"ln -s s29 s30",
+"ln -s s30 s31",
+"ln -s s31 s32",
+"ln -s s32 s33",
+"ln -s s33 s34",
+"ln -s s34 s35",
+"ln -s s35 s36",
+"ln -s s36 s37",
+"ln -s s37 s38",
+"ln -s s38 s39",
+"ln -s s39 s40",
+"ln -s s40 s41",
+"ln -s s41 s42",
+"ln -s s42 s43",
+"ln -s s43 s44",
+"ln -s s44 s45",
+"ln -s s45 s46",
+"ln -s s46 s47",
+"ln -s s47 s48",
+"ln -s s48 s49",
+"ln -s s49 s50",
+"ln -s s50 s51",
+"ln -s s51 s52",
+"ln -s s52 s53",
+"ln -s s53 s54",
+"ln -s s54 s55",
+"ln -s s55 s56",
+"ln -s s56 s57",
+"ln -s s57 s58",
+"ln -s s58 s59",
+"ln -s s59 s60",
+"ln -s s60 s61",
+"ln -s s61 s62",
+"ln -s s62 s63",
+"ln -s s63 s64",
+"ln -s s64 s65",
+"ln -s s65 s66",
+"ln -s s66 s67",
+"ln -s s67 s68",
+"ln -s s68 s69",
+"ln -s s69 s70",
+"ln -s s70 s71",
+"ln -s s71 s72",
+"ln -s s72 s73",
+"ln -s s73 s74",
+"ln -s s74 s75",
+"ln -s s75 s76",
+"ln -s s76 s77",
+"ln -s s77 s78",
+"ln -s s78 s79",
+"ln -s s79 s80",
+"ln -s s80 s81",
+"ln -s s81 s82",
+"ln -s s82 s83",
+"ln -s s83 s84",
+"ln -s s84 s85",
+"ln -s s85 s86",
+"ln -s s86 s87",
+"ln -s s87 s88",
+"ln -s s88 s89",
+"ln -s s89 s90",
+"ln -s s90 s91",
+"ln -s s91 s92",
+"ln -s s92 s93",
+"ln -s s93 s94",
+"ln -s s94 s95",
+"ln -s s95 s96",
+"ln -s s96 s97",
+"ln -s s97 s98",
+"ln -s s98 s99",
+"ln -s s99 s100",
+"ln -s s100 s101",
+"ln -s s101 s102",
+"ln -s s102 s103",
+"ln -s s103 s104",
+"ln -s s104 s105",
+"ln -s s105 s106",
+"ln -s s106 s107",
+"ln -s s107 s108",
+"ln -s s108 s109",
+"ln -s s109 s110",
+"ln -s s110 s111",
+"ln -s s111 s112",
+"ln -s s112 s113",
+"ln -s s113 s114",
+"ln -s s114 s115",
+"ln -s s115 s116",
+"ln -s s116 s117",
+"ln -s s117 s118",
+"ln -s s118 s119",
+"ln -s s119 s120",
+"ln -s s120 s121",
+"ln -s s121 s122",
+"ln -s s122 s123",
+"ln -s s123 s124",
+"ln -s s124 s125",
+"ln -s s125 s126",
+"ln -s s126 s127",
+"ln -s s127 s128",
+"ln -s s128 s129",
+"ln -s s129 s130",
+"ln -s s130 s131",
+"ln -s s131 s132",
+"ln -s s132 s133",
+"ln -s s133 s134",
+"ln -s s134 s135",
+"ln -s s135 s136",
+"ln -s s136 s137",
+"ln -s s137 s138",
+"ln -s s138 s139",
+"ln -s s139 s140",
+"ln -s s140 s141",
+"ln -s s141 s142",
+"ln -s s142 s143",
+"ln -s s143 s144",
+"ln -s s144 s145",
+"ln -s s145 s146",
+"ln -s s146 s147",
+"ln -s s147 s148",
+"ln -s s148 s149",
+"ln -s s149 s150",
+"ln -s s150 s151",
+"ln -s s151 s152",
+"ln -s s152 s153",
+"ln -s s153 s154",
+"ln -s s154 s155",
+"ln -s s155 s156",
+"ln -s s156 s157",
+"ln -s s157 s158",
+"ln -s s158 s159",
+"ln -s s159 s160",
+"ln -s s160 s161",
+"ln -s s161 s162",
+"ln -s s162 s163",
+"ln -s s163 s164",
+"ln -s s164 s165",
+"ln -s s165 s166",
+"ln -s s166 s167",
+"ln -s s167 s168",
+"ln -s s168 s169",
+"ln -s s169 s170",
+"ln -s s170 s171",
+"ln -s s171 s172",
+"ln -s s172 s173",
+"ln -s s173 s174",
+"ln -s s174 s175",
+"ln -s s175 s176",
+"ln -s s176 s177",
+"ln -s s177 s178",
+"ln -s s178 s179",
+"ln -s s179 s180",
+"ln -s s180 s181",
+"ln -s s181 s182",
+"ln -s s182 s183",
+"ln -s s183 s184",
+"ln -s s184 s185",
+"ln -s s185 s186",
+"ln -s s186 s187",
+"ln -s s187 s188",
+"ln -s s188 s189",
+"ln -s s189 s190",
+"ln -s s190 s191",
+"ln -s s191 s192",
+"ln -s s192 s193",
+"ln -s s193 s194",
+"ln -s s194 s195",
+"ln -s s195 s196",
+"ln -s s196 s197",
+"ln -s s197 s198",
+"ln -s s198 s199",
+"ln -s s199 s200",
+"ln -s s200 s201",
+"ln -s s201 s202"
+],
+"name": "chain203"
+},
+{
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"touch plain.db-journal",
+"chmod 000 plain.db-journal",
+"chmod 666 plain.db"
+],
+"nobody": true,
+"name": "empty unreadable journal"
+},
+{
+"dsn": "file:{d}/plain.db?mode=ro",
+"files": [
+"plain.db"
+],
+"sh": [
+"touch plain.db-journal",
+"chmod 000 plain.db-journal"
+],
+"nobody": true,
+"name": "empty unreadable journal ro"
+},
+{
+"dsn": "{d}/sub/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db* sub/",
+"chmod 666 sub/hot_journal.db",
+"chown 65534 sub/hot_journal.db-journal",
+"chmod 1777 sub"
+],
+"nobody": true,
+"name": "hj sticky own journal"
+},
+{
+"dsn": "{d}/sub/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db* sub/",
+"chmod 666 sub/hot_journal.db sub/hot_journal.db-journal",
+"chown 65534 sub",
+"chmod 1755 sub"
+],
+"nobody": true,
+"name": "hj sticky own dir"
+},
+{
+"dsn": "{d}/sub/hot_journal.db",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db* sub/",
+"chmod 666 sub/hot_journal.db sub/hot_journal.db-journal",
+"chmod 333 sub"
+],
+"nobody": true,
+"name": "hj dir333"
+},
+{
+"dsn": "{d}/sub/hot_journal.db?_loc=UTC&_auth",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"mkdir sub",
+"mv hot_journal.db* sub/",
+"chmod 000 sub/hot_journal.db-journal",
+"chmod 666 sub/hot_journal.db"
+],
+"nobody": true,
+"name": "hj unreadable + auth"
+},
+{
+"dsn": "{d}/hot_journal.db?_auto_vacuum=0&_auth",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"nobody": true,
+"name": "hj unreadable + av0 auth"
+},
+{
+"dsn": "{d}/hot_journal.db?_journal_mode=WAL",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"chmod 000 hot_journal.db-journal",
+"chmod 666 hot_journal.db"
+],
+"nobody": true,
+"name": "hj unreadable + jm"
+}
+]

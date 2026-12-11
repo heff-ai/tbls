@@ -251,6 +251,7 @@ fn doc_outputs_match_recorded() {
         let env = GoEnv {
             cwd: Some(cwd.to_str().expect("path").to_string()),
             east_asian: false,
+            escaped: false,
         };
         let mut stdout = Vec::new();
         output(&s, &c, true, &env, &mut stdout).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -472,6 +473,7 @@ fn diff_matches_recorded() {
         let env = GoEnv {
             cwd: Some(cwd_s.clone()),
             east_asian: false,
+            escaped: false,
         };
         let (stdout, status) = match diff_schema_and_docs(doc_path, &s, &c, &env) {
             Ok(d) => {
@@ -543,6 +545,7 @@ fn doc_command_matches_recorded() {
         let env = GoEnv {
             cwd: Some(cwd.to_str().expect("path").to_string()),
             east_asian: false,
+            escaped: false,
         };
         let mut writer = RecordedImages(images);
         let er: Option<&mut dyn ErImageWriter> = if c.need_to_generate_er_images() {
@@ -587,6 +590,7 @@ fn doc_without_image_writer_is_unsupported() {
     let env = GoEnv {
         cwd: Some(cwd.to_str().expect("path").to_string()),
         east_asian: false,
+        escaped: false,
     };
     let mut stdout = Vec::new();
     let r = doc(&s, &c, true, true, None, &env, &mut stdout);

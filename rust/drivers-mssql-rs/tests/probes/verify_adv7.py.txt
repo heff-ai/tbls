@@ -1,0 +1,14 @@
+CASES = []
+def c(name, url, env=None):
+    CASES.append({"name": name, "dsn": {"url": url}, "env": env or {}, "timeout": 60})
+c("br-strasse-lower", "ms://SA:x@localhost/stra%C3%9Fe")
+c("br-STRASSE", "ms://SA:x@localhost/STRASSE")
+c("br-STRAsSE-upper-sharp", "ms://SA:x@localhost/STRA%E1%BA%9EE")
+c("br-greek-ypo", "ms://SA:x@localhost/%E1%BE%80x")
+c("br-greek-title", "ms://SA:x@localhost/%E1%BE%88X")
+c("br-dz", "ms://SA:x@localhost/%C7%84i")
+c("br-dz-lower", "ms://SA:x@localhost/%C7%86i")
+c("ntlm1-sharp-s", "ms://DOM%5Cu:%C5%BFtra%C3%9Fe@localhost:47565/master")
+c("ntlm1-sharp-s-wrong", "ms://DOM%5Cu:stra%C3%9Fe@localhost:47565/master")
+c("ntlm2-sharp-s-user", "ms://DOM%5Cstra%C3%9Fe%E1%BE%80:%C5%BFtra%C3%9Fe@localhost:47566/master")
+c("ntlm2-sharp-s", "ms://D%C3%9F%5Cu:%C5%BFtra%C3%9Fe@localhost:47566/master")

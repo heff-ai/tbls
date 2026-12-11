@@ -78,6 +78,43 @@ fn hex(s: &str) -> Vec<u8> {
         .collect()
 }
 
+/// Requests to several OCSP responders of one certificate go out concurrently (in Go and in
+/// the port): a run of consecutive `OCSP POST` lines is compared as a sorted run.
+/// The CSOT `maxTimeMS` values (the remaining time of an operation) vary from run to run:
+/// compared as present, each at most the case's timeoutMS.
+fn norm_max_time(log: &str) -> String {
+    let mut out = String::new();
+    let mut rest = log;
+    while let Some(i) = rest.find("maxTimeMS: NumberLong(") {
+        out.push_str(&rest[..i + 22]);
+        rest = &rest[i + 22..];
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let v: u64 = rest[..digits].parse().unwrap();
+        assert!(v > 0 && v <= 10_250, "maxTimeMS {v}");
+        out.push_str("<n>");
+        rest = &rest[digits..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn sort_ocsp_runs(log: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let mut run: Vec<&str> = Vec::new();
+    for l in log.lines() {
+        if l.starts_with("OCSP POST ") {
+            run.push(l);
+            continue;
+        }
+        run.sort_unstable();
+        out.append(&mut run);
+        out.push(l);
+    }
+    run.sort_unstable();
+    out.append(&mut run);
+    out.join("\n")
+}
+
 /// Go's MONGODB-AWS final messages: the Authorization the port computes for the same date and
 /// server nonce must be Go's.
 fn check_aws(dsn: &str, aws: &str) -> usize {
@@ -175,8 +212,8 @@ fn mock_servers_match_go() {
                 other => panic!("case {n} {dsn}: {other:?}"),
             }
             assert_eq!(
-                m.log(),
-                exp["requests"].as_str().unwrap(),
+                sort_ocsp_runs(&norm_max_time(&m.log())),
+                sort_ocsp_runs(&norm_max_time(exp["requests"].as_str().unwrap())),
                 "case {n} {dsn}: requests"
             );
             same += 1;

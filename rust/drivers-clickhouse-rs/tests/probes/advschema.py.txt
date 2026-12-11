@@ -1,0 +1,45 @@
+"""Builds the w7adv database of adv3.py.txt / adv5.py.txt (unusual schemas): writes adv.sql
+(one statement per line), then POSTs each statement to the throwaway server's HTTP port
+(argv[1], e.g. http://127.0.0.1:18123/; X-ClickHouse-User/Key from argv[2], argv[3]).
+On ClickHouse 24.4 the TTL of the key column `ts` is moved to a column `t2`; on 25.8 the
+ReplacingMergeTree with a projection and the empty column name are refused (as recorded)."""
+import sys, urllib.request
+qs = []
+A = qs.append
+A("CREATE DATABASE IF NOT EXISTS w7adv")
+A("CREATE TABLE w7adv.`ユニ code` (`列 1` String COMMENT 'コメント\\n改行\\ttab', `a.b` UInt8 COMMENT 'dot', `q\"x` Int8 COMMENT 'it''s \"quoted\" `bt`', `bk``x` String DEFAULT 'd''ef' COMMENT '😀 emoji') ENGINE = MergeTree ORDER BY tuple() COMMENT 'テーブル\\r\\nCRLF'")
+A("CREATE TABLE w7adv.codecs (id UInt64 CODEC(Delta, ZSTD(3)), ts DateTime CODEC(DoubleDelta, LZ4), t2 DateTime TTL ts + INTERVAL 1 DAY, s String CODEC(NONE), e Int32 EPHEMERAL, d Int32 DEFAULT e * 2, n Nullable(Decimal(9,3)) DEFAULT NULL, lc LowCardinality(String) DEFAULT concat('a', toString(id)), INDEX i_mm id TYPE minmax GRANULARITY 4, INDEX i_set s TYPE set(100) GRANULARITY 1, INDEX i_ng lower(s) TYPE ngrambf_v1(3, 256, 2, 0) GRANULARITY 1, INDEX i_tok s TYPE tokenbf_v1(256, 2, 0) GRANULARITY 1, INDEX i_bf (id, s) TYPE bloom_filter(0.01) GRANULARITY 2, PROJECTION p (SELECT s, count() GROUP BY s), CONSTRAINT c_pos CHECK id >= 0) ENGINE = ReplacingMergeTree(ts) PARTITION BY toYYYYMM(ts) ORDER BY (id, s) PRIMARY KEY id SAMPLE BY id TTL ts + INTERVAL 1 YEAR SETTINGS index_granularity = 1024 COMMENT 'codecs, ttl, projections'")
+for eng in ["Log", "TinyLog", "StripeLog", "Memory", "Null", "Set", "Join(ANY, LEFT, k)"]:
+    A(f"CREATE TABLE w7adv.e_{eng.split('(')[0].lower()} (k UInt32, v String) ENGINE = {eng}")
+A("CREATE TABLE w7adv.buf (k UInt32, v String) ENGINE = Buffer(w7adv, e_log, 1, 10, 100, 10000, 1000000, 10000000, 100000000)")
+A("CREATE TABLE w7adv.mrg (k UInt32, v String) ENGINE = Merge(w7adv, '^e_')")
+A("CREATE TABLE w7adv.dist (k UInt32, v String) ENGINE = Distributed(default, w7adv, e_log, rand())")
+A("CREATE TABLE w7adv.gen (a UInt8, b String) ENGINE = GenerateRandom(1, 5, 3)")
+A("CREATE TABLE w7adv.src (k UInt32, v String) ENGINE = MergeTree ORDER BY k")
+A("CREATE TABLE w7adv.dst (k UInt32, c UInt64) ENGINE = SummingMergeTree ORDER BY k")
+A("CREATE MATERIALIZED VIEW w7adv.mv_to TO w7adv.dst AS SELECT k, count() AS c FROM w7adv.src GROUP BY k")
+A("CREATE MATERIALIZED VIEW w7adv.mv_inner ENGINE = AggregatingMergeTree ORDER BY k POPULATE AS SELECT k, uniqState(v) AS u FROM w7adv.src GROUP BY k")
+A("CREATE VIEW w7adv.v1 AS SELECT k, v FROM w7adv.src WHERE v != 'x' COMMENT 'a view'")
+A("CREATE VIEW w7adv.v2 (k UInt32) AS SELECT k FROM w7adv.v1")
+A("CREATE DICTIONARY w7adv.dict (k UInt64, v String DEFAULT '') PRIMARY KEY k SOURCE(CLICKHOUSE(TABLE 'src' DB 'w7adv')) LIFETIME(MIN 0 MAX 0) LAYOUT(HASHED()) COMMENT 'dict'")
+A("CREATE TABLE w7adv.dict_tbl (k UInt64, v String) ENGINE = Dictionary(w7adv.dict)")
+A("CREATE TABLE w7adv.wide (" + ", ".join(f"c{i} UInt8 COMMENT '{'x'*50}'" for i in range(2000)) + ") ENGINE = MergeTree ORDER BY tuple()")
+A("CREATE TABLE w7adv.longcomment (id UInt8) ENGINE = Memory COMMENT '" + ("long comment " * 90000) + "'")
+A("CREATE TABLE w7adv.longcomment2 (id UInt8) ENGINE = Memory COMMENT '" + ("abcdefghij" * 120000) + "'")
+A("CREATE FUNCTION w7adv_fn AS (x, y) -> if(x > y, concat('a''b', toString(x)), 'c\\nd')")
+A("CREATE FUNCTION w7adv_fn2 AS () -> 42")
+A("CREATE TABLE w7adv.agg (k UInt32, s AggregateFunction(uniq, String), ss SimpleAggregateFunction(sum, UInt64), arr Array(Array(LowCardinality(Nullable(String)))), m Map(LowCardinality(String), Nullable(UInt8)), t Tuple(UInt8, Tuple(a String, b Array(UInt8))), dt DateTime('Asia/Tokyo'), d32 Date32, en Enum8('a b' = 1, 'c''d' = -2, '' = 3), dec Decimal(76, 38), u128 UInt128, i8 Int8 ALIAS toInt8(k), fs FixedString(16) DEFAULT 'x' COMMENT '') ENGINE = AggregatingMergeTree ORDER BY k")
+A("CREATE TABLE w7adv.nested (id UInt8, n Nested(a String, b Nested(c UInt8))) ENGINE = MergeTree ORDER BY id")
+A("CREATE TABLE w7adv.`weird name with spaces` (`` UInt8) ENGINE = Memory")
+A("CREATE TABLE w7adv.`.inner_id.fake` (x UInt8) ENGINE = Memory")
+A("CREATE TABLE w7adv.`x.inner.y` (x UInt8) ENGINE = Memory")
+for i in range(1200):
+    A(f"CREATE TABLE w7adv.many_{i:04d} (id UInt8 COMMENT 'c{i}') ENGINE = Memory")
+open("adv.sql", "w").write("\n".join(qs) + "\n")
+S = "allow_suspicious_low_cardinality_types=1&max_query_size=100000000&allow_experimental_object_type=1"
+h = {"X-ClickHouse-User": sys.argv[2], "X-ClickHouse-Key": sys.argv[3]} if len(sys.argv) > 3 else {}
+for q in qs:
+    try:
+        urllib.request.urlopen(urllib.request.Request(sys.argv[1] + "?" + S, data=q.encode(), headers=h)).read()
+    except Exception as e:
+        print(q[:80], e.read()[:300] if hasattr(e, "read") else e)

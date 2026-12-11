@@ -1,0 +1,68 @@
+#!/bin/sh
+# Second verifier's throwaway servers (w7x-*, never the shared compose databases).
+# Scratch: W=/tmp/claude-0/s/471792556918/scratchpad/w7x-pg, PKI in $W/pki (the CA and
+# server.crt of datasource-http-rs/tests/probes/pki.go.txt, plus the certificates below).
+# Then: python3 -I run.py <cases> with run.py.txt and adv2_cases.py.txt (split per section)
+# and python3 -I fakesrv4.py (adv2_fakesrv4.py.txt) for the f4-* cases.
+W=/tmp/claude-0/s/471792556918/scratchpad/w7x-pg; P=$W/pki
+# PostgreSQL 10-17 (alpine) and 15/18 (debian), ssl off, scram: 457<version>
+for v in 10 11 12 13 14 16 17; do docker run -d --name w7x-pg$v -p 127.0.0.1:$((45700+v)):5432 \
+  -e POSTGRES_PASSWORD=pgpass -e POSTGRES_DB=testdb --tmpfs /var/lib/postgresql/data:uid=70,gid=70 postgres:$v-alpine; done
+docker run -d --name w7x-pg15 -p 127.0.0.1:45715:5432 -e POSTGRES_PASSWORD=pgpass -e POSTGRES_DB=testdb \
+  --tmpfs /var/lib/postgresql/data:uid=999,gid=999 postgres:15
+docker run -d --name w7x-pg18 -p 127.0.0.1:45718:5432 -e POSTGRES_PASSWORD=pgpass -e POSTGRES_DB=testdb \
+  -e PGDATA=/pgdata --tmpfs /pgdata:uid=999,gid=999 postgres:18
+# each: testdb <- testdata/ddl/postgres.sql (fails partly before 15), t95 <- postgres95.sql,
+# xs <- adv2_schema.sql.txt; pg18 also: databases virt, fkcomma, fkdot, fkambig, fkparen,
+# fkquote, period, nnull (one statement each, see adv2_schema.sql.txt's tail).
+# pg17 roles (ALTER ROLE ... SET): st1 statement_timeout=1, st50 =50, tt transaction_timeout=1,
+# idle idle_session_timeout=100, idle1 =1, sp search_path='"a, b"',public,'$user', spempty '',
+# setrole role=sp, lowpriv (no superuser; xs revokes SELECT on pg_description), logall
+# client_min_messages=log + log_statement=all, ro serializable/read only/deferrable, wm
+# work_mem=64kB + jit, dbg debug_print_parse + debug1, ses session_authorization=lowpriv;
+# rorole (default_transaction_read_only) and tzrole (TimeZone) on 10-17; database many (400
+# tables with foreign keys); roles one/two (not superuser, CONNECTION LIMIT 1) on pg17 and
+# without a limit on pg16 (t95 has only17 / only16 tables); databases corrupt_def/_con/_idx/
+# _trg/_fn: a node tree copied from table src to table victim (pg_attrdef.adbin,
+# pg_constraint.conbin, pg_index.indexprs, pg_trigger.tgqual, pg_proc.proargdefaults), so
+# the deparse fails with "invalid attnum" / "bogus varlevelsup" in the middle of a result.
+#
+# Certificates (signed by ca.crt with `openssl x509 -req -extfile ext.cnf`): server-p521
+# (P-521, SHA-512), server-sha1 (ecdsa-with-SHA1), server-eku (clientAuth only), server-ku
+# (keyUsage cRLSign only), server-crit (unknown critical extension), server-uri (URI/email
+# SANs only), server-neg (negative serial), server-pss (RSA-PSS key), server-rsa1024,
+# server-rsa8200, server-future (NotBefore 2031, adv2_futgen.go.txt), leaves under a non-CA
+# intermediate (nonca), a name-constrained intermediate (ncca: permitted DNS example.test)
+# and a pathlen:0 intermediate signing another intermediate (int0 -> int1).
+# xstart.sh: pg-start.sh.txt with pg_hba from $HBA and extra options $EXTRA.
+run() { name=$1; img=$2; port=$3; cert=$4; shift 4; docker run -d --name $name -p 127.0.0.1:$port:5432 \
+  -e POSTGRES_PASSWORD=pgpass -e POSTGRES_DB=testdb -e PGDATA=/pgdata --tmpfs /pgdata:uid=999,gid=999 \
+  -e CERT=$cert -v $P:/pki:ro "$@" --entrypoint /pki/xstart.sh $img; }
+run w7x-p521 postgres:18 45741 server-p521
+run w7x-sha1 postgres:18 45742 server-sha1
+run w7x-eku postgres:18 45743 server-eku
+run w7x-ku postgres:18 45744 server-ku
+run w7x-crit postgres:18 45745 server-crit
+run w7x-uri postgres:18 45746 server-uri
+run w7x-neg postgres:18 45747 server-neg
+run w7x-pss postgres:18 45748 server-pss
+run w7x-rsa1024 postgres:18 45749 server-rsa1024 -e OPENSSL_CONF=/pki/lowsec.cnf   # CipherString=DEFAULT:@SECLEVEL=0
+run w7x-nonca postgres:18 45750 server-bynonca-chain
+run w7x-nc postgres:18 45751 server-nc-chain
+run w7x-pl postgres:18 45752 server-pl-chain
+run w7x-future postgres:18 45753 server-future
+run w7x-rsa8200 postgres:18 45754 server-rsa8200
+run w7x-cbc12 postgres:18 45755 server -e "EXTRA=-c ssl_max_protocol_version=TLSv1.2 -c ssl_ciphers=ECDHE-ECDSA-AES128-SHA"
+run w7x-chacha12 postgres:18 45756 server -e "EXTRA=-c ssl_max_protocol_version=TLSv1.2 -c ssl_ciphers=ECDHE-ECDSA-CHACHA20-POLY1305"
+run w7x-p521kx12 postgres:18 45757 server -e "EXTRA=-c ssl_max_protocol_version=TLSv1.2 -c ssl_ecdh_curve=secp521r1"
+run w7x-p521kx13 postgres:18 45758 server -e "EXTRA=-c ssl_min_protocol_version=TLSv1.3 -c ssl_groups=secp521r1"
+run w7x-p384kx13 postgres:18 45759 server -e "EXTRA=-c ssl_min_protocol_version=TLSv1.3 -c ssl_groups=secp384r1"
+run w7x-ccm13 postgres:18 45760 server -e "EXTRA=-c ssl_min_protocol_version=TLSv1.3 -c ssl_tls13_ciphers=TLS_AES_128_CCM_SHA256"
+run w7x-chacha13 postgres:18 45761 server -e "EXTRA=-c ssl_min_protocol_version=TLSv1.3 -c ssl_tls13_ciphers=TLS_CHACHA20_POLY1305_SHA256"
+run w7x-ffdhe13 postgres:18 45762 server -e "EXTRA=-c ssl_min_protocol_version=TLSv1.3 -c ssl_groups=ffdhe2048"
+run w7x-x448 postgres:18 45763 server -e "EXTRA=-c ssl_min_protocol_version=TLSv1.3 -c ssl_groups=X448"
+run w7x-sha384-12 postgres:18 45764 server -e "EXTRA=-c ssl_max_protocol_version=TLSv1.2 -c ssl_ciphers=ECDHE-ECDSA-AES256-GCM-SHA384"
+run w7x-cbc256-12 postgres:18 45765 server -e "EXTRA=-c ssl_max_protocol_version=TLSv1.2 -c ssl_ciphers=ECDHE-ECDSA-AES256-SHA384"
+# pg_hba methods (roles identuser, ldapuser, ldapsearch, radiususer, rejectuser, gssu, pamu,
+# md5stored, nopw, nopwmd5, nopwpw, trustu, sslcert, nossl, sslonly, other; database nodb):
+run w7x-hba postgres:18 45770 server -e "HBA=local all all trust\nhost all identuser all ident\nhost all ldapuser all ldap ldapserver=127.0.0.1 ldapport=1 ldapprefix=\"cn=\" ldapsuffix=\",dc=x\"\nhost all ldapsearch all ldap ldapserver=127.0.0.1 ldapport=1 ldapbasedn=\"dc=x\"\nhost all radiususer all radius radiusservers=127.0.0.1 radiussecrets=x\nhost all rejectuser all reject\nhost nodb all all reject\nhost all gssu all gss\nhost all pamu all pam\nhost all md5stored all scram-sha-256\nhost all nopw all scram-sha-256\nhost all nopwmd5 all md5\nhost all nopwpw all password\nhost all trustu all trust\nhostssl all sslcert all cert\nhostnossl all nossl all trust\nhostssl all sslonly all scram-sha-256\nhost all postgres all scram-sha-256\nhost all all 10.0.0.0/8 trust"

@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37185/mockdb?loadBalanced=true&replicaSet=rs0",
+ "error": "error validating uri: loadBalanced cannot be set to true if a replica set name is specified",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "lb"
+}

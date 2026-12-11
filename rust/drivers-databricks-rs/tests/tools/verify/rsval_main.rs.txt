@@ -1,0 +1,39 @@
+use drivers_databricks_rs::govalue as g;
+use std::io::{BufRead, Write};
+fn main() {
+    let stdin = std::io::stdin();
+    let mut w = std::io::BufWriter::new(std::io::stdout());
+    for line in stdin.lock().lines() {
+        let line = line.unwrap();
+        let (kind, arg) = line.split_once('\t').unwrap();
+        let out = match kind {
+            "f64" | "f32" => {
+                let bits = u64::from_str_radix(arg, 16).unwrap();
+                let (f, b32) = if kind == "f32" { (f64::from(f32::from_bits(bits as u32)), true) } else { (f64::from_bits(bits), false) };
+                let j = if f.is_finite() { g::format_float_json(f, b32) } else { "SKIP".into() };
+                format!("{}|{}", g::format_float_g(f, b32), j)
+            }
+            "dec" => {
+                let (v, s) = arg.split_once(' ').unwrap();
+                let v: i128 = v.parse().unwrap();
+                let s: i32 = s.parse().unwrap();
+                let f = g::decimal_to_f64(v, s).map(|f| g::format_float_g(f, false)).unwrap_or("NONE".into());
+                format!("{}|{}", f, g::decimal_exact(v, s))
+            }
+            "ts" | "date" => match g::parse_datetime_utc(arg, kind == "ts") {
+                None => "ERR".into(),
+                Some(t) => format!("{}|{}", g::format_rfc3339_nano_utc(t), g::format_time_string_utc(t)),
+            },
+            "nanos" => {
+                let n: i128 = arg.parse().unwrap();
+                format!("{}|{}", g::format_rfc3339_nano_utc(n), g::format_time_string_utc(n))
+            }
+            "days" => {
+                let n: i128 = arg.parse().unwrap();
+                g::format_time_string_utc(n * 86_400 * 1_000_000_000)
+            }
+            _ => unreachable!(),
+        };
+        writeln!(w, "{kind}\t{arg}\t{out}").unwrap();
+    }
+}

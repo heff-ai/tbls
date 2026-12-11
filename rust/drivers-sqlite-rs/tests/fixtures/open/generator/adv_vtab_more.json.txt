@@ -1,0 +1,614 @@
+[
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(docid)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(docid)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(t)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(t)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(T)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(T)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(__langid)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(__langid)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(a, languageid=a)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(a, languageid=a)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(a, languageid=t)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(a, languageid=t)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(a, languageid=docid)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(a, languageid=docid)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(rowid)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(rowid)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(a, b, B)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, B)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(\"docid\")"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(\"docid\")"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts3(content=ct, languageid=id)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts4(a);",
+"CREATE VIRTUAL TABLE t USING fts4(content=ct, languageid=id)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, a)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(t)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(T)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(rank)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(Rowid)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a UNINDEXED)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a unindexed)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a UNINDEXED x)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a b)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(\"quoted col\")"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize=porter)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize=\"porter ascii\")"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='porter unicode61 remove_diacritics 0')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='unicode61 remove_diacritics 3')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='unicode61 categories \"L* N*\"')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='unicode61 categories Zz')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='unicode61 categories \"Xx\"')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='ascii tokenchars ab')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='ascii separators x')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='trigram')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='trigram case_sensitive 1')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='trigram case_sensitive 2')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='trigram remove_diacritics 1')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='trigram case_sensitive 1 remove_diacritics 1')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='nosuch')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='porter porter')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='unicode61 tokenchars')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='ascii x y')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='porter nosuch')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize=porter, tokenize=ascii)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix=2)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix='2 3')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix=0)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix=1000)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix=999)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix=x)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix='2,3')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix=' 2')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix='2 ')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix='')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, content='')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, content=ct)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, content=ct, content_rowid=id)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, content_rowid=id)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, contentless_delete=1)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, content='', contentless_delete=1)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, content='', contentless_delete=2)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, content='', contentless_unindexed=1)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, contentless_unindexed=1)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, columnsize=0)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, columnsize=2)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, columnsize=x)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail=none)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail=full)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail=column)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail=col)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail=c)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail=f)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail=n)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail='')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail=NONE)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokendata=1)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokendata=2)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, locale=1)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, locale=0)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, locale=x)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, unknown=x)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, rank='bm25(10.0)')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, rank='x')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, rank='bm25(')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, =x)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix=2, prefix=3)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, detail=none, detail=full)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, content=ct, content='')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a,)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5()"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, b=)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, \"b\"=c)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, b=\"c\")"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, b='c' d)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, [b]=c)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, b=c d)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, prefix=[2])"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, content=[ct])"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, b='c''d')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(x'00')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize = 'porter')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, tokenize='porter' x)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, 'b')"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, 'b' UNINDEXED)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, b UNINDEXED c)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING fts5(a, columnsize=1, detail=none, prefix='1 2 3', tokenize=porter)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING FTS5(a, detail=c)"
+],
+[
+"CREATE TABLE ct(id INTEGER PRIMARY KEY, body TEXT, lid INTEGER);\nCREATE VIRTUAL TABLE t USING fts5(a);",
+"CREATE VIRTUAL TABLE t USING Fts5(a, detail=c)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a, b)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a, b)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a, a)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a, a)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(ID, id, b)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(ID, id, b)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a, b, c)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a, b, c)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a, b, +c)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a, b, +c)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a, b, +c, d)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a, b, +c, d)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a, b, +a)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a, b, +a)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, +a)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, +a)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id INTEGER, a REAL, b REAL)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id INTEGER, a REAL, b REAL)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a b, c d)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a b, c d)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(\"id\", \"a\", \"b\")"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(\"id\", \"a\", \"b\")"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a, b, c, d, e, f, g, h, i, j)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a, b, c, d, e, f, g, h, i, j)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a, b, c, d, e, f, g, h, i, j, k, l)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a, b, c, d, e, f, g, h, i, j, k, l)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, a, b, +c, +c)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, a, b, +c, +c)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree(id, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11)"
+],
+[
+"CREATE VIRTUAL TABLE t USING rtree(id, x1, x2);",
+"CREATE VIRTUAL TABLE t USING rtree_i32(id, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11)"
+]
+]

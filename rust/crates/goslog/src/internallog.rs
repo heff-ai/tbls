@@ -28,7 +28,17 @@ pub const GOOGLE_KEYS: Keys = Keys {
 
 /// `checkLoggingLevel`: the level `GOOGLE_SDK_GO_LOGGING_LEVEL` asks for, if any.
 pub fn level_from_env(v: &str) -> Option<Level> {
-    match v.to_lowercase().as_str() {
+    // `strings.ToLower`: Unicode simple lower-case mapping per rune. Rust's `to_lowercase`
+    // is the full mapping, which differs only for U+0130 (`İ` -> `i` + U+0307; Go: `i`), so
+    // `İNFO` is `info` in Go.
+    let lower: String = v
+        .chars()
+        .map(|c| match c {
+            '\u{130}' => 'i',
+            c => c.to_lowercase().next().unwrap_or(c),
+        })
+        .collect();
+    match lower.as_str() {
         "debug" => Some(Level::Debug),
         "info" => Some(Level::Info),
         "warn" => Some(Level::Warn),
@@ -196,6 +206,16 @@ pub fn group_headers<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn env_levels() {
+        // strings.ToLower (simple mapping): U+0130 lowers to ASCII i, the Kelvin sign to k.
+        assert_eq!(level_from_env("\u{130}NFO"), Some(Level::Info));
+        assert_eq!(level_from_env("DeBuG"), Some(Level::Debug));
+        assert_eq!(level_from_env("\u{131}nfo"), None);
+        assert_eq!(level_from_env(" debug"), None);
+        assert_eq!(level_from_env("warning"), None);
+    }
 
     #[test]
     fn payloads() {

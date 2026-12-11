@@ -1,0 +1,44 @@
+"""Front door vs ./tbls on SQLite URLs (dburl -> go-sqlite3 DSN): stdout, stderr, exit code,
+files, and whether the front door fell back."""
+import hashlib, json, os, shutil, subprocess, sys
+GO = '/home/user/tbls/tbls'; RS = '/home/user/tbls/rust/app/target/debug/tbls'
+CAT = '/home/user/tbls/rust/crates/sqlite-catalog/tests/fixtures'
+base = '/tmp/w7-sqlite-adv-nr/fd'
+def state(d):
+    out = {}
+    for n in sorted(os.listdir(d)):
+        p = os.path.join(d, n)
+        out[n] = hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12] if os.path.isfile(p) else 'dir'
+    return out
+cases = [tuple(c) for c in json.load(open(sys.argv[1]))]
+tally = {'identical': 0, 'fallback': 0, 'different': 0}
+for argv, files in cases:
+    res = {}
+    for side, exe in (('go', GO), ('rs', RS)):
+        d = os.path.join(base, side)
+        shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+        for f in files:
+            src, _, dst = f.partition(':')
+            shutil.copy(os.path.join(CAT, src), os.path.join(d, dst))
+        log = os.path.join(base, 'fb.log')
+        if os.path.exists(log): os.remove(log)
+        env = dict(os.environ, RUST_ANYTHING_FALLBACK_LOG=log)
+        a = [x.replace('{d}', d) for x in argv]
+        p = subprocess.run([exe] + a, capture_output=True, cwd=d, env=env, timeout=60)
+        def norm(b): return b.decode('utf-8', 'replace').replace(d, '{d}')
+        files_after = state(d)
+        if os.path.isdir(os.path.join(d, 'out')):
+            files_after.update({'out/' + k: v for k, v in state(os.path.join(d, 'out')).items()})
+            files_after.pop('out', None)
+        res[side] = (norm(p.stdout), norm(p.stderr), p.returncode, files_after, os.path.exists(log) and os.path.getsize(log) > 0)
+    g, r = res['go'], res['rs']
+    if r[4]:
+        v = 'fallback'
+    elif g[:3] == r[:3]:
+        v = 'identical'
+    else:
+        v = 'different'
+    tally[v] += 1
+    filediff = '' if g[3] == r[3] else ' (files differ: ' + ','.join(sorted(k for k in set(g[3]) | set(r[3]) if g[3].get(k) != r[3].get(k))) + ')'
+    print(v, ' '.join(argv), '| exit', g[2], r[2], '|', g[1].strip()[:80], filediff)
+print(json.dumps(tally))

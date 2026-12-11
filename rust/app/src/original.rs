@@ -134,10 +134,11 @@ fn run_original(args: &[OsString], input: Option<&[u8]>) -> u8 {
     match status {
         Ok(status) => exit_code(status),
         Err(e) => {
-            eprintln!(
-                "front door: cannot run the original `{}`: {e}",
+            let line = format!(
+                "front door: cannot run the original `{}`: {e}\n",
                 RUN.join(" ")
             );
+            gostdio::print(gostdio::Stream::Stderr, line.as_bytes());
             127
         }
     }

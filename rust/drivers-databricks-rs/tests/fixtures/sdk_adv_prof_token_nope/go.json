@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "error": "failed to get table info: failed during request visitor: default auth: auth type \"nope\" not found, please check https://docs.databricks.com/en/dev-tools/auth.html#databricks-client-unified-authentication for a list of supported auth types. Config: host=https://dbc-mock.cloud.databricks.com:443, token=***, profile=p1, config_file=@FILES@/adv/token.cfg. Env: DATABRICKS_CONFIG_PROFILE, DATABRICKS_CONFIG_FILE"
+}

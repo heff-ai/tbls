@@ -39,6 +39,10 @@ pub struct PgError {
     /// A field Go keeps as raw bytes was not UTF-8 (a server whose messages are in a
     /// legacy encoding before `client_encoding` applies); a Rust `String` cannot hold it.
     pub non_utf8: bool,
+    /// A field without its NUL terminator, or no final NUL: lib/pq's `readBuf` panics
+    /// (`pq: invalid message format; expected string terminator`, or a slice bounds
+    /// `runtime.Error`), which ends Go with a stack trace while connecting.
+    pub malformed: bool,
 }
 
 impl PgError {
@@ -48,11 +52,13 @@ impl PgError {
         while i < body.len() && body[i] != 0 {
             let t = body[i];
             i += 1;
-            let end = body[i..]
-                .iter()
-                .position(|&b| b == 0)
-                .map(|p| i + p)
-                .unwrap_or(body.len());
+            let end = match body[i..].iter().position(|&b| b == 0) {
+                Some(p) => i + p,
+                None => {
+                    e.malformed = true;
+                    body.len()
+                }
+            };
             let raw = &body[i..end];
             let msg = String::from_utf8_lossy(raw).into_owned();
             if matches!(t, b'S' | b'C' | b'M' | b'P') && std::str::from_utf8(raw).is_err() {
@@ -66,6 +72,10 @@ impl PgError {
                 b'P' => e.position = msg,
                 _ => {}
             }
+        }
+        if i >= body.len() {
+            // `for t := r.byte(); t != 0; ...` reads past the end.
+            e.malformed = true;
         }
         e
     }
@@ -113,6 +123,9 @@ fn pos_to_line(pos: i64, lines: &[&str]) -> (i64, i64) {
 /// A server error after `handleError(err, query)`: a FATAL one makes lib/pq return
 /// `driver.ErrBadConn`, which database/sql answers by retrying on a new connection.
 fn server_error(e: &PgError, query: &str) -> Error {
+    if e.malformed {
+        return unsupported("malformed ErrorResponse (lib/pq's readBuf panics)");
+    }
     if e.non_utf8 {
         return unsupported("server error text is not UTF-8 (Go prints the raw bytes)");
     }
@@ -361,6 +374,9 @@ pub struct Conn {
     /// The configuration and environment this connection was opened with: database/sql
     /// opens another pooled connection with them ([`Conn::open_another`]).
     origin: Option<Box<(Config, Env)>>,
+    /// Which server this connection reached: the index of the host in the configuration's
+    /// host list and the peer address (TCP) or socket path (UNIX).
+    server: (usize, String),
 }
 
 /// Go `net.OpError` text for a failed connect (`syscall.Errno` text, from gonet).
@@ -711,7 +727,20 @@ impl Conn {
             return Err(unsupported("connection opened without a configuration"));
         };
         let (cfg, env) = origin;
-        let mut conn = hold_warnings(|| Self::connect(cfg, env))?;
+        let mut conn = hold_warnings(|| {
+            let conn = Self::connect(cfg, env)?;
+            // The port reads every result on the first connection; Go runs the per-table
+            // queries on this one. With several hosts (a host that admits one connection
+            // of the role, a failover), it can be another server with other answers.
+            if conn.server != self.server {
+                return Err(unsupported(format!(
+                    "database/sql's second pooled connection reached another server \
+                     (host #{} {}, the first is host #{} {})",
+                    conn.server.0, conn.server.1, self.server.0, self.server.1
+                )));
+            }
+            Ok(conn)
+        })?;
         conn.origin = Some(Box::new((cfg.clone(), env.clone())));
         Ok(conn)
     }
@@ -740,9 +769,12 @@ impl Conn {
         loop {
             // (host, port, error) of each failed attempt.
             let mut errs: Vec<(String, u16, String)> = Vec::new();
-            for host in cfg.hosts() {
+            for (i, host) in cfg.hosts().into_iter().enumerate() {
                 match Self::connect_host(&host, env, &tsa)? {
-                    Ok(conn) => return Ok(conn),
+                    Ok(mut conn) => {
+                        conn.server.0 = i;
+                        return Ok(conn);
+                    }
                     Err(Attempt::Failed(e)) => {
                         errs.push((host.host.clone(), host.port, e));
                     }
@@ -799,6 +831,10 @@ impl Conn {
             if deadline.is_some() {
                 stream.set_deadline(deadline).map_err(io_err)?;
             }
+            let peer = match &stream {
+                Stream::Tcp(t) => t.addrs.map(|(_, r)| r.to_string()).unwrap_or_default(),
+                _ => cfg.network().1,
+            };
             let mut conn = Conn {
                 r: BufReader::new(stream),
                 deferred: None,
@@ -807,6 +843,7 @@ impl Conn {
                 default_transaction_read_only: None,
                 binary_parameters: cfg.binary_parameters,
                 origin: None,
+                server: (0, peer),
             };
             match conn.ssl(&cfg, &mode, env) {
                 Err(Error::Go(_)) if mode == "prefer" => {
@@ -1128,6 +1165,11 @@ impl Conn {
             match m.t {
                 b'E' => {
                     let e = PgError::parse(&m.body);
+                    if e.malformed {
+                        return Err(unsupported(
+                            "malformed ErrorResponse while connecting (lib/pq panics)",
+                        ));
+                    }
                     if e.non_utf8 {
                         return Err(unsupported(
                             "server error text is not UTF-8 (Go prints the raw bytes)",
@@ -1670,6 +1712,7 @@ mod tests {
             message: "column \"x\" does not exist".into(),
             position: "8".into(),
             non_utf8: false,
+            malformed: false,
         };
         assert_eq!(
             e.text("SELECT x FROM t"),
@@ -1685,6 +1728,21 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(e.text("q"), "pq: m");
+    }
+
+    #[test]
+    fn malformed_server_errors_decline() {
+        assert!(!PgError::parse(b"SFATAL\0C28000\0Mm\0\0").malformed);
+        assert!(!PgError::parse(b"\0").malformed);
+        // a field without its terminator: readBuf.string panics
+        assert!(PgError::parse(b"SFATAL\0C28000\0Mno terminator").malformed);
+        // no final NUL: readBuf.byte reads past the end
+        assert!(PgError::parse(b"SFATAL\0Mm\0").malformed);
+        assert!(PgError::parse(b"").malformed);
+        assert!(matches!(
+            server_error(&PgError::parse(b"SERROR\0Mm"), "q"),
+            Error::Unsupported(_)
+        ));
     }
 
     #[test]

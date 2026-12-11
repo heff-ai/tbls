@@ -1,0 +1,15 @@
+U = ["ro:x", "cons:x", "iprestr:x", "nopass", "nopass:x", "sha:pw", "dsha:pw", "bc:pw", "bc:bad", "%C3%BC%20s%40r:p%C3%A4%3Ass",
+     "limited:x", "nogrant:x", "ro2:x", "slow:x", "lim:x", "lim2:x", "defdb:x", "expired:x", "ssl", "notbl:x", "quota1:x"]
+CASES = []
+for u in U:
+    for p, d in (("nat", f"ch://{u}@127.0.0.1:19000/w7db"), ("http", f"ch+http://{u}@127.0.0.1:18123/w7db"),
+                 ("https", f"ch+https://{u}@localhost:18443/w7db?secure=true"), ("tls", f"ch://{u}@localhost:19440/w7db?secure=true")):
+        CASES.append({"name": f"{p} {u}", "args": ["out", "-t", "json", "--dsn", d]})
+for d in ["ch://ro:x@127.0.0.1:19000/w7db?max_threads=2", "ch+http://ro:x@127.0.0.1:18123/w7db?max_threads=2",
+          "ch://ro2:x@127.0.0.1:19000/w7db?max_threads=2", "ch://cons:x@127.0.0.1:19000/w7db?max_threads=16",
+          "ch+http://cons:x@127.0.0.1:18123/w7db?max_threads=16", "ch://cons:x@127.0.0.1:19000/w7db?max_threads=0",
+          "ch://ro:x@127.0.0.1:19000/w7db?readonly=1", "ch://ro:x@127.0.0.1:19000/w7db?readonly=0",
+          "ch+https://ssl@localhost:18443/w7db?secure=true&skip_verify=true", "ch://defdb:x@127.0.0.1:19000/w7db?database=",
+          "ch://lim:x@127.0.0.1:19000/testdb", "ch+http://lim:x@127.0.0.1:18123/testdb", "ch://lim2:x@127.0.0.1:19000/testdb",
+          "ch+http://lim2:x@127.0.0.1:18123/testdb?compress=lz4"]:
+    CASES.append({"name": f"x {d}"[:44], "args": ["out", "-t", "json", "--dsn", d]})

@@ -35,6 +35,7 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "datasource-rs",
+ "goexec",
  "goslog",
  "gostdio",
  "gosys",

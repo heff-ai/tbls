@@ -1,0 +1,9 @@
+#!/bin/sh
+# Inside the container: certs with postgres ownership, pg_hba from $HBA (default: trust for
+# local, scram for host), SSL $SSL, extra server options $EXTRA.
+mkdir -p /tls && cp /pki/$CERT.crt /tls/server.crt && cp /pki/$CERT.key /tls/server.key && cp /pki/ca-bundle.crt /tls/ca.crt
+U=postgres; id postgres >/dev/null 2>&1 || U=70
+chown -R postgres /tls && chmod 600 /tls/server.key
+printf '%b\n' "${HBA:-local all all trust\nhost all all all scram-sha-256}" > /tls/pg_hba.conf
+chown postgres /tls/pg_hba.conf
+exec docker-entrypoint.sh postgres -c ssl=${SSL:-on} -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key -c ssl_ca_file=/tls/ca.crt -c hba_file=/tls/pg_hba.conf $EXTRA

@@ -58,6 +58,9 @@ pub struct Config {
     pub path: String,
     /// Go `root` (unexported): directory the default config files are looked up in.
     pub(crate) root: String,
+    /// An escaped run ([`crate::argbytes`]): the config path, `TBLS_DSN` and
+    /// `TBLS_DOC_PATH` may hold escapes for bytes that are not UTF-8.
+    pub(crate) escaped: bool,
 }
 
 /// Go `config.DSN`.
@@ -276,6 +279,30 @@ impl ConfigOption {
     }
 }
 
+/// [`process_env`] for an escaped run ([`crate::argbytes`]): `TBLS_DSN` and `TBLS_DOC_PATH`
+/// (paths, used as Go strings) are escaped when they are not UTF-8; any value that holds an
+/// escape character as real UTF-8 is `Unsupported`.
+pub fn process_env_escaped(key: &str) -> Result<Option<String>> {
+    let Some(v) = std::env::var_os(key) else {
+        return Ok(None);
+    };
+    let held = || {
+        unsupported(format!(
+            "environment variable {key} holds U+10FF80..U+10FFFF"
+        ))
+    };
+    match v.into_string() {
+        Ok(s) if crate::argbytes::has_escapes(&s) => Err(held()),
+        Ok(s) => Ok(Some(s)),
+        Err(raw) if matches!(key, "TBLS_DSN" | "TBLS_DOC_PATH") => {
+            crate::argbytes::escape_os(&raw).map(Some).ok_or_else(held)
+        }
+        Err(_) => Err(unsupported(format!(
+            "environment variable {key} is not UTF-8"
+        ))),
+    }
+}
+
 /// `os.LookupEnv` on the process environment. A value that is not UTF-8 is `Unsupported`.
 pub fn process_env(key: &str) -> Result<Option<String>> {
     match std::env::var(key) {
@@ -317,7 +344,24 @@ impl Config {
 
     /// Go `Load`: config file, environment, options, defaults, validation.
     pub fn load(&mut self, config_path: &str, options: &[ConfigOption]) -> Result<()> {
+        if self.escaped {
+            return self.load_with_env(config_path, options, &process_env_escaped);
+        }
         self.load_with_env(config_path, options, &process_env)
+    }
+
+    /// Start an escaped run ([`crate::argbytes`]): `config_path` and the options may hold
+    /// escapes, the config file is read from the bytes they stand for, and `TBLS_DSN` /
+    /// `TBLS_DOC_PATH` that are not UTF-8 are escaped. A config file holding an escape
+    /// character as real UTF-8 is `Unsupported`. Error texts keep the escapes: the caller
+    /// turns them back into bytes.
+    pub fn set_escaped(&mut self) {
+        self.escaped = true;
+    }
+
+    /// Whether this is an escaped run ([`Config::set_escaped`]).
+    pub fn escaped(&self) -> bool {
+        self.escaped
     }
 
     /// [`Config::load`] with an explicit environment lookup.
@@ -479,8 +523,17 @@ impl Config {
         let full_path =
             gopath::abs(&path).map_err(|e| e.wrap_prefix("failed to load config file"))?;
         let clean = gopath::clean(&full_path);
-        let buf =
-            gopath::read_file(&clean).map_err(|e| e.wrap_prefix("failed to load config file"))?;
+        let buf = if self.escaped {
+            gopath::read_file_at(&clean, &crate::argbytes::os_path(&clean))
+        } else {
+            gopath::read_file(&clean)
+        }
+        .map_err(|e| e.wrap_prefix("failed to load config file"))?;
+        if self.escaped && crate::argbytes::bytes_hold_escapes(&buf) {
+            return Err(unsupported(
+                "escaped run: the config file holds U+10FF80..U+10FFFF",
+            ));
+        }
         self.path = clean;
         self.load_config_with_env(&buf, env)
     }

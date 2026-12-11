@@ -202,11 +202,23 @@ impl Client {
     }
 
     fn salt_password(&mut self, salt: &[u8], iter_count: i64) {
-        let mut ui = hmac(&self.pass, &[salt, &[0, 0, 0, 1]]);
+        // PBKDF2-HMAC-SHA256: the keyed state is built once (a long password is hashed
+        // once, not on every iteration, so the time stays close to Go's under a
+        // `connect_timeout` deadline).
+        let keyed = <HmacSha256 as KeyInit>::new_from_slice(&self.pass)
+            .unwrap_or_else(|_| <HmacSha256 as KeyInit>::new_from_slice(&[]).expect("empty key"));
+        let mac = |parts: &[&[u8]]| {
+            let mut m = keyed.clone();
+            for p in parts {
+                m.update(p);
+            }
+            m.finalize().into_bytes().to_vec()
+        };
+        let mut ui = mac(&[salt, &[0, 0, 0, 1]]);
         let mut hi = ui.clone();
         let mut i = 1i64;
         while i < iter_count {
-            ui = hmac(&self.pass, &[&ui]);
+            ui = mac(&[&ui]);
             for (h, u) in hi.iter_mut().zip(&ui) {
                 *h ^= u;
             }

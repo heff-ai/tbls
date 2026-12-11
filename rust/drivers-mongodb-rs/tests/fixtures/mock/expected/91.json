@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37177/mockdb",
+ "error": "(NotWritablePrimary) not primary",
+ "extra": null,
+ "json": null,
+ "requests": "== server 37177\nQUERY {isMaster: 1, helloOk: true, compression: [], client: {driver: {name: \"mongo-go-driver\", version: \"1.17.10\"}, os: {type: \"linux\", architecture: \"amd64\"}, platform: \"go1.27.3\"}}\nMSG {ping: 1, lsid: \"<lsid>\", $db: \"admin\"}\nMSG {listCollections: 1, filter: {}, cursor: {}, lsid: \"<lsid>\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"mockdb\"}\nMSG {listIndexes: \"users\", cursor: {}, lsid: \"<lsid>\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"mockdb\"}\nMSG {listIndexes: \"users\", cursor: {}, lsid: \"<lsid>\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"mockdb\"}\nMSG {endSessions: \"[<lsid>]\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"admin\"}\n",
+ "scenario": "retry"
+}

@@ -351,10 +351,16 @@ fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
 /// `os.Open(path)` followed by reading it all (what `json.Decoder` reads), with Go's error
 /// messages.
 fn read_go_file(path: &str) -> Result<Vec<u8>> {
+    read_go_file_at(path, std::path::Path::new(path))
+}
+
+/// [`read_go_file`] of the OS path `os`, whose Go text in error messages is `path` (the
+/// front door's escaped arguments, `config_rs::argbytes`).
+pub fn read_go_file_at(path: &str, os: &std::path::Path) -> Result<Vec<u8>> {
     if path.contains('\0') {
         return Err(Error::go(format!("open {path}: invalid argument")));
     }
-    let mut f = fs::File::open(path).map_err(|e| path_error("open", path, &e))?;
+    let mut f = fs::File::open(os).map_err(|e| path_error("open", path, &e))?;
     let md = f.metadata().map_err(|e| path_error("stat", path, &e))?;
     if md.is_dir() {
         return Err(Error::go(format!("read {path}: is a directory")));

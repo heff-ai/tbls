@@ -1,0 +1,55 @@
+#!/bin/sh
+# Throwaway servers for verify_cases.py.txt (w7v-*): MySQL 8.4, 5.6, 8.0, 9, MariaDB 10.5, 11.4, all with TLS
+# (certificates from rust/datasource-http-rs/tests/probes/pki.go.txt in $V/pki) and bind-mounted unix sockets.
+# Then: the testdata DDLs, tests/fixtures/sql/*.sql, the users below. Cleanup: docker rm -f w7v-my84 w7v-my56 w7v-maria w7v-maria114 w7v-my80 w7v-my9
+V=/tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv
+run() { n=$1 p=$2 img=$3 cert=$4 sd=$5 sm=$6; shift 6
+  docker run -d --name $n -e CERT=$cert -p 127.0.0.1:$p:3306 -e MYSQL_ROOT_PASSWORD=mypass -e MARIADB_ROOT_PASSWORD=mypass \
+    -e MYSQL_DATABASE=testdb -e LANG=C.UTF-8 --tmpfs /var/lib/mysql:rw,size=700m \
+    -v $V/pki:/pki:ro -v $V/my-start.sh:/my-start.sh:ro -v $V/$sd:$sm \
+    --entrypoint /my-start.sh $img "$@"; }
+run w7v-my84 47401 mysql:8 server sock84 /var/run/mysqld mysqld --mysql-native-password=ON
+run w7v-my56 47402 mysql:5.6 server-rsa sock56 /var/run/mysqld mysqld
+run w7v-maria 47403 mariadb:10.5 server sockmaria /run/mysqld mysqld
+run w7v-maria114 47405 mariadb:11.4 server sock114 /run/mysqld mariadbd
+run w7v-my80 47407 mysql:8.0 server sock80 /var/run/mysqld mysqld
+run w7v-my9 47406 mysql:9 server sock9 /var/run/mysqld mysqld
+
+for n in w7v-my84 w7v-my80 w7v-my9; do
+NAT="CREATE USER nativeuser@'%' IDENTIFIED WITH mysql_native_password BY 'natpass'; GRANT ALL ON *.* TO nativeuser@'%';"
+[ $n = w7v-my9 ] && NAT=""
+docker exec $n mysql -uroot -pmypass -e "
+CREATE USER shauser@'%' IDENTIFIED WITH caching_sha2_password BY 'shapass';
+CREATE USER nopass@'%' IDENTIFIED WITH caching_sha2_password;
+CREATE USER lim1@'%' IDENTIFIED BY 'p' WITH MAX_USER_CONNECTIONS 1;
+CREATE USER lim2@'%' IDENTIFIED BY 'p' WITH MAX_USER_CONNECTIONS 2;
+CREATE USER perhour@'%' IDENTIFIED BY 'p' WITH MAX_QUERIES_PER_HOUR 5;
+CREATE USER limited@'%' IDENTIFIED BY 'p';
+GRANT SELECT (id) ON testdb.users TO limited@'%';
+CREATE USER tlsreq@'%' IDENTIFIED BY 'p' REQUIRE SSL;
+CREATE USER certuser@'%' REQUIRE X509;
+CREATE USER expired@'%' IDENTIFIED BY 'p' PASSWORD EXPIRE;
+CREATE USER locked@'%' IDENTIFIED BY 'p' ACCOUNT LOCK;
+CREATE USER tblonly@'%' IDENTIFIED BY 'p';
+GRANT SELECT ON testdb.posts TO tblonly@'%';
+$NAT
+GRANT ALL ON *.* TO shauser@'%', nopass@'%', lim1@'%', lim2@'%', perhour@'%', tlsreq@'%', certuser@'%', expired@'%', locked@'%';" 2>&1 | grep -v Warning
+done
+docker exec w7v-my56 mysql -uroot -pmypass -e "
+CREATE USER nativeuser@'%' IDENTIFIED BY 'natpass';
+CREATE USER sha256user@'%' IDENTIFIED WITH sha256_password; SET old_passwords=2; SET PASSWORD FOR sha256user@'%' = PASSWORD('shapass');
+CREATE USER lim1@'%' IDENTIFIED BY 'p'; GRANT ALL ON *.* TO nativeuser@'%', sha256user@'%';
+GRANT ALL ON *.* TO lim1@'%' WITH MAX_USER_CONNECTIONS 1;" 2>&1 | grep -v Warning
+for n in "w7v-maria mysql" "w7v-maria114 mariadb"; do set -- $n
+docker exec $1 $2 -uroot -pmypass -e "
+INSTALL SONAME 'auth_ed25519';
+CREATE USER eduser@'%' IDENTIFIED VIA ed25519 USING PASSWORD('edpass');
+CREATE USER nativeuser@'%' IDENTIFIED BY 'natpass';
+CREATE USER lim1@'%' IDENTIFIED BY 'p' WITH MAX_USER_CONNECTIONS 1;
+CREATE USER tlsreq@'%' IDENTIFIED BY 'p' REQUIRE SSL;
+CREATE USER locked@'%' IDENTIFIED BY 'p' ACCOUNT LOCK;
+CREATE USER expired@'%' IDENTIFIED BY 'p' PASSWORD EXPIRE;
+CREATE USER tblonly@'%' IDENTIFIED BY 'p';
+GRANT SELECT ON testdb.posts TO tblonly@'%';
+GRANT ALL ON *.* TO eduser@'%', nativeuser@'%', lim1@'%', tlsreq@'%', locked@'%', expired@'%';" 2>&1
+done

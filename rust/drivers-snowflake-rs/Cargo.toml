@@ -35,6 +35,8 @@ gojsonc = { package = "gojson", path = "../crates/gojson" }
 # aws-sdk-go-v2's config, credential chain, IMDS, STS endpoint rules and SigV4
 # (WORKLOAD_IDENTITY with AWS), pure Rust over gohttp.
 awscore = { path = "../crates/awscore" }
+# Go's path/filepath (the OCSP cache directory).
+gosys = { path = "../crates/gosys" }
 # gzip result chunks (pure-Rust inflate).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 
@@ -46,7 +48,6 @@ rustix = { version = "1", default-features = false, features = ["std", "system"]
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", default-features = false, features = ["Win32_Foundation", "Win32_System_Registry"] }
-gosys = { path = "../crates/gosys" }
 
 [dev-dependencies]
 base64 = "0.22"

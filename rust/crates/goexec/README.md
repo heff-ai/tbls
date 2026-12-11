@@ -18,6 +18,16 @@ What the child sees, as with Go:
 | signals | mask = tbls' startup mask; Go-handled signals reset to `SIG_DFL`; `SIGHUP`/`SIGINT` and the `_SigDefault` job-control signals inherited | `posix_spawn` with `SETSIGMASK` (current = startup mask) and `SETSIGDEF` (the Go-handled set from `runtime/sigtab_linux_generic.go` / `signal_darwin.go`, real-time signals included) |
 | errors | `open /dev/null: ..`, `pipe2: ..`, `exec: environment variable contains NUL`, `fork/exec <bin>: <errno>`, `exit status N`, `signal: <name>[ (core dumped)]` | same texts (`gosys` errno/signal tables) |
 
+`run_inherit` is `exec.Command(bin, args...)` with `Env = envs` and `Stdin`/`Stdout`/`Stderr`
+set to `os.Stdin`/`os.Stdout`/`os.Stderr`, as tbls' root command runs an external subcommand
+`tbls-<name>` (`cmd/root.go`; used by `cobra-rs/src/external.rs` on Unix): argv
+`[bin, args...]` as bytes, the environment in Go's order (`go_environ` of the startup
+environment plus `TBLS_DSN`, `TBLS_CONFIG_PATH`, `TBLS_SCHEMA`, then `dedupEnv`), fds 0-2
+passed through (`dup2(i, i)` clears close-on-exec), the same signal mask and defaults, and
+the wait status for `(*os.ProcessState).String()`; a start failure is the errno for
+`fork/exec <bin>: <errno text>`. `std::process::Command` sorted the subcommand's environment
+(found by `cobra-rs/tests/probes/argv_bytes_adv.py`, 2026-12-11); tested in `tests/run.rs`.
+
 Proof: `cmd-rs/tests/probes/extdriver_e2e.py` runs scripted drivers (a probe reporting argv0,
 stdin, environ bytes, signal masks, open fds and cwd; valid schemas through every command;
 bad JSON; exit codes; signals; missing, non-executable, directory, no-shebang and

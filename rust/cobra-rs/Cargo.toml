@@ -14,6 +14,8 @@ goslog = { path = "../crates/goslog" }
 # Go's os.Stdout/os.Stderr writes (EPIPE kills with SIGPIPE, write errors as Go reports them).
 gostdio = { path = "../crates/gostdio" }
 gosys = { path = "../crates/gosys" }
+# os/exec for external `tbls-<name>` subcommands (environment in Go's order, bytes argv).
+goexec = { path = "../crates/goexec" }
 config-rs = { path = "../config-rs" }
 datasource-rs = { path = "../datasource-rs" }
 schema-rs = { path = "../schema-rs" }

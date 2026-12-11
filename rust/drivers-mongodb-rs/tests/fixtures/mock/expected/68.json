@@ -1,7 +1,7 @@
 {
  "aws": "",
  "dsn": "mongodb://localhost:37158/mockdb?tls=true&tlsCAFile=tests/fixtures/tls/ocsp/ca.pem&serverSelectionTimeoutMS=700",
- "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37158, Type: Unknown, Last error: dial tcp 127.0.0.1:37158: connect: connection refused }, ] }",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37158, Type: Unknown, Last error: server provided a certificate with the Must-Staple extension but did not provide a stapled OCSP response }, ] }",
  "extra": null,
  "json": null,
  "requests": "",

@@ -21,6 +21,7 @@ fn env() -> GoEnv {
     GoEnv {
         cwd: None,
         east_asian: false,
+        escaped: false,
     }
 }
 

@@ -161,7 +161,7 @@ production DynamoDB.
 | Site | Trigger | Likelihood | Closure |
 |---|---|---|---|
 | `app/src/main.rs:19` via `app/src/cli.rs` (clap pre-parser, `ArgAction::Count` flags) | `tbls out --format=json`, `--dsn=..`, `--er-format=svg`, `--table=a`, `--distance=2`, `--when=..`, `--force=true`, `-o=x`, `coverage -c=x`; probed 13/21 `=value` shapes fell back | common | route every argv to `units::cmd::run` (cobra-rs parses pflag exactly) or declare the flags with values; orchestrator only (rust/app is off-limits to workers) |
-| `app/src/units/cmd.rs:20` | argv that is not UTF-8 (`tbls doc $'\xff'`) | exotic | carry `OsString` through cobra-rs (Go treats argv as bytes) |
+| `app/src/units/cmd.rs:20` | argv that is not UTF-8 (`tbls doc $'\xff'`) | exotic | done (wave 8 package U): `cobra_rs::answer_os` escaped runs (`config_rs::argbytes`); cobra answers, external subcommands, `-c`, `json://` paths, `out -o`/`-t`, `ls` patterns, `doc` doc path, `TBLS_DSN`/`TBLS_DOC_PATH` answered as bytes (`cobra-rs/tests/probes/argv_bytes.py`). Still declined: other DSNs that are not UTF-8 (`sq://<bytes>` needs `drivers-sqlite-rs` to open a byte path), `--when`, `__complete`, `--table/--include/--exclude/--label`, `--base-url`, `diff` DSN/doc path, `out -t config` with such a DSN/doc path, Windows |
 | `app/src/units/cmd.rs:44` | a cobra command other than the six (none today: `version`, `completion`, `help` are `Outcome::Done`) | never | internal error at lift |
 | `app/src/units/mod.rs:18` | `sent_to_original("CMD")` (rust-anything `disable` switch) | never in production | removed at lift |
 | `rust/obligations-source.toml` | does not list `__complete`, `TBLS_*` env vars, `templates:` or `tbls-driver-*` | n/a | add them so the obligation registry tracks them |

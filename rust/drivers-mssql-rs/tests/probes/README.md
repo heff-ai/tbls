@@ -29,3 +29,29 @@ compare Go `./tbls` with the Rust front door / driver. Copy them to a scratch di
    example; `RS=<path>` picks the example binary).
 
 `qcmp.py` / `az.py` run one URL by hand.
+
+## Adversarial verification (`verify_*`)
+
+A second agent's cases, all front door vs Go (`run.py` for `verify_adv*.py.txt`, `FRONT=1
+azcmp.py` for `verify_az_adv.py.txt`; adjust `P` / `H` / `K` paths at their top):
+
+- Databases: load `verify_adv.sql.txt` and `verify_adv3.sql.txt` into the throwaway server
+  with `sqlcmd -C -f 65001 -I` (QUOTED_IDENTIFIER on, for the spatial / XML indexes).
+- Certificates for `verify_adv5` (all signed by `ca.pem` unless noted, SAN `localhost`,
+  `127.0.0.1`): `wronghost` (SAN `other.test`), `cnonly` (CN `localhost`, no SAN), `wild`
+  (`*.test`), `iponly`, `sha1` (SHA-1 signature), `rsa1024`, `expired` / `notyet` (2020-2021,
+  2040-2041), `ecdsa` (P-256), `p384`, `ed` (Ed25519), `pss` (RSA-PSS key), `v1` / `selfv1`
+  (self-signed v1 / v3), `inter.pem` (intermediate CA) with `leaf` (signed by it) and
+  `leafchain.pem` (leaf + intermediate). `verify_az_adv` also uses `ecdsa-full.pem`,
+  `server-pk8.pem` (PKCS#8 key), `server-enc.pem` (encrypted PKCS#8, password `pw`),
+  `server-keyfirst.pem` and `leaf-full-chain.pem`; `ca.key.pem` is `ca.key` (not a
+  certificate).
+- `start_verify_fakes.sh.txt` starts the TLS fronts on 47530-47551 and 47560-47564
+  (`fakesql.py` options `cert=`, `key=`, `tls12=1`, `tls13=1`, `seclevel0=1`), two NTLM fronts
+  with a `ſtraße` password, and restarts `fakebrowser.py` with UTF-8 instance names.
+- `verify_adv4` resets the MUST_CHANGE login before each program runs (`pre`): Go changes the
+  password, so without the reset the second program sees a different server.
+- `azcmp.py` collapses a repeated `Client-Request-Id` header: Go's user realm request sends
+  one or two depending on map order (see the azidentity README); the Rust port sends one.
+- Run Azure shards in parallel only with one `fakeentra.py` per shard (its own ports, log and
+  scenario file), and make sure no program of an interrupted run is still talking to it.

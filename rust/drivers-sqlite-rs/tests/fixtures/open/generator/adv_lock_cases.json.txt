@@ -1,0 +1,169 @@
+[
+{
+"name": "pending held",
+"dsn": "{d}/plain.db?_loc=auto",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 1073741824 1 w 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "exclusive held",
+"dsn": "{d}/plain.db?_loc=auto",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 1073741826 510 w 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "shared held",
+"dsn": "{d}/plain.db?_loc=auto",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 1073741826 510 r 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "reserved held + hot journal",
+"dsn": "{d}/hot_journal.db?_loc=auto",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py hot_journal.db 1073741825 1 w 7 &) ; for i in $(seq 50); do [ -e hot_journal.db.held ] && break; sleep 0.1; done; rm -f hot_journal.db.held"
+]
+},
+{
+"name": "reserved held",
+"dsn": "{d}/plain.db?_loc=auto",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 1073741825 1 w 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "excl vfs + shared held",
+"dsn": "file:{d}/plain.db?_loc=auto&vfs=unix-excl",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 1073741826 510 r 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "nolock + exclusive held",
+"dsn": "file:{d}/plain.db?_loc=auto&nolock=1",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 1073741826 510 w 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "immutable + exclusive held",
+"dsn": "file:{d}/plain.db?_loc=auto&immutable=1",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 1073741826 510 w 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "wal + other connection",
+"dsn": "{d}/wal_committed.db?_loc=auto",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"(python3 /path/to/generator/walconn.py wal_committed.db 7 &) ; for i in $(seq 50); do [ -e wal_committed.db.held ] && break; sleep 0.1; done; rm -f wal_committed.db.held"
+]
+},
+{
+"name": "write lock byte 0..100",
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 0 100 w 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "read lock pending",
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 1073741824 1 r 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "whole file write",
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py plain.db 0 0 w 7 &) ; for i in $(seq 50); do [ -e plain.db.held ] && break; sleep 0.1; done; rm -f plain.db.held"
+]
+},
+{
+"name": "reserved held + journal ro",
+"dsn": "file:{d}/hot_journal.db?mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py hot_journal.db 1073741825 1 w 7 &) ; for i in $(seq 50); do [ -e hot_journal.db.held ] && break; sleep 0.1; done; rm -f hot_journal.db.held"
+]
+},
+{
+"name": "reserved held wal",
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py wal_committed.db 1073741825 1 w 7 &) ; for i in $(seq 50); do [ -e wal_committed.db.held ] && break; sleep 0.1; done; rm -f wal_committed.db.held"
+]
+},
+{
+"name": "shm dms read lock non-wal",
+"dsn": "{d}/plain.db",
+"files": [
+"plain.db"
+],
+"sh": [
+"head -c 32768 /dev/zero > plain.db-shm",
+"(python3 /path/to/generator/holder.py plain.db-shm 128 1 r 7 &) ; for i in $(seq 50); do [ -e plain.db-shm.held ] && break; sleep 0.1; done; rm -f plain.db-shm.held"
+]
+},
+{
+"name": "shm write lock wal",
+"dsn": "{d}/wal_committed.db",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+],
+"sh": [
+"head -c 32768 /dev/zero > wal_committed.db-shm",
+"(python3 /path/to/generator/holder.py wal_committed.db-shm 120 1 w 7 &) ; for i in $(seq 50); do [ -e wal_committed.db-shm.held ] && break; sleep 0.1; done; rm -f wal_committed.db-shm.held"
+]
+}
+]

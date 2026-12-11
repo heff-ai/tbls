@@ -1,0 +1,1220 @@
+## adv1.py.txt  {'identical': 184, 'declined': 20, 'mismatch': 0}
+identical j ch://default@127.0.0.1:19000/w7db?compress #0 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #1 exit=0 go=0.4s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #2 exit=0 go=0.4s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #3 exit=0 go=0.5s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #4 exit=0 go=0.3s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #5 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #6 exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "128": value out of range
+identical j ch://default@127.0.0.1:19000/w7db?compress #7 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #8 exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "0x5": invalid syntax
+identical j ch://default@127.0.0.1:19000/w7db?compress #9 exit=0 go=0.3s rs=0.3s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #10 exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "": invalid syntax
+identical j ch://default@127.0.0.1:19000/w7db?compress #11 exit=1 go=0.1s rs=0.0s  unsupported compression method for native protocol
+identical j ch://default@127.0.0.1:19000/w7db?compress #12 exit=1 go=0.1s rs=0.0s  unsupported compression method for native protocol
+identical j ch://default@127.0.0.1:19000/w7db?compress #13 exit=0 go=0.4s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?block_bu #14 exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "256": value out of range
+identical j ch://default@127.0.0.1:19000/w7db?block_bu #15 exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "-1": invalid syntax
+identical j ch://default@127.0.0.1:19000/w7db?block_bu #16 exit=1 go=0.1s rs=0.0s  strconv.ParseUint: parsing "": invalid syntax
+identical j ch://default@127.0.0.1:19000/w7db?block_bu #17 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_open #18 exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "99999999999999999999": value out of r
+identical j ch://default@127.0.0.1:19000/w7db?max_idle #19 exit=0 go=0.4s rs=0.3s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_comp #20 exit=0 go=0.4s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_open #21 exit=1 go=0.1s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "": invalid syntax
+identical j ch://default@127.0.0.1:19000/w7db?max_open #22 exit=1 go=0.1s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "0x10": invalid syntax
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #23 exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:19000: i/o timeout
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #24 exit=0 go=0.2s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #25 exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: unknown unit "e" in duration "1e3s"
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #26 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #27 exit=0 go=0.3s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #28 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:19000: i/o timeout
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #29 exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:19000: i/o timeout
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #30 exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration "9999999999h"
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #31 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration ""
+identical j ch://default@127.0.0.1:19000/w7db?read_tim #32 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration ""
+declined  j ch://default@127.0.0.1:19000/w7db?read_tim #33 exit=1 go=0.2s rs=0.1s  ping: failed to read packet from 127.0.0.1:19000 (conn_id=1, age=0s): read: read tcp 127.0
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?read_timeout=1ns
+identical j ch://default@127.0.0.1:19000/w7db?read_tim #34 exit=0 go=0.2s rs=0.1s  {
+declined  j ch://default@127.0.0.1:19000/w7db?conn_max #35 exit=1 go=0.2s rs=0.3s  driver: bad connection
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?conn_max_lifetime=-1h
+identical j ch://default@127.0.0.1:19000/w7db?conn_max #36 exit=0 go=0.4s rs=0.3s  {
+identical j ch://default@127.0.0.1:19000/w7db?conn_max #37 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration ""
+identical j ch://default@127.0.0.1:19000/w7db?dial_tim #38 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?read_tim #39 exit=0 go=0.2s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?secure=1 #40 exit=1 go=0.2s rs=0.0s  tls: first record does not look like a TLS handshake
+identical j ch://default@127.0.0.1:19000/w7db?secure=T #41 exit=1 go=0.1s rs=0.0s  tls: first record does not look like a TLS handshake
+identical j ch://default@127.0.0.1:19000/w7db?secure=0 #42 exit=0 go=0.2s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?skip_ver #43 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?skip_ver #44 exit=0 go=0.3s rs=0.1s  {
+declined  j ch://default@127.0.0.1:19000/w7db?debug=1 #45 exit=0 go=0.4s rs=0.4s  time=2026-12-11T02:16:17.078Z level=DEBUG msg="handshake: sending client hello" conn_id=1 
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?debug=1
+identical j ch://default@127.0.0.1:19000/w7db?debug= #46 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?debug=no #47 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?debug=F #48 exit=0 go=0.3s rs=0.1s  {
+identical j ch://127.0.0.1:19000/w7db #49              exit=0 go=0.4s rs=0.1s  {
+identical j ch://:@127.0.0.1:19000/w7db #50            exit=0 go=0.3s rs=0.3s  {
+identical j ch://default:@127.0.0.1:19000/w7db #51     exit=0 go=0.4s rs=0.2s  {
+identical j ch://nosuchuser@127.0.0.1:19000/w7db #52   exit=1 go=0.2s rs=0.0s  code: 516, message: nosuchuser: Authentication failed: password is incorrect, or there is 
+identical j ch+http://nosuchuser@127.0.0.1:18123/w7db #53 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical j ch://w7@127.0.0.1:19000/w7db #54           exit=1 go=0.2s rs=0.0s  code: 516, message: w7: Authentication failed: password is incorrect, or there is no user 
+identical j ch://default@127.0.0.1:19000/w7db?username #55 exit=0 go=0.3s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?username #56 exit=1 go=0.2s rs=0.0s  code: 516, message: w7: Authentication failed: password is incorrect, or there is no user 
+identical j ch://w7:p%40ss%3Aw%2Frd@127.0.0.1:19000/w7 #57 exit=1 go=0.2s rs=0.0s  code: 516, message: w7: Authentication failed: password is incorrect, or there is no user 
+declined  j ch://default@127.0.0.1:19000/%E3%83%86%E3% #58 exit=1 go=0.2s rs=0.1s  code: 81, message: Database `テスト` does not exist
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/%E3%83%86%E3%82%B9%E3%83%88
+declined  j ch://default@127.0.0.1:19000/w7db/extra #59 exit=1 go=0.2s rs=0.2s  code: 81, message: Database `w7db/extra` does not exist
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db/extra
+declined  j ch://default@127.0.0.1:19000 #60           exit=1 go=0.2s rs=0.2s  invalid DSN: parse ch://default@127.0.0.1:19000 -> &dburl.URL{URL:url.URL{Scheme:"ch", Opa
+    reason: out -t json --dsn ch://default@127.0.0.1:19000
+declined  j ch://default@127.0.0.1:19000/ #61          exit=1 go=0.1s rs=0.2s  invalid DSN: parse ch://default@127.0.0.1:19000/ -> &dburl.URL{URL:url.URL{Scheme:"ch", Op
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/
+identical j ch://default@127.0.0.1:19000/w7db?database #62 exit=0 go=0.2s rs=0.1s  {
+declined  j ch://default@127.0.0.1:19000/w%27db #63    exit=1 go=0.2s rs=0.3s  code: 81, message: Database `w'db` does not exist. Maybe you meant w7db?
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w%27db
+declined  j ch://default@127.0.0.1:19000/w%5Cdb #64    exit=1 go=0.2s rs=0.3s  code: 81, message: Database `w\\db` does not exist. Maybe you meant w7db?
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w%5Cdb
+declined  j ch://default@127.0.0.1:19000/w%60db #65    exit=1 go=0.2s rs=0.2s  code: 81, message: Database `w\`db` does not exist. Maybe you meant w7db?
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w%60db
+declined  j ch://default@127.0.0.1:19000/w7db?database #66 exit=1 go=0.2s rs=0.2s  code: 81, message: Database `\0x` does not exist
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?database=%00x
+identical j clickhouse://default@127.0.0.1:19000/w7db #67 exit=0 go=0.3s rs=0.1s  {
+identical j CH://default@127.0.0.1:19000/w7db #68      exit=0 go=0.3s rs=0.1s  {
+identical j ch+tcp://default@127.0.0.1:19000/w7db #69  exit=0 go=0.2s rs=0.1s  {
+identical j ch+udp://default@127.0.0.1:19000/w7db #70  exit=1 go=0.1s rs=0.0s  unsupported driver 'ch+udp'
+identical j ch+unix://default@127.0.0.1:19000/w7db #71 exit=1 go=0.1s rs=0.0s  unsupported driver 'ch+unix'
+identical j clickhouse+http://default@127.0.0.1:18123/ #72 exit=0 go=0.3s rs=0.1s  {
+identical j CH+HTTP://default@127.0.0.1:18123/w7db #73 exit=0 go=0.2s rs=0.1s  {
+identical j ch+HTTPS://default@localhost:18443/w7db?se #74 exit=1 go=0.3s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical j ch://default@127.0.0.1:19000/w7db?hosts=12 #75 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?hosts=%5 #76 exit=0 go=0.4s rs=0.2s  {
+identical j ch://default@127.0.0.1:1/w7db?hosts=%5B%3A #77 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical j ch://default@localhost:0/w7db #78          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:0: connect: connection refused
+identical j ch://default@127.0.0.1:1/w7db?alt_hosts=lo #79 exit=0 go=0.3s rs=0.2s  {
+identical j ch://default@127.0.0.1:1/w7db?alt_hosts=no #80 exit=1 go=0.2s rs=0.0s  dial tcp: lookup nosuch.invalid on 203.0.113.53:53: no such host
+identical j ch://default@nosuch.invalid:19000/w7db?alt #81 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical j ch://default@127.0.0.1:1/w7db?hosts=x #82  exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical j ch://default@127.0.0.1:1/w7db?hosts=127.0. #83 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+declined  j ch://default@127.0.0.1:1/w7db?hosts=:19000 #84 exit=0 go=0.3s rs=0.4s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:1/w7db?hosts=:19000
+identical j ch://default@127.0.0.1:19000/w7db?connecti #85 exit=0 go=0.4s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?connecti #86 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:1/w7db?alt_hosts=12 #87 exit=0 go=0.3s rs=0.2s  {
+identical j ch://default@127.0.0.1:1/w7db?alt_hosts=12 #88 exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical j ch://default@localhost:19000/w7db #89      exit=0 go=0.2s rs=0.1s  {
+identical j ch+http://default@localhost:18123/w7db #90 exit=0 go=0.2s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_thre #91 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_thre #92 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_thre #93 exit=0 go=0.4s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_thre #94 exit=1 go=0.2s rs=0.0s  code: 72, message: Unsigned type must not contain '-' symbol
+identical j ch://default@127.0.0.1:19000/w7db?max_thre #95 exit=0 go=0.2s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_thre #96 exit=0 go=0.2s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_thre #97 exit=1 go=0.2s rs=0.1s  code: 32, message: Attempt to read after eof
+identical j ch://default@127.0.0.1:19000/w7db?SQL_cust #98 exit=1 go=0.2s rs=0.0s  code: 115, message: Unknown setting 'SQL_custom'
+identical j ch://default@127.0.0.1:19000/w7db?sql_cust #99 exit=1 go=0.1s rs=0.0s  code: 115, message: Unknown setting 'sql_custom'
+identical j ch://default@127.0.0.1:19000/w7db?log_comm #100 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?log_comm #101 exit=0 go=0.3s rs=0.1s  {
+declined  j ch://default@127.0.0.1:19000/w7db?log_comm #102 exit=0 go=0.3s rs=0.3s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?log_comment=%FF
+identical j ch://default@127.0.0.1:19000/w7db?%C3%A9=1 #103 exit=1 go=0.2s rs=0.0s  code: 115, message: Unknown setting 'é'
+identical j ch://default@127.0.0.1:19000/w7db?max_thre #104 exit=0 go=0.2s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?Max_Thre #105 exit=1 go=0.2s rs=0.1s  code: 115, message: Unknown setting 'Max_Threads'
+identical j ch://default@127.0.0.1:19000/w7db?limit=1 #106 exit=1 go=0.3s rs=0.1s  not found table 'types'
+identical j ch://default@127.0.0.1:19000/w7db?offset=1 #107 exit=1 go=0.2s rs=0.0s  sql: no rows in result set
+identical j ch://default@127.0.0.1:19000/w7db?show_tab #108 exit=0 go=0.3s rs=0.1s  {
+declined  j ch://default@127.0.0.1:19000/w7db?extremes #109 exit=0 go=0.2s rs=0.1s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?extremes=1
+identical j ch://default@127.0.0.1:19000/w7db?max_quer #110 exit=1 go=0.2s rs=0.0s  code: 62, message: Syntax error: failed at position 8 ('version'): version();. Max query s
+identical j ch://default@127.0.0.1:19000/w7db?max_memo #111 exit=0 go=0.4s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_rows #112 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_colu #113 exit=1 go=0.2s rs=0.1s  code: 161, message: Limit for number of columns to read exceeded. Requested: 12, maximum: 
+identical j ch://default@127.0.0.1:19000/w7db?max_bloc #114 exit=1 go=0.2s rs=0.0s  code: 12, message: Setting 'max_block_size' cannot be zero
+identical j ch://default@127.0.0.1:19000/w7db?readonly #115 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?readonly #116 exit=0 go=0.2s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_resu #117 exit=0 go=0.3s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_byte #118 exit=0 go=0.2s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?log_quer #119 exit=0 go=0.3s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?allow_ex #120 exit=0 go=0.3s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?output_f #121 exit=1 go=0.2s rs=0.0s  code: 115, message: Unknown setting 'output_format_native_encode_types_in_binary_format'
+identical j ch://default@127.0.0.1:19000/w7db?network_ #122 exit=0 go=0.3s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #123 exit=0 go=0.4s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?compress #124 exit=1 go=0.2s rs=0.0s  code: 432, message: Unknown codec family: BOGUS
+identical j ch://default@127.0.0.1:19000/w7db?compress #125 exit=0 go=0.4s rs=0.3s  {
+identical j ch://default@127.0.0.1:19000/w7db?session_ #126 exit=0 go=0.4s rs=0.1s  {
+identical j ch://default@127.0.0.1:19000/w7db?max_exec #127 exit=0 go=0.2s rs=0.2s  {
+identical j ch://default@127.0.0.1:19000/w7db?query_id #128 exit=1 go=0.2s rs=0.0s  code: 115, message: Unknown setting 'query_id'
+identical j ch://default@127.0.0.1:19000/w7db?totals_m #129 exit=0 go=0.3s rs=0.2s  {
+declined  j ch://default@127.0.0.1:19000/w7db?max_resu #130 exit=0 go=0.3s rs=0.4s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?max_result_bytes=1
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #131 exit=0 go=0.3s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #132 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] res
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #133 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] res
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #134 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] res
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #135 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] res
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #136 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #137 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #138 exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "127.0.0.1:3128": first path segment in URL cann
+declined  j ch+http://default@127.0.0.1:18123/w7db?htt #139 exit=1 go=0.3s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+    reason: out -t json --dsn ch+http://default@127.0.0.1:18123/w7db?http_proxy=
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #140 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical j ch+http://default@127.0.0.1:18123/w7db?htt #141 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical j ch+http://default@127.0.0.1:18123/w7db?com #142 exit=0 go=0.2s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?com #143 exit=0 go=0.3s rs=0.2s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?com #144 exit=0 go=0.3s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?com #145 exit=0 go=0.2s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?com #146 exit=0 go=0.2s rs=0.0s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?com #147 exit=0 go=0.3s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?com #148 exit=1 go=0.2s rs=0.0s  zlib: invalid compression level: 10
+identical j ch+http://default@127.0.0.1:18123/w7db?com #149 exit=1 go=0.2s rs=0.0s  gzip: invalid compression level: -3
+identical j ch+http://default@127.0.0.1:18123/w7db?com #150 exit=0 go=0.3s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?ena #151 exit=0 go=0.2s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?sen #152 exit=0 go=0.4s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?lim #153 exit=1 go=0.3s rs=0.1s  not found table 'types'
+identical j ch+http://default@127.0.0.1:18123/w7db?ext #154 exit=0 go=0.3s rs=0.2s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?max #155 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 400] cod
+identical j ch+http://default@127.0.0.1:18123/w7db?max #156 exit=0 go=0.2s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?rea #157 exit=0 go=0.4s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?out #158 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+declined  j ch+http://default@127.0.0.1:18123/w7db?log #159 exit=0 go=0.3s rs=0.3s  {
+    reason: out -t json --dsn ch+http://default@127.0.0.1:18123/w7db?log_comment=%FF
+identical j ch+http://default@127.0.0.1:18123/w7db?SQL #160 exit=0 go=0.4s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?max #161 exit=0 go=0.2s rs=0.2s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?que #162 exit=0 go=0.4s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?def #163 exit=0 go=0.6s rs=0.2s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?dat #164 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical j ch+http://default@127.0.0.1:18123/w7db?use #165 exit=1 go=0.3s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical j ch+http://default@127.0.0.1:18123/w7db?pas #166 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical j ch+http://default@127.0.0.1:18123/w7db?cli #167 exit=0 go=0.3s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?ses #168 exit=0 go=0.3s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?com #169 exit=0 go=0.2s rs=0.2s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?net #170 exit=0 go=0.3s rs=0.2s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?dec #171 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 500] cod
+identical j ch+http://default@127.0.0.1:18123/w7db?buf #172 exit=0 go=0.2s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/w7db?max #173 exit=0 go=0.2s rs=0.1s  {
+declined  j ch+http://default@127.0.0.1:18123 #174     exit=1 go=0.1s rs=0.2s  invalid DSN: parse ch+http://default@127.0.0.1:18123 -> &dburl.URL{URL:url.URL{Scheme:"ch"
+    reason: out -t json --dsn ch+http://default@127.0.0.1:18123
+declined  j ch+http://default@127.0.0.1:18123/ #175    exit=1 go=0.3s rs=0.2s  invalid DSN: parse ch+http://default@127.0.0.1:18123/ -> &dburl.URL{URL:url.URL{Scheme:"ch
+    reason: out -t json --dsn ch+http://default@127.0.0.1:18123/
+identical j ch+http://127.0.0.1:18123/w7db #176        exit=0 go=0.2s rs=0.2s  {
+identical j ch+http://w7@127.0.0.1:18123/w7db #177     exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical j ch+http://default:@127.0.0.1:18123/w7db #178 exit=0 go=0.2s rs=0.1s  {
+identical j ch+http://default@127.0.0.1:18123/%E3%83%8 #179 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical j ch+https://w7:p%40ss%3Aw%2Frd@localhost:18 #180 exit=0 go=0.2s rs=0.2s  {
+identical j ch+https://w7:p%40ss%3Aw%2Frd@127.0.0.1:18 #181 exit=0 go=0.2s rs=0.2s  {
+identical j ch+https://w7:p%40ss%3Aw%2Frd@127.0.0.1:18 #182 exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical j ch+https://w7:p%40ss%3Aw%2Frd@localhost:19 #183 exit=1 go=0.1s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 400] res
+identical j ch://default@localhost:18443/w7db?secure=t #184 exit=1 go=0.1s rs=0.2s  [handshake] unexpected packet [72] from server
+identical j ch+https://default@localhost:18443/w7db?se #185 exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical j ch://default@127.0.0.1:18123/w7db #186     exit=1 go=0.2s rs=0.0s  [handshake] unexpected packet [72] from server
+identical j ch://default@127.0.0.1:18443/w7db #187     exit=1 go=0.2s rs=0.0s  [handshake] unexpected packet [21] from server
+identical j ch://default@127.0.0.1:33308/w7db #188     exit=1 go=0.2s rs=0.0s  [handshake] unexpected packet [74] from server
+identical j ch://default@127.0.0.1:55413/w7db #189     exit=1 go=0.1s rs=0.0s  handshake: failed to read packet from 127.0.0.1:55413 (conn_id=1, auth_db=w7db): read: EOF
+identical j ch://default@127.0.0.1:11433/w7db #190     exit=1 go=0.2s rs=0.0s  handshake: failed to read packet from 127.0.0.1:11433 (conn_id=1, auth_db=w7db): read: EOF
+identical j ch://default@127.0.0.1:27017/w7db #191     exit=1 go=0.2s rs=0.0s  handshake: failed to read packet from 127.0.0.1:27017 (conn_id=1, auth_db=w7db): read: EOF
+identical j ch://default@127.0.0.1:18000/w7db #192     exit=1 go=0.2s rs=0.0s  [handshake] unexpected packet [72] from server
+identical j ch://default@127.0.0.1:33306/w7db #193     exit=1 go=0.2s rs=0.0s  [handshake] unexpected packet [74] from server
+identical j ch://default@127.0.0.1:33309/w7db #194     exit=1 go=0.1s rs=0.0s  [handshake] unexpected packet [97] from server
+declined  j ch+http://default@127.0.0.1:33308/w7db #195 exit=1 go=0.1s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+    reason: out -t json --dsn ch+http://default@127.0.0.1:33308/w7db
+identical j ch+http://default@127.0.0.1:55413/w7db #196 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical j ch+http://default@127.0.0.1:18000/w7db #197 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 500] res
+identical j ch+http://default@127.0.0.1:18443/w7db #198 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical j ch+http://default@127.0.0.1:27017/w7db #199 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical j ch+https://default@localhost:18123/w7db?se #200 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical j ch://default@localhost:19000/w7db?secure=t #201 exit=1 go=0.1s rs=0.0s  tls: first record does not look like a TLS handshake
+identical j ch://default@localhost:33308/w7db?secure=t #202 exit=1 go=0.1s rs=0.0s  tls: first record does not look like a TLS handshake
+identical j ch://default@localhost:55413/w7db?secure=t #203 exit=1 go=0.1s rs=0.0s  EOF
+## adv2.py.txt  {'identical': 98, 'declined': 36, 'mismatch': 1}
+identical nat-good-                                    exit=0 go=0.6s rs=0.5s  {
+identical nat-good-ip                                  exit=0 go=0.6s rs=0.6s  {
+identical nat-good-skip                                exit=0 go=0.5s rs=0.4s  {
+identical https-good-                                  exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical https-good-ip                                exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical https-good-skip                              exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-expired-                                 exit=1 go=0.1s rs=0.2s  tls: failed to verify certificate: x509: certificate has expired or is not yet valid: curr
+mismatch  nat-expired-ip                               exit=1 go=0.1s rs=0.2s  tls: failed to verify certificate: x509: certificate has expired or is not yet valid: curr
+    stdout: go=b'tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time 2026-12-11T02:17:15Z is after 2026-11-11T01:51:08Z\n'
+    stdout: rs=b'tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time 2026-12-11T02:17:16Z is after 2026-11-11T01:51:08Z\n'
+identical nat-expired-skip                             exit=0 go=0.5s rs=0.4s  {
+identical https-expired-                               exit=1 go=0.1s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-expired-ip                             exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-expired-skip                           exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-future-                                  exit=1 go=0.2s rs=0.2s  tls: failed to verify certificate: x509: certificate has expired or is not yet valid: curr
+identical https-future-                                exit=1 go=0.1s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical nat-cnonly-                                  exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate relies on legacy Common Name field, u
+identical nat-cnonly-ip                                exit=1 go=0.2s rs=0.2s  tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because
+identical nat-cnonly-skip                              exit=0 go=0.5s rs=0.4s  {
+identical https-cnonly-                                exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-cnonly-ip                              exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-cnonly-skip                            exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-selfsigned-                              exit=1 go=0.1s rs=0.2s  tls: failed to verify certificate: x509: certificate signed by unknown authority (possibly
+identical nat-selfsigned-ip                            exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority (possibly
+identical nat-selfsigned-skip                          exit=0 go=0.5s rs=0.4s  {
+identical https-selfsigned-                            exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-selfsigned-ip                          exit=1 go=0.1s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-selfsigned-skip                        exit=1 go=0.1s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-otherca-                                 exit=1 go=0.1s rs=0.2s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical https-otherca-                               exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical nat-wronghost-                               exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate is valid for other.example, not local
+identical nat-wronghost-ip                             exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because
+identical nat-wronghost-skip                           exit=0 go=0.5s rs=0.5s  {
+identical https-wronghost-                             exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-wronghost-ip                           exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-wronghost-skip                         exit=1 go=0.1s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-iponly-                                  exit=1 go=0.2s rs=0.2s  tls: failed to verify certificate: x509: certificate is not valid for any names, but wante
+identical nat-iponly-ip                                exit=0 go=0.6s rs=0.6s  {
+identical nat-iponly-skip                              exit=0 go=0.5s rs=0.4s  {
+identical https-iponly-                                exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-iponly-ip                              exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical https-iponly-skip                            exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-sha1-                                    exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority (possibly
+identical https-sha1-                                  exit=1 go=0.1s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical nat-p384-                                    exit=0 go=0.5s rs=0.6s  {
+identical https-p384-                                  exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+declined  nat-p521-                                    exit=0 go=0.5s rs=0.5s  {
+    reason: out -t json --dsn ch://default@localhost:47210/w7db?secure=true
+declined  nat-p521-ip                                  exit=0 go=0.5s rs=0.5s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:47210/w7db?secure=true
+declined  nat-p521-skip                                exit=0 go=0.6s rs=0.6s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:47210/w7db?secure=true&skip_verify=true
+declined  https-p521-                                  exit=1 go=0.2s rs=0.3s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+    reason: out -t json --dsn ch+https://default@localhost:47310/w7db?secure=true
+declined  https-p521-ip                                exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+    reason: out -t json --dsn ch+https://default@127.0.0.1:47310/w7db?secure=true
+declined  https-p521-skip                              exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+    reason: out -t json --dsn ch+https://default@127.0.0.1:47310/w7db?secure=true&skip_verify=true
+identical nat-p256-                                    exit=0 go=0.5s rs=0.6s  {
+identical https-p256-                                  exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-clientauth-                              exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate specifies an incompatible key usage
+identical https-clientauth-                            exit=1 go=0.1s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical nat-chainok-                                 exit=0 go=0.5s rs=0.5s  {
+identical https-chainok-                               exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-chainmissing-                            exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical https-chainmissing-                          exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical nat-wildcard-                                exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: certificate is valid for *.localhost, not localho
+identical https-wildcard-                              exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+declined  nat-needcert13-                              exit=1 go=0.1s rs=0.3s  handshake: failed to send hello to 127.0.0.1:47216 (conn_id=1): write: write tcp 127.0.0.1
+    reason: out -t json --dsn ch://default@localhost:47216/w7db?secure=true
+declined  nat-needcert13-ip                            exit=1 go=0.1s rs=0.3s  handshake: failed to send hello to 127.0.0.1:47216 (conn_id=1): write: write tcp 127.0.0.1
+    reason: out -t json --dsn ch://default@127.0.0.1:47216/w7db?secure=true
+declined  nat-needcert13-skip                          exit=1 go=0.2s rs=0.2s  handshake: failed to read packet from 127.0.0.1:47216 (conn_id=1, auth_db=w7db): read: rem
+    reason: out -t json --dsn ch://default@127.0.0.1:47216/w7db?secure=true&skip_verify=true
+identical https-needcert13-                            exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-needcert13-ip                          exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-needcert13-skip                        exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+declined  nat-needcert12-                              exit=1 go=0.1s rs=0.2s  remote error: tls: handshake failure
+    reason: out -t json --dsn ch://default@localhost:47217/w7db?secure=true
+declined  https-needcert12-                            exit=1 go=0.2s rs=0.3s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+    reason: out -t json --dsn ch+https://default@localhost:47317/w7db?secure=true
+identical nat-tls12-                                   exit=0 go=0.5s rs=0.5s  {
+identical https-tls12-                                 exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+declined  nat-cbc12-                                   exit=0 go=0.5s rs=0.5s  {
+    reason: out -t json --dsn ch://default@localhost:47219/w7db?secure=true
+declined  nat-cbc12-ip                                 exit=0 go=0.6s rs=0.6s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:47219/w7db?secure=true
+declined  nat-cbc12-skip                               exit=0 go=0.5s rs=0.5s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:47219/w7db?secure=true&skip_verify=true
+declined  https-cbc12-                                 exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+    reason: out -t json --dsn ch+https://default@localhost:47319/w7db?secure=true
+declined  https-cbc12-ip                               exit=1 go=0.3s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+    reason: out -t json --dsn ch+https://default@127.0.0.1:47319/w7db?secure=true
+declined  https-cbc12-skip                             exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+    reason: out -t json --dsn ch+https://default@127.0.0.1:47319/w7db?secure=true&skip_verify=true
+identical nat-tls10-                                   exit=1 go=0.1s rs=0.0s  remote error: tls: protocol version not supported
+identical nat-tls10-ip                                 exit=1 go=0.1s rs=0.0s  remote error: tls: protocol version not supported
+identical nat-tls10-skip                               exit=1 go=0.1s rs=0.0s  remote error: tls: protocol version not supported
+identical https-tls10-                                 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-tls10-ip                               exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical https-tls10-skip                             exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+declined  nat-dhe12-                                   exit=1 go=0.2s rs=0.2s  remote error: tls: handshake failure
+    reason: out -t json --dsn ch://default@localhost:47221/w7db?secure=true
+declined  nat-dhe12-ip                                 exit=1 go=0.1s rs=0.1s  remote error: tls: handshake failure
+    reason: out -t json --dsn ch://default@127.0.0.1:47221/w7db?secure=true
+declined  nat-dhe12-skip                               exit=1 go=0.1s rs=0.2s  remote error: tls: handshake failure
+    reason: out -t json --dsn ch://default@127.0.0.1:47221/w7db?secure=true&skip_verify=true
+declined  https-dhe12-                                 exit=1 go=0.1s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+    reason: out -t json --dsn ch+https://default@localhost:47321/w7db?secure=true
+declined  https-dhe12-ip                               exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+    reason: out -t json --dsn ch+https://default@127.0.0.1:47321/w7db?secure=true
+declined  https-dhe12-skip                             exit=1 go=0.1s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+    reason: out -t json --dsn ch+https://default@127.0.0.1:47321/w7db?secure=true&skip_verify=true
+declined  nat-rsakx12-                                 exit=1 go=0.1s rs=0.2s  remote error: tls: handshake failure
+    reason: out -t json --dsn ch://default@localhost:47222/w7db?secure=true
+declined  https-rsakx12-                               exit=1 go=0.1s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+    reason: out -t json --dsn ch+https://default@localhost:47322/w7db?secure=true
+identical nat-chacha12-                                exit=0 go=0.4s rs=0.5s  {
+identical https-chacha12-                              exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-sha384-                                  exit=0 go=0.4s rs=0.5s  {
+identical https-sha384-                                exit=1 go=0.3s rs=0.3s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+declined  nat-closeafter-                              exit=1 go=0.1s rs=0.3s  handshake: failed to read packet from 127.0.0.1:47225 (conn_id=1, auth_db=w7db): read: EOF
+    reason: out -t json --dsn ch://default@localhost:47225/w7db?secure=true
+identical https-closeafter-                            exit=1 go=0.1s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical nat-p384_12-                                 exit=0 go=0.5s rs=0.6s  {
+identical https-p384_12-                               exit=1 go=0.1s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+declined  nat-ecdsa_cbc12-                             exit=0 go=0.4s rs=0.5s  {
+    reason: out -t json --dsn ch://default@localhost:47227/w7db?secure=true
+declined  https-ecdsa_cbc12-                           exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+    reason: out -t json --dsn ch+https://default@localhost:47327/w7db?secure=true
+identical nat-aes256gcm13-                             exit=0 go=0.5s rs=0.6s  {
+identical https-aes256gcm13-                           exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-wronghost&tls_server_name=localhost      exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: certificate is valid for other.example, not local
+identical https-wronghost&tls_server_name=localhost    exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical nat-wronghost&tls_server_name=other.example  exit=0 go=0.5s rs=0.6s  {
+identical https-wronghost&tls_server_name=other.example exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical nat-wronghost&tls_server_name=127.0.0.1      exit=1 go=0.2s rs=0.2s  tls: failed to verify certificate: x509: cannot validate certificate for 127.0.0.1 because
+identical https-wronghost&tls_server_name=127.0.0.1    exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical nat-noca                                     exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical https-noca                                   exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical nat-certdir                                  exit=0 go=0.5s rs=0.5s  {
+identical nat-cafile-dir                               exit=1 go=0.2s rs=0.2s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+declined  fake-0                                       exit=1 go=1.2s rs=2.4s  ping: failed to read packet from 127.0.0.1:39100 (conn_id=1, age=1s): read: EOF
+    reason: out -t json --dsn ch://default@127.0.0.1:39100/db
+identical fake-1                                       exit=1 go=0.3s rs=0.2s  code: 1, message: boom
+declined  fake-2                                       exit=1 go=0.2s rs=0.3s  handshake: failed to decode server hello from 127.0.0.1:39102 (conn_id=1): could not load 
+    reason: out -t json --dsn ch://default@127.0.0.1:39102/db
+identical fake-3                                       exit=1 go=0.2s rs=0.1s  clickhouse: unsupported server revision
+identical fake-4                                       exit=1 go=0.3s rs=0.2s  code: 1, message: boom
+identical fake-5                                       exit=1 go=0.3s rs=0.2s  code: 42, message: DB::Exception:  spaced
+identical fake-6                                       exit=1 go=0.3s rs=0.1s  unexpected packet 9
+declined  fake-7                                       exit=1 go=0.2s rs=0.4s  code: 81, message: no db
+    reason: out -t json --dsn ch://default@127.0.0.1:39107/db
+declined  fake-8                                       exit=1 go=0.4s rs=0.5s  clickhouse [process]: unexpected packet 99
+    reason: out -t json --dsn ch://default@127.0.0.1:39108/db
+declined  fake-9                                       exit=1 go=0.5s rs=0.6s  clickhouse [process]: unexpected packet 4
+    reason: out -t json --dsn ch://default@127.0.0.1:39109/db
+identical fake-10                                      exit=1 go=0.2s rs=0.1s  code: 516, message: auth: bad
+identical fake-11                                      exit=1 go=0.3s rs=0.2s  code: 1, message: boom
+declined  fake-12                                      exit=1 go=1.3s rs=2.4s  ping: failed to read packet from 127.0.0.1:39112 (conn_id=1, age=1s): read: EOF
+    reason: out -t json --dsn ch://default@127.0.0.1:39112/db
+identical fake-13                                      exit=1 go=0.3s rs=0.2s  code: 1, message: boom
+identical fake-14                                      exit=1 go=0.3s rs=0.2s  code: 1, message: boom
+declined  fake-15                                      exit=1 go=0.2s rs=0.3s  handshake: failed to decode server hello from 127.0.0.1:39115 (conn_id=1): could not load 
+    reason: out -t json --dsn ch://default@127.0.0.1:39115/db
+identical fake-16                                      exit=1 go=0.3s rs=0.2s  code: 1, message: boom
+identical fake-17                                      exit=1 go=0.3s rs=0.2s  code: 1, message: boom
+identical fake-18                                      exit=1 go=0.3s rs=0.2s  code: 1, message: boom
+declined  fake-19                                      exit=1 go=0.2s rs=0.3s  handshake: failed to decode server hello from 127.0.0.1:39119 (conn_id=1): could not load 
+    reason: out -t json --dsn ch://default@127.0.0.1:39119/db
+identical fake-20                                      exit=1 go=0.2s rs=0.1s  code: 516, message: x
+identical fake-21                                      exit=1 go=0.3s rs=0.2s  code: -5, message: 
+identical fake-22                                      exit=1 go=0.4s rs=0.2s  code: 60, message: x
+## adv3.py.txt  {'identical': 43, 'declined': 0, 'mismatch': 0}
+identical json#0                                       exit=0 go=0.7s rs=1.3s  {
+identical json#1                                       exit=0 go=0.4s rs=1.6s  {
+identical json#2                                       exit=0 go=0.8s rs=1.5s  {
+identical json#3                                       exit=0 go=0.7s rs=1.3s  {
+identical json#4                                       exit=0 go=0.8s rs=1.2s  {
+identical json#5                                       exit=0 go=0.7s rs=1.4s  {
+identical json#6                                       exit=0 go=0.6s rs=1.3s  {
+identical json#7                                       exit=0 go=0.7s rs=1.6s  {
+identical json#8                                       exit=0 go=1.1s rs=1.6s  {
+identical json#9                                       exit=0 go=0.7s rs=1.7s  {
+identical json#10                                      exit=0 go=0.7s rs=1.7s  {
+identical json#11                                      exit=0 go=0.9s rs=1.4s  {
+identical json#12                                      exit=0 go=2.2s rs=3.1s  {
+identical md#0                                         exit=0 go=0.8s rs=1.4s  # w7adv
+identical yaml#0                                       exit=0 go=1.9s rs=3.2s  name: w7adv
+identical dot#0                                        exit=0 go=0.8s rs=1.2s  digraph "w7adv" {
+identical mermaid#0                                    exit=0 go=0.8s rs=1.1s  erDiagram
+identical plantuml#0                                   exit=0 go=0.7s rs=0.9s  @startuml
+identical config#0                                     exit=0 go=0.8s rs=1.1s  name: ""
+identical ls#0                                         exit=0 go=0.4s rs=0.7s  agg         	
+identical doc#0                                        exit=0 go=2.0s rs=3.0s  dbdoc/README.md
+identical out-table#0                                  exit=0 go=0.8s rs=1.7s  # w7adv
+identical lint#0                                       exit=0 go=0.7s rs=0.9s  
+identical md#1                                         exit=0 go=0.8s rs=1.5s  # w7adv
+identical yaml#1                                       exit=0 go=1.7s rs=4.1s  name: w7adv
+identical dot#1                                        exit=0 go=0.7s rs=1.5s  digraph "w7adv" {
+identical mermaid#1                                    exit=0 go=0.8s rs=0.9s  erDiagram
+identical plantuml#1                                   exit=0 go=0.7s rs=1.4s  @startuml
+identical config#1                                     exit=0 go=0.8s rs=1.8s  name: ""
+identical ls#1                                         exit=0 go=0.5s rs=1.2s  agg         	
+identical doc#1                                        exit=0 go=2.4s rs=3.3s  dbdoc/README.md
+identical out-table#1                                  exit=0 go=0.8s rs=1.9s  # w7adv
+identical lint#1                                       exit=0 go=0.7s rs=1.1s  
+identical md#2                                         exit=0 go=0.6s rs=1.5s  # w7adv
+identical yaml#2                                       exit=0 go=1.7s rs=3.8s  name: w7adv
+identical dot#2                                        exit=0 go=1.1s rs=1.0s  digraph "w7adv" {
+identical mermaid#2                                    exit=0 go=0.8s rs=1.0s  erDiagram
+identical plantuml#2                                   exit=0 go=0.7s rs=1.2s  @startuml
+identical config#2                                     exit=0 go=0.7s rs=1.1s  name: ""
+identical ls#2                                         exit=0 go=0.6s rs=1.4s  agg         	
+identical doc#2                                        exit=0 go=2.5s rs=3.4s  dbdoc/README.md
+identical out-table#2                                  exit=0 go=0.8s rs=1.9s  # w7adv
+identical lint#2                                       exit=0 go=0.8s rs=1.1s  
+## adv4.py.txt  {'identical': 94, 'declined': 2, 'mismatch': 2}
+identical nat ro:x                                     exit=0 go=0.2s rs=0.1s  {
+identical http ro:x                                    exit=0 go=0.3s rs=0.1s  {
+identical https ro:x                                   exit=0 go=0.2s rs=0.3s  {
+identical tls ro:x                                     exit=0 go=0.4s rs=0.3s  {
+identical nat cons:x                                   exit=0 go=0.4s rs=0.1s  {
+identical http cons:x                                  exit=0 go=0.3s rs=0.1s  {
+identical https cons:x                                 exit=0 go=0.4s rs=0.2s  {
+identical tls cons:x                                   exit=0 go=0.3s rs=0.5s  {
+identical nat iprestr:x                                exit=1 go=0.2s rs=0.0s  code: 516, message: iprestr: Authentication failed: password is incorrect, or there is no 
+identical http iprestr:x                               exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical https iprestr:x                              exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical tls iprestr:x                                exit=1 go=0.2s rs=0.2s  code: 516, message: iprestr: Authentication failed: password is incorrect, or there is no 
+identical nat nopass                                   exit=1 go=0.2s rs=0.1s  code: 497, message: nopass: Not enough privileges. To execute this query, it's necessary t
+identical http nopass                                  exit=1 go=0.2s rs=0.1s  sendQuery: [HTTP 500] code: 497, message: nopass: Not enough privileges. To execute this q
+identical https nopass                                 exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical tls nopass                                   exit=1 go=0.2s rs=0.2s  code: 497, message: nopass: Not enough privileges. To execute this query, it's necessary t
+identical nat nopass:x                                 exit=1 go=0.2s rs=0.1s  code: 497, message: nopass: Not enough privileges. To execute this query, it's necessary t
+identical http nopass:x                                exit=1 go=0.2s rs=0.1s  sendQuery: [HTTP 500] code: 497, message: nopass: Not enough privileges. To execute this q
+identical https nopass:x                               exit=1 go=0.3s rs=0.2s  sendQuery: [HTTP 500] code: 497, message: nopass: Not enough privileges. To execute this q
+identical tls nopass:x                                 exit=1 go=0.2s rs=0.2s  code: 497, message: nopass: Not enough privileges. To execute this query, it's necessary t
+identical nat sha:pw                                   exit=0 go=0.3s rs=0.2s  {
+identical http sha:pw                                  exit=0 go=0.2s rs=0.1s  {
+identical https sha:pw                                 exit=0 go=0.3s rs=0.3s  {
+identical tls sha:pw                                   exit=0 go=0.4s rs=0.2s  {
+identical nat dsha:pw                                  exit=0 go=0.3s rs=0.1s  {
+identical http dsha:pw                                 exit=0 go=0.5s rs=0.3s  {
+identical https dsha:pw                                exit=0 go=0.4s rs=0.3s  {
+identical tls dsha:pw                                  exit=0 go=0.5s rs=0.4s  {
+identical nat bc:pw                                    exit=0 go=2.5s rs=2.0s  {
+identical http bc:pw                                   exit=0 go=16.3s rs=13.7s  {
+identical https bc:pw                                  exit=0 go=15.0s rs=15.4s  {
+identical tls bc:pw                                    exit=0 go=2.4s rs=2.2s  {
+identical nat bc:bad                                   exit=1 go=2.7s rs=1.5s  code: 516, message: bc: Authentication failed: password is incorrect, or there is no user 
+identical http bc:bad                                  exit=1 go=1.4s rs=1.7s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical https bc:bad                                 exit=1 go=2.1s rs=3.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical tls bc:bad                                   exit=1 go=2.7s rs=2.4s  code: 516, message: bc: Authentication failed: password is incorrect, or there is no user 
+identical nat %C3%BC%20s%40r:p%C3%A4%3Ass              exit=0 go=0.5s rs=0.3s  {
+identical http %C3%BC%20s%40r:p%C3%A4%3Ass             exit=0 go=0.5s rs=0.4s  {
+identical https %C3%BC%20s%40r:p%C3%A4%3Ass            exit=0 go=0.6s rs=0.7s  {
+identical tls %C3%BC%20s%40r:p%C3%A4%3Ass              exit=0 go=0.5s rs=0.6s  {
+identical nat limited:x                                exit=0 go=0.4s rs=0.1s  {
+identical http limited:x                               exit=0 go=0.7s rs=0.3s  {
+identical https limited:x                              exit=0 go=0.4s rs=0.5s  {
+identical tls limited:x                                exit=0 go=0.5s rs=0.6s  {
+identical nat nogrant:x                                exit=1 go=0.4s rs=0.2s  code: 497, message: nogrant: Not enough privileges. To execute this query, it's necessary 
+identical http nogrant:x                               exit=1 go=0.3s rs=0.3s  sendQuery: [HTTP 500] code: 497, message: nogrant: Not enough privileges. To execute this 
+identical https nogrant:x                              exit=1 go=0.2s rs=0.3s  sendQuery: [HTTP 500] code: 497, message: nogrant: Not enough privileges. To execute this 
+identical tls nogrant:x                                exit=1 go=0.4s rs=0.3s  code: 497, message: nogrant: Not enough privileges. To execute this query, it's necessary 
+identical nat ro2:x                                    exit=0 go=0.3s rs=0.2s  {
+identical http ro2:x                                   exit=0 go=0.4s rs=0.2s  {
+identical https ro2:x                                  exit=0 go=0.5s rs=0.4s  {
+identical tls ro2:x                                    exit=0 go=0.3s rs=0.3s  {
+declined  nat slow:x                                   exit=1 go=0.2s rs=0.2s  code: 159, message: Timeout exceeded: elapsed 0.003281096 seconds, maximum: 1e-06
+    reason: out -t json --dsn ch://slow:x@127.0.0.1:19000/w7db
+mismatch  http slow:x                                  exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 408] cod
+    stdout: go=b'failed to query server hello: failed to query server hello info: sendQuery: [HTTP 408] code: 159, message: Timeout exceeded: elapsed 0.000905998 seconds, maximum: 1e-06. (TIMEOUT_EXCEEDED) (version 24.4.4.113 (official build))\n'
+    stdout: rs=b'failed to query server hello: failed to query server hello info: sendQuery: [HTTP 408] code: 159, message: Timeout exceeded: elapsed 0.000838123 seconds, maximum: 1e-06. (TIMEOUT_EXCEEDED) (version 24.4.4.113 (official build))\n'
+mismatch  https slow:x                                 exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 408] cod
+    stdout: go=b'failed to query server hello: failed to query server hello info: sendQuery: [HTTP 408] code: 159, message: Timeout exceeded: elapsed 0.00081206 seconds, maximum: 1e-06. (TIMEOUT_EXCEEDED) (version 24.4.4.113 (official build))\n'
+    stdout: rs=b'failed to query server hello: failed to query server hello info: sendQuery: [HTTP 408] code: 159, message: Timeout exceeded: elapsed 0.000810682 seconds, maximum: 1e-06. (TIMEOUT_EXCEEDED) (version 24.4.4.113 (official build))\n'
+declined  tls slow:x                                   exit=1 go=0.2s rs=0.4s  code: 159, message: Timeout exceeded: elapsed 0.012046632 seconds, maximum: 1e-06
+    reason: out -t json --dsn ch://slow:x@localhost:19440/w7db?secure=true
+identical nat lim:x                                    exit=0 go=0.5s rs=0.2s  {
+identical http lim:x                                   exit=0 go=0.3s rs=0.2s  {
+identical https lim:x                                  exit=0 go=0.6s rs=0.4s  {
+identical tls lim:x                                    exit=0 go=0.6s rs=0.6s  {
+identical nat lim2:x                                   exit=0 go=0.4s rs=0.3s  {
+identical http lim2:x                                  exit=0 go=0.2s rs=0.2s  {
+identical https lim2:x                                 exit=0 go=0.6s rs=0.6s  {
+identical tls lim2:x                                   exit=0 go=0.4s rs=0.4s  {
+identical nat defdb:x                                  exit=0 go=0.3s rs=0.2s  {
+identical http defdb:x                                 exit=0 go=0.6s rs=0.2s  {
+identical https defdb:x                                exit=0 go=0.4s rs=0.4s  {
+identical tls defdb:x                                  exit=0 go=0.5s rs=0.3s  {
+identical nat expired:x                                exit=1 go=0.2s rs=0.0s  code: 516, message: expired: Authentication failed: password is incorrect, or there is no 
+identical http expired:x                               exit=1 go=0.3s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical https expired:x                              exit=1 go=0.2s rs=0.3s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical tls expired:x                                exit=1 go=0.2s rs=0.2s  code: 516, message: expired: Authentication failed: password is incorrect, or there is no 
+identical nat ssl                                      exit=1 go=0.2s rs=0.0s  code: 516, message: ssl: Authentication failed: password is incorrect, or there is no user
+identical http ssl                                     exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical https ssl                                    exit=1 go=0.3s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical tls ssl                                      exit=1 go=0.3s rs=0.2s  code: 516, message: ssl: Authentication failed: password is incorrect, or there is no user
+identical nat notbl:x                                  exit=1 go=0.2s rs=0.1s  code: 497, message: notbl: Not enough privileges. To execute this query, it's necessary to
+identical http notbl:x                                 exit=1 go=0.3s rs=0.1s  sendQuery: [HTTP 500] code: 497, message: notbl: Not enough privileges. To execute this qu
+identical https notbl:x                                exit=1 go=0.4s rs=0.3s  sendQuery: [HTTP 500] code: 497, message: notbl: Not enough privileges. To execute this qu
+identical tls notbl:x                                  exit=1 go=0.4s rs=0.3s  code: 497, message: notbl: Not enough privileges. To execute this query, it's necessary to
+identical nat quota1:x                                 exit=1 go=0.3s rs=0.2s  code: 497, message: quota1: Not enough privileges. To execute this query, it's necessary t
+identical http quota1:x                                exit=1 go=0.6s rs=0.3s  sendQuery: [HTTP 500] code: 497, message: quota1: Not enough privileges. To execute this q
+identical https quota1:x                               exit=1 go=0.4s rs=0.3s  sendQuery: [HTTP 500] code: 497, message: quota1: Not enough privileges. To execute this q
+identical tls quota1:x                                 exit=1 go=0.6s rs=0.5s  code: 497, message: quota1: Not enough privileges. To execute this query, it's necessary t
+identical x ch://ro:x@127.0.0.1:19000/w7db?max_threads exit=1 go=0.3s rs=0.0s  code: 164, message: Cannot modify 'max_threads' setting in readonly mode
+identical x ch+http://ro:x@127.0.0.1:18123/w7db?max_th exit=1 go=0.2s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 500] cod
+identical x ch://ro2:x@127.0.0.1:19000/w7db?max_thread exit=0 go=0.7s rs=0.2s  {
+identical x ch://cons:x@127.0.0.1:19000/w7db?max_threa exit=1 go=0.2s rs=0.0s  code: 452, message: Setting max_threads shouldn't be greater than 8
+identical x ch+http://cons:x@127.0.0.1:18123/w7db?max_ exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 500] cod
+identical x ch://cons:x@127.0.0.1:19000/w7db?max_threa exit=0 go=0.5s rs=0.4s  {
+identical x ch://ro:x@127.0.0.1:19000/w7db?readonly=1  exit=0 go=0.5s rs=0.3s  {
+identical x ch://ro:x@127.0.0.1:19000/w7db?readonly=0  exit=1 go=0.2s rs=0.1s  code: 164, message: Cannot modify 'readonly' setting in readonly mode
+identical x ch+https://ssl@localhost:18443/w7db?secure exit=1 go=0.3s rs=0.1s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical x ch://defdb:x@127.0.0.1:19000/w7db?database exit=0 go=0.3s rs=0.3s  {
+identical x ch://lim:x@127.0.0.1:19000/testdb          exit=0 go=0.5s rs=0.2s  {
+identical x ch+http://lim:x@127.0.0.1:18123/testdb     exit=0 go=0.4s rs=0.2s  {
+identical x ch://lim2:x@127.0.0.1:19000/testdb         exit=0 go=0.3s rs=0.4s  {
+identical x ch+http://lim2:x@127.0.0.1:18123/testdb?co exit=0 go=0.4s rs=0.2s  {
+## adv5.py.txt  {'identical': 74, 'declined': 4, 'mismatch': 0}
+declined  j25 native_encode_types_in_binary_format=1 #0 exit=1 go=0.2s rs=0.2s  read data: failed to decode block from 127.0.0.1:29000 (conn_id=1, compression=none): clic
+    reason: out -t json --dsn ch://w7:p%40ss%3Aw%2Frd@127.0.0.1:29000/w7db?output_format_native_encode_types_in_binary_format=1
+identical j25 t_format_native_write_json_as_string=1 #1 exit=0 go=0.2s rs=0.1s  {
+identical j25 tened_dynamic_and_json_serialization=1 #2 exit=0 go=0.2s rs=0.1s  {
+identical j25 Frd@127.0.0.1:29000/w7db?max_threads=2 #3 exit=0 go=0.3s rs=0.1s  {
+declined  j25 w%2Frd@127.0.0.1:29000/w7db?extremes=1 #4 exit=0 go=0.2s rs=0.3s  {
+    reason: out -t json --dsn ch://w7:p%40ss%3Aw%2Frd@127.0.0.1:29000/w7db?extremes=1
+identical j25 %3Aw%2Frd@127.0.0.1:29000/w7db?limit=1 #5 exit=1 go=0.2s rs=0.0s  not found table 'types'
+identical j25 session_timezone=America/Ciudad_Juarez #6 exit=0 go=0.2s rs=0.1s  {
+identical j25 000/w7db?session_timezone=Asia/Kolkata #7 exit=0 go=0.2s rs=0.0s  {
+identical j25 press=lz4&session_timezone=Europe/Kyiv #8 exit=0 go=0.2s rs=0.0s  {
+identical j25 000/w7db?allow_experimental_analyzer=0 #9 exit=0 go=0.2s rs=0.0s  {
+identical j25 127.0.0.1:29000/w7db?enable_analyzer=0 #10 exit=0 go=0.2s rs=0.0s  {
+identical j25 uid_in_table_create_query_if_not_nil=1 #11 exit=0 go=0.2s rs=0.1s  {
+identical j25 127.0.0.1:29000/w7db?max_query_size=10 #12 exit=1 go=0.2s rs=0.0s  code: 62, message: Max query size exceeded (can be increased with the `max_query_size` set
+identical j25 w%2Frd@127.0.0.1:29000/w7db?readonly=2 #13 exit=0 go=0.2s rs=0.1s  {
+identical j25 27.0.0.1:29000/w7db?max_rows_to_read=1 #14 exit=0 go=0.2s rs=0.1s  {
+identical j25 Frd@127.0.0.1:29000/w7db?log_comment=x #15 exit=0 go=0.3s rs=0.1s  {
+identical j25 7db?send_logs_level=trace&compress=lz4 #16 exit=0 go=0.3s rs=0.1s  {
+identical j25 29000/w7db?http_response_buffer_size=1 #17 exit=0 go=0.4s rs=0.1s  {
+identical j25 w7db?query_plan_enable_optimizations=0 #18 exit=0 go=0.2s rs=0.1s  {
+identical j25 00/w7db?compress=zstd&max_block_size=1 #19 exit=0 go=0.2s rs=0.1s  {
+identical j25 0/w7db?send_progress_in_http_headers=1 #20 exit=0 go=0.3s rs=0.1s  {
+identical j25 l_ms=1&send_progress_in_http_headers=1 #21 exit=0 go=0.4s rs=0.1s  {
+identical j25 _types_in_binary_format=1&compress=lz4 #22 exit=-999 go=120.1s rs=120.1s  TIMEOUT
+identical j25 w_cardinality_allow_in_native_format=0 #23 exit=0 go=0.3s rs=0.1s  {
+declined  j25 native_encode_types_in_binary_format=1 #24 exit=1 go=0.1s rs=0.2s  failed to query server hello: failed to query server hello info: readData: block decode fo
+    reason: out -t json --dsn ch+http://w7:p%40ss%3Aw%2Frd@127.0.0.1:28124/w7db?output_format_native_encode_types_in_binary_format=1
+identical j25 t_format_native_write_json_as_string=1 #25 exit=0 go=0.2s rs=0.2s  {
+identical j25 tened_dynamic_and_json_serialization=1 #26 exit=0 go=0.2s rs=0.1s  {
+identical j25 Frd@127.0.0.1:28124/w7db?max_threads=2 #27 exit=0 go=0.2s rs=0.1s  {
+identical j25 w%2Frd@127.0.0.1:28124/w7db?extremes=1 #28 exit=0 go=0.2s rs=0.1s  {
+identical j25 %3Aw%2Frd@127.0.0.1:28124/w7db?limit=1 #29 exit=1 go=0.2s rs=0.0s  not found table 'types'
+identical j25 session_timezone=America/Ciudad_Juarez #30 exit=0 go=0.3s rs=0.1s  {
+identical j25 124/w7db?session_timezone=Asia/Kolkata #31 exit=0 go=0.3s rs=0.2s  {
+identical j25 press=lz4&session_timezone=Europe/Kyiv #32 exit=0 go=0.2s rs=0.1s  {
+identical j25 124/w7db?allow_experimental_analyzer=0 #33 exit=0 go=0.2s rs=0.1s  {
+identical j25 127.0.0.1:28124/w7db?enable_analyzer=0 #34 exit=0 go=0.2s rs=0.1s  {
+identical j25 uid_in_table_create_query_if_not_nil=1 #35 exit=0 go=0.2s rs=0.1s  {
+identical j25 127.0.0.1:28124/w7db?max_query_size=10 #36 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 400] cod
+identical j25 w%2Frd@127.0.0.1:28124/w7db?readonly=2 #37 exit=0 go=0.2s rs=0.1s  {
+identical j25 27.0.0.1:28124/w7db?max_rows_to_read=1 #38 exit=0 go=0.2s rs=0.1s  {
+identical j25 Frd@127.0.0.1:28124/w7db?log_comment=x #39 exit=0 go=0.2s rs=0.0s  {
+identical j25 7db?send_logs_level=trace&compress=lz4 #40 exit=0 go=0.2s rs=0.0s  {
+identical j25 28124/w7db?http_response_buffer_size=1 #41 exit=0 go=0.2s rs=0.0s  {
+identical j25 w7db?query_plan_enable_optimizations=0 #42 exit=0 go=0.2s rs=0.1s  {
+identical j25 24/w7db?compress=zstd&max_block_size=1 #43 exit=0 go=0.3s rs=0.1s  {
+identical j25 4/w7db?send_progress_in_http_headers=1 #44 exit=0 go=0.3s rs=0.2s  {
+identical j25 l_ms=1&send_progress_in_http_headers=1 #45 exit=0 go=0.2s rs=0.0s  {
+declined  j25 _types_in_binary_format=1&compress=lz4 #46 exit=1 go=0.2s rs=0.3s  failed to query server hello: failed to query server hello info: readData: block decode fo
+    reason: out -t json --dsn ch+http://w7:p%40ss%3Aw%2Frd@127.0.0.1:28124/w7db?output_format_native_encode_types_in_binary_format=1&compress=lz4
+identical j25 w_cardinality_allow_in_native_format=0 #47 exit=0 go=0.3s rs=0.1s  {
+identical j25 :p%40ss%3Aw%2Frd@127.0.0.1:29000/w7adv #48 exit=0 go=0.8s rs=1.5s  {
+identical j25 rd@127.0.0.1:28124/w7adv?compress=gzip #49 exit=0 go=0.7s rs=1.4s  {
+identical j25 p%40ss%3Aw%2Frd@127.0.0.1:29000/testdb #50 exit=1 go=0.2s rs=0.0s  code: 81, message: Database testdb does not exist
+identical j25 d@127.0.0.1:28124/testdb?compress=gzip #51 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical j25 p%40ss%3Aw%2Frd@127.0.0.1:29000/system #52 exit=0 go=0.5s rs=0.5s  {
+identical j25 d@127.0.0.1:28124/system?compress=gzip #53 exit=0 go=0.3s rs=0.3s  {
+identical j25 Frd@127.0.0.1:29000/INFORMATION_SCHEMA #54 exit=0 go=0.4s rs=0.2s  {
+identical j25 28124/INFORMATION_SCHEMA?compress=gzip #55 exit=0 go=0.4s rs=0.1s  {
+identical j25 Frd@127.0.0.1:29000/information_schema #56 exit=0 go=0.2s rs=0.1s  {
+identical j25 28124/information_schema?compress=gzip #57 exit=0 go=0.3s rs=0.1s  {
+identical j25 %40ss%3Aw%2Frd@127.0.0.1:29000/default #58 exit=0 go=0.3s rs=0.1s  {
+identical j25 @127.0.0.1:28124/default?compress=gzip #59 exit=0 go=0.3s rs=0.1s  {
+identical j25 Frd@127.0.0.1:29000/w7adv?compress=lz4 #60 exit=0 go=0.9s rs=1.5s  {
+identical j25 Frd@127.0.0.1:28124/w7adv?compress=lz4 #61 exit=0 go=0.9s rs=2.1s  {
+identical j25 443/w7adv?secure=true&compress=deflate #62 exit=0 go=0.8s rs=3.5s  {
+identical j25 ch://nouser@127.0.0.1:29000/w7db #63     exit=1 go=0.2s rs=0.0s  code: 516, message: nouser: Authentication failed: password is incorrect, or there is no u
+identical j25 ult@127.0.0.1:29000/w7db?database=nope #64 exit=1 go=0.2s rs=0.0s  code: 516, message: default: Authentication failed: password is incorrect, or there is no 
+identical j25 ult@127.0.0.1:28124/w7db?database=nope #65 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 401] cod
+identical j25 s_server_name=localhost&compress=lz4hc #66 exit=0 go=0.2s rs=0.3s  {
+identical j25 7:p%40ss%3Aw%2Frd@127.0.0.1:28124/w7db #67 exit=1 go=0.2s rs=0.0s  [handshake] unexpected packet [72] from server
+identical j25 7:p%40ss%3Aw%2Frd@127.0.0.1:28443/w7db #68 exit=1 go=0.2s rs=0.0s  handshake: failed to read packet from 127.0.0.1:28443 (conn_id=1, auth_db=w7db): read: EOF
+identical j25 7:p%40ss%3Aw%2Frd@127.0.0.1:29000/w7db #69 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 400] res
+identical j25 %2Frd@localhost:29440/w7db?secure=true #70 exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 400] res
+identical j25 %2Frd@localhost:28443/w7db?secure=true #71 exit=1 go=0.1s rs=0.2s  [handshake] unexpected packet [72] from server
+identical md 27.0.0.1:29000/w7adv                      exit=0 go=0.7s rs=1.3s  # w7adv
+identical yaml 27.0.0.1:29000/w7adv                    exit=0 go=1.5s rs=3.1s  name: w7adv
+identical ls 27.0.0.1:29000/w7adv                      exit=0 go=0.5s rs=0.8s  agg         	
+identical md 127.0.0.1:28124/w7db                      exit=0 go=0.3s rs=0.1s  # w7db
+identical yaml 127.0.0.1:28124/w7db                    exit=0 go=0.3s rs=0.1s  name: w7db
+identical ls 127.0.0.1:28124/w7db                      exit=0 go=0.3s rs=0.1s  mv   	
+## adv6.py.txt  {'identical': 20, 'declined': 1, 'mismatch': 0}
+identical envproxy-http                                exit=1 go=0.2s rs=0.1s  sendQuery: [HTTP 404] response body: "There is no handle http://172.17.0.3:8123/?client_pr
+identical envproxy-http-lower                          exit=1 go=0.2s rs=0.0s  sendQuery: [HTTP 404] response body: "There is no handle http://172.17.0.3:8123/?client_pr
+identical envproxy-loopback                            exit=0 go=0.4s rs=0.3s  {
+identical envproxy-localhost                           exit=0 go=0.3s rs=0.4s  {
+identical envproxy-dead                                exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical envproxy-noproxy                             exit=0 go=0.8s rs=0.8s  {
+identical envproxy-noproxy-star                        exit=0 go=0.4s rs=0.2s  {
+identical envproxy-noproxy-cidr                        exit=0 go=0.5s rs=0.2s  {
+declined  envproxy-bad                                 exit=1 go=0.3s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+    reason: out -t json --dsn ch+http://default@172.17.0.3:8123/w7db
+identical envproxy-socks                               exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical envproxy-https                               exit=0 go=0.5s rs=0.5s  {
+identical envproxy-https-sni                           exit=0 go=0.6s rs=0.8s  {
+identical envproxy-https-httpvar                       exit=0 go=0.5s rs=0.4s  {
+identical envproxy-reqmethod                           exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical dsnproxy                                     exit=1 go=0.3s rs=0.1s  sendQuery: [HTTP 404] response body: "There is no handle http://172.17.0.3:8123/?client_pr
+identical dsnproxy-auth                                exit=1 go=0.3s rs=0.0s  sendQuery: [HTTP 404] response body: "There is no handle http://172.17.0.3:8123/?client_pr
+identical dsnproxy-loopback                            exit=1 go=0.2s rs=0.1s  sendQuery: [HTTP 404] response body: "There is no handle http://127.0.0.1:18123/?client_pr
+identical dsnproxy-https                               exit=0 go=0.7s rs=0.5s  {
+identical dsnproxy-lz4                                 exit=1 go=0.3s rs=0.0s  sendQuery: [HTTP 404] response body: "There is no handle http://172.17.0.3:8123/?client_pr
+identical dsnproxy-native-ignored                      exit=0 go=0.4s rs=0.1s  {
+identical envproxy-native-ignored                      exit=0 go=0.4s rs=0.2s  {
+## adv7.py.txt  {'identical': 443, 'declined': 15, 'mismatch': 0}
+identical p compress_level= #0                         exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "": invalid syntax
+identical p compress_level=x #1                        exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "x": invalid syntax
+identical p compress_level=0 #2                        exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress_level=1 #3                        exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress_level=-1 #4                       exit=1 go=0.3s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress_level=+1 #5                       exit=1 go=0.3s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing " 1": invalid syntax
+identical p compress_level=1.5 #6                      exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "1.5": invalid syntax
+identical p compress_level=255 #7                      exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "255": value out of range
+identical p compress_level=256 #8                      exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "256": value out of range
+identical p compress_level=127 #9                      exit=1 go=0.3s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress_level=128 #10                     exit=1 go=0.3s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "128": value out of range
+identical p compress_level=-128 #11                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress_level=-129 #12                    exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "-129": value out of range
+identical p compress_level=0x10 #13                    exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "0x10": invalid syntax
+identical p compress_level=1_0 #14                     exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "1_0": invalid syntax
+identical p compress_level=%20 #15                     exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing " ": invalid syntax
+identical p compress_level=true #16                    exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "true": invalid syntax
+identical p compress_level=TRUE #17                    exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "TRUE": invalid syntax
+identical p compress_level=t #18                       exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "t": invalid syntax
+identical p compress_level=yes #19                     exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "yes": invalid syntax
+identical p compress_level=9223372036854775807 #20     exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "9223372036854775807": value out o
+identical p compress_level=9223372036854775808 #21     exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "9223372036854775808": value out o
+identical p compress_level=-9223372036854775809 #22    exit=1 go=0.1s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "-9223372036854775809": value out 
+identical p compress_level=1s #23                      exit=1 go=0.1s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "1s": invalid syntax
+identical p compress_level=1h2m3.5s #24                exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "1h2m3.5s": invalid syntax
+identical p compress_level=-5ms #25                    exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "-5ms": invalid syntax
+identical p compress_level=1d #26                      exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "1d": invalid syntax
+identical p compress_level=.s #27                      exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing ".s": invalid syntax
+identical p compress_level=1. #28                      exit=1 go=0.1s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "1.": invalid syntax
+identical p compress_level=5 #29                       exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress_level=1e3 #30                     exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "1e3": invalid syntax
+declined  p compress_level=%E2%80%83 #31               exit=1 go=0.2s rs=0.2s  compress_level invalid value: strconv.ParseInt: parsing "\u2003": invalid syntax
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?compress_level=%E2%80%83
+identical p block_buffer_size= #32                     exit=1 go=0.3s rs=0.0s  strconv.ParseUint: parsing "": invalid syntax
+identical p block_buffer_size=x #33                    exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "x": invalid syntax
+identical p block_buffer_size=0 #34                    exit=1 go=0.2s rs=0.0s  block_buffer_size must be greater than 0
+identical p block_buffer_size=1 #35                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p block_buffer_size=-1 #36                   exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "-1": invalid syntax
+identical p block_buffer_size=+1 #37                   exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing " 1": invalid syntax
+identical p block_buffer_size=1.5 #38                  exit=1 go=0.3s rs=0.0s  strconv.ParseUint: parsing "1.5": invalid syntax
+identical p block_buffer_size=255 #39                  exit=1 go=0.3s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p block_buffer_size=256 #40                  exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "256": value out of range
+identical p block_buffer_size=127 #41                  exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p block_buffer_size=128 #42                  exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p block_buffer_size=-128 #43                 exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "-128": invalid syntax
+identical p block_buffer_size=-129 #44                 exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "-129": invalid syntax
+identical p block_buffer_size=0x10 #45                 exit=1 go=0.3s rs=0.0s  strconv.ParseUint: parsing "0x10": invalid syntax
+identical p block_buffer_size=1_0 #46                  exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "1_0": invalid syntax
+identical p block_buffer_size=%20 #47                  exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing " ": invalid syntax
+identical p block_buffer_size=true #48                 exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "true": invalid syntax
+identical p block_buffer_size=TRUE #49                 exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "TRUE": invalid syntax
+identical p block_buffer_size=t #50                    exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "t": invalid syntax
+identical p block_buffer_size=yes #51                  exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "yes": invalid syntax
+identical p block_buffer_size=9223372036854775807 #52  exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "9223372036854775807": value out of range
+identical p block_buffer_size=9223372036854775808 #53  exit=1 go=0.1s rs=0.0s  strconv.ParseUint: parsing "9223372036854775808": value out of range
+identical p block_buffer_size=-9223372036854775809 #54 exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "-9223372036854775809": invalid syntax
+identical p block_buffer_size=1s #55                   exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "1s": invalid syntax
+identical p block_buffer_size=1h2m3.5s #56             exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "1h2m3.5s": invalid syntax
+identical p block_buffer_size=-5ms #57                 exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "-5ms": invalid syntax
+identical p block_buffer_size=1d #58                   exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "1d": invalid syntax
+identical p block_buffer_size=.s #59                   exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing ".s": invalid syntax
+identical p block_buffer_size=1. #60                   exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "1.": invalid syntax
+identical p block_buffer_size=5 #61                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p block_buffer_size=1e3 #62                  exit=1 go=0.1s rs=0.0s  strconv.ParseUint: parsing "1e3": invalid syntax
+declined  p block_buffer_size=%E2%80%83 #63            exit=1 go=0.2s rs=0.2s  strconv.ParseUint: parsing "\u2003": invalid syntax
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?block_buffer_size=%E2%80%83
+identical p max_open_conns= #64                        exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "": invalid syntax
+identical p max_open_conns=x #65                       exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "x": invalid syntax
+identical p max_open_conns=0 #66                       exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=1 #67                       exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=-1 #68                      exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=+1 #69                      exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing " 1": invalid syntax
+identical p max_open_conns=1.5 #70                     exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "1.5": invalid syntax
+identical p max_open_conns=255 #71                     exit=1 go=0.3s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=256 #72                     exit=1 go=0.3s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=127 #73                     exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=128 #74                     exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=-128 #75                    exit=1 go=0.3s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=-129 #76                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=0x10 #77                    exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "0x10": invalid syntax
+identical p max_open_conns=1_0 #78                     exit=1 go=0.3s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "1_0": invalid syntax
+identical p max_open_conns=%20 #79                     exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing " ": invalid syntax
+identical p max_open_conns=true #80                    exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "true": invalid syntax
+identical p max_open_conns=TRUE #81                    exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "TRUE": invalid syntax
+identical p max_open_conns=t #82                       exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "t": invalid syntax
+identical p max_open_conns=yes #83                     exit=1 go=0.3s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "yes": invalid syntax
+identical p max_open_conns=9223372036854775807 #84     exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=9223372036854775808 #85     exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "9223372036854775808": value out of ra
+identical p max_open_conns=-9223372036854775809 #86    exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "-9223372036854775809": value out of r
+identical p max_open_conns=1s #87                      exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "1s": invalid syntax
+identical p max_open_conns=1h2m3.5s #88                exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "1h2m3.5s": invalid syntax
+identical p max_open_conns=-5ms #89                    exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "-5ms": invalid syntax
+identical p max_open_conns=1d #90                      exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "1d": invalid syntax
+identical p max_open_conns=.s #91                      exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing ".s": invalid syntax
+identical p max_open_conns=1. #92                      exit=1 go=0.2s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "1.": invalid syntax
+identical p max_open_conns=5 #93                       exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_open_conns=1e3 #94                     exit=1 go=0.1s rs=0.0s  max_open_conns invalid value: strconv.Atoi: parsing "1e3": invalid syntax
+declined  p max_open_conns=%E2%80%83 #95               exit=1 go=0.2s rs=0.2s  max_open_conns invalid value: strconv.Atoi: parsing "\u2003": invalid syntax
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?max_open_conns=%E2%80%83
+identical p max_idle_conns= #96                        exit=1 go=0.1s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "": invalid syntax
+identical p max_idle_conns=x #97                       exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "x": invalid syntax
+identical p max_idle_conns=0 #98                       exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=1 #99                       exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=-1 #100                     exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=+1 #101                     exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing " 1": invalid syntax
+identical p max_idle_conns=1.5 #102                    exit=1 go=0.1s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "1.5": invalid syntax
+identical p max_idle_conns=255 #103                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=256 #104                    exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=127 #105                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=128 #106                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=-128 #107                   exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=-129 #108                   exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=0x10 #109                   exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "0x10": invalid syntax
+identical p max_idle_conns=1_0 #110                    exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "1_0": invalid syntax
+identical p max_idle_conns=%20 #111                    exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing " ": invalid syntax
+identical p max_idle_conns=true #112                   exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "true": invalid syntax
+identical p max_idle_conns=TRUE #113                   exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "TRUE": invalid syntax
+identical p max_idle_conns=t #114                      exit=1 go=0.1s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "t": invalid syntax
+identical p max_idle_conns=yes #115                    exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "yes": invalid syntax
+identical p max_idle_conns=9223372036854775807 #116    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=9223372036854775808 #117    exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "9223372036854775808": value out of ra
+identical p max_idle_conns=-9223372036854775809 #118   exit=1 go=0.3s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "-9223372036854775809": value out of r
+identical p max_idle_conns=1s #119                     exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "1s": invalid syntax
+identical p max_idle_conns=1h2m3.5s #120               exit=1 go=0.1s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "1h2m3.5s": invalid syntax
+identical p max_idle_conns=-5ms #121                   exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "-5ms": invalid syntax
+identical p max_idle_conns=1d #122                     exit=1 go=0.1s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "1d": invalid syntax
+identical p max_idle_conns=.s #123                     exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing ".s": invalid syntax
+identical p max_idle_conns=1. #124                     exit=1 go=0.2s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "1.": invalid syntax
+identical p max_idle_conns=5 #125                      exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_idle_conns=1e3 #126                    exit=1 go=0.3s rs=0.0s  max_idle_conns invalid value: strconv.Atoi: parsing "1e3": invalid syntax
+declined  p max_idle_conns=%E2%80%83 #127              exit=1 go=0.2s rs=0.2s  max_idle_conns invalid value: strconv.Atoi: parsing "\u2003": invalid syntax
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?max_idle_conns=%E2%80%83
+identical p max_compression_buffer= #128               exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "": invalid syntax
+identical p max_compression_buffer=x #129              exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "x": invalid syntax
+identical p max_compression_buffer=0 #130              exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=1 #131              exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=-1 #132             exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=+1 #133             exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing " 1": invalid syntax
+identical p max_compression_buffer=1.5 #134            exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "1.5": invalid syntax
+identical p max_compression_buffer=255 #135            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=256 #136            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=127 #137            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=128 #138            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=-128 #139           exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=-129 #140           exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=0x10 #141           exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "0x10": invalid syntax
+identical p max_compression_buffer=1_0 #142            exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "1_0": invalid syntax
+identical p max_compression_buffer=%20 #143            exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing " ": invalid syntax
+identical p max_compression_buffer=true #144           exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "true": invalid syntax
+identical p max_compression_buffer=TRUE #145           exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "TRUE": invalid syntax
+identical p max_compression_buffer=t #146              exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "t": invalid syntax
+identical p max_compression_buffer=yes #147            exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "yes": invalid syntax
+identical p max_compression_buffer=9223372036854775807 #148 exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=9223372036854775808 #149 exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "9223372036854775808": value o
+identical p max_compression_buffer=-922337203685477580 #150 exit=1 go=0.1s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "-9223372036854775809": value 
+identical p max_compression_buffer=1s #151             exit=1 go=0.3s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "1s": invalid syntax
+identical p max_compression_buffer=1h2m3.5s #152       exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "1h2m3.5s": invalid syntax
+identical p max_compression_buffer=-5ms #153           exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "-5ms": invalid syntax
+identical p max_compression_buffer=1d #154             exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "1d": invalid syntax
+identical p max_compression_buffer=.s #155             exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing ".s": invalid syntax
+identical p max_compression_buffer=1. #156             exit=1 go=0.2s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "1.": invalid syntax
+identical p max_compression_buffer=5 #157              exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p max_compression_buffer=1e3 #158            exit=1 go=0.3s rs=0.0s  max_compression_buffer invalid value: strconv.Atoi: parsing "1e3": invalid syntax
+declined  p max_compression_buffer=%E2%80%83 #159      exit=1 go=0.3s rs=0.2s  max_compression_buffer invalid value: strconv.Atoi: parsing "\u2003": invalid syntax
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?max_compression_buffer=%E2%80%83
+identical p dial_timeout= #160                         exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration ""
+identical p dial_timeout=x #161                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration "x"
+identical p dial_timeout=0 #162                        exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p dial_timeout=1 #163                        exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "1"
+identical p dial_timeout=-1 #164                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "-1"
+identical p dial_timeout=+1 #165                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration " 1"
+identical p dial_timeout=1.5 #166                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "1.5"
+identical p dial_timeout=255 #167                      exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "255"
+identical p dial_timeout=256 #168                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "256"
+identical p dial_timeout=127 #169                      exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "127"
+identical p dial_timeout=128 #170                      exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "128"
+identical p dial_timeout=-128 #171                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "-128"
+identical p dial_timeout=-129 #172                     exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "-129"
+identical p dial_timeout=0x10 #173                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: unknown unit "x" in duration "0x10"
+identical p dial_timeout=1_0 #174                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: unknown unit "_" in duration "1_0"
+identical p dial_timeout=%20 #175                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration " "
+identical p dial_timeout=true #176                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration "true"
+identical p dial_timeout=TRUE #177                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration "TRUE"
+identical p dial_timeout=t #178                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration "t"
+identical p dial_timeout=yes #179                      exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration "yes"
+identical p dial_timeout=9223372036854775807 #180      exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "9223372036854775807"
+identical p dial_timeout=9223372036854775808 #181      exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "9223372036854775808"
+identical p dial_timeout=-9223372036854775809 #182     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration "-9223372036854775809"
+identical p dial_timeout=1s #183                       exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p dial_timeout=1h2m3.5s #184                 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+declined  p dial_timeout=-5ms #185                     exit=1 go=0.1s rs=0.2s  dial tcp 127.0.0.1:1: i/o timeout
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?dial_timeout=-5ms
+identical p dial_timeout=1d #186                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: unknown unit "d" in duration "1d"
+identical p dial_timeout=.s #187                       exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration ".s"
+identical p dial_timeout=1. #188                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "1."
+identical p dial_timeout=5 #189                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: missing unit in duration "5"
+identical p dial_timeout=1e3 #190                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: unknown unit "e" in duration "1e3"
+identical p dial_timeout=%E2%80%83 #191                exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration "\xe2\x80\x83"
+identical p read_timeout= #192                         exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration ""
+identical p read_timeout=x #193                        exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration "x"
+identical p read_timeout=0 #194                        exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p read_timeout=1 #195                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "1"
+identical p read_timeout=-1 #196                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "-1"
+identical p read_timeout=+1 #197                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration " 1"
+identical p read_timeout=1.5 #198                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "1.5"
+identical p read_timeout=255 #199                      exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "255"
+identical p read_timeout=256 #200                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "256"
+identical p read_timeout=127 #201                      exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "127"
+identical p read_timeout=128 #202                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "128"
+identical p read_timeout=-128 #203                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "-128"
+identical p read_timeout=-129 #204                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "-129"
+identical p read_timeout=0x10 #205                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: unknown unit "x" in duration "0x10"
+identical p read_timeout=1_0 #206                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: unknown unit "_" in duration "1_0"
+identical p read_timeout=%20 #207                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration " "
+identical p read_timeout=true #208                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration "true"
+identical p read_timeout=TRUE #209                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration "TRUE"
+identical p read_timeout=t #210                        exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration "t"
+identical p read_timeout=yes #211                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration "yes"
+identical p read_timeout=9223372036854775807 #212      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "9223372036854775807"
+identical p read_timeout=9223372036854775808 #213      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "9223372036854775808"
+identical p read_timeout=-9223372036854775809 #214     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration "-9223372036854775809"
+identical p read_timeout=1s #215                       exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p read_timeout=1h2m3.5s #216                 exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p read_timeout=-5ms #217                     exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p read_timeout=1d #218                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: unknown unit "d" in duration "1d"
+identical p read_timeout=.s #219                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration ".s"
+identical p read_timeout=1. #220                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "1."
+identical p read_timeout=5 #221                        exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]:read timeout: time: missing unit in duration "5"
+identical p read_timeout=1e3 #222                      exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]:read timeout: time: unknown unit "e" in duration "1e3"
+identical p read_timeout=%E2%80%83 #223                exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:read timeout: time: invalid duration "\xe2\x80\x83"
+identical p conn_max_lifetime= #224                    exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration ""
+identical p conn_max_lifetime=x #225                   exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration "x"
+identical p conn_max_lifetime=0 #226                   exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p conn_max_lifetime=1 #227                   exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "1"
+identical p conn_max_lifetime=-1 #228                  exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "-1"
+identical p conn_max_lifetime=+1 #229                  exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration " 1"
+identical p conn_max_lifetime=1.5 #230                 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "1.5"
+identical p conn_max_lifetime=255 #231                 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "255"
+identical p conn_max_lifetime=256 #232                 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "256"
+identical p conn_max_lifetime=127 #233                 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "127"
+identical p conn_max_lifetime=128 #234                 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "128"
+identical p conn_max_lifetime=-128 #235                exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "-128"
+identical p conn_max_lifetime=-129 #236                exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "-129"
+identical p conn_max_lifetime=0x10 #237                exit=1 go=0.1s rs=0.0s  conn_max_lifetime invalid value: time: unknown unit "x" in duration "0x10"
+identical p conn_max_lifetime=1_0 #238                 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: unknown unit "_" in duration "1_0"
+identical p conn_max_lifetime=%20 #239                 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration " "
+identical p conn_max_lifetime=true #240                exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration "true"
+identical p conn_max_lifetime=TRUE #241                exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration "TRUE"
+identical p conn_max_lifetime=t #242                   exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration "t"
+identical p conn_max_lifetime=yes #243                 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration "yes"
+identical p conn_max_lifetime=9223372036854775807 #244 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "9223372036854775807"
+identical p conn_max_lifetime=9223372036854775808 #245 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "9223372036854775808"
+identical p conn_max_lifetime=-9223372036854775809 #246 exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration "-9223372036854775809"
+identical p conn_max_lifetime=1s #247                  exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p conn_max_lifetime=1h2m3.5s #248            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p conn_max_lifetime=-5ms #249                exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p conn_max_lifetime=1d #250                  exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: unknown unit "d" in duration "1d"
+identical p conn_max_lifetime=.s #251                  exit=1 go=0.3s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration ".s"
+identical p conn_max_lifetime=1. #252                  exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "1."
+identical p conn_max_lifetime=5 #253                   exit=1 go=0.2s rs=0.0s  conn_max_lifetime invalid value: time: missing unit in duration "5"
+identical p conn_max_lifetime=1e3 #254                 exit=1 go=0.3s rs=0.0s  conn_max_lifetime invalid value: time: unknown unit "e" in duration "1e3"
+identical p conn_max_lifetime=%E2%80%83 #255           exit=1 go=0.1s rs=0.0s  conn_max_lifetime invalid value: time: invalid duration "\xe2\x80\x83"
+identical p secure= #256                               exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p secure=x #257                              exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "x": invalid syntax
+identical p secure=0 #258                              exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p secure=1 #259                              exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p secure=-1 #260                             exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "-1": invalid syntax
+identical p secure=+1 #261                             exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing " 1": invalid syntax
+identical p secure=1.5 #262                            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "1.5": invalid syntax
+identical p secure=255 #263                            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "255": invalid syntax
+identical p secure=256 #264                            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "256": invalid syntax
+identical p secure=127 #265                            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "127": invalid syntax
+identical p secure=128 #266                            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "128": invalid syntax
+identical p secure=-128 #267                           exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "-128": invalid syntax
+identical p secure=-129 #268                           exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "-129": invalid syntax
+identical p secure=0x10 #269                           exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "0x10": invalid syntax
+identical p secure=1_0 #270                            exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "1_0": invalid syntax
+identical p secure=%20 #271                            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing " ": invalid syntax
+identical p secure=true #272                           exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p secure=TRUE #273                           exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p secure=t #274                              exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p secure=yes #275                            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "yes": invalid syntax
+identical p secure=9223372036854775807 #276            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "9223372036854775807": invalid s
+identical p secure=9223372036854775808 #277            exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "9223372036854775808": invalid s
+identical p secure=-9223372036854775809 #278           exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "-9223372036854775809": invalid 
+identical p secure=1s #279                             exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "1s": invalid syntax
+identical p secure=1h2m3.5s #280                       exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "1h2m3.5s": invalid syntax
+identical p secure=-5ms #281                           exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "-5ms": invalid syntax
+identical p secure=1d #282                             exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "1d": invalid syntax
+identical p secure=.s #283                             exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing ".s": invalid syntax
+identical p secure=1. #284                             exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "1.": invalid syntax
+identical p secure=5 #285                              exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "5": invalid syntax
+identical p secure=1e3 #286                            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "1e3": invalid syntax
+declined  p secure=%E2%80%83 #287                      exit=1 go=0.2s rs=0.2s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "\u2003": invalid syntax
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?secure=%E2%80%83
+identical p skip_verify= #288                          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p skip_verify=x #289                         exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "x": invalid syntax
+identical p skip_verify=0 #290                         exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p skip_verify=1 #291                         exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p skip_verify=-1 #292                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "-1": invalid syntax
+identical p skip_verify=+1 #293                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing " 1": invalid syntax
+identical p skip_verify=1.5 #294                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "1.5": invalid syntax
+identical p skip_verify=255 #295                       exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "255": invalid syntax
+identical p skip_verify=256 #296                       exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "256": invalid syntax
+identical p skip_verify=127 #297                       exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "127": invalid syntax
+identical p skip_verify=128 #298                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "128": invalid syntax
+identical p skip_verify=-128 #299                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "-128": invalid syntax
+identical p skip_verify=-129 #300                      exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "-129": invalid syntax
+identical p skip_verify=0x10 #301                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "0x10": invalid syntax
+identical p skip_verify=1_0 #302                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "1_0": invalid syntax
+identical p skip_verify=%20 #303                       exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing " ": invalid syntax
+identical p skip_verify=true #304                      exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p skip_verify=TRUE #305                      exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p skip_verify=t #306                         exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p skip_verify=yes #307                       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "yes": invalid syntax
+identical p skip_verify=9223372036854775807 #308       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "9223372036854775807": invalid s
+identical p skip_verify=9223372036854775808 #309       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "9223372036854775808": invalid s
+identical p skip_verify=-9223372036854775809 #310      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "-9223372036854775809": invalid 
+identical p skip_verify=1s #311                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "1s": invalid syntax
+identical p skip_verify=1h2m3.5s #312                  exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "1h2m3.5s": invalid syntax
+identical p skip_verify=-5ms #313                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "-5ms": invalid syntax
+identical p skip_verify=1d #314                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "1d": invalid syntax
+identical p skip_verify=.s #315                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing ".s": invalid syntax
+identical p skip_verify=1. #316                        exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "1.": invalid syntax
+identical p skip_verify=5 #317                         exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "5": invalid syntax
+identical p skip_verify=1e3 #318                       exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "1e3": invalid syntax
+declined  p skip_verify=%E2%80%83 #319                 exit=1 go=0.2s rs=0.2s  clickhouse [dsn parse]:verify: strconv.ParseBool: parsing "\u2003": invalid syntax
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?skip_verify=%E2%80%83
+identical p debug= #320                                exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=x #321                               exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=0 #322                               exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+declined  p debug=1 #323                               exit=1 go=0.1s rs=0.2s  time=2026-12-11T02:24:01.274Z level=ERROR msg="connection error" component=std-driver addr
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?debug=1
+identical p debug=-1 #324                              exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=+1 #325                              exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=1.5 #326                             exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=255 #327                             exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=256 #328                             exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=127 #329                             exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=128 #330                             exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=-128 #331                            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=-129 #332                            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=0x10 #333                            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=1_0 #334                             exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=%20 #335                             exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+declined  p debug=true #336                            exit=1 go=0.2s rs=0.2s  time=2026-12-11T02:24:03.994Z level=ERROR msg="connection error" component=std-driver addr
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?debug=true
+declined  p debug=TRUE #337                            exit=1 go=0.1s rs=0.1s  time=2026-12-11T02:24:04.338Z level=ERROR msg="connection error" component=std-driver addr
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?debug=TRUE
+declined  p debug=t #338                               exit=1 go=0.1s rs=0.1s  time=2026-12-11T02:24:04.623Z level=ERROR msg="connection error" component=std-driver addr
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?debug=t
+identical p debug=yes #339                             exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=9223372036854775807 #340             exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=9223372036854775808 #341             exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=-9223372036854775809 #342            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=1s #343                              exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=1h2m3.5s #344                        exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=-5ms #345                            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=1d #346                              exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=.s #347                              exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=1. #348                              exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=5 #349                               exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p debug=1e3 #350                             exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+declined  p debug=%E2%80%83 #351                       exit=1 go=0.2s rs=0.2s  dial tcp 127.0.0.1:1: connect: connection refused
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?debug=%E2%80%83
+identical p compress= #352                             exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=x #353                            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=0 #354                            exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=1 #355                            exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=-1 #356                           exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=+1 #357                           exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=1.5 #358                          exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=255 #359                          exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=256 #360                          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=127 #361                          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=128 #362                          exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=-128 #363                         exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=-129 #364                         exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=0x10 #365                         exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=1_0 #366                          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=%20 #367                          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=true #368                         exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=TRUE #369                         exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=t #370                            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=yes #371                          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=9223372036854775807 #372          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=9223372036854775808 #373          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=-9223372036854775809 #374         exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=1s #375                           exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=1h2m3.5s #376                     exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=-5ms #377                         exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=1d #378                           exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=.s #379                           exit=1 go=0.3s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=1. #380                           exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=5 #381                            exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress=1e3 #382                          exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+declined  p compress=%E2%80%83 #383                    exit=1 go=0.2s rs=0.2s  dial tcp 127.0.0.1:1: connect: connection refused
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?compress=%E2%80%83
+identical p tls_server_name= #384                      exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name must not be empty
+identical p tls_server_name=x #385                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=0 #386                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=1 #387                     exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=-1 #388                    exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=+1 #389                    exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=1.5 #390                   exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=255 #391                   exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=256 #392                   exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=127 #393                   exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=128 #394                   exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=-128 #395                  exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=-129 #396                  exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=0x10 #397                  exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=1_0 #398                   exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=%20 #399                   exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name must not be empty
+identical p tls_server_name=true #400                  exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=TRUE #401                  exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=t #402                     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=yes #403                   exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=9223372036854775807 #404   exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=9223372036854775808 #405   exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=-9223372036854775809 #406  exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=1s #407                    exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=1h2m3.5s #408              exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=-5ms #409                  exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=1d #410                    exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=.s #411                    exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=1. #412                    exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=5 #413                     exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=1e3 #414                   exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=%E2%80%83 #415             exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name must not be empty
+identical p http_proxy=http://u:p@h:bad #416           exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h:bad": invalid port ":bad" afte
+identical p http_proxy=http://u:p%2525zz@h #417        exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=%2525 #418                      exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=http://[::1 #419                exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://[::1": missing ']' in host
+identical p http_proxy=http://u:p%2523x@h:1:2 #420     exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h:1:2": invalid port ":1:2" afte
+identical p http_proxy=http://u:p@h%2501 #421          exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h%01": invalid URL escape "%01"
+identical p http_proxy=http://%255B::1%255D:3128 #422  exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://%5B::1%5D:3128": invalid port "::1%5D:31
+identical p http_proxy=http://u:p/w@h:1 #423           exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h:1": invalid URL (details hidde
+identical p http_proxy=http://u@h:1:2 #424             exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u@h:1:2": invalid port ":1:2" after host
+identical p http_proxy=http://u:pa:ss@h:x #425         exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h:x": invalid port ":x" after ho
+identical p http_proxy=u:p@h:1 #426                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=http://h:1/p%3Fpassword=sec%26x #427 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=http://h:1%3Fa%26password=sec%2 #428 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=http://h:1%3Fpassword=a%2526b%2 #429 exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=http://u:p@h:1/%3Fhttp_proxy=ht #430 exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=http://h:1%202 #431             exit=1 go=0.3s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://h:1 2": invalid port ":1 2" after host
+identical p http_proxy=http://u:p@[fe80::1%2525zone]:1 #432 exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=: #433                          exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse ":": missing protocol scheme
+identical p http_proxy=http://u:%25@h #434             exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h": invalid URL (details hidden 
+identical p http_proxy=http://u:p@h:1%23frag:x #435    exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=http://u:p@h:65536 #436         exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=http://u%25:p@h:1 #437          exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u%:xxxxx@h:1": invalid URL escape "%"
+identical p http_proxy=http://u:p@h:bad #438           exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h:bad": invalid port ":bad" afte
+identical p http_proxy=http://u:p%25zz@h #439          exit=1 go=0.1s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h": invalid URL (details hidden 
+identical p http_proxy=%25 #440                        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "%": invalid URL escape "%"
+identical p http_proxy=http://[::1 #441                exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://[::1": missing ']' in host
+identical p http_proxy=http://u:p%23x@h:1:2 #442       exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h:1:2": invalid URL (details hid
+identical p http_proxy=http://u:p@h%01 #443            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h\x01": net/url: invalid control
+identical p http_proxy=http://%5B::1%5D:3128 #444      exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p http_proxy=http://u:p/w@h:1 #445           exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: http_proxy: parse "http://u:xxxxx@h:1": invalid URL (details hidde
+identical p compress_level=x&compress_level=x #446     exit=1 go=0.2s rs=0.0s  compress_level invalid value: strconv.ParseInt: parsing "x x": invalid syntax
+declined  p max_open_conns=x&max_idle_conns=x #447     exit=1 go=0.3s rs=0.2s  max_open_conns invalid value: strconv.Atoi: parsing "x": invalid syntax
+    reason: out -t json --dsn ch://default@127.0.0.1:1/db?max_open_conns=x&max_idle_conns=x
+identical p secure=x&tls_server_name=a #448            exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]:secure: strconv.ParseBool: parsing "x": invalid syntax
+identical p tls_server_name=a&dial_timeout=1s #449     exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name requires secure=true
+identical p tls_server_name=%20&secure=1 #450          exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: tls_server_name must not be empty
+identical p block_buffer_size=0&block_buffer_size=1 #451 exit=1 go=0.2s rs=0.0s  strconv.ParseUint: parsing "0 1": invalid syntax
+identical p compress=lz4&compress=gzip #452            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p secure&skip_verify #453                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p dial_timeout=x&read_timeout=1s #454        exit=1 go=0.2s rs=0.0s  clickhouse [dsn parse]: dial timeout: time: invalid duration "x"
+identical p hosts=a:1&alt_hosts=b:2 #455               exit=1 go=0.2s rs=0.0s  dial tcp: lookup b on 203.0.113.53:53: no such host
+identical p compress_level=5&compress=true #456        exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical p compress_level=5&compress=x #457           exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+## adv8.py.txt  {'identical': 15, 'declined': 9, 'mismatch': 0}
+declined  t 7.0.0.1:19000/w7db?conn_max_lifetime=1ns #0 exit=1 go=0.1s rs=0.2s  driver: bad connection
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?conn_max_lifetime=1ns
+declined  t 7.0.0.1:19000/w7db?conn_max_lifetime=-1h #1 exit=1 go=0.2s rs=0.2s  driver: bad connection
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?conn_max_lifetime=-1h
+declined  t 0.0.1:19000/w7db?conn_max_lifetime=500ms #2 exit=0 go=0.3s rs=0.2s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?conn_max_lifetime=500ms
+identical t 27.0.0.1:19000/w7db?conn_max_lifetime=1s #3 exit=0 go=0.2s rs=0.1s  {
+declined  t lt@127.0.0.1:19000/w7db?read_timeout=-1s #4 exit=1 go=0.2s rs=0.1s  ping: failed to read packet from 127.0.0.1:19000 (conn_id=1, age=0s): read: read tcp 127.0
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?read_timeout=-1s
+declined  t 19000/w7db?read_timeout=-1s&compress=lz4 #5 exit=1 go=0.1s rs=0.2s  ping: failed to read packet from 127.0.0.1:19000 (conn_id=1, age=0s): read: read tcp 127.0
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?read_timeout=-1s&compress=lz4
+identical t 7db?conn_max_lifetime=-5ms&compress=gzip #6 exit=1 go=0.2s rs=0.0s  unsupported compression method for native protocol
+declined  t /w7db?read_timeout=-5ms&max_block_size=1 #7 exit=1 go=0.2s rs=0.3s  ping: failed to read packet from 127.0.0.1:19000 (conn_id=1, age=0s): read: read tcp 127.0
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?read_timeout=-5ms&max_block_size=1
+identical t 7.0.0.1:18123/w7db?conn_max_lifetime=1ns #8 exit=0 go=0.3s rs=0.1s  {
+identical t 7.0.0.1:18123/w7db?conn_max_lifetime=-1h #9 exit=0 go=0.4s rs=0.1s  {
+identical t 0.0.1:18123/w7db?conn_max_lifetime=500ms #10 exit=0 go=0.2s rs=0.1s  {
+identical t 27.0.0.1:18123/w7db?conn_max_lifetime=1s #11 exit=0 go=0.2s rs=0.0s  {
+identical t lt@127.0.0.1:18123/w7db?read_timeout=-1s #12 exit=0 go=0.1s rs=0.1s  {
+identical t 18123/w7db?read_timeout=-1s&compress=lz4 #13 exit=0 go=0.3s rs=0.1s  {
+identical t 7db?conn_max_lifetime=-5ms&compress=gzip #14 exit=0 go=0.3s rs=0.1s  {
+identical t /w7db?read_timeout=-5ms&max_block_size=1 #15 exit=0 go=0.2s rs=0.0s  {
+identical t @127.0.0.1:1/w7db?conn_max_lifetime=-5ms #16 exit=1 go=0.3s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical t fault@127.0.0.1:1/w7db?read_timeout=-5ms #17 exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical t d@127.0.0.1:19000/w7db?read_timeout=-5ms #18 exit=1 go=0.2s rs=0.0s  code: 516, message: w7: Authentication failed: password is incorrect, or there is no user 
+declined  t lt@127.0.0.1:19000/nope?read_timeout=-1s #19 exit=1 go=0.3s rs=0.2s  ping: failed to read packet from 127.0.0.1:19000 (conn_id=1, age=0s): read: read tcp 127.0
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/nope?read_timeout=-1s
+identical t 19440/w7db?read_timeout=-5ms&secure=true #20 exit=1 go=0.2s rs=0.2s  code: 516, message: w7: Authentication failed: password is incorrect, or there is no user 
+declined  t 7db?debug=true&alt_hosts=127.0.0.1:19000 #21 exit=0 go=0.2s rs=0.5s  time=2026-12-11T02:24:34.542Z level=ERROR msg="connection error" component=std-driver addr
+    reason: out -t json --dsn ch://default@127.0.0.1:1/w7db?debug=true&alt_hosts=127.0.0.1:19000
+declined  t tp://default@127.0.0.1:1/w7db?debug=true #22 exit=1 go=0.1s rs=0.2s  time=2026-12-11T02:24:35.231Z level=DEBUG msg="querying server info via HTTP" conn_id=1 re
+    reason: out -t json --dsn ch+http://default@127.0.0.1:1/w7db?debug=true
+identical t h://default@127.0.0.1:19000/w7db?debug=0 #23 exit=0 go=0.2s rs=0.1s  {
+## adv9.py.txt  {'identical': 51, 'declined': 3, 'mismatch': 0}
+identical h 1:18123/w7db?client_info_product=a%0Ab/1 #0 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical h ?secure=true&client_info_product=a%0Ab/1 #1 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical h 1:19000/w7db?client_info_product=a%0Ab/1 #2 exit=0 go=0.2s rs=0.1s  {
+identical h 1:18123/w7db?client_info_product=a%01b/1 #3 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical h ?secure=true&client_info_product=a%01b/1 #4 exit=1 go=0.3s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical h 1:19000/w7db?client_info_product=a%01b/1 #5 exit=0 go=0.2s rs=0.1s  {
+identical h 1:18123/w7db?client_info_product=a%7Fb/1 #6 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical h ?secure=true&client_info_product=a%7Fb/1 #7 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical h 1:19000/w7db?client_info_product=a%7Fb/1 #8 exit=0 go=0.2s rs=0.1s  {
+identical h :18123/w7db?client_info_product=%C3%A9/1 #9 exit=0 go=0.2s rs=0.1s  {
+identical h secure=true&client_info_product=%C3%A9/1 #10 exit=0 go=0.3s rs=0.2s  {
+identical h :19000/w7db?client_info_product=%C3%A9/1 #11 exit=0 go=0.2s rs=0.1s  {
+identical h 1:18123/w7db?client_info_product=a%09b/1 #12 exit=0 go=0.3s rs=0.1s  {
+identical h ?secure=true&client_info_product=a%09b/1 #13 exit=0 go=0.3s rs=0.2s  {
+identical h 1:19000/w7db?client_info_product=a%09b/1 #14 exit=0 go=0.2s rs=0.1s  {
+identical h 1:18123/w7db?client_info_product=a b/1 2 #15 exit=0 go=0.2s rs=0.0s  {
+identical h ?secure=true&client_info_product=a b/1 2 #16 exit=0 go=0.1s rs=0.3s  {
+identical h 1:19000/w7db?client_info_product=a b/1 2 #17 exit=0 go=0.2s rs=0.1s  {
+identical h 1:18123/w7db?client_info_product=a%0Db/1 #18 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical h ?secure=true&client_info_product=a%0Db/1 #19 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical h 1:19000/w7db?client_info_product=a%0Db/1 #20 exit=0 go=0.2s rs=0.1s  {
+declined  h 0.1:18123/w7db?client_info_product=%FF/1 #21 exit=0 go=0.2s rs=0.2s  {
+    reason: out -t json --dsn ch+http://default@127.0.0.1:18123/w7db?client_info_product=%FF/1
+declined  h db?secure=true&client_info_product=%FF/1 #22 exit=0 go=0.3s rs=0.3s  {
+    reason: out -t json --dsn ch+https://w7:p%40ss%3Aw%2Frd@localhost:18443/w7db?secure=true&client_info_product=%FF/1
+declined  h 0.1:19000/w7db?client_info_product=%FF/1 #23 exit=0 go=0.2s rs=0.2s  {
+    reason: out -t json --dsn ch://default@127.0.0.1:19000/w7db?client_info_product=%FF/1
+identical h 7.0.0.1:18123/w7db?client_info_product=, #24 exit=0 go=0.2s rs=0.0s  {
+identical h 3/w7db?secure=true&client_info_product=, #25 exit=0 go=0.2s rs=0.2s  {
+identical h 7.0.0.1:19000/w7db?client_info_product=, #26 exit=0 go=0.1s rs=0.1s  {
+identical h 7.0.0.1:18123/w7db?client_info_product=/ #27 exit=0 go=0.2s rs=0.1s  {
+identical h 3/w7db?secure=true&client_info_product=/ #28 exit=0 go=0.2s rs=0.2s  {
+identical h 7.0.0.1:19000/w7db?client_info_product=/ #29 exit=0 go=0.2s rs=0.0s  {
+identical h 0.1:18123/w7db?client_info_product=a/b/c #30 exit=0 go=0.2s rs=0.2s  {
+identical h db?secure=true&client_info_product=a/b/c #31 exit=0 go=0.2s rs=0.2s  {
+identical h 0.1:19000/w7db?client_info_product=a/b/c #32 exit=0 go=0.2s rs=0.1s  {
+identical h 0.1:18123/w7db?client_info_product=%00/1 #33 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "http://d
+identical h db?secure=true&client_info_product=%00/1 #34 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical h 0.1:19000/w7db?client_info_product=%00/1 #35 exit=0 go=0.1s rs=0.1s  {
+identical h ch+http://a%3Ab:c@127.0.0.1:18123/w7db #36 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical h a%3Ab:c@localhost:18443/w7db?secure=true #37 exit=0 go=0.2s rs=0.2s  {
+identical h ch://a%3Ab:c@127.0.0.1:19000/w7db #38      exit=0 go=0.2s rs=0.1s  {
+identical h ch+http://:pw@127.0.0.1:18123/w7db #39     exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical h s://:pw@localhost:18443/w7db?secure=true #40 exit=1 go=0.2s rs=0.2s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical h l:a%0Ab@localhost:18443/w7db?secure=true #41 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical h ch+http://nl:a%0Ab@127.0.0.1:18123/w7db #42 exit=1 go=0.2s rs=0.0s  sendQuery: [HTTP 500] code: 497, message: nl: Not enough privileges. To execute this query
+identical h ch://nl:a%0Ab@127.0.0.1:19000/w7db #43     exit=1 go=0.1s rs=0.0s  code: 497, message: nl: Not enough privileges. To execute this query, it's necessary to ha
+identical h w7%0A:x@localhost:18443/w7db?secure=true #44 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical h ost:18443/w7db?secure=true&username=a%0D #45 exit=1 go=0.1s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: Post "https://
+identical h ault@127.0.0.1:18123/w7db?database=a%0Ab #46 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical h h+http://default@127.0.0.1:18123/w7%0Adb #47 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] cod
+identical h :%C3%A9@localhost:18443/w7db?secure=true #48 exit=1 go=0.3s rs=0.3s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 403] cod
+identical h A4%3Ass@localhost:18443/w7db?secure=true #49 exit=0 go=0.2s rs=0.2s  {
+identical h 0s%40r:p%C3%A4%3Ass@127.0.0.1:18123/w7db #50 exit=0 go=0.2s rs=0.0s  {
+identical h fault@127.0.0.1:18123/w7db?http_path=%0A #51 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] res
+identical h 27.0.0.1:18123/w7db?http_path=/a%20b?c#d #52 exit=1 go=0.2s rs=0.0s  failed to query server hello: failed to query server hello info: sendQuery: [HTTP 404] res
+identical h ult@127.0.0.1:18123/w7db?max_threads=%0A #53 exit=0 go=0.3s rs=0.1s  {

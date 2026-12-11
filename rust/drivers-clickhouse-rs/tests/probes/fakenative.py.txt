@@ -1,0 +1,88 @@
+"""Scripted fake ClickHouse native server for exotic handshakes (port = BASE + mode)."""
+import socket, struct, sys, threading, time
+BASE = int(sys.argv[1]) if len(sys.argv) > 1 else 39100
+
+def uv(n):
+    out = b""
+    while n >= 0x80:
+        out += bytes([(n & 0x7f) | 0x80]); n >>= 7
+    return out + bytes([n])
+def s(x):
+    x = x.encode() if isinstance(x, str) else x
+    return uv(len(x)) + x
+def hello(rev=54460, tz="UTC", name="ClickHouse", disp="fake"):
+    b = b"\x00" + s(name) + uv(24) + uv(4) + uv(rev)
+    if rev >= 54058: b += s(tz)
+    if rev >= 54372: b += s(disp)
+    if rev >= 54401: b += uv(4)
+    return b
+def exc(code, name, msg, nested=None):
+    b = struct.pack("<i", code) + s(name) + s(msg) + s("stack") + (b"\x01" if nested else b"\x00")
+    if nested: b += nested
+    return b
+PONG = b"\x04"
+def progress(): return b"\x03" + uv(1) + uv(2) + uv(3) + uv(4) + uv(5) + uv(6)
+
+def recv_some(c, t=0.3):
+    c.settimeout(t)
+    data = b""
+    try:
+        while True:
+            d = c.recv(65536)
+            if not d: break
+            data += d
+            c.settimeout(0.05)
+    except socket.timeout:
+        pass
+    return data
+
+QEXC = b"\x02" + exc(1, "DB::Exception", "DB::Exception: boom")
+MODES = {
+  0: [b"\x05", None],
+  1: [b"\x05", PONG, QEXC],
+  2: [hello(tz="Nope/Zone"), PONG, QEXC],
+  3: [hello(rev=54000), PONG, QEXC],
+  4: [hello(rev=54050), PONG, QEXC],
+  5: [hello(tz="Asia/Tokyo"), progress() + PONG, b"\x02" + exc(42, "DB::Exception", "  DB::Exception:  spaced \n", exc(7, "X", "inner"))],
+  6: [hello(), b"\x09"],
+  7: [hello(), b"\x02" + exc(81, "DB::Exception", "DB::Exception: no db")],
+  8: [hello(), PONG, b"\x63"],
+  9: [hello(), PONG, b"\x05"],
+  10: [b"\x02" + exc(516, "DB::Exception", "DB::Exception: auth: bad", exc(1, "Y", "n2"))],
+  11: [hello(tz="Fixed/UTC+05:30:00"), PONG, QEXC],
+  12: [hello(), None],
+  13: [hello(tz=""), PONG, QEXC],
+  14: [hello(tz="Local"), PONG, QEXC],
+  15: [hello(tz="../etc"), PONG, QEXC],
+  16: [hello(rev=54428), PONG, QEXC],
+  17: [hello(rev=54441), PONG, QEXC],
+  18: [hello(tz="Etc/GMT+5"), PONG, QEXC],
+  19: [hello(tz="Fixed/UTC+05:61:00"), PONG, QEXC],
+  20: [b"\x02" + exc(516, "DB::Exception", "DB::Exception: x", b"")[:-1] + b"\x01" + exc(2, "Z", "Z: zz")],
+  21: [hello(), PONG, b"\x02" + exc(-5, "DB::Exception", "DB::Exception:")],
+  22: [hello(), PONG, b"\x02" + exc(60, "Code", "Code: x")],
+}
+
+def serve(mode, script):
+    ls = socket.socket(); ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    ls.bind(("127.0.0.1", BASE + mode)); ls.listen(16)
+    while True:
+        c, _ = ls.accept()
+        def h(c=c):
+            try:
+                for step in script:
+                    recv_some(c)
+                    if step is None:
+                        break
+                    c.sendall(step)
+                recv_some(c, 1.0)
+            except Exception:
+                pass
+            finally:
+                c.close()
+        threading.Thread(target=h, daemon=True).start()
+
+for m, sc in MODES.items():
+    threading.Thread(target=serve, args=(m, sc), daemon=True).start()
+print("ready", flush=True)
+while True: time.sleep(3600)

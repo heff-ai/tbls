@@ -1,0 +1,23 @@
+U = "w7:p%40ss%3Aw%2Frd"
+N = f"ch://{U}@127.0.0.1:29000/w7db"; H = f"ch+http://{U}@127.0.0.1:28124/w7db"
+X = ["output_format_native_encode_types_in_binary_format=1", "output_format_native_write_json_as_string=1",
+     "output_format_native_use_flattened_dynamic_and_json_serialization=1", "max_threads=2", "extremes=1", "limit=1",
+     "session_timezone=America/Ciudad_Juarez", "session_timezone=Asia/Kolkata", "compress=lz4&session_timezone=Europe/Kyiv",
+     "allow_experimental_analyzer=0", "enable_analyzer=0", "show_table_uuid_in_table_create_query_if_not_nil=1",
+     "max_query_size=10", "readonly=2", "max_rows_to_read=1", "log_comment=x", "send_logs_level=trace&compress=lz4",
+     "http_response_buffer_size=1", "query_plan_enable_optimizations=0", "compress=zstd&max_block_size=1",
+     "send_progress_in_http_headers=1", "http_headers_progress_interval_ms=1&send_progress_in_http_headers=1",
+     "output_format_native_encode_types_in_binary_format=1&compress=lz4", "low_cardinality_allow_in_native_format=0"]
+DSNS = [N + "?" + x for x in X] + [H + "?" + x for x in X]
+for db in ("w7adv", "testdb", "system", "INFORMATION_SCHEMA", "information_schema", "default"):
+    DSNS += [f"ch://{U}@127.0.0.1:29000/{db}", f"ch+http://{U}@127.0.0.1:28124/{db}?compress=gzip"]
+DSNS += [f"ch://{U}@127.0.0.1:29000/w7adv?compress=lz4", f"ch+http://{U}@127.0.0.1:28124/w7adv?compress=lz4",
+         f"ch+https://{U}@localhost:28443/w7adv?secure=true&compress=deflate", "ch://nouser@127.0.0.1:29000/w7db",
+         "ch://default@127.0.0.1:29000/w7db?database=nope", "ch+http://default@127.0.0.1:28124/w7db?database=nope",
+         f"ch://{U}@localhost:29440/w7db?secure=true&tls_server_name=localhost&compress=lz4hc",
+         f"ch://{U}@127.0.0.1:28124/w7db", f"ch://{U}@127.0.0.1:28443/w7db", f"ch+http://{U}@127.0.0.1:29000/w7db",
+         f"ch+https://{U}@localhost:29440/w7db?secure=true", f"ch://{U}@localhost:28443/w7db?secure=true"]
+CASES = [{"name": f"j25 {d[-38:]}"[:44] + f" #{i}", "args": ["out", "-t", "json", "--dsn", d]} for i, d in enumerate(DSNS)]
+for d in (f"ch://{U}@127.0.0.1:29000/w7adv", f"ch+http://{U}@127.0.0.1:28124/w7db"):
+    for t in ("md", "yaml", "ls"):
+        CASES.append({"name": f"{t} {d[-20:]}", "args": (["ls"] if t == "ls" else ["out", "-t", t]) + ["--dsn", d]})

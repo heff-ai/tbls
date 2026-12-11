@@ -392,6 +392,11 @@ impl SsoProvider {
         if !cache_rename_reproduced(&self.cached_token_filepath) {
             return unsupported("os.Rename of a long path on windows (fixLongPath)");
         }
+        // The same for the cached token's unknown fields (a number declines in
+        // `marshal_token`; the refresh changes only known fields).
+        if let Err(OpError::Unsupported(u)) = marshal_token(&t) {
+            return Err(OpError::Unsupported(u));
+        }
         let model =
             schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
         let body = sjson::struct_of_strings(&[

@@ -1,0 +1,2 @@
+<T> [WARN] Failed to resolve host metadata: fetching host metadata from "https://adb-12.azuredatabricks.net/.well-known/databricks-config": . Falling back to user config.
+<T> [INFO] Generating AAD token for Service Principal (a)

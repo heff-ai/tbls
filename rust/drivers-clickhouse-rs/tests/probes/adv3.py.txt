@@ -1,0 +1,19 @@
+DS = [
+ 'ch://default@127.0.0.1:19000/w7adv', 'ch://default@127.0.0.1:19000/w7adv?compress=lz4',
+ 'ch://default@127.0.0.1:19000/w7adv?compress=lz4&max_block_size=7', 'ch://default@127.0.0.1:19000/w7adv?compress=zstd&max_block_size=100',
+ 'ch+http://default@127.0.0.1:18123/w7adv', 'ch+http://default@127.0.0.1:18123/w7adv?compress=gzip',
+ 'ch+http://default@127.0.0.1:18123/w7adv?compress=lz4', 'ch+http://default@127.0.0.1:18123/w7adv?compress=deflate&max_block_size=3',
+ 'ch+http://default@127.0.0.1:18123/w7adv?compress=zstd', 'ch+https://w7:p%40ss%3Aw%2Frd@localhost:18443/w7adv?secure=true&compress=lz4',
+ 'ch://default@localhost:19440/w7adv?secure=true&compress=lz4hc', 'ch+http://default@127.0.0.1:18123/w7adv?compress=gzip&compress_level=-2',
+ 'ch://default@127.0.0.1:19000/w7adv?max_block_size=1',
+]
+CASES = []
+for i, d in enumerate(DS):
+    CASES.append({"name": f"json#{i}", "args": ["out", "-t", "json", "--dsn", d]})
+for i, d in enumerate(DS[:2] + DS[4:5]):
+    for t in ("md", "yaml", "dot", "mermaid", "plantuml", "config"):
+        CASES.append({"name": f"{t}#{i}", "args": ["out", "-t", t, "--dsn", d]})
+    CASES.append({"name": f"ls#{i}", "args": ["ls", "--dsn", d]})
+    CASES.append({"name": f"doc#{i}", "args": ["doc", "-t", "mermaid", "--dsn", d, "docs"]})
+    CASES.append({"name": f"out-table#{i}", "args": ["out", "-t", "md", "--table", "w7adv.codecs", "--dsn", d]})
+    CASES.append({"name": f"lint#{i}", "args": ["lint", "--dsn", d]})

@@ -194,15 +194,10 @@ pub(crate) fn get_token(c: &mut MiClient, scope: &str) -> std::result::Result<St
                     return Err(MiErr::Unavailable(format!("{NAME}: {msg}")));
                 }
                 403 if String::from_utf8_lossy(&resp.body).contains("unreachable") => {
-                    let Ok(b) = std::str::from_utf8(&resp.body) else {
-                        return Err(MiErr::Fail(Fail::Unsupported("a non-UTF-8 body".into())));
-                    };
-                    let q = crate::cert::json_str(b);
-                    if q.contains("\\u") {
-                        return Err(MiErr::Fail(Fail::Unsupported(
-                            "%q of a body with control characters".into(),
-                        )));
-                    }
+                    // fmt.Sprintf("unexpected response %q", string(body))
+                    let q = gojson::quote::quote_bytes(&resp.body).ok_or_else(|| {
+                        MiErr::Fail(Fail::Unsupported("strconv.Quote of the body".into()))
+                    })?;
                     return Err(MiErr::Unavailable(format!(
                         "{NAME}: unexpected response {q}"
                     )));

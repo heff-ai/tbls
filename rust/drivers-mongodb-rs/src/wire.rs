@@ -48,12 +48,87 @@ impl Stream for gohttp::tls::Conn<gohttp::tls::TcpConn> {
     }
 }
 
+/// A Unix domain socket connection (`address.Address.Network()` is "unix" for an address
+/// ending in "sock").
+#[cfg(unix)]
+pub struct UnixConn(std::os::unix::net::UnixStream);
+
+#[cfg(unix)]
+impl Read for UnixConn {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+
+#[cfg(unix)]
+impl Write for UnixConn {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.write(buf)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+#[cfg(unix)]
+impl gohttp::tls::Socket for UnixConn {
+    fn set_read_timeout(&self, t: Option<Duration>) -> std::io::Result<()> {
+        self.0.set_read_timeout(t)
+    }
+    fn set_write_timeout(&self, t: Option<Duration>) -> std::io::Result<()> {
+        self.0.set_write_timeout(t)
+    }
+}
+
+#[cfg(unix)]
+impl Stream for UnixConn {
+    fn set_timeouts(&self, t: Option<Duration>) {
+        let _ = self.0.set_read_timeout(t);
+        let _ = self.0.set_write_timeout(t);
+    }
+}
+
+#[cfg(unix)]
+impl Stream for gohttp::tls::Conn<UnixConn> {
+    fn set_timeouts(&self, t: Option<Duration>) {
+        let _ = self.get_ref().0.set_read_timeout(t);
+        let _ = self.get_ref().0.set_write_timeout(t);
+    }
+}
+
+/// `net.Dialer.DialContext("unix", addr)`: Go's `dial unix <addr>: connect: <errno>` texts.
+/// A name longer than `sun_path` (108 bytes) is EINVAL in Go's `SockaddrUnix`; exactly 108
+/// bytes Go connects while Rust's std refuses (declined), as are abstract names (`@...`).
+#[cfg(unix)]
+fn dial_unix(addr: &str) -> Result<UnixConn> {
+    let fail = |text: &str| Err(Error::Go(format!("dial unix {addr}: connect: {text}")));
+    if addr.len() > 108 {
+        return fail("invalid argument");
+    }
+    if addr.len() == 108 || addr.starts_with('@') || addr.contains('\0') {
+        return Err(Error::Unsupported(format!(
+            "a Unix socket name Go and Rust's std treat differently ({addr})"
+        )));
+    }
+    match std::os::unix::net::UnixStream::connect(addr) {
+        Ok(s) => Ok(UnixConn(s)),
+        Err(e) => match gosys::errno::io_errno_text(&e) {
+            Some(t) => fail(&t),
+            None => Err(Error::Unsupported(format!("dial unix {addr}: {e}"))),
+        },
+    }
+}
+
 /// A server error reply (`ok: 0`). `Display` is Go's `mongo.CommandError.Error()`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandError {
     pub code: i32,
     pub code_name: String,
     pub message: String,
+    /// `errorLabels` strings (Go's `Error.Labels`; not part of the text).
+    pub labels: Vec<String>,
+    /// The reply carries a `topologyVersion` (SDAM error handling compares it).
+    pub topology_version: bool,
 }
 
 impl std::fmt::Display for CommandError {
@@ -83,7 +158,14 @@ pub fn host_of(addr: &str) -> &str {
     }
 }
 
-/// Dial `addr` (`tcp`; Unix sockets are declined) within `connect_timeout` (zero: none) and
+/// `configureTLS`'s ServerName: the address up to its last colon, brackets kept for an IPv6
+/// literal (`[::1]`): crypto/tls then sends no SNI for it and matches the certificate's IP
+/// SANs against the address inside the brackets.
+pub fn tls_server_name(addr: &str) -> String {
+    host_of(addr).to_string()
+}
+
+/// Dial `addr` (`tcp`, or `unix` for an address ending in "sock") within `connect_timeout` (zero: none) and
 /// run the TLS handshake (plus the OCSP rules of `configureTLS`). The error is Go's text.
 pub fn dial(
     dialer: &gonet::Dialer,
@@ -91,13 +173,41 @@ pub fn dial(
     connect_timeout: Duration,
     tls: Option<&Tls>,
 ) -> Result<Box<dyn Stream>> {
-    if addr.ends_with("sock") {
-        return Err(Error::Unsupported(
-            "a Unix domain socket address (tbls' URL parsing never yields one)".into(),
-        ));
-    }
     let timeout = (!connect_timeout.is_zero()).then_some(connect_timeout);
     let deadline = timeout.map(|t| Instant::now() + t);
+    if addr.ends_with("sock") {
+        #[cfg(unix)]
+        {
+            let unix = dial_unix(addr)?;
+            let Some(tls) = tls else {
+                return Ok(Box::new(unix));
+            };
+            let mut cfg = tls.config.clone();
+            if cfg.server_name.is_empty() {
+                cfg.server_name = tls_server_name(addr);
+            }
+            let conn = gohttp::tls::client_detailed(unix, &cfg, deadline)
+                .map_err(|h| from_gohttp(h.error))?;
+            if !cfg.insecure_skip_verify {
+                let Some(state) = &tls.ocsp else {
+                    return Err(Error::Unsupported(
+                        "OCSP verification without a client".into(),
+                    ));
+                };
+                crate::ocsp::verify(
+                    state,
+                    &conn.verified_chains(),
+                    &conn.ocsp_response(),
+                    tls.disable_ocsp_endpoint_check,
+                )?;
+            }
+            return Ok(Box::new(conn));
+        }
+        #[cfg(not(unix))]
+        return Err(Error::Unsupported(
+            "a Unix domain socket address on this platform".into(),
+        ));
+    }
     let tcp = gonet::Dialer {
         timeout,
         ..dialer.clone()
@@ -113,19 +223,15 @@ pub fn dial(
     };
     let mut cfg = tls.config.clone();
     if cfg.server_name.is_empty() {
-        let host = host_of(addr);
-        if host.starts_with('[') {
-            return Err(Error::Unsupported(
-                "TLS to an IPv6 literal (Go sets the bracketed host as ServerName)".into(),
-            ));
-        }
-        cfg.server_name = host.to_string();
+        cfg.server_name = tls_server_name(addr);
     }
     let conn = gohttp::tls::client_detailed(gohttp::tls::TcpConn::new(tcp), &cfg, deadline)
         .map_err(|h| from_gohttp(h.error))?;
     if !cfg.insecure_skip_verify {
         let Some(state) = &tls.ocsp else {
-            return Err(Error::Unsupported("OCSP verification without a client".into()));
+            return Err(Error::Unsupported(
+                "OCSP verification without a client".into(),
+            ));
         };
         crate::ocsp::verify(
             state,
@@ -306,9 +412,15 @@ pub fn hello_command(
     compressors: &[String],
     sasl_supported_mechs: Option<&str>,
     speculative: Option<Document>,
+    load_balanced: bool,
 ) -> Result<Document> {
-    let mut d = Document::new().with("isMaster", Bson::Int32(1));
+    // `hello` (OP_MSG) in load balanced mode, the legacy `isMaster` (OP_QUERY) otherwise.
+    let name = if load_balanced { "hello" } else { "isMaster" };
+    let mut d = Document::new().with(name, Bson::Int32(1));
     d.push("helloOk", Bson::Boolean(true));
+    if load_balanced {
+        d.push("loadBalanced", Bson::Boolean(true));
+    }
     if let Some(m) = sasl_supported_mechs {
         d.push("saslSupportedMechs", Bson::String(m.as_bytes().to_vec()));
     }
@@ -485,35 +597,55 @@ impl Conn {
     }
 }
 
-/// `ok` check of mongo-go-driver's `extractError` (the subset for plain command errors).
-pub fn check_ok(reply: Document) -> CmdResult {
-    let ok = match reply.get("ok") {
-        Some(Bson::Double(f)) => *f == 1.0,
-        Some(Bson::Int32(i)) => *i == 1,
-        Some(Bson::Int64(i)) => *i == 1,
-        Some(Bson::Boolean(b)) => *b,
-        _ => false,
+/// `description.NewTopologyVersion` succeeds: a document whose every `processId` is an
+/// ObjectID and every `counter` an Int64.
+pub fn topology_version_ok(v: &Bson) -> bool {
+    let Bson::Document(doc) = v else {
+        return false;
     };
+    doc.0.iter().all(|(k, v)| match k.as_slice() {
+        b"processId" => matches!(v, Bson::ObjectId(_)),
+        b"counter" => matches!(v, Bson::Int64(_)),
+        _ => true,
+    })
+}
+
+/// `ok` check of mongo-go-driver's `ExtractErrorFromServerResponse` (the plain command
+/// errors): every element is visited in order, a later `errmsg` / `codeName` / `code`
+/// (Int32 only) of the right type overrides an earlier one, `errorLabels` arrays add up.
+pub fn check_ok(reply: Document) -> CmdResult {
+    let (mut ok, mut code, mut code_name, mut message) = (false, 0, String::new(), String::new());
+    let mut labels = Vec::new();
+    let mut topology_version = false;
+    let text = |s: &[u8]| String::from_utf8_lossy(s).into_owned();
+    for (k, v) in &reply.0 {
+        match (k.as_slice(), v) {
+            (b"ok", Bson::Int32(1) | Bson::Int64(1) | Bson::Boolean(true)) => ok = true,
+            (b"ok", Bson::Double(f)) if *f == 1.0 => ok = true,
+            (b"errmsg", Bson::String(m)) => message = text(m),
+            (b"codeName", Bson::String(m)) => code_name = text(m),
+            (b"code", Bson::Int32(c)) => code = *c,
+            (b"errorLabels", Bson::Array(a)) => {
+                labels.extend(a.values().filter_map(|v| match v {
+                    Bson::String(s) => Some(text(s)),
+                    _ => None,
+                }));
+            }
+            (b"topologyVersion", tv) if topology_version_ok(tv) => topology_version = true,
+            _ => {}
+        }
+    }
     if ok {
         return Ok(reply);
     }
-    let code = match reply.get("code") {
-        Some(Bson::Int32(i)) => *i,
-        Some(Bson::Double(f)) => *f as i32,
-        Some(Bson::Int64(i)) => *i as i32,
-        _ => 0,
-    };
-    let text = |k: &str| match reply.get(k) {
-        Some(Bson::String(s)) => String::from_utf8_lossy(s).into_owned(),
-        _ => String::new(),
-    };
-    let mut message = text("errmsg");
     if message.is_empty() {
         message = "command failed".to_string();
     }
     Err(CommandError {
         code,
-        code_name: text("codeName"),
+        code_name,
         message,
+        labels,
+        topology_version,
     })
 }

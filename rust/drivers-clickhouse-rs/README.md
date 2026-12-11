@@ -90,9 +90,17 @@ specify`, `https without TLS`, ...):
   blocks as one run of literals: valid LZ4 the server decodes like pierrec/lz4's output,
   but other bytes than Go's (only the empty block is ever compressed).
 - `Log` (`send_logs_level`) and `ProfileEvents` blocks (uncompressed) are read and dropped.
-- `handshake: failed to read packet from <addr> (conn_id=1, auth_db=<db>): EOF` (a server
-  that closes before its hello, e.g. a plain connection to the TLS port), and
-  `clickhouse: unsupported server revision`.
+- `handshake: failed to read packet from <addr> (conn_id=1, auth_db=<db>): read: EOF` (a
+  server that closes before its hello, e.g. a PostgreSQL, SQL Server or MongoDB port; ch-go's
+  reader wraps `io.EOF` as `read: EOF`), `[handshake] unexpected packet [<n>] from server`
+  (an HTTP, TLS or MySQL port), and `clickhouse: unsupported server revision`.
+- An end-of-stream packet instead of the server's hello: Go returns from the handshake
+  without an error and without the revision check, and the connection goes on at revision
+  54460 (reproduced).
+- The server's time zone (native hello, HTTP hello query) is checked as clickhouse-go's
+  `timezone.Load` does: `UTC`, `Local`, the empty name, `Fixed/UTC±HH:MM:SS` and the zones
+  of Go 1.27.3's embedded tzdata (`src/tznames.txt`) are accepted; any other name declines
+  (Go fails with `could not load time location: ...`, depending on the system's zoneinfo).
 
 ## HTTP protocol (`ch+http://`, `ch+https://`)
 
@@ -152,8 +160,10 @@ String)))`, named `Tuple`, `Enum16`, `DateTime64(6, 'Asia/Tokyo')`, `Decimal256`
 
 Each is `Error::Unsupported`, because Go's output is not determined or not reproduced:
 
-- `debug=true`: clickhouse-go's slog debug log on stdout (`time=... level=DEBUG msg=...` for
-  every packet) is not ported (user-configurable logging, ADR-019: to do before `app lift`).
+- `debug=true` (any true `strconv.ParseBool` value): clickhouse-go's slog debug log on
+  stdout (`time=... level=DEBUG msg=...` for every packet, and `level=ERROR msg="connection
+  error"` for every address that fails to connect, so this declines before dialing) is not
+  ported (user-configurable logging, ADR-019: to do before `app lift`).
 - Go's map order decides: two parameters failing with different errors; several settings
   with a native query exception (Go sends the settings in map order and the server reports
   the first it rejects); `connection_open_strategy=random` with several hosts.
@@ -161,8 +171,20 @@ Each is `Error::Unsupported`, because Go's output is not determined or not repro
   the addendum, then the server closes): Go races it with `stdDriver.Ping`'s health check
   and prints either the exception or `driver: bad connection` (fixture `01_empty.1`). On
   25.8 the exception comes in the handshake and is reproduced.
-- `conn_max_lifetime` under one second (Go's health check at `Ping` races with it) and
-  negative `dial_timeout` / `read_timeout` (deadlines already past).
+- On the native protocol, a connection that succeeded with `conn_max_lifetime` under one
+  second (Go's health check at `Ping` and at each query races with it; dial and handshake
+  errors are still reproduced; the HTTP transport has no such check and runs in Rust), a
+  negative `dial_timeout` (native and HTTP: the dial deadline is already past), and a
+  negative `read_timeout` once the handshake succeeded (the ping's read deadline is past;
+  dial, TLS and handshake errors are reproduced; over HTTP net/http ignores a non-positive
+  `ResponseHeaderTimeout` and the run is in Rust).
+- Over HTTP, a response that fails to parse (`net/http: HTTP/1.x transport connection
+  broken: ...`), except a TLS alert record (`malformed HTTP response "\x15\x03..."`, a TLS
+  port answering the request): from a server that speaks first (a MySQL port, ...) Go's
+  `readLoop` can parse the greeting before `writeLoop` writes the request, and then prints
+  the bare error, a write error or `Unsolicited response received on idle HTTP channel` at
+  random (seen 10/8/2 in 20 runs of Go `./tbls` against a MySQL port).
+- A server time zone outside Go's embedded tzdata (see above).
 - ZSTD-compressed frames (native with `network_compression_method=ZSTD` and compression
   on: no pure-Rust zstd decoder is linked) and `compress=br` over HTTP (no brotli decoder).
 - Results whose Go output depends on Go's map order in the referenced-tables loop: a table
@@ -172,7 +194,8 @@ Each is `Error::Unsupported`, because Go's output is not determined or not repro
   the error and the buffered blocks; e.g. `max_result_rows=1` on native, a mid-stream HTTP
   exception), totals/extremes, I/O errors and timeouts after the dial (Go's texts carry
   connection ids, addresses and the local port), connection errors gonet or gohttp decline
-  (Go's cgo resolver, ...), a first HTTP block that fails to decode without an exception
+  (Go's cgo resolver; TLS servers with a P-521 key, only CBC, RSA key exchange or DHE suites,
+  or requesting a client certificate, ...), a first HTTP block that fails to decode without an exception
   block, settings for servers older than revision 54429, non-UTF-8 strings, column types
   `src/column.rs` does not know in a block.
 
@@ -195,6 +218,40 @@ native, a timeout message with the elapsed time, native ZSTD frames) plus two DS
 datasource-rs declines before this crate runs (`dburl` `%#v` with a heap pointer). Results:
 `tests/probes/result_cases.txt`, `result_cases25.txt`.
 
+Adversarial verification (2026-12-11, a second agent; re-ran both corpora above with the
+same results, then wrote new cases against Go `./tbls`; results in
+`tests/probes/result_adversarial.txt`):
+
+| corpus | cases | identical | declined | mismatched |
+|---|---|---|---|---|
+| `adv1.py.txt` (24.4: odd DSN values, credentials, database names, schemes, hosts, settings, HTTP paths/proxies/compression, wrong-protocol ports) | 204 | 184 | 20 | 0 |
+| `adv2.py.txt` (TLS terminators `tlsterm.py.txt` with `tlscerts.py.txt` certificates: expired, future, CN only, self-signed, other CA, wrong host, IP only, SHA-1, P-256/384/521, clientAuth EKU, chains, wildcard, client cert required (TLS 1.2/1.3), TLS 1.0, CBC/DHE/RSA-kx/ChaCha suites, close after handshake; `SSL_CERT_FILE`/`SSL_CERT_DIR`; scripted fake native server `fakenative.py.txt`) | 135 | 98 | 36 | 1* |
+| `adv3.py.txt` (24.4: `advschema.py.txt`, 1,229 tables: every simple engine, Buffer, Merge, Distributed, Dictionary, MV with TO and inner, codecs, TTL, projections, ephemeral, 2,000 columns, 1.2 MB comments, unicode/quoted names; all output formats, `ls`, `doc`, `lint`; native, LZ4/ZSTD, HTTP gzip/deflate/LZ4/ZSTD, TLS) | 43 | 43 | 0 | 0 |
+| `adv4.py.txt` (24.4: users from `advusers.sql.txt`: readonly, constraints, missing grants, host restriction, no_password, sha256/double_sha1/bcrypt, non-ASCII names, `VALID UNTIL`, ssl_certificate, settings limits) | 98 | 94 | 2 | 2* |
+| `adv5.py.txt` (25.8: native-format settings, session time zones, analyzer, logs, `w7adv`, `system`, `INFORMATION_SCHEMA`, wrong ports) | 78 | 74 | 4 | 0 |
+| `adv6.py.txt` (`HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` and `http_proxy=` through the logging proxy `proxy.py.txt`; proxied request heads equal Go's) | 21 | 20 | 1 | 0 |
+| `adv7.py.txt` (parameter parsing: 13 parameters × 32 values, 22 `http_proxy` URLs raw and escaped, parameter pairs) | 458 | 443 | 15 | 0 |
+| `adv8.py.txt` (negative and sub-second timeouts and lifetimes, `debug` with failing dials) | 24 | 15 | 9 | 0 |
+| `adv9.py.txt` (control characters and non-ASCII in `client_info_product`, users, passwords, headers, `http_path`) | 54 | 51 | 3 | 0 |
+| total | 1,115 | 1,022 | 90 | 3* |
+
+\* Not reproducible by Go either: the wall-clock second in `x509: certificate has expired
+... current time <t>` (the two runs straddled a second) and the server-measured `elapsed`
+seconds in a `Timeout exceeded` exception (HTTP, a user with `max_execution_time=0.000001`);
+the Rust output is the server's/clock's value as Go prints it.
+
+Found and fixed by this verification (each was a mismatch first): the handshake EOF text
+(`read: EOF`, 3 cases), `debug=true` with an address that fails to connect (Go logs it on
+stdout), an end-of-stream packet instead of the hello (Go skips the revision check), a
+server time zone Go cannot load (Go fails), a broken HTTP response from a server that
+speaks first (Go is random). Made to run in Rust instead of declining: HTTP with a negative
+`read_timeout` or a sub-second / negative `conn_max_lifetime`, and native dial/handshake
+errors with a negative `read_timeout` or sub-second `conn_max_lifetime`.
+
+- `tests/handshake.rs` (offline): a scripted fake native server (the `fakenative.py.txt`
+  scripts) with the texts Go printed: the server closing before its hello, an end-of-stream
+  hello, revisions 54000-54460, time zones, nested and padded exceptions, an unexpected
+  ping answer, and `debug=true` declining before dialing.
 - `tests/replay.rs` (offline, always runs): a fake server replays what ClickHouse 24.4 sent
   to the Go probe for `testdb`, a database of unicode/quoted identifiers and a failed login
   (`tests/fixtures/transcripts`); the analysis must equal the Go output, and the bytes the

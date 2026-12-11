@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Virtual-table / schema adversarial differential.
+Each case: (setup_sql, variant_sql or None). The base table 't' is created by setup_sql;
+if variant_sql is given, sqlite_master.sql of 't' is replaced by it (writable_schema).
+Both probes analyze a fresh copy; prints SAME/DIFF/DECL."""
+import json, os, shutil, subprocess, sys
+W = os.path.dirname(os.path.abspath(__file__))
+GO = os.path.join(W, 'goprobe')
+RS = os.environ.get('RS', '/home/user/tbls/rust/drivers-sqlite-rs/target/debug/examples/dsnprobe')
+D = os.path.join(W, 'vt')
+def build(i, setup, variant):
+    sql = os.path.join(D, f'{i}.sql'); db = os.path.join(D, f'{i}.db')
+    s = setup
+    if variant is not None:
+        s += "\nPRAGMA writable_schema=ON;\nUPDATE sqlite_master SET sql = '%s' WHERE name = 't';\n" % variant.replace("'", "''")
+    open(sql, 'w').write(s)
+    p = subprocess.run([GO, 'build', sql, db], capture_output=True, text=True)
+    r = json.loads(p.stdout.strip().splitlines()[-1])
+    return db, r.get('error')
+def run(probe, db, tag):
+    d = os.path.join(D, 'run-' + tag); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    shutil.copy(db, os.path.join(d, 'x.db'))
+    p = subprocess.run([probe, 'analyze', os.path.join(d, 'x.db')], capture_output=True, timeout=60)
+    try: r = json.loads(p.stdout.decode().strip().splitlines()[-1])
+    except Exception: r = {'crash': p.returncode, 'stderr': p.stderr.decode()[-300:]}
+    r.pop('dsn', None); return r
+cases = json.load(open(sys.argv[1]))
+tally = {}
+for i, c in enumerate(cases):
+    setup, variant = c[0], (c[1] if len(c) > 1 else None)
+    db, err = build(i, setup, variant)
+    if err:
+        print('BUILDERR', i, err, json.dumps(c)[:200]); tally['builderr'] = tally.get('builderr', 0) + 1; continue
+    g = run(GO, db, 'go'); r = run(RS, db, 'rs')
+    v = 'DECL' if 'unsupported' in r else ('SAME' if g == r else 'DIFF')
+    tally[v] = tally.get(v, 0) + 1
+    if v != 'SAME' or os.environ.get('V'):
+        print(v, i, json.dumps(variant or setup)[:160], '| GO', (g.get('error') or g.get('json', '')[:0] or 'ok') if True else '', '| RS', r.get('unsupported') or r.get('error') or 'ok')
+    os.remove(db)
+print(json.dumps(tally))

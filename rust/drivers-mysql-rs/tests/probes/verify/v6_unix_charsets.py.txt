@@ -1,0 +1,23 @@
+CASES = []
+PX = "/tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv/px.sh"
+def c(name, url, mode=None, target=47401, args=None, port="/tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv/ux.sock"):
+    case = {"name": name, "dsn": {"url": url}, "env": {}, "timeout": 60}
+    if mode: case["pre"] = f"{PX} {port} {target} {mode}"
+    if args: case["args"] = args
+    CASES.append(case)
+U = "my+unix://root:mypass@/tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv/ux.sock/testdb"
+for k in range(1, 8):
+    c(f"ux-idle-1-{k}", U, f"idle:1:{k}")
+    c(f"ux-idle-2-{k}", U, f"idle:2:{k}")
+for n in list(range(0, 200, 23)) + list(range(200, 30000, 1471)):
+    c(f"ux-trunc-1-{n}", U, f"trunc:1:{n}")
+    c(f"ux-trunc-tls-1-{n}", U + "?tls=skip-verify", f"trunc:1:{n}")
+for q in ["", "?maxAllowedPacket=0", "?maxAllowedPacket=0&interpolateParams=true", "?maxAllowedPacket=0&compress=true"]:
+    c(f"my9-maxpkt-global{q}", "my://root:mypass@127.0.0.1:47406/testdb" + q)
+    c(f"my9-maxpkt-global-adv{q}", "my://root:mypass@127.0.0.1:47406/adv" + q)
+for sch, port in [("my", 47401), ("maria", 47403), ("my", 47407), ("maria", 47405)]:
+    for cs in ["latin1", "binary", "sjis", "utf8", "ascii", "cp1252"]:
+        c(f"{sch}{port}-adv-cs-{cs}", f"{sch}://root:mypass@127.0.0.1:{port}/adv?charset={cs}")
+    c(f"{sch}{port}-adv-col-latin1", f"{sch}://root:mypass@127.0.0.1:{port}/adv?collation=latin1_swedish_ci")
+    c(f"{sch}{port}-adv-ctz", f"{sch}://root:mypass@127.0.0.1:{port}/adv?character_set_results=latin1")
+    c(f"{sch}{port}-adv-ctz-null", f"{sch}://root:mypass@127.0.0.1:{port}/adv?character_set_results=NULL")

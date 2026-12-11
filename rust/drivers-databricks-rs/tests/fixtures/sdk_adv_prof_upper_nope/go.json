@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "error": "failed to create Databricks workspace client: resolve: @FILES@/adv/upper.cfg has no p1 profile configured. Config: host=https://dbc-mock.cloud.databricks.com:443, token=***, profile=p1, config_file=@FILES@/adv/upper.cfg. Env: DATABRICKS_CONFIG_PROFILE, DATABRICKS_CONFIG_FILE"
+}

@@ -36,7 +36,18 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   other crate type-checks for all three targets. gonet on darwin calls libSystem's
   `getaddrinfo` like Go (ADR-022, proposed); windows dials decline. Nothing was run on a Mac
   or Windows machine (lists in `crates/gosys/README.md`, `crates/goexec/README.md`,
-  `crates/awscore/README.md`).
+  `crates/awscore/README.md`). Adversarial re-check 2026-12-11 (Linux, vs `./tbls`): awscore
+  `probes/adv_paths_probe.py` and `probes/ssowrite_probe.py`, tbls-expr
+  `probes/zoneinfo_probe.py`, gonet with `/etc` files replaced by directories (mount
+  namespace), extdriver_e2e; fixed: non-UTF-8 `AWS_*`/`HOME` values decline (were printed
+  lossily), numeric unknown SSO-token fields decline before the refresh request, two
+  `ZONEINFO` error texts.
+- Open (found 2026-12-11, not in a crate of the platform package): Go `./tbls` creates
+  `$SF_TEMPORARY_CREDENTIAL_CACHE_DIR`, `$XDG_CACHE_HOME/snowflake` or `$HOME/.cache/snowflake`
+  (0700, parents 0755) at start-up for every command (gosnowflake's package-level
+  `credentialsStorage = newSecureStorageManager()`), and logs a `level=WARN` line when
+  `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` is set but unusable; the front door does neither unless
+  the Snowflake driver runs. The replay does not see it (its `HOME` already has the directory).
 - JSON: Go 1.27.3's `encoding/json` is json/v2 underneath (GOEXPERIMENT=jsonv2 is on by
   default; the reference binary has `transformSyntacticError`, no v1 `decodeState`), so its
   error texts are v2's (`unexpected EOF` for every truncation, ``invalid escape sequence `\q`
@@ -51,6 +62,16 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   `GODEBUG=execerrdot` decline. A command that declines after the driver ran (e.g. ER images)
   runs the driver again in the Go fallback. `tbls ls` measures any Unicode with go-runewidth
   (`cmd-rs/src/table.rs`, tablewriter v0.0.5; `tests/probes/ls_corpus.py`).
+- Arguments that are not UTF-8 (wave 8 package U, 2026-12-11): the front door passes the OS's
+  argv to `cobra_rs::answer_os`; a command line with a non-UTF-8 word (or `TBLS_DSN` /
+  `TBLS_DOC_PATH` that is not UTF-8) runs as an escaped run (`config_rs::argbytes`: each invalid
+  byte is U+10FF00+byte in the `String`s, turned back into Go's bytes at the file system and in
+  what is printed). Answered as bytes: every cobra/pflag answer (`%q` as `\xff`), external
+  `tbls-<name>` (name, args, `PATH`, `TMPDIR`, `TBLS_DSN`/`TBLS_CONFIG_PATH`), `-c`, `json://`
+  paths, `out -o`/`-t`, `ls` patterns, `doc` doc path, invalid `--er-format`. Declined: other
+  DSNs (`sq://<bytes>` needs `drivers-sqlite-rs` to open a byte path), `--when`, `__complete`,
+  table/label filters, `--base-url`, `diff` DSN/doc path, Windows. Proof:
+  `cobra-rs/tests/probes/argv_bytes.py` (see `cobra-rs/README.md`).
 - `github://` (`datasource-github-rs`: ghfs, go-github-client, go-gh auth, go-github v90 on
   `crates/gohttp`) is wired (2026-12-10); proved against `./tbls` on a scripted fake GitHub API
   (`tests/probes/e2e.py`). Declines: gh config files, `gh auth token` (ADR-020 item 5), GitHub
@@ -59,6 +80,13 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   `crates/gohttp` (pure-Rust TLS/HTTP/1.1/HTTP/2) and `crates/gcpauth` (Google credentials).
   Proved against the Go driver on scripted servers and the local emulators; live-account checks
   are listed in each crate's README.
+- Snowflake (2026-12-11, `drivers-snowflake-rs`): OAuth client credentials, native Okta,
+  WORKLOAD_IDENTITY (AWS/GCP/Azure/OIDC), the Linux MFA/OAuth token file cache, DSN proxies,
+  non-Linux `CLIENT_ENVIRONMENT`, every result column type (JSON and Arrow), chunk failure
+  texts, OCSP opt-in modes and CRL checks (`VerifyPeerCertificate` hook added to
+  `crates/gohttp`) run in Rust; proof `tests/frontdoor/probe_auth.py` vs the Go probe (see
+  its README). externalbrowser, OAUTH_AUTHORIZATION_CODE and the macOS/Windows keychain
+  cache decline for the user's approval.
 - Snowflake, Databricks, MongoDB TLS/X.509/replica sets and production-style DynamoDB are
   proved through the front door against Go `./tbls` (2026-12-10, 0 different; harnesses
   `tests/frontdoor/` or `tests/tools/frontdoor.py` in each crate, on
@@ -69,6 +97,9 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   float/decimal/date/timestamp scanning and LZ4 Arrow run in Rust (203 replay fixtures vs Go,
   0 mismatches); the databricks/az CLIs (only when found on `PATH`) and Google strategies
   decline (ADR-020).
+  Independent re-check 2026-12-11: 171 more SDK scenarios, 1,612 front-door steps and 147k
+  value conversions vs Go; fixed float shortest-digit ties (Go rounds half to even) and the
+  `read <path>: is a directory` text of a `file-oidc` directory (363 replay fixtures now).
 - ADR-019 (no incidental telemetry) applied across the port (2026-12-10): `drivers-snowflake-rs`
   has no client telemetry and no cloud platform detection (login `"PLATFORM":["disabled"]`);
   the audit of every crate and of tbls' Go dependencies is in ADR-019 (in-band client
@@ -84,6 +115,21 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   (`crates/gojson`). SQL-driver wave 7 (PostgreSQL sslmode/params, MySQL params/auth, SQL
   Server verification/NTLM + `azuresql://` Azure AD, ClickHouse TLS/HTTP/types, SQLite open
   params/WAL) is in progress.
+- stdout/stderr write failures (ADR-023, 2026-12-11): `crates/gostdio` reproduces Go's
+  `os.Stdout`/`os.Stderr` writes (errors dropped by `fmt`/cobra/tablewriter, checked only
+  where `RunE` returns them: `completion`, `out` except yaml/config, `coverage -t json`;
+  SIGPIPE death on fd 1/2, SIGXFSZ dropped, EAGAIN waits). `rust/scripts/stdio_harness.py`
+  (88 command lines x stdout/stderr on `/dev/full`, a closed pipe with SIGPIPE default and
+  ignored, EBADF, a closed fd, early-closing readers, `RLIMIT_FSIZE` partial writes, a
+  non-blocking pipe, both on one pipe, the two broken in different ways), verifier run
+  2026-12-11: 3,116 comparisons, 3,073 identical, 36 declined (`doc`, `out -t xlsx` under
+  `RLIMIT_FSIZE`), 0 port mismatches (2 harness normalisation misses, fixed, `ext*` re-run
+  140/140), 5 KNOWN. Verifier fix: writes to files Go opens itself (`out -o /dev/stderr`,
+  `completion -o`, `BASH_COMP_DEBUG_FILE`, `doc`) run in `gostdio::file_writes`, so EPIPE
+  there is the write's error as in Go, not a SIGPIPE death. KNOWN, in
+  crates owned elsewhere: `eprintln!` in `drivers-mysql-rs` `src/proto.rs` (exit 101 when
+  stderr fails; harness case `mysql-log`) and `drivers-databricks-rs` `src/env.rs`: use
+  `gostdio::print`.
 - Remaining before `app lift`: fallback closures, and the obligation registry (189 items, user
   review).
 - Old note, done: output formats (`output/yaml`, `output/config`, `output/dot`, `output/mermaid`,

@@ -1,7 +1,7 @@
 {
  "aws": "",
  "dsn": "mongodb://localhost:37165/mockdb?tls=true&tlsCAFile=tests/fixtures/tls/ocsp/ca.pem&serverSelectionTimeoutMS=700",
- "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37165, Type: Unknown, Last error: dial tcp 127.0.0.1:37165: connect: connection refused }, ] }",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37165, Type: Unknown, Last error: error validating stapled response: reported thisUpdate time 2099-01-01 00:00:00 +0000 UTC is after current time 2026-12-11 00:19:40.897727921 +0000 UTC }, ] }",
  "extra": null,
  "json": null,
  "requests": "",

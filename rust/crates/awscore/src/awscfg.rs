@@ -1249,6 +1249,9 @@ fn get_ca_bundle(ec: &EnvConfig, sc: &SharedConfig) -> Result<Option<Vec<u8>>> {
 /// `LoadDefaultConfig(ctx, WithRegion(region))` followed by tbls'
 /// `cfg.BaseEndpoint = AWS_ENDPOINT_URL`: the DynamoDB client's configuration.
 pub fn load_default_config(region: &str, env: &Env, rt: &crate::rt::Runtime) -> Result<ClientCfg> {
+    if let Some(k) = env.non_utf8_var() {
+        return Err(unsupported(format!("{k} is not UTF-8")));
+    }
     let ec = new_env_config(env)?;
     let sc = load_shared_config(env, &ec)?;
     let mut cfg = ClientCfg {

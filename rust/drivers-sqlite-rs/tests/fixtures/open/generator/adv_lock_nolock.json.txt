@@ -1,0 +1,79 @@
+[
+{
+"name": "reserved+journal nolock=1",
+"dsn": "file:{d}/hot_journal.db?nolock=1",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py hot_journal.db 1073741825 1 w 7 &) ; for i in $(seq 50); do [ -e hot_journal.db.held ] && break; sleep 0.1; done; rm -f hot_journal.db.held"
+]
+},
+{
+"name": "reserved+journal nolock=1&mode=ro",
+"dsn": "file:{d}/hot_journal.db?nolock=1&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py hot_journal.db 1073741825 1 w 7 &) ; for i in $(seq 50); do [ -e hot_journal.db.held ] && break; sleep 0.1; done; rm -f hot_journal.db.held"
+]
+},
+{
+"name": "reserved+journal vfs=unix-none",
+"dsn": "file:{d}/hot_journal.db?vfs=unix-none",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py hot_journal.db 1073741825 1 w 7 &) ; for i in $(seq 50); do [ -e hot_journal.db.held ] && break; sleep 0.1; done; rm -f hot_journal.db.held"
+]
+},
+{
+"name": "reserved+journal vfs=unix-excl&nolock=1",
+"dsn": "file:{d}/hot_journal.db?vfs=unix-excl&nolock=1",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py hot_journal.db 1073741825 1 w 7 &) ; for i in $(seq 50); do [ -e hot_journal.db.held ] && break; sleep 0.1; done; rm -f hot_journal.db.held"
+]
+},
+{
+"name": "reserved+journal immutable=1",
+"dsn": "file:{d}/hot_journal.db?immutable=1",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py hot_journal.db 1073741825 1 w 7 &) ; for i in $(seq 50); do [ -e hot_journal.db.held ] && break; sleep 0.1; done; rm -f hot_journal.db.held"
+]
+},
+{
+"name": "pending+journal nolock",
+"dsn": "file:{d}/hot_journal.db?nolock=1",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py hot_journal.db 1073741824 1 w 7 &) ; for i in $(seq 50); do [ -e hot_journal.db.held ] && break; sleep 0.1; done; rm -f hot_journal.db.held"
+]
+},
+{
+"name": "shared+journal nolock",
+"dsn": "file:{d}/hot_journal.db?nolock=1",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+],
+"sh": [
+"(python3 /path/to/generator/holder.py hot_journal.db 1073741826 510 r 7 &) ; for i in $(seq 50); do [ -e hot_journal.db.held ] && break; sleep 0.1; done; rm -f hot_journal.db.held"
+]
+}
+]

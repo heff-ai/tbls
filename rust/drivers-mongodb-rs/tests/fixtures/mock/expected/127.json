@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://[::1]:37131/mockdb?tls=true&tlsCAFile=tests/fixtures/tls/ca.pem&serverSelectionTimeoutMS=700",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: [::1]:37131, Type: Unknown, Last error: dial tcp [::1]:37131: socket: address family not supported by protocol }, ] }",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "tls"
+}

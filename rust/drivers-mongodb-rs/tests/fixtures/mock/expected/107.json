@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37185,localhost:37186/mockdb?loadBalanced=true",
+ "error": "error validating uri: loadBalanced cannot be set to true if multiple hosts are specified",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "lb"
+}

@@ -833,11 +833,29 @@ pub fn fill_missing_config_parameters(cfg: &mut Config) -> Result<()> {
     }
     if cfg.authenticator == AuthType::WorkloadIdentityFederation {
         // isSnowflakeHostForWorkloadIdentity also reads SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES.
-        if std::env::var_os("SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES").is_some() {
-            return Err(unsupported("SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES"));
-        }
+        // isSnowflakeHostForWorkloadIdentity: the Snowflake domains, plus the suffixes of
+        // SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES (extraWifAllowedHostSuffixesFromEnv; Go logs
+        // them at info level only).
         let h = normalize_host(&cfg.host);
-        if h.is_empty() || !is_snowflake_host(&h) {
+        let extra: Vec<String> = match std::env::var("SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES") {
+            Ok(raw) if !raw.trim().is_empty() => raw
+                .split(',')
+                .map(normalize_host)
+                .filter(|s| !s.is_empty())
+                .collect(),
+            Ok(_) | Err(std::env::VarError::NotPresent) => Vec::new(),
+            Err(std::env::VarError::NotUnicode(_)) => {
+                return Err(unsupported(
+                    "a non-UTF-8 SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES",
+                ));
+            }
+        };
+        let allowed = !h.is_empty()
+            && (is_snowflake_host(&h)
+                || extra
+                    .iter()
+                    .any(|s| h == *s || h.ends_with(&format!(".{s}"))));
+        if !allowed {
             return Err(err_wif_non_snowflake_host(&cfg.host).into());
         }
     }

@@ -556,14 +556,18 @@ pub fn getwd() -> Result<String, OsError> {
             Ok(m) => m,
             Err(e) => return Err(OsError::Unsupported(format!("stat .: {e}"))),
         };
-        if let Some(pwd) = std::env::var_os("PWD")
-            && let Some(pwd) = pwd.to_str()
-            && pwd.starts_with('/')
-            && let Ok(d) = std::fs::metadata(pwd)
-        {
+        if let Some(pwd) = std::env::var_os("PWD") {
+            use std::os::unix::ffi::OsStrExt;
             use std::os::unix::fs::MetadataExt;
-            if dot.dev() == d.dev() && dot.ino() == d.ino() {
-                return Ok(pwd.to_string());
+            if pwd.as_bytes().first() == Some(&b'/')
+                && let Ok(d) = std::fs::metadata(&pwd)
+                && dot.dev() == d.dev()
+                && dot.ino() == d.ino()
+            {
+                // Go returns $PWD's bytes; one that is not UTF-8 is not reproduced.
+                return pwd.into_string().map_err(|_| {
+                    OsError::Unsupported("$PWD names the current directory but is not UTF-8".into())
+                });
             }
         }
     }

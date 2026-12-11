@@ -1,0 +1,59 @@
+CREATE DATABASE w7e1;
+GO
+USE w7e1;
+GO
+CREATE TABLE dbo.t ([a, b] int, c int);
+CREATE INDEX ix ON dbo.t([a, b]);
+GO
+CREATE DATABASE w7e2;
+GO
+USE w7e2;
+GO
+CREATE TABLE dbo.t (a int);
+GO
+CREATE TRIGGER dbo.tr ON dbo.t WITH ENCRYPTION AFTER INSERT AS SELECT 1;
+GO
+CREATE DATABASE w7e3;
+GO
+USE w7e3;
+GO
+CREATE SCHEMA hidden;
+GO
+CREATE TABLE hidden.p (id int PRIMARY KEY);
+CREATE TABLE dbo.c (id int PRIMARY KEY, pid int REFERENCES hidden.p(id));
+GO
+CREATE LOGIN w7lim WITH PASSWORD = 'Lim1ted-Passw0rd', CHECK_POLICY = OFF;
+CREATE USER w7lim FOR LOGIN w7lim;
+GRANT SELECT ON dbo.c TO w7lim;
+GO
+CREATE DATABASE w7e4;
+GO
+ALTER DATABASE w7e4 SET COMPATIBILITY_LEVEL = 100;
+GO
+USE w7e4;
+CREATE TABLE dbo.t (a int PRIMARY KEY);
+GO
+CREATE DATABASE w7e5 COLLATE SQL_Latin1_General_CP1_CI_AS;
+GO
+USE w7e5;
+GO
+CREATE TABLE dbo.t (a varchar(10) NOT NULL DEFAULT 'é€', b char(3));
+EXEC sp_addextendedproperty 'MS_Description', 'çà€ varchar comment', 'SCHEMA', 'dbo', 'TABLE', 't';
+EXEC sp_addextendedproperty 'MS_Description', N'日本 nvarchar', 'SCHEMA', 'dbo', 'TABLE', 't', 'COLUMN', 'a';
+GO
+CREATE VIEW dbo.[v€] AS SELECT a FROM dbo.t;
+GO
+CREATE DATABASE [w7 sp@ce-db];
+GO
+USE [w7 sp@ce-db];
+CREATE TABLE dbo.x (i int);
+GO
+CREATE DATABASE w7empty;
+GO
+CREATE LOGIN w7nodb WITH PASSWORD = 'NoDb-Passw0rd1', CHECK_POLICY = OFF;
+GO
+CREATE LOGIN w7expired WITH PASSWORD = 'Exp1red-Passw0rd' MUST_CHANGE, CHECK_POLICY = ON, CHECK_EXPIRATION = ON;
+GO
+CREATE LOGIN w7disabled WITH PASSWORD = 'Dis-Passw0rd1', CHECK_POLICY = OFF;
+ALTER LOGIN w7disabled DISABLE;
+GO

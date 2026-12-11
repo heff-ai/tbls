@@ -204,6 +204,9 @@ pub enum TransportKind {
     OAuth,
     /// Workload identity metadata services: like OAuth, without a proxy.
     Wif,
+    /// OCSP responders and the OCSP response cache server: 1 idle connection kept 5 s,
+    /// 5 s dial timeout, never a revocation check itself.
+    Ocsp,
 }
 
 /// gosnowflake's transports (`createTransport` with OCSP and CRL off): Go's
@@ -299,17 +302,36 @@ impl GoHttp {
 
     /// The transport of `kind` with the DSN's proxy (`None`: `ProxyFromEnvironment`).
     pub fn with(kind: TransportKind, proxy: Option<&DsnProxy>) -> Result<GoHttp> {
-        let (idle, per_host) = match kind {
-            TransportKind::Snowflake => (Duration::from_secs(30 * 60), 3),
-            TransportKind::OAuth | TransportKind::Wif => (Duration::from_secs(30), 1),
+        Self::with_revocation(kind, proxy, None)
+    }
+
+    /// The transport of `kind` with `VerifyPeerCertificate` set to `revocation` (gosnowflake's
+    /// OCSP check, `createOCSPTransport`).
+    pub fn with_revocation(
+        kind: TransportKind,
+        proxy: Option<&DsnProxy>,
+        revocation: Option<gohttp::tls::VerifyPeerCertificate>,
+    ) -> Result<GoHttp> {
+        let (idle, per_host, dial) = match kind {
+            TransportKind::Snowflake => (Duration::from_secs(30 * 60), 3, 30),
+            TransportKind::OAuth | TransportKind::Wif => (Duration::from_secs(30), 1, 30),
+            TransportKind::Ocsp => (Duration::from_secs(5), 1, 5),
         };
+        let mut tls = min_tls_config()?;
+        if let Some(r) = revocation {
+            let mut c = tls.unwrap_or_default();
+            c.verify_peer_certificate = Some(r);
+            tls = Some(c);
+        }
         let proxy = match (kind, proxy) {
             (TransportKind::Wif, _) => gohttp::http::Proxy::None,
             (_, Some(p)) => p.proxy(),
             (_, None) => gohttp::http::Proxy::FromEnvironment,
         };
         let t = gohttp::http::Transport {
-            dial_timeout: Some(Duration::from_secs(30)),
+            dial_timeout: Some(Duration::from_secs(dial)),
+            // gosnowflake's &http.Transport{...} literal sets no TLSHandshakeTimeout.
+            tls_handshake_timeout: None,
             idle_conn_timeout: Some(idle),
             max_idle_conns_per_host: per_host,
             proxy,
@@ -317,7 +339,7 @@ impl GoHttp {
             // ForceAttemptHTTP2: HTTP/1.1 only (no ALPN), as in Go.
             force_attempt_http2: false,
             custom_dial: true,
-            tls_client_config: min_tls_config()?,
+            tls_client_config: tls,
             ..gohttp::http::Transport::default()
         };
         Ok(GoHttp { transport: t })

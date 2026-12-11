@@ -1,0 +1,19 @@
+import itertools
+B = "ch://default@127.0.0.1:1/db?"
+vals = ["", "x", "0", "1", "-1", "+1", "1.5", "255", "256", "127", "128", "-128", "-129", "0x10", "1_0", "%20", "true", "TRUE", "t", "yes",
+        "9223372036854775807", "9223372036854775808", "-9223372036854775809", "1s", "1h2m3.5s", "-5ms", "1d", ".s", "1.", "5", "1e3", "%E2%80%83"]
+params = ["compress_level", "block_buffer_size", "max_open_conns", "max_idle_conns", "max_compression_buffer", "dial_timeout",
+          "read_timeout", "conn_max_lifetime", "secure", "skip_verify", "debug", "compress", "tls_server_name"]
+DSNS = [B + f"{p}={v}" for p in params for v in vals]
+proxies = ["http://u:p@h:bad", "http://u:p%25zz@h", "%25", "http://[::1", "http://u:p%23x@h:1:2", "http://u:p@h%01", "http://%5B::1%5D:3128",
+           "http://u:p/w@h:1", "http://u@h:1:2", "http://u:pa:ss@h:x", "u:p@h:1", "http://h:1/p?password=sec&x=1", "http://h:1?a&password=sec&b",
+           "http://h:1?password=a%26b&c=d", "http://u:p@h:1/?http_proxy=http://u2:p2@h2:x", "http://h:1 2", "http://u:p@[fe80::1%25zone]:1",
+           ":", "http://u:%@h", "http://u:p@h:1#frag:x", "http://u:p@h:65536", "http://u%:p@h:1"]
+DSNS += [B + "http_proxy=" + p.replace("%", "%25").replace("&", "%26").replace("#", "%23").replace("?", "%3F").replace(" ", "%20").replace("+", "%2B") for p in proxies]
+DSNS += [B + "http_proxy=" + p for p in proxies[:8]]
+pairs = [("compress_level=x", "compress_level=x"), ("max_open_conns=x", "max_idle_conns=x"), ("secure=x", "tls_server_name=a"),
+         ("tls_server_name=a", "dial_timeout=1s"), ("tls_server_name=%20", "secure=1"), ("block_buffer_size=0", "block_buffer_size=1"),
+         ("compress=lz4", "compress=gzip"), ("secure", "skip_verify"), ("dial_timeout=x", "read_timeout=1s"),
+         ("hosts=a:1", "alt_hosts=b:2"), ("compress_level=5", "compress=true"), ("compress_level=5", "compress=x")]
+DSNS += [B + a + "&" + b for a, b in pairs]
+CASES = [{"name": f"p {d[len(B):]}"[:44] + f" #{i}", "args": ["out", "-t", "json", "--dsn", d]} for i, d in enumerate(DSNS)]

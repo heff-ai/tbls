@@ -38,11 +38,42 @@ fn format_float(v: f64, bits32: bool, fmt: u8) -> String {
     if v.is_infinite() {
         return if v > 0.0 { "+Inf" } else { "-Inf" }.into();
     }
-    // Shortest round-trip digits (Rust and Go both pick the closest shortest string).
+    // Shortest round-trip digits. Rust and Go agree on the digit count and pick the
+    // closest such string, but on an exact tie (e.g. float32 -369290.625 with 8 digits)
+    // Rust's shortest mode rounds away from zero while Go's ryuFtoaShortest rounds half to
+    // even; Rust's exact mode rounds half to even, so redo the digits at that precision
+    // and keep them when they still round-trip.
     let e = if bits32 {
-        format!("{:e}", v as f32)
+        let f = v as f32;
+        let s = format!("{f:e}");
+        let nd = s
+            .split('e')
+            .next()
+            .unwrap_or("")
+            .bytes()
+            .filter(u8::is_ascii_digit)
+            .count();
+        let x = format!("{:.*e}", nd.saturating_sub(1), f);
+        if x.parse::<f32>().ok() == Some(f) {
+            x
+        } else {
+            s
+        }
     } else {
-        format!("{v:e}")
+        let s = format!("{v:e}");
+        let nd = s
+            .split('e')
+            .next()
+            .unwrap_or("")
+            .bytes()
+            .filter(u8::is_ascii_digit)
+            .count();
+        let x = format!("{:.*e}", nd.saturating_sub(1), v);
+        if x.parse::<f64>().ok() == Some(v) {
+            x
+        } else {
+            s
+        }
     };
     let (neg, e) = match e.strip_prefix('-') {
         Some(r) => (true, r),
@@ -323,6 +354,20 @@ mod tests {
         assert_eq!(
             format_float_g(f64::from(3.4028235e38f32), true),
             "3.4028235e+38"
+        );
+        // Exact ties between two shortest strings: Go rounds half to even (checked against
+        // strconv.FormatFloat / jsonfmt over 147k values, verifier 2026-12-11).
+        let f32_tie = f64::from(f32::from_bits(0xc8b4_5154));
+        assert_eq!(format_float_g(f32_tie, true), "-369290.62");
+        assert_eq!(format_float_json(f32_tie, true), "-369290.62");
+        let f32_tie = f64::from(f32::from_bits(0x4a3d_2471));
+        assert_eq!(format_float_g(f32_tie, true), "3.0989082e+06");
+        let f64_tie = f64::from_bits(0x430e_1c6d_958d_7b72);
+        assert_eq!(format_float_g(f64_tie, false), "1.0594382859262542e+15");
+        assert_eq!(format_float_json(f64_tie, false), "1059438285926254.2");
+        assert_eq!(
+            format_float_g(decimal_to_f64(-97_438_752_409_415_828, 2).unwrap(), false),
+            "-9.743875240941582e+14"
         );
     }
 

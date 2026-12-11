@@ -38,6 +38,13 @@ impl Transport {
 pub fn connect(opt: &Options) -> Result<Transport> {
     const CONN_ID: usize = 1;
     let n = opt.addrs.len();
+    if opt.debug {
+        // stdDriver.Open builds the slog stdout logger before dialing: every failed
+        // address is logged (`level=ERROR msg="connection error" ...`), then each packet.
+        return Err(unsupported(
+            "debug=true: clickhouse-go's debug log on stdout is not ported",
+        ));
+    }
     if opt.open_strategy == OpenStrategy::Random && n > 1 {
         return Err(unsupported(
             "connection_open_strategy=random with several hosts",
@@ -168,12 +175,16 @@ impl ClickHouse {
     /// connection errors whose Go text cannot be reproduced (see [`crate::native`]).
     pub fn open(driver_dsn: &str) -> Result<Self> {
         let opt = dsn::parse(driver_dsn)?;
-        if opt.conn_max_lifetime_ns < 1_000_000_000 {
+        let mut conn = connect(&opt)?;
+        // The native connection's healthCheck (stdDriver.Ping and every query) fails once
+        // the connection is older than ConnMaxLifetime, and database/sql then retries on new
+        // connections; the HTTP transport has no such check (only the idle-connection
+        // timeout, which changes nothing that is printed).
+        if matches!(conn, Transport::Native(_)) && opt.conn_max_lifetime_ns < 1_000_000_000 {
             return Err(unsupported(
                 "conn_max_lifetime under a second: Go's health checks at Ping and each query race with it",
             ));
         }
-        let mut conn = connect(&opt)?;
         conn.ping()?;
         Ok(Self::new(conn))
     }

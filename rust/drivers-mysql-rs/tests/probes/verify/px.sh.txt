@@ -1,0 +1,6 @@
+#!/bin/sh
+# px.sh port target mode : (re)start proxy2 on port
+pkill -f "proxy2.py $1 " 2>/dev/null
+sleep 0.1
+nohup python3 -I "${PROXY2:-$(dirname "$0")/proxy2.py}" "$@" >/dev/null 2>&1 &
+sleep 0.3

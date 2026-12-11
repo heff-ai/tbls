@@ -226,6 +226,20 @@ pub(crate) fn form_post(
 /// The JSON object of a 200 response, declining what MSAL's decoder would judge with texts
 /// this crate does not reproduce.
 pub(crate) fn json_object(resp: &Resp) -> MResult<serde_json::Map<String, Value>> {
+    json_decode(resp, false)
+}
+
+/// MSAL's `internal/json.Unmarshal` (types with `AdditionalFields`: token, OpenID
+/// configuration, instance discovery and user realm responses): an empty body decodes to the
+/// zero value without an error.
+pub(crate) fn json_object_custom(resp: &Resp) -> MResult<serde_json::Map<String, Value>> {
+    json_decode(resp, true)
+}
+
+fn json_decode(resp: &Resp, empty_ok: bool) -> MResult<serde_json::Map<String, Value>> {
+    if empty_ok && resp.body.is_empty() {
+        return Ok(serde_json::Map::new());
+    }
     match serde_json::from_slice::<Value>(&resp.body) {
         Ok(Value::Object(m)) => Ok(m),
         _ => decline("a 200 response that is not a JSON object (MSAL's json decode error text)"),
@@ -257,7 +271,7 @@ pub(crate) fn new_authority(uri: &str, validate: bool, disabled: bool) -> MResul
     if !canonical.ends_with('/') {
         canonical.push('/');
     }
-    let u = match gohttp::url::parse(&canonical.to_lowercase()) {
+    let u = match gohttp::url::parse(&crate::gostr::to_lower(&canonical)) {
         Ok(u) => u,
         Err(gohttp::Error::Go(e)) => return fail(format!("couldn't parse authority url: {e}")),
         Err(gohttp::Error::Unsupported(e)) => return decline(e),
@@ -287,6 +301,40 @@ pub(crate) fn new_authority(uri: &str, validate: bool, disabled: bool) -> MResul
     })
 }
 
+/// `AuthParams.WithTenant`: azidentity passes its tenant with every request
+/// (`WithTenantID`), so an authority whose first path segment is not that tenant (an
+/// `AZURE_AUTHORITY_HOST` with a path, a tenant ID with upper-case letters) is rebuilt as
+/// `https://<host>/<tenant>` (host as lower-cased by `NewInfoFromAuthorityURI`).
+pub(crate) fn with_tenant(a: Authority, id: &str) -> MResult<Authority> {
+    if id.is_empty() || id == a.tenant {
+        return Ok(a);
+    }
+    if id == "common" || id == "consumers" || id == "organizations" {
+        return fail(format!(
+            r#"tenant ID must be a specific tenant, not "{id}""#
+        ));
+    }
+    if a.tenant == "consumers" {
+        return fail(
+            r#"client is configured to authenticate only personal Microsoft accounts, via the "consumers" endpoint"#,
+        );
+    }
+    if id == "."
+        || id == ".."
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+    {
+        return decline("a tenant ID url.ResolveReference would rewrite or escape");
+    }
+    // (&url.URL{Scheme: "https", Host: host, Path: "/"}).ResolveReference(&url.URL{Path: ID})
+    new_authority(
+        &format!("https://{}/{id}", a.host),
+        a.validate,
+        a.discovery_disabled,
+    )
+}
+
 /// `InstanceDiscoveryResponse`.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Discovery {
@@ -295,6 +343,10 @@ pub(crate) struct Discovery {
 }
 
 fn parse_discovery(resp: &Resp) -> MResult<Discovery> {
+    if resp.body.is_empty() {
+        // MSAL decodes it to an empty response and goes on with an empty endpoint.
+        return decline("an empty instance discovery body");
+    }
     let m = match serde_json::from_slice::<Value>(&resp.body) {
         Ok(Value::Object(m)) => m,
         _ if String::from_utf8_lossy(&resp.body).contains("invalid_instance") => {
@@ -429,7 +481,7 @@ impl State {
             format!("{}v2.0/.well-known/openid-configuration", a.canonical)
         };
         let resp = json_get(p, &endpoint, &BTreeMap::new())?;
-        let m = json_object(&resp)?;
+        let m = json_object_custom(&resp)?;
         let auth = str_field(&m, "authorization_endpoint")?;
         let token = str_field(&m, "token_endpoint")?;
         let issuer = str_field(&m, "issuer")?;
@@ -494,6 +546,12 @@ pub(crate) fn mi_token(resp: &Resp) -> MResult<String> {
 }
 
 fn token_fields(resp: &Resp, scopes: &[String], validate: bool) -> MResult<String> {
+    if validate && resp.body.is_empty() {
+        // MSAL's decoder leaves the zero TokenResponse (UnmarshalJSON, with its expiry check,
+        // never runs); Validate then finds no error and no access token.
+        return fail("response is missing access_token");
+    }
+    // Managed identity replies go through encoding/json.
     let m = json_object(resp)?;
     let access_token = str_field(&m, "access_token")?;
     for k in [
@@ -560,10 +618,10 @@ fn token_fields(resp: &Resp, scopes: &[String], validate: bool) -> MResult<Strin
     }
     let granted = str_field(&m, "scope")?;
     if !granted.is_empty() {
-        let g: BTreeSet<String> = granted.split(' ').map(str::to_lowercase).collect();
+        let g: BTreeSet<String> = granted.split(' ').map(crate::gostr::to_lower).collect();
         let declined: Vec<&str> = scopes
             .iter()
-            .filter(|s| !g.contains(&s.to_lowercase()))
+            .filter(|s| !g.contains(&crate::gostr::to_lower(s)))
             .map(String::as_str)
             .collect();
         if !declined.is_empty() {
@@ -598,19 +656,34 @@ pub(crate) fn token_request(
     token_from_response(&resp, scopes)
 }
 
+/// `url.PathEscape`: everything but `A-Za-z0-9-_.~$&+:=@` is percent-encoded (upper-case
+/// hex, byte by byte).
+fn path_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for &b in s.as_bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~$&+:=@".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 /// `Client.UserRealm`.
 pub(crate) fn user_realm(p: &Pipeline, a: &Authority, username: &str) -> MResult<String> {
-    if username.contains(|c: char| !c.is_ascii_alphanumeric() && !"-._~@+!$&'()*,;=:".contains(c)) {
-        return decline("a user name url.PathEscape would escape");
-    }
-    let endpoint = format!("https://{}/common/UserRealm/{username}", a.host);
+    let endpoint = format!(
+        "https://{}/common/UserRealm/{}",
+        a.host,
+        path_escape(username)
+    );
     let mut qv = BTreeMap::new();
     qv.insert("api-version".to_string(), "1.0".to_string());
     let resp = json_get(p, &endpoint, &qv).map_err(|f| match f {
         Fail::Go(e) => Fail::Go(e.wrap("problem getting user realm from authority: ")),
         u => u,
     })?;
-    let m = json_object(&resp)?;
+    let m = json_object_custom(&resp)?;
     let account_type = str_field(&m, "account_type")?;
     for k in [
         "domain_name",
@@ -717,6 +790,37 @@ mod tests {
         assert_eq!(
             mi_token(&resp(200, r#"{"access_token":"m","expires_on":"17"}"#)).unwrap(),
             "m"
+        );
+    }
+
+    #[test]
+    fn with_tenant_rebuilds_the_authority() {
+        let a = new_authority(
+            "https://LOGIN.microsoftonline.com/extra/tenant-abc",
+            true,
+            false,
+        )
+        .unwrap();
+        assert_eq!(a.tenant, "extra");
+        let b = with_tenant(a.clone(), "tenant-abc").unwrap();
+        assert_eq!(b.tenant, "tenant-abc");
+        assert_eq!(b.canonical, "https://login.microsoftonline.com/tenant-abc/");
+        assert_eq!(
+            go_text(with_tenant(a.clone(), "common")),
+            r#"tenant ID must be a specific tenant, not "common""#
+        );
+        let same = with_tenant(a, "extra").unwrap();
+        assert_eq!(
+            same.canonical,
+            "https://LOGIN.microsoftonline.com/extra/tenant-abc/"
+        );
+    }
+
+    #[test]
+    fn path_escape_is_gos() {
+        assert_eq!(
+            path_escape("o'brien(x)*!,;/?é @c$&+:=~"),
+            "o%27brien%28x%29%2A%21%2C%3B%2F%3F%C3%A9%20@c$&+:=~"
         );
     }
 

@@ -31,3 +31,11 @@ python3 $P/gen_dsn.py && <probe parsedsn over dsn/corpus.json>   # see run in th
 `generator/doc.sh` reproduces `sample/snowflake` with Go `tbls doc` and with the Rust front
 door; `generator/https_check.sh` (+ `tlsproxy.py`, a test CA made with openssl) runs Go and
 Rust over HTTPS.
+
+## Probe fixtures (2026-12-11)
+
+- `scenarios/arrow_types.json`: one-column Arrow IPC streams of every column type gosnowflake
+  converts (`generator/gen_arrow_types.go.txt`, arrow-go v18.4.0; build it in a module with
+  that requirement and redirect its stdout here), used by `tests/frontdoor/probe_auth.py`.
+- `generator/ocspfront.go.txt`: the TLS front with OCSP responder, OCSP cache server and CRL
+  endpoints for the OCSP/CRL cases of `probe_auth.py`.

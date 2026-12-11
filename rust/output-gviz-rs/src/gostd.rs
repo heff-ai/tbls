@@ -52,13 +52,23 @@ fn errno_error(op: &str, path: &str, errno: i64) -> Error {
     }
 }
 
+/// The OS path of a Go path; in an escaped run (`config_rs::argbytes`) the bytes its escapes
+/// stand for.
+fn os(path: &str, escaped: bool) -> std::path::PathBuf {
+    if escaped {
+        config_rs::argbytes::os_path(path)
+    } else {
+        std::path::PathBuf::from(path)
+    }
+}
+
 /// Go `os.MkdirAll(path, 0755)` (the running OS's separators and volume names).
-pub fn mkdir_all(path: &str) -> Result<()> {
+pub fn mkdir_all(path: &str, escaped: bool) -> Result<()> {
     use gosys::errno::consts::{EINVAL, ENOTDIR};
     if path.contains('\0') {
         return Err(errno_error("mkdir", path, EINVAL));
     }
-    match std::fs::metadata(path) {
+    match std::fs::metadata(os(path, escaped)) {
         Ok(md) if md.is_dir() => return Ok(()),
         Ok(_) => return Err(errno_error("mkdir", path, ENOTDIR)),
         Err(_) => {}
@@ -77,7 +87,7 @@ pub fn mkdir_all(path: &str) -> Result<()> {
     // parent = path[:j-1] when it is longer than the volume name.
     let parent = &path[..j.saturating_sub(1)];
     if parent.len() > gosys::filepath::NATIVE.volume_name_len(path) {
-        mkdir_all(parent)?;
+        mkdir_all(parent, escaped)?;
     }
     #[cfg_attr(not(unix), allow(unused_mut))]
     let mut b = std::fs::DirBuilder::new();
@@ -86,9 +96,9 @@ pub fn mkdir_all(path: &str) -> Result<()> {
         use std::os::unix::fs::DirBuilderExt;
         b.mode(0o755);
     }
-    if let Err(e) = b.create(path) {
+    if let Err(e) = b.create(os(path, escaped)) {
         // Handle arguments like "foo/." by double-checking that the directory exists.
-        if std::fs::symlink_metadata(path).is_ok_and(|md| md.is_dir()) {
+        if std::fs::symlink_metadata(os(path, escaped)).is_ok_and(|md| md.is_dir()) {
             return Ok(());
         }
         return Err(path_error("mkdir", path, &e));
@@ -97,7 +107,7 @@ pub fn mkdir_all(path: &str) -> Result<()> {
 }
 
 /// Go `os.OpenFile(path, O_WRONLY|O_CREATE|O_TRUNC, 0644)`.
-pub fn create(path: &str) -> Result<std::fs::File> {
+pub fn create(path: &str, escaped: bool) -> Result<std::fs::File> {
     if path.contains('\0') {
         return Err(errno_error("open", path, gosys::errno::consts::EINVAL));
     }
@@ -108,12 +118,13 @@ pub fn create(path: &str) -> Result<std::fs::File> {
         use std::os::unix::fs::OpenOptionsExt;
         o.mode(0o644);
     }
-    o.open(path).map_err(|e| path_error("open", path, &e))
+    o.open(os(path, escaped))
+        .map_err(|e| path_error("open", path, &e))
 }
 
 /// Go `os.Lstat(path) == nil`.
-pub fn lexists(path: &str) -> bool {
-    !path.contains('\0') && std::fs::symlink_metadata(path).is_ok()
+pub fn lexists(path: &str, escaped: bool) -> bool {
+    !path.contains('\0') && std::fs::symlink_metadata(os(path, escaped)).is_ok()
 }
 
 #[cfg(test)]
@@ -126,15 +137,17 @@ mod tests {
         let base = std::env::temp_dir().join(format!("gviz-mkdir-{}", std::process::id()));
         let base = base.to_string_lossy().to_string();
         let _ = std::fs::remove_dir_all(&base);
-        assert!(mkdir_all(&join(&base, "a/b")).is_ok());
+        assert!(mkdir_all(&join(&base, "a/b"), false).is_ok());
         let f = join(&base, "file");
         assert!(std::fs::write(&f, b"x").is_ok());
         assert_eq!(
-            mkdir_all(&f).err().map(|e| e.to_string()),
+            mkdir_all(&f, false).err().map(|e| e.to_string()),
             Some(format!("mkdir {f}: not a directory"))
         );
         assert_eq!(
-            mkdir_all(&join(&f, "sub")).err().map(|e| e.to_string()),
+            mkdir_all(&join(&f, "sub"), false)
+                .err()
+                .map(|e| e.to_string()),
             Some(format!("mkdir {f}: not a directory"))
         );
         let _ = std::fs::remove_dir_all(&base);

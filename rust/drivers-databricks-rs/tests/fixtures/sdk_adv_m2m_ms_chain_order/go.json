@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&client_id=cid&client_secret=csec",
+ "error": "failed to create Databricks workspace client: validate: more than one authorization method configured: metadata-service and oauth. Config: host=https://dbc-mock.cloud.databricks.com:443, metadata_service_url=***, client_id=cid, client_secret=***. Env: DATABRICKS_METADATA_SERVICE_URL"
+}

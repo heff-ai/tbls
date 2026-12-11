@@ -1,0 +1,46 @@
+import socket, sys, threading, time
+PORT = int(sys.argv[1]); LOG = sys.argv[2]
+lock = threading.Lock()
+def pipe(a, b):
+    try:
+        while True:
+            d = a.recv(65536)
+            if not d: break
+            b.sendall(d)
+    except Exception: pass
+    for x in (a, b):
+        try: x.shutdown(socket.SHUT_RDWR)
+        except Exception: pass
+def handle(c):
+    data = b""
+    while b"\r\n\r\n" not in data:
+        d = c.recv(65536)
+        if not d: return
+        data += d
+    head, rest = data.split(b"\r\n\r\n", 1)
+    with lock:
+        open(LOG, "ab").write(head + b"\r\n\r\n")
+    line = head.split(b"\r\n")[0].decode()
+    meth, target, _ = line.split(" ", 2)
+    if meth == "CONNECT":
+        h, p = target.rsplit(":", 1)
+        u = socket.create_connection((h, int(p)))
+        c.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+    else:
+        hp = target.split("://", 1)[1].split("/", 1)[0].split("?", 1)[0]
+        if "@" in hp: hp = hp.split("@", 1)[1]
+        h, p = hp.rsplit(":", 1)
+        u = socket.create_connection((h, int(p)))
+        path = target.split("://", 1)[1]
+        path = "/" + path.split("/", 1)[1] if "/" in path else "/" + ("?" + path.split("?", 1)[1] if "?" in path else "")
+        lines = head.split(b"\r\n")
+        lines[0] = f"{meth} {path} HTTP/1.1".encode()
+        lines = [l for l in lines if not l.lower().startswith(b"proxy-")]
+        u.sendall(b"\r\n".join(lines) + b"\r\n\r\n" + rest)
+    threading.Thread(target=pipe, args=(c, u), daemon=True).start()
+    pipe(u, c)
+ls = socket.socket(); ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+ls.bind(("127.0.0.1", PORT)); ls.listen(16)
+while True:
+    c, _ = ls.accept()
+    threading.Thread(target=handle, args=(c,), daemon=True).start()

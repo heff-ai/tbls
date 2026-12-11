@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "error": "failed to get table info: failed during request visitor: default auth: token request: {\"error_code\":\"BAD\",\"message\":\"m\"}. Config: host=https://dbc-mock.cloud.databricks.com:443, metadata_service_url=***, token=***. Env: DATABRICKS_METADATA_SERVICE_URL"
+}

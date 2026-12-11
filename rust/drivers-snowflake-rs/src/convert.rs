@@ -17,6 +17,8 @@ pub struct ColumnMeta {
     pub r#type: String,
     /// `len(fields)` of the row type (structured types).
     pub fields: usize,
+    /// The row type's `scale` (Arrow results).
+    pub scale: i64,
 }
 
 /// The session's `TIMEZONE` (for `timestamp_ltz`): `None` when the session has none (Go:
@@ -27,7 +29,8 @@ pub struct Session {
 }
 
 fn quote(s: &str) -> Result<String> {
-    gojsonc::quote::quote(s).ok_or_else(|| unsupported("strconv.Quote of a rune Go's tables decide"))
+    gojsonc::quote::quote(s)
+        .ok_or_else(|| unsupported("strconv.Quote of a rune Go's tables decide"))
 }
 
 /// `strconv.ParseInt(s, 10, 64)`.
@@ -181,7 +184,9 @@ fn ltz_offset(session: &Session, unix: i64) -> Result<i64> {
         return Ok(crate::tz::local_offset(unix));
     }
     if std::env::var_os("ZONEINFO").is_some() {
-        return Err(unsupported("ZONEINFO (time.LoadLocation's zip/directory source)"));
+        return Err(unsupported(
+            "ZONEINFO (time.LoadLocation's zip/directory source)",
+        ));
     }
     for dir in [
         "/usr/share/zoneinfo/",
@@ -262,7 +267,9 @@ pub fn json_cell(meta: &ColumnMeta, value: &str, session: &Session) -> Result<St
             // Location(int(offset) - 1440): a fixed zone of that many minutes.
             let minutes = off - 1440;
             if minutes.abs() > 100_000 {
-                return Err(unsupported("a TIMESTAMP_TZ offset beyond Go's int conversion"));
+                return Err(unsupported(
+                    "a TIMESTAMP_TZ offset beyond Go's int conversion",
+                ));
             }
             rfc3339_nano(sec, nsec, minutes * 60)
         }
@@ -285,6 +292,273 @@ pub fn json_cell(meta: &ColumnMeta, value: &str, session: &Session) -> Result<St
     }
 }
 
+/// `decimal128.Num.ToString(scale)` for `0 <= scale <= 38`: the exact decimal (arrow-go
+/// divides by `10^scale` at 128-bit precision and prints `scale` decimals, which lands on
+/// the exact value for every 128-bit integer but -2^127).
+fn decimal_string(v: i128, scale: i64) -> Result<String> {
+    if !(0..=38).contains(&scale) || v == i128::MIN {
+        return Err(unsupported(
+            "a decimal scale outside 0..38 (arrow-go panics or rounds)",
+        ));
+    }
+    let digits = v.unsigned_abs().to_string();
+    let s = scale as usize;
+    let mut out = String::new();
+    if v < 0 {
+        out.push('-');
+    }
+    if s == 0 {
+        out.push_str(&digits);
+        return Ok(out);
+    }
+    let padded = if digits.len() <= s {
+        format!("{}{digits}", "0".repeat(s + 1 - digits.len()))
+    } else {
+        digits
+    };
+    let (i, f) = padded.split_at(padded.len() - s);
+    out.push_str(i);
+    out.push('.');
+    out.push_str(f);
+    Ok(out)
+}
+
+/// gosnowflake's `arrowIntToValue` (higher precision off) as a string.
+fn arrow_int(meta: &ColumnMeta, v: i64) -> Result<String> {
+    if meta.scale == 0 {
+        Ok(v.to_string())
+    } else {
+        decimal_string(i128::from(v), meta.scale)
+    }
+}
+
+/// `math.Pow10(n)` converted to int64 for `0 <= n <= 18`, and 0 for negative `n`
+/// (`extractEpoch`, `extractFraction`, `arrowTimeToValue`).
+fn pow10(n: i64) -> i64 {
+    if n < 0 { 0 } else { 10i64.pow(n as u32) }
+}
+
+/// `arrowSnowflakeTimestampToTime`: the (sec, nsec) of an `int64` value at `scale`.
+fn split_scaled(value: i64, scale: i64) -> (i64, i64) {
+    let p = pow10(scale);
+    (value / p, (value % p).wrapping_mul(pow10(9 - scale)))
+}
+
+fn go_string(b: &[u8]) -> Result<String> {
+    String::from_utf8(b.to_vec())
+        .map_err(|_| unsupported("Arrow bytes that are not UTF-8 (a Go string of them)"))
+}
+
+/// gosnowflake `arrowToValue` (higher precision, structured types and DECFLOAT mapping
+/// off, as tbls runs it) followed by `convertAssign` to a string, for row `row` of `col`.
+/// A type gosnowflake asserts and would panic on, and its conversion errors, decline.
+pub fn arrow_cell(
+    meta: &ColumnMeta,
+    col: &crate::arrow::Column,
+    row: usize,
+    session: &Session,
+) -> Result<Option<String>> {
+    use crate::arrow::Column as C;
+    let panic = || -> Result<Option<String>> {
+        Err(unsupported(format!(
+            "a {} column sent as Arrow {:?} (gosnowflake panics)",
+            meta.r#type,
+            col.arrow_type()
+        )))
+    };
+    // arrowToValue's errors: Go's text (the caller adds its context).
+    let error = |text: &str| -> Result<Option<String>> { Err(go(text)) };
+    if !meta.r#type.is_ascii() {
+        return Err(unsupported("strings.ToUpper of a non-ASCII column type"));
+    }
+    let null = col.is_null(row);
+    let scale = meta.scale;
+    // types.GetSnowflakeType: an unknown name maps to FIXED (the zero value).
+    match meta.r#type.to_ascii_uppercase().as_str() {
+        "REAL" => match col {
+            C::Float64(v) => Ok(v[row].map(crate::gojson::format_float_g)),
+            _ => panic(),
+        },
+        "DECFLOAT" => {
+            let C::Struct(_, fields) = col else {
+                return panic();
+            };
+            if null {
+                return Ok(None);
+            }
+            let (Some(C::Int(16, exp)), Some(C::Binary(mant))) = (fields.first(), fields.get(1))
+            else {
+                return panic();
+            };
+            let (Some(exponent), Some(b)) = (exp[row], mant[row].as_ref()) else {
+                return Err(unsupported("a DECFLOAT with a null field"));
+            };
+            if b.is_empty() {
+                return panic();
+            }
+            if b.len() > 16 {
+                let hex: String = b.iter().map(|x| format!("{x:02x}")).collect();
+                return error(&format!(
+                    "failed to parse mantissa bytes: {hex}, error: input byte slice is too long (max 16 bytes)"
+                ));
+            }
+            // parseTwosComplementBigEndian
+            let mut m: i128 = if b[0] & 0x80 != 0 { -1 } else { 0 };
+            for &x in b {
+                m = (m << 8) | i128::from(x);
+            }
+            let ms = m.to_string();
+            if ms == "0" {
+                return Ok(Some("0".into()));
+            }
+            let negative = m < 0;
+            let mut unsigned = ms.trim_start_matches('-').to_string();
+            let len = unsigned.len();
+            if len > 1 {
+                unsigned = format!("{}.{}", &unsigned[..1], &unsigned[1..]);
+            }
+            let mantissa = if negative {
+                format!("-{unsigned}")
+            } else {
+                unsigned
+            };
+            let e = (exponent as i16).wrapping_add(len as i16).wrapping_sub(1);
+            Ok(Some(if e != 0 {
+                format!("{mantissa}e{e}")
+            } else {
+                mantissa
+            }))
+        }
+        "BOOLEAN" => match col {
+            C::Bool(v) => Ok(v[row].map(|b| b.to_string())),
+            _ => panic(),
+        },
+        "TEXT" | "VARIANT" => match col {
+            C::Utf8(v) => v[row].as_deref().map(go_string).transpose(),
+            _ => panic(),
+        },
+        kind @ ("ARRAY" | "OBJECT") => {
+            if null {
+                return Ok(None);
+            }
+            match col {
+                C::Utf8(v) => v[row].as_deref().map(go_string).transpose(),
+                // unexpectedArrowStructured (structured types off)
+                _ if meta.fields > 0 => {
+                    error("structured types must be enabled to use with native arrow")
+                }
+                _ => match col.arrow_type().go_string() {
+                    Some(got) => error(&format!(
+                        "semi-structured {kind} arrived as {got}, expected a JSON string"
+                    )),
+                    None => Err(unsupported(
+                        "arrow.DataType.String() of a decimal or struct",
+                    )),
+                },
+            }
+        }
+        "MAP" => Err(unsupported("a MAP column in an Arrow result")),
+        "BINARY" => match col {
+            C::Binary(v) => v[row].as_deref().map(go_string).transpose(),
+            _ => panic(),
+        },
+        "DATE" => match col {
+            C::Date32(v) => v[row]
+                .map(|d| rfc3339_nano(i64::from(d) * 86_400, 0, 0))
+                .transpose(),
+            _ => panic(),
+        },
+        "TIME" => {
+            let v = match col {
+                C::Int(64, v) | C::Int(32, v) => v[row],
+                _ if null => None,
+                _ => return panic(),
+            };
+            let Some(v) = v else {
+                return Ok(None);
+            };
+            if !(0..=18).contains(&scale) {
+                return Err(unsupported("a TIME scale outside 0..18"));
+            }
+            let d = v.wrapping_mul(pow10(9 - scale));
+            const YEAR1: i64 = -62_135_596_800;
+            if d < 0 {
+                return Err(unsupported("a negative TIME (before year 1)"));
+            }
+            rfc3339_nano(YEAR1 + d / 1_000_000_000, d % 1_000_000_000, 0).map(Some)
+        }
+        "TIMESTAMP_NTZ" | "TIMESTAMP_LTZ" | "TIMESTAMP_TZ" => {
+            if null {
+                return Ok(None);
+            }
+            if !(0..=18).contains(&scale) {
+                return Err(unsupported("a timestamp scale outside 0..18"));
+            }
+            let int_at = |c: Option<&C>, bits: u8| -> Option<i64> {
+                match c {
+                    Some(C::Int(b, v)) if *b == bits => v[row],
+                    _ => None,
+                }
+            };
+            let tz = meta.r#type.eq_ignore_ascii_case("TIMESTAMP_TZ");
+            let (sec, nsec, tzv) = match col {
+                C::Struct(_, f) if tz && f.len() == 2 => {
+                    let (Some(v), Some(t)) = (int_at(f.first(), 64), int_at(f.get(1), 32)) else {
+                        return panic();
+                    };
+                    let (s, n) = split_scaled(v, scale);
+                    (s, n, Some(t))
+                }
+                C::Struct(_, f) if tz && f.len() >= 3 => {
+                    let (Some(e), Some(n), Some(t)) = (
+                        int_at(f.first(), 64),
+                        int_at(f.get(1), 32),
+                        int_at(f.get(2), 32),
+                    ) else {
+                        return panic();
+                    };
+                    (e, n, Some(t))
+                }
+                C::Struct(_, f) if !tz => {
+                    let (Some(e), Some(n)) = (int_at(f.first(), 64), int_at(f.get(1), 32)) else {
+                        return panic();
+                    };
+                    (e, n, None)
+                }
+                C::Int(64, v) if !tz => {
+                    let Some(x) = v[row] else {
+                        return panic();
+                    };
+                    let (s, n) = split_scaled(x, scale);
+                    (s, n, None)
+                }
+                _ => return panic(),
+            };
+            let off = if let Some(t) = tzv {
+                let minutes = t - 1440;
+                if minutes.abs() > 100_000 {
+                    return Err(unsupported(
+                        "a TIMESTAMP_TZ offset beyond Go's int conversion",
+                    ));
+                }
+                minutes * 60
+            } else if meta.r#type.eq_ignore_ascii_case("TIMESTAMP_LTZ") {
+                ltz_offset(session, sec.saturating_add(nsec.div_euclid(1_000_000_000)))?
+            } else {
+                0
+            };
+            rfc3339_nano(sec, nsec, off).map(Some)
+        }
+        "NULL" | "SLICE" | "CHANGE_TYPE" | "NOT_SUPPORTED" => error("unsupported data type"),
+        // FIXED and every unknown type name.
+        _ => match col {
+            C::Decimal128(_, v) => v[row].map(|n| decimal_string(n, scale)).transpose(),
+            C::Int(_, v) => v[row].map(|n| arrow_int(meta, n)).transpose(),
+            _ => error("unsupported data type"),
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,8 +569,12 @@ mod tests {
         let m = |t: &str| ColumnMeta {
             r#type: t.into(),
             fields: 0,
+            scale: 0,
         };
-        assert_eq!(json_cell(&m("date"), "19000", &s).unwrap(), "2022-01-08T00:00:00Z");
+        assert_eq!(
+            json_cell(&m("date"), "19000", &s).unwrap(),
+            "2022-01-08T00:00:00Z"
+        );
         assert_eq!(
             json_cell(&m("timestamp_ntz"), "1700000000.123456789", &s).unwrap(),
             "2023-11-14T22:13:20.123456789Z"
@@ -309,7 +587,10 @@ mod tests {
             json_cell(&m("timestamp_tz"), "1700000000.000000001 1980", &s).unwrap(),
             "2023-11-15T07:13:20.000000001+09:00"
         );
-        assert_eq!(json_cell(&m("time"), "45296.789", &s).unwrap(), "0001-01-01T12:34:56.789Z");
+        assert_eq!(
+            json_cell(&m("time"), "45296.789", &s).unwrap(),
+            "0001-01-01T12:34:56.789Z"
+        );
         assert_eq!(json_cell(&m("binary"), "6869", &s).unwrap(), "hi");
         assert_eq!(
             json_cell(&m("binary"), "6g", &s).unwrap_err(),

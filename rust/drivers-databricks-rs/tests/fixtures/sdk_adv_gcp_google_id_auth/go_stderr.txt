@@ -1,0 +1,1 @@
+<T> [WARN] Failed to resolve host metadata: fetching host metadata from "https://1234567.gcp.databricks.com:443/.well-known/databricks-config": . Falling back to user config.

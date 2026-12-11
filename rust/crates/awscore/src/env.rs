@@ -57,4 +57,25 @@ impl Env {
     pub fn get(&self, key: &str) -> String {
         self.lookup(key).unwrap_or_default()
     }
+
+    /// The name of a process environment variable this crate may read (`AWS_*`, the home
+    /// directory variables, `REQUEST_METHOD`, `_X_AMZN_TRACE_ID`) whose value is not UTF-8.
+    /// [`Env::lookup`] can only hand such a value on with replacement characters, where Go
+    /// uses the bytes (paths it opens and prints, header values), so the caller declines.
+    /// `None` for a fixed or given base.
+    pub fn non_utf8_var(&self) -> Option<String> {
+        if self.base.is_some() {
+            return None;
+        }
+        std::env::vars_os().find_map(|(k, v)| {
+            let k = k.to_str()?;
+            let read = k.starts_with("AWS_")
+                || matches!(
+                    k,
+                    "HOME" | "USERPROFILE" | "REQUEST_METHOD" | "_X_AMZN_TRACE_ID"
+                );
+            let overlaid = self.overlay.iter().any(|(o, _)| o == k);
+            (read && !overlaid && v.to_str().is_none()).then(|| k.to_string())
+        })
+    }
 }

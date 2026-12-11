@@ -15,8 +15,9 @@ the user turns on is a feature, not telemetry). Pure Rust; depends on `crates/go
   jsontext escapes), `compact` (`json.Compact`).
 - `internallog`: gax-go v2.27.0 `internallog` (and its copy in
   `cloud.google.com/go/compute/metadata`): `GOOGLE_SDK_GO_LOGGING_LEVEL`
-  (`debug|info|warn|error`, any case) → a JSON logger with `timestamp` / `severity` /
-  `message`, RFC 3339 local time; `http_request` / `http_response` are
+  (`debug|info|warn|error` after Go's `strings.ToLower`, a simple per-rune mapping: `İNFO` is
+  `info`; fixed by the 2026-12-11 verification, Rust's `to_lowercase` had made it off) → a
+  JSON logger with `timestamp` / `severity` / `message`, RFC 3339 local time; `http_request` / `http_response` are
   `internallog.HTTPRequest` / `HTTPResponse` (`processPayload`: `{`/`[` bodies through
   `map[string]any`, other bodies compacted or raw). Users: `crates/gcpauth` (token and
   metadata requests), `drivers-bq-rs`, `drivers-spanner-rs`.

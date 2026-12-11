@@ -9,6 +9,9 @@ use schema_rs::Schema;
 use crate::answer::{Fail, decline};
 
 pub fn schema_from_json_or_dsn(c: &mut Config) -> Result<Schema, Fail> {
+    if c.escaped() && config_rs::argbytes::has_escapes(&c.doc_path) {
+        return schema_from_escaped_doc_path(c);
+    }
     let path = c.schema_file_path();
     // `os.Stat(path)` succeeds (an empty path fails).
     if !path.is_empty() && std::fs::metadata(&path).is_ok() {
@@ -22,6 +25,9 @@ pub fn schema_from_json_or_dsn(c: &mut Config) -> Result<Schema, Fail> {
 }
 
 pub fn analyze(c: &Config) -> Result<Schema, Fail> {
+    if c.escaped() && config_rs::argbytes::has_escapes(&c.dsn.url) {
+        return analyze_escaped(c);
+    }
     let url = &c.dsn.url;
     // `Analyze` checks dsn.tls first (datasource-rs); dsn.headers only reach http(s)://.
     if c.dsn.tls.is_none() && (url.starts_with("https://") || url.starts_with("http://")) {
@@ -86,6 +92,7 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                 }
                 DriverKind::Mssql => {
                     // `fedauth=` (the azuresql driver) reads AZURE_* through os.Getenv.
+                    mssql_env_is_utf8()?;
                     drivers_mssql_rs::Mssql::open_sql_env(
                         &t.sql_driver,
                         &t.driver_dsn,
@@ -157,11 +164,28 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             // datasource.AnalyzeAzureSQL: go-mssqldb's azuread connector (Azure AD tokens
             // from crates/azidentity; az/azd CLI and browser sign-in decline, ADR-020).
             s.name = schema_name;
+            mssql_env_is_utf8()?;
             drivers_mssql_rs::Mssql::open_azuresql_env(&url, go_getenv())?.analyze(&mut s)?;
         }
         _ => return decline("data source not ported yet"),
     }
     Ok(s)
+}
+
+/// The SQL Server driver and its Azure AD flows read `AZURE_*`, `IDENTITY_*`, `MSI_*`,
+/// `IMDS_*`, `AZURESUBSCRIPTION_*`, `SYSTEM_ACCESSTOKEN` and `MSSQL_USE_EPA` as Go strings:
+/// a value that is not UTF-8 would read as unset through [`go_getenv`], so the run declines.
+fn mssql_env_is_utf8() -> Result<(), Fail> {
+    const PREFIXES: &[&str] = &["AZURE", "IDENTITY_", "MSI_", "IMDS_"];
+    const NAMES: &[&str] = &["SYSTEM_ACCESSTOKEN", "MSSQL_USE_EPA"];
+    for (k, v) in std::env::vars_os() {
+        let Some(k) = k.to_str() else { continue };
+        let read = PREFIXES.iter().any(|p| k.starts_with(p)) || NAMES.contains(&k);
+        if read && v.to_str().is_none() {
+            return decline("a SQL Server / Azure AD environment variable that is not UTF-8");
+        }
+    }
+    Ok(())
 }
 
 /// Go's `os.Getenv` as drivers see it: what earlier DSNs set with `os.Setenv`, then the
@@ -189,4 +213,54 @@ fn setenv(env: Vec<(String, String)>) -> Vec<(String, String)> {
         all.push((k, v));
     }
     all.clone()
+}
+
+/// `datasource.Analyze` for a DSN of an escaped run that is not UTF-8
+/// (`config_rs::argbytes`): `json://<path>` reads the file at Go's bytes; every other data
+/// source declines (a SQLite path, a URL to parse, a driver).
+fn analyze_escaped(c: &Config) -> Result<Schema, Fail> {
+    let url = &c.dsn.url;
+    if c.dsn.tls.is_some() {
+        return decline("dsn.tls with a DSN that is not UTF-8");
+    }
+    if !url.starts_with("json://") {
+        return decline("a DSN that is not UTF-8 (only json:// paths are read as bytes)");
+    }
+    // strings.Split(urlstr, "json://")[1]
+    let path = url.split("json://").nth(1).unwrap_or_default();
+    // The open/stat/read errors are `op <path>: <errno text>`: every escape in them is a
+    // byte of the path.
+    let b =
+        datasource_rs::read_go_file_at(path, &config_rs::argbytes::os_path(path)).map_err(|e| {
+            match e {
+                datasource_rs::Error::Go(m) => Fail::GoBytes(config_rs::argbytes::unescape(&m)),
+                e => e.into(),
+            }
+        })?;
+    // Decoding errors come from the file's contents, never from the path.
+    Ok(Schema::load_json(&b)?)
+}
+
+/// `getSchemaFromJSONorDSN` when the doc path of an escaped run is not UTF-8: `os.Stat` and
+/// the read of `<docPath>/schema.json` use Go's bytes.
+fn schema_from_escaped_doc_path(c: &mut Config) -> Result<Schema, Fail> {
+    use config_rs::argbytes::{os_path, unescape};
+    let path = c.schema_file_path();
+    if std::fs::metadata(os_path(&path)).is_err() {
+        let mut s = analyze(c)?;
+        c.modify_schema(&mut s)?;
+        return Ok(s);
+    }
+    if path.starts_with('{') {
+        return decline("a doc path that reads as JSON text");
+    }
+    // AnalyzeJSONStringOrFile: os.Open(filepath.Clean(path)).
+    let clean = gosys::filepath::clean(&path);
+    let b = datasource_rs::read_go_file_at(&clean, &os_path(&clean)).map_err(|e| match e {
+        datasource_rs::Error::Go(m) => Fail::GoBytes(unescape(&m)),
+        e => e.into(),
+    })?;
+    let mut s = Schema::load_json(&b)?;
+    c.filter_tables(&mut s)?;
+    Ok(s)
 }

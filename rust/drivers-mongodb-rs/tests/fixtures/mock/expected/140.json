@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://mongomock.sock/mockdb?loadBalanced=true",
+ "error": "connection() error occurred during connection handshake: driver attempted to initialize in load balancing mode, but the server does not support this mode",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "unix"
+}

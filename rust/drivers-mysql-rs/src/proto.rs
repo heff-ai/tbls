@@ -131,6 +131,20 @@ pub(crate) struct Rows {
     pub(crate) rows: Vec<Vec<Value>>,
     /// The error that ended `rows.Next()` early (the Go driver never checks `rows.Err()`).
     pub(crate) err: Option<Error>,
+    /// go-sql-driver's log lines of the read that ended the rows early: Go prints them when
+    /// `rows.Next()` reaches that read, i.e. after the rows before it were processed (and
+    /// never when processing them fails first): see [`Rows::finish`].
+    pub(crate) logs: Vec<String>,
+}
+
+impl Rows {
+    /// The last `rows.Next()`: prints the log lines of the read that ended the rows.
+    pub(crate) fn finish(&mut self) {
+        for l in self.logs.drain(..) {
+            goslog::prelude::flush();
+            eprintln!("{l}");
+        }
+    }
 }
 
 fn io_err(e: std::io::Error) -> Error {
@@ -271,6 +285,53 @@ enum Stream {
     Closed,
 }
 
+/// A duplicate of the connection's socket (the raw socket under TLS too), for
+/// go-sql-driver's `connCheck`.
+enum RawSock {
+    Tcp(TcpStream),
+    Unix(UnixStream),
+}
+
+impl RawSock {
+    /// go-sql-driver `connCheck` (`conncheck.go`): one non-blocking read on the raw socket;
+    /// `Err` holds Go's error text (`EOF`, `unexpected read from socket`, an errno text).
+    #[cfg(unix)]
+    fn conn_check(&self) -> std::result::Result<(), String> {
+        let mut b = [0u8; 1];
+        let r = match self {
+            RawSock::Tcp(s) => s
+                .set_nonblocking(true)
+                .and_then(|()| s.peek(&mut b))
+                .and_then(|n| s.set_nonblocking(false).map(|()| n)),
+            RawSock::Unix(s) => s
+                .set_nonblocking(true)
+                .and_then(|()| (&*s).read(&mut b))
+                .and_then(|n| s.set_nonblocking(false).map(|()| n)),
+        };
+        match r {
+            Ok(0) => Err("EOF".into()),
+            Ok(_) => Err("unexpected read from socket".into()),
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                let _ = match self {
+                    RawSock::Tcp(s) => s.set_nonblocking(false),
+                    RawSock::Unix(s) => s.set_nonblocking(false),
+                };
+                Ok(())
+            }
+            Err(e) => Err(match e.raw_os_error() {
+                Some(n) => gonet::errno::errno_text(n),
+                None => e.to_string(),
+            }),
+        }
+    }
+
+    /// `conncheck_dummy.go`: no check outside Unix.
+    #[cfg(not(unix))]
+    fn conn_check(&self) -> std::result::Result<(), String> {
+        Ok(())
+    }
+}
+
 impl Stream {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         match self {
@@ -302,6 +363,8 @@ enum ReadFail {
 /// `ErrPktTooLarge`.
 const ERR_PKT_TOO_LARGE: &str =
     "packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`";
+/// `driver.ErrBadConn`: `database/sql` closes the connection and retries the operation.
+pub(crate) const ERR_BAD_CONN: &str = "driver: bad connection";
 /// `ErrInvalidConn`.
 const ERR_INVALID_CONN: &str = "invalid connection";
 /// `ErrMalformPkt`.
@@ -336,6 +399,8 @@ pub struct Conn {
     /// `mc.maxAllowedPacket`.
     max_allowed_packet: usize,
     closed: bool,
+    /// The raw socket for `ResetSession`'s liveness check.
+    raw: Option<RawSock>,
     /// go-sql-driver log lines not printed yet: printed when the operation ends with a
     /// result Go also reaches, dropped when it declines (Go prints them itself then).
     logs: Vec<String>,
@@ -419,8 +484,14 @@ impl Conn {
             },
             _ => None,
         };
+        let raw = match &stream {
+            Stream::Tcp(s) => Some(RawSock::Tcp(s.try_clone().map_err(io_err)?)),
+            Stream::Unix(s) => Some(RawSock::Unix(unixsock::try_clone(s).map_err(io_err)?)),
+            _ => None,
+        };
         Ok(Conn {
             stream,
+            raw,
             cfg: cfg.clone(),
             tls: cfg.tls_setup.clone(),
             tcp_addrs,
@@ -1201,6 +1272,37 @@ impl Conn {
         &self.cfg
     }
 
+    /// Whether the connection was closed (go-sql-driver `mc.closed`: after a read error, ...);
+    /// `database/sql` discards such a connection when it is released (`IsValid`).
+    pub fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    /// `mysqlConn.ResetSession`, which `database/sql` calls when it takes the connection
+    /// from its pool again: with `checkConnLiveness` (the default) a non-blocking read on
+    /// the raw socket. When the server has closed the idle connection (or sent anything),
+    /// Go logs `closing bad idle connection: ...` and retries on another connection of the
+    /// pool or a new one: that declines (the liveness of a connection depends on timing).
+    pub fn reset_session(&mut self) -> Result<()> {
+        if self.closed {
+            return Err(Error::Unsupported(
+                "reuse of a closed MySQL connection (database/sql retries)".into(),
+            ));
+        }
+        if !self.cfg.check_conn_liveness {
+            return Ok(());
+        }
+        match self.raw.as_ref().map(RawSock::conn_check) {
+            Some(Err(t)) => {
+                self.closed = true;
+                Err(Error::Unsupported(format!(
+                    "closing bad idle connection: {t} (database/sql retries on another connection)"
+                )))
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// `mysqlConn.Ping`.
     pub fn ping(&mut self) -> Result<()> {
         let r = self
@@ -1284,12 +1386,23 @@ impl Conn {
     }
 
     /// Read the rows of a result set until its EOF; a mid-stream error ends them
-    /// (`rows.Next()` returns false and the Go driver ignores `rows.Err()`).
+    /// (`rows.Next()` returns false and the Go driver ignores `rows.Err()`): a server error,
+    /// or a read error (the connection is closed then; `database/sql` discards it when the
+    /// rows end, and the next query runs on another connection).
     fn read_rows(&mut self, fields: &[Field], binary: bool) -> Result<Rows> {
         let mut rows = Vec::new();
         let mut err = None;
+        let mut logs = Vec::new();
         loop {
-            let data = self.read_packet()?;
+            let data = match self.read_packet() {
+                Ok(d) => d,
+                Err(Error::Go(t)) if self.closed => {
+                    err = Some(Error::Go(t));
+                    logs = std::mem::take(&mut self.logs);
+                    break;
+                }
+                Err(e) => return Err(e),
+            };
             let first = data.first().copied().ok_or_else(malformed)?;
             let is_end = if binary {
                 first == I_EOF
@@ -1324,6 +1437,7 @@ impl Conn {
             columns: fields.iter().map(|f| f.name.clone()).collect(),
             rows,
             err,
+            logs,
         })
     }
 
@@ -1470,6 +1584,7 @@ impl Conn {
                 columns: Vec::new(),
                 rows: Vec::new(),
                 err: None,
+                logs: Vec::new(),
             });
         }
         let fields = self.read_columns(n)?;
@@ -1484,7 +1599,8 @@ impl Conn {
 
     /// `mc.exec(query)`.
     fn exec_inner(&mut self, query: &str) -> Result<()> {
-        let rows = self.query_inner(query)?;
+        let mut rows = self.query_inner(query)?;
+        self.logs.append(&mut rows.logs);
         match rows.err {
             Some(e) => Err(e),
             None => Ok(()),
@@ -1538,7 +1654,11 @@ impl Conn {
         if matches!(result, Err(Error::Unsupported(_))) {
             return result;
         }
-        // Closing the statement (`COM_STMT_CLOSE` has no response).
+        // Closing the statement (`COM_STMT_CLOSE` has no response); after a read error
+        // `mysqlStmt.Close` only returns `driver.ErrBadConn`, which `database/sql` ignores.
+        if self.closed {
+            return result;
+        }
         let closed = self.write_command(COM_STMT_CLOSE, &stmt_id.to_le_bytes());
         let rows = result?;
         closed?;
@@ -1546,27 +1666,11 @@ impl Conn {
     }
 
     /// `mc.Prepare` of a statement larger than `maxAllowedPacket`: it logs the error and
-    /// returns `driver.ErrBadConn`; `database/sql` closes the connection and tries twice more
-    /// on new connections (`maxBadConnRetries`, then `alwaysNewConn`), which fail the same way.
+    /// returns `driver.ErrBadConn`; `database/sql` closes the connection and retries (see
+    /// `Pool::query` in `mysql.rs`).
     fn prepare_too_large(&mut self) -> Result<Rows> {
-        let line = format!("connection.go:215 {ERR_PKT_TOO_LARGE}");
-        self.log(&line)?;
-        // The connection is closed (COM_QUIT) by database/sql.
-        let _ = self.write_command(COM_QUIT, &[]);
-        self.closed = true;
-        for _ in 0..2 {
-            match Conn::connect_unsettled(&self.cfg) {
-                Ok(mut c) => {
-                    self.logs.append(&mut c.logs);
-                    self.log(&line)?;
-                }
-                Err((e, mut logs)) => {
-                    self.logs.append(&mut logs);
-                    return Err(e);
-                }
-            }
-        }
-        Err(Error::Go("driver: bad connection".into()))
+        self.log(&format!("connection.go:215 {ERR_PKT_TOO_LARGE}"))?;
+        Err(Error::Go(ERR_BAD_CONN.into()))
     }
 
     /// `writeExecutePacket` + the result set.
@@ -1607,6 +1711,7 @@ impl Conn {
                 columns: Vec::new(),
                 rows: Vec::new(),
                 err: None,
+                logs: Vec::new(),
             });
         }
         let fields = self.read_columns(n)?;
@@ -1798,5 +1903,36 @@ mod tests {
             assert_eq!(got, Some((n, false)), "{n}");
         }
         assert_eq!(Buf::new(&[0xfb]).lenenc_int().ok(), Some((0, true)));
+    }
+
+    /// go-sql-driver `connCheck` on an idle connection: nothing pending passes; data or
+    /// the peer's close fails with Go's texts (Unix builds; `conncheck_dummy.go` elsewhere).
+    #[test]
+    fn conn_check_like_go() {
+        use std::net::TcpListener;
+        let l = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let addr = l.local_addr().expect("addr");
+        let c = TcpStream::connect(addr).expect("connect");
+        let (mut srv, _) = l.accept().expect("accept");
+        let raw = RawSock::Tcp(c.try_clone().expect("clone"));
+        assert_eq!(raw.conn_check(), Ok(()));
+        srv.write_all(b"x").expect("write");
+        srv.flush().expect("flush");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let want = |t: &str| {
+            if cfg!(unix) {
+                Err(t.to_string())
+            } else {
+                Ok(())
+            }
+        };
+        assert_eq!(raw.conn_check(), want("unexpected read from socket"));
+        // The byte is still there (peek) and the socket is blocking again.
+        let mut b = [0u8; 1];
+        (&c).read_exact(&mut b).expect("read");
+        assert_eq!(&b, b"x");
+        drop(srv);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(raw.conn_check(), want("EOF"));
     }
 }

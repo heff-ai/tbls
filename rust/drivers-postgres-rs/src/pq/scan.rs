@@ -21,6 +21,15 @@ pub struct Row<'a> {
 impl<'a> Row<'a> {
     /// `rows.Scan` with `ndest` destinations.
     pub fn new(rows: &'a Rows, row: &'a [Option<Vec<u8>>], ndest: usize) -> Result<Self> {
+        // lib/pq's `rows.Next` decodes every column before `Scan` runs: an empty `bool`
+        // value is `s[0]` of an empty slice, and Go panics with a stack trace.
+        for (c, v) in rows.columns.iter().zip(row) {
+            if c.oid == 16 && v.as_deref().is_some_and(<[u8]>::is_empty) {
+                return Err(unsupported(
+                    "an empty bool value (lib/pq's textDecode panics)",
+                ));
+            }
+        }
         if rows.columns.len() != ndest {
             return Err(go(format!(
                 "sql: expected {} destination arguments in Scan, not {ndest}",
@@ -210,5 +219,49 @@ mod tests {
                     .into()
             )
         );
+    }
+
+    /// lib/pq's `textDecode` reads `s[0] == 't'` for every bool column in `rows.Next`:
+    /// any first byte but `t` is false, and an empty value panics in Go (declined, even
+    /// when an earlier column would fail to scan).
+    #[test]
+    fn bool_decode_like_lib_pq() {
+        let rows = |v: &[u8]| Rows {
+            columns: vec![
+                Column {
+                    name: "n".into(),
+                    oid: 19,
+                },
+                Column {
+                    name: "b".into(),
+                    oid: 16,
+                },
+            ],
+            rows: vec![vec![None, Some(v.to_vec())]],
+            err: None,
+        };
+        for (v, want) in [
+            (&b"t"[..], true),
+            (b"true", true),
+            (b"f", false),
+            (b"x", false),
+            (b"T", false),
+        ] {
+            let r = rows(v);
+            assert_eq!(
+                Row::new(&r, &r.rows[0], 2).and_then(|row| row.bool(1)).ok(),
+                Some(want)
+            );
+        }
+        let r = rows(b"");
+        assert!(matches!(
+            Row::new(&r, &r.rows[0], 2),
+            Err(schema_rs::Error::Unsupported(_))
+        ));
+        // before database/sql's destination count check
+        assert!(matches!(
+            Row::new(&r, &r.rows[0], 5),
+            Err(schema_rs::Error::Unsupported(_))
+        ));
     }
 }

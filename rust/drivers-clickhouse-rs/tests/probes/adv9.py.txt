@@ -1,0 +1,14 @@
+H = 'ch+http://default@127.0.0.1:18123/w7db'; S = 'ch+https://w7:p%40ss%3Aw%2Frd@localhost:18443/w7db?secure=true'; N = 'ch://default@127.0.0.1:19000/w7db'
+V = ["a%0Ab/1", "a%01b/1", "a%7Fb/1", "%C3%A9/1", "a%09b/1", "a b/1 2", "a%0Db/1", "%FF/1", ",", "/", "a/b/c", "%00/1"]
+DSNS = []
+for v in V:
+    DSNS += [H + "?client_info_product=" + v, S + "&client_info_product=" + v, N + "?client_info_product=" + v]
+DSNS += ["ch+http://a%3Ab:c@127.0.0.1:18123/w7db", "ch+https://a%3Ab:c@localhost:18443/w7db?secure=true", "ch://a%3Ab:c@127.0.0.1:19000/w7db",
+         "ch+http://:pw@127.0.0.1:18123/w7db", "ch+https://:pw@localhost:18443/w7db?secure=true",
+         "ch+https://nl:a%0Ab@localhost:18443/w7db?secure=true", "ch+http://nl:a%0Ab@127.0.0.1:18123/w7db", "ch://nl:a%0Ab@127.0.0.1:19000/w7db",
+         "ch+https://w7%0A:x@localhost:18443/w7db?secure=true", "ch+https://w7:p%40ss%3Aw%2Frd@localhost:18443/w7db?secure=true&username=a%0D",
+         "ch+http://default@127.0.0.1:18123/w7db?database=a%0Ab", "ch+http://default@127.0.0.1:18123/w7%0Adb",
+         "ch+https://w7:%C3%A9@localhost:18443/w7db?secure=true", "ch+https://%C3%BC%20s%40r:p%C3%A4%3Ass@localhost:18443/w7db?secure=true",
+         "ch+http://%C3%BC%20s%40r:p%C3%A4%3Ass@127.0.0.1:18123/w7db", "ch+http://default@127.0.0.1:18123/w7db?http_path=%0A",
+         "ch+http://default@127.0.0.1:18123/w7db?http_path=/a%20b?c#d", "ch+http://default@127.0.0.1:18123/w7db?max_threads=%0A"]
+CASES = [{"name": f"h {d[-40:]}"[:44] + f" #{i}", "args": ["out", "-t", "json", "--dsn", d]} for i, d in enumerate(DSNS)]

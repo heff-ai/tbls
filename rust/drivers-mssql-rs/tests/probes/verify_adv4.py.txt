@@ -1,0 +1,12 @@
+CASES = []
+PRE = "docker exec w7v-ms /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U SA -P MSSQLServer-Passw0rd -Q \"ALTER LOGIN w7expired WITH PASSWORD='Exp1red-Passw0rd' MUST_CHANGE, CHECK_POLICY=ON, CHECK_EXPIRATION=ON\""
+def c(name, url, args=None):
+    case = {"name": name, "dsn": {"url": url}, "env": {}, "timeout": 120, "pre": PRE}
+    if args: case["args"] = args
+    CASES.append(case)
+c("expired-login-change", "ms://w7expired:Exp1red-Passw0rd@localhost:47433/master?change+password=N3w-Passw0rd!x")
+c("expired-login-change-weak", "ms://w7expired:Exp1red-Passw0rd@localhost:47433/master?change+password=a")
+c("expired-login-change-same", "ms://w7expired:Exp1red-Passw0rd@localhost:47433/master?change+password=Exp1red-Passw0rd")
+c("expired-login-change-emoji", "ms://w7expired:Exp1red-Passw0rd@localhost:47433/master?change+password=N3w-P%F0%9F%98%80ssw0rd!x")
+c("expired-login-change-empty", "ms://w7expired:Exp1red-Passw0rd@localhost:47433/master?change+password=")
+c("expired-login-change-wrongold", "ms://w7expired:wrong@localhost:47433/master?change+password=N3w-Passw0rd!x")

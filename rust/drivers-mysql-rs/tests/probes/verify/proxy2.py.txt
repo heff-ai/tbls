@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""TCP proxy to a real MySQL for truncation / idle-close cases. argv: port target mode
+ pass                      pass through
+ trunc:<conn>:<n>          on the conn-th accepted connection forward only n bytes server->client, then close
+ ctrunc:<conn>:<n>         on the conn-th connection forward only n bytes client->server, then close
+ idle:<conn>:<k>           on the conn-th connection, once the client sent its k-th command (seq-0 packet after
+                           the handshake response), forward the server's next chunk and close at once
+ refuse:<conn>             close the conn-th connection at once (no bytes)"""
+import socket, sys, threading, time
+port, target, mode = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+parts = mode.split(":")
+kind = parts[0]
+n = 0
+lock = threading.Lock()
+def close_all(*ss):
+    for s in ss:
+        try: s.shutdown(socket.SHUT_RDWR)
+        except OSError: pass
+        try: s.close()
+        except OSError: pass
+def handle(c, i):
+    hit = len(parts) > 1 and int(parts[1]) == i
+    if kind == "refuse" and hit:
+        close_all(c); return
+    u = socket.create_connection(("127.0.0.1", target))
+    st = {"cmds": 0, "armed": False, "done": False}
+    def s2c():
+        sent = 0
+        try:
+            while True:
+                d = u.recv(65536)
+                if not d: break
+                if hit and kind == "trunc":
+                    lim = int(parts[2])
+                    d = d[:max(0, lim - sent)]
+                    if d: c.sendall(d)
+                    sent += len(d)
+                    if sent >= lim:
+                        break
+                    continue
+                c.sendall(d)
+                if hit and kind == "idle" and st["armed"]:
+                    break
+        except OSError: pass
+        close_all(c, u)
+    def c2s():
+        sent = 0
+        buf = b""
+        seen_handshake_resp = False
+        try:
+            while True:
+                d = c.recv(65536)
+                if not d: break
+                if hit and kind == "ctrunc":
+                    lim = int(parts[2])
+                    d = d[:max(0, lim - sent)]
+                    if d: u.sendall(d)
+                    sent += len(d)
+                    if sent >= lim: break
+                    continue
+                if hit and kind == "idle":
+                    buf += d
+                    while len(buf) >= 4:
+                        ln = buf[0] | buf[1] << 8 | buf[2] << 16
+                        if len(buf) < 4 + ln: break
+                        seq = buf[3]
+                        buf = buf[4 + ln:]
+                        if seq == 0:
+                            st["cmds"] += 1
+                            if st["cmds"] == int(parts[2]):
+                                st["armed"] = True
+                u.sendall(d)
+        except OSError: pass
+        close_all(c, u)
+    t = threading.Thread(target=c2s, daemon=True); t.start()
+    s2c()
+import os
+if port.startswith("/"):
+    try: os.unlink(port)
+    except OSError: pass
+    s = socket.socket(socket.AF_UNIX); s.bind(port); s.listen(16)
+else:
+    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", int(port))); s.listen(16)
+while True:
+    c, _ = s.accept()
+    with lock:
+        n += 1; i = n
+    threading.Thread(target=handle, args=(c, i), daemon=True).start()

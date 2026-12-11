@@ -1,0 +1,9 @@
+N = 'ch://default@127.0.0.1:19000/w7db'; H = 'ch+http://default@127.0.0.1:18123/w7db'
+X = ["conn_max_lifetime=1ns", "conn_max_lifetime=-1h", "conn_max_lifetime=500ms", "conn_max_lifetime=1s", "read_timeout=-1s",
+     "read_timeout=-1s&compress=lz4", "conn_max_lifetime=-5ms&compress=gzip", "read_timeout=-5ms&max_block_size=1"]
+DSNS = [N + "?" + x for x in X] + [H + "?" + x for x in X]
+DSNS += ["ch://default@127.0.0.1:1/w7db?conn_max_lifetime=-5ms", "ch://default@127.0.0.1:1/w7db?read_timeout=-5ms",
+         "ch://w7:bad@127.0.0.1:19000/w7db?read_timeout=-5ms", "ch://default@127.0.0.1:19000/nope?read_timeout=-1s",
+         "ch://w7:bad@localhost:19440/w7db?read_timeout=-5ms&secure=true", "ch://default@127.0.0.1:1/w7db?debug=true&alt_hosts=127.0.0.1:19000",
+         "ch+http://default@127.0.0.1:1/w7db?debug=true", "ch://default@127.0.0.1:19000/w7db?debug=0"]
+CASES = [{"name": f"t {d[-40:]}"[:44] + f" #{i}", "args": ["out", "-t", "json", "--dsn", d]} for i, d in enumerate(DSNS)]

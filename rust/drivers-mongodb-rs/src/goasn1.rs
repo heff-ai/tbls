@@ -216,7 +216,9 @@ impl<'a> Fields<'a> {
             // length overruns is judged on the inner element. Not modeled.
             return Explicit::Unsure;
         };
-        if outer.class != CLASS_CONTEXT || outer.tag != n || !(outer.content.is_empty() || outer.compound)
+        if outer.class != CLASS_CONTEXT
+            || outer.tag != n
+            || !(outer.content.is_empty() || outer.compound)
         {
             return Explicit::Absent;
         }
@@ -334,7 +336,11 @@ pub fn parse_int64(b: &[u8]) -> R<i64> {
         v = (v << 8) | i64::from(x);
     }
     let shift = 64 - 8 * b.len() as u32;
-    Ok(if shift >= 64 { v } else { (v << shift) >> shift })
+    Ok(if shift >= 64 {
+        v
+    } else {
+        (v << shift) >> shift
+    })
 }
 
 /// A `*big.Int` as sign and big-endian magnitude (no leading zero bytes; zero is empty).
@@ -408,7 +414,10 @@ pub mod write {
 
     /// A non-negative INTEGER from a big-endian magnitude.
     pub fn uint(magnitude: &[u8]) -> Vec<u8> {
-        let start = magnitude.iter().position(|&x| x != 0).unwrap_or(magnitude.len());
+        let start = magnitude
+            .iter()
+            .position(|&x| x != 0)
+            .unwrap_or(magnitude.len());
         let m = magnitude.get(start..).unwrap_or_default();
         let mut c = Vec::with_capacity(m.len() + 1);
         if m.first().is_none_or(|&b| b & 0x80 != 0) {
@@ -435,7 +444,10 @@ mod tests {
         assert_eq!(parse_int64(&[0xff]), Ok(-1));
         assert_eq!(parse_int64(&[0x00, 0x80]), Ok(128));
         assert!(parse_int64(&[0x00, 0x7f]).is_err());
-        assert_eq!(oid_string(&parse_oid(&[0x2a, 0x86, 0x48]).unwrap()), "1.2.840");
+        assert_eq!(
+            oid_string(&parse_oid(&[0x2a, 0x86, 0x48]).unwrap()),
+            "1.2.840"
+        );
         assert_eq!(write::uint(&[0x80]), vec![2, 2, 0, 0x80]);
         assert_eq!(write::uint(&[]), vec![2, 1, 0]);
     }

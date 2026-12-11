@@ -1,0 +1,11 @@
+CASES = []
+PX = "/tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv/px.sh"
+def c(name, url, mode, target=47401, args=None, port=47452):
+    case = {"name": name, "dsn": {"url": url}, "env": {}, "timeout": 60, "pre": f"{PX} {port} {target} {mode}"}
+    if args: case["args"] = args
+    CASES.append(case)
+U = "my://root:mypass@127.0.0.1:47452/testdb"
+for n in list(range(0, 130, 3)) + list(range(130, 40000, 173)):
+    c(f"trunc-1-{n}", U, f"trunc:1:{n}")
+for n in list(range(0, 130, 7)) + list(range(130, 6000, 211)):
+    c(f"trunc-2-{n}", U, f"trunc:2:{n}")

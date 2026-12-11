@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37100/mockdb?timeoutMS=400",
+ "error": "server selection error: context deadline exceeded, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37100, Type: Unknown, Last error: dial tcp 127.0.0.1:37100: connect: connection refused }, ] }",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "standalones"
+}

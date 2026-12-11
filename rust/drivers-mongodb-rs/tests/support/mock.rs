@@ -35,12 +35,46 @@ pub struct Coll {
 }
 
 /// A command failure injected for one command name.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Fail {
     pub command: String,
     pub code: i32,
     pub code_name: String,
     pub errmsg: String,
+    /// How many times it fails (shared by every connection; reset by `Mock::clear`) and the
+    /// initial count; `None`: always.
+    pub times: Option<(Arc<AtomicUsize>, usize)>,
+    /// `errorLabels` of the reply.
+    pub labels: Vec<&'static str>,
+    /// The reply carries a `topologyVersion` (processId + counter).
+    pub topology_version: bool,
+}
+
+impl Fail {
+    fn new(command: &str, code: i32, code_name: &str, errmsg: &str) -> Fail {
+        Fail {
+            command: command.into(),
+            code,
+            code_name: code_name.into(),
+            errmsg: errmsg.into(),
+            ..Fail::default()
+        }
+    }
+
+    fn times(mut self, n: usize) -> Fail {
+        self.times = Some((Arc::new(AtomicUsize::new(n)), n));
+        self
+    }
+
+    /// Whether this request fails (and counts it).
+    fn fires(&self) -> bool {
+        match &self.times {
+            None => true,
+            Some((n, _)) => n
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |v| v.checked_sub(1))
+                .is_ok(),
+        }
+    }
 }
 
 /// TLS on a scripted server: the certificate-and-key PEM file (under
@@ -72,6 +106,9 @@ pub struct Server {
     /// `tests/fixtures/tls/ocsp/<name>.ocsp`, `/notfound` 404, `/garbage` junk). Its requests
     /// are recorded as `OCSP POST /<name>`.
     pub ocsp_responder: bool,
+    /// Also reachable on this Unix domain socket (a path relative to the working directory;
+    /// each connection is relayed to the TCP port).
+    pub unix: Option<&'static str>,
 }
 
 /// One recorded application message: (connection number on its server, normalized command).
@@ -174,12 +211,51 @@ pub struct Mock {
     /// AWS final payloads (raw BSON) and the server nonces sent.
     pub aws: AwsLog,
     stop: Arc<AtomicBool>,
+    unix_paths: Vec<&'static str>,
+    /// The fail counters and their initial counts.
+    counters: Vec<(Arc<AtomicUsize>, usize)>,
 }
 
 impl Drop for Mock {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        for p in &self.unix_paths {
+            let _ = std::fs::remove_file(p);
+        }
     }
+}
+
+/// Relay the connections of a Unix domain socket at `path` to 127.0.0.1:`port`.
+fn unix_relay(path: &'static str, port: u16, stop: Arc<AtomicBool>) {
+    use std::os::unix::net::UnixListener;
+    let _ = std::fs::remove_file(path);
+    let l = UnixListener::bind(path).unwrap_or_else(|e| panic!("mock unix socket {path}: {e}"));
+    let _ = l.set_nonblocking(true);
+    std::thread::spawn(move || {
+        while !stop.load(Ordering::SeqCst) {
+            match l.accept() {
+                Ok((u, _)) => {
+                    let _ = u.set_nonblocking(false);
+                    let Ok(t) = TcpStream::connect(("127.0.0.1", port)) else {
+                        continue;
+                    };
+                    let (Ok(mut u2), Ok(mut t2)) = (u.try_clone(), t.try_clone()) else {
+                        continue;
+                    };
+                    let (mut u, mut t) = (u, t);
+                    std::thread::spawn(move || {
+                        let _ = std::io::copy(&mut u, &mut t);
+                        let _ = t.shutdown(std::net::Shutdown::Write);
+                    });
+                    std::thread::spawn(move || {
+                        let _ = std::io::copy(&mut t2, &mut u2);
+                        let _ = u2.shutdown(std::net::Shutdown::Write);
+                    });
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(5)),
+            }
+        }
+    });
 }
 
 /// A connection: plain TCP or TLS.
@@ -291,13 +367,29 @@ fn answer(
         Some(Bson::String(x)) => String::from_utf8_lossy(x).into_owned(),
         _ => String::new(),
     };
-    if let Some(f) = srv.fails.iter().find(|f| f.command == name) {
-        return d(vec![
-            ("ok", Bson::Double(0.0)),
-            ("errmsg", s(&f.errmsg)),
-            ("code", Bson::Int32(f.code)),
-            ("codeName", s(&f.code_name)),
-        ]);
+    if let Some(f) = srv.fails.iter().find(|f| f.command == name)
+        && f.fires()
+    {
+        let mut r = d(vec![("ok", Bson::Double(0.0)), ("errmsg", s(&f.errmsg))]);
+        if f.code != 0 {
+            r.push("code", Bson::Int32(f.code));
+        }
+        if !f.code_name.is_empty() {
+            r.push("codeName", s(&f.code_name));
+        }
+        if !f.labels.is_empty() {
+            r.push("errorLabels", arr(f.labels.iter().map(|l| s(l)).collect()));
+        }
+        if f.topology_version {
+            r.push(
+                "topologyVersion",
+                Bson::Document(d(vec![
+                    ("processId", Bson::ObjectId([7; 12])),
+                    ("counter", Bson::Int64(5)),
+                ])),
+            );
+        }
+        return r;
     }
     let coll_name = |k: &str| match cmd.get(k) {
         Some(Bson::String(x)) => String::from_utf8_lossy(x).into_owned(),
@@ -631,7 +723,10 @@ fn serve_ocsp(sock: TcpStream, port: u16, records: Arc<Mutex<Vec<Record>>>) {
         return;
     }
     let mut parts = line.split_whitespace();
-    let (method, path) = (parts.next().unwrap_or_default().to_string(), parts.next().unwrap_or_default().to_string());
+    let (method, path) = (
+        parts.next().unwrap_or_default().to_string(),
+        parts.next().unwrap_or_default().to_string(),
+    );
     let mut len = 0usize;
     let mut ctype = String::new();
     loop {
@@ -652,7 +747,14 @@ fn serve_ocsp(sock: TcpStream, port: u16, records: Arc<Mutex<Vec<Record>>>) {
         return;
     }
     if let Ok(mut rec) = records.lock() {
-        rec.push((port, 0, format!("OCSP {method} {path} content-type={ctype:?} {} bytes", body.len())));
+        rec.push((
+            port,
+            0,
+            format!(
+                "OCSP {method} {path} content-type={ctype:?} {} bytes",
+                body.len()
+            ),
+        ));
     }
     let name = path.trim_start_matches('/');
     let (status, payload): (&str, Vec<u8>) = match name {
@@ -681,12 +783,33 @@ pub fn start(servers: Vec<Server>) -> Mock {
     let records = Arc::new(Mutex::new(Vec::new()));
     let aws = Arc::new(Mutex::new(Vec::new()));
     let stop = Arc::new(AtomicBool::new(false));
+    let mut unix_paths = Vec::new();
+    let counters: Vec<(Arc<AtomicUsize>, usize)> = servers
+        .iter()
+        .flat_map(|s| s.fails.iter().filter_map(|f| f.times.clone()))
+        .collect();
     for srv in servers {
-        let l = match TcpListener::bind(("127.0.0.1", srv.port)) {
-            Ok(l) => l,
-            Err(e) => panic!("mock server port {}: {e}", srv.port),
+        // The fixed ports lie in Linux's ephemeral range: an outgoing connection (of an earlier
+        // case, or another process) may hold one as its source port, in TIME_WAIT for up to
+        // 60 s (a client socket without SO_REUSEADDR blocks the bind that long).
+        let t0 = std::time::Instant::now();
+        let l = loop {
+            match TcpListener::bind(("127.0.0.1", srv.port)) {
+                Ok(l) => break l,
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::AddrInUse
+                        && t0.elapsed() < Duration::from_secs(75) =>
+                {
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+                Err(e) => panic!("mock server port {}: {e}", srv.port),
+            }
         };
         let _ = l.set_nonblocking(true);
+        if let Some(path) = srv.unix {
+            unix_relay(path, srv.port, stop.clone());
+            unix_paths.push(path);
+        }
         let (records, aws, stop) = (records.clone(), aws.clone(), stop.clone());
         let counter = Arc::new(AtomicUsize::new(0));
         std::thread::spawn(move || {
@@ -711,7 +834,13 @@ pub fn start(servers: Vec<Server>) -> Mock {
             }
         });
     }
-    Mock { records, aws, stop }
+    Mock {
+        records,
+        aws,
+        stop,
+        unix_paths,
+        counters,
+    }
 }
 
 impl Mock {
@@ -739,6 +868,9 @@ impl Mock {
         }
         if let Ok(mut a) = self.aws.lock() {
             a.clear();
+        }
+        for (c, n) in &self.counters {
+            c.store(*n, Ordering::SeqCst);
         }
     }
 }
@@ -968,6 +1100,7 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
         refuse: false,
         compressors: Vec::new(),
         ocsp_responder: false,
+        unix: None,
     };
     Some(match name {
         // A three-member replica set: primary (dc=east), secondary (dc=west), arbiter.
@@ -1040,23 +1173,23 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
                 base_hello(vec![("ismaster", Bson::Boolean(true))]),
                 true,
             );
-            failing.fails = vec![Fail {
-                command: "count".into(),
-                code: 13,
-                code_name: "Unauthorized".into(),
-                errmsg: "not authorized on mockdb to execute command count".into(),
-            }];
+            failing.fails = vec![Fail::new(
+                "count",
+                13,
+                "Unauthorized",
+                "not authorized on mockdb to execute command count",
+            )];
             let mut retry = srv(
                 37125,
                 base_hello(vec![("ismaster", Bson::Boolean(true))]),
                 true,
             );
-            retry.fails = vec![Fail {
-                command: "listIndexes".into(),
-                code: 10107,
-                code_name: "NotWritablePrimary".into(),
-                errmsg: "not primary".into(),
-            }];
+            retry.fails = vec![Fail::new(
+                "listIndexes",
+                10107,
+                "NotWritablePrimary",
+                "not primary",
+            )];
             let mut refuse = srv(
                 37126,
                 base_hello(vec![("ismaster", Bson::Boolean(true))]),
@@ -1098,7 +1231,11 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
         // authentication: its saslStart is never compressed), zstd and zlib.
         "compress" => {
             let mk = |port: u16, comps: Vec<&'static str>| {
-                let mut x = srv(port, base_hello(vec![("ismaster", Bson::Boolean(true))]), true);
+                let mut x = srv(
+                    port,
+                    base_hello(vec![("ismaster", Bson::Boolean(true))]),
+                    true,
+                );
                 x.compressors = comps;
                 x
             };
@@ -1114,7 +1251,11 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
         // name the scripted OCSP responder on 37190, with and without stapled responses.
         "ocsp" => {
             let mk = |port: u16, cert: &str, staple: Option<&str>| {
-                let mut x = srv(port, base_hello(vec![("ismaster", Bson::Boolean(true))]), true);
+                let mut x = srv(
+                    port,
+                    base_hello(vec![("ismaster", Bson::Boolean(true))]),
+                    true,
+                );
                 x.tls = Some(Tls {
                     cert_key: format!("ocsp/{cert}.pem"),
                     request_client_cert: false,
@@ -1147,6 +1288,158 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
                 mk(37169, "future", None),
             ]
         }
+        // Standalones failing reads with retryable and SDAM-relevant errors (retryReads):
+        // once then fine, always, old wire versions, labels, a topologyVersion, ping.
+        "retry" => {
+            let mk = |port: u16, fails: Vec<Fail>| {
+                let mut x = srv(
+                    port,
+                    base_hello(vec![("ismaster", Bson::Boolean(true))]),
+                    true,
+                );
+                x.fails = fails;
+                x
+            };
+            let mut old = mk(
+                37173,
+                vec![
+                    Fail::new(
+                        "listCollections",
+                        13435,
+                        "NotPrimaryNoSecondaryOk",
+                        "not primary and secondaryOk=false",
+                    )
+                    .times(1),
+                ],
+            );
+            for (k, v) in old.hello.0.iter_mut() {
+                if k.as_slice() == b"maxWireVersion" {
+                    *v = Bson::Int32(7);
+                }
+            }
+            let mut labelled = Fail::new("count", 13, "Unauthorized", "not authorized").times(1);
+            labelled.labels = vec!["NetworkError"];
+            let mut tv = Fail::new("listIndexes", 10107, "NotWritablePrimary", "not primary");
+            tv.topology_version = true;
+            vec![
+                mk(
+                    37171,
+                    vec![
+                        Fail::new("listIndexes", 10107, "NotWritablePrimary", "not primary")
+                            .times(1),
+                    ],
+                ),
+                mk(
+                    37172,
+                    vec![Fail::new(
+                        "count",
+                        11600,
+                        "InterruptedAtShutdown",
+                        "interrupted at shutdown",
+                    )],
+                ),
+                old,
+                mk(
+                    37174,
+                    vec![Fail::new("aggregate", 6, "HostUnreachable", "host unreachable").times(1)],
+                ),
+                mk(37175, vec![Fail::new("count", 0, "", "not master")]),
+                mk(37176, vec![labelled]),
+                mk(37177, vec![tv]),
+                mk(
+                    37178,
+                    vec![Fail::new(
+                        "ping",
+                        10107,
+                        "NotWritablePrimary",
+                        "not primary",
+                    )],
+                ),
+                mk(
+                    37179,
+                    vec![
+                        Fail::new(
+                            "listIndexes",
+                            189,
+                            "PrimarySteppedDown",
+                            "primary stepped down",
+                        )
+                        .times(2),
+                    ],
+                ),
+            ]
+        }
+        // Behind a load balancer (loadBalanced=true): mongos routers whose hello carries a
+        // serviceId, one without (state mismatch), a replica set primary with one, one
+        // failing a read with a retryable error (once), one with SCRAM authentication.
+        "lb" => {
+            let lb = |port: u16, extra: Vec<(&str, Bson)>| {
+                let mut v = vec![("ismaster", Bson::Boolean(true))];
+                v.extend(extra);
+                srv(port, base_hello(v), true)
+            };
+            let sid = || {
+                (
+                    "serviceId",
+                    Bson::ObjectId([0x65, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x2a]),
+                )
+            };
+            let mut retry = lb(37188, vec![("msg", s("isdbgrid")), sid()]);
+            retry.fails = vec![
+                Fail::new("listIndexes", 10107, "NotWritablePrimary", "not primary").times(1),
+                Fail::new("count", 91, "ShutdownInProgress", "shutdown in progress").times(1),
+            ];
+            let mut auth = lb(37189, vec![("msg", s("isdbgrid")), sid()]);
+            auth.auth = Auth::Plain("ldapuser".into(), "ldappass".into());
+            let mut zstd = lb(37183, vec![("msg", s("isdbgrid")), sid()]);
+            zstd.compressors = vec!["zstd", "snappy"];
+            vec![
+                zstd,
+                lb(37182, vec![sid()]),
+                lb(37185, vec![("msg", s("isdbgrid")), sid()]),
+                lb(37186, vec![("msg", s("isdbgrid"))]),
+                lb(
+                    37187,
+                    vec![
+                        ("setName", s("rs0")),
+                        ("hosts", arr(vec![s("localhost:37187")])),
+                        ("me", s("localhost:37187")),
+                        sid(),
+                    ],
+                ),
+                retry,
+                auth,
+            ]
+        }
+        // Servers reached over Unix domain sockets (host names ending in "sock": files in
+        // the working directory): plain, TLS (server.pem), PLAIN authentication.
+        "unix" => {
+            let mut plain = srv(
+                37194,
+                base_hello(vec![("ismaster", Bson::Boolean(true))]),
+                true,
+            );
+            plain.unix = Some("mongomock.sock");
+            let mut tls = srv(
+                37195,
+                base_hello(vec![("ismaster", Bson::Boolean(true))]),
+                true,
+            );
+            tls.tls = Some(Tls {
+                cert_key: "server.pem".into(),
+                request_client_cert: false,
+                staple: None,
+            });
+            tls.unix = Some("mongomock-tls.sock");
+            let mut auth = srv(
+                37196,
+                base_hello(vec![("ismaster", Bson::Boolean(true))]),
+                true,
+            );
+            auth.auth = Auth::Plain("ldapuser".into(), "ldappass".into());
+            auth.unix = Some("mongomocksock");
+            vec![plain, tls, auth]
+        }
         // The replica set and the mongos routers together (the SRV tests).
         "srv" => {
             let mut v = scenario("rs")?;
@@ -1158,4 +1451,14 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
 }
 
 /// Every scenario name of `tests/fixtures/mock/cases.txt`.
-pub const SCENARIOS: &[&str] = &["rs", "sharded", "standalones", "tls", "compress", "ocsp"];
+pub const SCENARIOS: &[&str] = &[
+    "rs",
+    "sharded",
+    "standalones",
+    "tls",
+    "compress",
+    "ocsp",
+    "retry",
+    "lb",
+    "unix",
+];

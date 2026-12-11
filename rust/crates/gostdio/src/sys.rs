@@ -4,6 +4,7 @@
 //! and keep `errno`.
 #![allow(unsafe_code)]
 
+use std::cell::Cell;
 use std::sync::Once;
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -90,6 +91,32 @@ fn errno_location() -> *mut libc::c_int {
     std::ptr::null_mut()
 }
 
+thread_local! {
+    /// How many [`crate::file_writes`] scopes this thread is in. Read by the `SIGPIPE`
+    /// handler, which the kernel runs on the thread whose write raised it (a const
+    /// initializer and no destructor: a plain thread-local read).
+    static FILE_WRITES: Cell<u32> = const { Cell::new(0) };
+}
+
+pub(crate) struct FileWrites;
+
+impl FileWrites {
+    pub(crate) fn enter() -> FileWrites {
+        FILE_WRITES.with(|c| c.set(c.get().saturating_add(1)));
+        FileWrites
+    }
+}
+
+impl Drop for FileWrites {
+    fn drop(&mut self) {
+        FILE_WRITES.with(|c| c.set(c.get().saturating_sub(1)));
+    }
+}
+
+fn in_file_writes() -> bool {
+    FILE_WRITES.try_with(|c| c.get() > 0).unwrap_or(false)
+}
+
 /// Go dies of `SIGPIPE` when a write to fd 1 or 2 meets `EPIPE` and ignores it for every other
 /// descriptor. The kernel does not say which descriptor raised it: when fd 1 or 2 is a broken
 /// pipe, the write was to it (or Go would meet it at its next write there).
@@ -97,7 +124,8 @@ extern "C" fn on_sigpipe(_: libc::c_int) {
     let e = errno_location();
     // SAFETY: `e` is this thread's errno slot (or null).
     let saved = if e.is_null() { 0 } else { unsafe { *e } };
-    if broken(1) || broken(2) {
+    // A write in a `file_writes` scope is to a file Go opened itself: its EPIPE is an error.
+    if !in_file_writes() && (broken(1) || broken(2)) {
         die_in_handler(libc::SIGPIPE);
     }
     if !e.is_null() {
@@ -228,5 +256,52 @@ pub(crate) fn file_size_limited() -> bool {
     unsafe {
         let mut r: libc::rlimit = std::mem::zeroed();
         libc::getrlimit(libc::RLIMIT_FSIZE, &mut r) == 0 && r.rlim_cur != libc::RLIM_INFINITY
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// In a forked child with fd 2 a broken pipe: a write to another broken pipe inside
+    /// `file_writes` returns EPIPE (Go's error for a file it opened, `-o /dev/stderr`);
+    /// outside it, the process dies of SIGPIPE (a `std::io` write to fd 2 elsewhere).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn file_writes_keep_epipe_an_error() {
+        fn child(scoped: bool) -> libc::c_int {
+            // SAFETY: fork, then only raw syscalls and the handler's async-signal-safe calls
+            // in the child, which ends with _exit.
+            unsafe {
+                let pid = libc::fork();
+                assert!(pid >= 0);
+                if pid == 0 {
+                    let mut a = [0; 2];
+                    let mut b = [0; 2];
+                    libc::pipe(a.as_mut_ptr());
+                    libc::pipe(b.as_mut_ptr());
+                    libc::close(a[0]);
+                    libc::close(b[0]);
+                    libc::dup2(a[1], 2);
+                    crate::init();
+                    let w = || libc::write(b[1], b"x".as_ptr().cast(), 1);
+                    let n = if scoped { crate::file_writes(w) } else { w() };
+                    let errno = *libc::__errno_location();
+                    libc::_exit(if n == -1 && errno == libc::EPIPE {
+                        7
+                    } else {
+                        8
+                    });
+                }
+                let mut status = 0;
+                libc::waitpid(pid, &mut status, 0);
+                status
+            }
+        }
+        let s = child(true);
+        assert!(libc::WIFEXITED(s) && libc::WEXITSTATUS(s) == 7, "{s}");
+        let s = child(false);
+        assert!(
+            libc::WIFSIGNALED(s) && libc::WTERMSIG(s) == libc::SIGPIPE,
+            "{s}"
+        );
     }
 }

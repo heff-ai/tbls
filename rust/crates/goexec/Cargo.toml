@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.97"
 publish = false
-description = "Go 1.27.3 os/exec as tbls uses it for external database drivers (datasource.AnalyzeWithExtDriver): exec.LookPath's executable check, os.Environ with os.Setenv applied, dedupEnv, and exec.Command(bin).Run() with stdin /dev/null, stdout captured and stderr inherited, with Go's exact error texts"
+description = "Go 1.27.3 os/exec as tbls uses it for external database drivers (datasource.AnalyzeWithExtDriver) and external tbls-<name> subcommands: exec.LookPath's executable check, os.Environ with os.Setenv applied, dedupEnv, and exec.Command(bin).Run() with stdin /dev/null, stdout captured and stderr inherited, with Go's exact error texts"
 license = "MIT"
 
 [lib]

@@ -187,6 +187,22 @@ fn http_error(status: u16, header_code: &str, body: &[u8]) -> Result<String> {
     ))
 }
 
+const CONN_BROKEN: &str = "net/http: HTTP/1.x transport connection broken: ";
+
+/// A response that failed to parse (`net/http: HTTP/1.x transport connection broken: ...`)
+/// is only deterministic in Go when the server answered after reading the request: from a
+/// server that speaks first (a MySQL port, SSH, SMTP, ...) Go's `readLoop` may parse it
+/// before `writeLoop` writes anything, and then prints the bare error (`nothingWrittenError`),
+/// `Unsolicited response received on idle HTTP channel` on stderr, or a write error, at
+/// random. Kept: a TLS alert record (`\x15\x03...`, the answer of a TLS port to the request
+/// bytes; TLS servers never speak first).
+fn response_read_race(t: &str) -> bool {
+    match t.find(CONN_BROKEN) {
+        None => false,
+        Some(i) => !t[i + CONN_BROKEN.len()..].starts_with("malformed HTTP response \"\\x15\\x03"),
+    }
+}
+
 /// Decompress `Content-Encoding` the way `HTTPReaderWriter.NewReader` does.
 fn decode_body(
     method: Method,
@@ -294,11 +310,8 @@ impl HttpConn {
                 Some(opt.dial_timeout)
             },
             tls_handshake_timeout: None,
-            response_header_timeout: if opt.read_timeout_negative {
-                return Err(unsupported("a negative read_timeout"));
-            } else {
-                Some(opt.read_timeout)
-            },
+            // ResponseHeaderTimeout: net/http ignores a value that is not positive.
+            response_header_timeout: (!opt.read_timeout_negative).then_some(opt.read_timeout),
             idle_conn_timeout: (opt.conn_max_lifetime_ns > 0).then_some(lifetime),
             max_idle_conns_per_host: 1,
             force_attempt_http2: false,
@@ -343,7 +356,7 @@ impl HttpConn {
         let _display_name = row.string(0)?;
         h.version = row.string(1)?;
         h.revision = u64::from(row.u32(2)?);
-        let _tz = row.string(3)?;
+        crate::native::check_timezone(&row.string(3)?)?;
         Ok(h)
     }
 
@@ -409,6 +422,9 @@ impl HttpConn {
         req.url.raw_query = url::values_encode(&q);
 
         let mut res = self.client.do_request(req).map_err(|e| match e {
+            gohttp::Error::Go(t) if response_read_race(&t) => unsupported(format!(
+                "a broken HTTP response from a server that may speak first (Go's read and write loops race): {t}"
+            )),
             gohttp::Error::Go(t) => Error::Go(format!("sendQuery: {t}")),
             gohttp::Error::Unsupported(t) => unsupported(t),
         })?;
@@ -511,6 +527,23 @@ impl HttpConn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn broken_responses_of_servers_that_may_speak_first() {
+        let u = "Post \"http://default@127.0.0.1:33308?database=w7db\": ";
+        // A MySQL greeting: Go prints this, the bare error or a write error at random.
+        assert!(response_read_race(&format!(
+            "{u}net/http: HTTP/1.x transport connection broken: malformed HTTP response \"J\\x00\\x00\\x00\""
+        )));
+        assert!(response_read_race(&format!(
+            "{u}net/http: HTTP/1.x transport connection broken: unexpected EOF"
+        )));
+        // A TLS port's alert answers the request bytes (Go: always this text).
+        assert!(!response_read_race(&format!(
+            "{u}net/http: HTTP/1.x transport connection broken: malformed HTTP response \"\\x15\\x03\\x03\\x00\\x02\\x02\\x16\""
+        )));
+        assert!(!response_read_race(&format!("{u}EOF")));
+    }
 
     #[test]
     fn http_error_texts() {

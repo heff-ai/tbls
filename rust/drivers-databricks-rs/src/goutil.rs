@@ -188,3 +188,13 @@ pub fn log_stamp(secs: i64) -> String {
         rem % 60
     )
 }
+
+/// The `*PathError` op of a failed Go `os.ReadFile`: `open` succeeds on a directory on Unix
+/// and the read fails (`read <path>: is a directory`); every other failure is `open`.
+pub fn read_file_op(e: &std::io::Error) -> &'static str {
+    if cfg!(unix) && e.raw_os_error() == Some(21) {
+        "read"
+    } else {
+        "open"
+    }
+}

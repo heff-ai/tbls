@@ -274,8 +274,7 @@ fn serve_conn(
         if delay > 0 {
             std::thread::sleep(std::time::Duration::from_millis(delay));
         }
-        let (status, hs, out, truncate) =
-            handle(&scenario, &state, &base, &method, &target, &body);
+        let (status, hs, out, truncate) = handle(&scenario, &state, &base, &method, &target, &body);
         if status == 0 {
             // Close without answering.
             return;

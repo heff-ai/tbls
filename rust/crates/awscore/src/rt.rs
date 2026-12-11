@@ -137,7 +137,9 @@ impl Runtime {
         } else {
             let stamp = log_stamp(system_now());
             goslog::prelude::flush();
-            eprintln!("SDK {stamp} WARN {msg}");
+            // One `Write` on os.Stderr: the error is dropped (EPIPE kills), as Go's logger does.
+            let line = format!("SDK {stamp} WARN {msg}\n");
+            gostdio::print(gostdio::Stream::Stderr, line.as_bytes());
         }
     }
 }

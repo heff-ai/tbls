@@ -91,10 +91,11 @@ pub fn prepare(s: &str) -> Result<String, Failure> {
         }
         temp.push(c);
     }
-    if temp
-        .chars()
-        .any(|c| NFKC_DISAGREE.iter().any(|&(lo, hi)| (lo..=hi).contains(&u32::from(c))))
-    {
+    if temp.chars().any(|c| {
+        NFKC_DISAGREE
+            .iter()
+            .any(|&(lo, hi)| (lo..=hi).contains(&u32::from(c)))
+    }) {
         return Err(Failure::Unsupported(
             "SASLprep of a character whose NFKC Go's Unicode tables give differently".into(),
         ));
@@ -120,11 +121,17 @@ pub fn prepare(s: &str) -> Result<String, Failure> {
             }
             let first = out.chars().next().unwrap_or_default();
             if !contains(TABLE_D1, u32::from(first)) {
-                return Err(err("BiDi string first rune must have category R or AL", first));
+                return Err(err(
+                    "BiDi string first rune must have category R or AL",
+                    first,
+                ));
             }
             let last = out.chars().last().unwrap_or_default();
             if !contains(TABLE_D1, u32::from(last)) {
-                return Err(err("BiDi string last rune must have category R or AL", last));
+                return Err(err(
+                    "BiDi string last rune must have category R or AL",
+                    last,
+                ));
             }
         }
     }

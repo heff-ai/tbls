@@ -46,9 +46,18 @@ fn encrypted_client_keys_match_go() {
     for e in &exp {
         let dsn = e["dsn"].as_str().unwrap();
         let got = analyze(dsn);
-        let name = dsn.split("enckeys/").nth(1).unwrap().split('.').next().unwrap();
+        let name = dsn
+            .split("enckeys/")
+            .nth(1)
+            .unwrap()
+            .split('.')
+            .next()
+            .unwrap();
         if e.get("panic").is_some() {
-            assert!(matches!(got, Err(Error::Unsupported(_))), "{dsn}: Go panics, port: {got:?}");
+            assert!(
+                matches!(got, Err(Error::Unsupported(_))),
+                "{dsn}: Go panics, port: {got:?}"
+            );
             panics += 1;
             continue;
         }

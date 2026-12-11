@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://1234.5.gcp.databricks.com/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "error": "failed to create Databricks workspace client: validate: more than one authorization method configured: google and pat. Config: host=https://1234.5.gcp.databricks.com, token=***, google_service_account=sa@x.iam.gserviceaccount.com. Env: DATABRICKS_GOOGLE_SERVICE_ACCOUNT"
+}

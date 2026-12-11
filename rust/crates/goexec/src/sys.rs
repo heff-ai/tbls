@@ -12,7 +12,7 @@ use nix::errno::Errno;
 use nix::spawn::{PosixSpawnAttr, PosixSpawnFileActions, PosixSpawnFlags, posix_spawn};
 use nix::sys::signal::SigSet;
 
-use crate::{EnvEntry, Error, Result};
+use crate::{EnvEntry, Error, Result, StartError};
 
 pub(crate) fn find_executable(path: &str) -> bool {
     use nix::fcntl::{AT_FDCWD, AtFlags};
@@ -212,4 +212,70 @@ pub(crate) fn run(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
         )));
     }
     Ok(stdout)
+}
+
+/// [`crate::run_inherit`] on Unix: `posix_spawn` with fds 0, 1 and 2 passed through
+/// (`dup2(i, i)` clears close-on-exec, as Go's child does for `fd[i] == i`), the same signal
+/// mask and defaults as [`run`], then `waitpid`.
+pub(crate) fn run_inherit(
+    bin: &[u8],
+    args: &[Vec<u8>],
+    env: &[EnvEntry],
+) -> std::result::Result<gosys::process::Wait, StartError> {
+    let unsupported = |what: &str, e: Errno| StartError::Unsupported(format!("{what}: {e}"));
+    if !bin.contains(&b'/') {
+        return Err(StartError::Unsupported("a bare command name".into()));
+    }
+    // environ: dedupEnv.
+    let (env, env_err) = crate::dedup_env(env);
+    if let Some(m) = env_err {
+        return Err(StartError::Go(m));
+    }
+    let mut actions = PosixSpawnFileActions::init().map_err(|e| unsupported("file actions", e))?;
+    for fd in 0..3 {
+        actions
+            .add_dup2(fd, fd)
+            .map_err(|e| unsupported("file actions", e))?;
+    }
+    let mut attr = PosixSpawnAttr::init().map_err(|e| unsupported("spawn attr", e))?;
+    let mask = SigSet::thread_get_mask().map_err(|e| unsupported("sigprocmask", e))?;
+    attr.set_sigmask(&mask)
+        .and_then(|()| attr.set_sigdefault(&go_handled_set()))
+        .and_then(|()| {
+            attr.set_flags(
+                PosixSpawnFlags::POSIX_SPAWN_SETSIGMASK | PosixSpawnFlags::POSIX_SPAWN_SETSIGDEF,
+            )
+        })
+        .map_err(|e| unsupported("spawn attr", e))?;
+    let nul = || StartError::Unsupported("NUL in an argument".into());
+    let path = CString::new(bin.to_vec()).map_err(|_| nul())?;
+    let mut argv = vec![path.clone()];
+    for a in args {
+        argv.push(CString::new(a.clone()).map_err(|_| nul())?);
+    }
+    let envp: Vec<CString> = env
+        .into_iter()
+        .map(CString::new)
+        .collect::<std::result::Result<_, _>>()
+        .map_err(|_| StartError::Unsupported("NUL in the environment".into()))?;
+    let spawned = {
+        let _fork = FORK_LOCK
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        posix_spawn(path.as_c_str(), &actions, &attr, &argv, &envp)
+    };
+    let pid = spawned.map_err(|e| StartError::Errno(e as i32))?;
+    let status = wait_raw(pid).map_err(|e| unsupported("waitpid", e))?;
+    if libc::WIFEXITED(status) {
+        Ok(gosys::process::Wait::Exited(
+            libc::WEXITSTATUS(status) as u32
+        ))
+    } else if libc::WIFSIGNALED(status) {
+        Ok(gosys::process::Wait::Signaled(
+            i64::from(libc::WTERMSIG(status)),
+            libc::WCOREDUMP(status),
+        ))
+    } else {
+        Err(StartError::Unsupported(format!("wait status {status:#x}")))
+    }
 }

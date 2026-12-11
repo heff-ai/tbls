@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Second verifier: odd SSLRequest answers and malformed startup messages on 127.0.0.1:45900-."""
+import socket, struct, threading, time
+
+def msg(t, body=b""):
+    return t + struct.pack("!i", len(body) + 4) + body
+
+def read_packet(c):
+    hdr = c.recv(4, socket.MSG_WAITALL)
+    if len(hdr) < 4:
+        return None
+    n = struct.unpack("!i", hdr)[0]
+    return c.recv(n - 4, socket.MSG_WAITALL)
+
+AUTHOK = msg(b"R", struct.pack("!i", 0))
+READY = msg(b"Z", b"I")
+KINDS = {
+    45900: ("ssl", b"E" + struct.pack("!i", 30) + b"SFATAL\0Mssl not here\0\0"),
+    45901: ("ssl", b"SHTTP/1.1 400 Bad Request\r\n\r\n"),
+    45902: ("ssl", b"S\x15\x03\x03\x00\x02\x02\x28"),
+    45903: ("ssl", b"S\x80\x2e\x01\x03\x01"),
+    45904: ("ssl", b"S"),             # then close
+    45905: ("ssl", b"X"),
+    45906: ("ssl", b""),              # close without answer
+    45907: ("ssl", b"NN"),            # extra byte after N
+    45910: ("startup", b"R\x00\x00\x00\x03"),
+    45911: ("startup", READY),
+    45912: ("startup", AUTHOK + msg(b"K", b"\0\0\0\1") + READY),
+    45913: ("startup", AUTHOK + msg(b"S", b"server_version\x0016") + READY),
+    45914: ("startup", msg(b"E", b"SFATAL\0C28000\0Mno terminator")),
+    45915: ("startup", msg(b"E", b"SFATAL\0VFATAL\0C28000\0Mwith detail\0Dsome detail\0Hsome hint\0\0")),
+    45916: ("startup", msg(b"E", b"\0")),
+    45917: ("startup", msg(b"E", b"Xodd\0Mm\0\0")),
+    45918: ("startup", AUTHOK + msg(b"N", b"SWARNING\0Mnotice\0\0") + msg(b"S", b"a\0b\0") + msg(b"K", struct.pack("!ii", 1, 2)) + msg(b"E", b"SFATAL\0C57P01\0Mbye after K\0\0")),
+    45919: ("startup", AUTHOK + msg(b"Z", b"")),
+    45920: ("startup", AUTHOK + msg(b"Z", b"X")),
+    45921: ("startup", msg(b"R", struct.pack("!i", 5) + b"\1\2")),   # md5 with short salt
+    45922: ("startup", msg(b"R", struct.pack("!i", 10) + b"SCRAM-SHA-256")),  # no terminators
+    45923: ("startup", msg(b"R", struct.pack("!i", 10) + b"\0")),   # empty mechanism list
+    45924: ("startup", msg(b"v", struct.pack("!ii", 196608, 0))),  # NegotiateProtocolVersion 3.0, no options
+    45925: ("startup", msg(b"R", b"")),
+    45926: ("startup", AUTHOK + msg(b"A", struct.pack("!i", 7) + b"ch\0payload\0") + msg(b"K", struct.pack("!ii", 1, 2)) + READY),
+}
+
+def handle(c, port):
+    kind, data = KINDS[port]
+    try:
+        body = read_packet(c)
+        if body is None:
+            return
+        if kind == "ssl":
+            if struct.unpack("!i", body[:4])[0] == 80877103:
+                if data:
+                    c.sendall(data)
+                time.sleep(0.2)
+            return
+        if struct.unpack("!i", body[:4])[0] == 80877103:
+            c.sendall(b"N")
+            body = read_packet(c)
+            if body is None:
+                return
+        c.sendall(data)
+        # answer a Ping/queries with an empty result so a startup that succeeds ends quickly
+        c.settimeout(5)
+        while True:
+            hdr = c.recv(5, socket.MSG_WAITALL)
+            if len(hdr) < 5 or hdr[:1] == b"X":
+                return
+            n = struct.unpack("!i", hdr[1:])[0]
+            if n > 4:
+                c.recv(n - 4, socket.MSG_WAITALL)
+            c.sendall(msg(b"E", b"SERROR\0C42000\0Mfake\0\0") + READY)
+    except OSError:
+        pass
+    finally:
+        c.close()
+
+def serve(port):
+    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", port)); s.listen(16)
+    while True:
+        c, _ = s.accept()
+        threading.Thread(target=handle, args=(c, port), daemon=True).start()
+
+if __name__ == "__main__":
+    for port in KINDS:
+        threading.Thread(target=serve, args=(port,), daemon=True).start()
+    while True:
+        time.sleep(3600)

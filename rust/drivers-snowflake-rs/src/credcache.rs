@@ -132,7 +132,11 @@ fn go_lower(s: &str) -> Result<String> {
         let mut l = c.to_lowercase();
         match (l.next(), l.next()) {
             (Some(x), None) => out.push(x),
-            _ => return Err(unsupported("strings.ToLower of a rune with a special mapping")),
+            _ => {
+                return Err(unsupported(
+                    "strings.ToLower of a rune with a special mapping",
+                ));
+            }
         }
     }
     Ok(out)
@@ -301,289 +305,288 @@ mod fsimpl {
     use std::path::Path;
     use std::time::Duration;
 
-
-/// `lookupCacheDir`.
-fn lookup_cache_dir(var: &str, segments: &[&str]) -> std::result::Result<PathBuf, ()> {
-    let val = env(var);
-    if val.is_empty() {
-        return Err(());
+    /// `lookupCacheDir`.
+    fn lookup_cache_dir(var: &str, segments: &[&str]) -> std::result::Result<PathBuf, ()> {
+        let val = env(var);
+        if val.is_empty() {
+            return Err(());
+        }
+        let md = std::fs::metadata(&val).map_err(|_| ())?;
+        if !md.is_dir() {
+            return Err(());
+        }
+        let mut p = val.clone();
+        for s in segments {
+            p = format!("{p}/{s}");
+        }
+        let cache_dir = PathBuf::from(datasource_rs::gopath::clean(&p));
+        if let Some(parent) = cache_dir.parent() {
+            std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o755)
+                .create(parent)
+                .map_err(|_| ())?;
+        }
+        match std::fs::DirBuilder::new().mode(0o700).create(&cache_dir) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return Err(()),
+        }
+        Ok(cache_dir)
     }
-    let md = std::fs::metadata(&val).map_err(|_| ())?;
-    if !md.is_dir() {
-        return Err(());
+
+    /// `unix.O_NOFOLLOW` on Linux.
+    #[cfg(target_arch = "aarch64")]
+    const O_NOFOLLOW: i32 = 0x8000;
+    #[cfg(not(target_arch = "aarch64"))]
+    const O_NOFOLLOW: i32 = 0x20000;
+
+    /// `user.Current().Uid`: the real user id (`getuid`), from procfs.
+    fn current_uid() -> Option<u32> {
+        let s = std::fs::read_to_string("/proc/self/status").ok()?;
+        let line = s.lines().find(|l| l.starts_with("Uid:"))?;
+        line.split_whitespace().nth(1)?.parse().ok()
     }
-    let mut p = val.clone();
-    for s in segments {
-        p = format!("{p}/{s}");
+
+    fn owner_ok(f: &File) -> bool {
+        match (f.metadata(), current_uid()) {
+            (Ok(m), Some(uid)) => m.uid() == uid,
+            _ => false,
+        }
     }
-    let cache_dir = PathBuf::from(datasource_rs::gopath::clean(&p));
-    if let Some(parent) = cache_dir.parent() {
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o755)
-            .create(parent)
-            .map_err(|_| ())?;
+
+    fn perm_is(f: &File, want: u32) -> bool {
+        f.metadata()
+            .is_ok_and(|m| m.permissions().mode() & 0o777 == want)
     }
-    match std::fs::DirBuilder::new().mode(0o700).create(&cache_dir) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-        Err(_) => return Err(()),
+
+    fn is_regular(f: &File) -> bool {
+        f.metadata().is_ok_and(|m| m.file_type().is_file())
     }
-    Ok(cache_dir)
-}
 
-/// `unix.O_NOFOLLOW` on Linux.
-#[cfg(target_arch = "aarch64")]
-const O_NOFOLLOW: i32 = 0x8000;
-#[cfg(not(target_arch = "aarch64"))]
-const O_NOFOLLOW: i32 = 0x20000;
-
-/// `user.Current().Uid`: the real user id (`getuid`), from procfs.
-fn current_uid() -> Option<u32> {
-    let s = std::fs::read_to_string("/proc/self/status").ok()?;
-    let line = s.lines().find(|l| l.starts_with("Uid:"))?;
-    line.split_whitespace().nth(1)?.parse().ok()
-}
-
-fn owner_ok(f: &File) -> bool {
-    match (f.metadata(), current_uid()) {
-        (Ok(m), Some(uid)) => m.uid() == uid,
-        _ => false,
+    /// gosnowflake's random lock back-off (`chooseRandomFromRange`).
+    fn rand_range(min: f64, max: f64) -> f64 {
+        let mut b = [0u8; 8];
+        let _ = getrandom::getrandom(&mut b);
+        let f = (u64::from_le_bytes(b) >> 11) as f64 / (1u64 << 53) as f64;
+        f * (max - min) + min
     }
-}
 
-fn perm_is(f: &File, want: u32) -> bool {
-    f.metadata()
-        .is_ok_and(|m| m.permissions().mode() & 0o777 == want)
-}
-
-fn is_regular(f: &File) -> bool {
-    f.metadata().is_ok_and(|m| m.file_type().is_file())
-}
-
-/// gosnowflake's random lock back-off (`chooseRandomFromRange`).
-fn rand_range(min: f64, max: f64) -> f64 {
-    let mut b = [0u8; 8];
-    let _ = getrandom::getrandom(&mut b);
-    let f = (u64::from_le_bytes(b) >> 11) as f64 / (1u64 << 53) as f64;
-    f * (max - min) + min
-}
-
-impl FileCache {
-    /// `newFileBasedSecureStorageManager` (directory lookup and creation), or `None` when no
-    /// directory is usable (the no-op manager).
-    pub fn open() -> Option<FileCache> {
-        let confs: [(&str, &[&str]); 3] = [
-            ("SF_TEMPORARY_CREDENTIAL_CACHE_DIR", &[]),
-            ("XDG_CACHE_HOME", &["snowflake"]),
-            ("HOME", &[".cache", "snowflake"]),
-        ];
-        for (var, segs) in confs {
-            match lookup_cache_dir(var, segs) {
-                Ok(dir) => {
-                    let name = match env("SF_TEMPORARY_CREDENTIAL_CACHE_FILE_NAME") {
-                        n if n.is_empty() => "credential_cache_v2.json".to_string(),
-                        n => n,
-                    };
-                    let file = PathBuf::from(datasource_rs::gopath::clean(&format!(
-                        "{}/{name}",
-                        dir.to_string_lossy()
-                    )));
-                    let lock = PathBuf::from(format!("{}.lck", file.to_string_lossy()));
-                    return Some(FileCache { dir, file, lock });
-                }
-                Err(()) => {
-                    if var == "SF_TEMPORARY_CREDENTIAL_CACHE_DIR" && !env(var).is_empty() {
-                        return None;
+    impl FileCache {
+        /// `newFileBasedSecureStorageManager` (directory lookup and creation), or `None` when no
+        /// directory is usable (the no-op manager).
+        pub fn open() -> Option<FileCache> {
+            let confs: [(&str, &[&str]); 3] = [
+                ("SF_TEMPORARY_CREDENTIAL_CACHE_DIR", &[]),
+                ("XDG_CACHE_HOME", &["snowflake"]),
+                ("HOME", &[".cache", "snowflake"]),
+            ];
+            for (var, segs) in confs {
+                match lookup_cache_dir(var, segs) {
+                    Ok(dir) => {
+                        let name = match env("SF_TEMPORARY_CREDENTIAL_CACHE_FILE_NAME") {
+                            n if n.is_empty() => "credential_cache_v2.json".to_string(),
+                            n => n,
+                        };
+                        let file = PathBuf::from(datasource_rs::gopath::clean(&format!(
+                            "{}/{name}",
+                            dir.to_string_lossy()
+                        )));
+                        let lock = PathBuf::from(format!("{}.lck", file.to_string_lossy()));
+                        return Some(FileCache { dir, file, lock });
+                    }
+                    Err(()) => {
+                        if var == "SF_TEMPORARY_CREDENTIAL_CACHE_DIR" && !env(var).is_empty() {
+                            return None;
+                        }
                     }
                 }
             }
+            None
         }
-        None
-    }
 
-    /// `withLock`: the action runs on the open cache file while `<file>.lck` is locked.
-    fn with_lock(&self, action: &mut dyn FnMut(&mut File)) {
-        let Ok(dir) = File::open(&self.dir) else {
-            return;
-        };
-        let verify = !env("SKIP_TOKEN_FILE_PERMISSIONS_VERIFICATION").eq_ignore_ascii_case("true");
-        if verify && (!owner_ok(&dir) || !perm_is(&dir, 0o700)) {
-            return;
-        }
-        let Ok(lock) = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .mode(0o600)
-            .custom_flags(O_NOFOLLOW)
-            .open(&self.lock)
-        else {
-            return;
-        };
-        if !is_regular(&lock) || (verify && !owner_ok(&lock)) {
-            return;
-        }
-        let base: f64 = 100.0 * 1e6; // 100 ms in ns
-        let mut sleep = base;
-        let mut locked = false;
-        for attempt in 0..20 {
-            match lock.try_lock() {
-                Ok(()) => {
-                    locked = true;
-                    break;
-                }
-                Err(std::fs::TryLockError::WouldBlock) => {}
-                Err(_) => return,
+        /// `withLock`: the action runs on the open cache file while `<file>.lck` is locked.
+        fn with_lock(&self, action: &mut dyn FnMut(&mut File)) {
+            let Ok(dir) = File::open(&self.dir) else {
+                return;
+            };
+            let verify =
+                !env("SKIP_TOKEN_FILE_PERMISSIONS_VERIFICATION").eq_ignore_ascii_case("true");
+            if verify && (!owner_ok(&dir) || !perm_is(&dir, 0o700)) {
+                return;
             }
-            if attempt < 19 {
-                let upper = (sleep * 3.0).min(base * 16.0);
-                sleep = rand_range(base, upper).trunc();
-                std::thread::sleep(Duration::from_nanos(sleep as u64));
-            }
-        }
-        if !locked {
-            return;
-        }
-        if let Some(mut f) = self.open_cache_file()
-            && (!verify || (owner_ok(&f) && perm_is(&f, 0o600)))
-        {
-            action(&mut f);
-        }
-        let _ = lock.unlock();
-    }
-
-    /// `openCacheFile`.
-    fn open_cache_file(&self) -> Option<File> {
-        let existing = |p: &Path| {
-            OpenOptions::new()
+            let Ok(lock) = OpenOptions::new()
                 .read(true)
                 .write(true)
+                .create(true)
+                .mode(0o600)
                 .custom_flags(O_NOFOLLOW)
-                .open(p)
-        };
-        match existing(&self.file) {
-            Ok(f) => return is_regular(&f).then_some(f),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(_) => return None,
-        }
-        match OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .custom_flags(O_NOFOLLOW)
-            .open(&self.file)
-        {
-            Ok(f) => Some(f),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                let f = existing(&self.file).ok()?;
-                is_regular(&f).then_some(f)
-            }
-            Err(_) => None,
-        }
-    }
-
-    pub fn get(&self, spec: &Spec) -> Result<String> {
-        let Some(key) = spec.build_key()? else {
-            return Ok(String::new());
-        };
-        let mut ret = String::new();
-        let mut fail = None;
-        self.with_lock(&mut |f| match read_cache(f) {
-            Ok(Some(entries)) => {
-                if let Some(Some(Kind::String(s))) = tokens(&entries)
-                    .and_then(|t| last(t, &key))
-                    .map(|n| Some(n.kind.clone()))
-                {
-                    ret = s;
-                }
-            }
-            Ok(None) => {}
-            Err(e) => fail = Some(e),
-        });
-        match fail {
-            Some(e) => Err(e),
-            None => Ok(ret),
-        }
-    }
-
-    pub fn set(&self, spec: &Spec, value: &str) -> Result<()> {
-        if value.is_empty() {
-            return Ok(());
-        }
-        let Some(key) = spec.build_key()? else {
-            return Ok(());
-        };
-        let mut fail = None;
-        self.with_lock(&mut |f| {
-            let entries = match read_cache(f) {
-                Ok(Some(e)) => e,
-                Ok(None) => Vec::new(),
-                Err(e) => {
-                    fail = Some(e);
-                    return;
-                }
+                .open(&self.lock)
+            else {
+                return;
             };
-            let mut toks = tokens(&entries).cloned().unwrap_or_default();
-            toks.retain(|(k, _)| *k != key);
-            toks.push((
-                key.clone(),
-                Node {
-                    kind: Kind::String(value.to_string()),
-                    start: 0,
-                    end: 0,
-                },
-            ));
-            let mut entries = entries;
-            entries.retain(|(k, _)| k != "tokens");
-            entries.push((
-                "tokens".to_string(),
-                Node {
-                    kind: Kind::Object(toks),
-                    start: 0,
-                    end: 0,
-                },
-            ));
-            if let Err(e) = write_cache(f, &entries) {
-                fail = Some(e);
+            if !is_regular(&lock) || (verify && !owner_ok(&lock)) {
+                return;
             }
-        });
-        fail.map_or(Ok(()), Err)
-    }
-
-    pub fn delete(&self, spec: &Spec) -> Result<()> {
-        let Some(key) = spec.build_key()? else {
-            return Ok(());
-        };
-        let mut fail = None;
-        self.with_lock(&mut |f| {
-            let entries = match read_cache(f) {
-                Ok(Some(e)) => e,
-                Ok(None) => return,
-                Err(e) => {
-                    fail = Some(e);
-                    return;
+            let base: f64 = 100.0 * 1e6; // 100 ms in ns
+            let mut sleep = base;
+            let mut locked = false;
+            for attempt in 0..20 {
+                match lock.try_lock() {
+                    Ok(()) => {
+                        locked = true;
+                        break;
+                    }
+                    Err(std::fs::TryLockError::WouldBlock) => {}
+                    Err(_) => return,
                 }
+                if attempt < 19 {
+                    let upper = (sleep * 3.0).min(base * 16.0);
+                    sleep = rand_range(base, upper).trunc();
+                    std::thread::sleep(Duration::from_nanos(sleep as u64));
+                }
+            }
+            if !locked {
+                return;
+            }
+            if let Some(mut f) = self.open_cache_file()
+                && (!verify || (owner_ok(&f) && perm_is(&f, 0o600)))
+            {
+                action(&mut f);
+            }
+            let _ = lock.unlock();
+        }
+
+        /// `openCacheFile`.
+        fn open_cache_file(&self) -> Option<File> {
+            let existing = |p: &Path| {
+                OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .custom_flags(O_NOFOLLOW)
+                    .open(p)
             };
-            // delete(ssm.getTokens(credCache), key): a `tokens` value that is not an
-            // object is a fresh map Go throws away.
-            let mut entries = entries;
-            for (k, v) in entries.iter_mut() {
-                if k == "tokens"
-                    && let Kind::Object(t) = &mut v.kind
-                {
-                    t.retain(|(n, _)| *n != key);
+            match existing(&self.file) {
+                Ok(f) => return is_regular(&f).then_some(f),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => return None,
+            }
+            match OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .custom_flags(O_NOFOLLOW)
+                .open(&self.file)
+            {
+                Ok(f) => Some(f),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let f = existing(&self.file).ok()?;
+                    is_regular(&f).then_some(f)
                 }
+                Err(_) => None,
             }
-            if let Err(e) = write_cache(f, &entries) {
-                fail = Some(e);
-            }
-        });
-        fail.map_or(Ok(()), Err)
-    }
-}
+        }
 
+        pub fn get(&self, spec: &Spec) -> Result<String> {
+            let Some(key) = spec.build_key()? else {
+                return Ok(String::new());
+            };
+            let mut ret = String::new();
+            let mut fail = None;
+            self.with_lock(&mut |f| match read_cache(f) {
+                Ok(Some(entries)) => {
+                    if let Some(Some(Kind::String(s))) = tokens(&entries)
+                        .and_then(|t| last(t, &key))
+                        .map(|n| Some(n.kind.clone()))
+                    {
+                        ret = s;
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => fail = Some(e),
+            });
+            match fail {
+                Some(e) => Err(e),
+                None => Ok(ret),
+            }
+        }
+
+        pub fn set(&self, spec: &Spec, value: &str) -> Result<()> {
+            if value.is_empty() {
+                return Ok(());
+            }
+            let Some(key) = spec.build_key()? else {
+                return Ok(());
+            };
+            let mut fail = None;
+            self.with_lock(&mut |f| {
+                let entries = match read_cache(f) {
+                    Ok(Some(e)) => e,
+                    Ok(None) => Vec::new(),
+                    Err(e) => {
+                        fail = Some(e);
+                        return;
+                    }
+                };
+                let mut toks = tokens(&entries).cloned().unwrap_or_default();
+                toks.retain(|(k, _)| *k != key);
+                toks.push((
+                    key.clone(),
+                    Node {
+                        kind: Kind::String(value.to_string()),
+                        start: 0,
+                        end: 0,
+                    },
+                ));
+                let mut entries = entries;
+                entries.retain(|(k, _)| k != "tokens");
+                entries.push((
+                    "tokens".to_string(),
+                    Node {
+                        kind: Kind::Object(toks),
+                        start: 0,
+                        end: 0,
+                    },
+                ));
+                if let Err(e) = write_cache(f, &entries) {
+                    fail = Some(e);
+                }
+            });
+            fail.map_or(Ok(()), Err)
+        }
+
+        pub fn delete(&self, spec: &Spec) -> Result<()> {
+            let Some(key) = spec.build_key()? else {
+                return Ok(());
+            };
+            let mut fail = None;
+            self.with_lock(&mut |f| {
+                let entries = match read_cache(f) {
+                    Ok(Some(e)) => e,
+                    Ok(None) => return,
+                    Err(e) => {
+                        fail = Some(e);
+                        return;
+                    }
+                };
+                // delete(ssm.getTokens(credCache), key): a `tokens` value that is not an
+                // object is a fresh map Go throws away.
+                let mut entries = entries;
+                for (k, v) in entries.iter_mut() {
+                    if k == "tokens"
+                        && let Kind::Object(t) = &mut v.kind
+                    {
+                        t.retain(|(n, _)| *n != key);
+                    }
+                }
+                if let Err(e) = write_cache(f, &entries) {
+                    fail = Some(e);
+                }
+            });
+            fail.map_or(Ok(()), Err)
+        }
+    }
 }
 
 /// The last value of `key` in a decoded object (Go map semantics: later keys win).

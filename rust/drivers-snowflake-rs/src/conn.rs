@@ -49,6 +49,8 @@ pub struct Column {
     pub r#type: String,
     /// `len(fields)` (structured types).
     pub fields: usize,
+    /// `scale` (Arrow results).
+    pub scale: i64,
 }
 
 /// A query result, materialized (gosnowflake keeps the first chunk in memory and downloads
@@ -113,8 +115,9 @@ fn check_easy_logging(cfg: &Config) -> Result<()> {
     Ok(())
 }
 
-/// `createTransport`'s checks, in Go's order: the OCSP/CRL conflict, CRL (not ported), the
-/// minimum TLS version (checked when the transport is built), OCSP (not ported).
+/// `createTransport`'s checks, in Go's order: the OCSP/CRL conflict, then the minimum TLS
+/// version (checked when the transport is built); CRL and OCSP are `crate::crl` and
+/// `crate::ocsp`.
 fn check_transport(cfg: &Config) -> Result<()> {
     let ocsp = config::ocsp_enabled(cfg);
     let crl = cfg.cert_revocation_check_mode != CertRevocationCheckMode::Disabled;
@@ -123,24 +126,9 @@ fn check_transport(cfg: &Config) -> Result<()> {
             "both OCSP and CRL cannot be enabled at the same time, please disable one of them",
         ));
     }
-    if crl {
-        return Err(unsupported(
-            "certRevocationCheckMode (CRL validation and caches)",
-        ));
-    }
     if cfg.connection_diagnostics_enabled {
         return Err(unsupported(
             "connectionDiagnosticsEnabled (exits the process)",
-        ));
-    }
-    Ok(())
-}
-
-/// OCSP checking runs inside the TLS handshake: not ported (off by default in v2.4.0).
-fn check_ocsp(cfg: &Config) -> Result<()> {
-    if config::ocsp_enabled(cfg) && cfg.protocol != "http" {
-        return Err(unsupported(
-            "OCSP checking (ocspFailOpen / SF_DISABLE_OCSP_CHECKS): not ported",
         ));
     }
     Ok(())
@@ -169,12 +157,12 @@ impl Conn {
         check_transport(&cfg)?;
         let transport: Arc<dyn crate::transport::Transport> = match &opts.transport {
             Some(t) => Arc::clone(t),
-            None => Arc::new(crate::transport::GoHttp::with(
+            None => Arc::new(crate::transport::GoHttp::with_revocation(
                 crate::transport::TransportKind::Snowflake,
                 crate::transport::DsnProxy::from_config(&cfg).as_ref(),
+                crate::crl::revocation_hook(&cfg, &opts.logger)?,
             )?),
         };
-        check_ocsp(&cfg)?;
         let env = crate::env::client_env()?;
         let rest = Arc::new(Rest {
             protocol: cfg.protocol.clone(),
@@ -550,6 +538,7 @@ impl Conn {
                         Some(Value::Array(f)) => f.len(),
                         _ => 0,
                     },
+                    scale: gojson::field_i64(r, &ROW_TYPE, "scale"),
                 })
                 .collect(),
             _ => Vec::new(),
@@ -590,7 +579,13 @@ impl Conn {
             let bytes = base64::engine::general_purpose::STANDARD
                 .decode(b64.as_bytes())
                 .map_err(|e| unsupported(format!("rowsetbase64: {e}")))?;
-            rows = self.arrow_rows(&bytes, &rowtype)?;
+            rows = match self.arrow_rows(&bytes, &rowtype, None)? {
+                Ok(r) => r,
+                Err(ArrowErr::Reader(m)) => {
+                    return Err(go(format!("building first arrow chunk: {m}")));
+                }
+                Err(ArrowErr::Decode(m)) => return Err(go(format!("decoding arrow chunk: {m}"))),
+            };
         }
         let chunks = match field(d, &EXEC_RESPONSE_DATA, "chunks") {
             Some(Value::Array(a)) => a.clone(),
@@ -604,10 +599,6 @@ impl Conn {
                     ));
                 }
             }
-        } else if rowtype.iter().any(|c| c.r#type != "text") {
-            return Err(unsupported(
-                "an Arrow result column other than TEXT (arrowToValue)",
-            ));
         }
         let session = crate::convert::Session {
             timezone: self.param("timezone"),
@@ -617,6 +608,7 @@ impl Conn {
             .map(|c| crate::convert::ColumnMeta {
                 r#type: c.r#type.clone(),
                 fields: c.fields,
+                scale: c.scale,
             })
             .collect();
         let mut out = Rows {
@@ -678,10 +670,7 @@ impl Conn {
                 ),
             ];
         }
-        let urls: Vec<String> = chunks
-            .iter()
-            .map(|c| field_str(c, &CHUNK, "url"))
-            .collect();
+        let urls: Vec<String> = chunks.iter().map(|c| field_str(c, &CHUNK, "url")).collect();
         // gosnowflake's chunk downloader: min(CLIENT_PREFETCH_THREADS, chunks) downloads
         // start at once, one more each time the reader takes a chunk; a failed download
         // is logged and retried by the reader while it waits, at most 5 retries per
@@ -696,12 +685,19 @@ impl Conn {
         let n = urls.len();
         let window = (workers as usize).min(n);
         let sid = Some(self.rest.tokens().session_id);
-        let mut outcomes: Vec<Option<std::result::Result<Vec<Vec<Option<String>>>, String>>> =
-            vec![None; n];
+        #[allow(clippy::type_complexity)]
+        let mut outcomes: Vec<
+            Option<std::result::Result<Vec<Vec<Option<String>>>, String>>,
+        > = vec![None; n];
         for (i, slot) in outcomes.iter_mut().enumerate().take(window) {
             *slot = Some(self.fetch_chunk(i, &urls[i], &headers, arrow, &rowtype)?);
         }
-        if outcomes.iter().filter(|o| matches!(o, Some(Err(_)))).count() > 1 {
+        if outcomes
+            .iter()
+            .filter(|o| matches!(o, Some(Err(_))))
+            .count()
+            > 1
+        {
             return Err(unsupported(
                 "several result chunks failing at once (gosnowflake's concurrent retries)",
             ));
@@ -756,6 +752,13 @@ impl Conn {
                     }
                 }
             };
+            if arrow && batch.is_empty() {
+                // decodeArrowChunk leaves a nil slice for a chunk without rows, and
+                // snowflakeChunkDownloader.next waits for a non-nil chunk forever.
+                return Err(unsupported(
+                    "an Arrow result chunk without rows (gosnowflake waits for it forever)",
+                ));
+            }
             // the reader took chunk k: the next download starts.
             if k + window < n && outcomes[k + window].is_none() {
                 let j = k + window;
@@ -842,30 +845,87 @@ impl Conn {
                 return Ok(Err("creating gzip reader: gzip: invalid header".to_string()));
             }
             if resp.body_err.is_some() {
-                return Err(unsupported("a gzip result chunk cut short (flate's errors)"));
+                return Err(unsupported(
+                    "a gzip result chunk cut short (flate's errors)",
+                ));
             }
-            crate::transport::gunzip(body)
-                .map_err(|e| unsupported(format!("gzip result chunk (Go's gzip/flate texts): {e}")))?
+            crate::transport::gunzip(body).map_err(|e| {
+                unsupported(format!("gzip result chunk (Go's gzip/flate texts): {e}"))
+            })?
         } else {
             body.clone()
         };
         if arrow {
-            if resp.body_err.is_some() {
-                return Err(unsupported("an Arrow result chunk cut short (arrow-go's texts)"));
-            }
-            return self.arrow_rows(&data, rowtype).map(Ok);
+            let body_err = match &resp.body_err {
+                None => None,
+                Some(Error::Go(m)) => Some(m.as_str()),
+                Some(u) => return Err(u.clone()),
+            };
+            return Ok(match self.arrow_rows(&data, rowtype, body_err)? {
+                Ok(rows) => Ok(rows),
+                Err(ArrowErr::Reader(m)) => Err(format!("creating ipc reader: {m}")),
+                Err(ArrowErr::Decode(m)) => Err(format!("decoding arrow chunk: {m}")),
+            });
         }
         json_chunk_rows(&data, resp.body_err.as_ref())
     }
 
-    fn arrow_rows(&self, bytes: &[u8], rowtype: &[Column]) -> Result<Vec<Vec<Option<String>>>> {
-        let (n, rows) = crate::arrow::read_stream(bytes)?;
-        if n != rowtype.len() {
-            return Err(unsupported("Arrow schema width differs from the row type"));
+    /// `ipc.NewReader` + `decodeArrowChunk`: every column of every record batch through
+    /// `arrowToValue`, then (as `rows.Next` + `Scan` do) to strings. `body_err`: the error
+    /// after the bytes received (`None`: the stream ended cleanly).
+    fn arrow_rows(
+        &self,
+        bytes: &[u8],
+        rowtype: &[Column],
+        body_err: Option<&str>,
+    ) -> Result<std::result::Result<Vec<Vec<Option<String>>>, ArrowErr>> {
+        let stream = match crate::arrow::read_stream(bytes, body_err)? {
+            Ok(s) => s,
+            Err(m) => return Ok(Err(ArrowErr::Reader(m))),
+        };
+        if stream.fields.len() != rowtype.len() {
+            return Err(unsupported(
+                "Arrow schema width differs from the row type (gosnowflake panics)",
+            ));
         }
-        Ok(rows)
+        let session = crate::convert::Session {
+            timezone: self.param("timezone"),
+        };
+        let metas: Vec<crate::convert::ColumnMeta> = rowtype
+            .iter()
+            .map(|c| crate::convert::ColumnMeta {
+                r#type: c.r#type.clone(),
+                fields: c.fields,
+                scale: c.scale,
+            })
+            .collect();
+        let mut rows = Vec::new();
+        for batch in &stream.batches {
+            let n = batch.first().map_or(0, crate::arrow::Column::len);
+            let start = rows.len();
+            rows.extend((0..n).map(|_| Vec::with_capacity(batch.len())));
+            for (col, meta) in batch.iter().zip(&metas) {
+                for r in 0..n {
+                    match crate::convert::arrow_cell(meta, col, r, &session) {
+                        Ok(cell) => rows[start + r].push(cell),
+                        Err(Error::Go(m)) => return Ok(Err(ArrowErr::Decode(m))),
+                        Err(e) => return Err(e),
+                    }
+                }
+            }
+        }
+        if let Some(e) = stream.err {
+            return Ok(Err(ArrowErr::Decode(e)));
+        }
+        Ok(Ok(rows))
     }
+}
 
+/// Why an Arrow stream failed: `ipc.NewReader` (reading the schema) or
+/// `decodeArrowChunk` (a conversion or a read error after the schema); Go's texts.
+enum ArrowErr {
+    Reader(String),
+    Decode(String),
 }
 
 /// `decodeChunk` for JSON: `[` + body + `]` decoded as `[][]*string` by `json.Decoder`
@@ -885,7 +945,9 @@ fn json_chunk_rows(
     let (start, end) = match gojsonc::decoder_first_value(&wrapped) {
         Ok(r) => r,
         Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-            return Err(unsupported("a JSON syntax error text Go quotes with Unicode tables"));
+            return Err(unsupported(
+                "a JSON syntax error text Go quotes with Unicode tables",
+            ));
         }
         Err(m) if !complete && (m == "unexpected EOF" || m == "EOF") => {
             return match read_err {
@@ -896,7 +958,11 @@ fn json_chunk_rows(
         }
         Err(m) => return Ok(Err(format!("decoding json: {m}"))),
     };
-    if !complete || wrapped[end..].iter().any(|c| !matches!(c, b' ' | b'\t' | b'\n' | b'\r')) {
+    if !complete
+        || wrapped[end..]
+            .iter()
+            .any(|c| !matches!(c, b' ' | b'\t' | b'\n' | b'\r'))
+    {
         return Err(unsupported(
             "data after a JSON result chunk's rows (a second Decode)",
         ));

@@ -60,9 +60,26 @@ The driver itself sends no client telemetry and runs no platform detection (ADR-
   requests). Sequence ids, request ids and GUIDs per request as gosnowflake.
 - Login: the `login-request` body field for field (`CLIENT_ENVIRONMENT` with OS details from
   `/etc/os-release`, glibc version from the ELF version definitions, linking mode, OCSP and
-  CRL modes, `"PLATFORM":["disabled"]` (ADR-019, below)), session parameters from the DSN, password / MFA passcode /
+  CRL modes, `"PLATFORM":["disabled"]` (ADR-019, below); outside Linux `OS_VERSION` is
+  `unix.Uname` (rustix, libc on macOS) or the Windows `CurrentVersion` registry values
+  (`windows-sys`), OS bindings only), session parameters from the DSN, password / MFA passcode /
   OAuth token / PAT (also from `tokenFilePath` with its permission checks) / key-pair JWT
   (RS256; the same token bytes as golang-jwt for the same second).
+- Authenticators without a browser (`src/oauth.rs`, `src/okta.rs`, `src/wif.rs`,
+  `src/credcache.rs`): `OAUTH_CLIENT_CREDENTIALS` (golang.org/x/oauth2's client-credentials
+  flow: header then body auth, JSON and form token answers, its error texts, the token cache
+  and the cache refresh on `260018`/`390303`/`390318`), native Okta (`authenticator=https://<org>.okta.com`:
+  authenticator-request, `/api/v1/authn`, the SSO form and its `postBackURL` checks, HTML
+  unescaping), `WORKLOAD_IDENTITY` for AWS (aws-sdk-go-v2's credential chain and SigV4 of a
+  `GetCallerIdentity` request through `crates/awscore`), GCP (metadata identity token, and
+  IAM `generateIdToken` impersonation), Azure (IMDS and Azure Functions identity endpoints)
+  and OIDC (`token`/`tokenFilePath`, JWT claim checks), `SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES`;
+  `USERNAME_PASSWORD_MFA` with the MFA token cache and the OAuth token cache in gosnowflake's
+  file cache (`~/.cache/snowflake/credential_cache_v2.json`, its lock directory and
+  permission checks) on Linux.
+- DSN proxy settings (`proxyHost`, `proxyPort`, `proxyUser`, `proxyPassword`,
+  `proxyProtocol`, `noProxy`) as gosnowflake's `createProxy` (httpproxy rules), and the
+  environment's `HTTPS_PROXY`/`NO_PROXY` through gohttp.
 - Queries: request JSON as Go's `json.Marshal` (HTML escaping), bindings, the HTAP query
   context cache (including gosnowflake's bug that never sends the context data, and
   `queryContext: null` clearing it), `X-Snowflake-Service`, session renewal on `390112`,
@@ -70,6 +87,25 @@ The driver itself sends no client telemetry and runs no platform detection (ADR-
   `retryCount`/`retryReason`/`clientStartTime`, the request GUID quirk on later retries, Go's
   back-off algorithm), JSON and Arrow results, result chunks (SSE-C headers or
   `chunkHeaders`, gzip detection).
+- Results of every column type (tbls scans strings): JSON cells through `stringToValue`
+  (dates, times, timestamps with the session `TIMEZONE`, `TIMESTAMP_TZ` offsets, hex
+  `BINARY`, their error texts), Arrow columns through `arrowToValue` (`Int8`..`Int64` and
+  `Decimal128` with the row type's scale, `Float64` as `strconv.FormatFloat(f, 'g', -1, 64)`,
+  `Bool`, `Binary`, `Date32`, `TIME` in `Int32`/`Int64`, timestamp `Int64` and struct forms,
+  `TIMESTAMP_TZ` structs, `DECFLOAT` structs, `ARRAY`/`OBJECT`/`VARIANT` text, unknown type
+  names as `FIXED`) and `database/sql`'s `convertAssign`; arrowToValue's errors with Go's
+  text (`decoding arrow chunk: unsupported data type`, `semi-structured OBJECT arrived as
+  int64, expected a JSON string`, ...).
+- Result chunks that fail (`src/conn.rs`): `getting chunk: ...`, the `262000` status error,
+  `peeking for gzip magic bytes`, `creating gzip reader`, JSON decode errors, arrow-go's
+  `ipc.Reader` texts for a stream cut short (`creating ipc reader: arrow/ipc: could not read
+  message schema: ...`, `decoding arrow chunk: arrow/ipc: could not read message body:
+  unexpected EOF`, a clean end at a message boundary), the error log line per failed
+  download and the 5 retries before `checking for error: ...` (tbls does not check
+  `rows.Err()`, so the tables read so far are output), a response body that fails to read
+  (login, query, close, Okta), numbers Go's json reports with their literal (`1.5` in an
+  integer field: `json: cannot unmarshal number 1.5 into Go struct field ...`), malformed
+  JSON with Go 1.27's json/v2 texts.
 - Errors as Go prints them: `SnowflakeError` (`%06d (state): msg`), `failed to POST. HTTP: ..`,
   `timeout after 5m0s and 2 attempts. HTTP Status: 500. Hanging?`, Go 1.27's `encoding/json`
   type errors (`json: cannot unmarshal string into Go struct field execResponse.data.rowtype
@@ -81,10 +117,34 @@ The driver itself sends no client telemetry and runs no platform detection (ADR-
   `GITHUB_ACTIONS` silences them as in Go.
 - Heartbeat (session keep-alive): started when `CLIENT_SESSION_KEEP_ALIVE` is true
   (interval clamped to 900–3600 s), renews the session on `390112`, stopped at close.
-- OCSP: gosnowflake 2.4.0 does not check OCSP unless asked (`OCSP_MODE: INSECURE`); TLS
-  verification is Go's (system roots, hostname), reproduced by gohttp — fail-closed on any
-  certificate problem. Opting into OCSP (`ocspFailOpen=…`, or `SF_DISABLE_OCSP_CHECKS` set to
-  a boolean, which *enables* fail-open OCSP) answers Unsupported for HTTPS.
+- OCSP (`src/ocsp.rs`): gosnowflake 2.4.0 does not check OCSP unless asked (`OCSP_MODE:
+  INSECURE`); with `ocspFailOpen=true|false`, or `SF_DISABLE_OCSP_CHECKS` set to a boolean
+  (which *enables* fail-open checks), every gosnowflake transport (Snowflake, result storage,
+  OAuth, WIF) checks each pair of every verified chain in its `VerifyPeerCertificate`
+  callback (an additive hook in `crates/gohttp`'s `tls::Config`): the process-wide response
+  cache, the OCSP response cache server (`SF_OCSP_RESPONSE_CACHE_SERVER_URL`, else
+  `http://ocsp.snowflakecomputing.com/ocsp_response_cache.json` or `http://ocsp.<host>/...`
+  for other hosts and PrivateLink), the responder of the certificate (POST with gosnowflake's
+  retries, `SF_OCSP_TEST_RESPONDER_URL`), validity windows with Go's clock-skew tolerance,
+  `ocsp_response_cache.json` in `SF_OCSP_RESPONSE_CACHE_DIR` or the user cache directory
+  (read at the first check, rewritten after one, its `.lck` directory),
+  `SF_OCSP_RESPONSE_CACHE_SERVER_ENABLED`, fail-open (only revoked and unverifiable answers
+  fail) and fail-closed modes, Go's error texts (`269001: OCSP revoked: reason:1, at:...`,
+  `269004: no OCSP server is attached to the certificate. CN=...`) and the error-level log
+  lines (`failed to get OCSP cache from OCSP Cache Server. ...`, `failed to decode OCSP
+  cache. ...`). OCSP parsing and signatures are gohttp's port of `x/crypto/ocsp`.
+- CRL (`src/crl.rs`): `certRevocationCheckMode=ADVISORY|ENABLED` checks each non-root,
+  non-short-lived certificate against the CRLs of its distribution points
+  (`crlAllowCertificatesWithoutCrlURL`, `crlDownloadMaxSize`, `crlHttpClientTimeout`,
+  `crlInMemoryCacheDisabled`, `crlOnDiskCacheDisabled`): downloads, `x509.ParseRevocationList`
+  (ported here, success or failure as Go), issuer name, `CheckSignatureFrom`, the
+  issuingDistributionPoint check, the in-memory cache, the on-disk cache
+  (`SNOWFLAKE_CRL_ON_DISK_CACHE_DIR` or `~/.cache/snowflake/crls`, URL-escaped file names,
+  modes), the hourly cache cleaner, and Go's verdicts (`every verified certificate chain
+  contained revoked certificates`, `certificate revocation check failed`); OCSP and CRL
+  together fail as in Go. TLS verification itself is Go's (system roots, hostname),
+  reproduced by gohttp, fail-closed on any certificate problem; gosnowflake's transports set
+  no TLS handshake timeout, and neither does the port.
 
 ## Logging (`tracing`, ADR-019: user-configurable logging is kept)
 
@@ -117,35 +177,55 @@ log level: <VALUE>`; `trace`/`debug`/`info`/`warn` decline (above). Checked agai
   (Snowflake's documented switch); the login body is otherwise byte-identical. This also
   removed the former declines that existed only because detection depended on aws-sdk-go-v2
   (IMDS answering 200/5xx, `AWS_EC2_METADATA_*` / `AWS_ENDPOINT_URL*` settings, IMDS
-  settings in the AWS config file, AWS credentials together with a region).
+  settings in the AWS config file, AWS credentials together with a region). Side effect
+  dropped with it: Go's detection resolves the AWS credential chain, so a profile's
+  `credential_process` runs at every connection and its stderr reaches tbls' stderr; the
+  port runs no program (ADR-011) and prints nothing, as Go with the kill switch does
+  (`tests/frontdoor/adversarial_adr019.py`, case `aws_credential_process_stderr`).
 - Kept (operational, not telemetry): the heartbeat and session renewal, retries with
   `retryCount`/`retryReason`/`clientStartTime` (part of the server's retry protocol), request
   ids, and the client identity (`CLIENT_APP_ID: Go`, `CLIENT_APP_VERSION: 2.4.0`,
   `User-Agent`) that the server uses for version and feature decisions.
-- Not ported, so nothing to drop: CRL validation telemetry (`crl.go`; CRL is Unsupported) and
-  OpenTelemetry `traceparent` propagation (Go injects it only from a span in the context; tbls
-  has none).
+- CRL download telemetry (`crl.go`, `client_crl_stats`: CRL URL, size, download and parse
+  times, number of entries) is not produced (ADR-019); the CRL checks themselves are kept.
+  OpenTelemetry `traceparent` propagation is not ported (Go injects it only from a span in the
+  context; tbls has none).
 
 ## Unsupported (with the reason in the error)
 
-- Authenticators: `externalbrowser` and `OAUTH_AUTHORIZATION_CODE` (they launch a web
-  browser, an external program: needs the user's approval), native Okta (`authenticator=https://…`),
-  `OAUTH_CLIENT_CREDENTIALS`, `WORKLOAD_IDENTITY`, `TOKENACCESSOR`, `USERNAME_PASSWORD_MFA`
-  with the MFA token cache (`clientRequestMfaToken=true`, or macOS/Windows).
-- OCSP (see above), CRL checks (`certRevocationCheckMode`), `proxyHost`… DSN proxy settings
-  (the environment's `HTTPS_PROXY`/`NO_PROXY` are supported through gohttp),
-  `tracing=trace|debug|info|warn` (gosnowflake's info and debug lines, dozens of call sites with
-  source locations, are not ported), `connectionDiagnosticsEnabled`, easy logging
+For the user's approval (external programs or the OS keychain, which the port does not use):
+
+- `authenticator=externalbrowser` and `OAUTH_AUTHORIZATION_CODE`: they open a web browser.
+- The credential cache outside Linux: gosnowflake keeps the MFA token, ID token and OAuth
+  tokens in the macOS Keychain / Windows Credential Manager (and caches them by default
+  there), so `USERNAME_PASSWORD_MFA`, `OAUTH_CLIENT_CREDENTIALS` and
+  `clientStoreTemporaryCredential=true` decline on darwin and windows.
+
+Not reproduced:
+
+- `TOKENACCESSOR` (an in-process Go interface; tbls has no way to set one).
+- `tracing=trace|debug|info|warn` (gosnowflake's info and debug lines, dozens of call sites
+  with source locations, are not ported), `connectionDiagnosticsEnabled`, easy logging
   (`clientConfigFile`, `SF_CLIENT_CONFIG_FILE`, `sf_client_config.json` next to the
   executable or in `$HOME`: it replaces the global logger with one at the file's level,
   writing to `<log_path>/snowflake.log` or stdout; same reason), SPCS
-  (`SNOWFLAKE_RUNNING_INSIDE_SPCS`), `SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES`, a missing
-  `tmpDirPath`, negative or overflowing timeouts.
-- `CLIENT_ENVIRONMENT` outside Linux (uname / Windows registry OS version).
-- Results: columns other than `TEXT` (tbls only reads text), multi-statement and async
-  results, Arrow dictionaries / compression / big-endian, a result chunk that fails to
-  download (gosnowflake's concurrent retry bookkeeping), malformed JSON other than an empty
-  or truncated body, a non-integer number in an integer field, a response body read error.
+  (`SNOWFLAKE_RUNNING_INSIDE_SPCS`), a missing `tmpDirPath`, negative or overflowing
+  timeouts.
+- Results: multi-statement and async results, Arrow dictionaries / compression / big-endian
+  data / other Arrow types, Arrow type mismatches gosnowflake panics on (`a real column sent
+  as Arrow Int(64)`), an Arrow chunk without rows (gosnowflake waits for it forever),
+  several result chunks failing at once (Go's output then depends on goroutine scheduling:
+  5 different stderr outputs in 6 runs of the same case), a gzip chunk cut short (flate's
+  texts), MAP columns.
+- OCSP: responses Go's `encoding/asn1` rejects (gosnowflake then retries with GET; gohttp
+  declines such DER), a cache server answer with a JSON type error or a body read error,
+  unusual cache keys (Go logs `%#v` of an unknown hash), subjects with attributes `pkix.Name`
+  does not name (in the `no OCSP server` text), a PrivateLink retry URL that needs escaping.
+- CRL: DER whose verdict this parser is not sure of (non-canonical times, T61/BMP strings,
+  RSA-PSS parameters), `SNOWFLAKE_CRL_CACHE_VALIDITY_TIME` and
+  `SNOWFLAKE_CRL_ON_DISK_CACHE_REMOVAL_DELAY` (`time.ParseDuration`).
+- Okta: HTML entities and malformed numeric references `html.UnescapeString` maps with its
+  tables, a non-UTF-8 SAML response.
 - A non-RSA PKCS#8 `privateKey` (gosnowflake panics), two DSN session parameters differing
   only in case (Go keeps one at random).
 
@@ -209,6 +289,19 @@ log level: <VALUE>`; `trace`/`debug`/`info`/`warn` decline (above). Checked agai
   platform-detection declines `AWS_EC2_METADATA_SERVICE_ENDPOINT`, `AWS_ENDPOINT_URL`, AWS
   credentials with a region): 235 identical, 66 declined (`tracing` and OCSP fail-open
   over HTTPS: Unsupported, 52; `lint -c` random map order, 14), 0 different.
+- `tests/frontdoor/probe_auth.py` (2026-12-11): the Go probe (tbls' `datasource.Analyze`
+  with gosnowflake v2.4.0, release tags) vs `examples/analyze` (the front door's code path),
+  each against a fresh scripted endpoint, over HTTP or HTTPS (`rust/scripts/tlsfront.go.txt`,
+  or `tests/fixtures/generator/ocspfront.go.txt`: a three-level chain whose certificates name
+  a local OCSP responder, OCSP cache server and CRL endpoints), with a private HOME; compared:
+  the error or schema JSON, stderr, every request (SigV4 signatures verified), the credential
+  cache files, the OCSP/CRL requests and cache files. Cases: OAuth client credentials, MFA
+  cache, native Okta, WIF (AWS/GCP/Azure/OIDC, host suffixes), DSN proxies, body read errors,
+  typed JSON cells, Arrow columns of every type (`tests/fixtures/scenarios/arrow_types.json`,
+  streams by arrow-go via `generator/gen_arrow_types.go.txt`), Arrow chunks cut short,
+  fractional numbers, malformed JSON, OCSP (33) and CRL (19). Result (2026-12-11): 243 cases, 240 identical, 3 declined (a type mismatch gosnowflake panics on; an Arrow chunk without rows, on which gosnowflake waits forever; two chunks failing at once, nondeterministic in Go), 0 different (the WIF host-suffix and OCSP cache-server retry cases re-run after a harness fix). Retry counts
+  of failing OCSP/CRL fetches depend on Go's random back-off, so those cases compare the set
+  of requests. ADR-019: Go's `/telemetry/send` requests are left out; the port sent none.
 - `tests/no_telemetry.rs`: telemetry-enabled scenarios: no `/telemetry/send` request, no
   `telemetry.go` line, every login says `"PLATFORM":["disabled"]`.
 - `tests/live.rs` (only with `TBLS_SNOWFLAKE_DSN`): a real account.

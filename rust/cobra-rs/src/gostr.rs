@@ -78,10 +78,27 @@ fn escaped_rune(out: &mut String, r: char, quote: char) {
 
 /// `strconv.Quote` (and `fmt`'s `%q` of a string) for a valid UTF-8 string.
 pub fn quote(s: &str) -> String {
+    quote_bytes(s.as_bytes())
+}
+
+/// `strconv.Quote` of a Go string's bytes: each byte `utf8.DecodeRune` rejects is `\xNN`.
+pub fn quote_bytes(s: &[u8]) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
-    for r in s.chars() {
-        escaped_rune(&mut out, r, '"');
+    let mut i = 0;
+    while i < s.len() {
+        match config_rs::argbytes::decode_rune(&s[i..]) {
+            (Some(r), w) => {
+                escaped_rune(&mut out, r, '"');
+                i += w;
+            }
+            (None, _) => {
+                out.push_str("\\x");
+                out.push(char::from(LOWERHEX[usize::from(s[i] >> 4)]));
+                out.push(char::from(LOWERHEX[usize::from(s[i] & 0xF)]));
+                i += 1;
+            }
+        }
     }
     out.push('"');
     out
@@ -97,9 +114,14 @@ pub fn quote_rune(r: char) -> String {
 
 /// `strconv.ParseBool`; the error is the `*NumError` text.
 pub fn parse_bool(s: &str) -> Result<bool, String> {
+    parse_bool_bytes(s.as_bytes())
+}
+
+/// [`parse_bool`] of a Go string's bytes.
+pub fn parse_bool_bytes(s: &[u8]) -> Result<bool, String> {
     match s {
-        "1" | "t" | "T" | "true" | "TRUE" | "True" => Ok(true),
-        "0" | "f" | "F" | "false" | "FALSE" | "False" => Ok(false),
+        b"1" | b"t" | b"T" | b"true" | b"TRUE" | b"True" => Ok(true),
+        b"0" | b"f" | b"F" | b"false" | b"FALSE" | b"False" => Ok(false),
         _ => Err(num_error("ParseBool", s, SYNTAX)),
     }
 }
@@ -107,8 +129,8 @@ pub fn parse_bool(s: &str) -> Result<bool, String> {
 const SYNTAX: &str = "invalid syntax";
 const RANGE: &str = "value out of range";
 
-fn num_error(func: &str, num: &str, err: &str) -> String {
-    format!("strconv.{func}: parsing {}: {err}", quote(num))
+fn num_error(func: &str, num: &[u8], err: &str) -> String {
+    format!("strconv.{func}: parsing {}: {err}", quote_bytes(num))
 }
 
 fn lower(c: u8) -> u8 {
@@ -116,9 +138,9 @@ fn lower(c: u8) -> u8 {
 }
 
 /// `strconv.ParseUint(s, 0, 64)`: `Err((is_range, text))`.
-fn parse_uint_base0(s: &str) -> Result<u64, (bool, String)> {
+fn parse_uint_base0(s: &[u8]) -> Result<u64, (bool, String)> {
     const FN: &str = "ParseUint";
-    let b = s.as_bytes();
+    let b = s;
     if b.is_empty() {
         return Err((false, num_error(FN, s, SYNTAX)));
     }
@@ -175,8 +197,8 @@ fn parse_uint_base0(s: &str) -> Result<u64, (bool, String)> {
 }
 
 /// `strconv.underscoreOK`.
-fn underscore_ok(s: &str) -> bool {
-    let mut b = s.as_bytes();
+fn underscore_ok(s: &[u8]) -> bool {
+    let mut b = s;
     let mut saw = b'^';
     let mut i = 0;
     if !b.is_empty() && (b[0] == b'-' || b[0] == b'+') {
@@ -212,14 +234,19 @@ fn underscore_ok(s: &str) -> bool {
 
 /// `strconv.ParseInt(s, 0, 64)` (pflag's `intValue.Set`); the error is the `*NumError` text.
 pub fn parse_int(s: &str) -> Result<i64, String> {
+    parse_int_bytes(s.as_bytes())
+}
+
+/// [`parse_int`] of a Go string's bytes.
+pub fn parse_int_bytes(s: &[u8]) -> Result<i64, String> {
     const FN: &str = "ParseInt";
     if s.is_empty() {
         return Err(num_error(FN, s, SYNTAX));
     }
     let s0 = s;
-    let (neg, rest) = if let Some(r) = s.strip_prefix('+') {
+    let (neg, rest) = if let Some(r) = s.strip_prefix(b"+") {
         (false, r)
-    } else if let Some(r) = s.strip_prefix('-') {
+    } else if let Some(r) = s.strip_prefix(b"-") {
         (true, r)
     } else {
         (false, s)
@@ -249,8 +276,17 @@ pub fn parse_int(s: &str) -> Result<i64, String> {
 /// One `encoding/csv` record with the default `Reader` settings, as `readAsCSV` reads it: the
 /// error is the text pflag wraps (`EOF` or a `*csv.ParseError`).
 pub fn read_csv_record(s: &str) -> Result<Vec<String>, String> {
+    Ok(read_csv_record_bytes(s.as_bytes())?
+        .into_iter()
+        .map(|f| String::from_utf8_lossy(&f).into_owned())
+        .collect())
+}
+
+/// [`read_csv_record`] of a Go string's bytes: the fields keep the bytes (Go's reader only
+/// looks for ASCII `,`, `"`, `\r` and `\n`).
+pub fn read_csv_record_bytes(s: &[u8]) -> Result<Vec<Vec<u8>>, String> {
     let mut r = CsvReader {
-        input: s.as_bytes(),
+        input: s,
         pos: 0,
         num_line: 0,
     };
@@ -292,7 +328,7 @@ impl CsvReader<'_> {
         (line, eof)
     }
 
-    fn read_record(&mut self) -> Result<Vec<String>, String> {
+    fn read_record(&mut self) -> Result<Vec<Vec<u8>>, String> {
         let mut line;
         let mut eof;
         loop {
@@ -387,10 +423,7 @@ impl CsvReader<'_> {
                 }
             }
         }
-        Ok(fields
-            .into_iter()
-            .map(|f| String::from_utf8_lossy(&f).into_owned())
-            .collect())
+        Ok(fields)
     }
 }
 
@@ -408,6 +441,12 @@ mod tests {
             "\"\\u00ad\\u200b\\U000e0001\""
         );
         assert_eq!(quote_rune('Ã'), "'Ã'");
+        assert_eq!(quote_bytes(b"a\xffb\xc0\xaf"), r#""a\xffb\xc0\xaf""#);
+        assert_eq!(
+            quote_bytes(b"\xed\xa0\x80\xf0\x9f\x98"),
+            r#""\xed\xa0\x80\xf0\x9f\x98""#
+        );
+        assert_eq!(quote_bytes("\u{fffd}".as_bytes()), "\"\u{fffd}\"");
         assert_eq!(quote_rune('\''), r"'\''");
         assert_eq!(quote_rune('"'), "'\"'");
     }

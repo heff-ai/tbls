@@ -351,6 +351,7 @@ dependencies = [
  "gohttp",
  "gojson",
  "gonet",
+ "goslog",
  "miniz_oxide",
  "rand_core 0.6.4",
  "regex",
@@ -539,9 +540,17 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "goslog",
  "gosys",
  "libc",
  "nix",
+]
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
 ]
 
 [[package]]

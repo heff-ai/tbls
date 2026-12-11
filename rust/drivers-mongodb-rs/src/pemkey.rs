@@ -59,7 +59,11 @@ impl Cipher {
     /// CBC decryption of whole blocks (`cipher.NewCBCDecrypter(...).CryptBlocks`); the
     /// callers checked the IV and data lengths.
     fn cbc_decrypt(self, key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>> {
-        fn run<C: BlockCipherDecrypt + KeyInit>(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>> {
+        fn run<C: BlockCipherDecrypt + KeyInit>(
+            key: &[u8],
+            iv: &[u8],
+            data: &[u8],
+        ) -> Result<Vec<u8>> {
             let c = C::new_from_slice(key).map_err(|_| unsupported("block cipher key size"))?;
             let bs = iv.len();
             let mut out = Vec::with_capacity(data.len());
@@ -112,8 +116,12 @@ fn hex_decode(s: &str) -> Result<Vec<u8>> {
     let mut j = 0;
     while j + 1 < src.len() {
         let (p, q) = (src[j], src[j + 1]);
-        let a = hex_val(p).ok_or(()).or_else(|()| Err(hex_invalid_byte(p)?))?;
-        let b = hex_val(q).ok_or(()).or_else(|()| Err(hex_invalid_byte(q)?))?;
+        let a = hex_val(p)
+            .ok_or(())
+            .or_else(|()| Err(hex_invalid_byte(p)?))?;
+        let b = hex_val(q)
+            .ok_or(())
+            .or_else(|()| Err(hex_invalid_byte(q)?))?;
         out.push(a << 4 | b);
         j += 2;
     }
@@ -156,7 +164,7 @@ pub fn decrypt_pem_block(dek: &str, data: &[u8], password: &[u8]) -> Result<Vec<
         key.extend_from_slice(&digest);
     }
     key.truncate(ciph.key_size());
-    if data.len() % bs != 0 {
+    if !data.len().is_multiple_of(bs) {
         return Err(go(
             "x509: encrypted PEM data is not a multiple of the block size",
         ));
@@ -268,17 +276,22 @@ fn scrypt(password: &[u8], salt: &[u8], n: i64, r: i64, p: i64, key_len: usize) 
     let mut v = vec![0u32; 32 * n * r];
     let mut xy = vec![0u32; 64 * r];
     for i in 0..p {
-        smix(&mut b[i * 128 * r..(i + 1) * 128 * r], r, n, &mut v, &mut xy);
+        smix(
+            &mut b[i * 128 * r..(i + 1) * 128 * r],
+            r,
+            n,
+            &mut v,
+            &mut xy,
+        );
     }
     Ok(pbkdf2(Prf::Sha256, password, &b, 1, key_len))
 }
 
 fn salsa_xor(tmp: &mut [u32; 16], input: &[u32], out: &mut [u32]) {
-    let mut w = [0u32; 16];
-    for i in 0..16 {
-        tmp[i] ^= input[i];
-        w[i] = tmp[i];
+    for (t, i) in tmp.iter_mut().zip(input) {
+        *t ^= i;
     }
+    let w = *tmp;
     let mut x = w;
     for _ in 0..4 {
         macro_rules! qr {
@@ -308,7 +321,11 @@ fn salsa_xor(tmp: &mut [u32; 16], input: &[u32], out: &mut [u32]) {
 fn block_mix(tmp: &mut [u32; 16], input: &[u32], out: &mut [u32], r: usize) {
     tmp.copy_from_slice(&input[(2 * r - 1) * 16..2 * r * 16]);
     for i in (0..2 * r).step_by(2) {
-        salsa_xor(tmp, &input[i * 16..i * 16 + 16], &mut out[i * 8..i * 8 + 16]);
+        salsa_xor(
+            tmp,
+            &input[i * 16..i * 16 + 16],
+            &mut out[i * 8..i * 8 + 16],
+        );
         salsa_xor(
             tmp,
             &input[i * 16 + 16..i * 16 + 32],
@@ -535,6 +552,9 @@ fn parse_pkcs8_key(plain: &[u8]) -> Result<Option<Vec<u8>>> {
     Ok(None)
 }
 
+/// An EC curve's public key derivation from the private scalar (SEC 1 bytes).
+type PublicFn = fn(&[u8]) -> Option<Vec<u8>>;
+
 /// `parseECPrivateKey(namedCurveOID, der)` + `ecdsa.ParseRawPrivateKey`, re-marshaled.
 fn ec_key(named: Option<Vec<u32>>, der: &[u8]) -> Result<Option<Vec<u8>>> {
     // ecPrivateKey{Version int, PrivateKey []byte, NamedCurveOID `optional,explicit,tag:0`,
@@ -569,15 +589,33 @@ fn ec_key(named: Option<Vec<u32>>, der: &[u8]) -> Result<Option<Vec<u8>>> {
         return Ok(None);
     }
     let curve = named.or(inner_oid).unwrap_or_default();
-    let (size, public): (usize, fn(&[u8]) -> Option<Vec<u8>>) = match curve.as_slice() {
+    let (size, public): (usize, PublicFn) = match curve.as_slice() {
         OID_P256 => (32, |k| {
-            Some(p256::SecretKey::from_slice(k).ok()?.public_key().to_sec1_bytes().to_vec())
+            Some(
+                p256::SecretKey::from_slice(k)
+                    .ok()?
+                    .public_key()
+                    .to_sec1_bytes()
+                    .to_vec(),
+            )
         }),
         OID_P384 => (48, |k| {
-            Some(p384::SecretKey::from_slice(k).ok()?.public_key().to_sec1_bytes().to_vec())
+            Some(
+                p384::SecretKey::from_slice(k)
+                    .ok()?
+                    .public_key()
+                    .to_sec1_bytes()
+                    .to_vec(),
+            )
         }),
         OID_P521 => (66, |k| {
-            Some(p521::SecretKey::from_slice(k).ok()?.public_key().to_sec1_bytes().to_vec())
+            Some(
+                p521::SecretKey::from_slice(k)
+                    .ok()?
+                    .public_key()
+                    .to_sec1_bytes()
+                    .to_vec(),
+            )
         }),
         OID_P224 => return Err(unsupported("a P-224 client key")),
         _ => return Ok(None),
@@ -638,7 +676,14 @@ fn rsa_key(der: &[u8]) -> Result<Option<Vec<u8>>> {
         return Ok(None);
     }
     let nonpos = |b: &Option<BigInt>| b.as_ref().is_some_and(|b| !b.positive());
-    if !n.positive() || !d.positive() || !p.positive() || !q.positive() || nonpos(&dp) || nonpos(&dq) || nonpos(&qinv) {
+    if !n.positive()
+        || !d.positive()
+        || !p.positive()
+        || !q.positive()
+        || nonpos(&dp)
+        || nonpos(&dq)
+        || nonpos(&qinv)
+    {
         return Ok(None);
     }
     if more.is_some_and(|m| !m.content.is_empty()) {
@@ -649,10 +694,23 @@ fn rsa_key(der: &[u8]) -> Result<Option<Vec<u8>>> {
             "an RSA client key without its CRT values (Go recomputes them)",
         ));
     };
-    match rsa_check(&n.magnitude, e, &d.magnitude, &p.magnitude, &q.magnitude, &dp.magnitude, &dq.magnitude, &qinv.magnitude) {
+    match rsa_check(
+        &n.magnitude,
+        e,
+        &d.magnitude,
+        &p.magnitude,
+        &q.magnitude,
+        &dp.magnitude,
+        &dq.magnitude,
+        &qinv.magnitude,
+    ) {
         Some(true) => {}
         Some(false) if !godebug_has("x509rsacrt=0") => return Ok(None),
-        _ => return Err(unsupported("an RSA client key this port cannot validate as Go")),
+        _ => {
+            return Err(unsupported(
+                "an RSA client key this port cannot validate as Go",
+            ));
+        }
     }
     let e_bytes = (e as u64).to_be_bytes();
     let pkcs1 = write::seq(&[
@@ -711,7 +769,7 @@ fn rsa_check(
         let m = NonZero::new(big(m)).into_option()?;
         Some(bytes_of(&{
             #[allow(deprecated)]
-            let prod = big(a).mul(&big(b));
+            let prod = big(a).mul(big(b));
             prod.rem(&m)
         }))
     };
@@ -726,7 +784,11 @@ fn rsa_check(
         let mut borrow = 0i16;
         for i in 0..out.len() {
             let ai = out.len() - 1 - i;
-            let bv = if i < b.len() { i16::from(b[b.len() - 1 - i]) } else { 0 };
+            let bv = if i < b.len() {
+                i16::from(b[b.len() - 1 - i])
+            } else {
+                0
+            };
             let mut v = i16::from(a[ai]) - bv - borrow;
             borrow = 0;
             if v < 0 {
@@ -776,7 +838,9 @@ fn rsa_check(
     if mulmod(&modulo(q, p)?, qinv, p)? != [1] {
         return Some(false);
     }
-    if cmp(&modulo(d, &pm1)?, dp) != Ordering::Equal || cmp(&modulo(d, &qm1)?, dq) != Ordering::Equal {
+    if cmp(&modulo(d, &pm1)?, dp) != Ordering::Equal
+        || cmp(&modulo(d, &qm1)?, dq) != Ordering::Equal
+    {
         return Some(false);
     }
     let diff = match cmp(p, q) {
@@ -828,10 +892,7 @@ mod tests {
     #[test]
     fn scrypt_rfc7914_vector() {
         let k = scrypt(b"password", b"NaCl", 1024, 8, 16, 64).unwrap();
-        assert_eq!(
-            k[..8],
-            [0xfd, 0xba, 0xbe, 0x1c, 0x9d, 0x34, 0x72, 0x00]
-        );
+        assert_eq!(k[..8], [0xfd, 0xba, 0xbe, 0x1c, 0x9d, 0x34, 0x72, 0x00]);
     }
 
     #[test]

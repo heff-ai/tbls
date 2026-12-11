@@ -39,6 +39,9 @@ pub enum Value {
 pub struct Parsed {
     values: BTreeMap<&'static str, Value>,
     pub args: Vec<String>,
+    /// An escaped run (`config_rs::argbytes`): string values and arguments hold escapes for
+    /// the bytes of words that are not UTF-8.
+    pub escaped: bool,
 }
 
 impl Parsed {
@@ -60,7 +63,40 @@ impl Parsed {
         Parsed {
             values,
             args: p.args.clone(),
+            escaped: p.escaped,
         }
+    }
+
+    /// The Go bytes of a string value or argument of this run.
+    pub fn bytes(&self, s: &str) -> Vec<u8> {
+        if self.escaped {
+            config_rs::argbytes::unescape(s)
+        } else {
+            s.as_bytes().to_vec()
+        }
+    }
+
+    /// In an escaped run, the given flags and the positional arguments (by index) whose
+    /// values are not UTF-8.
+    pub fn not_utf8(&self) -> (Vec<&'static str>, Vec<usize>) {
+        if !self.escaped {
+            return (Vec::new(), Vec::new());
+        }
+        let esc = config_rs::argbytes::has_escapes;
+        let flags = self
+            .values
+            .iter()
+            .filter(|(_, v)| match v {
+                Value::String(s) => esc(s),
+                Value::StringSlice(v) => v.iter().any(|s| esc(s)),
+                _ => false,
+            })
+            .map(|(k, _)| *k)
+            .collect();
+        let args = (0..self.args.len())
+            .filter(|&i| esc(&self.args[i]))
+            .collect();
+        (flags, args)
     }
 
     /// A string flag's value, `""` when not given (pflag's default for tbls' flags).

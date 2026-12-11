@@ -1,0 +1,25 @@
+CASES = []
+def c(name, url, args=None, timeout=120):
+    case = {"name": name, "dsn": {"url": url}, "env": {}, "timeout": timeout}
+    if args: case["args"] = args
+    CASES.append(case)
+VARS = ["max_join_size=1", "sql_select_limit=0", "sql_select_limit=2", "sql_big_selects=0", "max_sort_length=4",
+        "tmp_table_size=1024", "information_schema_stats_expiry=0", "max_seeks_for_key=1", "sql_auto_is_null=1",
+        "transaction_isolation=%27SERIALIZABLE%27", "transaction_read_only=1", "sql_safe_updates=1",
+        "optimizer_switch=%27index_merge%3Doff%27", "default_week_format=7", "lc_messages=%27de_DE%27",
+        "lc_messages=%27ja_JP%27", "character_set_results=%27utf8mb4%27", "collation_connection=%27utf8mb4_bin%27",
+        "net_write_timeout=1", "net_read_timeout=1", "wait_timeout=1", "interactive_timeout=1",
+        "max_execution_time=100000", "sql_notes=0", "group_concat_max_len=10", "sort_buffer_size=32768",
+        "big_tables=1", "sql_mode=%27ONLY_FULL_GROUP_BY%27", "sql_mode=%27PIPES_AS_CONCAT,ANSI%27",
+        "autocommit=0", "unique_checks=0", "foreign_key_checks=0", "names=utf8mb4", "lc_time_names=%27fr_FR%27",
+        "sql_quote_show_create=0", "show_create_table_verbosity=1", "show_create_table_skip_secondary_engine=1",
+        "explicit_defaults_for_timestamp=0", "max_error_count=0", "default_collation_for_utf8mb4=utf8mb4_general_ci",
+        "session_track_schema=1", "session_track_state_change=1", "session_track_system_variables=%27*%27",
+        "resultset_metadata=%27NONE%27", "resultset_metadata=FULL", "require_row_format=1", "sql_require_primary_key=1",
+        "innodb_strict_mode=0", "lc_messages=nosuch", "max_join_size=18446744073709551615"]
+for sch, port, db in [("my", 47401, "adv"), ("my", 47401, "testdb"), ("maria", 47403, "adv"), ("my", 47402, "testdb"), ("maria", 47405, "testdb"), ("my", 47406, "adv")]:
+    for v in VARS:
+        c(f"{sch}{port}-{db}-{v[:40]}", f"{sch}://root:mypass@127.0.0.1:{port}/{db}?{v}")
+    c(f"{sch}{port}-{db}-ro-ip", f"{sch}://root:mypass@127.0.0.1:{port}/{db}?transaction_read_only=1&interpolateParams=true")
+    c(f"{sch}{port}-{db}-lc-wrongpw", f"{sch}://root:x@127.0.0.1:{port}/{db}?lc_messages=%27de_DE%27")
+    c(f"{sch}{port}-{db}-lc-unknowndb", f"{sch}://root:mypass@127.0.0.1:{port}/nodb_x?lc_messages=%27de_DE%27")

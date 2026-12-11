@@ -176,6 +176,21 @@ compared.
   templates with and without an account, `{}` and `null` documents; feature flags malformed,
   429, 502/503, `flags` not an array; telemetry on with a 401 session and with M2M; refused and
   lower-case proxies, an untrusted CA; `dsn.tls` config and `diff` against json://. 0 different.
+- Independent verification (2026-12-11, `tests/tools/verify/`): 171 further SDK scenarios
+  vs a freshly built Go probe (env value parsing, 21 profile files with and without a failing
+  auth type, `~/.databrickscfg` DEFAULT profiles, metadata-service / GitHub / Azure DevOps /
+  Azure / MSI error bodies, 22 Unity Catalog names, Invalid SessionHandle on other RPCs, LZ4
+  with polling and bad sessions, empty error bodies): 161 identical (160 kept as fixtures
+  `sdk_adv_*`, config files `tests/sdkfiles/adv/`), 7 declined, 3 harness artifacts (a
+  mock address in the error text, a GCP host outside the probe's certificate, an `https://`
+  metadata-service URL the test transport sends to the mock). Through the front door
+  (frontdoor.py `--only` the 124 that need no plain-HTTP proxy or Azure TLS names): 1,612
+  steps, 1,610 identical, 1 declined, 1 mock-log race (identical in 3 re-runs). Value
+  conversions (`govalue` vs `strconv.FormatFloat`, sql-go `jsonfmt`/`decimalfmt`, arrow-go
+  `ToFloat64`, `parseInLocation`, `time.Format`): 147,438 values, 0 different after two fixes:
+  shortest float digits on an exact tie (float32 `-369290.625` is `-369290.62` in Go, Rust's
+  shortest mode gave `.63`; also float64 decimals near 1e15) and `read <path>: is a directory`
+  for a `file-oidc` token path that is a directory (was `open`).
 
 Re-run: `tests/tools/runall.py`, `run_dsn.py`, `run_recorded.py` (need the Go probe built in
 scratch), then `export.py` / `export_recorded.py` to refresh the fixtures.
@@ -229,6 +244,12 @@ commands (`version`, `--help`, `out`, `ls`, a flag error, a json:// error, `comp
   (google.golang.org/api `idtoken` and `impersonate` ID tokens are not ported; detection and
   the "not configured" paths are). `skip_verify` in a profile. Config values Go reads with
   `%(name)s` interpolation (`[__settings__] default_profile`), non-UTF-8 config files.
+- SDK: a negative `rate_limit` (Go: `failed in rate limiter: rate: Wait(n=1) exceeds limiter's
+  burst -1`), a Unity Catalog table name with `#` or a URL scheme (Go's `url.Parse` turns it
+  into a fragment or an absolute URL).
+- Value conversions (cells Go scans, all declined, never guessed): TIMESTAMP strings with more
+  than 9 fraction digits or a `,` separator, a negative (`-`/U+2212) year, two spaces before the
+  time; decimal scales outside [-38, 38] (as float64).
 - SDK: a JSON response Go fails to unmarshal into its struct (Go appends a request/response
   dump; HTML bodies are reproduced: `received HTML response instead of JSON`), HTTP redirects
   in the plain test transport, Azure Resource Manager errors (only reached by resource-ID host

@@ -411,7 +411,11 @@ fn node_value(n: &gojsonc::Node) -> Result<Value> {
             } else if let Ok(u) = lit.parse::<u64>() {
                 Value::from(u)
             } else {
-                match lit.parse::<f64>().ok().and_then(serde_json::Number::from_f64) {
+                match lit
+                    .parse::<f64>()
+                    .ok()
+                    .and_then(serde_json::Number::from_f64)
+                {
                     Some(f) => Value::Number(f),
                     None => return Err(unsupported("a number out of float64 range")),
                 }

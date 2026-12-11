@@ -67,6 +67,25 @@ pub struct Config {
     /// `certificates[0]` comes from a `GetClientCertificate` callback (lib/pq, tbls' MySQL
     /// dsn.tls): sent whenever the server asks, whatever CAs it lists.
     pub get_client_certificate: bool,
+    /// `VerifyPeerCertificate` (gosnowflake's OCSP and CRL checks).
+    pub verify_peer_certificate: Option<VerifyPeerCertificate>,
+}
+
+/// `tls.Config.VerifyPeerCertificate`: called after Go's verification (and the public key
+/// type check) with the server's raw certificates (DER, leaf first) and the verified chains
+/// (DER, leaf first; empty with `insecure_skip_verify`). Its error fails the handshake as
+/// is (Go sends a bad_certificate alert and returns the callback's error). Not called on
+/// resumed sessions (resumption is off, as in Go without a `ClientSessionCache`).
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct VerifyPeerCertificate(
+    pub Arc<dyn Fn(&[Vec<u8>], &[Vec<Vec<u8>>]) -> Result<()> + Send + Sync>,
+);
+
+impl std::fmt::Debug for VerifyPeerCertificate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("VerifyPeerCertificate(..)")
+    }
 }
 
 /// The socket under a TLS connection: what Go's `net.Conn` gives the error texts.
@@ -577,6 +596,15 @@ impl ServerCertVerifier for GoVerifier {
             return Err(self.fail(unsupported(
                 "tls: server's certificate contains an unsupported type of public key",
             )));
+        }
+        if let Some(cb) = &self.cfg.verify_peer_certificate {
+            let raw: Vec<Vec<u8>> = std::iter::once(end_entity.as_ref().to_vec())
+                .chain(intermediates.iter().map(|c| c.as_ref().to_vec()))
+                .collect();
+            let chains = self.state.lock().map(|st| st.0.clone()).unwrap_or_default();
+            if let Err(e) = (cb.0)(&raw, &chains) {
+                return Err(self.fail(e));
+            }
         }
         Ok(ServerCertVerified::assertion())
     }

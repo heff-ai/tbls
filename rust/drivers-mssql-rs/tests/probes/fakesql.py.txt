@@ -143,6 +143,10 @@ def server_ctx(alpn=None):
     ctx.load_cert_chain(OPT.get("cert", PKI + "/server.pem"), OPT.get("key", PKI + "/server.key"))
     if OPT.get("tls12"):
         ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    if OPT.get("tls13"):
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    if OPT.get("seclevel0"):
+        ctx.set_ciphers("DEFAULT@SECLEVEL=0")
     ctx.num_tickets = 0
     if alpn:
         ctx.set_alpn_protocols(alpn)

@@ -1,0 +1,15 @@
+CREATE DATABASE adv CHARACTER SET utf8mb4;
+USE adv;
+CREATE SEQUENCE s1 START WITH 10 INCREMENT BY 5;
+CREATE TABLE `ü emoji` (`列` int PRIMARY KEY COMMENT '絵文字 🎉', x json, inv int INVISIBLE) COMMENT='テーブル 🎉';
+CREATE TABLE defs (id int PRIMARY KEY, b bit(3) DEFAULT b'101', d decimal(10,3) DEFAULT 1.5, f float DEFAULT 1.25, ts timestamp(6) DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6), e enum('a','b''c') DEFAULT 'b''c', t text DEFAULT 'expr', n varchar(4) DEFAULT 'NULL', nn varchar(4) DEFAULT NULL, em varchar(4) DEFAULT '', u bigint unsigned DEFAULT 18446744073709551615, gen int AS (id * 2) VIRTUAL, gs varchar(10) AS (concat(e, '`')) PERSISTENT, c varchar(5) DEFAULT (concat('a','b')));
+CREATE TABLE chk (id int PRIMARY KEY, a int CHECK (a > 0), CONSTRAINT c1 CHECK (a <> 5));
+CREATE TABLE chk2 (id int PRIMARY KEY, a int, CONSTRAINT c1 CHECK (a <> 6));
+CREATE TABLE parent (a int, b int, PRIMARY KEY (a, b), UNIQUE KEY ub (b));
+CREATE TABLE child (id int PRIMARY KEY, pa int, pb int, self_id int, CONSTRAINT fk_comp FOREIGN KEY (pa, pb) REFERENCES parent (a, b) ON DELETE SET NULL, CONSTRAINT fk_self FOREIGN KEY (self_id) REFERENCES child (id));
+CREATE TABLE sysver (id int PRIMARY KEY, x int) WITH SYSTEM VERSIONING;
+CREATE VIEW v1 AS SELECT * FROM child;
+DELIMITER //
+CREATE PROCEDURE p_noargs() BEGIN SELECT 1; END//
+CREATE FUNCTION f_det(x int) RETURNS int DETERMINISTIC RETURN x + 1//
+DELIMITER ;

@@ -1,0 +1,22 @@
+CASES = []
+PX = "/tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv/px.sh"
+def c(name, url, mode, target=47401, args=None, port=47453):
+    case = {"name": name, "dsn": {"url": url}, "env": {}, "timeout": 60, "pre": f"{PX} {port} {target} {mode}"}
+    if args: case["args"] = args
+    CASES.append(case)
+U = "my://root:mypass@127.0.0.1:47453/testdb"
+M = "maria://root:mypass@127.0.0.1:47453/testdb"
+for n in list(range(0, 400, 37)) + list(range(400, 30000, 397)):
+    c(f"trunc-comp-1-{n}", U + "?compress=true", f"trunc:1:{n}")
+    c(f"trunc-interp-1-{n}", U + "?interpolateParams=true", f"trunc:1:{n}")
+    c(f"trunc-tls-1-{n}", U + "?tls=skip-verify", f"trunc:1:{n}")
+    c(f"trunc-maria-1-{n}", M, f"trunc:1:{n}", target=47403)
+for n in list(range(0, 4000, 263)):
+    c(f"trunc-3-{n}", U, f"trunc:3:{n}")
+    c(f"trunc-maria-2-{n}", M, f"trunc:2:{n}", target=47403)
+    c(f"ctrunc-1-{n}", U, f"ctrunc:1:{n}")
+for k in range(1, 8):
+    c(f"idle-nolive-1-{k}", U + "?checkConnLiveness=false", f"idle:1:{k}")
+c("refuse-2", U, "refuse:2")
+c("refuse-3", U, "refuse:3")
+c("refuse-2-ls", U, "refuse:2", args=["ls"])

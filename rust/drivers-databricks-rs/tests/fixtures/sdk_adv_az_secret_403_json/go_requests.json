@@ -1,0 +1,14 @@
+[
+ {
+  "method": "GET",
+  "target": "/.well-known/databricks-config",
+  "headers": {
+   "Accept": "application/json",
+   "Accept-Encoding": "gzip",
+   "Host": "adb-12.azuredatabricks.net",
+   "Traceparent": "<random>",
+   "User-Agent": "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux"
+  },
+  "body": ""
+ }
+]

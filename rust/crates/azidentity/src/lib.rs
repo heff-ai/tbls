@@ -16,6 +16,7 @@
 
 mod cert;
 mod creds;
+pub mod gostr;
 mod jsonfmt;
 mod mi;
 mod msal;

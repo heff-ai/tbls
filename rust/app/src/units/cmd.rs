@@ -2,7 +2,9 @@
 //! which reproduces cobra/pflag (routing, root usage, help, flag and argument errors,
 //! completion scripts, `version`, external `tbls-<name>` subcommands) and hands the commands that
 //! run (`doc out ls lint diff coverage`) to `cmd_rs::commands`. A case the port does not cover
-//! goes back to the original with `crate::original::run(&argv[1..])`.
+//! goes back to the original with `crate::original::run(&argv[1..])`. Arguments are the OS's
+//! (Go keeps argv as bytes): `cobra_rs::answer_os` runs words that are not UTF-8 as an escaped
+//! run (`config_rs::argbytes`), and the commands decline what they cannot use as bytes.
 
 use std::ffi::OsString;
 use std::process::ExitCode;
@@ -15,24 +17,37 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
     // What Go's runtime and `os` package set up before main: fd 1/2's blocking mode, SIGPIPE
     // (a write to a broken fd 1 or 2 kills) and SIGXFSZ (dropped: writes fail with EFBIG).
     gostdio::init();
-    let Some(argv) = std::env::args_os()
-        .map(|a| a.into_string().ok())
-        .collect::<Option<Vec<String>>>()
-    else {
-        return fallback();
-    };
+    let argv: Vec<OsString> = std::env::args_os().collect();
     // What Go's package init functions write to stderr comes before everything else.
     if cmd_rs::golog::init().is_err() {
         return fallback();
     }
     let env = cobra_rs::Env::from_process();
+    // cobra_rs::SchemaLoader's contract for an escaped run: escapes in a Go message stand for
+    // argument bytes, so a message that holds a real U+10FF80..U+10FFFF (a file's or a
+    // database's text) declines.
     let mut loader = |c: &mut config_rs::Config| {
+        let escaped = c.escaped();
         cmd_rs::source::schema_from_json_or_dsn(c).map_err(|f| match f {
+            Fail::Go(m) if escaped && config_rs::argbytes::has_escapes(&m) => {
+                schema_rs::Error::Unsupported("a message holding U+10FF80..U+10FFFF".into())
+            }
             Fail::Go(m) => schema_rs::Error::Go(m),
+            Fail::GoBytes(b) => {
+                let text = if escaped {
+                    config_rs::argbytes::escape(&b)
+                } else {
+                    String::from_utf8(b).ok()
+                };
+                match text {
+                    Some(m) => schema_rs::Error::Go(m),
+                    None => schema_rs::Error::Unsupported("a message that is not UTF-8".into()),
+                }
+            }
             Fail::Decline(r) => schema_rs::Error::Unsupported(r),
         })
     };
-    match cobra_rs::answer(&argv, &env, &mut loader) {
+    match cobra_rs::answer_os(&argv, &env, &mut loader) {
         Outcome::Done(done) => print(&done),
         Outcome::External(ext) => {
             cmd_rs::golog::flush();

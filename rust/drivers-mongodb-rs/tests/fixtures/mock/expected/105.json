@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37188/mockdb?loadBalanced=true&retryReads=false",
+ "error": "(NotWritablePrimary) not primary",
+ "extra": null,
+ "json": null,
+ "requests": "== server 37188\nMSG {hello: 1, helloOk: true, loadBalanced: true, compression: [], client: {driver: {name: \"mongo-go-driver\", version: \"1.17.10\"}, os: {type: \"linux\", architecture: \"amd64\"}, platform: \"go1.27.3\"}, $db: \"admin\", $readPreference: {mode: \"primaryPreferred\"}}\nMSG {ping: 1, lsid: \"<lsid>\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"admin\"}\nMSG {listCollections: 1, filter: {}, cursor: {}, lsid: \"<lsid>\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"mockdb\"}\nMSG {listIndexes: \"users\", cursor: {}, lsid: \"<lsid>\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"mockdb\"}\nMSG {endSessions: \"[<lsid>]\", $clusterTime: {clusterTime: Timestamp(1700000000, 1), signature: {hash: Binary(0, 0000000000000000000000000000000000000000), keyId: NumberLong(0)}}, $db: \"admin\"}\n",
+ "scenario": "lb"
+}

@@ -1,0 +1,58 @@
+W = "/tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv"
+P = W + "/pki"
+CASES = []
+def u(port=47401, host="localhost", user="root:mypass", q="", scheme="my", db="testdb"):
+    return f"{scheme}://{user}@{host}:{port}/{db}" + (("?" + q) if q else "")
+def c(name, url, tls=None, env=None, args=None, pre=None, timeout=90):
+    dsn = {"url": url}
+    if tls is not None: dsn["tls"] = tls
+    case = {"name": name, "dsn": dsn, "env": env or {}, "timeout": timeout}
+    if args: case["args"] = args
+    if pre: case["pre"] = pre
+    CASES.append(case)
+MY8 = ["tbls_rs_my8_types", "tbls_rs_my8_unicode", "tbls_rs_my8_routines", "tbls_rs_my8_cross", "tbls_rs_my8_empty",
+       "tbls_rs_my8_many", "tbls_rs_my8_fk_dquote", "tbls_rs_my8_fn_unique", "tbls_rs_my8_err_fk_space",
+       "tbls_rs_my8_err_fk_comma", "tbls_rs_my8_err_backtick", "tbls_rs_my8_broken_view", "tbls_rs_my8_binary",
+       "tbls_rs_my8_auth", "adv", "adv2", "testdb", "mysql", "sys", "information_schema", "performance_schema"]
+MY56 = ["tbls_rs_my56_edge", "tbls_rs_my56_cross", "tbls_rs_my56_err_backtick", "tbls_rs_my56_broken_view",
+        "tbls_rs_my56_binary", "testdb", "mysql", "information_schema", "performance_schema"]
+MARIA = ["tbls_rs_maria_edge", "tbls_rs_maria_cross", "tbls_rs_maria_err_fk_space", "tbls_rs_maria_broken_view",
+         "tbls_rs_maria_binary", "adv", "adv2", "testdb", "mysql", "information_schema", "performance_schema", "sys"]
+for tag, port, scheme, dbs in [("84", 47401, "my", MY8), ("80", 47407, "my", MY8), ("9", 47406, "my", MY8),
+                               ("56", 47402, "my", MY56), ("ma105", 47403, "maria", MARIA), ("ma114", 47405, "maria", MARIA)]:
+    for db in dbs:
+        c(f"{tag}-{db}", u(port=port, scheme=scheme, db=db))
+        c(f"{tag}-{db}-ic", u(port=port, scheme=scheme, db=db, q="interpolateParams=true&compress=true"))
+    for db in dbs[:3]:
+        c(f"{tag}-{db}-show", u(port=port, scheme=scheme, db=db, q="show_auto_increment"))
+        c(f"{tag}-{db}-md", u(port=port, scheme=scheme, db=db), args=["doc", "--force", "out"])
+    c(f"{tag}-wrongscheme", u(port=port, scheme=("maria" if scheme == "my" else "my")))
+    c(f"{tag}-tls-skip", u(port=port, scheme=scheme, q="tls=skip-verify"))
+    c(f"{tag}-tls-true", u(port=port, scheme=scheme, q="tls=true"))
+    c(f"{tag}-tls-pref", u(port=port, scheme=scheme, q="tls=preferred"))
+    c(f"{tag}-dsntls", u(port=port, scheme=scheme), tls={"ca": P + "/ca.crt"})
+    c(f"{tag}-native", u(port=port, scheme=scheme, user="nativeuser:natpass"))
+    c(f"{tag}-sha", u(port=port, scheme=scheme, user="shauser:shapass"))
+    c(f"{tag}-sha-tls", u(port=port, scheme=scheme, user="shauser:shapass", q="tls=skip-verify"))
+    c(f"{tag}-nopass", u(port=port, scheme=scheme, user="nopass"))
+    c(f"{tag}-lim1", u(port=port, scheme=scheme, user="lim1:p"))
+    c(f"{tag}-lim1-ls", u(port=port, scheme=scheme, user="lim1:p"), args=["ls"])
+    c(f"{tag}-lim1-emptydb", u(port=port, scheme=scheme, user="lim1:p", db="tbls_rs_my8_empty"))
+    c(f"{tag}-lim2", u(port=port, scheme=scheme, user="lim2:p"))
+    c(f"{tag}-perhour", u(port=port, scheme=scheme, user="perhour:p"))
+    c(f"{tag}-limited", u(port=port, scheme=scheme, user="limited:p"))
+    c(f"{tag}-tblonly", u(port=port, scheme=scheme, user="tblonly:p"))
+    c(f"{tag}-tlsreq", u(port=port, scheme=scheme, user="tlsreq:p"))
+    c(f"{tag}-tlsreq-tls", u(port=port, scheme=scheme, user="tlsreq:p", q="tls=skip-verify"))
+    c(f"{tag}-certuser", u(port=port, scheme=scheme, user="certuser", q="tls=skip-verify"))
+    c(f"{tag}-certuser-cert", u(port=port, scheme=scheme, user="certuser"), tls={"ca": P + "/ca.crt", "cert": P + "/client.crt", "key": P + "/client.key"})
+    c(f"{tag}-expired", u(port=port, scheme=scheme, user="expired:p"))
+    c(f"{tag}-locked", u(port=port, scheme=scheme, user="locked:p"))
+    c(f"{tag}-ed", u(port=port, scheme=scheme, user="eduser:edpass"))
+    c(f"{tag}-ed-tls", u(port=port, scheme=scheme, user="eduser:edpass", q="tls=skip-verify"))
+    c(f"{tag}-sha256", u(port=port, scheme=scheme, user="sha256user:shapass"))
+    c(f"{tag}-compress-tls", u(port=port, scheme=scheme, q="compress=true&tls=skip-verify&charset=latin1"))
+    c(f"{tag}-cwa", u(port=port, scheme=scheme, db=dbs[0], q="columnsWithAlias=true"))
+    c(f"{tag}-maxpkt0", u(port=port, scheme=scheme, db=dbs[0], q="maxAllowedPacket=0"))
+    c(f"{tag}-nobs", u(port=port, scheme=scheme, db=dbs[0], q="interpolateParams=true&sql_mode=%27NO_BACKSLASH_ESCAPES,ANSI_QUOTES%27"))
+    c(f"{tag}-unix", f"{scheme}+unix://root:mypass@{W}/sock{ {'84':'84','80':'80','9':'9','56':'56','ma105':'maria','ma114':'114'}[tag] }/mysqld.sock/testdb")

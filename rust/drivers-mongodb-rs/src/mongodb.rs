@@ -229,6 +229,7 @@ impl Mongodb {
             };
             match c.cursor(op)? {
                 Ok(d) => Ok(d),
+                // mongo's isNamespaceNotFoundError: the code only.
                 Err(CommandError {
                     code: NAMESPACE_NOT_FOUND,
                     ..

@@ -1,0 +1,27 @@
+P = "http://127.0.0.1:47400"
+CH = "172.17.0.3"
+U = "w7:p%40ss%3Aw%2Frd"
+CASES = []
+def c(name, dsn, env=None):
+    CASES.append({"name": name, "args": ["out", "-t", "json", "--dsn", dsn], "env": env or {}})
+c("envproxy-http", f"ch+http://default@{CH}:8123/w7db", {"HTTP_PROXY": P})
+c("envproxy-http-lower", f"ch+http://default@{CH}:8123/w7db", {"http_proxy": P})
+c("envproxy-loopback", "ch+http://default@127.0.0.1:18123/w7db", {"HTTP_PROXY": "http://127.0.0.1:1"})
+c("envproxy-localhost", "ch+http://default@localhost:18123/w7db", {"HTTP_PROXY": "http://127.0.0.1:1"})
+c("envproxy-dead", f"ch+http://default@{CH}:8123/w7db", {"HTTP_PROXY": "http://127.0.0.1:1"})
+c("envproxy-noproxy", f"ch+http://default@{CH}:8123/w7db", {"HTTP_PROXY": "http://127.0.0.1:1", "NO_PROXY": CH})
+c("envproxy-noproxy-star", f"ch+http://default@{CH}:8123/w7db", {"HTTP_PROXY": "http://127.0.0.1:1", "NO_PROXY": "*"})
+c("envproxy-noproxy-cidr", f"ch+http://default@{CH}:8123/w7db", {"HTTP_PROXY": "http://127.0.0.1:1", "no_proxy": "172.17.0.0/16"})
+c("envproxy-bad", f"ch+http://default@{CH}:8123/w7db", {"HTTP_PROXY": "://bad"})
+c("envproxy-socks", f"ch+http://default@{CH}:8123/w7db", {"HTTP_PROXY": "socks5://127.0.0.1:1"})
+c("envproxy-https", f"ch+https://{U}@{CH}:8443/w7db?secure=true&skip_verify=true", {"HTTPS_PROXY": P})
+c("envproxy-https-sni", f"ch+https://{U}@{CH}:8443/w7db?secure=true&tls_server_name=localhost", {"HTTPS_PROXY": P})
+c("envproxy-https-httpvar", f"ch+https://{U}@{CH}:8443/w7db?secure=true&skip_verify=true", {"HTTP_PROXY": "http://127.0.0.1:1"})
+c("envproxy-reqmethod", f"ch+http://default@{CH}:8123/w7db", {"HTTP_PROXY": P, "REQUEST_METHOD": "GET"})
+c("dsnproxy", f"ch+http://default@{CH}:8123/w7db?http_proxy=" + P.replace(":", "%3A").replace("/", "%2F"))
+c("dsnproxy-auth", f"ch+http://{U}@{CH}:8123/w7db?http_proxy=http%3A%2F%2Fpu%3App%40127.0.0.1%3A47400")
+c("dsnproxy-loopback", "ch+http://default@127.0.0.1:18123/w7db?http_proxy=" + P.replace(":", "%3A").replace("/", "%2F"))
+c("dsnproxy-https", f"ch+https://{U}@{CH}:8443/w7db?secure=true&skip_verify=true&http_proxy=http%3A%2F%2Fpu%3Ap%2540p%40127.0.0.1%3A47400")
+c("dsnproxy-lz4", f"ch+http://{U}@{CH}:8123/w7db?compress=lz4&http_proxy=http%3A%2F%2F127.0.0.1%3A47400")
+c("dsnproxy-native-ignored", f"ch://default@{CH}:9000/w7db?http_proxy=http%3A%2F%2F127.0.0.1%3A1")
+c("envproxy-native-ignored", f"ch://default@{CH}:9000/w7db", {"HTTP_PROXY": "http://127.0.0.1:1", "ALL_PROXY": "http://127.0.0.1:1"})

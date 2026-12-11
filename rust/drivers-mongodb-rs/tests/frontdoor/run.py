@@ -18,6 +18,8 @@ import frontdoor_cloud as fc  # noqa: E402
 import frontdoor_matrix as fm  # noqa: E402
 
 TLS = os.path.join(CRATE, 'tests/fixtures/tls')
+# A copy of the front door may be named (other builds replace rust/app/target/debug/tbls).
+fm.RUST = os.environ.get('TBLS_FRONT_DOOR', fm.RUST)
 PORTS = {'27030': '27130', '27041': '27141', '27042': '27142', '27043': '27143'}
 FULL = {0, 1, 2, 12, 'extra0'}
 RTT = re.compile(r'Average RTT: \d+')

@@ -154,10 +154,10 @@ pub fn image_files(s: &Schema, er_format: &str) -> Vec<ImageFile> {
 }
 
 /// Go `outputErExists`.
-fn output_er_exists(s: &Schema, er_format: &str, path: &str) -> bool {
+fn output_er_exists(s: &Schema, er_format: &str, path: &str, escaped: bool) -> bool {
     image_files(s, er_format)
         .iter()
-        .any(|f| gostd::lexists(&gostd::join(path, &f.name)))
+        .any(|f| gostd::lexists(&gostd::join(path, &f.name), escaped))
 }
 
 /// Go `gviz.Output(s, c, force)`: writes every ER image under `c.doc_path` and prints each
@@ -198,17 +198,17 @@ pub fn output(s: &Schema, c: &Config, force: bool, stdout: &mut dyn Write) -> Re
 
     let output_path = c.doc_path.as_str();
     let full_path = gostd::abs(output_path)?;
-    if !force && output_er_exists(s, er_format, &full_path) {
+    if !force && output_er_exists(s, er_format, &full_path, c.escaped()) {
         return Err(gostd::go_err("output ER diagram files already exists"));
     }
-    gostd::mkdir_all(&full_path)?;
+    gostd::mkdir_all(&full_path, c.escaped())?;
     for (i, f) in files.iter().enumerate() {
         let line = format!("{}\n", gostd::join(output_path, &f.name));
         stdout
             .write_all(line.as_bytes())
             .map_err(|e| Error::Unsupported(format!("writing stdout: {e}")))?;
         let path = gostd::join(&full_path, &f.name);
-        let mut file = gostd::create(&path)?;
+        let mut file = gostd::create(&path, c.escaped())?;
         if let Some((fi, e)) = &failed
             && *fi == i
         {

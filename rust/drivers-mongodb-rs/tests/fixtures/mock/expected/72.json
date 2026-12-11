@@ -1,7 +1,7 @@
 {
  "aws": "",
  "dsn": "mongodb://localhost:37162/mockdb?tls=true&tlsCAFile=tests/fixtures/tls/ocsp/ca.pem&serverSelectionTimeoutMS=700",
- "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37162, Type: Unknown, Last error: dial tcp 127.0.0.1:37162: connect: connection refused }, ] }",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37162, Type: Unknown, Last error: error validating stapled response: delegate responder certificate is missing the OCSP signing extended key usage }, ] }",
  "extra": null,
  "json": null,
  "requests": "",

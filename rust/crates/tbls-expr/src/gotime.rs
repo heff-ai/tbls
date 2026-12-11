@@ -3141,11 +3141,17 @@ fn zip_lookup(z: &[u8], name: &[u8], zipname: &str) -> Result<Vec<u8>, LoadErr> 
 
 fn load_tzinfo_from_dir_or_zip(dir: &str, name: &str) -> Result<Vec<u8>, LoadErr> {
     if dir.len() > 4 && dir.ends_with(".zip") {
-        let data = match std::fs::read(dir) {
-            Ok(d) => d,
+        // loadTzinfoFromZip: an open error is returned as is; any read error after that
+        // (a directory, EIO) is `corrupt zip file` (preadn).
+        let mut f = match std::fs::File::open(dir) {
+            Ok(f) => f,
             Err(e) if is_enoent(&e) => return Err(LoadErr::NotFound),
             Err(e) => return Err(LoadErr::Msg(errno_text(&e))),
         };
+        let mut data = Vec::new();
+        if std::io::Read::read_to_end(&mut f, &mut data).is_err() {
+            return Err(LoadErr::Msg(format!("corrupt zip file {dir}")));
+        }
         return zip_lookup(&data, name.as_bytes(), dir);
     }
     let path = if dir.is_empty() {
@@ -3225,10 +3231,14 @@ pub fn load_location_named(name: &[u8]) -> Result<Arc<Location>, String> {
         let zi = zi.to_string_lossy().into_owned();
         if !zi.is_empty() {
             match load_tzinfo_from_dir_or_zip(&zi, name) {
-                Ok(data) => match load_location_from_tzdata(name, &data) {
-                    Ok(z) => return Ok(Arc::new(z)),
-                    Err(e) => first_err = Some(e),
-                },
+                // A parse error is dropped: Go's `firstErr = err` here assigns the outer
+                // (nil) `err` of loadTzinfoFromDirOrZip, so the zone is looked up on and a
+                // miss reports `unknown time zone`.
+                Ok(data) => {
+                    if let Ok(z) = load_location_from_tzdata(name, &data) {
+                        return Ok(Arc::new(z));
+                    }
+                }
                 Err(LoadErr::NotFound) => {}
                 Err(LoadErr::Msg(m)) => first_err = Some(m),
             }
@@ -3488,4 +3498,30 @@ fn now_unix_sec() -> i64 {
 
 pub fn check_nil_location<T>() -> VResult<T> {
     panic("time: missing Location in call to Time.In".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Go's loadTzinfoFromZip: once the file opens, a failing read (here a directory) is
+    /// `corrupt zip file`, not the errno; a missing file is a miss.
+    #[test]
+    fn zip_read_errors_are_corrupt_zip() {
+        let d = std::env::temp_dir().join(format!("tbls-expr-zip-{}", std::process::id()));
+        let zip = d.join("z.zip");
+        std::fs::create_dir_all(&zip).ok();
+        let zip = zip.to_string_lossy().into_owned();
+        let got = match load_tzinfo_from_dir_or_zip(&zip, "Asia/Tokyo") {
+            Err(LoadErr::Msg(m)) => Some(m),
+            _ => None,
+        };
+        assert_eq!(got, Some(format!("corrupt zip file {zip}")));
+        let missing = d.join("missing.zip").to_string_lossy().into_owned();
+        assert!(matches!(
+            load_tzinfo_from_dir_or_zip(&missing, "Asia/Tokyo"),
+            Err(LoadErr::NotFound)
+        ));
+        std::fs::remove_dir_all(&d).ok();
+    }
 }

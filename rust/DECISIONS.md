@@ -261,7 +261,8 @@ Consequences: the dependency tree of `rust/app` has no C, FFI or WASM (only the 
 rustls-webpki and is never built). Test databases are written by the Go original's go-sqlite3,
 outside the Rust tree.
 
-## ADR-017 (proposed, awaiting the user's approval): deterministic names for SQLite's random column-name suffix
+## ADR-017: deterministic names for SQLite's random column-name suffix (approved by the user, 2026-12-11; D2)
+Approval qualification: the deterministic names must stay collision-free (the counter advances past any name already in the result).
 Context: `sqlite3ColumnsFromExprList` names the 2nd..5th result columns of one name `a:1`..`a:4`,
 then draws the suffix from `sqlite3_randomness`, a ChaCha20 stream seeded once per process from
 `/dev/urandom` (`unixRandomness`). Three runs of the same go-sqlite3 probe named the 6th column
@@ -276,7 +277,7 @@ Proposal: when the Go fallback is gone, answer such views with the draw replaced
 against the views5 answers: identical except the random digits). Not enabled in `drivers-sqlite-rs`
 until approved.
 
-## ADR-018 (open question for the user): text that is not valid in the database encoding
+## ADR-018: text that is not valid in the database encoding (option (b) approved by the user, 2026-12-11; D3)
 Context: SQLite passes such bytes through `sqlite3_column_text`, and go-sqlite3 into Go strings; tbls
 then writes them raw (Markdown, DOT, ...) or replaced by U+FFFD per byte (JSON). The Rust port's
 values (`sqlite-catalog`, `schema-rs`, every output crate) are Rust strings. In the corrupted
@@ -322,7 +323,11 @@ Dropped so far:
   login body is otherwise identical. Saves up to 200 ms and several requests per run, never
   shown to the user, and removes the declines that existed only because detection needed
   aws-sdk-go-v2 (IMDS answering, `AWS_EC2_METADATA_*`/`AWS_ENDPOINT_URL*`, AWS credentials
-  with a region).
+  with a region). Side effects dropped with it (verified 2026-12-11,
+  `tests/frontdoor/adversarial_adr019.py`): Go's detection resolves the AWS credential chain,
+  so a profile's `credential_process` runs at every Snowflake connection and its stderr is
+  shown (aws-sdk-go-v2 passes `os.Stderr` for MFA prompts); the front door runs no program
+  (ADR-011) and prints nothing, as Go with the kill switch does.
 - Databricks: databricks-sql-go's feature-flag GET
   (`/api/2.0/connector-service/feature-flags/GOLANG/<version>`), whose only use in v1.19.0 is
   deciding the telemetry upload (`TelemetryPolicy::Off` in cmd-rs; `Skip` still fetches), and
@@ -334,6 +339,13 @@ Dropped so far:
   `CreateServiceTimeSeries` and the exporter's own `created self-signed JWT`). Everything the
   Spanner client itself logs is reproduced; the logging proof runs Go with
   `SPANNER_DISABLE_BUILTIN_METRICS=true` on the live endpoint (drivers-spanner-rs README).
+- Snowflake, with `certRevocationCheckMode=ADVISORY|ENABLED` (2026-12-11): gosnowflake's
+  `client_crl_stats` telemetry event (CRL URL, size, download and parse times, number of
+  revoked entries) queued for `/telemetry/send` after each CRL download. The CRL checks
+  themselves (downloads, in-memory and on-disk caches, the hourly cache cleaner) and the
+  OCSP checks (`ocspFailOpen`, `SF_DISABLE_OCSP_CHECKS`: responder requests, the OCSP
+  response cache server and cache file) are kept as operational behaviour
+  (`drivers-snowflake-rs/src/crl.rs`, `src/ocsp.rs`).
 
 User-configurable logging kept (2026-12-10, `crates/goslog`): `GOOGLE_SDK_GO_LOGGING_LEVEL`
 (BigQuery, Spanner, the auth library), Spanner's client-options log, `GRPC_GO_LOG_*` values
@@ -342,16 +354,19 @@ unknown-level error, `DATABRICKS_LOG_LEVEL`'s init-time lines in every command, 
 `MONGODB_LOG_*` values that keep the logger off. Still declined, for the user's review:
 grpc-go `WARNING`/`INFO` diagnostics, gax's experimental `gcp.client.request` warnings,
 gosnowflake `tracing=trace|debug|info|warn` and easy logging, databricks-sql-go events at
-`info` and below, mongo-go-driver logger levels other than off, tbls' own `DEBUG` stack
-traces (Go runtime frames of the Go build), `GODEBUG=http2debug`.
+`info` and below, mongo-go-driver logger levels other than off and a `MONGODB_LOG_PATH` naming
+a file (the topology's logger opens or creates it on every connect, component variables or
+not; found by the 2026-12-11 verification), tbls' own `DEBUG` stack traces (Go runtime
+frames of the Go build), `GODEBUG=http2debug`.
 
 Audit of the port and of tbls' Go dependencies (2026-12-10), beyond the list above:
 - Go does, the port does not, nothing else to drop: OpenTelemetry tracing/metrics hooks in
   the Google clients (otelhttp/otelgrpc), clickhouse-go (span context in the query packet,
   sent empty) and gosnowflake (`traceparent` from a context span) only feed the global
-  providers, which tbls never sets (no-ops in Go too); gosnowflake's CRL telemetry (CRL is
-  Unsupported); Spanner's gRPC/AFE built-in metrics (part of the dropped metrics; the AFE
-  server-timing header is sent only when the user sets `SPANNER_DISABLE_AFE_SERVER_TIMING=false`).
+  providers, which tbls never sets (no-ops in Go too); gosnowflake's CRL telemetry (CRL checks
+  run in Rust since 2026-12-11; the event is listed above as dropped); Spanner's gRPC/AFE
+  built-in metrics (part of the dropped metrics; the AFE server-timing header is sent only
+  when the user sets `SPANNER_DISABLE_AFE_SERVER_TIMING=false`).
 - Not present in Go either: aws-sdk-go-v2 has no client-side monitoring (`AWS_CSM_ENABLED`
   is an SDK v1 feature, ignored by v2), grpc-go has no default stats export, and neither tbls
   nor its dependencies check for updates, report crashes or ping usage endpoints. The Go
@@ -359,13 +374,16 @@ Audit of the port and of tbls' Go dependencies (2026-12-10), beyond the list abo
 - Kept as operational: credential discovery probes (GCE metadata in `crates/gcpauth`, AWS
   IMDS/ECS in `crates/awscore` and the MONGODB-AWS chain), MongoDB server monitoring
   heartbeats, Snowflake heartbeat/session renewal, retries and request ids, user-enabled
-  diagnostics (`SPANNER_ENABLE_END_TO_END_TRACING`), Databricks host-metadata discovery.
+  diagnostics (`SPANNER_ENABLE_END_TO_END_TRACING`), Databricks host-metadata discovery,
+  MongoDB's OCSP responder requests (certificate revocation checking, skipped with
+  `tlsDisableOCSPEndpointCheck` as in Go; 2026-12-11, nothing dropped in mongo-go-driver's
+  compression, OCSP, load-balancer, retry or `timeoutMS` paths).
 - In-band client identification inside requests that are made anyway (no extra request), kept
   identical to Go pending the user's decision (dropping any of them changes request bytes):
   User-Agent / `x-goog-api-client` versions (BigQuery, Spanner, gcpauth's
   `google-byoid-sdk source/... sa-impersonation/... config-lifetime/...` and `cred-type`
   metrics on token requests), aws-sdk-go-v2's `m/...` business-metric ids in the User-Agent,
-  databricks-sdk-go's User-Agent (`auth/`, `cicd/` detection, `upstream/`), MongoDB's
+  databricks-sdk-go's User-Agent (`auth/`, `cicd/`, `runtime/` and AI-`agent/` detection, `upstream/`), MongoDB's
   handshake client metadata (FaaS and container detection), MySQL connection attributes
   (`_client_name`, `_os`, `_platform`, `_pid`; note: the port sends `_client_name`
   `tbls-drivers-mysql-rs` where Go sends `Go-MySQL-Driver`), ClickHouse and MSSQL client host names, and Snowflake's
@@ -373,7 +391,8 @@ Audit of the port and of tbls' Go dependencies (2026-12-10), beyond the list abo
   fields `OS_DETAILS`, `ISA`, `CGO_ENABLED`, `CORE_*`, `LINKING_MODE`, `LIBC_*` are not needed
   operationally and could be dropped; `CLIENT_APP_ID`/`CLIENT_APP_VERSION` must stay).
 
-## ADR-020 (proposed, awaiting the user's approval): authentication that needs an external program or the OS keychain
+## ADR-020: authentication that needs an external program or the OS keychain (approved by the user, 2026-12-11; D1)
+Approval qualification: approved strictly as the existing user-facing authentication integrations; preserve the original trust boundaries and credential security; never use external programs as shortcuts for built-in functionality.
 
 Context: ADR-011 forbids external executables for built-in features unless the user approves.
 These Go authentication paths inherently run a program or use an OS service; the port declines
@@ -403,7 +422,8 @@ Proposal: 2, 3 and 5 run programs the user chose and configured, the same reason
 the platform's browser opener as Go does, and print the sign-in URL to stderr if it fails, as Go
 does. For 4, allow OS keychain bindings (OS bindings like `libc`, no C compiled).
 
-## ADR-021 (proposed, awaiting the user's approval): Go's cgo resolver without libc's resolver; NSS modules glibc would load
+## ADR-021: Go's cgo resolver without libc's resolver; NSS modules glibc would load (decided 2026-12-11, D4: match the released netgo binaries)
+Decision: the reference behavior is the officially released `netgo` binaries. The ported glibc/cgo path is switched off; recording differences caused by changing the reference build are documented and verified.
 
 Context: the reference build the cases were recorded with (`go build`, cgo enabled by
 go-sqlite3) sends some lookups to libc's `getaddrinfo` (`GODEBUG=netdns=cgo`, `LOCALDOMAIN`,
@@ -449,7 +469,8 @@ Open points for the user:
    one is seen in practice; for the lift, map each to the closest behavior (nscd: ignore it, as
    when it is not running).
 
-## ADR-022 (proposed, awaiting the user's approval): macOS and Windows targets; one shared `gosys` crate
+## ADR-022: macOS and Windows targets; one shared `gosys` crate (approved by the user, 2026-12-11; D11)
+Approval qualification: preserve all three platforms and add native CI verification on Linux, macOS and Windows wherever possible.
 
 Context: tbls ships linux, darwin and windows binaries (`.goreleaser/`). The port had six
 Linux-only errno tables applied on every OS (on macOS a refused connection, errno 61, would have
@@ -476,8 +497,8 @@ Points for the user:
    `cargo clippy --target {x86_64,aarch64}-apple-darwin,x86_64-pc-windows-gnu`): see
    `crates/gosys/README.md` and the gonet crate docs for the list.
 
-## ADR-023 (proposed, awaiting the user's approval): stdout/stderr write failures as Go's runtime handles them
-Status: proposed (2026-12-10)
+## ADR-023: stdout/stderr write failures as Go's runtime handles them
+Status: amended 2026-12-11 by the user's general direction (do not keep Go fallbacks merely to reproduce Go runtime behavior): user-visible exit codes and error texts stay; the `RLIMIT_FSIZE` decline goes (Rust handles `EFBIG` as an ordinary write error).
 Context: the front door built every answer in memory and wrote it at the end through
 `std::io`: Rust ignores SIGPIPE and hides `EBADF` on stdout, dies of SIGXFSZ, and exited 1 on
 any write error, where Go exits 0 for `fmt.Print` paths, dies of SIGPIPE on fd 1/2, drops
@@ -491,10 +512,17 @@ meet `EPIPE` then. Proved by `rust/scripts/stdio_harness.py` (see `crates/gostdi
 `doc` and `out -t xlsx` decline while `RLIMIT_FSIZE` is set.
 Points for the user:
 1. A SIGPIPE raised while fd 1 or 2 is a broken pipe is taken to come from them (a write through
-   `std::io` in a driver crate); the kernel does not say which descriptor raised it.
+   `std::io` in a driver crate); the kernel does not say which descriptor raised it. Writes to
+   files Go opens itself run in a `gostdio::file_writes` scope (`out -o`, `completion -o`,
+   `BASH_COMP_DEBUG_FILE`, `doc`'s files), where Go returns `EPIPE` as the write's error even
+   when the path reopens a broken fd 1 or 2 (`-o /dev/stderr`; verifier fix 2026-12-11). Sockets
+   are not affected (Rust's `std::net` and `UnixStream` send with `MSG_NOSIGNAL`).
 2. Transient write errors (a failed write followed by one that succeeds) lose different bytes:
    Go writes each `Fprint`, the port each stream once. Persistent errors are exact.
-3. Not reproduced, deliberately: with `RLIMIT_FSIZE` below the size of go-graphviz's WASM cache
+3. Crates that write to stderr while the command runs use `gostdio::print` (`awscore`'s SDK
+   logger since 2026-12-11), never `eprintln!` (it panics, exit 101, when the write fails).
+   `drivers-mysql-rs` and `drivers-databricks-rs` still use `eprintln!` (their owners' change).
+4. Not reproduced, deliberately: with `RLIMIT_FSIZE` below the size of go-graphviz's WASM cache
    and no cache in `TMPDIR` yet, Go panics at init in every command (`panic: write
    $TMPDIR/go-graphviz/wazero-...tmp: file too large`, exit 2); the Rust build has no WASM
    (ADR-009) and runs. Go's `TMPDIR/go-graphviz` directory itself is not created either.

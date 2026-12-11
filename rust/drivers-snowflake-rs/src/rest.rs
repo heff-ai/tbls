@@ -179,7 +179,7 @@ impl Rest {
     pub fn execute(
         &self,
         method: &str,
-        mut url: Url,
+        url: Url,
         headers: &[(String, String)],
         body: &dyn Fn() -> Result<Vec<u8>>,
         timeout: Duration,
@@ -187,143 +187,173 @@ impl Rest {
         client_timeout: Duration,
         cfg: RetryCfg,
     ) -> Result<HttpResponse> {
-        let mut total_timeout = timeout.as_nanos() as i128;
-        let mut retry_counter: i64 = 0;
-        let mut sleep = Duration::from_secs(1);
-        let client_start_time = now_millis().to_string();
-        let mut guid_replacer: Option<Option<Values>> = None;
-        let mut count_updater: Option<Option<Values>> = None;
-        let mut reason_updater: Option<bool> = None;
-        let is_query = url.path.starts_with(QUERY_REQUEST_PATH);
-        loop {
-            let b = body()?;
-            let req = HttpRequest {
-                method: method.to_string(),
-                url: url.string(),
-                headers: headers.to_vec(),
-                body: b,
-                timeout: client_timeout,
-            };
-            let (res, err) = match self.transport.round_trip(&req) {
-                Ok(r) => {
-                    let retryable =
-                        (500..600).contains(&r.status) || r.status == 429 || r.status == 408;
-                    if !retryable {
-                        return Ok(r);
-                    }
-                    (Some(r), None)
+        retry_execute(
+            &*self.transport,
+            &self.rand,
+            method,
+            url,
+            headers,
+            body,
+            timeout,
+            max_retry_count,
+            client_timeout,
+            cfg,
+        )
+    }
+}
+
+/// `retryHTTP.execute()` over `transport` (the client of a `newRetryHTTP` call).
+#[allow(clippy::too_many_arguments)]
+pub fn retry_execute(
+    transport: &dyn Transport,
+    rand: &Rand,
+    method: &str,
+    mut url: Url,
+    headers: &[(String, String)],
+    body: &dyn Fn() -> Result<Vec<u8>>,
+    timeout: Duration,
+    max_retry_count: i64,
+    client_timeout: Duration,
+    cfg: RetryCfg,
+) -> Result<HttpResponse> {
+    let mut total_timeout = timeout.as_nanos() as i128;
+    let mut retry_counter: i64 = 0;
+    let mut sleep = Duration::from_secs(1);
+    let client_start_time = now_millis().to_string();
+    let mut guid_replacer: Option<Option<Values>> = None;
+    let mut count_updater: Option<Option<Values>> = None;
+    let mut reason_updater: Option<bool> = None;
+    let is_query = url.path.starts_with(QUERY_REQUEST_PATH);
+    loop {
+        let b = body()?;
+        let req = HttpRequest {
+            method: method.to_string(),
+            url: url.string(),
+            headers: headers.to_vec(),
+            body: b,
+            timeout: client_timeout,
+        };
+        let (res, err) = match transport.round_trip(&req) {
+            Ok(r) => {
+                let retryable =
+                    (500..600).contains(&r.status) || r.status == 429 || r.status == 408;
+                if !retryable {
+                    return Ok(r);
                 }
-                Err(TransportError::Unsupported(r)) => return Err(unsupported(r)),
-                Err(TransportError::Go { text, .. }) => (None, Some(text)),
-            };
-            retry_counter += 1;
-            sleep = if is_login_path(&url.path) {
-                self.wait_auth(retry_counter, sleep)
-            } else {
-                self.wait(sleep)
-            };
-            if total_timeout > 0 {
-                total_timeout -= sleep.as_nanos() as i128;
+                (Some(r), None)
             }
-            if (!timeout.is_zero() && total_timeout <= 0) || retry_counter > max_retry_count {
-                if let Some(e) = err {
-                    return Err(go(e));
-                }
-                if let Some(r) = res {
-                    return Err(go(format!(
-                        "timeout after {} and {} attempts. HTTP Status: {}. Hanging?",
-                        crate::godur::duration_string(timeout.as_nanos() as i64),
-                        retry_counter,
-                        r.status
-                    )));
-                }
+            Err(TransportError::Unsupported(r)) => return Err(unsupported(r)),
+            Err(TransportError::Go { text, .. }) => (None, Some(text)),
+        };
+        retry_counter += 1;
+        sleep = if is_login_path(&url.path) {
+            wait_auth(rand, retry_counter, sleep)
+        } else {
+            wait(rand, sleep)
+        };
+        if total_timeout > 0 {
+            total_timeout -= sleep.as_nanos() as i128;
+        }
+        if (!timeout.is_zero() && total_timeout <= 0) || retry_counter > max_retry_count {
+            if let Some(e) = err {
+                return Err(go(e));
             }
-            // requestGUIDReplacer: created once, from the URL at the first retry.
-            if guid_replacer.is_none() {
-                let vals = match neturl::parse_query(&url.raw_query) {
-                    Ok((v, None)) if !neturl::values_get(&v, "request_guid").is_empty() => Some(v),
+            if let Some(r) = res {
+                return Err(go(format!(
+                    "timeout after {} and {} attempts. HTTP Status: {}. Hanging?",
+                    crate::godur::duration_string(timeout.as_nanos() as i64),
+                    retry_counter,
+                    r.status
+                )));
+            }
+        }
+        // requestGUIDReplacer: created once, from the URL at the first retry.
+        if guid_replacer.is_none() {
+            let vals = match neturl::parse_query(&url.raw_query) {
+                Ok((v, None)) if !neturl::values_get(&v, "request_guid").is_empty() => Some(v),
+                _ => None,
+            };
+            guid_replacer = Some(vals);
+        }
+        if let Some(Some(vals)) = guid_replacer.as_mut() {
+            vals.remove("request_guid");
+            vals.entry("request_guid".to_string())
+                .or_default()
+                .push(new_uuid());
+            url.raw_query = neturl::values_encode(vals);
+        }
+        if count_updater.is_none() {
+            let vals = if is_query {
+                match neturl::parse_query(&url.raw_query) {
+                    Ok((v, None)) => Some(v),
                     _ => None,
-                };
-                guid_replacer = Some(vals);
-            }
-            if let Some(Some(vals)) = guid_replacer.as_mut() {
-                vals.remove("request_guid");
-                vals.entry("request_guid".to_string())
-                    .or_default()
-                    .push(new_uuid());
-                url.raw_query = neturl::values_encode(vals);
-            }
-            if count_updater.is_none() {
-                let vals = if is_query {
-                    match neturl::parse_query(&url.raw_query) {
-                        Ok((v, None)) => Some(v),
-                        _ => None,
+                }
+            } else {
+                None
+            };
+            count_updater = Some(vals);
+        }
+        if let Some(Some(vals)) = count_updater.as_mut() {
+            vals.remove("retryCount");
+            vals.entry("retryCount".to_string())
+                .or_default()
+                .push(retry_counter.to_string());
+            url.raw_query = neturl::values_encode(vals);
+        }
+        if reason_updater.is_none() {
+            let on = is_query
+                && !matches!(
+                    cfg,
+                    RetryCfg::Cfg {
+                        include_retry_reason: false
                     }
-                } else {
-                    None
-                };
-                count_updater = Some(vals);
-            }
-            if let Some(Some(vals)) = count_updater.as_mut() {
-                vals.remove("retryCount");
-                vals.entry("retryCount".to_string())
+                );
+            reason_updater = Some(on);
+        }
+        if reason_updater == Some(true) {
+            let reason = res.as_ref().map(|r| r.status).unwrap_or(0);
+            // url.Query() drops a malformed query part silently.
+            let (mut q, _) = neturl::parse_query(&url.raw_query).unwrap_or_default();
+            q.remove("retryReason");
+            q.entry("retryReason".to_string())
+                .or_default()
+                .push(reason.to_string());
+            url.raw_query = neturl::values_encode(&q);
+        }
+        if is_query {
+            let (mut q, _) = neturl::parse_query(&url.raw_query).unwrap_or_default();
+            if !q.contains_key("clientStartTime") {
+                q.entry("clientStartTime".to_string())
                     .or_default()
-                    .push(retry_counter.to_string());
-                url.raw_query = neturl::values_encode(vals);
-            }
-            if reason_updater.is_none() {
-                let on = is_query
-                    && !matches!(
-                        cfg,
-                        RetryCfg::Cfg {
-                            include_retry_reason: false
-                        }
-                    );
-                reason_updater = Some(on);
-            }
-            if reason_updater == Some(true) {
-                let reason = res.as_ref().map(|r| r.status).unwrap_or(0);
-                // url.Query() drops a malformed query part silently.
-                let (mut q, _) = neturl::parse_query(&url.raw_query).unwrap_or_default();
-                q.remove("retryReason");
-                q.entry("retryReason".to_string())
-                    .or_default()
-                    .push(reason.to_string());
+                    .push(client_start_time.clone());
                 url.raw_query = neturl::values_encode(&q);
             }
-            if is_query {
-                let (mut q, _) = neturl::parse_query(&url.raw_query).unwrap_or_default();
-                if !q.contains_key("clientStartTime") {
-                    q.entry("clientStartTime".to_string())
-                        .or_default()
-                        .push(client_start_time.clone());
-                    url.raw_query = neturl::values_encode(&q);
-                }
-            }
-            std::thread::sleep(sleep);
         }
+        std::thread::sleep(sleep);
     }
+}
 
-    /// `calculateWaitBeforeRetryForAuthRequest`.
-    fn wait_auth(&self, attempt: i64, curr: Duration) -> Duration {
-        let curr_s = curr.as_secs_f64();
-        let jitter = 0.5 * curr_s * self.range(-1.0, 1.0);
-        let s = self.range(curr_s + jitter, 2f64.powi(attempt as i32) + jitter);
-        Duration::from_nanos((s * 1e9).max(0.0) as u64)
-    }
+/// `calculateWaitBeforeRetryForAuthRequest`.
+fn wait_auth(rand: &Rand, attempt: i64, curr: Duration) -> Duration {
+    let curr_s = curr.as_secs_f64();
+    let jitter = 0.5 * curr_s * range(rand, -1.0, 1.0);
+    let s = range(rand, curr_s + jitter, 2f64.powi(attempt as i32) + jitter);
+    Duration::from_nanos((s * 1e9).max(0.0) as u64)
+}
 
-    /// `calculateWaitBeforeRetry`.
-    fn wait(&self, sleep: Duration) -> Duration {
-        let base = 1000i64;
-        let bound = (sleep.as_millis() as i64) * 3;
-        let r = self.rand.int63n(bound - base) + base;
-        Duration::from_millis(r.min(16_000) as u64)
-    }
+/// `calculateWaitBeforeRetry`.
+fn wait(rand: &Rand, sleep: Duration) -> Duration {
+    let base = 1000i64;
+    let bound = (sleep.as_millis() as i64) * 3;
+    let r = rand.int63n(bound - base) + base;
+    Duration::from_millis(r.min(16_000) as u64)
+}
 
-    fn range(&self, min: f64, max: f64) -> f64 {
-        self.rand.float64() * (max - min) + min
-    }
+fn range(rand: &Rand, min: f64, max: f64) -> f64 {
+    rand.float64() * (max - min) + min
+}
 
+impl Rest {
     /// `postRestful`.
     pub fn post(
         &self,
@@ -668,7 +698,12 @@ pub fn decode_resp(resp: &HttpResponse, t: &'static gojson::GoType) -> Result<Va
 impl Rest {
     /// `b, err := io.ReadAll(resp.Body); if err != nil { logger.Errorf("failed to extract
     /// HTTP response body. err: %v", err); return err }` at `source`.
-    pub fn read_body_or_log(&self, resp: &HttpResponse, source: &str, sid: Option<i64>) -> Result<()> {
+    pub fn read_body_or_log(
+        &self,
+        resp: &HttpResponse,
+        source: &str,
+        sid: Option<i64>,
+    ) -> Result<()> {
         match &resp.body_err {
             None => Ok(()),
             Some(Error::Go(m)) => {

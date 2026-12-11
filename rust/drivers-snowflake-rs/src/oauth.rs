@@ -55,7 +55,9 @@ fn check_redirect_uri(cfg: &Config) -> Result<()> {
     })?;
     let p = u.port();
     if !p.is_empty() && p.parse::<i64>().is_err() {
-        return Err(unsupported("oauthRedirectURI port out of range (strconv.Atoi)"));
+        return Err(unsupported(
+            "oauthRedirectURI port out of range (strconv.Atoi)",
+        ));
     }
     Ok(())
 }
@@ -191,7 +193,9 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
                 if failure {
                     return Ok(RoundTrip::Err(retrieve("", "", "")?));
                 }
-                return Ok(RoundTrip::Err(format!("oauth2: cannot parse response: {e}")));
+                return Ok(RoundTrip::Err(format!(
+                    "oauth2: cannot parse response: {e}"
+                )));
             }
             let get = |k: &str| gohttp::url::values_get(&vals, k).to_string();
             (
@@ -204,7 +208,9 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
         _ => {
             let parsed = match gojsonc::check_valid(body) {
                 Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-                    return Err(unsupported("a JSON syntax error text Go quotes with Unicode tables"));
+                    return Err(unsupported(
+                        "a JSON syntax error text Go quotes with Unicode tables",
+                    ));
                 }
                 Err(m) => Err(m),
                 Ok(()) => {
@@ -331,9 +337,10 @@ pub fn authenticate_by_client_credentials(
     let t: &dyn Transport = match transport {
         Some(t) => t.as_ref(),
         None => {
-            owned = crate::transport::GoHttp::with(
+            owned = crate::transport::GoHttp::with_revocation(
                 crate::transport::TransportKind::OAuth,
                 crate::transport::DsnProxy::from_config(cfg).as_ref(),
+                crate::crl::revocation_hook(cfg, &crate::log::Logger::default())?,
             )?;
             &owned
         }

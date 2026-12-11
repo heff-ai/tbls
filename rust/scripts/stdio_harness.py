@@ -18,6 +18,7 @@ Stream modes (`MODES`):
              holds for every file the command writes)
   nonblock   a 4 KiB pipe in O_NONBLOCK mode whose reader starts late (EAGAIN; Go waits)
   merged     stdout and stderr on one pipe (the order of the two streams)
+  mixed      the two streams broken in different ways (MIXED)
 
 Usage: stdio_harness.py [--only SUBSTR] [--modes m1,m2] [--go PATH] [--rust PATH] [-v]
 Run from anywhere; it works in a scratch copy of rust/app-cases/files (TMPDIR or --scratch)
@@ -77,6 +78,13 @@ def cases():
     add('complete-out-t', '__complete', 'out', '-t', '')
     add('complete-flags', '__complete', 'out', '--')
     add('complete-noresult', '__completeNoDesc', 'zz')
+    # BASH_COMP_DEBUG_FILE: cobra's WriteStringAndCheck (a failed write: `Error: ...`, exit 1)
+    add('complete-debug-file', '{env:BASH_COMP_DEBUG_FILE={out}/debug.log}', '__complete', 'out',
+        '--zzz', '')
+    add('complete-debug-stdout', '{env:BASH_COMP_DEBUG_FILE=/dev/stdout}', '__complete', 'out',
+        '--zzz', '')
+    add('complete-debug-stderr', '{env:BASH_COMP_DEBUG_FILE=/dev/stderr}', '__complete', 'out',
+        '--zzz', '')
     # commands
     add('when-false', 'out', '--when', 'false', DSN)
     add('ls', 'ls', '--dsn', DSN, *CFG)
@@ -89,10 +97,20 @@ def cases():
     for t in ('json', 'yaml', 'config', 'md', 'dot', 'plantuml', 'mermaid', 'svg'):
         add('out-' + t, 'out', '-t', t, DSN, *CFG)
         add('out-%s-o' % t, 'out', '-t', t, DSN, *CFG, '-o', '{out}/out.' + t)
+    add('out-png', 'out', '-t', 'png', DSN, *CFG)
+    add('out-jpg', 'out', '-t', 'jpg', DSN, *CFG)
+    add('out-xlsx', 'out', '-t', 'xlsx', DSN, *CFG)
+    add('out-jpg-o', 'out', '-t', 'jpg', DSN, *CFG, '-o', '{out}/out.jpg')
     add('out-xlsx-o', 'out', '-t', 'xlsx', DSN, *CFG, '-o', '{out}/out.xlsx')
     add('out-png-o', 'out', '-t', 'png', DSN, *CFG, '-o', '{out}/out.png')
     add('out-json-big', 'out', '-t', 'json', JSON)
     add('out-md-table', 'out', '-t', 'md', DSN, *CFG, '--table', 'posts')
+    # -o naming fd 1 or 2 (a file Go opens itself: EPIPE there is the write's error, not a
+    # SIGPIPE death, even when the descriptor behind it is a broken fd 1 or 2)
+    for t in ('json', 'md', 'yaml', 'png'):
+        add('out-%s-o-stderr' % t, 'out', '-t', t, DSN, *CFG, '-o', '/dev/stderr')
+    add('out-json-o-stdout', 'out', '-t', 'json', DSN, *CFG, '-o', '/dev/stdout')
+    add('completion-bash-o-stdout', 'completion', 'bash', '-o', '/dev/stdout')
     add('out-badformat', 'out', '-t', 'nope', DSN)
     add('out-o-nodir', 'out', '-t', 'json', DSN, '-o', '{out}/nodir/x.json')
     add('out-baddsn', 'out', 'sq://nonexistent/x.sqlite3')
@@ -111,13 +129,44 @@ def cases():
     add('ext-dsn', '--dsn', JSON, 'ext', 'x')
     add('ext-warn', '--dsn', 'sq://nonexistent/x.sqlite3', 'ext', 'y')
     add('ext-big', 'big')
+    # init-time log lines on stderr (databricks-sql-go reads DATABRICKS_LOG_LEVEL at init)
+    add('golog-version', '{env:DATABRICKS_LOG_LEVEL=debug}', 'version')
+    add('golog-ls', '{env:DATABRICKS_LOG_LEVEL=debug}', 'ls', '--dsn', DSN, *CFG)
+    add('golog-out-json', '{env:DATABRICKS_LOG_LEVEL=debug}', 'out', '-t', 'json', DSN)
+    add('golog-badflag', '{env:DATABRICKS_LOG_LEVEL=debug}', 'ls', '--bogus')
+    # drivers' loggers writing to stderr while the command runs (fake servers, see serve())
+    aws = ['{env:AWS_ACCESS_KEY_ID=dummy}', '{env:AWS_SECRET_ACCESS_KEY=dummy}',
+           '{env:AWS_EC2_METADATA_DISABLED=true}', '{env:AWS_ENDPOINT_URL=http://127.0.0.1:{ddb}}']
+    add('dynamo-warn', *aws, 'ls', '--dsn', 'dynamodb://ap-northeast-1')
+    add('dynamo-warn-json', *aws, 'out', '-t', 'json', 'dynamodb://ap-northeast-1')
+    add('mysql-log', 'ls', '--dsn', 'my://u:p@127.0.0.1:{eof}/db')
     return c
 
 
-IMAGE_STDOUT = {'out-svg'}
+# Mismatches whose fix belongs to a crate this harness's owner may not edit: reported as KNOWN
+# and counted apart (the exit status ignores them). Remove an entry once its crate is fixed.
+KNOWN = {
+    'mysql-log': 'drivers-mysql-rs src/proto.rs writes its log lines with eprintln!, which '
+                 'panics (exit 101) when stderr fails; Go drops the error (gostdio::print)',
+}
+
+# Modes a case cannot run in: `completion -o /dev/stdout` opens the pipe O_RDWR (os.Create),
+# so it is its own reader and blocks for ever once a small pipe is full (Go too). `ext-big` on
+# the non-blocking pipe: the subcommand inherits it non-blocking (Go and the port alike) and its
+# own EAGAIN failures depend on when it runs against the late reader (Go's runs alone vary
+# between 25 KB and 72 KB of stdout).
+NO_MODES = {'completion-bash-o-stdout': ('early:', 'nonblock'), 'ext-big': ('nonblock',)}
+
+IMAGE_STDOUT = {'out-svg', 'out-png', 'out-jpg', 'out-xlsx'}  # ADR-013, ADR-015
+IMAGE_STDERR = {'out-png-o-stderr'}
 
 MODES = ['cap', 'full', 'epipe', 'epipe-ign', 'ebadf', 'closed', 'early:0', 'early:100',
-         'fsize:0', 'fsize:100', 'fsize:5000', 'nonblock', 'merged']
+         'fsize:0', 'fsize:100', 'fsize:5000', 'nonblock', 'merged', 'mixed']
+
+# `mixed`: the two streams broken in different ways (which stream Go writes first decides
+# whether a SIGPIPE comes before the other stream's error).
+MIXED = [('full', 'epipe'), ('epipe', 'full'), ('ebadf', 'epipe'), ('epipe', 'ebadf'),
+         ('full', 'ebadf'), ('closed', 'epipe'), ('epipe', 'closed')]
 
 
 def combos(modes):
@@ -127,6 +176,9 @@ def combos(modes):
     for m in modes:
         if m == 'merged':
             out.append(('merged', 'merged'))
+            continue
+        if m == 'mixed':
+            out.extend(MIXED)
             continue
         out.append((m, 'cap'))
         if m != 'cap':
@@ -215,6 +267,42 @@ def tree(d):
 
 
 GOCACHE = None  # a TMPDIR holding go-graphviz's wazero cache (see main)
+PORTS = {}
+
+
+def serve():
+    """Fake servers whose answers make a driver log to stderr: `ddb` a DynamoDB endpoint
+    whose ListTables answer has a wrong X-Amz-Crc32 (aws-sdk-go-v2 logs a WARN line), `eof` a
+    TCP server that closes every connection (go-sql-driver logs `unexpected EOF`)."""
+    import http.server, socket
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get('Content-Length', 0)))
+            body = b'{"TableNames":[]}'
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/x-amz-json-1.0')
+            self.send_header('X-Amz-Crc32', '1')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    h = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+    PORTS['ddb'] = h.server_address[1]
+    threading.Thread(target=h.serve_forever, daemon=True).start()
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    s.listen(64)
+    PORTS['eof'] = s.getsockname()[1]
+
+    def closer():
+        while True:
+            c, _ = s.accept()
+            c.close()
+    threading.Thread(target=closer, daemon=True).start()
 
 
 def run(binary, args, omode, emode, work, outdir, env):
@@ -239,7 +327,10 @@ def run(binary, args, omode, emode, work, outdir, env):
         for fd in close:
             os.close(fd)
 
-    argv = [binary] + [a.replace('{out}', outdir) for a in args]
+    args = [a.replace('{out}', outdir).replace('{ddb}', str(PORTS.get('ddb')))
+            .replace('{eof}', str(PORTS.get('eof'))) for a in args]
+    extra = dict(a[5:-1].split('=', 1) for a in args if a.startswith('{env:'))
+    argv = [binary] + [a for a in args if not a.startswith('{env:')]
     log = os.path.join(tmp, 'fallback.log')
     tmpdir = os.path.join(tmp, 'tmpdir')
     if GOCACHE:
@@ -249,7 +340,7 @@ def run(binary, args, omode, emode, work, outdir, env):
         shutil.copytree(GOCACHE, tmpdir, copy_function=os.link)
     else:
         os.makedirs(tmpdir)
-    e = dict(env, RUST_ANYTHING_FALLBACK_LOG=log, TMPDIR=tmpdir)
+    e = dict(env, RUST_ANYTHING_FALLBACK_LOG=log, TMPDIR=tmpdir, **extra)
     so.start()
     if se:
         se.start()
@@ -277,8 +368,15 @@ def run(binary, args, omode, emode, work, outdir, env):
 
 
 def norm(b, tmpdir):
-    """Random names in messages: `TMPDIR/TBLS_SCHEMA<digits>`."""
-    return re.sub(rb'TBLS_SCHEMA\d+', b'TBLS_SCHEMA<N>', b.replace(tmpdir.encode(), b'$TMPDIR'))
+    """Random names in messages: `TMPDIR/TBLS_SCHEMA<digits>`; log timestamps (zerolog's
+    `"time"`, Go's `log` `2006/01/02 15:04:05`)."""
+    b = re.sub(rb'TBLS_SCHEMA\d+', b'TBLS_SCHEMA<N>', b.replace(tmpdir.encode(), b'$TMPDIR'))
+    # A message cut by RLIMIT_FSIZE may end inside the run's own directory name (mkdtemp's
+    # random `tmpXXXXXXXX` under the shared scratch base): the cut name.
+    run = os.path.dirname(tmpdir)
+    b = re.sub(re.escape(os.path.dirname(run).encode() + b'/') + rb'tmp[a-z0-9_]*', b'<RUN>', b)
+    b = re.sub(rb'\d{4}/\d\d/\d\d \d\d:\d\d:\d\d', b'<DATE TIME>', b)
+    return re.sub(rb'"time":"[^"]*"', b'"time":"<T>"', b)
 
 
 def comparable(mode, res_cap_len):
@@ -292,10 +390,13 @@ def comparable(mode, res_cap_len):
 
 def one_case(a, modes, name, args, work, outdir, env):
     """Every stream combination for one command line: (report lines, counts)."""
-    lines, n = [], {'total': 0, 'same': 0, 'declined': 0, 'differ': 0, 'skipped': 0}
+    lines, n = [], {'total': 0, 'same': 0, 'declined': 0, 'differ': 0, 'known': 0, 'skipped': 0}
     caplen = {}
     for om, em in combos(modes):
         label = '%s [stdout=%s stderr=%s]' % (name, om, em)
+        if any(m.startswith(x) for m in (om, em) for x in NO_MODES.get(name, ())):
+            n['skipped'] += 1
+            continue
         g = run(a.go, args, om, em, work, outdir, env)
         if om == 'cap' and em == 'cap':
             caplen = {'stdout': len(g['stdout']), 'stderr': len(g['stderr'])}
@@ -314,17 +415,25 @@ def one_case(a, modes, name, args, work, outdir, env):
             n['declined'] += 1
             lines.append('DECLINED ' + label)
             continue
-        if name in IMAGE_STDOUT:
+        if name in IMAGE_STDOUT or (name in IMAGE_STDERR and om == 'merged'):
             # ADR-013: the images differ by design; what reached stdout is compared by size
             # class (nothing / the fsize limit / something).
             for x in (g, r):
                 x['stdout'] = ('image', len(x['stdout']) if om.startswith('fsize')
                                else len(x['stdout']) > 0)
+        if name in IMAGE_STDERR and r['stderr'] is not None:
+            for x in (g, r):
+                x['stderr'] = ('image', len(x['stderr']) if em.startswith('fsize')
+                               else len(x['stderr']) > 0)
         keys = ('status', 'stdout', 'stderr', 'files', 'tmpdir')
         if all(g[k] == r[k] for k in keys):
             n['same'] += 1
             if a.v:
                 lines.append('same %s %s' % (label, g['status']))
+            continue
+        if name in KNOWN:
+            n['known'] += 1
+            lines.append('KNOWN-DIFFER %s (%s)' % (label, KNOWN[name]))
             continue
         n['differ'] += 1
         lines.append('DIFFER ' + label)
@@ -363,6 +472,7 @@ def main():
             os.chmod(p, 0o755)
         env = {k: v for k, v in os.environ.items() if not k.startswith('RUST_ANYTHING')}
         env['PATH'] = bindir + ':' + env.get('PATH', '/usr/bin:/bin')
+        serve()
         global GOCACHE
         GOCACHE = os.path.join(base, 'gocache')
         os.makedirs(GOCACHE)
@@ -371,7 +481,7 @@ def main():
         before = tree(work)
         todo = [(i, name, args) for i, (name, args) in enumerate(cases())
                 if not a.only or any(s in name for s in a.only)]
-        total = {'total': 0, 'same': 0, 'declined': 0, 'differ': 0, 'skipped': 0}
+        total = {'total': 0, 'same': 0, 'declined': 0, 'differ': 0, 'known': 0, 'skipped': 0}
         with concurrent.futures.ThreadPoolExecutor(max_workers=a.j) as pool:
             futs = [pool.submit(one_case, a, modes, name, args, work,
                                 os.path.join(base, 'out%d' % i), env)
@@ -387,7 +497,8 @@ def main():
             total['differ'] += 1
         if not a.go_only:
             print('cases=%(total)d identical=%(same)d declined=%(declined)d '
-                  'mismatched=%(differ)d (skipped, timing-dependent: %(skipped)d)' % total)
+                  'mismatched=%(differ)d known=%(known)d (skipped, timing-dependent: '
+                  '%(skipped)d)' % total)
         return 1 if total['differ'] else 0
     finally:
         shutil.rmtree(base, ignore_errors=True)

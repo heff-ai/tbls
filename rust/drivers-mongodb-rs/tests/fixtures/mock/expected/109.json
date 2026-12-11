@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37185/mockdb?loadBalanced=true&directConnection=true",
+ "error": "error validating uri: loadBalanced cannot be set to true if the direct connection option is specified",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "lb"
+}

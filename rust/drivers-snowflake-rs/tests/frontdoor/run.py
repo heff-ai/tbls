@@ -62,8 +62,9 @@ PLATFORM = re.compile(r',"PLATFORM":\[[^\]]*\]')
 PLATFORMS = {'go_detected': 0, 'rust_not_disabled': 0}
 
 
-def norm_platform(body, side):
-    if '"CLIENT_ENVIRONMENT"' not in body:
+def norm_platform(body, side, path='/session/v1/login-request'):
+    # only the login request carries PLATFORM (Okta's authenticator-request has none in Go)
+    if '"CLIENT_ENVIRONMENT"' not in body or path != '/session/v1/login-request':
         return body
     found = PLATFORM.findall(body)
     if side == 'rust' and found != [',"PLATFORM":["disabled"]']:
@@ -83,7 +84,7 @@ def norm_requests(log, side='go'):
             continue
         hs = ['%s: %s' % (k, '<n>' if k.lower() == 'content-length' else v) for k, v in r['headers']]
         text = '%s %s\n%s\n\n%s' % (r['method'], target, '\n'.join(hs),
-                                     norm_jwt(norm_text(norm_platform(r['body'], side))))
+                                     norm_jwt(norm_text(norm_platform(r['body'], side, path))))
         (chunks if path.startswith('/chunks/') else main).append(text)
     return main + sorted(chunks), tele
 

@@ -155,6 +155,7 @@ fn env_at(cwd: &Path) -> GoEnv {
     GoEnv {
         cwd: Some(cwd.to_str().expect("utf-8").to_string()),
         east_asian: false,
+        escaped: false,
     }
 }
 
@@ -197,6 +198,7 @@ fn files_and_diffs_match_go() {
                 let env = GoEnv {
                     cwd: None,
                     east_asian: false,
+                    escaped: false,
                 };
                 match diff_schemas(&s, &s2, &c, &c2, &env) {
                     Ok(d) => (d, None, String::new(), None),

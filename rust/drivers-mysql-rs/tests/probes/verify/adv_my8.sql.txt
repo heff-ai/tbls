@@ -1,0 +1,35 @@
+CREATE DATABASE adv CHARACTER SET utf8mb4;
+USE adv;
+SET sql_generate_invisible_primary_key = ON;
+CREATE TABLE gipk (a int, b varchar(10) COMMENT 'tab\there\nnewline ''q'' "dq" \\ back');
+SET sql_generate_invisible_primary_key = OFF;
+CREATE TABLE `🎉 emoji` (`列` int PRIMARY KEY COMMENT '絵文字 🎉', `sp ace` int INVISIBLE, x json, g geometry NOT NULL SRID 4326, SPATIAL INDEX(g)) COMMENT='テーブル 🎉';
+CREATE TABLE fx (id int PRIMARY KEY, a int, b varchar(20), j json, INDEX f1 ((a+1)), INDEX f2 (a DESC, b(5)), INDEX f3 ((CAST(j->'$.tags' AS UNSIGNED ARRAY))), FULLTEXT INDEX ft (b) WITH PARSER ngram, UNIQUE KEY u1 (b, a));
+CREATE TABLE fxonly (id int PRIMARY KEY, a int, INDEX only_fn ((a*2)));
+CREATE TABLE defs (id int PRIMARY KEY, b bit(3) DEFAULT b'101', bn binary(4) DEFAULT 0x41424344, vb varbinary(8) DEFAULT 'ab', d decimal(10,3) DEFAULT 1.5, f float DEFAULT 1.25, dbl double DEFAULT 1e300, ts timestamp(6) DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6), dt datetime DEFAULT '2020-01-01 00:00:00', e enum('a','b''c','d,e') DEFAULT 'b''c', s set('x','y') DEFAULT 'x,y', t text DEFAULT ('expr'), j json DEFAULT (JSON_ARRAY()), y year DEFAULT 2024, n varchar(4) DEFAULT 'NULL', em varchar(4) DEFAULT '', u bigint unsigned DEFAULT 18446744073709551615, gen int AS (id * 2) VIRTUAL INVISIBLE, gs varchar(10) AS (concat(e, '`')) STORED);
+CREATE TABLE chk (id int PRIMARY KEY, a int, CONSTRAINT c1 CHECK (a > 0) NOT ENFORCED, CONSTRAINT `c 2` CHECK (a <> 5), CHECK (a < 100));
+CREATE TABLE parent (a int, b int, PRIMARY KEY (a, b), UNIQUE KEY ub (b));
+CREATE TABLE child (id int PRIMARY KEY, pa int, pb int, self_id int, CONSTRAINT fk_comp FOREIGN KEY (pa, pb) REFERENCES parent (a, b) ON DELETE SET NULL ON UPDATE CASCADE, CONSTRAINT fk_uniq FOREIGN KEY (pb) REFERENCES parent (b) ON DELETE RESTRICT, CONSTRAINT fk_self FOREIGN KEY (self_id) REFERENCES child (id) ON DELETE NO ACTION);
+CREATE TABLE part (id int, d date, PRIMARY KEY (id, d)) PARTITION BY RANGE (YEAR(d)) (PARTITION p0 VALUES LESS THAN (2000), PARTITION p1 VALUES LESS THAN MAXVALUE);
+CREATE TABLE `pct%s` (id int PRIMARY KEY);
+CREATE TABLE `UPPER` (id int PRIMARY KEY);
+CREATE TABLE `upper2` (id int PRIMARY KEY) AUTO_INCREMENT=5;
+CREATE TABLE ai (id int AUTO_INCREMENT PRIMARY KEY) AUTO_INCREMENT=12345 COMMENT 'AUTO_INCREMENT=99 in comment';
+CREATE VIEW v1 AS SELECT * FROM child;
+CREATE VIEW `v 2` AS SELECT v1.id FROM v1 JOIN parent p ON p.a = v1.pa;
+CREATE ALGORITHM=TEMPTABLE SQL SECURITY INVOKER VIEW v3 AS SELECT 'it''s' AS q, `🎉 emoji`.`列` FROM `🎉 emoji`;
+CREATE TABLE trg (id int PRIMARY KEY, n int);
+DELIMITER //
+CREATE TRIGGER t_bi BEFORE INSERT ON trg FOR EACH ROW BEGIN
+  -- comment with ; semicolon
+  SET NEW.n = NEW.n + 1;
+END//
+CREATE TRIGGER t_ai BEFORE INSERT ON trg FOR EACH ROW FOLLOWS t_bi SET @x = 1//
+CREATE PROCEDURE p_noargs() BEGIN SELECT 1; END//
+CREATE PROCEDURE p_args(IN a int, OUT b varchar(10), INOUT c decimal(5,2)) SQL SECURITY INVOKER COMMENT 'proc' BEGIN SET b = 'x'; END//
+CREATE FUNCTION f_det(x int) RETURNS int DETERMINISTIC RETURN x + 1//
+CREATE FUNCTION `f weird`(`a b` varchar(5), c json) RETURNS json DETERMINISTIC RETURN c//
+DELIMITER ;
+CREATE DATABASE adv2; CREATE TABLE adv2.ext (id int PRIMARY KEY);
+CREATE TABLE xdb (id int PRIMARY KEY, e int, CONSTRAINT fk_x FOREIGN KEY (e) REFERENCES adv2.ext (id));
+CREATE TABLE seq_like (id int PRIMARY KEY);

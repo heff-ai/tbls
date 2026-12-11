@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "error": "failed to get table info: Source IP address: 1.2.3.4 is blocked by Databricks IP ACL for workspace: 1"
+}

@@ -1,0 +1,9 @@
+CASES = []
+def c(name, url, args=None, timeout=300):
+    case = {"name": name, "dsn": {"url": url}, "env": {}, "timeout": timeout}
+    if args: case["args"] = args
+    CASES.append(case)
+for sch, port in [("my", 47401), ("maria", 47403)]:
+    for db in ["bigv", "bigv2"]:
+        for q in ["", "?interpolateParams=true", "?compress=true", "?compress=true&interpolateParams=true", "?tls=skip-verify", "?tls=skip-verify&compress=true", "?maxAllowedPacket=0", "?maxAllowedPacket=16777216"]:
+            c(f"{sch}-{db}{q}", f"{sch}://root:mypass@127.0.0.1:{port}/{db}{q}")

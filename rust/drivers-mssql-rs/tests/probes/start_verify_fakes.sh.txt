@@ -1,0 +1,18 @@
+#!/bin/sh
+# Extra scripted fronts for verify_adv5.py.txt / verify_adv7.py.txt (run from <S>/h after
+# start_fakes.sh; K = the PKI directory with the certificates listed in README.md).
+K=${K:-../pki}
+port=47530
+for spec in wronghost cnonly wild iponly sha1:seclevel0=1 rsa1024:seclevel0=1 expired notyet ecdsa p384 ed pss v1 selfv1 leaf leafchain:key=$K/leaf.key server:tls13=1 server:tls12=1 ecdsa:tls12=1 ed:tls12=1 pss:tls12=1 v1:tls12=1; do
+  n=${spec%%:*}; extra=""; [ "$spec" != "$n" ] && extra=$(echo ${spec#*:} | tr ':' ' ')
+  keyarg="key=$K/$n.key"; case "$extra" in *key=*) keyarg="";; esac
+  nohup python3 fakesql.py $port sql enc=1 cert=$K/$n.pem $keyarg $extra log=fake2.log >/dev/null 2>&1 &
+  port=$((port+1))
+done
+for spec in 47560:expired 47561:ecdsa 47562:v1 47563:wronghost 47564:ed; do
+  nohup python3 fakesql.py ${spec%%:*} strict cert=$K/${spec#*:}.pem key=$K/${spec#*:}.key log=fake2.log >/dev/null 2>&1 &
+done
+nohup python3 fakesql.py 47565 ntlm pass=ſtraße flags=0x00008201 log=fake2.log >/dev/null 2>&1 &
+nohup python3 fakesql.py 47566 ntlm pass=ſtraße log=fake2.log >/dev/null 2>&1 &
+pkill -f fakebrowser.py; sleep 0.5
+BROWSER_ENC=utf-8 nohup python3 fakebrowser.py INSTX=47510 SqlExpress=47510 OTHER=0x STRAßE=47510 ᾀX=47510 ǆI=47510 >/dev/null 2>&1 &

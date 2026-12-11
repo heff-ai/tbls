@@ -287,8 +287,9 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
         }
         AuthType::Okta => {
             let saml = crate::okta::authenticate_by_saml(rest, input)?;
-            raw_saml = String::from_utf8(saml)
-                .map_err(|_| unsupported("a non-UTF-8 SAML response (json.Marshal of the string)"))?;
+            raw_saml = String::from_utf8(saml).map_err(|_| {
+                unsupported("a non-UTF-8 SAML response (json.Marshal of the string)")
+            })?;
         }
         AuthType::Jwt => {
             authenticator = "SNOWFLAKE_JWT";
@@ -340,6 +341,7 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
                 cfg,
                 &crate::wif::Clients {
                     custom: input.custom_transport.clone(),
+                    revocation: crate::crl::revocation_hook(cfg, &rest.logger)?,
                 },
             )?;
             authenticator = "WORKLOAD_IDENTITY";
@@ -630,9 +632,7 @@ pub fn check_supported(cfg: &Config) -> Result<()> {
         | AuthType::Pat
         | AuthType::Okta
         | AuthType::WorkloadIdentityFederation => Ok(()),
-        AuthType::UsernamePasswordMfa => {
-            keychain(cfg.client_request_mfa_token != Bool::False)
-        }
+        AuthType::UsernamePasswordMfa => keychain(cfg.client_request_mfa_token != Bool::False),
         AuthType::OAuthClientCredentials => {
             keychain(cfg.client_store_temporary_credential != Bool::False)
         }

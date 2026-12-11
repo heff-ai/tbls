@@ -1,0 +1,2112 @@
+# Adversarial verification 2026-12-11 (final binary): status line per case (first 150 chars), summary per suite.
+# Before the fixes: v2 12 of 45 mismatched (idle close), v3 61 of 322 mismatched (mid-result EOF).
+## v1
+identical 84-tbls_rs_my8_types               exit=0 go=0.1s rs=0.1s  {
+identical 84-tbls_rs_my8_types-ic            exit=0 go=0.1s rs=0.0s  {
+identical 84-tbls_rs_my8_unicode             exit=0 go=0.1s rs=0.1s  {
+identical 84-tbls_rs_my8_unicode-ic          exit=0 go=0.1s rs=0.0s  {
+identical 84-tbls_rs_my8_routines            exit=0 go=0.1s rs=0.1s  {
+identical 84-tbls_rs_my8_routines-ic         exit=0 go=0.2s rs=0.0s  {
+identical 84-tbls_rs_my8_cross               exit=0 go=0.2s rs=0.1s  {
+identical 84-tbls_rs_my8_cross-ic            exit=0 go=0.2s rs=0.1s  {
+identical 84-tbls_rs_my8_empty               exit=0 go=0.2s rs=0.0s  {
+identical 84-tbls_rs_my8_empty-ic            exit=0 go=0.1s rs=0.1s  {
+identical 84-tbls_rs_my8_many                exit=0 go=0.7s rs=0.6s  {
+identical 84-tbls_rs_my8_many-ic             exit=0 go=0.6s rs=0.3s  {
+identical 84-tbls_rs_my8_fk_dquote           exit=0 go=0.1s rs=0.1s  {
+identical 84-tbls_rs_my8_fk_dquote-ic        exit=0 go=0.2s rs=0.1s  {
+identical 84-tbls_rs_my8_fn_unique           exit=0 go=0.2s rs=0.0s  {
+identical 84-tbls_rs_my8_fn_unique-ic        exit=0 go=0.2s rs=0.1s  {
+identical 84-tbls_rs_my8_err_fk_space        exit=1 go=0.2s rs=0.1s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical 84-tbls_rs_my8_err_fk_space-ic     exit=1 go=0.1s rs=0.1s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical 84-tbls_rs_my8_err_fk_comma        exit=1 go=0.2s rs=0.1s  not found column 'a' on table 'child'
+identical 84-tbls_rs_my8_err_fk_comma-ic     exit=1 go=0.2s rs=0.0s  not found column 'a' on table 'child'
+identical 84-tbls_rs_my8_err_backtick        exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical 84-tbls_rs_my8_err_backtick-ic     exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical 84-tbls_rs_my8_broken_view         exit=1 go=0.1s rs=0.1s  not found column 'column_name_number_16_padding_padd' on table 'long_names'
+identical 84-tbls_rs_my8_broken_view-ic      exit=1 go=0.2s rs=0.1s  not found column 'column_name_number_16_padding_padd' on table 'long_names'
+identical 84-tbls_rs_my8_binary              exit=0 go=0.1s rs=0.0s  {
+identical 84-tbls_rs_my8_binary-ic           exit=0 go=0.2s rs=0.1s  {
+identical 84-tbls_rs_my8_auth                exit=0 go=0.2s rs=0.0s  {
+identical 84-tbls_rs_my8_auth-ic             exit=0 go=0.2s rs=0.0s  {
+identical 84-adv                             exit=0 go=0.2s rs=0.1s  {
+identical 84-adv-ic                          exit=0 go=0.2s rs=0.1s  {
+identical 84-adv2                            exit=0 go=0.1s rs=0.0s  {
+identical 84-adv2-ic                         exit=0 go=0.2s rs=0.1s  {
+identical 84-testdb                          exit=0 go=0.2s rs=0.1s  {
+identical 84-testdb-ic                       exit=0 go=0.2s rs=0.1s  {
+identical 84-mysql                           exit=0 go=0.3s rs=0.2s  {
+identical 84-mysql-ic                        exit=0 go=0.2s rs=0.1s  {
+identical 84-sys                             exit=0 go=0.2s rs=0.2s  {
+identical 84-sys-ic                          exit=0 go=0.1s rs=0.1s  {
+identical 84-information_schema              exit=0 go=0.1s rs=0.2s  {
+identical 84-information_schema-ic           exit=0 go=0.1s rs=0.0s  {
+identical 84-performance_schema              exit=0 go=0.2s rs=0.1s  {
+identical 84-performance_schema-ic           exit=0 go=0.1s rs=0.1s  {
+identical 84-tbls_rs_my8_types-show          exit=0 go=0.1s rs=0.0s  {
+identical 84-tbls_rs_my8_types-md            exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 84-tbls_rs_my8_unicode-show        exit=0 go=0.1s rs=0.0s  {
+identical 84-tbls_rs_my8_unicode-md          exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 84-tbls_rs_my8_routines-show       exit=0 go=0.1s rs=0.1s  {
+identical 84-tbls_rs_my8_routines-md         exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 84-wrongscheme                     exit=0 go=0.2s rs=0.1s  {
+identical 84-tls-skip                        exit=0 go=0.2s rs=0.1s  {
+identical 84-tls-true                        exit=0 go=0.2s rs=0.2s  {
+identical 84-tls-pref                        exit=0 go=0.1s rs=0.1s  {
+identical 84-dsntls                          exit=0 go=0.1s rs=0.1s  {
+identical 84-native                          exit=0 go=0.2s rs=0.1s  {
+identical 84-sha                             exit=0 go=0.2s rs=0.0s  {
+identical 84-sha-tls                         exit=0 go=0.2s rs=0.1s  {
+identical 84-nopass                          exit=0 go=0.1s rs=0.1s  {
+identical 84-lim1                            exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical 84-lim1-ls                         exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical 84-lim1-emptydb                    exit=0 go=0.1s rs=0.0s  {
+identical 84-lim2                            exit=0 go=0.2s rs=0.1s  {
+identical 84-perhour                         exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'perhour' has exceeded the 'max_questions' resource (cur
+identical 84-limited                         exit=1 go=0.2s rs=0.0s  Error 1142 (42000): SHOW command denied to user 'limited'@'172.17.0.1' for table 
+identical 84-tblonly                         exit=0 go=0.2s rs=0.0s  {
+identical 84-tlsreq                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'tlsreq'@'172.17.0.1' (using password:
+identical 84-tlsreq-tls                      exit=0 go=0.2s rs=0.2s  {
+identical 84-certuser                        exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+identical 84-certuser-cert                   exit=0 go=0.3s rs=0.1s  {
+identical 84-expired                         exit=1 go=0.1s rs=0.0s  Error 1862 (HY000): Your password has expired. To log in you must change it using
+identical 84-locked                          exit=1 go=0.2s rs=0.0s  Error 3118 (HY000): Access denied for user 'locked'@'172.17.0.1'. Account is lock
+identical 84-ed                              exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical 84-ed-tls                          exit=1 go=0.2s rs=0.1s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical 84-sha256                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'sha256user'@'172.17.0.1' (using passw
+identical 84-compress-tls                    exit=0 go=0.2s rs=0.1s  {
+identical 84-cwa                             exit=0 go=0.1s rs=0.1s  {
+identical 84-maxpkt0                         exit=0 go=0.2s rs=0.1s  {
+identical 84-nobs                            exit=0 go=0.2s rs=0.1s  {
+identical 84-unix                            exit=0 go=0.2s rs=0.1s  {
+identical 80-tbls_rs_my8_types               exit=0 go=0.6s rs=0.1s  {
+identical 80-tbls_rs_my8_types-ic            exit=0 go=0.2s rs=0.1s  {
+identical 80-tbls_rs_my8_unicode             exit=0 go=0.2s rs=0.1s  {
+identical 80-tbls_rs_my8_unicode-ic          exit=0 go=0.2s rs=0.0s  {
+identical 80-tbls_rs_my8_routines            exit=0 go=0.1s rs=0.0s  {
+identical 80-tbls_rs_my8_routines-ic         exit=0 go=0.1s rs=0.0s  {
+identical 80-tbls_rs_my8_cross               exit=0 go=0.2s rs=0.1s  {
+identical 80-tbls_rs_my8_cross-ic            exit=0 go=0.1s rs=0.1s  {
+identical 80-tbls_rs_my8_empty               exit=0 go=0.2s rs=0.0s  {
+identical 80-tbls_rs_my8_empty-ic            exit=0 go=0.1s rs=0.0s  {
+identical 80-tbls_rs_my8_many                exit=0 go=0.9s rs=0.5s  {
+identical 80-tbls_rs_my8_many-ic             exit=0 go=0.8s rs=0.4s  {
+identical 80-tbls_rs_my8_fk_dquote           exit=0 go=0.1s rs=0.0s  {
+identical 80-tbls_rs_my8_fk_dquote-ic        exit=0 go=0.1s rs=0.0s  {
+identical 80-tbls_rs_my8_fn_unique           exit=0 go=0.1s rs=0.1s  {
+identical 80-tbls_rs_my8_fn_unique-ic        exit=0 go=0.2s rs=0.0s  {
+identical 80-tbls_rs_my8_err_fk_space        exit=1 go=0.1s rs=0.0s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical 80-tbls_rs_my8_err_fk_space-ic     exit=1 go=0.1s rs=0.0s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical 80-tbls_rs_my8_err_fk_comma        exit=1 go=0.1s rs=0.0s  not found column 'a' on table 'child'
+identical 80-tbls_rs_my8_err_fk_comma-ic     exit=1 go=0.1s rs=0.0s  not found column 'a' on table 'child'
+identical 80-tbls_rs_my8_err_backtick        exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical 80-tbls_rs_my8_err_backtick-ic     exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical 80-tbls_rs_my8_broken_view         exit=1 go=0.2s rs=0.0s  not found column 'column_name_number_16_padding_padd' on table 'long_names'
+identical 80-tbls_rs_my8_broken_view-ic      exit=1 go=0.1s rs=0.0s  not found column 'column_name_number_16_padding_padd' on table 'long_names'
+identical 80-tbls_rs_my8_binary              exit=0 go=0.1s rs=0.1s  {
+identical 80-tbls_rs_my8_binary-ic           exit=0 go=0.1s rs=0.0s  {
+identical 80-tbls_rs_my8_auth                exit=0 go=0.1s rs=0.0s  {
+identical 80-tbls_rs_my8_auth-ic             exit=0 go=0.1s rs=0.0s  {
+identical 80-adv                             exit=0 go=0.1s rs=0.1s  {
+identical 80-adv-ic                          exit=0 go=0.2s rs=0.1s  {
+identical 80-adv2                            exit=0 go=0.1s rs=0.0s  {
+identical 80-adv2-ic                         exit=0 go=0.1s rs=0.1s  {
+identical 80-testdb                          exit=0 go=0.2s rs=0.1s  {
+identical 80-testdb-ic                       exit=0 go=0.2s rs=0.1s  {
+identical 80-mysql                           exit=0 go=0.2s rs=0.1s  {
+identical 80-mysql-ic                        exit=0 go=0.2s rs=0.1s  {
+identical 80-sys                             exit=0 go=0.3s rs=0.2s  {
+identical 80-sys-ic                          exit=0 go=0.2s rs=0.3s  {
+identical 80-information_schema              exit=0 go=0.1s rs=0.1s  {
+identical 80-information_schema-ic           exit=0 go=0.1s rs=0.1s  {
+identical 80-performance_schema              exit=0 go=0.3s rs=0.1s  {
+identical 80-performance_schema-ic           exit=0 go=0.2s rs=0.2s  {
+identical 80-tbls_rs_my8_types-show          exit=0 go=0.2s rs=0.1s  {
+identical 80-tbls_rs_my8_types-md            exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 80-tbls_rs_my8_unicode-show        exit=0 go=0.2s rs=0.1s  {
+identical 80-tbls_rs_my8_unicode-md          exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 80-tbls_rs_my8_routines-show       exit=0 go=0.1s rs=0.0s  {
+identical 80-tbls_rs_my8_routines-md         exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 80-wrongscheme                     exit=0 go=0.1s rs=0.1s  {
+identical 80-tls-skip                        exit=0 go=0.2s rs=0.1s  {
+identical 80-tls-true                        exit=0 go=0.2s rs=0.2s  {
+identical 80-tls-pref                        exit=0 go=0.2s rs=0.1s  {
+identical 80-dsntls                          exit=0 go=0.2s rs=0.1s  {
+identical 80-native                          exit=0 go=0.1s rs=0.1s  {
+identical 80-sha                             exit=0 go=0.1s rs=0.1s  {
+identical 80-sha-tls                         exit=0 go=0.1s rs=0.1s  {
+identical 80-nopass                          exit=0 go=0.1s rs=0.1s  {
+identical 80-lim1                            exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical 80-lim1-ls                         exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical 80-lim1-emptydb                    exit=0 go=0.2s rs=0.1s  {
+identical 80-lim2                            exit=0 go=0.2s rs=0.0s  {
+identical 80-perhour                         exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'perhour' has exceeded the 'max_questions' resource (cur
+identical 80-limited                         exit=1 go=0.1s rs=0.0s  Error 1142 (42000): SHOW command denied to user 'limited'@'172.17.0.1' for table 
+identical 80-tblonly                         exit=0 go=0.1s rs=0.0s  {
+identical 80-tlsreq                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'tlsreq'@'172.17.0.1' (using password:
+identical 80-tlsreq-tls                      exit=0 go=0.1s rs=0.1s  {
+identical 80-certuser                        exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+identical 80-certuser-cert                   exit=0 go=0.2s rs=0.2s  {
+identical 80-expired                         exit=1 go=0.1s rs=0.0s  Error 1862 (HY000): Your password has expired. To log in you must change it using
+identical 80-locked                          exit=1 go=0.1s rs=0.0s  Error 3118 (HY000): Access denied for user 'locked'@'172.17.0.1'. Account is lock
+identical 80-ed                              exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical 80-ed-tls                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical 80-sha256                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'sha256user'@'172.17.0.1' (using passw
+identical 80-compress-tls                    exit=0 go=0.1s rs=0.2s  {
+identical 80-cwa                             exit=0 go=0.1s rs=0.1s  {
+identical 80-maxpkt0                         exit=0 go=0.1s rs=0.1s  {
+identical 80-nobs                            exit=0 go=0.2s rs=0.1s  {
+identical 80-unix                            exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_types                exit=0 go=0.3s rs=0.0s  {
+identical 9-tbls_rs_my8_types-ic             exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_unicode              exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_unicode-ic           exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_routines             exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_routines-ic          exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_cross                exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_cross-ic             exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_empty                exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_empty-ic             exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_many                 exit=0 go=0.3s rs=0.2s  {
+identical 9-tbls_rs_my8_many-ic              exit=0 go=0.3s rs=0.3s  {
+identical 9-tbls_rs_my8_fk_dquote            exit=0 go=0.1s rs=0.1s  {
+identical 9-tbls_rs_my8_fk_dquote-ic         exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_fn_unique            exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_fn_unique-ic         exit=0 go=0.2s rs=0.0s  {
+identical 9-tbls_rs_my8_err_fk_space         exit=1 go=0.2s rs=0.0s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical 9-tbls_rs_my8_err_fk_space-ic      exit=1 go=0.2s rs=0.1s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical 9-tbls_rs_my8_err_fk_comma         exit=1 go=0.2s rs=0.0s  not found column 'a' on table 'child'
+identical 9-tbls_rs_my8_err_fk_comma-ic      exit=1 go=0.1s rs=0.0s  not found column 'a' on table 'child'
+identical 9-tbls_rs_my8_err_backtick         exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical 9-tbls_rs_my8_err_backtick-ic      exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical 9-tbls_rs_my8_broken_view          exit=1 go=0.2s rs=0.1s  not found column 'column_name_number_16_padding_padd' on table 'long_names'
+identical 9-tbls_rs_my8_broken_view-ic       exit=1 go=0.1s rs=0.0s  not found column 'column_name_number_16_padding_padd' on table 'long_names'
+identical 9-tbls_rs_my8_binary               exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_binary-ic            exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_auth                 exit=0 go=0.1s rs=0.1s  {
+identical 9-tbls_rs_my8_auth-ic              exit=0 go=0.2s rs=0.0s  {
+identical 9-adv                              exit=0 go=0.2s rs=0.1s  {
+identical 9-adv-ic                           exit=0 go=0.2s rs=0.1s  {
+identical 9-adv2                             exit=0 go=0.1s rs=0.0s  {
+identical 9-adv2-ic                          exit=0 go=0.1s rs=0.0s  {
+identical 9-testdb                           exit=0 go=0.1s rs=0.0s  {
+identical 9-testdb-ic                        exit=0 go=0.1s rs=0.0s  {
+identical 9-mysql                            exit=0 go=0.2s rs=0.1s  {
+identical 9-mysql-ic                         exit=0 go=0.1s rs=0.1s  {
+identical 9-sys                              exit=0 go=0.3s rs=0.1s  {
+identical 9-sys-ic                           exit=0 go=0.1s rs=0.2s  {
+identical 9-information_schema               exit=0 go=0.1s rs=0.0s  {
+identical 9-information_schema-ic            exit=0 go=0.1s rs=0.0s  {
+identical 9-performance_schema               exit=0 go=0.2s rs=0.2s  {
+identical 9-performance_schema-ic            exit=0 go=0.2s rs=0.2s  {
+identical 9-tbls_rs_my8_types-show           exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_types-md             exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 9-tbls_rs_my8_unicode-show         exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_unicode-md           exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 9-tbls_rs_my8_routines-show        exit=0 go=0.1s rs=0.0s  {
+identical 9-tbls_rs_my8_routines-md          exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 9-wrongscheme                      exit=0 go=0.2s rs=0.1s  {
+identical 9-tls-skip                         exit=0 go=0.1s rs=0.1s  {
+identical 9-tls-true                         exit=0 go=0.1s rs=0.2s  {
+identical 9-tls-pref                         exit=0 go=0.2s rs=0.1s  {
+identical 9-dsntls                           exit=0 go=0.2s rs=0.1s  {
+identical 9-native                           exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'nativeuser'@'172.17.0.1' (using passw
+identical 9-sha                              exit=0 go=0.1s rs=0.0s  {
+identical 9-sha-tls                          exit=0 go=0.1s rs=0.1s  {
+identical 9-nopass                           exit=0 go=0.1s rs=0.0s  {
+identical 9-lim1                             exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical 9-lim1-ls                          exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical 9-lim1-emptydb                     exit=0 go=0.2s rs=0.0s  {
+identical 9-lim2                             exit=0 go=0.2s rs=0.1s  {
+identical 9-perhour                          exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'perhour' has exceeded the 'max_questions' resource (cur
+identical 9-limited                          exit=1 go=0.1s rs=0.0s  Error 1142 (42000): SHOW command denied to user 'limited'@'172.17.0.1' for table 
+identical 9-tblonly                          exit=0 go=0.1s rs=0.1s  {
+identical 9-tlsreq                           exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'tlsreq'@'172.17.0.1' (using password:
+identical 9-tlsreq-tls                       exit=0 go=0.1s rs=0.1s  {
+identical 9-certuser                         exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+identical 9-certuser-cert                    exit=0 go=0.1s rs=0.1s  {
+identical 9-expired                          exit=1 go=0.1s rs=0.0s  Error 1862 (HY000): Your password has expired. To log in you must change it using
+identical 9-locked                           exit=1 go=0.1s rs=0.0s  Error 3118 (HY000): Access denied for user 'locked'@'172.17.0.1'. Account is lock
+identical 9-ed                               exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical 9-ed-tls                           exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical 9-sha256                           exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'sha256user'@'172.17.0.1' (using passw
+identical 9-compress-tls                     exit=0 go=0.1s rs=0.1s  {
+identical 9-cwa                              exit=0 go=0.1s rs=0.0s  {
+identical 9-maxpkt0                          exit=0 go=0.1s rs=0.0s  {
+identical 9-nobs                             exit=0 go=0.1s rs=0.0s  {
+identical 9-unix                             exit=0 go=0.1s rs=0.0s  {
+identical 56-tbls_rs_my56_edge               exit=0 go=0.2s rs=0.1s  {
+identical 56-tbls_rs_my56_edge-ic            exit=0 go=0.3s rs=0.1s  {
+identical 56-tbls_rs_my56_cross              exit=0 go=0.1s rs=0.1s  {
+identical 56-tbls_rs_my56_cross-ic           exit=0 go=0.1s rs=0.1s  {
+identical 56-tbls_rs_my56_err_backtick       exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical 56-tbls_rs_my56_err_backtick-ic    exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical 56-tbls_rs_my56_broken_view        exit=1 go=0.2s rs=0.1s  not found column 'column_name_number_16_padding_padd' on table 'long_names'
+identical 56-tbls_rs_my56_broken_view-ic     exit=1 go=0.1s rs=0.1s  not found column 'column_name_number_16_padding_padd' on table 'long_names'
+identical 56-tbls_rs_my56_binary             exit=0 go=0.1s rs=0.1s  {
+identical 56-tbls_rs_my56_binary-ic          exit=0 go=0.1s rs=0.1s  {
+identical 56-testdb                          exit=0 go=0.2s rs=0.1s  {
+identical 56-testdb-ic                       exit=0 go=0.1s rs=0.1s  {
+identical 56-mysql                           exit=0 go=0.2s rs=0.1s  {
+identical 56-mysql-ic                        exit=0 go=0.2s rs=0.1s  {
+identical 56-information_schema              exit=0 go=0.1s rs=0.1s  {
+identical 56-information_schema-ic           exit=0 go=0.1s rs=0.1s  {
+identical 56-performance_schema              exit=0 go=0.1s rs=0.1s  {
+identical 56-performance_schema-ic           exit=0 go=0.2s rs=0.1s  {
+identical 56-tbls_rs_my56_edge-show          exit=0 go=0.2s rs=0.1s  {
+identical 56-tbls_rs_my56_edge-md            exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 56-tbls_rs_my56_cross-show         exit=0 go=0.2s rs=0.1s  {
+identical 56-tbls_rs_my56_cross-md           exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 56-tbls_rs_my56_err_backtick-show  exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical 56-tbls_rs_my56_err_backtick-md    exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical 56-wrongscheme                     exit=0 go=0.1s rs=0.1s  {
+identical 56-tls-skip                        exit=0 go=0.2s rs=0.1s  {
+identical 56-tls-true                        exit=0 go=0.2s rs=0.2s  {
+identical 56-tls-pref                        exit=0 go=0.2s rs=0.1s  {
+identical 56-dsntls                          exit=0 go=0.2s rs=0.2s  {
+identical 56-native                          exit=0 go=0.1s rs=0.1s  {
+identical 56-sha                             exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'shauser'@'172.17.0.1' (using password
+identical 56-sha-tls                         exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'shauser'@'172.17.0.1' (using password
+identical 56-nopass                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'nopass'@'172.17.0.1' (using password:
+identical 56-lim1                            exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical 56-lim1-ls                         exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical 56-lim1-emptydb                    exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_empty'
+identical 56-lim2                            exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'lim2'@'172.17.0.1' (using password: Y
+identical 56-perhour                         exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'perhour'@'172.17.0.1' (using password
+identical 56-limited                         exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'limited'@'172.17.0.1' (using password
+identical 56-tblonly                         exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'tblonly'@'172.17.0.1' (using password
+identical 56-tlsreq                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'tlsreq'@'172.17.0.1' (using password:
+identical 56-tlsreq-tls                      exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'tlsreq'@'172.17.0.1' (using password:
+identical 56-certuser                        exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+identical 56-certuser-cert                   exit=1 go=0.1s rs=0.1s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+identical 56-expired                         exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'expired'@'172.17.0.1' (using password
+identical 56-locked                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'locked'@'172.17.0.1' (using password:
+identical 56-ed                              exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical 56-ed-tls                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical 56-sha256                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'sha256user'@'172.17.0.1' (using passw
+identical 56-compress-tls                    exit=0 go=0.3s rs=0.2s  {
+identical 56-cwa                             exit=0 go=0.2s rs=0.1s  {
+identical 56-maxpkt0                         exit=0 go=0.3s rs=0.1s  {
+identical 56-nobs                            exit=0 go=0.3s rs=0.1s  {
+identical 56-unix                            exit=0 go=0.2s rs=0.1s  {
+identical ma105-tbls_rs_maria_edge           exit=0 go=0.3s rs=0.2s  {
+identical ma105-tbls_rs_maria_edge-ic        exit=0 go=0.3s rs=0.2s  {
+identical ma105-tbls_rs_maria_cross          exit=0 go=0.1s rs=0.1s  {
+identical ma105-tbls_rs_maria_cross-ic       exit=0 go=0.1s rs=0.1s  {
+identical ma105-tbls_rs_maria_err_fk_space   exit=1 go=0.2s rs=0.1s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical ma105-tbls_rs_maria_err_fk_space-ic exit=1 go=0.2s rs=0.1s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical ma105-tbls_rs_maria_broken_view    exit=0 go=0.2s rs=0.1s  {
+identical ma105-tbls_rs_maria_broken_view-ic exit=0 go=0.2s rs=0.1s  {
+declined  ma105-tbls_rs_maria_binary         exit=0 go=0.1s rs=0.2s  {
+declined  ma105-tbls_rs_maria_binary-ic      exit=0 go=0.1s rs=0.2s  {
+identical ma105-adv                          exit=0 go=0.1s rs=0.2s  {
+identical ma105-adv-ic                       exit=0 go=0.2s rs=0.1s  {
+identical ma105-adv2                         exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'adv2'
+identical ma105-adv2-ic                      exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'adv2'
+identical ma105-testdb                       exit=0 go=0.3s rs=0.2s  {
+identical ma105-testdb-ic                    exit=0 go=0.2s rs=0.2s  {
+identical ma105-mysql                        exit=0 go=0.4s rs=0.3s  {
+identical ma105-mysql-ic                     exit=0 go=0.4s rs=0.4s  {
+identical ma105-information_schema           exit=0 go=0.2s rs=0.1s  {
+identical ma105-information_schema-ic        exit=0 go=0.2s rs=0.2s  {
+identical ma105-performance_schema           exit=0 go=0.3s rs=0.2s  {
+identical ma105-performance_schema-ic        exit=0 go=0.2s rs=0.2s  {
+identical ma105-sys                          exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'sys'
+identical ma105-sys-ic                       exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'sys'
+identical ma105-tbls_rs_maria_edge-show      exit=0 go=0.2s rs=0.1s  {
+identical ma105-tbls_rs_maria_edge-md        exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical ma105-tbls_rs_maria_cross-show     exit=0 go=0.1s rs=0.1s  {
+identical ma105-tbls_rs_maria_cross-md       exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical ma105-tbls_rs_maria_err_fk_space-show exit=1 go=0.2s rs=0.1s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical ma105-tbls_rs_maria_err_fk_space-md exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical ma105-wrongscheme                  exit=0 go=0.2s rs=0.2s  {
+identical ma105-tls-skip                     exit=0 go=0.3s rs=0.2s  {
+identical ma105-tls-true                     exit=0 go=0.2s rs=0.3s  {
+identical ma105-tls-pref                     exit=0 go=0.2s rs=0.2s  {
+identical ma105-dsntls                       exit=0 go=0.2s rs=0.3s  {
+identical ma105-native                       exit=0 go=0.1s rs=0.1s  {
+identical ma105-sha                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'shauser'@'172.17.0.1' (using password
+identical ma105-sha-tls                      exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'shauser'@'172.17.0.1' (using password
+identical ma105-nopass                       exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'nopass'@'172.17.0.1' (using password:
+identical ma105-lim1                         exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical ma105-lim1-ls                      exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical ma105-lim1-emptydb                 exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_empty'
+identical ma105-lim2                         exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'lim2'@'172.17.0.1' (using password: Y
+identical ma105-perhour                      exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'perhour'@'172.17.0.1' (using password
+identical ma105-limited                      exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'limited'@'172.17.0.1' (using password
+identical ma105-tblonly                      exit=0 go=0.1s rs=0.0s  {
+identical ma105-tlsreq                       exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'tlsreq'@'172.17.0.1' (using password:
+identical ma105-tlsreq-tls                   exit=0 go=0.2s rs=0.2s  {
+identical ma105-certuser                     exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+identical ma105-certuser-cert                exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+identical ma105-expired                      exit=1 go=0.1s rs=0.0s  Error 1820 (HY000): You must SET PASSWORD before executing this statement
+identical ma105-locked                       exit=1 go=0.1s rs=0.0s  Error 4151 (HY000): Access denied, this account is locked
+identical ma105-ed                           exit=0 go=0.2s rs=0.1s  {
+identical ma105-ed-tls                       exit=0 go=0.3s rs=0.2s  {
+identical ma105-sha256                       exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'sha256user'@'172.17.0.1' (using passw
+identical ma105-compress-tls                 exit=0 go=0.3s rs=0.3s  {
+identical ma105-cwa                          exit=0 go=0.3s rs=0.2s  {
+identical ma105-maxpkt0                      exit=0 go=0.4s rs=0.1s  {
+identical ma105-nobs                         exit=0 go=0.2s rs=0.1s  {
+identical ma105-unix                         exit=0 go=0.2s rs=0.1s  {
+identical ma114-tbls_rs_maria_edge           exit=0 go=0.6s rs=0.2s  {
+identical ma114-tbls_rs_maria_edge-ic        exit=0 go=0.3s rs=0.3s  {
+identical ma114-tbls_rs_maria_cross          exit=0 go=0.2s rs=0.1s  {
+identical ma114-tbls_rs_maria_cross-ic       exit=0 go=0.2s rs=0.1s  {
+identical ma114-tbls_rs_maria_err_fk_space   exit=1 go=0.2s rs=0.1s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical ma114-tbls_rs_maria_err_fk_space-ic exit=1 go=0.2s rs=0.1s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical ma114-tbls_rs_maria_broken_view    exit=0 go=0.3s rs=0.2s  {
+identical ma114-tbls_rs_maria_broken_view-ic exit=0 go=0.4s rs=0.2s  {
+declined  ma114-tbls_rs_maria_binary         exit=0 go=0.1s rs=0.3s  {
+declined  ma114-tbls_rs_maria_binary-ic      exit=0 go=0.3s rs=0.3s  {
+identical ma114-adv                          exit=0 go=0.4s rs=0.2s  {
+identical ma114-adv-ic                       exit=0 go=0.4s rs=0.2s  {
+identical ma114-adv2                         exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'adv2'
+identical ma114-adv2-ic                      exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'adv2'
+identical ma114-testdb                       exit=0 go=0.4s rs=0.3s  {
+identical ma114-testdb-ic                    exit=0 go=0.5s rs=0.2s  {
+identical ma114-mysql                        exit=0 go=0.4s rs=0.4s  {
+identical ma114-mysql-ic                     exit=0 go=0.4s rs=0.4s  {
+identical ma114-information_schema           exit=0 go=0.2s rs=0.1s  {
+identical ma114-information_schema-ic        exit=0 go=0.2s rs=0.1s  {
+identical ma114-performance_schema           exit=0 go=0.2s rs=0.1s  {
+identical ma114-performance_schema-ic        exit=0 go=0.2s rs=0.2s  {
+identical ma114-sys                          exit=0 go=0.2s rs=0.2s  {
+identical ma114-sys-ic                       exit=0 go=0.2s rs=0.2s  {
+identical ma114-tbls_rs_maria_edge-show      exit=0 go=0.3s rs=0.2s  {
+identical ma114-tbls_rs_maria_edge-md        exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical ma114-tbls_rs_maria_cross-show     exit=0 go=0.2s rs=0.1s  {
+identical ma114-tbls_rs_maria_cross-md       exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical ma114-tbls_rs_maria_err_fk_space-show exit=1 go=0.1s rs=0.1s  can not parse foreign key: FOREIGN KEY (p_id) REFERENCES my parent (id)
+identical ma114-tbls_rs_maria_err_fk_space-md exit=1 go=0.1s rs=0.0s  unsupported driver ''
+identical ma114-wrongscheme                  exit=0 go=0.2s rs=0.2s  {
+identical ma114-tls-skip                     exit=0 go=0.3s rs=0.2s  {
+identical ma114-tls-true                     exit=0 go=0.3s rs=0.3s  {
+identical ma114-tls-pref                     exit=0 go=0.4s rs=0.3s  {
+identical ma114-dsntls                       exit=0 go=0.3s rs=0.3s  {
+identical ma114-native                       exit=0 go=0.2s rs=0.2s  {
+identical ma114-sha                          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'shauser'@'172.17.0.1' (using password
+identical ma114-sha-tls                      exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'shauser'@'172.17.0.1' (using password
+identical ma114-nopass                       exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'nopass'@'172.17.0.1' (using password:
+identical ma114-lim1                         exit=1 go=0.1s rs=0.0s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical ma114-lim1-ls                      exit=1 go=0.2s rs=0.1s  Error 1226 (42000): User 'lim1' has exceeded the 'max_user_connections' resource 
+identical ma114-lim1-emptydb                 exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_empty'
+identical ma114-lim2                         exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'lim2'@'172.17.0.1' (using password: Y
+identical ma114-perhour                      exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'perhour'@'172.17.0.1' (using password
+identical ma114-limited                      exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'limited'@'172.17.0.1' (using password
+identical ma114-tblonly                      exit=0 go=0.1s rs=0.1s  {
+identical ma114-tlsreq                       exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'tlsreq'@'172.17.0.1' (using password:
+identical ma114-tlsreq-tls                   exit=0 go=0.2s rs=0.2s  {
+identical ma114-certuser                     exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+identical ma114-certuser-cert                exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+identical ma114-expired                      exit=1 go=0.1s rs=0.0s  Error 1820 (HY000): You must SET PASSWORD before executing this statement
+identical ma114-locked                       exit=1 go=0.1s rs=0.0s  Error 4151 (HY000): Access denied, this account is locked
+identical ma114-ed                           exit=0 go=0.3s rs=0.4s  {
+identical ma114-ed-tls                       exit=0 go=0.4s rs=0.3s  {
+identical ma114-sha256                       exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'sha256user'@'172.17.0.1' (using passw
+identical ma114-compress-tls                 exit=0 go=0.3s rs=0.3s  {
+identical ma114-cwa                          exit=0 go=0.3s rs=0.2s  {
+identical ma114-maxpkt0                      exit=0 go=0.3s rs=0.2s  {
+identical ma114-nobs                         exit=0 go=0.3s rs=0.2s  {
+identical ma114-unix                         exit=0 go=0.1s rs=0.1s  {
+{"identical": 404, "declined": 4, "mismatch": 0}
+## v2
+declined  idle-1-1                           exit=1 go=0.2s rs=0.4s  invalid connection
+declined  idle-1-2                           exit=1 go=0.2s rs=0.3s  invalid connection
+identical idle-1-3                           exit=1 go=0.1s rs=0.0s  invalid connection
+declined  idle-1-4                           exit=1 go=0.2s rs=0.5s  invalid connection
+identical idle-1-5                           exit=1 go=0.1s rs=0.0s  invalid connection
+identical idle-1-6                           exit=1 go=0.2s rs=0.1s  invalid connection
+declined  idle-1-7                           exit=1 go=0.2s rs=0.5s  invalid connection
+identical idle-1-8                           exit=1 go=0.2s rs=0.1s  invalid connection
+identical idle-1-9                           exit=1 go=0.1s rs=0.1s  invalid connection
+declined  idle-1-10                          exit=1 go=0.2s rs=0.5s  invalid connection
+identical idle-1-11                          exit=1 go=0.2s rs=0.1s  invalid connection
+identical idle-1-12                          exit=1 go=0.2s rs=0.2s  invalid connection
+declined  idle-1-13                          exit=1 go=0.2s rs=0.5s  invalid connection
+identical idle-1-14                          exit=1 go=0.2s rs=0.2s  invalid connection
+identical idle-1-15                          exit=1 go=0.3s rs=0.2s  invalid connection
+declined  idle-2-1                           exit=0 go=0.3s rs=0.3s  {
+declined  idle-2-2                           exit=1 go=0.3s rs=0.6s  invalid connection
+declined  idle-2-3                           exit=0 go=0.6s rs=0.6s  {
+declined  idle-2-4                           exit=0 go=0.4s rs=0.7s  {
+declined  idle-2-5                           exit=1 go=0.3s rs=0.5s  invalid connection
+identical idle-3-1                           exit=0 go=0.6s rs=0.3s  {
+identical idle-3-2                           exit=0 go=0.5s rs=0.4s  {
+identical idle-3-3                           exit=0 go=0.5s rs=0.3s  {
+identical idle-3-4                           exit=0 go=0.4s rs=0.2s  {
+identical idle-3-5                           exit=0 go=0.5s rs=0.3s  {
+identical idle-ls-1-1                        exit=1 go=0.1s rs=0.0s  invalid connection
+declined  idle-interp-1-1                    exit=0 go=0.2s rs=0.2s  {
+identical idle-tls-1-1                       exit=0 go=0.5s rs=0.6s  {
+declined  idle-maria-1-1                     exit=1 go=0.2s rs=0.5s  invalid connection
+declined  idle-ls-1-2                        exit=0 go=0.5s rs=0.3s  CamelizeTable                                     	
+declined  idle-interp-1-2                    exit=1 go=0.2s rs=0.3s  invalid connection
+identical idle-tls-1-2                       exit=0 go=0.6s rs=0.6s  {
+declined  idle-maria-1-2                     exit=1 go=0.2s rs=0.6s  invalid connection
+identical idle-ls-1-3                        exit=1 go=0.1s rs=0.0s  invalid connection
+declined  idle-interp-1-3                    exit=0 go=0.2s rs=0.3s  {
+identical idle-tls-1-3                       exit=0 go=0.5s rs=0.5s  {
+identical idle-maria-1-3                     exit=1 go=0.2s rs=0.0s  invalid connection
+declined  idle-ls-1-4                        exit=0 go=0.3s rs=0.3s  CamelizeTable                                     	
+declined  idle-interp-1-4                    exit=0 go=0.2s rs=0.2s  {
+identical idle-tls-1-4                       exit=0 go=0.6s rs=0.4s  {
+declined  idle-maria-1-4                     exit=0 go=0.5s rs=0.5s  {
+identical idle-ls-1-5                        exit=1 go=0.2s rs=0.0s  invalid connection
+declined  idle-interp-1-5                    exit=0 go=0.2s rs=0.3s  {
+identical idle-tls-1-5                       exit=0 go=0.4s rs=0.4s  {
+identical idle-maria-1-5                     exit=1 go=0.2s rs=0.1s  invalid connection
+{"identical": 24, "declined": 21, "mismatch": 0}
+## v3
+identical trunc-1-0                          exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-3                          exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-6                          exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-9                          exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-12                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-15                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-18                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-21                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-24                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-27                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-30                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-33                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-36                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-39                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-42                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-45                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-48                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-51                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-54                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-57                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-60                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-63                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-66                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-69                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-72                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-75                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-78                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-81                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-84                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-87                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-90                         exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-93                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-96                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-99                         exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-102                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-105                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-108                        exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-111                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-114                        exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-117                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-120                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-123                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-126                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-129                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-130                        exit=1 go=0.3s rs=0.0s  invalid connection
+identical trunc-1-303                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-476                        exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-649                        exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-822                        exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-1-995                        exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-1168                       exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-1341                       exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-1514                       exit=0 go=0.5s rs=0.2s  {
+identical trunc-1-1687                       exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-1860                       exit=0 go=0.5s rs=0.2s  {
+identical trunc-1-2033                       exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-2206                       exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-1-2379                       exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-2552                       exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-2725                       exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-1-2898                       exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-1-3071                       exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-1-3244                       exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-3417                       exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-1-3590                       exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-3763                       exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-1-3936                       exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-1-4109                       exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-1-4282                       exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-1-4455                       exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-4628                       exit=1 go=0.4s rs=0.4s  not found column 'comment_user_id' on table 'comment_stars'
+identical trunc-1-4801                       exit=1 go=0.3s rs=0.3s  not found column 'comment_user_id' on table 'comment_stars'
+identical trunc-1-4974                       exit=1 go=0.4s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-1-5147                       exit=1 go=0.3s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-1-5320                       exit=1 go=0.5s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-1-5493                       exit=1 go=0.5s rs=0.2s  not found column 'id' on table 'users'
+identical trunc-1-5666                       exit=1 go=0.3s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-1-5839                       exit=1 go=0.4s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-1-6012                       exit=1 go=0.4s rs=0.2s  not found column 'id' on table 'users'
+identical trunc-1-6185                       exit=1 go=0.4s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-1-6358                       exit=1 go=0.4s rs=0.4s  not found column 'id' on table 'users'
+identical trunc-1-6531                       exit=1 go=0.4s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-1-6704                       exit=1 go=0.3s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-1-6877                       exit=0 go=0.3s rs=0.2s  {
+identical trunc-1-7050                       exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-7223                       exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-1-7396                       exit=1 go=0.3s rs=0.3s  invalid connection
+declined  trunc-1-7569                       exit=2 go=0.4s rs=0.8s  [mysql] DATE TIME packets.go:100 unexpected EOF
+declined  trunc-1-7742                       exit=2 go=0.4s rs=0.6s  [mysql] DATE TIME packets.go:100 unexpected EOF
+identical trunc-1-7915                       exit=1 go=0.5s rs=0.4s  invalid connection
+identical trunc-1-8088                       exit=1 go=0.3s rs=0.3s  invalid connection
+identical trunc-1-8261                       exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-1-8434                       exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-1-8607                       exit=1 go=0.3s rs=0.3s  invalid connection
+identical trunc-1-8780                       exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-1-8953                       exit=1 go=0.4s rs=0.3s  invalid connection
+identical trunc-1-9126                       exit=0 go=0.6s rs=0.3s  {
+identical trunc-1-9299                       exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-9472                       exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-9645                       exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-9818                       exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-9991                       exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-10164                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-10337                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-10510                      exit=1 go=0.5s rs=0.3s  invalid connection
+identical trunc-1-10683                      exit=1 go=0.4s rs=0.3s  invalid connection
+identical trunc-1-10856                      exit=1 go=0.7s rs=0.4s  invalid connection
+identical trunc-1-11029                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-11202                      exit=1 go=0.5s rs=0.5s  invalid connection
+identical trunc-1-11375                      exit=0 go=0.2s rs=0.4s  {
+identical trunc-1-11548                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-11721                      exit=0 go=0.7s rs=0.3s  {
+identical trunc-1-11894                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-12067                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-12240                      exit=0 go=0.6s rs=0.3s  {
+identical trunc-1-12413                      exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-12586                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-12759                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-12932                      exit=0 go=0.6s rs=0.2s  {
+identical trunc-1-13105                      exit=0 go=0.4s rs=0.2s  {
+identical trunc-1-13278                      exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-13451                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-13624                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-13797                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-13970                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-14143                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-14316                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-14489                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-14662                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-14835                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-15008                      exit=0 go=0.7s rs=0.3s  {
+identical trunc-1-15181                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-15354                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-15527                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-15700                      exit=0 go=0.5s rs=0.5s  {
+identical trunc-1-15873                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-16046                      exit=0 go=0.4s rs=0.2s  {
+identical trunc-1-16219                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-16392                      exit=0 go=0.5s rs=0.5s  {
+identical trunc-1-16565                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-16738                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-16911                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-17084                      exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-17257                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-17430                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-17603                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-17776                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-17949                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-18122                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-18295                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-18468                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-18641                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-18814                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-18987                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-19160                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-19333                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-19506                      exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-19679                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-19852                      exit=0 go=0.4s rs=0.2s  {
+identical trunc-1-20025                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-20198                      exit=0 go=0.4s rs=0.2s  {
+identical trunc-1-20371                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-20544                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-20717                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-20890                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-21063                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-21236                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-21409                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-21582                      exit=0 go=0.6s rs=0.3s  {
+identical trunc-1-21755                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-21928                      exit=0 go=0.6s rs=0.3s  {
+identical trunc-1-22101                      exit=0 go=0.5s rs=0.5s  {
+identical trunc-1-22274                      exit=0 go=0.3s rs=0.2s  {
+identical trunc-1-22447                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-22620                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-22793                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-22966                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-23139                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-23312                      exit=0 go=0.3s rs=0.2s  {
+identical trunc-1-23485                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-23658                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-23831                      exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-24004                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-24177                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-24350                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-24523                      exit=0 go=0.6s rs=0.3s  {
+identical trunc-1-24696                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-24869                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-25042                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-25215                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-25388                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-25561                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-25734                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-25907                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-26080                      exit=0 go=0.5s rs=0.5s  {
+identical trunc-1-26253                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-26426                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-26599                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-26772                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-26945                      exit=0 go=0.6s rs=0.3s  {
+identical trunc-1-27118                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-27291                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-27464                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-27637                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-27810                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-27983                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-28156                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-28329                      exit=0 go=0.4s rs=0.2s  {
+identical trunc-1-28502                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-28675                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-28848                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-29021                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-29194                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-29367                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-29540                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-29713                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-29886                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-30059                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-30232                      exit=0 go=0.5s rs=0.2s  {
+identical trunc-1-30405                      exit=0 go=0.7s rs=0.4s  {
+identical trunc-1-30578                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-30751                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-30924                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-31097                      exit=0 go=0.4s rs=0.2s  {
+identical trunc-1-31270                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-31443                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-31616                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-31789                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-31962                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-32135                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-32308                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-32481                      exit=0 go=0.6s rs=0.3s  {
+identical trunc-1-32654                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-32827                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-33000                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-33173                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-33346                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-33519                      exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-33692                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-33865                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-34038                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-34211                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-34384                      exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-34557                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-34730                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-34903                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-35076                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-35249                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-35422                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-35595                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-35768                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-35941                      exit=0 go=0.6s rs=0.3s  {
+identical trunc-1-36114                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-36287                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-36460                      exit=0 go=0.5s rs=0.5s  {
+identical trunc-1-36633                      exit=0 go=0.6s rs=0.3s  {
+identical trunc-1-36806                      exit=0 go=0.3s rs=0.3s  {
+identical trunc-1-36979                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-37152                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-37325                      exit=0 go=0.7s rs=0.3s  {
+identical trunc-1-37498                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-37671                      exit=0 go=0.3s rs=0.4s  {
+identical trunc-1-37844                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-38017                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-38190                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-38363                      exit=0 go=0.6s rs=0.4s  {
+identical trunc-1-38536                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-38709                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-1-38882                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-39055                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-39228                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-39401                      exit=0 go=0.5s rs=0.4s  {
+identical trunc-1-39574                      exit=0 go=0.4s rs=0.4s  {
+identical trunc-1-39747                      exit=0 go=0.4s rs=0.3s  {
+identical trunc-1-39920                      exit=0 go=0.5s rs=0.3s  {
+identical trunc-2-0                          exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-2-7                          exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-2-14                         exit=1 go=0.4s rs=0.2s  invalid connection
+identical trunc-2-21                         exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-2-28                         exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-2-35                         exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-2-42                         exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-2-49                         exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-2-56                         exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-2-63                         exit=1 go=0.4s rs=0.2s  invalid connection
+identical trunc-2-70                         exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-2-77                         exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-2-84                         exit=1 go=0.4s rs=0.2s  invalid connection
+identical trunc-2-91                         exit=1 go=0.4s rs=0.2s  invalid connection
+identical trunc-2-98                         exit=1 go=0.4s rs=0.1s  invalid connection
+identical trunc-2-105                        exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-2-112                        exit=1 go=0.4s rs=0.2s  invalid connection
+identical trunc-2-119                        exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-2-126                        exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-2-130                        exit=1 go=0.4s rs=0.2s  invalid connection
+identical trunc-2-341                        exit=0 go=0.5s rs=0.3s  {
+identical trunc-2-552                        exit=0 go=0.5s rs=0.3s  {
+identical trunc-2-763                        exit=0 go=0.4s rs=0.4s  {
+identical trunc-2-974                        exit=0 go=0.5s rs=0.3s  {
+identical trunc-2-1185                       exit=0 go=0.4s rs=0.4s  {
+identical trunc-2-1396                       exit=0 go=0.6s rs=0.4s  {
+identical trunc-2-1607                       exit=0 go=0.7s rs=0.6s  {
+identical trunc-2-1818                       exit=0 go=0.6s rs=0.4s  {
+identical trunc-2-2029                       exit=0 go=0.6s rs=0.3s  {
+identical trunc-2-2240                       exit=0 go=0.4s rs=0.4s  {
+identical trunc-2-2451                       exit=0 go=0.5s rs=0.4s  {
+identical trunc-2-2662                       exit=0 go=0.6s rs=0.4s  {
+identical trunc-2-2873                       exit=0 go=0.5s rs=0.4s  {
+identical trunc-2-3084                       exit=0 go=0.4s rs=0.4s  {
+identical trunc-2-3295                       exit=0 go=0.6s rs=0.4s  {
+identical trunc-2-3506                       exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-2-3717                       exit=0 go=0.4s rs=0.3s  {
+identical trunc-2-3928                       exit=0 go=0.5s rs=0.2s  {
+identical trunc-2-4139                       exit=0 go=0.4s rs=0.3s  {
+identical trunc-2-4350                       exit=0 go=0.5s rs=0.2s  {
+identical trunc-2-4561                       exit=0 go=0.5s rs=0.4s  {
+identical trunc-2-4772                       exit=0 go=0.5s rs=0.4s  {
+identical trunc-2-4983                       exit=0 go=0.4s rs=0.4s  {
+identical trunc-2-5194                       exit=0 go=0.4s rs=0.3s  {
+identical trunc-2-5405                       exit=0 go=0.4s rs=0.3s  {
+identical trunc-2-5616                       exit=0 go=0.4s rs=0.3s  {
+identical trunc-2-5827                       exit=0 go=0.5s rs=0.4s  {
+{"identical": 320, "declined": 2, "mismatch": 0}
+## v4
+identical trunc-comp-1-0                     exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-interp-1-0                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-0                      exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-maria-1-0                    exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-37                    exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-interp-1-37                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-37                     exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-maria-1-37                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-74                    exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-interp-1-74                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-74                     exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-maria-1-74                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-111                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-interp-1-111                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-111                    exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical trunc-maria-1-111                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-148                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-interp-1-148                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-148                    exit=1 go=0.2s rs=0.1s  unexpected EOF
+identical trunc-maria-1-148                  exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-comp-1-185                   exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-interp-1-185                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-185                    exit=1 go=0.2s rs=0.1s  unexpected EOF
+identical trunc-maria-1-185                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-222                   exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-interp-1-222                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-222                    exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical trunc-maria-1-222                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-259                   exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-interp-1-259                 exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-tls-1-259                    exit=1 go=0.2s rs=0.0s  unexpected EOF
+identical trunc-maria-1-259                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-296                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-interp-1-296                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-296                    exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical trunc-maria-1-296                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-333                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-interp-1-333                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-333                    exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical trunc-maria-1-333                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-370                   exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-interp-1-370                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-370                    exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical trunc-maria-1-370                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-400                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-interp-1-400                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-400                    exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical trunc-maria-1-400                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-797                   exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-interp-1-797                 exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-797                    exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical trunc-maria-1-797                  exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-comp-1-1194                  exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-interp-1-1194                exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-1194                   exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical trunc-maria-1-1194                 exit=0 go=0.3s rs=0.3s  {
+identical trunc-comp-1-1591                  exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-interp-1-1591                exit=0 go=0.3s rs=0.2s  {
+identical trunc-tls-1-1591                   exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-maria-1-1591                 exit=0 go=0.5s rs=0.3s  {
+identical trunc-comp-1-1988                  exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-interp-1-1988                exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-1988                   exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-maria-1-1988                 exit=0 go=0.3s rs=0.4s  {
+identical trunc-comp-1-2385                  exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-interp-1-2385                exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-tls-1-2385                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-maria-1-2385                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-comp-1-2782                  exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-interp-1-2782                exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-tls-1-2782                   exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-maria-1-2782                 exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-comp-1-3179                  exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-interp-1-3179                exit=1 go=0.2s rs=0.1s  not found column 'comment_user_id' on table 'comment_stars'
+identical trunc-tls-1-3179                   exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-maria-1-3179                 exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-comp-1-3576                  exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-interp-1-3576                exit=1 go=0.3s rs=0.2s  not found column 'id' on table 'users'
+identical trunc-tls-1-3576                   exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-maria-1-3576                 exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-comp-1-3973                  exit=1 go=0.5s rs=0.2s  invalid connection
+identical trunc-interp-1-3973                exit=1 go=0.2s rs=0.1s  not found column 'id' on table 'users'
+identical trunc-tls-1-3973                   exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-maria-1-3973                 exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-comp-1-4370                  exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-interp-1-4370                exit=1 go=0.2s rs=0.1s  not found column 'id' on table 'users'
+identical trunc-tls-1-4370                   exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-maria-1-4370                 exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-comp-1-4767                  exit=1 go=0.4s rs=0.4s  invalid connection
+identical trunc-interp-1-4767                exit=1 go=0.2s rs=0.1s  not found column 'id' on table 'users'
+identical trunc-tls-1-4767                   exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-maria-1-4767                 exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-comp-1-5164                  exit=1 go=0.5s rs=0.3s  invalid connection
+identical trunc-interp-1-5164                exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-5164                   exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-maria-1-5164                 exit=1 go=0.3s rs=0.4s  not found column 'id' on table 'posts'
+identical trunc-comp-1-5561                  exit=0 go=0.4s rs=0.4s  {
+declined  trunc-interp-1-5561                exit=2 go=0.3s rs=0.3s  [mysql] DATE TIME packets.go:100 unexpected EOF
+identical trunc-tls-1-5561                   exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-maria-1-5561                 exit=1 go=0.5s rs=0.4s  not found column 'id' on table 'posts'
+identical trunc-comp-1-5958                  exit=0 go=0.3s rs=0.4s  {
+identical trunc-interp-1-5958                exit=1 go=0.2s rs=0.0s  invalid connection
+identical trunc-tls-1-5958                   exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-maria-1-5958                 exit=1 go=0.4s rs=0.4s  not found column 'id' on table 'posts'
+identical trunc-comp-1-6355                  exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-6355                exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-tls-1-6355                   exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-maria-1-6355                 exit=1 go=0.2s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-comp-1-6752                  exit=0 go=0.3s rs=0.3s  {
+identical trunc-interp-1-6752                exit=0 go=0.1s rs=0.1s  {
+identical trunc-tls-1-6752                   exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-maria-1-6752                 exit=1 go=0.3s rs=0.3s  not found column 'id' on table 'users'
+identical trunc-comp-1-7149                  exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-7149                exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-7149                   exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-maria-1-7149                 exit=1 go=0.4s rs=0.3s  not found column 'user_id' on table 'user_options'
+identical trunc-comp-1-7546                  exit=0 go=0.5s rs=0.3s  {
+identical trunc-interp-1-7546                exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-7546                   exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-maria-1-7546                 exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-comp-1-7943                  exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-7943                exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-tls-1-7943                   exit=1 go=0.3s rs=0.1s  invalid connection
+identical trunc-maria-1-7943                 exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-comp-1-8340                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-interp-1-8340                exit=1 go=0.2s rs=0.1s  invalid connection
+identical trunc-tls-1-8340                   exit=1 go=0.2s rs=0.2s  invalid connection
+declined  trunc-maria-1-8340                 exit=2 go=0.3s rs=0.8s  [mysql] DATE TIME packets.go:100 unexpected EOF
+identical trunc-comp-1-8737                  exit=0 go=0.3s rs=0.4s  {
+identical trunc-interp-1-8737                exit=0 go=0.2s rs=0.2s  {
+identical trunc-tls-1-8737                   exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-maria-1-8737                 exit=1 go=0.4s rs=0.3s  invalid connection
+identical trunc-comp-1-9134                  exit=0 go=0.2s rs=0.3s  {
+identical trunc-interp-1-9134                exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-9134                   exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-maria-1-9134                 exit=1 go=0.3s rs=0.3s  invalid connection
+identical trunc-comp-1-9531                  exit=0 go=0.3s rs=0.3s  {
+identical trunc-interp-1-9531                exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-9531                   exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-maria-1-9531                 exit=1 go=0.5s rs=0.2s  invalid connection
+identical trunc-comp-1-9928                  exit=0 go=0.3s rs=0.3s  {
+identical trunc-interp-1-9928                exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-9928                   exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-maria-1-9928                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-10325                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-10325               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-10325                  exit=1 go=0.4s rs=0.3s  invalid connection
+identical trunc-maria-1-10325                exit=0 go=0.4s rs=0.3s  {
+identical trunc-comp-1-10722                 exit=0 go=0.3s rs=0.4s  {
+identical trunc-interp-1-10722               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-10722                  exit=1 go=0.3s rs=0.4s  invalid connection
+identical trunc-maria-1-10722                exit=0 go=0.3s rs=0.4s  {
+identical trunc-comp-1-11119                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-11119               exit=0 go=0.2s rs=0.2s  {
+identical trunc-tls-1-11119                  exit=1 go=0.4s rs=0.4s  invalid connection
+identical trunc-maria-1-11119                exit=1 go=0.2s rs=0.3s  invalid connection
+identical trunc-comp-1-11516                 exit=0 go=0.5s rs=0.4s  {
+identical trunc-interp-1-11516               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-11516                  exit=1 go=0.4s rs=0.3s  invalid connection
+identical trunc-maria-1-11516                exit=1 go=0.4s rs=0.3s  invalid connection
+identical trunc-comp-1-11913                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-11913               exit=0 go=0.2s rs=0.2s  {
+identical trunc-tls-1-11913                  exit=1 go=0.4s rs=0.4s  invalid connection
+identical trunc-maria-1-11913                exit=1 go=0.6s rs=0.4s  invalid connection
+identical trunc-comp-1-12310                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-12310               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-12310                  exit=1 go=0.4s rs=0.4s  invalid connection
+identical trunc-maria-1-12310                exit=0 go=0.5s rs=0.4s  {
+identical trunc-comp-1-12707                 exit=0 go=0.5s rs=0.4s  {
+identical trunc-interp-1-12707               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-12707                  exit=1 go=0.4s rs=0.5s  invalid connection
+identical trunc-maria-1-12707                exit=0 go=0.3s rs=0.3s  {
+identical trunc-comp-1-13104                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-13104               exit=0 go=0.1s rs=0.1s  {
+identical trunc-tls-1-13104                  exit=1 go=0.5s rs=0.3s  invalid connection
+identical trunc-maria-1-13104                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-13501                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-13501               exit=0 go=0.3s rs=0.1s  {
+identical trunc-tls-1-13501                  exit=1 go=0.6s rs=0.4s  invalid connection
+identical trunc-maria-1-13501                exit=0 go=0.6s rs=0.5s  {
+identical trunc-comp-1-13898                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-13898               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-13898                  exit=1 go=0.6s rs=0.5s  invalid connection
+identical trunc-maria-1-13898                exit=0 go=0.4s rs=0.5s  {
+identical trunc-comp-1-14295                 exit=0 go=0.5s rs=0.3s  {
+identical trunc-interp-1-14295               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-14295                  exit=0 go=0.5s rs=0.5s  {
+identical trunc-maria-1-14295                exit=0 go=0.4s rs=0.5s  {
+identical trunc-comp-1-14692                 exit=0 go=0.5s rs=0.4s  {
+identical trunc-interp-1-14692               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-14692                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-14692                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-15089                 exit=0 go=0.5s rs=0.3s  {
+identical trunc-interp-1-15089               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-15089                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-15089                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-15486                 exit=0 go=0.5s rs=0.3s  {
+identical trunc-interp-1-15486               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-15486                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-15486                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-15883                 exit=0 go=0.5s rs=0.4s  {
+identical trunc-interp-1-15883               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-15883                  exit=0 go=0.6s rs=0.4s  {
+identical trunc-maria-1-15883                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-16280                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-16280               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-16280                  exit=0 go=0.4s rs=0.5s  {
+identical trunc-maria-1-16280                exit=0 go=0.5s rs=0.3s  {
+identical trunc-comp-1-16677                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-16677               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-16677                  exit=0 go=0.5s rs=0.5s  {
+identical trunc-maria-1-16677                exit=0 go=0.3s rs=0.3s  {
+identical trunc-comp-1-17074                 exit=0 go=0.3s rs=0.4s  {
+identical trunc-interp-1-17074               exit=0 go=0.3s rs=0.1s  {
+identical trunc-tls-1-17074                  exit=0 go=0.6s rs=0.4s  {
+identical trunc-maria-1-17074                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-17471                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-17471               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-17471                  exit=0 go=0.6s rs=0.4s  {
+identical trunc-maria-1-17471                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-17868                 exit=0 go=0.5s rs=0.3s  {
+identical trunc-interp-1-17868               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-17868                  exit=0 go=0.4s rs=0.4s  {
+identical trunc-maria-1-17868                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-18265                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-18265               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-18265                  exit=0 go=0.6s rs=0.5s  {
+identical trunc-maria-1-18265                exit=0 go=0.3s rs=0.4s  {
+identical trunc-comp-1-18662                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-18662               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-18662                  exit=0 go=0.4s rs=0.5s  {
+identical trunc-maria-1-18662                exit=0 go=0.5s rs=0.3s  {
+identical trunc-comp-1-19059                 exit=0 go=0.3s rs=0.4s  {
+identical trunc-interp-1-19059               exit=0 go=0.3s rs=0.1s  {
+identical trunc-tls-1-19059                  exit=0 go=0.6s rs=0.4s  {
+identical trunc-maria-1-19059                exit=0 go=0.5s rs=0.4s  {
+identical trunc-comp-1-19456                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-19456               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-19456                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-19456                exit=0 go=0.5s rs=0.4s  {
+identical trunc-comp-1-19853                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-19853               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-19853                  exit=0 go=0.4s rs=0.4s  {
+identical trunc-maria-1-19853                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-20250                 exit=0 go=0.5s rs=0.4s  {
+identical trunc-interp-1-20250               exit=0 go=0.1s rs=0.1s  {
+identical trunc-tls-1-20250                  exit=0 go=0.4s rs=0.5s  {
+identical trunc-maria-1-20250                exit=0 go=0.3s rs=0.4s  {
+identical trunc-comp-1-20647                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-20647               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-20647                  exit=0 go=0.4s rs=0.5s  {
+identical trunc-maria-1-20647                exit=0 go=0.5s rs=0.4s  {
+identical trunc-comp-1-21044                 exit=0 go=0.3s rs=0.3s  {
+identical trunc-interp-1-21044               exit=0 go=0.2s rs=0.2s  {
+identical trunc-tls-1-21044                  exit=0 go=0.5s rs=0.6s  {
+identical trunc-maria-1-21044                exit=0 go=0.5s rs=0.5s  {
+identical trunc-comp-1-21441                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-21441               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-21441                  exit=0 go=0.3s rs=0.5s  {
+identical trunc-maria-1-21441                exit=0 go=0.5s rs=0.4s  {
+identical trunc-comp-1-21838                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-21838               exit=0 go=0.3s rs=0.2s  {
+identical trunc-tls-1-21838                  exit=0 go=0.6s rs=0.4s  {
+identical trunc-maria-1-21838                exit=0 go=0.6s rs=0.4s  {
+identical trunc-comp-1-22235                 exit=0 go=0.5s rs=0.4s  {
+identical trunc-interp-1-22235               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-22235                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-22235                exit=0 go=0.4s rs=0.3s  {
+identical trunc-comp-1-22632                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-22632               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-22632                  exit=0 go=0.4s rs=0.4s  {
+identical trunc-maria-1-22632                exit=0 go=0.4s rs=0.3s  {
+identical trunc-comp-1-23029                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-23029               exit=0 go=0.1s rs=0.1s  {
+identical trunc-tls-1-23029                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-23029                exit=0 go=0.3s rs=0.4s  {
+identical trunc-comp-1-23426                 exit=0 go=0.3s rs=0.4s  {
+identical trunc-interp-1-23426               exit=0 go=0.2s rs=0.0s  {
+identical trunc-tls-1-23426                  exit=0 go=0.6s rs=0.4s  {
+identical trunc-maria-1-23426                exit=0 go=0.4s rs=0.3s  {
+identical trunc-comp-1-23823                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-23823               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-23823                  exit=0 go=0.4s rs=0.5s  {
+identical trunc-maria-1-23823                exit=0 go=0.5s rs=0.3s  {
+identical trunc-comp-1-24220                 exit=0 go=0.3s rs=0.3s  {
+identical trunc-interp-1-24220               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-24220                  exit=0 go=0.3s rs=0.4s  {
+identical trunc-maria-1-24220                exit=0 go=0.3s rs=0.4s  {
+identical trunc-comp-1-24617                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-24617               exit=0 go=0.1s rs=0.1s  {
+identical trunc-tls-1-24617                  exit=0 go=0.5s rs=0.5s  {
+identical trunc-maria-1-24617                exit=0 go=0.5s rs=0.3s  {
+identical trunc-comp-1-25014                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-25014               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-25014                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-25014                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-25411                 exit=0 go=0.5s rs=0.3s  {
+identical trunc-interp-1-25411               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-25411                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-25411                exit=0 go=0.4s rs=0.3s  {
+identical trunc-comp-1-25808                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-25808               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-25808                  exit=0 go=0.5s rs=0.5s  {
+identical trunc-maria-1-25808                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-26205                 exit=0 go=0.6s rs=0.4s  {
+identical trunc-interp-1-26205               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-26205                  exit=0 go=0.5s rs=0.5s  {
+identical trunc-maria-1-26205                exit=0 go=0.4s rs=0.3s  {
+identical trunc-comp-1-26602                 exit=0 go=0.5s rs=0.4s  {
+identical trunc-interp-1-26602               exit=0 go=0.1s rs=0.2s  {
+identical trunc-tls-1-26602                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-26602                exit=0 go=0.3s rs=0.4s  {
+identical trunc-comp-1-26999                 exit=0 go=0.5s rs=0.4s  {
+identical trunc-interp-1-26999               exit=0 go=0.2s rs=0.2s  {
+identical trunc-tls-1-26999                  exit=0 go=0.3s rs=0.4s  {
+identical trunc-maria-1-26999                exit=0 go=0.2s rs=0.4s  {
+identical trunc-comp-1-27396                 exit=0 go=0.3s rs=0.4s  {
+identical trunc-interp-1-27396               exit=0 go=0.1s rs=0.2s  {
+identical trunc-tls-1-27396                  exit=0 go=0.4s rs=0.4s  {
+identical trunc-maria-1-27396                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-27793                 exit=0 go=0.3s rs=0.3s  {
+identical trunc-interp-1-27793               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-27793                  exit=0 go=0.5s rs=0.3s  {
+identical trunc-maria-1-27793                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-28190                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-28190               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-28190                  exit=0 go=0.6s rs=0.4s  {
+identical trunc-maria-1-28190                exit=0 go=0.4s rs=0.3s  {
+identical trunc-comp-1-28587                 exit=0 go=0.5s rs=0.3s  {
+identical trunc-interp-1-28587               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-28587                  exit=0 go=0.4s rs=0.5s  {
+identical trunc-maria-1-28587                exit=0 go=0.4s rs=0.4s  {
+identical trunc-comp-1-28984                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-28984               exit=0 go=0.1s rs=0.1s  {
+identical trunc-tls-1-28984                  exit=0 go=0.5s rs=0.3s  {
+identical trunc-maria-1-28984                exit=0 go=0.3s rs=0.4s  {
+identical trunc-comp-1-29381                 exit=0 go=0.4s rs=0.3s  {
+identical trunc-interp-1-29381               exit=0 go=0.1s rs=0.1s  {
+identical trunc-tls-1-29381                  exit=0 go=0.5s rs=0.4s  {
+identical trunc-maria-1-29381                exit=0 go=0.4s rs=0.3s  {
+identical trunc-comp-1-29778                 exit=0 go=0.4s rs=0.4s  {
+identical trunc-interp-1-29778               exit=0 go=0.2s rs=0.1s  {
+identical trunc-tls-1-29778                  exit=0 go=0.5s rs=0.3s  {
+identical trunc-maria-1-29778                exit=0 go=0.4s rs=0.2s  {
+identical trunc-3-0                          exit=0 go=0.3s rs=0.3s  {
+identical trunc-maria-2-0                    exit=1 go=0.2s rs=0.1s  invalid connection
+identical ctrunc-1-0                         exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-3-263                        exit=0 go=0.3s rs=0.2s  {
+identical trunc-maria-2-263                  exit=0 go=0.3s rs=0.3s  {
+identical ctrunc-1-263                       exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-3-526                        exit=0 go=0.3s rs=0.4s  {
+identical trunc-maria-2-526                  exit=0 go=0.3s rs=0.3s  {
+identical ctrunc-1-526                       exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-3-789                        exit=0 go=0.3s rs=0.4s  {
+identical trunc-maria-2-789                  exit=0 go=0.3s rs=0.3s  {
+identical ctrunc-1-789                       exit=1 go=0.1s rs=0.0s  invalid connection
+identical trunc-3-1052                       exit=0 go=0.3s rs=0.4s  {
+identical trunc-maria-2-1052                 exit=0 go=0.3s rs=0.3s  {
+identical ctrunc-1-1052                      exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-3-1315                       exit=0 go=0.3s rs=0.3s  {
+identical trunc-maria-2-1315                 exit=0 go=0.3s rs=0.6s  {
+identical ctrunc-1-1315                      exit=1 go=0.1s rs=0.1s  invalid connection
+identical trunc-3-1578                       exit=0 go=0.4s rs=0.3s  {
+identical trunc-maria-2-1578                 exit=0 go=0.3s rs=0.3s  {
+identical ctrunc-1-1578                      exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-3-1841                       exit=0 go=0.2s rs=0.4s  {
+identical trunc-maria-2-1841                 exit=0 go=0.4s rs=0.3s  {
+identical ctrunc-1-1841                      exit=1 go=0.3s rs=0.3s  invalid connection
+identical trunc-3-2104                       exit=0 go=0.4s rs=0.3s  {
+identical trunc-maria-2-2104                 exit=0 go=0.3s rs=0.3s  {
+identical ctrunc-1-2104                      exit=1 go=0.2s rs=0.3s  invalid connection
+identical trunc-3-2367                       exit=0 go=0.5s rs=0.3s  {
+identical trunc-maria-2-2367                 exit=1 go=0.1s rs=0.1s  invalid connection
+identical ctrunc-1-2367                      exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-3-2630                       exit=0 go=0.2s rs=0.3s  {
+identical trunc-maria-2-2630                 exit=1 go=0.2s rs=0.2s  invalid connection
+identical ctrunc-1-2630                      exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-3-2893                       exit=0 go=0.3s rs=0.3s  {
+identical trunc-maria-2-2893                 exit=0 go=0.3s rs=0.3s  {
+identical ctrunc-1-2893                      exit=1 go=0.3s rs=0.3s  invalid connection
+identical trunc-3-3156                       exit=0 go=0.3s rs=0.4s  {
+identical trunc-maria-2-3156                 exit=1 go=0.2s rs=0.1s  invalid connection
+identical ctrunc-1-3156                      exit=1 go=0.2s rs=0.2s  invalid connection
+identical trunc-3-3419                       exit=0 go=0.3s rs=0.4s  {
+identical trunc-maria-2-3419                 exit=0 go=0.3s rs=0.3s  {
+identical ctrunc-1-3419                      exit=1 go=0.3s rs=0.2s  invalid connection
+identical trunc-3-3682                       exit=0 go=0.3s rs=0.3s  {
+identical trunc-maria-2-3682                 exit=0 go=0.3s rs=0.3s  {
+identical ctrunc-1-3682                      exit=1 go=0.3s rs=0.3s  invalid connection
+identical trunc-3-3945                       exit=0 go=0.4s rs=0.4s  {
+identical trunc-maria-2-3945                 exit=1 go=0.2s rs=0.2s  invalid connection
+identical ctrunc-1-3945                      exit=1 go=0.2s rs=0.3s  invalid connection
+identical idle-nolive-1-1                    exit=1 go=0.1s rs=0.0s  invalid connection
+identical idle-nolive-1-2                    exit=1 go=0.1s rs=0.0s  invalid connection
+identical idle-nolive-1-3                    exit=1 go=0.1s rs=0.1s  invalid connection
+identical idle-nolive-1-4                    exit=1 go=0.1s rs=0.0s  invalid connection
+identical idle-nolive-1-5                    exit=1 go=0.1s rs=0.1s  invalid connection
+identical idle-nolive-1-6                    exit=1 go=0.1s rs=0.1s  invalid connection
+declined  idle-nolive-1-7                    exit=0 go=0.3s rs=0.5s  {
+identical refuse-2                           exit=1 go=0.2s rs=0.1s  invalid connection
+identical refuse-3                           exit=0 go=0.3s rs=0.4s  {
+identical refuse-2-ls                        exit=1 go=0.1s rs=0.2s  invalid connection
+{"identical": 399, "declined": 3, "mismatch": 0}
+## v5
+identical my-testdb-map90                    exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-testdb-map101                   exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-testdb-map120                   exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-testdb-map200                   exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-testdb-map260                   exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-testdb-map400                   exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-testdb-map640                   exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-testdb-map649                   exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical my-testdb-map650                   exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical my-testdb-map700                   exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical my-testdb-map1000                  exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical my-testdb-map1500                  exit=1 go=0.1s rs=0.2s  driver: bad connection
+identical my-testdb-map2000                  exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical my-testdb-map2224                  exit=0 go=0.3s rs=0.2s  {
+identical my-testdb-map2225                  exit=0 go=0.1s rs=0.3s  {
+identical my-testdb-map2300                  exit=0 go=0.4s rs=0.3s  {
+identical my-testdb-map3000                  exit=0 go=0.4s rs=0.3s  {
+identical my-testdb-map2000-ip               exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical my-testdb-plain                    exit=0 go=0.3s rs=0.3s  {
+identical my-adv-map90                       exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-adv-map101                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-adv-map120                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-adv-map200                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-adv-map260                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-adv-map400                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-adv-map640                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-adv-map649                      exit=1 go=0.3s rs=0.3s  driver: bad connection
+identical my-adv-map650                      exit=1 go=0.3s rs=0.3s  driver: bad connection
+identical my-adv-map700                      exit=1 go=0.2s rs=0.3s  driver: bad connection
+identical my-adv-map1000                     exit=1 go=0.2s rs=0.3s  driver: bad connection
+identical my-adv-map1500                     exit=1 go=0.2s rs=0.3s  driver: bad connection
+identical my-adv-map2000                     exit=1 go=0.2s rs=0.3s  driver: bad connection
+identical my-adv-map2224                     exit=0 go=0.3s rs=0.4s  {
+identical my-adv-map2225                     exit=0 go=0.4s rs=0.4s  {
+identical my-adv-map2300                     exit=0 go=0.3s rs=0.3s  {
+identical my-adv-map3000                     exit=0 go=0.1s rs=0.4s  {
+identical my-adv-map2000-ip                  exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical my-adv-plain                       exit=0 go=0.2s rs=0.4s  {
+identical my-tbls_rs_my8_cross-map90         exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-tbls_rs_my8_cross-map101        exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-tbls_rs_my8_cross-map120        exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-tbls_rs_my8_cross-map200        exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-tbls_rs_my8_cross-map260        exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-tbls_rs_my8_cross-map400        exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-tbls_rs_my8_cross-map640        exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-tbls_rs_my8_cross-map649        exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical my-tbls_rs_my8_cross-map650        exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical my-tbls_rs_my8_cross-map700        exit=1 go=0.1s rs=0.2s  driver: bad connection
+identical my-tbls_rs_my8_cross-map1000       exit=1 go=0.2s rs=0.1s  driver: bad connection
+identical my-tbls_rs_my8_cross-map1500       exit=1 go=0.1s rs=0.2s  driver: bad connection
+identical my-tbls_rs_my8_cross-map2000       exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical my-tbls_rs_my8_cross-map2224       exit=0 go=0.3s rs=0.3s  {
+identical my-tbls_rs_my8_cross-map2225       exit=0 go=0.4s rs=0.3s  {
+identical my-tbls_rs_my8_cross-map2300       exit=0 go=0.2s rs=0.3s  {
+identical my-tbls_rs_my8_cross-map3000       exit=0 go=0.2s rs=0.2s  {
+identical my-tbls_rs_my8_cross-map2000-ip    exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical my-tbls_rs_my8_cross-plain         exit=0 go=0.3s rs=0.3s  {
+identical ma-testdb-map90                    exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-testdb-map101                   exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-testdb-map120                   exit=1 go=0.1s rs=0.1s  driver: bad connection
+identical ma-testdb-map200                   exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-testdb-map260                   exit=1 go=0.2s rs=0.0s  driver: bad connection
+identical ma-testdb-map400                   exit=1 go=0.2s rs=0.0s  driver: bad connection
+identical ma-testdb-map640                   exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-testdb-map649                   exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical ma-testdb-map650                   exit=1 go=0.3s rs=0.1s  driver: bad connection
+identical ma-testdb-map700                   exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical ma-testdb-map1000                  exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical ma-testdb-map1500                  exit=1 go=0.3s rs=0.1s  driver: bad connection
+identical ma-testdb-map2000                  exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical ma-testdb-map2224                  exit=0 go=0.4s rs=0.4s  {
+identical ma-testdb-map2225                  exit=0 go=0.5s rs=0.4s  {
+identical ma-testdb-map2300                  exit=0 go=0.5s rs=0.4s  {
+identical ma-testdb-map3000                  exit=0 go=0.4s rs=0.4s  {
+identical ma-testdb-map2000-ip               exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical ma-testdb-plain                    exit=0 go=0.3s rs=0.3s  {
+identical ma-adv-map90                       exit=1 go=0.2s rs=0.0s  driver: bad connection
+identical ma-adv-map101                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-adv-map120                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-adv-map200                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-adv-map260                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-adv-map400                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-adv-map640                      exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical ma-adv-map649                      exit=1 go=0.3s rs=0.2s  driver: bad connection
+identical ma-adv-map650                      exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical ma-adv-map700                      exit=1 go=0.3s rs=0.0s  driver: bad connection
+identical ma-adv-map1000                     exit=1 go=0.2s rs=0.1s  driver: bad connection
+identical ma-adv-map1500                     exit=1 go=0.2s rs=0.2s  driver: bad connection
+identical ma-adv-map2000                     exit=1 go=0.1s rs=0.2s  driver: bad connection
+identical ma-adv-map2224                     exit=0 go=0.3s rs=0.3s  {
+identical ma-adv-map2225                     exit=0 go=0.2s rs=0.3s  {
+identical ma-adv-map2300                     exit=0 go=0.3s rs=0.3s  {
+identical ma-adv-map3000                     exit=0 go=0.3s rs=0.2s  {
+identical ma-adv-map2000-ip                  exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical ma-adv-plain                       exit=0 go=0.4s rs=0.2s  {
+identical ma-tbls_rs_my8_cross-map90         exit=1 go=0.2s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map101        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map120        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map200        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map260        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map400        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map640        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map649        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map650        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map700        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map1000       exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map1500       exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map2000       exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map2224       exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map2225       exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map2300       exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map3000       exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-map2000-ip    exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical ma-tbls_rs_my8_cross-plain         exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'tbls_rs_my8_cross'
+identical my-direct-testdb-map90             exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map101            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map120            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map200            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map260            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map400            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map640            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map649            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map650            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map700            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map1000           exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map1500           exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map2000           exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-testdb-map2224           exit=0 go=0.1s rs=0.1s  {
+identical my-direct-testdb-map2225           exit=0 go=0.2s rs=0.1s  {
+identical my-direct-testdb-map2300           exit=0 go=0.1s rs=0.0s  {
+identical my-direct-testdb-map3000           exit=0 go=0.1s rs=0.0s  {
+identical my-direct-testdb-map2000-ip        exit=1 go=0.2s rs=0.1s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical my-direct-testdb-plain             exit=0 go=0.2s rs=0.1s  {
+identical my-direct-adv-map90                exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-adv-map101               exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-adv-map120               exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-adv-map200               exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-adv-map260               exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-adv-map400               exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-adv-map640               exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-adv-map649               exit=1 go=0.2s rs=0.0s  driver: bad connection
+identical my-direct-adv-map650               exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-adv-map700               exit=1 go=0.2s rs=0.0s  driver: bad connection
+identical my-direct-adv-map1000              exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-adv-map1500              exit=1 go=0.2s rs=0.0s  driver: bad connection
+identical my-direct-adv-map2000              exit=1 go=0.1s rs=0.1s  driver: bad connection
+identical my-direct-adv-map2224              exit=0 go=0.2s rs=0.1s  {
+identical my-direct-adv-map2225              exit=0 go=0.1s rs=0.0s  {
+identical my-direct-adv-map2300              exit=0 go=0.1s rs=0.0s  {
+identical my-direct-adv-map3000              exit=0 go=0.1s rs=0.1s  {
+identical my-direct-adv-map2000-ip           exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical my-direct-adv-plain                exit=0 go=0.1s rs=0.0s  {
+identical my-direct-tbls_rs_my8_cross-map90  exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map101 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map120 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map200 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map260 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map400 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map640 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map649 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map650 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map700 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map1000 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map1500 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map2000 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my-direct-tbls_rs_my8_cross-map2224 exit=0 go=0.1s rs=0.0s  {
+identical my-direct-tbls_rs_my8_cross-map2225 exit=0 go=0.1s rs=0.0s  {
+identical my-direct-tbls_rs_my8_cross-map2300 exit=0 go=0.1s rs=0.0s  {
+identical my-direct-tbls_rs_my8_cross-map3000 exit=0 go=0.1s rs=0.0s  {
+identical my-direct-tbls_rs_my8_cross-map2000-ip exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical my-direct-tbls_rs_my8_cross-plain  exit=0 go=0.1s rs=0.0s  {
+{"identical": 171, "declined": 0, "mismatch": 0}
+## v6
+declined  ux-idle-1-1                        exit=0 go=0.2s rs=0.1s  {
+identical ux-idle-2-1                        exit=0 go=0.3s rs=0.2s  {
+declined  ux-idle-1-2                        exit=1 go=0.1s rs=0.3s  invalid connection
+identical ux-idle-2-2                        exit=0 go=0.1s rs=0.3s  {
+declined  ux-idle-1-3                        exit=0 go=0.2s rs=0.2s  {
+identical ux-idle-2-3                        exit=0 go=0.2s rs=0.3s  {
+declined  ux-idle-1-4                        exit=0 go=0.2s rs=0.2s  {
+identical ux-idle-2-4                        exit=0 go=0.2s rs=0.2s  {
+declined  ux-idle-1-5                        exit=0 go=0.2s rs=0.2s  {
+identical ux-idle-2-5                        exit=0 go=0.3s rs=0.2s  {
+declined  ux-idle-1-6                        exit=0 go=0.3s rs=0.3s  {
+identical ux-idle-2-6                        exit=0 go=0.3s rs=0.3s  {
+declined  ux-idle-1-7                        exit=0 go=0.2s rs=0.2s  {
+identical ux-idle-2-7                        exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-1-0                       exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-0                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-1-23                      exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-23                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-1-46                      exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-46                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-1-69                      exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-69                  exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-1-92                      exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-92                  exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical ux-trunc-1-115                     exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-115                 exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical ux-trunc-1-138                     exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-138                 exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical ux-trunc-1-161                     exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-161                 exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical ux-trunc-1-184                     exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-184                 exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical ux-trunc-1-200                     exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-tls-1-200                 exit=1 go=0.1s rs=0.0s  unexpected EOF
+identical ux-trunc-1-1671                    exit=1 go=0.1s rs=0.1s  invalid connection
+identical ux-trunc-tls-1-1671                exit=1 go=0.1s rs=0.0s  invalid connection
+identical ux-trunc-1-3142                    exit=1 go=0.2s rs=0.1s  invalid connection
+identical ux-trunc-tls-1-3142                exit=1 go=0.2s rs=0.0s  invalid connection
+identical ux-trunc-1-4613                    exit=1 go=0.1s rs=0.2s  invalid connection
+identical ux-trunc-tls-1-4613                exit=1 go=0.1s rs=0.1s  invalid connection
+identical ux-trunc-1-6084                    exit=0 go=0.2s rs=0.1s  {
+identical ux-trunc-tls-1-6084                exit=1 go=0.1s rs=0.1s  invalid connection
+identical ux-trunc-1-7555                    exit=0 go=0.3s rs=0.1s  {
+identical ux-trunc-tls-1-7555                exit=1 go=0.2s rs=0.2s  invalid connection
+identical ux-trunc-1-9026                    exit=0 go=0.1s rs=0.2s  {
+identical ux-trunc-tls-1-9026                exit=0 go=0.3s rs=0.3s  {
+identical ux-trunc-1-10497                   exit=0 go=0.2s rs=0.2s  {
+identical ux-trunc-tls-1-10497               exit=0 go=0.3s rs=0.3s  {
+identical ux-trunc-1-11968                   exit=0 go=0.3s rs=0.1s  {
+identical ux-trunc-tls-1-11968               exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-1-13439                   exit=0 go=0.1s rs=0.1s  {
+identical ux-trunc-tls-1-13439               exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-1-14910                   exit=0 go=0.1s rs=0.0s  {
+identical ux-trunc-tls-1-14910               exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-1-16381                   exit=0 go=0.1s rs=0.3s  {
+identical ux-trunc-tls-1-16381               exit=0 go=0.1s rs=0.3s  {
+identical ux-trunc-1-17852                   exit=0 go=0.2s rs=0.2s  {
+identical ux-trunc-tls-1-17852               exit=0 go=0.2s rs=0.4s  {
+identical ux-trunc-1-19323                   exit=0 go=0.4s rs=0.2s  {
+identical ux-trunc-tls-1-19323               exit=0 go=0.2s rs=0.2s  {
+identical ux-trunc-1-20794                   exit=0 go=0.1s rs=0.3s  {
+identical ux-trunc-tls-1-20794               exit=0 go=0.1s rs=0.3s  {
+identical ux-trunc-1-22265                   exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-tls-1-22265               exit=0 go=0.4s rs=0.3s  {
+identical ux-trunc-1-23736                   exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-tls-1-23736               exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-1-25207                   exit=0 go=0.2s rs=0.1s  {
+identical ux-trunc-tls-1-25207               exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-1-26678                   exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-tls-1-26678               exit=0 go=0.3s rs=0.3s  {
+identical ux-trunc-1-28149                   exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-tls-1-28149               exit=0 go=0.2s rs=0.3s  {
+identical ux-trunc-1-29620                   exit=0 go=0.3s rs=0.1s  {
+identical ux-trunc-tls-1-29620               exit=0 go=0.3s rs=0.4s  {
+identical my9-maxpkt-global                  exit=0 go=0.1s rs=0.0s  {
+identical my9-maxpkt-global-adv              exit=0 go=0.1s rs=0.0s  {
+identical my9-maxpkt-global?maxAllowedPacket=0 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my9-maxpkt-global-adv?maxAllowedPacket=0 exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my9-maxpkt-global?maxAllowedPacket=0&interpolateParams=true exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my9-maxpkt-global-adv?maxAllowedPacket=0&interpolateParams=true exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my9-maxpkt-global?maxAllowedPacket=0&compress=true exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical my9-maxpkt-global-adv?maxAllowedPacket=0&compress=true exit=1 go=0.2s rs=0.1s  driver: bad connection
+identical my47401-adv-cs-latin1              exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-cs-binary              exit=0 go=0.2s rs=0.1s  {
+declined  my47401-adv-cs-sjis                exit=0 go=0.2s rs=0.2s  {
+identical my47401-adv-cs-utf8                exit=0 go=0.1s rs=0.0s  {
+identical my47401-adv-cs-ascii               exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-cs-cp1252              exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'cp1252'
+identical my47401-adv-col-latin1             exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-ctz                    exit=0 go=0.1s rs=0.0s  {
+identical my47401-adv-ctz-null               exit=0 go=0.1s rs=0.0s  {
+declined  maria47403-adv-cs-latin1           exit=0 go=0.1s rs=0.1s  {
+identical maria47403-adv-cs-binary           exit=0 go=0.1s rs=0.1s  {
+declined  maria47403-adv-cs-sjis             exit=1 go=0.1s rs=0.1s  Error 1146 (42S02): Table 'adv.? emoji' doesn't exist
+identical maria47403-adv-cs-utf8             exit=0 go=0.1s rs=0.1s  {
+identical maria47403-adv-cs-ascii            exit=1 go=0.1s rs=0.0s  Error 1146 (42S02): Table 'adv.? emoji' doesn't exist
+identical maria47403-adv-cs-cp1252           exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'cp1252'
+declined  maria47403-adv-col-latin1          exit=0 go=0.2s rs=0.2s  {
+declined  maria47403-adv-ctz                 exit=1 go=0.1s rs=0.1s  Error 1300 (HY000): Invalid utf8mb4 character string: '\xFC emoji'
+identical maria47403-adv-ctz-null            exit=0 go=0.1s rs=0.1s  {
+identical my47407-adv-cs-latin1              exit=0 go=0.2s rs=0.1s  {
+identical my47407-adv-cs-binary              exit=0 go=0.2s rs=0.1s  {
+declined  my47407-adv-cs-sjis                exit=0 go=0.1s rs=0.1s  {
+identical my47407-adv-cs-utf8                exit=0 go=0.1s rs=0.0s  {
+identical my47407-adv-cs-ascii               exit=0 go=0.1s rs=0.0s  {
+identical my47407-adv-cs-cp1252              exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'cp1252'
+identical my47407-adv-col-latin1             exit=0 go=0.1s rs=0.0s  {
+identical my47407-adv-ctz                    exit=0 go=0.1s rs=0.0s  {
+identical my47407-adv-ctz-null               exit=0 go=0.1s rs=0.0s  {
+declined  maria47405-adv-cs-latin1           exit=0 go=0.2s rs=0.2s  {
+identical maria47405-adv-cs-binary           exit=0 go=0.2s rs=0.1s  {
+declined  maria47405-adv-cs-sjis             exit=1 go=0.1s rs=0.1s  Error 1146 (42S02): Table 'adv.? emoji' doesn't exist
+identical maria47405-adv-cs-utf8             exit=0 go=0.2s rs=0.1s  {
+identical maria47405-adv-cs-ascii            exit=1 go=0.1s rs=0.0s  Error 1146 (42S02): Table 'adv.? emoji' doesn't exist
+identical maria47405-adv-cs-cp1252           exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'cp1252'
+declined  maria47405-adv-col-latin1          exit=0 go=0.2s rs=0.2s  {
+declined  maria47405-adv-ctz                 exit=1 go=0.1s rs=0.1s  Error 1300 (HY000): Invalid utf8mb4 character string: '\xFC emoji'
+identical maria47405-adv-ctz-null            exit=0 go=0.2s rs=0.1s  {
+{"identical": 101, "declined": 17, "mismatch": 0}
+## v7
+identical my-bigv                            exit=0 go=1.2s rs=3.8s  {
+identical my-bigv?interpolateParams=true     exit=0 go=1.2s rs=3.3s  {
+identical my-bigv?compress=true              exit=0 go=1.2s rs=4.2s  {
+identical my-bigv?compress=true&interpolateParams=true exit=0 go=1.1s rs=3.9s  {
+identical my-bigv?tls=skip-verify            exit=0 go=1.1s rs=12.4s  {
+identical my-bigv?tls=skip-verify&compress=true exit=0 go=1.1s rs=4.3s  {
+identical my-bigv?maxAllowedPacket=0         exit=0 go=1.1s rs=3.8s  {
+identical my-bigv?maxAllowedPacket=16777216  exit=0 go=1.1s rs=3.4s  {
+identical my-bigv2                           exit=0 go=2.5s rs=10.9s  {
+identical my-bigv2?interpolateParams=true    exit=0 go=2.6s rs=11.2s  {
+identical my-bigv2?compress=true             exit=0 go=2.8s rs=14.8s  {
+identical my-bigv2?compress=true&interpolateParams=true exit=0 go=3.0s rs=10.6s  {
+identical my-bigv2?tls=skip-verify           exit=0 go=2.4s rs=33.0s  {
+identical my-bigv2?tls=skip-verify&compress=true exit=0 go=2.7s rs=12.0s  {
+identical my-bigv2?maxAllowedPacket=0        exit=0 go=2.5s rs=9.2s  {
+identical my-bigv2?maxAllowedPacket=16777216 exit=0 go=2.6s rs=9.7s  {
+identical maria-bigv                         exit=0 go=7.2s rs=8.1s  {
+identical maria-bigv?interpolateParams=true  exit=0 go=7.4s rs=8.1s  {
+identical maria-bigv?compress=true           exit=0 go=5.7s rs=8.9s  {
+identical maria-bigv?compress=true&interpolateParams=true exit=0 go=7.6s rs=9.4s  {
+identical maria-bigv?tls=skip-verify         exit=0 go=6.8s rs=21.5s  {
+identical maria-bigv?tls=skip-verify&compress=true exit=0 go=8.2s rs=11.0s  {
+identical maria-bigv?maxAllowedPacket=0      exit=0 go=9.4s rs=10.7s  {
+identical maria-bigv?maxAllowedPacket=16777216 exit=0 go=8.6s rs=13.0s  {
+identical maria-bigv2                        exit=0 go=13.8s rs=20.3s  {
+identical maria-bigv2?interpolateParams=true exit=0 go=11.2s rs=20.6s  {
+identical maria-bigv2?compress=true          exit=0 go=12.1s rs=22.6s  {
+identical maria-bigv2?compress=true&interpolateParams=true exit=0 go=10.6s rs=21.6s  {
+identical maria-bigv2?tls=skip-verify        exit=0 go=11.9s rs=47.8s  {
+identical maria-bigv2?tls=skip-verify&compress=true exit=0 go=14.1s rs=26.3s  {
+identical maria-bigv2?maxAllowedPacket=0     exit=0 go=9.8s rs=19.6s  {
+identical maria-bigv2?maxAllowedPacket=16777216 exit=0 go=11.7s rs=24.0s  {
+{"identical": 32, "declined": 0, "mismatch": 0}
+## v8
+identical my47401-adv-max_join_size=1        exit=1 go=0.2s rs=0.0s  Error 1104 (42000): The SELECT would examine more than MAX_JOIN_SIZE rows; check 
+identical my47401-adv-sql_select_limit=0     exit=1 go=0.1s rs=0.0s  sql: no rows in result set
+declined  my47401-adv-sql_select_limit=2     exit=2 go=0.2s rs=0.2s  panic: runtime error: invalid memory address or nil pointer dereference
+identical my47401-adv-sql_big_selects=0      exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-max_sort_length=4      exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-tmp_table_size=1024    exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-information_schema_stats_expiry=0 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-max_seeks_for_key=1    exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-sql_auto_is_null=1     exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-transaction_isolation=%27SERIALIZABLE%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-transaction_read_only=1 exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-sql_safe_updates=1     exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-optimizer_switch=%27index_merge%3Doff%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-default_week_format=7  exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-lc_messages=%27de_DE%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-lc_messages=%27ja_JP%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-character_set_results=%27utf8mb4%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-collation_connection=%27utf8mb4_bin%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-net_write_timeout=1    exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-net_read_timeout=1     exit=0 go=0.3s rs=0.1s  {
+identical my47401-adv-wait_timeout=1         exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-interactive_timeout=1  exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-max_execution_time=100000 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-sql_notes=0            exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-group_concat_max_len=10 exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-sort_buffer_size=32768 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-big_tables=1           exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-sql_mode=%27ONLY_FULL_GROUP_BY%27 exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-sql_mode=%27PIPES_AS_CONCAT,ANSI%27 exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-autocommit=0           exit=0 go=0.1s rs=0.0s  {
+identical my47401-adv-unique_checks=0        exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-foreign_key_checks=0   exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-names=utf8mb4          exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical my47401-adv-lc_time_names=%27fr_FR%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-sql_quote_show_create=0 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-show_create_table_verbosity=1 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-show_create_table_skip_secondary_engine= exit=0 go=0.2s rs=0.0s  {
+identical my47401-adv-explicit_defaults_for_timestamp=0 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-max_error_count=0      exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-default_collation_for_utf8mb4=utf8mb4_ge exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-session_track_schema=1 exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-session_track_state_change=1 exit=0 go=0.1s rs=0.0s  {
+identical my47401-adv-session_track_system_variables=%27*%27 exit=0 go=0.1s rs=0.1s  {
+identical my47401-adv-resultset_metadata=%27NONE%27 exit=1 go=0.1s rs=0.0s  Error 3640 (HY000): The client doesn't support optional metadata transfer
+identical my47401-adv-resultset_metadata=FULL exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-require_row_format=1   exit=0 go=0.2s rs=0.2s  {
+identical my47401-adv-sql_require_primary_key=1 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-innodb_strict_mode=0   exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-lc_messages=nosuch     exit=1 go=0.1s rs=0.0s  Error 1649 (HY000): Unknown locale: 'nosuch'
+identical my47401-adv-max_join_size=18446744073709551615 exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-ro-ip                  exit=0 go=0.2s rs=0.1s  {
+identical my47401-adv-lc-wrongpw             exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: Y
+identical my47401-adv-lc-unknowndb           exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nodb_x'
+identical my47401-testdb-max_join_size=1     exit=1 go=0.1s rs=0.0s  Error 1104 (42000): The SELECT would examine more than MAX_JOIN_SIZE rows; check 
+identical my47401-testdb-sql_select_limit=0  exit=1 go=0.1s rs=0.0s  sql: no rows in result set
+declined  my47401-testdb-sql_select_limit=2  exit=2 go=0.2s rs=0.2s  panic: runtime error: invalid memory address or nil pointer dereference
+identical my47401-testdb-sql_big_selects=0   exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-max_sort_length=4   exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-tmp_table_size=1024 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-information_schema_stats_expiry=0 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-max_seeks_for_key=1 exit=0 go=0.3s rs=0.1s  {
+identical my47401-testdb-sql_auto_is_null=1  exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-transaction_isolation=%27SERIALIZABLE%27 exit=0 go=0.3s rs=0.1s  {
+identical my47401-testdb-transaction_read_only=1 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-sql_safe_updates=1  exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-optimizer_switch=%27index_merge%3Doff%27 exit=0 go=0.1s rs=0.1s  {
+identical my47401-testdb-default_week_format=7 exit=0 go=0.1s rs=0.1s  {
+identical my47401-testdb-lc_messages=%27de_DE%27 exit=0 go=0.1s rs=0.0s  {
+identical my47401-testdb-lc_messages=%27ja_JP%27 exit=0 go=0.1s rs=0.1s  {
+identical my47401-testdb-character_set_results=%27utf8mb4%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-collation_connection=%27utf8mb4_bin%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-net_write_timeout=1 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-net_read_timeout=1  exit=0 go=0.3s rs=0.1s  {
+identical my47401-testdb-wait_timeout=1      exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-interactive_timeout=1 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-max_execution_time=100000 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-sql_notes=0         exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-group_concat_max_len=10 exit=1 go=0.1s rs=0.0s  not found column 'comment_us' on table 'comment_stars'
+identical my47401-testdb-sort_buffer_size=32768 exit=0 go=0.1s rs=0.1s  {
+identical my47401-testdb-big_tables=1        exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-sql_mode=%27ONLY_FULL_GROUP_BY%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-sql_mode=%27PIPES_AS_CONCAT,ANSI%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-autocommit=0        exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-unique_checks=0     exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-foreign_key_checks=0 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-names=utf8mb4       exit=1 go=0.2s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical my47401-testdb-lc_time_names=%27fr_FR%27 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-sql_quote_show_create=0 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-show_create_table_verbosity=1 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-show_create_table_skip_secondary_engine= exit=0 go=0.3s rs=0.1s  {
+identical my47401-testdb-explicit_defaults_for_timestamp=0 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-max_error_count=0   exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-default_collation_for_utf8mb4=utf8mb4_ge exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-session_track_schema=1 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-session_track_state_change=1 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-session_track_system_variables=%27*%27 exit=0 go=0.1s rs=0.1s  {
+identical my47401-testdb-resultset_metadata=%27NONE%27 exit=1 go=0.1s rs=0.0s  Error 3640 (HY000): The client doesn't support optional metadata transf
+identical my47401-testdb-resultset_metadata=FULL exit=0 go=0.2s rs=0.0s  {
+identical my47401-testdb-require_row_format=1 exit=0 go=0.1s rs=0.1s  {
+identical my47401-testdb-sql_require_primary_key=1 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-innodb_strict_mode=0 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-lc_messages=nosuch  exit=1 go=0.2s rs=0.0s  Error 1649 (HY000): Unknown locale: 'nosuch'
+identical my47401-testdb-max_join_size=18446744073709551615 exit=0 go=0.2s rs=0.1s  {
+identical my47401-testdb-ro-ip               exit=0 go=0.3s rs=0.1s  {
+identical my47401-testdb-lc-wrongpw          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: Y
+identical my47401-testdb-lc-unknowndb        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nodb_x'
+identical maria47403-adv-max_join_size=1     exit=1 go=0.1s rs=0.0s  Error 1104 (42000): The SELECT would examine more than MAX_JOIN_SIZE rows; check 
+identical maria47403-adv-sql_select_limit=0  exit=1 go=0.1s rs=0.0s  sql: no rows in result set
+identical maria47403-adv-sql_select_limit=2  exit=1 go=0.3s rs=0.1s  not found column 'pb' on table 'child'
+identical maria47403-adv-sql_big_selects=0   exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-max_sort_length=4   exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-tmp_table_size=1024 exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-information_schema_stats_expiry=0 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'information_schema_sta
+identical maria47403-adv-max_seeks_for_key=1 exit=0 go=0.2s rs=0.2s  {
+identical maria47403-adv-sql_auto_is_null=1  exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-transaction_isolation=%27SERIALIZABLE%27 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'transaction_iso
+identical maria47403-adv-transaction_read_only=1 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'transaction_read_only'
+identical maria47403-adv-sql_safe_updates=1  exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-optimizer_switch=%27index_merge%3Doff%27 exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-default_week_format=7 exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-lc_messages=%27de_DE%27 exit=0 go=0.6s rs=0.1s  {
+identical maria47403-adv-lc_messages=%27ja_JP%27 exit=0 go=0.4s rs=0.2s  {
+identical maria47403-adv-character_set_results=%27utf8mb4%27 exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-collation_connection=%27utf8mb4_bin%27 exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-net_write_timeout=1 exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-net_read_timeout=1  exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-wait_timeout=1      exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-interactive_timeout=1 exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-max_execution_time=100000 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'max_execution_time'
+identical maria47403-adv-sql_notes=0         exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-group_concat_max_len=10 exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-sort_buffer_size=32768 exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-big_tables=1        exit=0 go=0.3s rs=0.3s  {
+identical maria47403-adv-sql_mode=%27ONLY_FULL_GROUP_BY%27 exit=0 go=0.3s rs=0.2s  {
+identical maria47403-adv-sql_mode=%27PIPES_AS_CONCAT,ANSI%27 exit=0 go=0.3s rs=0.2s  {
+identical maria47403-adv-autocommit=0        exit=0 go=0.4s rs=0.2s  {
+identical maria47403-adv-unique_checks=0     exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-foreign_key_checks=0 exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-names=utf8mb4       exit=1 go=0.1s rs=0.0s  Error 1054 (42S22): Unknown column 'utf8mb4' in 'field list'
+identical maria47403-adv-lc_time_names=%27fr_FR%27 exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-sql_quote_show_create=0 exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-show_create_table_verbosity=1 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'show_create_table_verbosit
+identical maria47403-adv-show_create_table_skip_secondary_engine= exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'show_create_tab
+identical maria47403-adv-explicit_defaults_for_timestamp=0 exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-max_error_count=0   exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-default_collation_for_utf8mb4=utf8mb4_ge exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'default_collati
+identical maria47403-adv-session_track_schema=1 exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-session_track_state_change=1 exit=0 go=0.2s rs=0.1s  {
+identical maria47403-adv-session_track_system_variables=%27*%27 exit=0 go=0.3s rs=0.1s  {
+identical maria47403-adv-resultset_metadata=%27NONE%27 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'resultset_metadata'
+identical maria47403-adv-resultset_metadata=FULL exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'resultset_metadata'
+identical maria47403-adv-require_row_format=1 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'require_row_format'
+identical maria47403-adv-sql_require_primary_key=1 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'sql_require_primary_key'
+identical maria47403-adv-innodb_strict_mode=0 exit=0 go=0.2s rs=0.2s  {
+identical maria47403-adv-lc_messages=nosuch  exit=1 go=0.1s rs=0.0s  Error 1649 (HY000): Unknown locale: 'nosuch'
+identical maria47403-adv-max_join_size=18446744073709551615 exit=0 go=0.4s rs=0.2s  {
+identical maria47403-adv-ro-ip               exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'transaction_read_only'
+identical maria47403-adv-lc-wrongpw          exit=1 go=0.2s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: Y
+identical maria47403-adv-lc-unknowndb        exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nodb_x'
+identical my47402-testdb-max_join_size=1     exit=1 go=0.2s rs=0.0s  Error 1104 (42000): The SELECT would examine more than MAX_JOIN_SIZE rows; check 
+identical my47402-testdb-sql_select_limit=0  exit=1 go=0.1s rs=0.0s  sql: no rows in result set
+declined  my47402-testdb-sql_select_limit=2  exit=2 go=0.3s rs=0.4s  panic: runtime error: invalid memory address or nil pointer dereference
+identical my47402-testdb-sql_big_selects=0   exit=0 go=0.3s rs=0.1s  {
+identical my47402-testdb-max_sort_length=4   exit=0 go=0.4s rs=0.2s  {
+identical my47402-testdb-tmp_table_size=1024 exit=0 go=0.4s rs=0.2s  {
+identical my47402-testdb-information_schema_stats_expiry=0 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'information_schema_sta
+identical my47402-testdb-max_seeks_for_key=1 exit=0 go=0.3s rs=0.2s  {
+identical my47402-testdb-sql_auto_is_null=1  exit=0 go=0.3s rs=0.2s  {
+identical my47402-testdb-transaction_isolation=%27SERIALIZABLE%27 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'transaction_iso
+identical my47402-testdb-transaction_read_only=1 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'transaction_read_only'
+identical my47402-testdb-sql_safe_updates=1  exit=0 go=0.2s rs=0.2s  {
+identical my47402-testdb-optimizer_switch=%27index_merge%3Doff%27 exit=0 go=0.3s rs=0.2s  {
+identical my47402-testdb-default_week_format=7 exit=0 go=0.2s rs=0.2s  {
+identical my47402-testdb-lc_messages=%27de_DE%27 exit=0 go=0.4s rs=0.3s  {
+identical my47402-testdb-lc_messages=%27ja_JP%27 exit=0 go=0.3s rs=0.3s  {
+identical my47402-testdb-character_set_results=%27utf8mb4%27 exit=0 go=0.4s rs=0.2s  {
+identical my47402-testdb-collation_connection=%27utf8mb4_bin%27 exit=0 go=0.3s rs=0.1s  {
+identical my47402-testdb-net_write_timeout=1 exit=0 go=0.4s rs=0.2s  {
+identical my47402-testdb-net_read_timeout=1  exit=0 go=0.3s rs=0.1s  {
+identical my47402-testdb-wait_timeout=1      exit=0 go=0.3s rs=0.2s  {
+identical my47402-testdb-interactive_timeout=1 exit=0 go=0.4s rs=0.2s  {
+identical my47402-testdb-max_execution_time=100000 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'max_execution_time'
+identical my47402-testdb-sql_notes=0         exit=0 go=0.4s rs=0.2s  {
+identical my47402-testdb-group_concat_max_len=10 exit=1 go=0.3s rs=0.1s  not found column 'comment_us' on table 'comment_stars'
+identical my47402-testdb-sort_buffer_size=32768 exit=0 go=0.4s rs=0.2s  {
+identical my47402-testdb-big_tables=1        exit=0 go=0.3s rs=0.2s  {
+identical my47402-testdb-sql_mode=%27ONLY_FULL_GROUP_BY%27 exit=0 go=0.3s rs=0.3s  {
+identical my47402-testdb-sql_mode=%27PIPES_AS_CONCAT,ANSI%27 exit=0 go=0.4s rs=0.3s  {
+identical my47402-testdb-autocommit=0        exit=0 go=0.4s rs=0.4s  {
+identical my47402-testdb-unique_checks=0     exit=0 go=0.5s rs=0.3s  {
+identical my47402-testdb-foreign_key_checks=0 exit=0 go=0.4s rs=0.2s  {
+identical my47402-testdb-names=utf8mb4       exit=1 go=0.2s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical my47402-testdb-lc_time_names=%27fr_FR%27 exit=0 go=0.4s rs=0.2s  {
+identical my47402-testdb-sql_quote_show_create=0 exit=0 go=0.3s rs=0.2s  {
+identical my47402-testdb-show_create_table_verbosity=1 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'show_create_table_verbosit
+identical my47402-testdb-show_create_table_skip_secondary_engine= exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'show_create_tab
+identical my47402-testdb-explicit_defaults_for_timestamp=0 exit=1 go=0.2s rs=0.0s  Error 1238 (HY000): Variable 'explicit_defaults_for_timestamp' is a
+identical my47402-testdb-max_error_count=0   exit=0 go=0.3s rs=0.2s  {
+identical my47402-testdb-default_collation_for_utf8mb4=utf8mb4_ge exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'default_collati
+identical my47402-testdb-session_track_schema=1 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'session_track_schema'
+identical my47402-testdb-session_track_state_change=1 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'session_track_state_change'
+identical my47402-testdb-session_track_system_variables=%27*%27 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'session_track_sys
+identical my47402-testdb-resultset_metadata=%27NONE%27 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'resultset_metadata'
+identical my47402-testdb-resultset_metadata=FULL exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'resultset_metadata'
+identical my47402-testdb-require_row_format=1 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'require_row_format'
+identical my47402-testdb-sql_require_primary_key=1 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'sql_require_primary_key'
+identical my47402-testdb-innodb_strict_mode=0 exit=0 go=0.4s rs=0.4s  {
+identical my47402-testdb-lc_messages=nosuch  exit=1 go=0.2s rs=0.0s  Error 1649 (HY000): Unknown locale: 'nosuch'
+identical my47402-testdb-max_join_size=18446744073709551615 exit=0 go=0.4s rs=0.3s  {
+identical my47402-testdb-ro-ip               exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'transaction_read_only'
+identical my47402-testdb-lc-wrongpw          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: Y
+identical my47402-testdb-lc-unknowndb        exit=1 go=0.2s rs=0.0s  Error 1049 (42000): Unknown database 'nodb_x'
+identical maria47405-testdb-max_join_size=1  exit=1 go=0.1s rs=0.0s  Error 1104 (42000): The SELECT would examine more than MAX_JOIN_SIZE rows; check 
+identical maria47405-testdb-sql_select_limit=0 exit=1 go=0.2s rs=0.0s  sql: no rows in result set
+identical maria47405-testdb-sql_select_limit=2 exit=1 go=0.5s rs=0.3s  not found column 'post_id' on table 'comments'
+identical maria47405-testdb-sql_big_selects=0 exit=0 go=0.4s rs=0.3s  {
+identical maria47405-testdb-max_sort_length=4 exit=0 go=0.4s rs=0.3s  {
+identical maria47405-testdb-tmp_table_size=1024 exit=0 go=0.4s rs=0.3s  {
+identical maria47405-testdb-information_schema_stats_expiry=0 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'information_schema_
+identical maria47405-testdb-max_seeks_for_key=1 exit=0 go=0.4s rs=0.4s  {
+identical maria47405-testdb-sql_auto_is_null=1 exit=0 go=0.3s rs=0.3s  {
+identical maria47405-testdb-transaction_isolation=%27SERIALIZABLE%27 exit=0 go=0.5s rs=0.5s  {
+identical maria47405-testdb-transaction_read_only=1 exit=0 go=0.5s rs=0.4s  {
+identical maria47405-testdb-sql_safe_updates=1 exit=0 go=0.3s rs=0.3s  {
+identical maria47405-testdb-optimizer_switch=%27index_merge%3Doff%27 exit=0 go=0.4s rs=0.3s  {
+identical maria47405-testdb-default_week_format=7 exit=0 go=0.5s rs=0.3s  {
+identical maria47405-testdb-lc_messages=%27de_DE%27 exit=0 go=0.4s rs=0.4s  {
+identical maria47405-testdb-lc_messages=%27ja_JP%27 exit=0 go=0.5s rs=0.3s  {
+identical maria47405-testdb-character_set_results=%27utf8mb4%27 exit=0 go=0.4s rs=0.4s  {
+identical maria47405-testdb-collation_connection=%27utf8mb4_bin%27 exit=0 go=0.5s rs=0.4s  {
+identical maria47405-testdb-net_write_timeout=1 exit=0 go=0.7s rs=0.5s  {
+identical maria47405-testdb-net_read_timeout=1 exit=0 go=0.5s rs=0.3s  {
+identical maria47405-testdb-wait_timeout=1   exit=0 go=0.3s rs=0.3s  {
+identical maria47405-testdb-interactive_timeout=1 exit=0 go=0.5s rs=0.4s  {
+identical maria47405-testdb-max_execution_time=100000 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'max_execution_time'
+identical maria47405-testdb-sql_notes=0      exit=0 go=0.4s rs=0.3s  {
+identical maria47405-testdb-group_concat_max_len=10 exit=1 go=0.5s rs=0.3s  not found column 'comment_us' on table 'comment_stars'
+identical maria47405-testdb-sort_buffer_size=32768 exit=0 go=0.4s rs=0.3s  {
+identical maria47405-testdb-big_tables=1     exit=0 go=0.4s rs=0.4s  {
+identical maria47405-testdb-sql_mode=%27ONLY_FULL_GROUP_BY%27 exit=0 go=0.6s rs=0.5s  {
+identical maria47405-testdb-sql_mode=%27PIPES_AS_CONCAT,ANSI%27 exit=0 go=0.5s rs=0.4s  {
+identical maria47405-testdb-autocommit=0     exit=0 go=0.5s rs=0.3s  {
+identical maria47405-testdb-unique_checks=0  exit=0 go=0.5s rs=0.3s  {
+identical maria47405-testdb-foreign_key_checks=0 exit=0 go=0.4s rs=0.3s  {
+identical maria47405-testdb-names=utf8mb4    exit=1 go=0.1s rs=0.0s  Error 1054 (42S22): Unknown column 'utf8mb4' in 'SELECT'
+identical maria47405-testdb-lc_time_names=%27fr_FR%27 exit=0 go=0.4s rs=0.3s  {
+identical maria47405-testdb-sql_quote_show_create=0 exit=0 go=0.5s rs=0.3s  {
+identical maria47405-testdb-show_create_table_verbosity=1 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'show_create_table_verbo
+identical maria47405-testdb-show_create_table_skip_secondary_engine= exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'show_create_
+identical maria47405-testdb-explicit_defaults_for_timestamp=0 exit=0 go=0.4s rs=0.3s  {
+identical maria47405-testdb-max_error_count=0 exit=0 go=0.5s rs=0.4s  {
+identical maria47405-testdb-default_collation_for_utf8mb4=utf8mb4_ge exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'default_coll
+identical maria47405-testdb-session_track_schema=1 exit=0 go=0.5s rs=0.4s  {
+identical maria47405-testdb-session_track_state_change=1 exit=0 go=0.5s rs=0.3s  {
+identical maria47405-testdb-session_track_system_variables=%27*%27 exit=0 go=0.5s rs=0.4s  {
+identical maria47405-testdb-resultset_metadata=%27NONE%27 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'resultset_metadata'
+identical maria47405-testdb-resultset_metadata=FULL exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'resultset_metadata'
+identical maria47405-testdb-require_row_format=1 exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'require_row_format'
+identical maria47405-testdb-sql_require_primary_key=1 exit=1 go=0.2s rs=0.0s  Error 1193 (HY000): Unknown system variable 'sql_require_primary_key'
+identical maria47405-testdb-innodb_strict_mode=0 exit=0 go=0.4s rs=0.2s  {
+identical maria47405-testdb-lc_messages=nosuch exit=1 go=0.1s rs=0.0s  Error 1649 (HY000): Unknown locale: 'nosuch'
+identical maria47405-testdb-max_join_size=18446744073709551615 exit=0 go=0.3s rs=0.3s  {
+identical maria47405-testdb-ro-ip            exit=0 go=0.3s rs=0.2s  {
+identical maria47405-testdb-lc-wrongpw       exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: Y
+identical maria47405-testdb-lc-unknowndb     exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nodb_x'
+identical my47406-adv-max_join_size=1        exit=1 go=0.2s rs=0.0s  Error 1104 (42000): The SELECT would examine more than MAX_JOIN_SIZE rows; check 
+identical my47406-adv-sql_select_limit=0     exit=1 go=0.1s rs=0.0s  sql: no rows in result set
+declined  my47406-adv-sql_select_limit=2     exit=2 go=0.2s rs=0.2s  panic: runtime error: invalid memory address or nil pointer dereference
+identical my47406-adv-sql_big_selects=0      exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-max_sort_length=4      exit=0 go=0.3s rs=0.1s  {
+identical my47406-adv-tmp_table_size=1024    exit=0 go=0.3s rs=0.1s  {
+identical my47406-adv-information_schema_stats_expiry=0 exit=0 go=0.1s rs=0.1s  {
+identical my47406-adv-max_seeks_for_key=1    exit=0 go=0.1s rs=0.1s  {
+identical my47406-adv-sql_auto_is_null=1     exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-transaction_isolation=%27SERIALIZABLE%27 exit=0 go=0.1s rs=0.1s  {
+identical my47406-adv-transaction_read_only=1 exit=0 go=0.2s rs=0.0s  {
+identical my47406-adv-sql_safe_updates=1     exit=0 go=0.2s rs=0.0s  {
+identical my47406-adv-optimizer_switch=%27index_merge%3Doff%27 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-default_week_format=7  exit=0 go=0.2s rs=0.0s  {
+identical my47406-adv-lc_messages=%27de_DE%27 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-lc_messages=%27ja_JP%27 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-character_set_results=%27utf8mb4%27 exit=0 go=0.3s rs=0.2s  {
+identical my47406-adv-collation_connection=%27utf8mb4_bin%27 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-net_write_timeout=1    exit=0 go=0.3s rs=0.1s  {
+identical my47406-adv-net_read_timeout=1     exit=0 go=0.3s rs=0.1s  {
+identical my47406-adv-wait_timeout=1         exit=0 go=0.3s rs=0.1s  {
+identical my47406-adv-interactive_timeout=1  exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-max_execution_time=100000 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-sql_notes=0            exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-group_concat_max_len=10 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-sort_buffer_size=32768 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-big_tables=1           exit=0 go=0.3s rs=0.1s  {
+identical my47406-adv-sql_mode=%27ONLY_FULL_GROUP_BY%27 exit=0 go=0.6s rs=0.1s  {
+identical my47406-adv-sql_mode=%27PIPES_AS_CONCAT,ANSI%27 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-autocommit=0           exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-unique_checks=0        exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-foreign_key_checks=0   exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-names=utf8mb4          exit=1 go=0.1s rs=0.0s  Error 1064 (42000): You have an error in your SQL syntax; check the manual that c
+identical my47406-adv-lc_time_names=%27fr_FR%27 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-sql_quote_show_create=0 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-show_create_table_verbosity=1 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-show_create_table_skip_secondary_engine= exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-explicit_defaults_for_timestamp=0 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-max_error_count=0      exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-default_collation_for_utf8mb4=utf8mb4_ge exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-session_track_schema=1 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-session_track_state_change=1 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-session_track_system_variables=%27*%27 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-resultset_metadata=%27NONE%27 exit=1 go=0.1s rs=0.0s  Error 3640 (HY000): The client doesn't support optional metadata transfer
+identical my47406-adv-resultset_metadata=FULL exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-require_row_format=1   exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-sql_require_primary_key=1 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-innodb_strict_mode=0   exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-lc_messages=nosuch     exit=1 go=0.1s rs=0.0s  Error 1649 (HY000): Unknown locale: 'nosuch'
+identical my47406-adv-max_join_size=18446744073709551615 exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-ro-ip                  exit=0 go=0.2s rs=0.1s  {
+identical my47406-adv-lc-wrongpw             exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: Y
+identical my47406-adv-lc-unknowndb           exit=1 go=0.2s rs=0.0s  Error 1049 (42000): Unknown database 'nodb_x'
+{"identical": 314, "declined": 4, "mismatch": 0}
+## my_cases-rerun
+identical 84-plain                           exit=0 go=0.1s rs=0.0s  {
+identical 84-ls                              exit=0 go=0.1s rs=0.0s  CamelizeTable                                     	
+identical 84-charset-utf8mb4                 exit=0 go=0.1s rs=0.0s  {
+identical 84-charset-latin1                  exit=0 go=0.1s rs=0.0s  {
+identical 84-charset-utf8                    exit=0 go=0.1s rs=0.1s  {
+identical 84-charset-binary                  exit=0 go=0.1s rs=0.1s  {
+identical 84-charset-nosuch                  exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical 84-charset-list                    exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical 84-charset-collation               exit=0 go=0.1s rs=0.1s  {
+identical 84-charset-collation-mismatch      exit=1 go=0.1s rs=0.0s  Error 1253 (42000): COLLATION 'utf8mb4_bin' is not valid for CHARACTER SET 'latin
+identical 84-collation-only                  exit=0 go=0.1s rs=0.0s  {
+identical 84-collation-latin1                exit=0 go=0.1s rs=0.0s  {
+identical 84-collation-unknown               exit=0 go=0.1s rs=0.0s  {
+identical 84-collation-unknown-charset       exit=1 go=0.1s rs=0.0s  unknown collation: "nosuch"
+identical 84-timeout                         exit=0 go=0.1s rs=0.0s  {
+identical 84-timeout-bad                     exit=1 go=0.1s rs=0.0s  time: missing unit in duration "5"
+identical 84-read-write-timeout              exit=0 go=0.1s rs=0.0s  {
+identical 84-parseTime                       exit=0 go=0.1s rs=0.1s  {
+identical 84-parseTime-loc                   exit=0 go=0.2s rs=0.0s  {
+identical 84-loc-bad                         exit=1 go=0.1s rs=0.0s  unknown time zone Nowhere
+identical 84-loc-local                       exit=0 go=0.1s rs=0.0s  {
+identical 84-multiStatements                 exit=0 go=0.1s rs=0.1s  {
+identical 84-clientFoundRows                 exit=0 go=0.1s rs=0.0s  {
+identical 84-columnsWithAlias                exit=0 go=0.2s rs=0.0s  {
+identical 84-interpolateParams               exit=0 go=0.1s rs=0.0s  {
+identical 84-interpolate-nobackslash         exit=0 go=0.1s rs=0.0s  {
+identical 84-compress                        exit=0 go=0.1s rs=0.1s  {
+identical 84-compress-interpolate            exit=0 go=0.1s rs=0.1s  {
+identical 84-compress-ls                     exit=0 go=0.1s rs=0.0s  CamelizeTable                                     	
+identical 84-compress-tls                    exit=0 go=0.1s rs=0.1s  {
+identical 84-maxAllowedPacket-0              exit=0 go=0.1s rs=0.0s  {
+identical 84-maxAllowedPacket-10             exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical 84-maxAllowedPacket-100000         exit=0 go=0.1s rs=0.0s  {
+identical 84-maxAllowedPacket-bad            exit=1 go=0.1s rs=0.0s  strconv.Atoi: parsing "x": invalid syntax
+identical 84-sql_mode-ansi                   exit=0 go=0.1s rs=0.0s  {
+identical 84-time_zone                       exit=0 go=0.1s rs=0.0s  {
+identical 84-two-vars                        exit=0 go=0.1s rs=0.0s  {
+identical 84-var-unknown                     exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'nosuchvar'
+identical 84-var-bad-value                   exit=1 go=0.1s rs=0.0s  Error 1231 (42000): Variable 'sql_mode' can't be set to the value of 'nosuchmode'
+identical 84-autocommit                      exit=0 go=0.1s rs=0.0s  {
+identical 84-connectionAttributes            exit=0 go=0.1s rs=0.0s  {
+identical 84-rejectReadOnly                  exit=0 go=0.1s rs=0.0s  {
+identical 84-serverPubKey                    exit=1 go=0.1s rs=0.0s  invalid value / unknown server pub key name: k
+declined  84-strict                          exit=2 go=0.1s rs=0.1s  panic: strict mode has been removed. See https://github.com/go-sql-driver/mysql/w
+identical 84-bool-bad                        exit=1 go=0.1s rs=0.0s  invalid bool value: yes
+identical 84-native-user                     exit=0 go=0.1s rs=0.0s  {
+identical 84-native-disallowed               exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical 84-wrong-password                  exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: Y
+identical 84-unknown-db                      exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nosuchdb'
+identical 84-tls-skip                        exit=0 go=0.1s rs=0.1s  {
+identical 84-tls-true                        exit=0 go=0.1s rs=0.2s  {
+identical 84-tls-preferred                   exit=0 go=0.1s rs=0.1s  {
+identical 84-tls-fallback                    exit=0 go=0.1s rs=0.2s  {
+identical 84-dbname-escaped                  exit=0 go=0.1s rs=0.0s  {
+identical 57-plain                           exit=0 go=0.2s rs=0.1s  {
+identical 57-ls                              exit=0 go=0.1s rs=0.1s  CamelizeTable	
+identical 57-charset-utf8mb4                 exit=0 go=0.1s rs=0.1s  {
+identical 57-charset-latin1                  exit=0 go=0.1s rs=0.1s  {
+identical 57-charset-utf8                    exit=0 go=0.1s rs=0.1s  {
+identical 57-charset-binary                  exit=0 go=0.1s rs=0.1s  {
+identical 57-charset-nosuch                  exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical 57-charset-list                    exit=1 go=0.0s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical 57-charset-collation               exit=0 go=0.1s rs=0.1s  {
+identical 57-charset-collation-mismatch      exit=1 go=0.1s rs=0.0s  Error 1253 (42000): COLLATION 'utf8mb4_bin' is not valid for CHARACTER SET 'latin
+identical 57-collation-only                  exit=0 go=0.1s rs=0.1s  {
+identical 57-collation-latin1                exit=0 go=0.1s rs=0.1s  {
+identical 57-collation-unknown               exit=0 go=0.1s rs=0.1s  {
+identical 57-collation-unknown-charset       exit=1 go=0.1s rs=0.0s  unknown collation: "nosuch"
+identical 57-timeout                         exit=0 go=0.1s rs=0.1s  {
+identical 57-timeout-bad                     exit=1 go=0.1s rs=0.0s  time: missing unit in duration "5"
+identical 57-read-write-timeout              exit=0 go=0.1s rs=0.1s  {
+identical 57-parseTime                       exit=0 go=0.1s rs=0.1s  {
+identical 57-parseTime-loc                   exit=0 go=0.1s rs=0.1s  {
+identical 57-loc-bad                         exit=1 go=0.1s rs=0.0s  unknown time zone Nowhere
+identical 57-loc-local                       exit=0 go=0.1s rs=0.1s  {
+identical 57-multiStatements                 exit=0 go=0.1s rs=0.1s  {
+identical 57-clientFoundRows                 exit=0 go=0.1s rs=0.1s  {
+identical 57-columnsWithAlias                exit=0 go=0.1s rs=0.1s  {
+identical 57-interpolateParams               exit=0 go=0.1s rs=0.1s  {
+identical 57-interpolate-nobackslash         exit=0 go=0.1s rs=0.1s  {
+identical 57-compress                        exit=0 go=0.1s rs=0.1s  {
+identical 57-compress-interpolate            exit=0 go=0.1s rs=0.1s  {
+identical 57-compress-ls                     exit=0 go=0.1s rs=0.1s  CamelizeTable	
+identical 57-compress-tls                    exit=0 go=0.1s rs=0.1s  {
+identical 57-maxAllowedPacket-0              exit=0 go=0.1s rs=0.1s  {
+identical 57-maxAllowedPacket-10             exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical 57-maxAllowedPacket-100000         exit=0 go=0.1s rs=0.1s  {
+identical 57-maxAllowedPacket-bad            exit=1 go=0.0s rs=0.0s  strconv.Atoi: parsing "x": invalid syntax
+identical 57-sql_mode-ansi                   exit=0 go=0.1s rs=0.1s  {
+identical 57-time_zone                       exit=0 go=0.1s rs=0.1s  {
+identical 57-two-vars                        exit=0 go=0.1s rs=0.1s  {
+identical 57-var-unknown                     exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'nosuchvar'
+identical 57-var-bad-value                   exit=1 go=0.1s rs=0.0s  Error 1231 (42000): Variable 'sql_mode' can't be set to the value of 'nosuchmode'
+identical 57-autocommit                      exit=0 go=0.1s rs=0.1s  {
+identical 57-connectionAttributes            exit=0 go=0.1s rs=0.1s  {
+identical 57-rejectReadOnly                  exit=0 go=0.1s rs=0.1s  {
+identical 57-serverPubKey                    exit=1 go=0.1s rs=0.0s  invalid value / unknown server pub key name: k
+declined  57-strict                          exit=2 go=0.0s rs=0.1s  panic: strict mode has been removed. See https://github.com/go-sql-driver/mysql/w
+identical 57-bool-bad                        exit=1 go=0.0s rs=0.0s  invalid bool value: yes
+identical 57-native-user                     exit=0 go=0.1s rs=0.1s  {
+identical 57-native-disallowed               exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical 57-wrong-password                  exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: Y
+identical 57-unknown-db                      exit=1 go=0.1s rs=0.0s  Error 1049 (42000): Unknown database 'nosuchdb'
+identical 57-tls-skip                        exit=0 go=0.2s rs=0.1s  {
+identical 57-tls-true                        exit=0 go=0.1s rs=0.2s  {
+identical 57-tls-preferred                   exit=0 go=0.1s rs=0.1s  {
+identical 57-tls-fallback                    exit=0 go=0.2s rs=0.2s  {
+identical 57-dbname-escaped                  exit=0 go=0.1s rs=0.1s  {
+identical maria-plain                        exit=0 go=0.1s rs=0.1s  {
+identical maria-ls                           exit=0 go=0.2s rs=0.1s  CamelizeTable        	
+identical maria-charset-utf8mb4              exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-latin1               exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-utf8                 exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-binary               exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-nosuch               exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical maria-charset-list                 exit=1 go=0.1s rs=0.0s  Error 1115 (42000): Unknown character set: 'nosuch'
+identical maria-charset-collation            exit=0 go=0.1s rs=0.1s  {
+identical maria-charset-collation-mismatch   exit=1 go=0.1s rs=0.0s  Error 1253 (42000): COLLATION 'utf8mb4_bin' is not valid for CHARACTER SET 'latin
+identical maria-collation-only               exit=0 go=0.1s rs=0.1s  {
+identical maria-collation-latin1             exit=0 go=0.1s rs=0.1s  {
+identical maria-collation-unknown            exit=0 go=0.1s rs=0.1s  {
+identical maria-collation-unknown-charset    exit=1 go=0.1s rs=0.0s  unknown collation: "nosuch"
+identical maria-timeout                      exit=0 go=0.1s rs=0.1s  {
+identical maria-timeout-bad                  exit=1 go=0.1s rs=0.0s  time: missing unit in duration "5"
+identical maria-read-write-timeout           exit=0 go=0.1s rs=0.1s  {
+identical maria-parseTime                    exit=0 go=0.1s rs=0.1s  {
+identical maria-parseTime-loc                exit=0 go=0.1s rs=0.1s  {
+identical maria-loc-bad                      exit=1 go=0.1s rs=0.0s  unknown time zone Nowhere
+identical maria-loc-local                    exit=0 go=0.1s rs=0.1s  {
+identical maria-multiStatements              exit=0 go=0.1s rs=0.1s  {
+identical maria-clientFoundRows              exit=0 go=0.1s rs=0.1s  {
+identical maria-columnsWithAlias             exit=0 go=0.1s rs=0.1s  {
+identical maria-interpolateParams            exit=0 go=0.1s rs=0.1s  {
+identical maria-interpolate-nobackslash      exit=0 go=0.1s rs=0.1s  {
+identical maria-compress                     exit=0 go=0.1s rs=0.1s  {
+identical maria-compress-interpolate         exit=0 go=0.1s rs=0.1s  {
+identical maria-compress-ls                  exit=0 go=0.1s rs=0.1s  CamelizeTable        	
+identical maria-compress-tls                 exit=0 go=0.1s rs=0.1s  {
+identical maria-maxAllowedPacket-0           exit=0 go=0.1s rs=0.1s  {
+identical maria-maxAllowedPacket-10          exit=1 go=0.1s rs=0.0s  packet for query is too large. Try adjusting the `Config.MaxAllowedPacket`
+identical maria-maxAllowedPacket-100000      exit=0 go=0.1s rs=0.1s  {
+identical maria-maxAllowedPacket-bad         exit=1 go=0.1s rs=0.0s  strconv.Atoi: parsing "x": invalid syntax
+identical maria-sql_mode-ansi                exit=0 go=0.1s rs=0.1s  {
+identical maria-time_zone                    exit=0 go=0.1s rs=0.1s  {
+identical maria-two-vars                     exit=0 go=0.1s rs=0.1s  {
+identical maria-var-unknown                  exit=1 go=0.1s rs=0.0s  Error 1193 (HY000): Unknown system variable 'nosuchvar'
+identical maria-var-bad-value                exit=1 go=0.1s rs=0.0s  Error 1231 (42000): Variable 'sql_mode' can't be set to the value of 'nosuchmode'
+identical maria-autocommit                   exit=0 go=0.1s rs=0.1s  {
+identical maria-connectionAttributes         exit=0 go=0.1s rs=0.1s  {
+identical maria-rejectReadOnly               exit=0 go=0.1s rs=0.1s  {
+identical maria-serverPubKey                 exit=1 go=0.0s rs=0.0s  invalid value / unknown server pub key name: k
+declined  maria-strict                       exit=2 go=0.1s rs=0.1s  panic: strict mode has been removed. See https://github.com/go-sql-driver/mysql/w
+identical maria-bool-bad                     exit=1 go=0.0s rs=0.0s  invalid bool value: yes
+identical maria-native-user                  exit=0 go=0.1s rs=0.1s  {
+identical maria-native-disallowed            exit=1 go=0.0s rs=0.0s  this user requires mysql native password authentication
+identical maria-wrong-password               exit=1 go=0.0s rs=0.0s  Error 1045 (28000): Access denied for user 'root'@'172.17.0.1' (using password: Y
+identical maria-unknown-db                   exit=1 go=0.0s rs=0.0s  Error 1049 (42000): Unknown database 'nosuchdb'
+identical maria-tls-skip                     exit=0 go=0.1s rs=0.2s  {
+identical maria-tls-true                     exit=0 go=0.2s rs=0.2s  {
+identical maria-tls-preferred                exit=0 go=0.2s rs=0.1s  {
+identical maria-tls-fallback                 exit=0 go=0.1s rs=0.2s  {
+identical maria-dbname-escaped               exit=0 go=0.1s rs=0.0s  {
+identical 84-sha2-full-plain                 exit=0 go=0.1s rs=0.0s  {
+identical 84-sha2-full-tls                   exit=0 go=0.1s rs=0.1s  {
+identical 84-sha2-fast                       exit=0 go=0.1s rs=0.0s  {
+identical 84-sha2-wrong                      exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'shauser'@'172.17.0.1' (using password
+identical 84-sha256-plain                    exit=0 go=0.1s rs=0.0s  {
+identical 84-sha256-tls                      exit=0 go=0.1s rs=0.1s  {
+identical 84-sha256-compress                 exit=0 go=0.1s rs=0.1s  {
+identical 84-nopass                          exit=0 go=0.1s rs=0.0s  {
+identical 84-unknown-user                    exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'ghost'@'172.17.0.1' (using password: 
+identical 84-native-compress                 exit=0 go=0.1s rs=0.0s  {
+identical 57-sha256-plain                    exit=1 go=0.0s rs=0.0s  Error 1045 (28000): Access denied for user 'sha256user'@'172.17.0.1' (using passw
+identical 57-sha256-tls                      exit=0 go=0.1s rs=0.1s  {
+identical 57-native-disallowed-root          exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical maria-ed25519                      exit=0 go=0.1s rs=0.1s  {
+identical maria-ed25519-wrong                exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical maria-ed25519-tls                  exit=0 go=0.2s rs=0.1s  {
+identical maria-ed25519-compress             exit=0 go=0.2s rs=0.1s  {
+identical maria-ed25519-nopass               exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'eduser'@'172.17.0.1' (using password:
+identical unix-84                            exit=0 go=0.1s rs=0.0s  {
+identical unix-84-native                     exit=0 go=0.1s rs=0.0s  {
+identical unix-84-compress                   exit=0 go=0.1s rs=0.0s  {
+identical unix-84-tls-skip                   exit=0 go=0.1s rs=0.1s  {
+identical unix-84-tls-true                   exit=1 go=0.1s rs=0.0s  tls: either ServerName or InsecureSkipVerify must be specified in the tls.Config
+identical unix-57                            exit=0 go=0.2s rs=0.1s  {
+identical unix-57-native                     exit=0 go=0.2s rs=0.1s  {
+identical unix-57-compress                   exit=0 go=0.2s rs=0.1s  {
+identical unix-57-tls-skip                   exit=0 go=0.2s rs=0.1s  {
+identical unix-57-tls-true                   exit=1 go=0.1s rs=0.0s  tls: either ServerName or InsecureSkipVerify must be specified in the tls.Config
+identical unix-maria                         exit=0 go=0.1s rs=0.1s  {
+identical unix-maria-native                  exit=0 go=0.2s rs=0.1s  {
+identical unix-maria-compress                exit=0 go=0.1s rs=0.1s  {
+identical unix-maria-tls-skip                exit=0 go=0.1s rs=0.1s  {
+identical unix-maria-tls-true                exit=1 go=0.1s rs=0.0s  tls: either ServerName or InsecureSkipVerify must be specified in the tls.Config
+identical unix-84-sha2-full                  exit=0 go=0.1s rs=0.0s  {
+identical unix-84-sha256                     exit=0 go=0.1s rs=0.0s  {
+identical unix-maria-ed25519                 exit=0 go=0.1s rs=0.0s  {
+identical unix-missing                       exit=1 go=0.1s rs=0.0s  dial unix /nonexistent/mysqld.sock/testdb: connect: no such file or directory
+identical unix-regular-file                  exit=1 go=0.1s rs=0.0s  dial unix /tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv/pki/ca.crt/testdb: co
+identical unix-dir                           exit=1 go=0.1s rs=0.0s  dial unix /tmp/claude-0/s/471792556918/scratchpad/w7-mysqlv/sock84/testdb: connec
+identical unix-too-long                      exit=1 go=0.1s rs=0.0s  dial unix /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+identical fake-clear-allowed                 exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: switch-clear
+identical fake-clear-denied                  exit=1 go=0.1s rs=0.0s  this user requires clear text authentication. If you still want to use it, please
+identical fake-clear-wrong                   exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'fakeuser'@'fake' (using password: YES
+identical fake-old-allowed                   exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: switch-old
+identical fake-old-denied                    exit=1 go=0.1s rs=0.0s  this user requires old password authentication. If you still want to use it, plea
+identical fake-old-nopass                    exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: switch-old
+identical fake-dialog                        exit=1 go=0.1s rs=0.0s  this authentication plugin is not supported
+identical fake-initial-gssapi                exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: initial-gssapi
+identical fake-close-at-once                 exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-close-after-response          exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-partial-handshake             exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-proto9                        exit=1 go=0.1s rs=0.0s  unsupported protocol version 9. Version 10 or higher is required
+identical fake-no41                          exit=1 go=0.1s rs=0.0s  MySQL server does not support required protocol 41+
+identical fake-zero-packet                   exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-too-many                      exit=1 go=0.1s rs=0.0s  Error 1040 (08004): Too many connections
+identical fake-initial-ed25519               exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: initial-ed25519
+identical fake-rst-at-once                   exit=1 go=0.4s rs=0.3s  invalid connection
+identical fake-rst-after-response            exit=1 go=0.2s rs=0.0s  invalid connection
+identical fake-initial-clear-allowed         exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: initial-clear
+identical fake-initial-clear-denied          exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'fakeuser'@'fake' (using password: YES
+identical fake-switch-twice                  exit=1 go=0.1s rs=0.0s  malformed packet
+identical fake-eof-after-switch              exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-sha2-weird                    exit=1 go=0.1s rs=0.0s  malformed packet
+identical fake-sha2-nopem                    exit=1 go=0.1s rs=0.0s  no pem data found, data: not a key
+identical fake-sha256-nopem                  exit=1 go=0.1s rs=0.0s  no Pem data found, data: garbage-key
+identical fake-close-after-ok                exit=1 go=0.1s rs=0.0s  invalid connection
+identical fake-native                        exit=1 go=0.1s rs=0.0s  Error 1105 (HY000): fake server: native
+identical fake-native-nopass-tls-pref        exit=1 go=0.2s rs=0.0s  Error 1105 (HY000): fake server: native
+identical fake-native-tls                    exit=1 go=0.1s rs=0.0s  TLS requested but server does not support TLS
+identical fake-native-disallowed             exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical fake-sha2-badresp                  exit=1 go=0.1s rs=0.0s  unexpected resp from server for caching_sha2_password, perform full authenticatio
+identical refused                            exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:47399: connect: connection refused
+identical refused-localhost                  exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:47399: connect: connection refused
+identical unknown-host                       exit=1 go=0.1s rs=0.0s  dial tcp: lookup nosuchhost.invalid on 203.0.113.53:53: no such host
+identical dial-timeout                       exit=1 go=0.1s rs=0.0s  dial tcp 192.0.2.1:47401: connect: connection refused
+identical shared-56-params                   exit=0 go=0.3s rs=0.2s  {
+identical shared-56-native-off               exit=1 go=0.1s rs=0.0s  this user requires mysql native password authentication
+identical shared-8-params                    exit=0 go=0.2s rs=0.1s  {
+identical shared-maria-params                exit=0 go=0.3s rs=0.1s  {
+identical shared-8-show-ai                   exit=0 go=0.2s rs=0.1s  {
+identical shared-8-hide-ai                   exit=0 go=0.2s rs=0.1s  {
+identical dsntls-ca-compress                 exit=0 go=0.2s rs=0.2s  {
+identical dsntls-ca-charset                  exit=0 go=0.1s rs=0.1s  {
+identical dsntls-unix                        exit=0 go=0.1s rs=0.1s  {
+identical dsntls-maria-ed25519               exit=0 go=0.2s rs=0.3s  {
+identical dsntls-57                          exit=0 go=0.2s rs=0.2s  {
+declined  84-readTimeout-tiny                exit=1 go=0.1s rs=0.1s  invalid connection
+declined  84-writeTimeout-tiny               exit=1 go=0.1s rs=0.1s  bad connection
+identical 84-tls-true-system-roots           exit=1 go=0.1s rs=0.2s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical 84-tls-true-ip                     exit=0 go=0.2s rs=0.2s  {
+identical 84-tls-unknown-name                exit=1 go=0.1s rs=0.0s  invalid value / unknown config name: custom
+declined  84-udp                             exit=-999 go=60.1s rs=60.1s  TIMEOUT
+identical 84-maxAllowedPacket-500            exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical 84-maxAllowedPacket-2000           exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical 84-maxAllowedPacket-500-interpolate exit=1 go=0.1s rs=0.0s  driver: bad connection
+identical 84-parseTime-utc                   exit=0 go=0.1s rs=0.0s  {
+identical maria-doc-compress                 exit=1 go=0.0s rs=0.0s  unsupported driver ''
+identical maria-lint-compress                exit=0 go=0.1s rs=0.1s  
+identical 84-doc-params                      exit=1 go=0.0s rs=0.0s  unsupported driver ''
+identical 84-diff-params                     exit=1 go=0.1s rs=0.0s  open /tmp/claude-0/s/471792556918/scratchpad/w7-mysql/tmpixd96_fc/dbdoc: no such 
+identical 84-coverage                        exit=0 go=0.1s rs=0.0s  Table                                                Coverage
+identical maria-unix-ls                      exit=0 go=0.1s rs=0.0s  
+identical 84-unix-timeout                    exit=0 go=0.1s rs=0.0s  {
+identical 84-show-ai-params                  exit=0 go=0.1s rs=0.0s  {
+identical 84-hide-ai-params                  exit=0 go=0.1s rs=0.0s  {
+identical 84-loc-dir                         exit=1 go=0.1s rs=0.0s  is a directory
+identical 84-loc-escape-bad                  exit=0 go=0.1s rs=0.0s  {
+identical 84-tls-escape-bad                  exit=0 go=0.1s rs=0.0s  {
+identical 84-dbname-bad-escape               exit=1 go=0.1s rs=0.0s  invalid dbname "te%zzst": invalid URL escape "%zz"
+identical 84-dsntls-cert-other               exit=1 go=0.1s rs=0.0s  invalid connection
+identical maria-dsntls-cert-other            exit=1 go=0.1s rs=0.0s  invalid connection
+identical 84-dsntls-cert                     exit=0 go=0.1s rs=0.1s  {
+identical maria-dsntls-cert                  exit=0 go=0.1s rs=0.1s  {
+identical 84-certuser-notls                  exit=1 go=0.1s rs=0.0s  Error 1045 (28000): Access denied for user 'certuser'@'172.17.0.1' (using passwor
+{"identical": 270, "declined": 6, "mismatch": 0}

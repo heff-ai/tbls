@@ -1,0 +1,17 @@
+CASES = []
+def c(name, url, env=None, args=None, tls=None, timeout=120, config=None):
+    dsn = {"url": url}
+    if tls is not None: dsn["tls"] = tls
+    case = {"name": name, "dsn": dsn, "env": env or {}, "timeout": timeout}
+    if args: case["args"] = args
+    if config: case["config"] = config
+    CASES.append(case)
+R = "ms://SA:MSSQLServer-Passw0rd@localhost:47433"
+c("adv-json", R+"/w7adv")
+c("adv-yaml", R+"/w7adv", args=["out", "-t", "yaml"])
+c("adv-md", R+"/w7adv", args=["out", "-t", "md"])
+c("adv-ls", R+"/w7adv", args=["ls"])
+c("adv-dot", R+"/w7adv", args=["out", "-t", "dot"])
+c("adv-plantuml", R+"/w7adv", args=["out", "-t", "plantuml"])
+c("adv-lint", R+"/w7adv", args=["lint"])
+c("adv-json-sqlserver", "sqlserver://SA:MSSQLServer-Passw0rd@localhost:47433/w7adv")

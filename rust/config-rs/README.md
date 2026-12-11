@@ -36,6 +36,18 @@ Proved differentially against the Go package, byte for byte.
   `rust/crates/goyaml`, with tbls' `DSN`, `Format` and `dict.Dict` `UnmarshalYAML`),
   `gopath` (path/filepath).
 
+## Go strings that are not UTF-8 (`argbytes`)
+
+`argbytes` carries Go's bytes through `String`s for the front door's escaped runs (arguments,
+`TBLS_DSN` or `TBLS_DOC_PATH` that are not UTF-8): each byte `utf8.DecodeRune` rejects is the
+character U+10FF00+byte (`escape`, `unescape`, `has_escapes`, `os_path`, `decode_rune`).
+`Config::set_escaped()` before `load` makes the config path and the options escaped texts:
+the config file is read at the bytes they stand for (`gopath::read_file_at`), `TBLS_DSN` and
+`TBLS_DOC_PATH` that are not UTF-8 are escaped (`process_env_escaped`), and a config file or
+environment value that holds U+10FF80..U+10FFFF as real UTF-8 is `Unsupported` (so every
+escape character in the run stands for an argument byte). Error texts keep the escapes; the
+caller (`cmd-rs`, `cobra-rs`) turns them into Go's bytes.
+
 ## Config loading (`LoadConfig`)
 
 1. The bytes become text as Go's `[]rune` conversion does (every invalid UTF-8 byte is

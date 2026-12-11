@@ -16,7 +16,8 @@
 //!
 //! The responder request is the verification itself (operational, ADR-019: kept). Declined:
 //! texts that print the current time (a staple outside its validity window), TLS Feature
-//! extensions Go's `encoding/asn1` rejects, leaves naming several responders (Go races them).
+//! extensions Go's `encoding/asn1` rejects, several responders answering differently (Go races
+//! them; agreeing answers are fine).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -186,6 +187,90 @@ fn verify_response(
     Ok(Ok(()))
 }
 
+/// Go's `asn1.Unmarshal(b, &responseASN1{})` error for a non-empty `b` whose first byte is not
+/// a SEQUENCE tag (0x30): `parseTagAndLength`'s own errors, else the `tags don't match` text
+/// of `parseField` (Go 1.27.3 `encoding/asn1`). `None` for a `b` starting with 0x30 (the
+/// rest is gohttp's `ParseResponseForCert`).
+pub fn outer_tag_error(b: &[u8]) -> Option<String> {
+    let structural = |m: &str| Some(format!("asn1: structure error: {m}"));
+    let syntax = |m: &str| Some(format!("asn1: syntax error: {m}"));
+    let first = *b.first()?;
+    if first == 0x30 {
+        return None;
+    }
+    let class = first >> 6;
+    let compound = first & 0x20 != 0;
+    let mut tag = i64::from(first & 0x1f);
+    let mut off = 1;
+    if tag == 0x1f {
+        // parseBase128Int
+        let mut v: i64 = 0;
+        let mut shifted = 0;
+        loop {
+            if off >= b.len() {
+                return syntax("truncated base 128 integer");
+            }
+            if shifted == 5 {
+                return structural("base 128 integer too large");
+            }
+            let c = b[off];
+            if shifted == 0 && c == 0x80 {
+                return syntax("integer is not minimally encoded");
+            }
+            v = (v << 7) | i64::from(c & 0x7f);
+            off += 1;
+            shifted += 1;
+            if c & 0x80 == 0 {
+                if v > i64::from(i32::MAX) {
+                    return structural("base 128 integer too large");
+                }
+                break;
+            }
+        }
+        tag = v;
+        if tag < 0x1f {
+            return syntax("non-minimal tag");
+        }
+    }
+    if off >= b.len() {
+        return syntax("truncated tag or length");
+    }
+    let c = b[off];
+    off += 1;
+    let length: i64 = if c & 0x80 == 0 {
+        i64::from(c & 0x7f)
+    } else {
+        let n = usize::from(c & 0x7f);
+        if n == 0 {
+            return syntax("indefinite length found (not DER)");
+        }
+        let mut l: i64 = 0;
+        for _ in 0..n {
+            if off >= b.len() {
+                return syntax("truncated tag or length");
+            }
+            let d = b[off];
+            off += 1;
+            if l >= 1 << 23 {
+                return structural("length too large");
+            }
+            l = (l << 8) | i64::from(d);
+            if l == 0 {
+                return structural("superfluous leading zeros in length");
+            }
+        }
+        if l < 0x80 {
+            return structural("non-minimal length");
+        }
+        l
+    };
+    structural(&format!(
+        "tags don't match (16 vs {{class:{class} tag:{tag} length:{length} isCompound:{compound}}}) \
+         {{optional:false explicit:false application:false private:false defaultValue:<nil> \
+         tag:<nil> stringType:0 timeType:0 set:false omitEmpty:false}} responseASN1 @{off}"
+    ))
+}
+
 /// `ocsp.Verify(ctx, conn.ConnectionState(), opts)` for a verified handshake.
 pub fn verify(
     state: &State,
@@ -194,7 +279,9 @@ pub fn verify(
     disable_endpoint_check: bool,
 ) -> Result<()> {
     let Some(chain) = verified_chains.first() else {
-        return Err(unsupported("a verified TLS handshake without verified chains"));
+        return Err(unsupported(
+            "a verified TLS handshake without verified chains",
+        ));
     };
     let Some(leaf_der) = chain.first() else {
         return Err(unsupported("an empty verified chain"));
@@ -221,6 +308,9 @@ pub fn verify(
             ));
         }
         if !staple.is_empty() {
+            if let Some(t) = outer_tag_error(staple) {
+                return Err(Error::Go(format!("error parsing stapled response: {t}")));
+            }
             let res = match gocsp::parse_response_for_cert(staple, Some(&leaf), Some(&issuer)) {
                 Ok(r) => r,
                 Err(gohttp::Error::Go(t)) => {
@@ -251,10 +341,7 @@ pub fn verify(
         if disable_endpoint_check {
             break 'details None;
         }
-        match contact_responders(state, &leaf, &issuer, &req, &req_bytes)? {
-            Some(d) => Some(state.update(key, d)),
-            None => None,
-        }
+        contact_responders(state, &leaf, &issuer, &req, &req_bytes)?.map(|d| state.update(key, d))
     };
     if details.is_some_and(|d| d.status == gocsp::REVOKED) {
         return Err(Error::Go(
@@ -264,7 +351,10 @@ pub fn verify(
     Ok(())
 }
 
-/// `contactResponders`.
+/// `contactResponders`: every responder the leaf names is asked at once (Go: one goroutine
+/// each, under one 5 s context); the first conclusive answer wins in Go and cancels the rest.
+/// When several responders answer conclusively and differently, which one Go takes is a race:
+/// declined. Otherwise the verdict is the same whichever arrives first.
 fn contact_responders(
     state: &State,
     leaf: &Certificate,
@@ -272,20 +362,56 @@ fn contact_responders(
     req: &gocsp::Request,
     req_bytes: &[u8],
 ) -> Result<Option<Details>> {
-    match leaf.ocsp_server.len() {
-        0 => return Ok(None),
-        1 => {}
-        _ => {
-            return Err(unsupported(
-                "a certificate naming several OCSP responders (Go takes the first answer of concurrent requests)",
-            ));
+    let answers: Vec<Result<Option<Details>>> = match leaf.ocsp_server.as_slice() {
+        [] => return Ok(None),
+        [one] => vec![ask_responder(state, one, leaf, issuer, req, req_bytes)],
+        many => std::thread::scope(|s| {
+            let handles: Vec<_> = many
+                .iter()
+                .map(|e| s.spawn(move || ask_responder(state, e, leaf, issuer, req, req_bytes)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| {
+                    h.join()
+                        .unwrap_or_else(|_| Err(unsupported("an OCSP responder thread panicked")))
+                })
+                .collect()
+        }),
+    };
+    let mut verdict: Option<Details> = None;
+    for a in answers {
+        match a? {
+            None => {}
+            Some(d) if verdict.is_none_or(|v| v == d) => verdict = Some(d),
+            Some(_) => {
+                return Err(unsupported(
+                    "OCSP responders that answer differently (Go takes the first answer of concurrent requests)",
+                ));
+            }
         }
     }
-    let endpoint = &leaf.ocsp_server[0];
+    Ok(verdict)
+}
+
+/// One responder of `contactResponders`: `None` for every failure Go ignores.
+fn ask_responder(
+    state: &State,
+    endpoint: &str,
+    leaf: &Certificate,
+    issuer: &Certificate,
+    req: &gocsp::Request,
+    req_bytes: &[u8],
+) -> Result<Option<Details>> {
     let Some((status, body)) = state.http.ocsp_post(endpoint, req_bytes)? else {
         return Ok(None);
     };
     if status != 200 {
+        return Ok(None);
+    }
+    // A body that does not start with a SEQUENCE tag fails ocsp.ParseResponseForCert in Go
+    // whatever follows (outer_tag_error); only the fact matters here (no verdict).
+    if body.is_empty() || outer_tag_error(&body).is_some() {
         return Ok(None);
     }
     let res = match gocsp::parse_response_for_cert(&body, Some(leaf), Some(issuer)) {
@@ -293,6 +419,8 @@ fn contact_responders(
         Err(gohttp::Error::Go(_)) => return Ok(None),
         Err(gohttp::Error::Unsupported(u)) => return Err(unsupported(u)),
     };
+    // verify_response's Err (a time window text Go prints with the current time) is an
+    // error in Go too: no verdict either way.
     if !matches!(verify_response(issuer, req, &res), Ok(Ok(()))) || res.status == gocsp::UNKNOWN {
         return Ok(None);
     }

@@ -23,6 +23,13 @@ Pure-Rust port (no C, no FFI, no external programs; ADR-011) of the Microsoft En
   `Return-Client-Request-Id`, `X-Client-Sku/Os/Cpu/Ver`), `CallErr` texts, the token
   response decoding rules (expiry required, `error` fields, declined scopes), managed identity
   requests and responses.
+- MSAL details that change requests: `WithTenantID` on every confidential-client request
+  (the authority is rebuilt as `https://<host>/<tenant>` when its first path segment is not
+  the tenant, e.g. an `AZURE_AUTHORITY_HOST` with a path or an upper-case host; its `common`
+  / `consumers` errors), `WithInstanceDiscovery(false)` also turning authority validation off
+  (no instance discovery for custom hosts), MSAL's JSON decoder (an empty 200 body is the
+  zero response: `response is missing access_token`, `authorize endpoint was not found`), the
+  user realm path built with `url.PathEscape`.
 
 Only the token value leaves the crate; nothing is cached across processes (Go keeps MSAL's
 cache in memory for one process too).
@@ -47,10 +54,27 @@ let token = cred.get_token("https://database.windows.net//.default")?;
   authorities (`AZURE_REGIONAL_AUTHORITY_NAME`); WS-Trust (federated user realms).
 - `AZURE_SDK_GO_LOGGING=all` (azcore's log lines on stderr: user-configurable logging,
   ADR-019, to implement).
-- Responses whose decoding Go judges with texts not reproduced: 200 bodies that are not a JSON
-  object or have fields of unexpected types, `expires_on` dates, `id_token` / `client_info`
+- Responses whose decoding Go judges with texts not reproduced: an empty instance discovery
+  body, 200 bodies that are not a JSON object or have fields of unexpected types, `expires_on` dates, `id_token` / `client_info`
   values, non-UTF-8 bodies; a request that runs past 25 s (MSAL's 30 s context); a failed or
   slow IMDS probe (its text depends on Go's 1 s deadline).
+
+## Go's own nondeterminism kept out
+
+- MSAL's user realm request (`ActiveDirectoryPassword`) builds its headers from
+  `http.Header{"client-request-id": ...}` (a non-canonical key) plus `addStdHeaders`' canonical
+  `Client-Request-Id`; azidentity's transport adapter copies them in map order with `Add`, so
+  Go sends one `Client-Request-Id` (usually) or two (the other order). This crate always sends
+  one, which is one of Go's outcomes; output and errors do not depend on it.
+
+## Go string semantics
+
+`gostr.rs`: `strings.ToLower` / `strings.ToUpper` (Go's simple per-rune mappings, checked
+against Go 1.27's tables for every rune), `strings.EqualFold` with an ASCII word (KELVIN SIGN
+and LONG S fold to `k` / `s`; used for `AZURE_TOKEN_CREDENTIALS` and by drivers-mssql-rs) and
+`strconv.Quote` (`%q`, via `crates/gojson`'s Go printability tables: the
+`AZURE_TOKEN_CREDENTIALS` error, the certificate parse error of `EnvironmentCredential`, the
+IMDS `unexpected response` body).
 
 ## ADR-019
 

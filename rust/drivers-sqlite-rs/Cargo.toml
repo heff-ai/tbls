@@ -18,11 +18,14 @@ regex = "1"
 datasource-rs = { path = "../datasource-rs" }
 # Go's syscall.Errno texts (open errors).
 gosys = { path = "../crates/gosys" }
+# Go's strconv.Quote with Go's printability tables (strconv errors quote the value).
+gojson = { path = "../crates/gojson" }
 
 [target.'cfg(unix)'.dependencies]
 # F_GETLK and access(2) (whether another process holds SQLite's locks; whether SQLite could
-# create the -wal/-shm files): OS bindings only (libc), no C code.
-nix = { version = "0.31", default-features = false, features = ["fs"] }
+# create the -wal/-shm files; geteuid for unlink in a sticky directory): OS bindings only
+# (libc), no C code.
+nix = { version = "0.31", default-features = false, features = ["fs", "user"] }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

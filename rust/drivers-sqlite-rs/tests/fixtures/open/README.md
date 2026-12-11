@@ -23,6 +23,16 @@ go-sqlite3 v1.14.53 (SQLite 3.54.1, unix VFS), compared with `Sqlite::open` + `a
   `walconn.py.txt` by absolute path: adjust), `export.py.txt` (writes `expected.jsonl`),
   `show.py.txt` (lists the non-identical rows of a run).
 
+Adversarial re-check (2026-12-11), also in `generator/`: `adv_nosetup.json.txt` (exported
+into `expected.jsonl`), `adv_cases.json.txt` (permissions as `nobody`, journals, WAL side
+files, symlinks), `adv_lock_cases.json.txt` / `adv_lock_nolock.json.txt` (their `sh` lines
+name `holder.py` by a `/path/to/generator/` placeholder: adjust), `adv_fuzz_gen.py.txt`
+(seeded `-wal` / `-journal` mutations; files named `/W/...` in a case are read relative to
+`harness.py`), `vtab_diff.py.txt` with `adv_vtab_fts34.json.txt` / `adv_vtab_more.json.txt`
+(virtual-table declarations swapped in through `writable_schema`), `frontdoor.py.txt` with
+`adv_frontdoor.json.txt` (front door vs `./tbls`), `quick_diff.py.txt` (ad-hoc DSNs). The
+`schema/vtab_*.db` files were built by `main.go.txt build` from the `.sql` next to them.
+
 `harness.py` reads its fixture files from `fx/` next to it: `plain.db` (a copy of
 `@drivers/testdata_sqlite.db`), `wal_committed.db*`, `hot_journal.db*`,
 `autovacuum_full.db` (from `@formats/`) and `schema/`; `@` names are read from the

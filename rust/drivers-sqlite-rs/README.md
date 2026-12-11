@@ -21,7 +21,9 @@ driver.analyze(&mut s)?;
   - go-sqlite3's DSN parameters after the first `?` (when it is not the first byte): every
     parameter it parses is validated with its exact error text (`Invalid _loc: x: unknown
     time zone x` through Go's `time.LoadLocation` with the embedded tzdata, `Invalid
-    _foreign_keys: ...`, `strconv.ParseInt: parsing "x": invalid syntax`, ...), aliases
+    _foreign_keys: ...`, `strconv.ParseInt: parsing "x": invalid syntax`, ...; Go's
+    `ParseUint` reports an overflow before a later non-digit, `99999999999999999999x` is
+    `value out of range`; values quoted with Go's `strconv.Quote` tables), aliases
     (`_fk`, `_timeout`, `_journal`, `_vacuum`, ...) and their precedence, Go's case folding,
     `url.ParseQuery` errors (`invalid semicolon separator in query`, `invalid URL escape
     "%zz"`), the `_auth*` checks. Parameters that only configure the connection (`_loc`,
@@ -31,7 +33,12 @@ driver.analyze(&mut s)?;
   - `file:` URIs (`sqlite3ParseUri`): authority (`invalid uri authority: host`), `%HH`
     decoding (`%00`, empty names, `#`), `mode=ro|rw|rwc|memory`, `cache=shared|private`,
     `vfs=` (`unix`, `unix-none`, `unix-excl`, `memdb`; `no such vfs: x`), `immutable=1`
-    (the file alone: no `-wal`, no `-journal`, no create), `nolock=1`, `psow`.
+    (the file alone: no `-wal`, no `-journal`, no create), `nolock=1`, `psow`. URI booleans
+    are SQLite 3.54.1's `sqlite3GetBoolean`: a value starting with a digit is
+    `sqlite3Atoi(z) != 0` (decimal or `0x` hexadecimal, so `256` and `0x100` are true,
+    `4294967296` and `0x80000000` false), else `on`/`yes`/`true`. A later `mode=` may not
+    widen an earlier one (`mode=ro&mode=rw`: `access mode not allowed: rw`). `vfs=` given
+    as a go-sqlite3 parameter is cut at its first NUL (`C.CString`).
   - The path as `unixFullPathname` resolves it (symbolic links, `..`) and `unixOpen`'s
     read/write then read-only retry: `unable to open database file: <errno>` (no such file
     or directory, not a directory, is a directory, permission denied), `disk I/O error: is
@@ -40,7 +47,10 @@ driver.analyze(&mut s)?;
   - In-memory and temporary databases (`""`, `:memory:`, `file::memory:`, `mode=memory`,
     `vfs=memdb`) are empty.
   - A read-only connection (`mode=ro`, or a file the process may not write) with a hot
-    journal fails with `attempt to write a readonly database`; a hot journal the process
+    journal fails with `attempt to write a readonly database`; a journal SQLite cannot
+    open at all counts as hot (`hasHotJournal`: `SQLITE_CANTOPEN` is taken as hot), so an
+    unreadable non-empty journal gives that error, or `unable to open database file:
+    permission denied` on a read/write connection; a hot journal the process
     may only read fails with `unable to open database file: permission denied`.
   - Another process holding SQLite's locks (`F_GETLK` on the lock bytes and the `-shm`):
     `Unsupported` (Go waits for the busy timeout and then prints `database is locked`, or
@@ -113,11 +123,17 @@ The answers are identical, but go-sqlite3 changes the files and this port only r
   database or with a journal (tbls' second connection waits: `database is locked` after
   5 s), `vfs=unix-dotfile` (same), another process holding a lock on the database or its
   `-shm`.
+- A hot journal SQLite would play back but could not delete afterwards (its directory not
+  writable, or a sticky directory owned by someone else): Go writes the rolled-back pages,
+  then fails with `disk I/O error: permission denied` / `operation not permitted`.
+- `nolock=1` with a `-journal` while another process holds the RESERVED lock
+  (`unixCheckReservedLock` still runs: the journal is not hot).
 - Open paths whose errno SQLite does not set (a stale `errno` ends up in Go's message):
-  the root directory, symbolic-link loops, paths longer than 512 bytes, a WAL database
+  the root directory, more than 200 symbolic links (`SQLITE_MAX_SYMLINK`, loops), paths
+  longer than 504 bytes (`nPathname + 8 > 512`), a WAL database
   without locking (`nolock=1`, `vfs=unix-none`), a WAL database whose `-wal`/`-shm` SQLite
   could not create or use (read-only directory, unwritable `-shm`, unreadable `-wal`).
-- `modeof=` and `readonly_shm=` URI parameters, hexadecimal URI booleans (`immutable=0x1`),
+- `modeof=` and `readonly_shm=` URI parameters,
   FIFOs and devices, a `-wal` or `-journal` that is not a regular file, NUL in the DSN.
 - Text that is not valid UTF-8 (names, SQL, defaults): Go passes the bytes on (its JSON output
   replaces each with U+FFFD, the other formats write them raw); `schema_rs` holds Rust strings
@@ -156,14 +172,33 @@ locks (`holder.py.txt`) or keep a WAL database open (`walconn.py.txt`) in anothe
 
 | corpus | cases | identical | identical answer, Go wrote files | declined | mismatched |
 | --- | --- | --- | --- | --- | --- |
-| `gen_cases.py.txt`: parameters, URIs, open errors, permissions, pragmas, and the drivers / formats / journals / mutated / names corpora under `?_fk=1`, `mode=ro`, `immutable=1`, `_writable_schema=1` | 2312 | 1920 | 261 | 131 | 0 |
+| `gen_cases.py.txt`: parameters, URIs, open errors, permissions, pragmas, and the drivers / formats / journals / mutated / names corpora under `?_fk=1`, `mode=ro`, `immutable=1`, `_writable_schema=1` | 2312 | 1927 | 261 | 124 | 0 |
 | `schema_gen.py.txt`: generated columns, STRICT, WITHOUT ROWID, fts3/fts4/fts5/rtree options, views | 15 | 14 | 0 | 1 | 0 |
 | `lock_cases.json.txt`: PENDING / EXCLUSIVE / SHARED / RESERVED locks held, unix-excl, nolock, immutable, WAL open elsewhere | 9 | 4 | 0 | 5 | 0 |
 | front door vs `./tbls` (`out`, `ls`, `doc`, `lint` on `sq://`, `sq:file:` URLs through dburl) | 32 | 30 | (3 of the 30) | 2 | 0 |
+| adversarial re-check (2026-12-11), `adv_nosetup.json.txt`: strconv overflow before a non-digit, URI booleans (`256`, `0x100`, `0x80000000`, ...), widening `mode=`, `vfs=` with NUL, four vtab schemas | 172 | 154 | 18 | 0 | 0 |
+| `adv_cases.json.txt` (as `nobody`): hot journal 000/200/444/666 x database 444/644/666 x mode, journal in a 555 / sticky / 333 directory, WAL x `-wal` x `-shm` permissions, empty or foreign `-wal`/`-journal`, garbage `-shm`, symlinks across directories, chains of 99..203 links | 144 | 56 | 34 | 54 | 0 |
+| `adv_lock_cases.json.txt`, `adv_lock_nolock.json.txt`: the lock cases plus byte-0 / whole-file / read-PENDING locks, `-shm` locks, RESERVED + journal under `nolock=1` / `unix-none` / `unix-excl` | 23 | 7 | 4 | 12 | 0 |
+| `adv_fuzz_gen.py.txt`: 480 mutated `-wal` files (4 WAL fixtures, read/write and `mode=ro`), 200 mutated hot journals | 680 | 0 | 680 | 0 | 0 |
+| `vtab_diff.py.txt` on `adv_vtab_fts34.json.txt` / `adv_vtab_more.json.txt`: fts3/fts4 tokenizer and option variants, fts5 tokenizers and options, rtree / rtree_i32 column lists | 341 | 337 | 0 | 4 | 0 |
+| front door, `adv_frontdoor.json.txt` (`frontdoor.py.txt`): `sq:`/`sqlite:`/`sqlite3:`/`file:` URL forms, the cases above through `out`/`ls`/`doc`/`lint`/`diff` | 62 | 60 | (2 of the 60) | 2 | 0 |
 
 The "Go wrote files" column is the WAL checkpoint / `-shm` / hot-journal group above. The
-declined cases are the "Unsupported" list (131: `_auto_vacuum` 39, `_journal_mode` 48,
-invalid UTF-8 in corrupt files 20, `_locking_mode` 6, the stale-errno paths 9, the rest one
-to three each). `tests/open.rs` replays the 2187 cases that need no shell setup and no other
-user from `expected.jsonl` (Go's error text or the FNV-1a hash of Go's JSON) on every
-`cargo test`; regenerate with `generator/export.py.txt` after a harness run.
+declined cases are the "Unsupported" list (124 in the main corpus: `_auto_vacuum` 39,
+`_journal_mode` 44, invalid UTF-8 in corrupt files 20, `_locking_mode` 5, the stale-errno
+paths 9, the rest one to three each; in the adversarial corpora mostly WAL files SQLite
+cannot use, locks, and hot journals it cannot delete). `tests/open.rs` replays the 2361
+cases that need no shell setup and no other user from `expected.jsonl` (Go's error text or
+the FNV-1a hash of Go's JSON; 2259 identical, 102 declined) on every `cargo test`;
+regenerate with `generator/export.py.txt` after a harness run.
+
+The adversarial re-check found and fixed nine differences, each now in the corpora above:
+`strconv` overflow reported as a syntax error; URI booleans truncated to a byte
+(`immutable=256` was false; SQLite 3.54.1 compares the `int`), hexadecimal booleans
+declined; `mode=ro&mode=rw` accepted (`access mode not allowed`); a go-sqlite3 `vfs=` with
+a NUL not cut there; an unreadable hot journal treated as absent; a hot journal SQLite
+cannot delete (now declined); `nolock=1` ignoring another process's RESERVED lock (now
+declined); `SQLITE_MAX_SYMLINK` taken as 100 (it is 200; 101..200 links were declined);
+`sqlite-catalog`: fts4 `notindexed=` reported the first unmatched column (SQLite reports the
+last), and duplicate declared vtab columns were declined (`vtable constructor failed: t`,
+rtree `duplicate column name: A`).

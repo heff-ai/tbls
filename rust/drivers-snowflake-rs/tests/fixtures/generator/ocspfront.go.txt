@@ -1,0 +1,398 @@
+// ocspfront: tlsfront (rust/scripts/tlsfront.go.txt: an HTTP CONNECT proxy in front of a TLS
+// terminator in front of a plain-HTTP scripted server) with a three-level chain whose leaf
+// and intermediate name an OCSP responder served here, plus an OCSP response cache server,
+// for drivers-snowflake-rs' OCSP cases (tests/frontdoor/probe_auth.py, `https: 'ocsp'`).
+//
+// Build: cp ocspfront.go.txt <dir>/main.go && cd <dir> && go mod init ocspfront &&
+// go get golang.org/x/crypto@v0.58.0 && go build
+//
+//	ocspfront -upstream 127.0.0.1:PORT -ca ca.pem -addr addr.txt -log connects.log \
+//	          -ocsplog ocsp.log -keys keys.json -leaf MODE -inter MODE -cache MODE
+//
+// Responder modes (per certificate): good, revoked, unknown, http404, http500,
+// unauthorized (OCSP status 6), badsig (signed by another key), stale (thisUpdate and
+// nextUpdate two days ago), nonext (no nextUpdate), future (thisUpdate in a day), none (no
+// OCSP URL in the certificate), wrongserial (a good response for another serial).
+// Cache server modes: none (404), http500, empty ({}), good (good responses for both),
+// revoked (revoked leaf, good intermediate), old (good responses stamped 25 h ago),
+// garbage (not JSON), short (entries that are not [ts, string] pairs).
+//
+// CRL modes (-crlleaf: the intermediate's CRL, which covers the leaf; -crlinter: the root's,
+// which covers the intermediate): none (no distribution point in the certificate), good,
+// revoked (the certificate is listed), http404, expired (nextUpdate in the past), garbage
+// (not DER), badsig (a corrupted signature), idp (an issuingDistributionPoint naming this
+// URL), idpother (one naming another URL). -short makes the leaf and
+// the intermediate short-lived (5 days), which gosnowflake skips.
+//
+// addr.txt: "proxy=H:P tls=H:P ocsp=H:P"; ocsp.log: one line per responder/cache request
+// ("POST /ocsp/leaf for=leaf ct=... accept=... ua=... ae=... len=N"); keys.json: the
+// gosnowflake cache key (base64 DER certID, SHA-1) of "leaf" and "inter".
+package main
+
+import (
+	"bufio"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha1"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"flag"
+	"fmt"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/crypto/ocsp"
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func pipe(a, b net.Conn) {
+	go func() { _, _ = io.Copy(a, b); a.Close() }()
+	_, _ = io.Copy(b, a)
+	b.Close()
+}
+
+type certID struct {
+	HashAlgorithm pkix.AlgorithmIdentifier
+	NameHash      []byte
+	IssuerKeyHash []byte
+	SerialNumber  *big.Int
+}
+
+type pair struct {
+	cert, issuer *x509.Certificate
+	key          crypto.Signer
+}
+
+func cacheKey(p pair) string {
+	var spki struct {
+		Algorithm pkix.AlgorithmIdentifier
+		PublicKey asn1.BitString
+	}
+	_, err := asn1.Unmarshal(p.issuer.RawSubjectPublicKeyInfo, &spki)
+	must(err)
+	nh := sha1.Sum(p.issuer.RawSubject)
+	kh := sha1.Sum(spki.PublicKey.RightAlign())
+	b, err := asn1.Marshal(certID{
+		pkix.AlgorithmIdentifier{Algorithm: asn1.ObjectIdentifier{1, 3, 14, 3, 2, 26}, Parameters: asn1.RawValue{Tag: 5}},
+		nh[:], kh[:], p.cert.SerialNumber})
+	must(err)
+	return base64.StdEncoding.EncodeToString(b)
+}
+
+func response(p pair, mode string) []byte {
+	now := time.Now().Truncate(time.Second)
+	tpl := ocsp.Response{Status: ocsp.Good, SerialNumber: p.cert.SerialNumber,
+		ThisUpdate: now.Add(-time.Hour), NextUpdate: now.Add(time.Hour), ProducedAt: now}
+	signer := p.key
+	switch mode {
+	case "revoked":
+		tpl.Status = ocsp.Revoked
+		tpl.RevokedAt = now.Add(-30 * time.Minute)
+		tpl.RevocationReason = ocsp.KeyCompromise
+	case "unknown":
+		tpl.Status = ocsp.Unknown
+	case "badsig":
+		k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		signer = k
+	case "stale":
+		tpl.ThisUpdate = now.Add(-49 * time.Hour)
+		tpl.NextUpdate = now.Add(-48 * time.Hour)
+	case "nonext":
+		tpl.NextUpdate = time.Time{}
+	case "future":
+		tpl.ThisUpdate = now.Add(24 * time.Hour)
+		tpl.NextUpdate = now.Add(25 * time.Hour)
+	case "wrongserial":
+		tpl.SerialNumber = big.NewInt(99)
+	}
+	b, err := ocsp.CreateResponse(p.issuer, p.issuer, tpl, signer)
+	must(err)
+	return b
+}
+
+func main() {
+	upstream := flag.String("upstream", "", "plain HTTP server host:port")
+	caPath := flag.String("ca", "ca.pem", "CA certificate output")
+	addrPath := flag.String("addr", "addr.txt", "address file output")
+	logPath := flag.String("log", "", "CONNECT log")
+	ocspLog := flag.String("ocsplog", "", "OCSP request log")
+	keysPath := flag.String("keys", "", "cache keys output")
+	leafMode := flag.String("leaf", "good", "responder mode for the leaf")
+	interMode := flag.String("inter", "good", "responder mode for the intermediate")
+	cacheMode := flag.String("cache", "none", "cache server mode")
+	crlLeaf := flag.String("crlleaf", "none", "CRL mode for the leaf")
+	crlInter := flag.String("crlinter", "none", "CRL mode for the intermediate")
+	short := flag.Bool("short", false, "short-lived leaf and intermediate")
+	names := flag.String("names", "*.snowflakecomputing.com,*.amazonaws.com,localhost,*.example.com", "leaf DNS names")
+	flag.Parse()
+
+	ocspL, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	base := "http://" + ocspL.Addr().String()
+	ocspURL := func(name, mode string) []string {
+		if mode == "none" {
+			return nil
+		}
+		return []string{base + "/ocsp/" + name}
+	}
+
+	crlURL := func(name, mode string) []string {
+		if mode == "none" {
+			return nil
+		}
+		return []string{base + "/crl/" + name + ".crl"}
+	}
+	notAfter := time.Now().Add(30 * 24 * time.Hour)
+	if *short {
+		notAfter = time.Now().Add(5 * 24 * time.Hour)
+	}
+	usage := x509.KeyUsageCertSign | x509.KeyUsageCRLSign
+	rootKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	rootTpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "ocspfront root", Organization: []string{"tbls test"}},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(60 * 24 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: usage}
+	rootDER, err := x509.CreateCertificate(rand.Reader, rootTpl, rootTpl, &rootKey.PublicKey, rootKey)
+	must(err)
+	root, _ := x509.ParseCertificate(rootDER)
+	interKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	interTpl := &x509.Certificate{SerialNumber: big.NewInt(3), Subject: pkix.Name{CommonName: "ocspfront intermediate", Organization: []string{"tbls test"}},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: notAfter,
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: usage,
+		OCSPServer: ocspURL("inter", *interMode), CRLDistributionPoints: crlURL("root", *crlInter)}
+	interDER, err := x509.CreateCertificate(rand.Reader, interTpl, root, &interKey.PublicKey, rootKey)
+	must(err)
+	inter, _ := x509.ParseCertificate(interDER)
+	leafKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	leafTpl := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "mock"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: notAfter,
+		CRLDistributionPoints: crlURL("inter", *crlLeaf),
+		DNSNames:    strings.Split(*names, ","),
+		IPAddresses: []net.IP{net.ParseIP("127.0.0.1")},
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, KeyUsage: x509.KeyUsageDigitalSignature,
+		OCSPServer: ocspURL("leaf", *leafMode)}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTpl, inter, &leafKey.PublicKey, interKey)
+	must(err)
+	leaf, _ := x509.ParseCertificate(leafDER)
+	must(os.WriteFile(*caPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rootDER}), 0o600))
+
+	pairs := map[string]pair{"leaf": {leaf, inter, interKey}, "inter": {inter, root, rootKey}}
+	modes := map[string]string{"leaf": *leafMode, "inter": *interMode}
+	if *keysPath != "" {
+		kb, _ := json.Marshal(map[string]string{"leaf": cacheKey(pairs["leaf"]), "inter": cacheKey(pairs["inter"])})
+		must(os.WriteFile(*keysPath, kb, 0o600))
+	}
+
+	var logMu sync.Mutex
+	logLine := func(s string) {
+		if *ocspLog == "" {
+			return
+		}
+		logMu.Lock()
+		defer logMu.Unlock()
+		f, err := os.OpenFile(*ocspLog, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		if err == nil {
+			_, _ = f.WriteString(s + "\n")
+			f.Close()
+		}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ocsp/", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		who := "?"
+		if req, err := ocsp.ParseRequest(body); err == nil {
+			for n, p := range pairs {
+				if req.SerialNumber.Cmp(p.cert.SerialNumber) == 0 {
+					who = n
+				}
+			}
+		}
+		logLine(fmt.Sprintf("%s %s for=%s ct=%s accept=%s ua=%s ae=%s len=%d", r.Method, r.URL.Path, who,
+			r.Header.Get("Content-Type"), r.Header.Get("Accept"), r.Header.Get("User-Agent"), r.Header.Get("Accept-Encoding"), len(body)))
+		name := strings.TrimPrefix(r.URL.Path, "/ocsp/")
+		p, ok := pairs[name]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		switch mode := modes[name]; mode {
+		case "http404":
+			http.NotFound(w, r)
+		case "http500":
+			w.WriteHeader(500)
+		case "unauthorized":
+			w.Header().Set("Content-Type", "application/ocsp-response")
+			_, _ = w.Write(ocsp.UnauthorizedErrorResponse)
+		default:
+			w.Header().Set("Content-Type", "application/ocsp-response")
+			_, _ = w.Write(response(p, mode))
+		}
+	})
+	crlFor := map[string]struct {
+		mode   string
+		issuer *x509.Certificate
+		key    crypto.Signer
+		target *x509.Certificate
+	}{"inter": {*crlLeaf, inter, interKey, leaf}, "root": {*crlInter, root, rootKey, inter}}
+	mux.HandleFunc("/crl/", func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/crl/"), ".crl")
+		logLine(fmt.Sprintf("%s %s ua=%s ae=%s", r.Method, r.URL.Path, r.Header.Get("User-Agent"), r.Header.Get("Accept-Encoding")))
+		c, ok := crlFor[name]
+		if !ok || c.mode == "http404" {
+			http.NotFound(w, r)
+			return
+		}
+		if c.mode == "garbage" {
+			_, _ = w.Write([]byte("not a CRL"))
+			return
+		}
+		now := time.Now().Truncate(time.Second)
+		tpl := &x509.RevocationList{Number: big.NewInt(7), ThisUpdate: now.Add(-time.Hour), NextUpdate: now.Add(24 * time.Hour)}
+		switch c.mode {
+		case "revoked":
+			tpl.RevokedCertificateEntries = []x509.RevocationListEntry{{SerialNumber: big.NewInt(42), RevocationTime: now.Add(-2 * time.Hour)},
+				{SerialNumber: c.target.SerialNumber, RevocationTime: now.Add(-time.Hour), ReasonCode: 1}}
+		case "expired":
+			tpl.ThisUpdate = now.Add(-48 * time.Hour)
+			tpl.NextUpdate = now.Add(-24 * time.Hour)
+		case "idp", "idpother":
+			u := base + r.URL.Path
+			if c.mode == "idpother" {
+				u = base + "/crl/elsewhere.crl"
+			}
+			full, _ := asn1.Marshal(asn1.RawValue{Class: 2, Tag: 6, Bytes: []byte(u)})
+			fn, _ := asn1.Marshal(asn1.RawValue{Class: 2, Tag: 0, IsCompound: true, Bytes: full})
+			dpn, _ := asn1.Marshal(asn1.RawValue{Class: 2, Tag: 0, IsCompound: true, Bytes: fn})
+			idp, _ := asn1.Marshal(asn1.RawValue{Class: 0, Tag: 16, IsCompound: true, Bytes: dpn})
+			tpl.ExtraExtensions = []pkix.Extension{{Id: asn1.ObjectIdentifier{2, 5, 29, 28}, Critical: true, Value: idp}}
+		}
+		der, err := x509.CreateRevocationList(rand.Reader, tpl, c.issuer, c.key)
+		must(err)
+		if c.mode == "badsig" {
+			der[len(der)-1] ^= 1 // the last byte of the ECDSA signature's S
+		}
+		_, _ = w.Write(der)
+	})
+	mux.HandleFunc("/cache", func(w http.ResponseWriter, r *http.Request) {
+		logLine(fmt.Sprintf("%s %s ua=%s ae=%s", r.Method, r.URL.Path, r.Header.Get("User-Agent"), r.Header.Get("Accept-Encoding")))
+		entry := func(n, mode string, age time.Duration) []any {
+			return []any{float64(time.Now().Add(-age).Unix()), base64.StdEncoding.EncodeToString(response(pairs[n], mode))}
+		}
+		var v any
+		switch *cacheMode {
+		case "none":
+			http.NotFound(w, r)
+			return
+		case "http500":
+			w.WriteHeader(500)
+			return
+		case "garbage":
+			_, _ = w.Write([]byte("<html>not json</html>"))
+			return
+		case "empty":
+			v = map[string]any{}
+		case "good":
+			v = map[string]any{cacheKey(pairs["leaf"]): entry("leaf", "good", 0), cacheKey(pairs["inter"]): entry("inter", "good", 0)}
+		case "revoked":
+			v = map[string]any{cacheKey(pairs["leaf"]): entry("leaf", "revoked", 0), cacheKey(pairs["inter"]): entry("inter", "good", 0)}
+		case "old":
+			v = map[string]any{cacheKey(pairs["leaf"]): entry("leaf", "good", 25*time.Hour), cacheKey(pairs["inter"]): entry("inter", "good", 25*time.Hour)}
+		case "short":
+			v = map[string]any{cacheKey(pairs["leaf"]): []any{1}, cacheKey(pairs["inter"]): []any{"x", "y"}, "notbase64!": entry("inter", "good", 0)}
+		}
+		b, _ := json.Marshal(v)
+		_, _ = w.Write(b)
+	})
+	go func() { _ = http.Serve(ocspL, mux) }()
+
+	tlsCfg := &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{leafDER, interDER}, PrivateKey: leafKey}},
+		NextProtos: []string{"http/1.1"}}
+	term, err := tls.Listen("tcp", "127.0.0.1:0", tlsCfg)
+	must(err)
+	go func() {
+		for {
+			c, err := term.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				m, err := net.Dial("tcp", *upstream)
+				if err != nil {
+					c.Close()
+					return
+				}
+				pipe(c, m)
+			}()
+		}
+	}()
+	var mu sync.Mutex
+	proxy, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	go func() {
+		for {
+			c, err := proxy.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				br := bufio.NewReader(c)
+				line, err := br.ReadString('\n')
+				if err != nil || !strings.HasPrefix(line, "CONNECT ") {
+					c.Close()
+					return
+				}
+				if *logPath != "" {
+					mu.Lock()
+					f, err := os.OpenFile(*logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+					if err == nil {
+						_, _ = f.WriteString(strings.TrimRight(line, "\r\n") + "\n")
+						f.Close()
+					}
+					mu.Unlock()
+				}
+				for {
+					l, err := br.ReadString('\n')
+					if err != nil {
+						c.Close()
+						return
+					}
+					if l == "\r\n" {
+						break
+					}
+				}
+				t, err := net.Dial("tcp", term.Addr().String())
+				if err != nil {
+					c.Close()
+					return
+				}
+				_, _ = c.Write([]byte("HTTP/1.1 200 Connection established\r\n\r\n"))
+				if br.Buffered() > 0 {
+					b, _ := br.Peek(br.Buffered())
+					_, _ = t.Write(b)
+				}
+				pipe(c, t)
+			}()
+		}
+	}()
+	tmp := *addrPath + ".tmp"
+	must(os.WriteFile(tmp, []byte("proxy="+proxy.Addr().String()+" tls="+term.Addr().String()+" ocsp="+ocspL.Addr().String()+"\n"), 0o600))
+	must(os.Rename(tmp, *addrPath))
+	select {}
+}

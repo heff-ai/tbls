@@ -10,15 +10,18 @@
 //! matches decline). Error and exit texts come from `gosys` (errno, signal, windows'
 //! hexadecimal exit codes).
 
+use std::ffi::OsString;
 use std::io::Write;
+#[cfg(unix)]
+use std::path::Path;
 use std::path::PathBuf;
 
 use config_rs::{Config, ConfigOption};
 
-use crate::cli::print_error;
+use crate::cli::{bytes, print_error_bytes};
 #[cfg(unix)]
 use crate::gopath;
-use crate::gostr::quote;
+use crate::gostr::quote_bytes;
 use crate::gosys::errno_text;
 use crate::{Done, Env, Outcome, SchemaLoader};
 
@@ -56,7 +59,7 @@ impl Creds {
 /// `unix.Eaccess(file, X_OK)` (`faccessat(AT_FDCWD, file, X_OK, AT_EACCESS)`); `ENOSYS` or
 /// `EPERM` fall back to the permission bits.
 #[cfg(target_os = "macos")]
-fn find_executable(path: &str) -> bool {
+fn find_executable(path: &Path) -> bool {
     use nix::errno::Errno;
     use nix::fcntl::{AT_FDCWD, AtFlags};
     use nix::unistd::{AccessFlags, faccessat};
@@ -76,7 +79,7 @@ fn find_executable(path: &str) -> bool {
 
 /// os/exec `findExecutable`: `os.Stat` (not a directory) and `unix.Eaccess(file, X_OK)`.
 #[cfg(all(unix, not(target_os = "macos")))]
-fn find_executable(path: &str) -> bool {
+fn find_executable(path: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     let Ok(md) = std::fs::metadata(path) else {
         return false;
@@ -108,8 +111,10 @@ fn find_executable(path: &str) -> bool {
 /// directly, else each `PATH` entry (`filepath.SplitList`, quotes removed; the current
 /// directory is never searched implicitly). `None` is any lookup error.
 #[cfg(windows)]
-pub fn look_path(file: &str, env: &Env) -> Option<String> {
+pub fn look_path(file: &[u8], env: &Env) -> Option<OsString> {
     use gosys::filepath::Windows;
+    // Windows' arguments reach here as UTF-8 (an escaped run is Unix only).
+    let file = std::str::from_utf8(file).ok()?;
     let x = std::env::var_os("PATHEXT")
         .map(|v| v.to_string_lossy().into_owned())
         .unwrap_or_default();
@@ -145,38 +150,42 @@ pub fn look_path(file: &str, env: &Env) -> Option<String> {
         exts.iter().map(|e| format!("{f}{e}")).find(|c| chk_stat(c))
     };
     if file.contains([':', '\\', '/']) {
-        return find(file);
+        return find(file).map(OsString::from);
     }
     let path = env.path.as_deref().unwrap_or("");
     Windows
         .split_list(path)
         .iter()
         .find_map(|dir| find(&Windows.join(&[dir, file])))
+        .map(OsString::from)
 }
 
 #[cfg(not(any(unix, windows)))]
-pub fn look_path(_file: &str, _env: &Env) -> Option<String> {
+pub fn look_path(_file: &[u8], _env: &Env) -> Option<OsString> {
     None
 }
 
 /// `safeexec.LookPath(file)`: os/exec `LookPath`, with a match in a relative `PATH` entry
-/// accepted (safeexec drops `exec.ErrDot`). `None` is any lookup error.
+/// accepted (safeexec drops `exec.ErrDot`). `None` is any lookup error. `file` and `PATH`
+/// are Go strings (bytes).
 #[cfg(unix)]
-pub fn look_path(file: &str, env: &Env) -> Option<String> {
-    if matches!(file, "" | "." | "..") {
+pub fn look_path(file: &[u8], env: &Env) -> Option<OsString> {
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    if matches!(file, b"" | b"." | b"..") {
         return None;
     }
-    if file.contains('/') {
-        return find_executable(file).then(|| file.to_string());
+    if file.contains(&b'/') {
+        return find_executable(Path::new(std::ffi::OsStr::from_bytes(file)))
+            .then(|| OsString::from_vec(file.to_vec()));
     }
-    let path = env.path.as_deref().unwrap_or("");
+    let path = env.path_bytes();
     if path.is_empty() {
         return None;
     }
-    for dir in path.split(':') {
-        let dir = if dir.is_empty() { "." } else { dir };
-        let candidate = gopath::join(dir, file);
-        if find_executable(&candidate) {
+    for dir in path.split(|&c| c == b':') {
+        let dir: &[u8] = if dir.is_empty() { b"." } else { dir };
+        let candidate = OsString::from_vec(gopath::join_unix_bytes(dir, file));
+        if find_executable(Path::new(&candidate)) {
             return Some(candidate);
         }
     }
@@ -189,10 +198,10 @@ pub fn look_path(file: &str, env: &Env) -> Option<String> {
 pub struct External {
     /// Written to stderr before the subcommand starts (the TBLS_SCHEMA warning).
     pub warning: Vec<u8>,
-    pub bin: String,
-    pub args: Vec<String>,
+    pub bin: OsString,
+    pub args: Vec<OsString>,
     /// Added to the inherited environment (a later value of the same name wins, as in Go).
-    pub env: Vec<(String, String)>,
+    pub env: Vec<(String, OsString)>,
     schema_file: Option<PathBuf>,
 }
 
@@ -202,28 +211,28 @@ fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), String> {
     use std::hash::{BuildHasher, Hasher};
     #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
-    // os.TempDir: $TMPDIR or /tmp on Unix; GetTempPath2W on windows (its trailing `\\`
-    // removed except after a drive).
-    let dir = if cfg!(windows) {
+    // os.TempDir: $TMPDIR or /tmp on Unix (Go's bytes); GetTempPath2W on windows (its
+    // trailing `\\` removed except after a drive).
+    let dir: Vec<u8> = if cfg!(windows) {
         let d = std::env::temp_dir().to_string_lossy().into_owned();
         let b = d.as_bytes();
         if (b.len() == 3 && b.get(1) == Some(&b':')) || !d.ends_with('\\') {
-            d
+            d.into_bytes()
         } else {
-            d[..d.len() - 1].to_string()
+            d.as_bytes()[..d.len() - 1].to_vec()
         }
     } else {
-        match env.tmpdir.as_deref() {
-            Some(d) if !d.is_empty() => d.to_string(),
-            _ => "/tmp".to_string(),
+        match env.tmpdir_bytes() {
+            Some(d) if !d.is_empty() => d,
+            _ => b"/tmp".to_vec(),
         }
     };
-    let sep = if cfg!(windows) { '\\' } else { '/' };
-    let prefix = if dir.ends_with(['/', sep]) {
-        format!("{dir}TBLS_SCHEMA")
-    } else {
-        format!("{dir}{sep}TBLS_SCHEMA")
-    };
+    let sep = if cfg!(windows) { b'\\' } else { b'/' };
+    let mut prefix = dir;
+    if !prefix.ends_with(b"/") && prefix.last() != Some(&sep) {
+        prefix.push(sep);
+    }
+    prefix.extend_from_slice(b"TBLS_SCHEMA");
     let state = std::collections::hash_map::RandomState::new();
     for attempt in 0u32..10000 {
         let mut h = state.build_hasher();
@@ -234,7 +243,9 @@ fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), String> {
                 .map(|d| d.as_nanos())
                 .unwrap_or(0),
         );
-        let name = format!("{prefix}{}", h.finish() as u32);
+        let mut name = prefix.clone();
+        name.extend_from_slice((h.finish() as u32).to_string().as_bytes());
+        let name = os_string(name);
         let mut opts = std::fs::OpenOptions::new();
         opts.read(true).write(true).create_new(true);
         #[cfg(unix)]
@@ -251,13 +262,36 @@ fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), String> {
     Err("os.CreateTemp: no free name".to_string())
 }
 
+/// The OS string of Go bytes (Unix); elsewhere they are UTF-8 here.
+fn os_string(b: Vec<u8>) -> OsString {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        OsString::from_vec(b)
+    }
+    #[cfg(not(unix))]
+    {
+        OsString::from(String::from_utf8_lossy(&b).into_owned())
+    }
+}
+
+/// A `*PathError` text (`op path: errno text`) for a path of Go bytes; `None` where the errno
+/// or the path is not reproduced.
+fn path_error_bytes(op: &str, path: &[u8], e: &std::io::Error) -> Option<Vec<u8>> {
+    // The text only puts the path between ASCII parts: build it on the escaped path.
+    let p = config_rs::argbytes::escape(path)?;
+    let text = gosys::oserror::path_error_any(op, &p, e).ok()?;
+    Some(config_rs::argbytes::unescape(&text))
+}
+
 impl External {
     /// `cmd/root.go:156-189`, up to the subcommand's start.
     pub(crate) fn prepare(
-        bin: String,
-        args: &[String],
+        bin: OsString,
+        args: &[Vec<u8>],
         config_path: &str,
         dsn: &str,
+        escaped: bool,
         env: &Env,
         loader: &mut dyn SchemaLoader,
     ) -> Result<External, Outcome> {
@@ -278,35 +312,52 @@ impl External {
             // A relative match goes through os/exec's own LookPath again (ErrDot, the
             // current directory, PATHEXT); `.bat`/`.cmd` start through cmd.exe with an
             // argument quoting that differs from Rust's. Neither is reproduced.
-            let ext = gosys::filepath::Windows.ext(&bin).to_ascii_lowercase();
-            if !gosys::filepath::Windows.is_abs(&bin) || !matches!(ext.as_str(), ".exe" | ".com") {
+            let b = bin.to_string_lossy();
+            let ext = gosys::filepath::Windows.ext(&b).to_ascii_lowercase();
+            if !gosys::filepath::Windows.is_abs(&b) || !matches!(ext.as_str(), ".exe" | ".com") {
                 return Err(Outcome::Decline(format!(
-                    "windows: running {bin} (relative or not .exe/.com) is not reproduced"
+                    "windows: running {b} (relative or not .exe/.com) is not reproduced"
                 )));
             }
         }
+        // In an escaped run the config errors hold escapes only for argument and
+        // environment bytes (config-rs declines a config file or variable holding one).
         let go = |e: schema_rs::Error| match e {
-            schema_rs::Error::Go(m) => print_error(env, &m),
+            schema_rs::Error::Go(m) => print_error_bytes(env, &bytes(&m, escaped)),
             schema_rs::Error::Unsupported(r) => Outcome::Decline(r),
         };
         let mut cfg = Config::new().map_err(go)?;
+        if escaped {
+            cfg.set_escaped();
+        }
         let mut opts = Vec::new();
         if !dsn.is_empty() {
             opts.push(ConfigOption::DsnUrl(dsn.to_string()));
         }
         cfg.load(config_path, &opts).map_err(go)?;
         let mut vars = vec![
-            ("TBLS_DSN".to_string(), cfg.dsn.url.clone()),
-            ("TBLS_CONFIG_PATH".to_string(), cfg.path.clone()),
+            (
+                "TBLS_DSN".to_string(),
+                os_string(bytes(&cfg.dsn.url, escaped)),
+            ),
+            (
+                "TBLS_CONFIG_PATH".to_string(),
+                os_string(bytes(&cfg.path, escaped)),
+            ),
         ];
         let mut warning = Vec::new();
         let mut schema_file = None;
         match loader.load(&mut cfg) {
             Err(schema_rs::Error::Go(m)) => {
-                warning = format!(
-                    "Warning: TBLS_SCHEMA is not set because the schema could not be loaded: {m}\n"
-                )
-                .into_bytes();
+                // SchemaLoader contract: in an escaped run, escapes in the message stand for
+                // argument bytes.
+                warning = [
+                    b"Warning: TBLS_SCHEMA is not set because the schema could not be loaded: "
+                        .as_slice(),
+                    &bytes(&m, escaped),
+                    b"\n",
+                ]
+                .concat();
             }
             Err(schema_rs::Error::Unsupported(r)) => return Err(Outcome::Decline(r)),
             Ok(s) => {
@@ -319,23 +370,21 @@ impl External {
                     // prints the encoder's *PathError (`write <path>: <errno text>`, e.g.
                     // `file too large` past RLIMIT_FSIZE).
                     let _ = std::fs::remove_file(&path);
-                    let p = path.to_string_lossy();
-                    return Err(match gosys::oserror::path_error_any("write", &p, &e) {
-                        Ok(text) => print_error(env, &text),
-                        Err(_) => Outcome::Decline(format!("writing TBLS_SCHEMA: {e}")),
-                    });
+                    return Err(
+                        match path_error_bytes("write", path.as_os_str().as_encoded_bytes(), &e) {
+                            Some(text) => print_error_bytes(env, &text),
+                            None => Outcome::Decline(format!("writing TBLS_SCHEMA: {e}")),
+                        },
+                    );
                 }
-                vars.push((
-                    "TBLS_SCHEMA".to_string(),
-                    path.to_string_lossy().into_owned(),
-                ));
+                vars.push(("TBLS_SCHEMA".to_string(), path.clone().into_os_string()));
                 schema_file = Some(path);
             }
         }
         Ok(External {
             warning,
             bin,
-            args: args.to_vec(),
+            args: args.iter().map(|a| os_string(a.clone())).collect(),
             env: vars,
             schema_file,
         })
@@ -355,41 +404,80 @@ impl External {
             gostdio::print(gostdio::Stream::Stderr, &self.warning);
         }
         let _ = std::io::stdout().lock().flush();
-        let fail = |message: String| Done {
-            stdout: format!("{message}\n").into_bytes(),
+        let fail = |message: Vec<u8>| Done {
+            stdout: [message.as_slice(), b"\n"].concat(),
             stderr: Vec::new(),
             code: 1,
             ..Done::default()
         };
-        if cfg!(unix) && !self.bin.contains('/') {
+        let bin = self.bin.as_encoded_bytes();
+        if cfg!(unix) && !bin.contains(&b'/') {
             // exec.Command looks the bare name up again and keeps exec.ErrDot.
-            return fail(format!(
-                "exec: {}: cannot run executable found relative to current directory",
-                quote(&self.bin)
-            ));
+            return fail(
+                format!(
+                    "exec: {}: cannot run executable found relative to current directory",
+                    quote_bytes(bin)
+                )
+                .into_bytes(),
+            );
         }
 
+        self.start(bin, &fail)
+    }
+
+    /// `c.Run()` on Unix: `c.Env = envs` (`os.Environ()` + the `TBLS_*` entries) keeps Go's
+    /// order, which `std::process::Command` (a sorted map) does not; goexec starts the child
+    /// as os/exec does (argv and environment as bytes, fds 0-2, Go's signal mask and
+    /// defaults).
+    #[cfg(unix)]
+    fn start(&self, bin: &[u8], fail: &dyn Fn(Vec<u8>) -> Done) -> Done {
+        use std::os::unix::ffi::OsStrExt;
+        let mut envs = goexec::go_environ(&goexec::startup_environ(), &[]);
+        for (k, v) in &self.env {
+            envs.push([k.as_bytes(), b"=", v.as_bytes()].concat());
+        }
+        let args: Vec<Vec<u8>> = self.args.iter().map(|a| a.as_bytes().to_vec()).collect();
+        match goexec::run_inherit(bin, &args, &envs) {
+            Ok(gosys::process::Wait::Exited(0)) => Done::default(),
+            // `prepare` declined platforms without Go's tables.
+            Ok(w) => match gosys::platform() {
+                Some((goos, goarch)) => {
+                    fail(gosys::process::process_state_text_for(goos, goarch, w).into_bytes())
+                }
+                None => fail(format!("{w:?}").into_bytes()),
+            },
+            Err(goexec::StartError::Go(m)) => fail(m.into_bytes()),
+            Err(goexec::StartError::Errno(n)) => {
+                // os.StartProcess: &PathError{Op: "fork/exec", Path: bin, Err: errno}.
+                let head = [b"fork/exec ".as_slice(), bin, b": "].concat();
+                match errno_text(n) {
+                    Some(t) => fail([head.as_slice(), t.as_bytes()].concat()),
+                    None => fail([head.as_slice(), format!("errno {n}").as_bytes()].concat()),
+                }
+            }
+            // posix_spawn attributes failing to initialise (ENOMEM) or a strange wait status.
+            Err(goexec::StartError::Unsupported(r)) => fail(r.into_bytes()),
+        }
+    }
+
+    /// `c.Run()` elsewhere (windows: an absolute `.exe`/`.com`, see `prepare`).
+    #[cfg(not(unix))]
+    fn start(&self, bin: &[u8], fail: &dyn Fn(Vec<u8>) -> Done) -> Done {
         let mut command = std::process::Command::new(&self.bin);
         command.args(&self.args);
         for (k, v) in &self.env {
             command.env(k, v);
         }
         match command.status() {
-            Err(e) => match e.raw_os_error().and_then(errno_text) {
-                Some(t) => fail(format!("fork/exec {}: {t}", self.bin)),
-                None => fail(format!("fork/exec {}: {e}", self.bin)),
-            },
-            Ok(status) => {
-                if status.success() {
-                    return Done {
-                        stdout: Vec::new(),
-                        stderr: Vec::new(),
-                        code: 0,
-                        ..Done::default()
-                    };
+            Err(e) => {
+                let head = [b"fork/exec ".as_slice(), bin, b": "].concat();
+                match e.raw_os_error().and_then(errno_text) {
+                    Some(t) => fail([head.as_slice(), t.as_bytes()].concat()),
+                    None => fail([head.as_slice(), e.to_string().as_bytes()].concat()),
                 }
-                fail(process_state_text(&status))
             }
+            Ok(status) if status.success() => Done::default(),
+            Ok(status) => fail(process_state_text(&status).into_bytes()),
         }
     }
 }
@@ -402,6 +490,7 @@ impl Drop for External {
     }
 }
 
+#[cfg(not(unix))]
 /// `(*os.ProcessState).String()` for a finished child (`gosys`: decimal exit status, windows'
 /// hexadecimal codes from 0x10000, `signal: <name>`, ` (core dumped)`).
 fn process_state_text(status: &std::process::ExitStatus) -> String {

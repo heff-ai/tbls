@@ -1,7 +1,59 @@
-# Decisions pending the user's approval (2026-12-10)
+# Decisions D1-D16 (proposed 2026-12-10, approved by the user 2026-12-11 with qualifications)
 
-Each item gives Go's behavior, the recommendation, and where the evidence is. Nothing below is
-applied until approved. Approved items become ADRs in [../DECISIONS.md](../DECISIONS.md).
+Each item gives Go's behavior, the recommendation, and where the evidence is. The user approved
+all sixteen on 2026-12-11; the qualifications below are binding and take precedence over the
+recommendation text where they differ. Approved items become ADRs in [../DECISIONS.md](../DECISIONS.md).
+
+## The user's qualifications (2026-12-11, verbatim)
+
+- **D1:** External authentication programs, browser launchers and OS keychains are approved
+  strictly as existing user-facing authentication integrations. Preserve the original trust
+  boundaries and credential security. Do not use external programs as shortcuts for built-in
+  functionality.
+- **D2:** Ensure deterministic column names remain collision-free.
+- **D4:** Match the officially released netgo binaries. Document and verify any recording
+  differences caused by changing the reference build.
+- **D5:** Do not remove useful debugging functionality. When DEBUG=1 is set, provide meaningful
+  Rust-native diagnostic information or backtraces instead of Go stack frames. Ensure
+  credentials and secrets are not exposed.
+- **D7:** Preserve the error message and exit code, but handle these conditions gracefully in
+  Rust rather than deliberately panicking.
+- **D9:** Normalize only the genuinely nondeterministic server-generated fields in compatibility
+  tests.
+- **D10:** Read-only journal recovery is approved, provided it produces a consistent database
+  snapshot.
+- **D11:** Preserve all three platforms and add native CI verification for Linux, macOS and
+  Windows wherever possible.
+- **D12:** Preserve authentication security and do not silently downgrade to weaker
+  authentication methods.
+- **D13:** Approve individually justified waivers for genuinely unreachable or irrelevant code.
+  Test environment-dependent failures through simulation or fault injection where practical.
+- **D16:** Attest only after every obligation is accounted for, additional tests pass, and
+  supporting evidence is complete. Reconcile the original 189-item registry against the final
+  bindings, waivers and attestations.
+- All other recommendations (D3, D6, D8, D14, D15) are approved as written.
+
+General direction given with the approval: keep prioritizing pure Rust, deterministic output,
+reproducibility, privacy, security and preservation of user-facing functionality over incidental
+Go implementation details. Do not retain Go fallbacks merely to reproduce Go-specific crashes,
+runtime behavior, nondeterminism or internal diagnostics. Continue toward complete removal of the
+Go runtime dependency, then the final compatibility audit and the benchmarks.
+
+## What each qualification means for the work
+
+| # | Consequence |
+|---|---|
+| D1 | ADR-020 approved. Only the integrations Go already offers (browser sign-in, `credential_process`, `databricks`/`az` CLI token sources, OS keychain token cache); the program is the user's configured or platform opener, run without a shell; tokens never go to argv, logs or files Go does not write; nothing else may use these paths. |
+| D2 | ADR-017 approved. The counter suffix must be checked against every column name of the result (and the names already assigned) and advanced until unique; test with views whose columns already contain `a:5`, `a:6`. |
+| D4 | ADR-021 decided for netgo. Rebuild the Go reference with `-tags netgo` as `.goreleaser` does, re-run the recordings against it, and list every case whose output changes (expected: none outside DNS-error texts) in DECISIONS.md. |
+| D5 | `DEBUG=1` prints the same error, then a Rust-native diagnostic: the error's cause chain and a `std::backtrace` captured where the error was raised, with DSN passwords, tokens, keys and auth headers redacted. No Go fallback. |
+| D7 | Every Go panic site becomes an ordinary Rust error path: same `panic: <message>` first line (Go's message text) on stderr and exit 2, no goroutine dump, no Rust `panic!`/`unwrap` on that path. |
+| D9 | Replay normalizes only the MongoDB `lsid` and the DynamoDB request id inside error texts; nothing else. |
+| D10 | Recovery is done in memory and must yield the snapshot the database would have after rollback (all pages from the journal, consistent header and page count); test with torn and multi-transaction journals. |
+| D11 | ADR-022 approved. Add a GitHub Actions workflow that builds and tests the Rust workspace natively on ubuntu, macos and windows runners; Windows/macOS declines must become native implementations (there is no Go to fall back to after `app lift`). |
+| D12 | Kerberos/GSSAPI/SSPI: where this tbls build has no support, keep Go's error; never fall back to a weaker method the user did not configure (e.g. no silent plaintext password or TLS downgrade). |
+| D13 | Waive only items with an individual reason. The 6 environment-only failures get fault-injection or simulated tests where practical (e.g. failing reader, injected I/O error), not waivers. |
+| D16 | Attest last, after D13-D15 land and their tests pass; produce a reconciliation table of all 189 original registry items against final binding, waiver or attestation. |
 
 | # | Decision | Recommendation | Evidence |
 |---|---|---|---|

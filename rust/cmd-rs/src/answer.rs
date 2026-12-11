@@ -18,6 +18,9 @@ pub struct Done {
 pub enum Fail {
     /// The original fails with this error: `printError` prints it on stdout, exit 1.
     Go(String),
+    /// [`Fail::Go`] whose message holds Go string bytes that are not UTF-8 (an argument of
+    /// an escaped run, `config_rs::argbytes`).
+    GoBytes(Vec<u8>),
     /// The port does not reproduce this case: run the original instead.
     Decline(String),
 }
@@ -36,23 +39,21 @@ impl Done {
 /// An error result as `cmd.Execute` prints it (`printError`: `fmt.Println(err)`), unless
 /// `DEBUG` asks for Go stack traces, which the port cannot write.
 pub fn finish(result: Result<Done, Fail>) -> Answer {
-    match result {
-        Err(Fail::Go(message)) => {
-            if std::env::var("DEBUG")
-                .is_ok_and(|v| matches!(v.as_str(), "1" | "t" | "T" | "TRUE" | "true" | "True"))
-            {
-                return Err(Fail::Decline("DEBUG stack traces".into()));
-            }
-            let mut stdout = message.into_bytes();
-            stdout.push(b'\n');
-            Ok(Done {
-                stdout,
-                code: 1,
-                ..Done::default()
-            })
-        }
-        other => other,
+    let message = match result {
+        Err(Fail::Go(message)) => message.into_bytes(),
+        Err(Fail::GoBytes(message)) => message,
+        other => return other,
+    };
+    if debug() {
+        return Err(Fail::Decline("DEBUG stack traces".into()));
     }
+    let mut stdout = message;
+    stdout.push(b'\n');
+    Ok(Done {
+        stdout,
+        code: 1,
+        ..Done::default()
+    })
 }
 
 impl From<schema_rs::Error> for Fail {

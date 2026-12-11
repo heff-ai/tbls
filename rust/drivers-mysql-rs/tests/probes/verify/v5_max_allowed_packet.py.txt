@@ -1,0 +1,11 @@
+CASES = []
+def c(name, url, args=None):
+    case = {"name": name, "dsn": {"url": url}, "env": {}, "timeout": 60}
+    if args: case["args"] = args
+    CASES.append(case)
+for tag, port, sch in [("my", 47421, "my"), ("ma", 47422, "maria"), ("my-direct", 47401, "my")]:
+    for db in ["testdb", "adv", "tbls_rs_my8_cross"]:
+        for m in [90, 101, 120, 200, 260, 400, 640, 649, 650, 700, 1000, 1500, 2000, 2224, 2225, 2300, 3000]:
+            c(f"{tag}-{db}-map{m}", f"{sch}://nativeuser:natpass@127.0.0.1:{port}/{db}?maxAllowedPacket={m}")
+        c(f"{tag}-{db}-map2000-ip", f"{sch}://nativeuser:natpass@127.0.0.1:{port}/{db}?maxAllowedPacket=2000&interpolateParams=true")
+        c(f"{tag}-{db}-plain", f"{sch}://nativeuser:natpass@127.0.0.1:{port}/{db}")

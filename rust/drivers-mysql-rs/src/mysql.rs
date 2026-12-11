@@ -9,10 +9,10 @@ use schema_rs::{
     TYPE_FK, Table, TableId, Trigger,
 };
 
-use crate::dsn::parse_dsn;
+use crate::dsn::{Config, parse_dsn};
 use crate::goscan::Scan;
 use crate::goversion;
-use crate::proto::Conn;
+use crate::proto::{Conn, ERR_BAD_CONN, Rows};
 use crate::queries::*;
 
 /// Go's `\s` (RE2, ASCII only): `[\t\n\f\r ]`.
@@ -79,9 +79,8 @@ pub struct Options {
 /// Go `mysql.Mysql` (and `mariadb.Mariadb`, which is a `Mysql` in maria mode).
 #[derive(Debug)]
 pub struct Mysql {
-    db: Mutex<Conn>,
-    /// The pool's second connection (see [`Mysql::analyze_with_support`]).
-    nested: Mutex<Option<Conn>>,
+    /// Go `m.db` (a `*sql.DB`).
+    pool: Mutex<Pool>,
     maria_mode: bool,
     show_auto_increment: bool,
     hide_auto_increment: bool,
@@ -91,8 +90,7 @@ impl Mysql {
     /// Go `mysql.New(db, opts...)`.
     pub fn new(db: Conn, opts: Options) -> Self {
         Mysql {
-            db: Mutex::new(db),
-            nested: Mutex::new(None),
+            pool: Mutex::new(Pool::new(db)),
             maria_mode: false,
             show_auto_increment: opts.show_auto_increment,
             hide_auto_increment: opts.hide_auto_increment,
@@ -123,11 +121,11 @@ impl Mysql {
         self.maria_mode = true;
     }
 
-    /// The connection (Go `m.db`), e.g. to run setup statements in tests.
-    pub fn connection(&self) -> Result<MutexGuard<'_, Conn>> {
-        self.db
+    /// Go `m.db`.
+    fn pool(&self) -> Result<MutexGuard<'_, Pool>> {
+        self.pool
             .lock()
-            .map_err(|_| Error::Unsupported("connection lock poisoned".into()))
+            .map_err(|_| Error::Unsupported("connection pool lock poisoned".into()))
     }
 
     /// Go `Analyze`, with Go's process-wide `supportGeneratedColumn` /
@@ -148,12 +146,8 @@ impl Mysql {
     /// it afterwards: its errors (e.g. `max_user_connections`) and log lines happen there.
     /// The same second connection is opened at the same point and serves those queries.
     pub fn analyze_with_support(&self, s: &mut Schema, support: &mut Support) -> Result<()> {
-        let mut db = self.connection()?;
-        let mut nested = self
-            .nested
-            .lock()
-            .map_err(|_| Error::Unsupported("connection lock poisoned".into()))?;
-        let d = info(&mut db, self.maria_mode)?;
+        let mut pool = self.pool()?;
+        let d = info(&mut pool, self.maria_mode)?;
         let database_version = d.database_version.clone();
         s.driver = Some(d);
 
@@ -179,7 +173,7 @@ impl Mysql {
         }
 
         // bulk get indexes
-        let index_rows = db.query_args(QUERY_INDEXES, &[&s.name])?;
+        let mut index_rows = pool.run(|c| c.query_args(QUERY_INDEXES, &[&s.name]))?;
         let mut table_indexes: HashMap<String, Vec<Index>> = HashMap::new();
         for row in &index_rows.rows {
             let sc = Scan::new(&index_rows, row, 5)?;
@@ -202,9 +196,10 @@ impl Mysql {
             };
             table_indexes.entry(table_name).or_default().push(index);
         }
+        index_rows.finish();
 
         // bulk get triggers
-        let trigger_rows = db.query_args(QUERY_TRIGGERS, &[&s.name])?;
+        let mut trigger_rows = pool.run(|c| c.query_args(QUERY_TRIGGERS, &[&s.name]))?;
         let mut table_triggers: HashMap<String, Vec<Trigger>> = HashMap::new();
         for row in &trigger_rows.rows {
             let sc = Scan::new(&trigger_rows, row, 7)?;
@@ -224,6 +219,7 @@ impl Mysql {
                 comment: String::new(),
             });
         }
+        trigger_rows.finish();
 
         // bulk get columns and comments
         let column_stmt = if support.generated_column {
@@ -231,7 +227,7 @@ impl Mysql {
         } else {
             QUERY_COLUMNS_WITHOUT_GENERATED
         };
-        let column_rows = db.query_args(column_stmt, &[&s.name])?;
+        let mut column_rows = pool.run(|c| c.query_args(column_stmt, &[&s.name]))?;
         let mut table_columns: HashMap<String, Vec<Column>> = HashMap::new();
         for row in &column_rows.rows {
             let n = if support.generated_column { 8 } else { 7 };
@@ -269,6 +265,7 @@ impl Mysql {
                 ..Default::default()
             });
         }
+        column_rows.finish();
 
         // tables and comments
         let table_query = if self.maria_mode {
@@ -276,7 +273,9 @@ impl Mysql {
         } else {
             QUERY_TABLES
         };
-        let table_rows = db.query_args(table_query, &[&s.name])?;
+        // The rows stay open on this connection until the loop ends (Go streams them): the
+        // loop's queries take another connection.
+        let (table_conn, mut table_rows) = pool.query(|c| c.query_args(table_query, &[&s.name]))?;
 
         // (child table, def) of every relation, in order (Go `relations`).
         let mut relations: Vec<(TableId, String)> = Vec::new();
@@ -292,8 +291,8 @@ impl Mysql {
 
             // table definition
             if table_type == "BASE TABLE" {
-                let db2 = second_connection(&db, &mut nested)?;
-                let table_def_rows = db2.query(&format!("SHOW CREATE TABLE `{table_name}`"))?;
+                let mut table_def_rows =
+                    pool.run(|c| c.query(&format!("SHOW CREATE TABLE `{table_name}`")))?;
                 for row in &table_def_rows.rows {
                     let sc = Scan::new(&table_def_rows, row, 2)?;
                     let _table_name = sc.string(0)?;
@@ -308,18 +307,19 @@ impl Mysql {
                             .into_owned()
                     };
                 }
+                table_def_rows.finish();
             }
 
             // view definition
             if table_type == "VIEW" {
-                let db2 = second_connection(&db, &mut nested)?;
-                let view_def_rows =
-                    db2.query_args(QUERY_VIEW_DEFINITION, &[&s.name, &table_name])?;
+                let mut view_def_rows =
+                    pool.run(|c| c.query_args(QUERY_VIEW_DEFINITION, &[&s.name, &table_name]))?;
                 for row in &view_def_rows.rows {
                     let sc = Scan::new(&view_def_rows, row, 1)?;
                     let table_def = sc.string(0)?;
                     def = format!("CREATE VIEW {table_name} AS ({table_def})");
                 }
+                view_def_rows.finish();
             }
 
             let indexes = table_indexes.get(&table_name).cloned().unwrap_or_default();
@@ -341,9 +341,11 @@ impl Mysql {
             table_map.insert(table_name.clone(), t);
             table_order_map.insert(table_name, tables.len() - 1);
         }
+        table_rows.finish();
+        pool.put(table_conn);
 
         // bulk get constraints (PRIMARY KEY, UNIQUE, FOREIGN KEY)
-        let constraint_rows = db.query_args(QUERY_CONSTRAINTS, &[&s.name])?;
+        let mut constraint_rows = pool.run(|c| c.query_args(QUERY_CONSTRAINTS, &[&s.name]))?;
         for row in &constraint_rows.rows {
             let sc = Scan::new(&constraint_rows, row, 9)?;
             let table_name = sc.string(0)?;
@@ -420,10 +422,12 @@ impl Mysql {
             }
             s.table_mut(t).constraints.push(constraint);
         }
+        constraint_rows.finish();
 
         // bulk get constraints (CHECK)
         if support.check_constraint {
-            let constraint_rows = db.query_args(QUERY_CHECK_CONSTRAINTS, &[&s.name])?;
+            let mut constraint_rows =
+                pool.run(|c| c.query_args(QUERY_CHECK_CONSTRAINTS, &[&s.name]))?;
             for row in &constraint_rows.rows {
                 let sc = Scan::new(&constraint_rows, row, 3)?;
                 let table_name = sc.string(0)?;
@@ -442,10 +446,11 @@ impl Mysql {
                     ..Default::default()
                 });
             }
+            constraint_rows.finish();
         }
 
-        let functions = get_functions(&mut db)?;
-        drop(db);
+        let functions = get_functions(&mut pool)?;
+        drop(pool);
         s.functions = functions;
 
         s.tables = tables;
@@ -535,8 +540,8 @@ impl Mysql {
 
     /// Go `Info`.
     pub fn info(&self) -> Result<Driver> {
-        let mut db = self.connection()?;
-        info(&mut db, self.maria_mode)
+        let mut pool = self.pool()?;
+        info(&mut pool, self.maria_mode)
     }
 }
 
@@ -548,27 +553,103 @@ fn connect(driver_dsn: &str) -> Result<Conn> {
     Ok(conn)
 }
 
-/// The pool's second connection: opened (go-sql-driver `connector.Connect`, no ping) the
-/// first time a query runs while the first connection is busy.
-fn second_connection<'a>(db: &Conn, nested: &'a mut Option<Conn>) -> Result<&'a mut Conn> {
-    if nested.is_none() {
-        *nested = Some(Conn::connect(db.config())?);
+/// `defaultMaxIdleConns`.
+const MAX_IDLE_CONNS: usize = 2;
+/// `maxBadConnRetries`.
+const MAX_BAD_CONN_RETRIES: usize = 2;
+
+/// `database/sql`'s connection pool as `Analyze` uses it (tbls sets no limits: at most
+/// `defaultMaxIdleConns` idle connections, no maximum of open ones).
+///
+/// A query takes the most recently released idle connection (`db.conn`, `cachedOrNewConn`),
+/// after `ResetSession`'s liveness check, or opens a new one (go-sql-driver
+/// `connector.Connect`, no ping). Its rows end when they are read to the end (the Go driver
+/// iterates every result to the end), and the connection goes back to the pool
+/// (`putConn`): discarded when it was closed (a read error), closed when two are idle
+/// already. The tables query's rows stay open while the loop runs `SHOW CREATE TABLE` / the
+/// view definition query, which therefore run on a second connection.
+#[derive(Debug)]
+struct Pool {
+    cfg: Config,
+    /// `db.freeConn`: the most recently released last.
+    free: Vec<Conn>,
+}
+
+impl Pool {
+    /// The pool after `db.Ping()` released its first connection.
+    fn new(conn: Conn) -> Self {
+        let mut pool = Pool {
+            cfg: conn.config().clone(),
+            free: Vec::new(),
+        };
+        pool.put(conn);
+        pool
     }
-    nested
-        .as_mut()
-        .ok_or_else(|| Error::Unsupported("second connection".into()))
+
+    /// `db.conn(ctx, cachedOrNewConn)`.
+    fn get(&mut self) -> Result<Conn> {
+        match self.free.pop() {
+            Some(mut c) => {
+                c.reset_session()?;
+                Ok(c)
+            }
+            None => Conn::connect(&self.cfg),
+        }
+    }
+
+    /// `db.putConn`.
+    fn put(&mut self, conn: Conn) {
+        if !conn.is_closed() && self.free.len() < MAX_IDLE_CONNS {
+            self.free.push(conn);
+        }
+    }
+
+    /// `db.Query(...)` (`db.retry`): on `driver.ErrBadConn` the connection is closed and the
+    /// query runs again, twice with `cachedOrNewConn` (`maxBadConnRetries`), then on a new
+    /// connection (`alwaysNewConn`); the last `driver.ErrBadConn` is the error.
+    fn query(&mut self, mut f: impl FnMut(&mut Conn) -> Result<Rows>) -> Result<(Conn, Rows)> {
+        for attempt in 0..=MAX_BAD_CONN_RETRIES {
+            let mut c = if attempt < MAX_BAD_CONN_RETRIES {
+                self.get()?
+            } else {
+                Conn::connect(&self.cfg)?
+            };
+            match f(&mut c) {
+                Ok(rows) => return Ok((c, rows)),
+                Err(Error::Go(t)) if t == ERR_BAD_CONN => drop(c),
+                Err(e) => return Err(e),
+            }
+        }
+        Err(Error::Go(ERR_BAD_CONN.into()))
+    }
+
+    /// `db.Query(...)` with its rows read to the end (the connection is released).
+    fn run(&mut self, f: impl FnMut(&mut Conn) -> Result<Rows>) -> Result<Rows> {
+        let (c, rows) = self.query(f)?;
+        self.put(c);
+        Ok(rows)
+    }
 }
 
 /// Go `Info`.
-fn info(db: &mut Conn, maria_mode: bool) -> Result<Driver> {
-    let rows = db.query(QUERY_VERSION)?;
+///
+/// `QueryRow(...).Scan`: without a first row, `rows.Err()` or `sql.ErrNoRows`; with one, the
+/// scan, then `rows.Close()`, which reads the rest of the result: its error (a read error, or
+/// a server error after the row) is returned.
+fn info(pool: &mut Pool, maria_mode: bool) -> Result<Driver> {
+    let mut rows = pool.run(|c| c.query(QUERY_VERSION))?;
     let Some(row) = rows.rows.first() else {
+        rows.finish();
         return Err(match rows.err {
             Some(e) => e,
             None => Error::Go("sql: no rows in result set".into()),
         });
     };
     let v = Scan::new(&rows, row, 1)?.string(0)?;
+    rows.finish();
+    if let Some(e) = rows.err {
+        return Err(e);
+    }
     let name = if maria_mode { "mariadb" } else { "mysql" };
     let mut dct = Dict::new();
     dct.merge([("Functions", "Stored procedures and functions")]);
@@ -583,8 +664,8 @@ fn info(db: &mut Conn, maria_mode: bool) -> Result<Driver> {
 }
 
 /// Go `getFunctions`.
-fn get_functions(db: &mut Conn) -> Result<Vec<Function>> {
-    let rows = db.query(QUERY_FUNCTIONS)?;
+fn get_functions(pool: &mut Pool) -> Result<Vec<Function>> {
+    let mut rows = pool.run(|c| c.query(QUERY_FUNCTIONS))?;
     let mut functions = Vec::new();
     for row in &rows.rows {
         let sc = Scan::new(&rows, row, 5)?;
@@ -600,6 +681,7 @@ fn get_functions(db: &mut Conn) -> Result<Vec<Function>> {
             r#type: type_value,
         });
     }
+    rows.finish();
     Ok(functions)
 }
 

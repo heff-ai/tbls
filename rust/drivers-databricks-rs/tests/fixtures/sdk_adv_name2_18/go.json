@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "error": "failed to get table info: failed creating new request: parse \"/api/2.1/unity-catalog/tables/workspace.nesting_examples.a\\x7fb?\": net/url: invalid control character in URL"
+}

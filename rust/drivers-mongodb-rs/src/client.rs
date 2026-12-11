@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use awscore::env::Env;
 use schema_rs::{Error, Result};
@@ -23,10 +24,32 @@ fn unsupported(msg: impl Into<String>) -> Error {
     Error::Unsupported(msg.into())
 }
 
+/// How close timeoutMS and serverSelectionTimeoutMS may expire before the race is declined.
+const CSOT_RACE: Duration = Duration::from_millis(100);
+
+/// `ServerSelectionError` with `ErrServerSelectionTimeout`, up to the topology.
+const SELECTION_TIMEOUT: &str = "server selection error: server selection timeout, ";
+
 /// Error codes mongo-go-driver retries a read on (`driver.RetryableCodes`).
 const RETRYABLE_CODES: &[i32] = &[
     11600, 11602, 10107, 13435, 13436, 189, 91, 7, 6, 89, 9001, 262,
 ];
+
+/// `Error.NotPrimary`.
+fn not_primary(e: &CommandError) -> bool {
+    [10107, 13435, 10058].contains(&e.code) || (e.code == 0 && e.message.contains("not master"))
+}
+
+/// `Error.NodeIsRecovering`.
+fn node_is_recovering(e: &CommandError) -> bool {
+    [11600, 11602, 13436, 189, 91].contains(&e.code)
+        || (e.code == 0 && e.message.contains("node is recovering"))
+}
+
+/// `Error.NodeIsShuttingDown`.
+fn node_is_shutting_down(e: &CommandError) -> bool {
+    [11600, 91].contains(&e.code) || (e.code == 0 && e.message.contains("node is shutting down"))
+}
 
 /// An application connection and the description its handshake gave.
 struct AppConn {
@@ -58,6 +81,11 @@ pub struct Client {
     dialer: gonet::Dialer,
     /// The environment and HTTP client of the MONGODB-AWS credential providers.
     aws_http: Arc<AwsHttp>,
+    /// `timeoutMS` (client-side operation timeout): the running operation's deadline
+    /// (`csot.MakeTimeoutContext` in `Operation.Execute`; `None` inside: timeoutMS=0).
+    csot: Option<Option<Instant>>,
+    /// The running command gets a CSOT `maxTimeMS` (not getMore, auth or endSessions).
+    csot_max_time: bool,
 }
 
 fn random_bytes<const N: usize>() -> Result<[u8; N]> {
@@ -67,14 +95,17 @@ fn random_bytes<const N: usize>() -> Result<[u8; N]> {
 }
 
 /// Environment the Go driver reacts to in ways this port does not reproduce:
-/// mongo-go-driver's logger (`internal/logger`, user-configurable logging). It exists only
-/// when a component variable (`MONGODB_LOG_ALL`, `_COMMAND`, `_TOPOLOGY`,
-/// `_SERVER_SELECTION`, `_CONNECTION`) is non-empty; a level is `ParseLevel` of the value
-/// (`MONGODB_LOG_ALL` overrides the others), unknown values are `off`. With every level off
-/// nothing is logged and the run is identical, unless `MONGODB_LOG_PATH` names a file (Go
-/// opens or creates it). Any level on: Go writes JSON events from its monitoring goroutines
-/// (topology, heartbeats, pool, commands with timing) whose order and values are not
-/// reproduced: declined.
+/// mongo-go-driver's logger (`internal/logger`, user-configurable logging). The topology's
+/// logger (`x/mongo/driver/topology.newLogger`) is created on every connect, whatever the
+/// component variables: a `MONGODB_LOG_PATH` that names a file (not `stderr`/`stdout`, any
+/// case) is opened with `O_APPEND|O_CREATE|O_RDWR` (created empty, or `error creating
+/// logger: unable to open log file: ...`): declined. The client's logger exists only when a
+/// component variable (`MONGODB_LOG_ALL`, `_COMMAND`, `_TOPOLOGY`, `_SERVER_SELECTION`,
+/// `_CONNECTION`) is non-empty; a level is `ParseLevel` of the value (`MONGODB_LOG_ALL`
+/// overrides the others), unknown values are `off`. With every level off nothing is logged
+/// and the run is identical. Any level on: Go writes JSON events from its monitoring
+/// goroutines (topology, heartbeats, pool, commands with timing) whose order and values are
+/// not reproduced: declined.
 fn check_environment() -> Result<()> {
     const COMPONENTS: [&str; 5] = [
         "MONGODB_LOG_ALL",
@@ -84,6 +115,12 @@ fn check_environment() -> Result<()> {
         "MONGODB_LOG_CONNECTION",
     ];
     let var = |k: &str| std::env::var_os(k).unwrap_or_default();
+    let path = var("MONGODB_LOG_PATH").to_string_lossy().to_lowercase();
+    if !path.is_empty() && path != "stderr" && path != "stdout" {
+        return Err(unsupported(
+            "MONGODB_LOG_PATH names a file (mongo-go-driver opens or creates it)",
+        ));
+    }
     if COMPONENTS.iter().all(|k| var(k).is_empty()) {
         return Ok(());
     }
@@ -113,12 +150,6 @@ fn check_environment() -> Result<()> {
     if enabled {
         return Err(unsupported(
             "MONGODB_LOG_* enables mongo-go-driver's logger (JSON events from its monitoring goroutines on stderr)",
-        ));
-    }
-    let path = var("MONGODB_LOG_PATH").to_string_lossy().to_lowercase();
-    if !path.is_empty() && path != "stderr" && path != "stdout" {
-        return Err(unsupported(
-            "MONGODB_LOG_PATH names a file (mongo-go-driver opens or creates it)",
         ));
     }
     Ok(())
@@ -154,14 +185,6 @@ impl Client {
         if let Some(t) = opts.tls.as_mut() {
             t.ocsp = Some(crate::ocsp::State::new(aws_http.clone()));
         }
-        if opts.cs.timeout.is_some() {
-            return Err(unsupported(
-                "timeoutMS (client-side operation timeouts send varying maxTimeMS values)",
-            ));
-        }
-        if opts.load_balanced {
-            return Err(unsupported("loadBalanced=true (load-balanced topologies)"));
-        }
         if opts.cs.srv {
             // topology.New parses the URI again (a second round of DNS lookups).
             uri_reparse(uri, dns)?;
@@ -178,6 +201,7 @@ impl Client {
             &opts.hosts,
             opts.replica_set.as_deref(),
             opts.direct == Some(true),
+            opts.load_balanced,
             check,
         );
         let mut uuid = random_bytes::<16>()?;
@@ -192,6 +216,8 @@ impl Client {
             session_used: false,
             dialer: dns.dialer(),
             aws_http,
+            csot: None,
+            csot_max_time: false,
         })
     }
 
@@ -223,8 +249,81 @@ impl Client {
     /// Select a server for `rp`.
     fn select(&mut self, rp: &ReadPref) -> Result<ServerDesc> {
         let sel = self.selector(rp);
-        let timeout = self.opts.server_selection_timeout;
-        self.topo.select(&sel, timeout)
+        let sst = self.opts.server_selection_timeout;
+        // Under timeoutMS, Topology.SelectServer races the operation context's deadline
+        // ("context deadline exceeded") against the serverSelectionTimeout timer.
+        let Some(Some(deadline)) = self.csot else {
+            return self.topo.select(&sel, sst);
+        };
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if sst.is_zero() || remaining < sst {
+            let close = !sst.is_zero() && sst - remaining < CSOT_RACE;
+            return match self
+                .topo
+                .select(&sel, remaining.max(Duration::from_nanos(1)))
+            {
+                Err(Error::Go(t)) if t.starts_with(SELECTION_TIMEOUT) => {
+                    if close {
+                        return Err(unsupported(
+                            "timeoutMS and serverSelectionTimeoutMS expire together (Go races them)",
+                        ));
+                    }
+                    Err(Error::Go(format!(
+                        "server selection error: context deadline exceeded, {}",
+                        &t[SELECTION_TIMEOUT.len()..]
+                    )))
+                }
+                r => r,
+            };
+        }
+        match self.topo.select(&sel, sst) {
+            Err(Error::Go(t))
+                if t.starts_with(SELECTION_TIMEOUT) && remaining - sst < CSOT_RACE =>
+            {
+                Err(unsupported(
+                    "timeoutMS and serverSelectionTimeoutMS expire together (Go races them)",
+                ))
+            }
+            r => r,
+        }
+    }
+
+    /// Server selection for a retry: `None` when it fails in any way Go would report (the
+    /// caller then returns the previous error, so the selection text does not matter).
+    fn select_for_retry(&mut self, rp: &ReadPref) -> Result<Option<ServerDesc>> {
+        match self.select(rp) {
+            Ok(s) => Ok(Some(s)),
+            Err(Error::Go(_)) => Ok(None),
+            Err(Error::Unsupported(u)) if u.contains("expire together") => Ok(None),
+            Err(u) => Err(u),
+        }
+    }
+
+    /// Start an operation (`Operation.Execute`): its CSOT deadline when timeoutMS is set.
+    fn start_op(&mut self, max_time: bool) {
+        self.csot = self
+            .opts
+            .cs
+            .timeout
+            .map(|t| (!t.is_zero()).then(|| Instant::now() + t));
+        self.csot_max_time = max_time;
+    }
+
+    fn end_op(&mut self) {
+        self.csot = None;
+        self.csot_max_time = false;
+    }
+
+    /// The deadline passed: whatever Go prints then holds timing (declined).
+    fn check_deadline(&self) -> Result<()> {
+        if let Some(Some(d)) = self.csot
+            && Instant::now() >= d
+        {
+            return Err(unsupported(
+                "the timeoutMS deadline passed (Go's texts then depend on where it expired)",
+            ));
+        }
+        Ok(())
     }
 
     /// A pooled connection to `server`, created with the authentication handshake.
@@ -240,12 +339,31 @@ impl Client {
 
     /// `connection.connect`: dial, TLS, hello (with the speculative authentication), auth.
     fn new_conn(&mut self, addr: &str) -> Result<AppConn> {
-        let stream = match wire::dial(
-            &self.dialer,
-            addr,
-            self.opts.connect_timeout,
-            self.opts.tls.as_ref(),
-        ) {
+        let r = self.new_conn_inner(addr);
+        if r.is_err() {
+            self.check_deadline()?;
+        }
+        r
+    }
+
+    fn new_conn_inner(&mut self, addr: &str) -> Result<AppConn> {
+        // Under timeoutMS the dial and the handshake also end at the operation's deadline.
+        let remaining = match self.csot {
+            Some(Some(d)) => Some(
+                d.saturating_duration_since(Instant::now())
+                    .max(Duration::from_millis(1)),
+            ),
+            _ => None,
+        };
+        let min = |a: Option<Duration>| match (a, remaining) {
+            (Some(a), Some(r)) => Some(a.min(r)),
+            (a, r) => a.or(r),
+        };
+        let connect_timeout = match remaining {
+            Some(r) if self.opts.connect_timeout.is_zero() || r < self.opts.connect_timeout => r,
+            _ => self.opts.connect_timeout,
+        };
+        let stream = match wire::dial(&self.dialer, addr, connect_timeout, self.opts.tls.as_ref()) {
             Ok(s) => s,
             Err(e) => {
                 if let Error::Go(t) = &e {
@@ -255,7 +373,7 @@ impl Client {
             }
         };
         let mut conn = Conn::new(stream, addr);
-        conn.set_timeouts(self.opts.socket_timeout);
+        conn.set_timeouts(min(self.opts.socket_timeout));
         let cred = self.opts.auth.clone();
         let mut spec = None;
         let mut spec_doc = None;
@@ -269,13 +387,28 @@ impl Client {
                 spec = Some(s);
             }
         }
-        let hello = wire::hello_command(
+        let lb = self.opts.load_balanced;
+        let mut hello = wire::hello_command(
             &self.opts.app_name,
             &self.opts.compressors,
             dbuser.as_deref(),
             spec_doc,
+            lb,
         )?;
-        let reply = conn.legacy_command(&hello)?;
+        let reply = if lb {
+            // An OP_MSG Operation on a SingleConnectionDeployment (kind Single, server
+            // Unknown): `$db` and the Single topology's primaryPreferred read preference.
+            hello.push("$db", Bson::String(b"admin".to_vec()));
+            hello.push(
+                "$readPreference",
+                Bson::Document(
+                    Document::new().with("mode", Bson::String(b"primaryPreferred".to_vec())),
+                ),
+            );
+            conn.msg_command(&hello)?
+        } else {
+            conn.legacy_command(&hello)?
+        };
         let reply = match wire::check_ok(reply) {
             Ok(r) => r,
             Err(e) => {
@@ -288,6 +421,11 @@ impl Client {
         let desc = ServerDesc::from_hello(addr, &reply);
         if let Some(LastError::Unsupported(u) | LastError::Go(u)) = &desc.last_error {
             return Err(unsupported(format!("handshake reply: {u}")));
+        }
+        if lb && !desc.service_id {
+            return Err(handshake_err(Error::Go(
+                "driver attempted to initialize in load balancing mode, but the server does not support this mode".into(),
+            )));
         }
         // Negotiated here; Go sets it after the authentication steps, which are never
         // compressed (canCompress).
@@ -345,6 +483,7 @@ impl Client {
             })?;
         }
         conn.compressor = compressor;
+        conn.set_timeouts(self.opts.socket_timeout);
         Ok(AppConn { conn, desc })
     }
 
@@ -363,6 +502,8 @@ impl Client {
         self.conn(server)?;
         self.topo.drain();
         let kind = self.topo.desc.kind;
+        let lb_desc = self.lb_conn_desc(server);
+        let server = lb_desc.as_ref().unwrap_or(server);
         if read_concern && let Some(level) = &self.opts.read_concern_level {
             cmd.push(
                 "readConcern",
@@ -382,19 +523,64 @@ impl Client {
         if sessions && let Some(ct) = &self.topo.cluster_time {
             cmd.push("$clusterTime", ct.clone());
         }
+        // calculateMaxTimeMS: the remaining time, rounded up to the millisecond (the RTT
+        // monitor's 90th percentile is not subtracted: it only runs for streaming monitors).
+        let mut io_timeout = self.opts.socket_timeout;
+        if let Some(Some(deadline)) = self.csot {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if self.csot_max_time {
+                let ms = remaining.as_nanos().div_ceil(1_000_000);
+                if ms == 0 {
+                    return Err(unsupported(
+                        "no time left for maxTimeMS (Go's text prints the remaining time)",
+                    ));
+                }
+                cmd.push(
+                    "maxTimeMS",
+                    Bson::Int64(i64::try_from(ms).unwrap_or(i64::MAX)),
+                );
+            }
+            io_timeout = Some(io_timeout.map_or(remaining, |t| t.min(remaining)));
+        }
         cmd.push("$db", Bson::String(db.as_bytes().to_vec()));
         if !omit_read_pref && let Some(rp) = create_read_pref(kind, server.kind, wire_rp) {
             cmd.push("$readPreference", Bson::Document(rp));
         }
+        let csot = self.csot.is_some();
+        let socket_timeout = self.opts.socket_timeout;
         let c = self.conn(server)?;
-        let reply = c.conn.msg_command(&cmd)?;
-        let _ = &c.desc;
+        if csot {
+            c.conn
+                .set_timeouts(io_timeout.map(|t| t.max(Duration::from_millis(1))));
+        }
+        let reply = c.conn.msg_command(&cmd);
+        if csot {
+            c.conn.set_timeouts(socket_timeout);
+        }
+        let reply = reply?;
         self.topo.advance_cluster_time(reply.get("$clusterTime"));
         Ok(wire::check_ok(reply))
     }
 
+    /// In load balanced mode an operation's server description is its connection's (the
+    /// handshake reply; Go's `SelectedServer{Server: conn.Description()}`): the
+    /// LoadBalancer entry of the topology has no wire versions or session timeout.
+    fn lb_conn_desc(&self, server: &ServerDesc) -> Option<ServerDesc> {
+        if self.topo.desc.kind != TopologyKind::LoadBalanced {
+            return None;
+        }
+        self.conns.get(&server.addr).map(|c| c.desc.clone())
+    }
+
     /// `Client.Ping(ctx, readpref.Primary())`.
     pub fn ping(&mut self) -> Result<()> {
+        self.start_op(true);
+        let r = self.ping_op();
+        self.end_op();
+        r
+    }
+
+    fn ping_op(&mut self) -> Result<()> {
         let server = self.select(&ReadPref::primary())?;
         let primary = ReadPref::primary();
         let r = self.send(
@@ -405,17 +591,20 @@ impl Client {
             Some(&primary),
             false,
         )?;
-        r.map(|_| ()).map_err(|e| self.command_error(&e, false))
+        match r {
+            Ok(_) => Ok(()),
+            Err(e) => {
+                self.check_error_handling(&server, &e)?;
+                self.process_error(&server, &e);
+                Err(self.command_error(&e, false))
+            }
+        }
     }
 
     /// A server error as Go prints it (`(Name) message`), or Unsupported when the text
-    /// echoes the command with its random session id, or when Go would retry the read.
-    pub fn command_error(&self, e: &CommandError, retryable_read: bool) -> Error {
-        if retryable_read && self.opts.retry_reads && RETRYABLE_CODES.contains(&e.code) {
-            return unsupported(format!(
-                "a retryable read error ({e}): Go retries on a newly selected server"
-            ));
-        }
+    /// echoes the command with its random session id (retryable reads were retried in
+    /// [`Client::run`] already).
+    pub fn command_error(&self, e: &CommandError, _retryable_read: bool) -> Error {
         if e.message.contains(&self.lsid_text()) {
             return unsupported(format!(
                 "the server error echoes the command with its random session id: {e}"
@@ -424,18 +613,128 @@ impl Client {
         Error::Go(e.to_string())
     }
 
-    /// Run a read operation; its reply and the server it ran on.
+    /// Run a read operation (`Operation.Execute` with `RetryOncePerCommand` when
+    /// `retryReads` is on): its reply and the server it ran on. A retryable error
+    /// (`Error.RetryableRead`) goes through the server's error handling and the command is
+    /// sent once more on a newly selected server; when that selection fails, the first error
+    /// is the answer.
     pub fn run(&mut self, op: Op<'_>) -> Result<(CmdResult, ServerDesc)> {
-        let server = self.select(&op.select)?;
-        let r = self.send(
-            &server,
-            op.db,
-            op.cmd,
-            op.read_concern,
-            op.wire_read_pref.as_ref(),
-            false,
-        )?;
-        Ok((r, server))
+        self.start_op(true);
+        let r = self.run_op(op);
+        self.end_op();
+        r
+    }
+
+    fn run_op(&mut self, op: Op<'_>) -> Result<(CmdResult, ServerDesc)> {
+        let has = |e: &CommandError, l: &str| e.labels.iter().any(|x| x == l);
+        let retryable =
+            |e: &CommandError| has(e, "NetworkError") || RETRYABLE_CODES.contains(&e.code);
+        // RetryOncePerCommand; under timeoutMS (a timeout context) until the deadline.
+        let mut retries: i32 = if self.csot.is_some() { -1 } else { 1 };
+        let mut prev_indefinite: Option<CommandError> = None;
+        let mut server = self.select(&op.select)?;
+        loop {
+            let r = self.send(
+                &server,
+                op.db,
+                op.cmd.clone(),
+                op.read_concern,
+                op.wire_read_pref.as_ref(),
+                false,
+            )?;
+            let err = match r {
+                Err(e) => e,
+                ok => return Ok((ok, server)),
+            };
+            self.check_error_handling(&server, &err)?;
+            self.process_error(&server, &err);
+            if self.opts.retry_reads && retryable(&err) && retries != 0 {
+                if self.topo.desc.kind == TopologyKind::Sharded && self.topo.desc.servers.len() > 1
+                {
+                    return Err(unsupported(format!(
+                        "a retryable read error ({err}) in a sharded cluster with several routers: Go deprioritizes the failed one by description equality"
+                    )));
+                }
+                // resetForRetry
+                retries -= 1;
+                if prev_indefinite.is_none()
+                    || (!has(&err, "NoWritesPerformed") && has(&err, "RetryableWriteError"))
+                {
+                    prev_indefinite = Some(err.clone());
+                }
+                server = match self.select_for_retry(&op.select)? {
+                    Some(s) => s,
+                    // A failed selection on a retry gives back the previous error.
+                    None => return Ok((Err(err), server)),
+                };
+                continue;
+            }
+            // The last error labelled NoWritesPerformed gives back the first indefinite one.
+            if has(&err, "NoWritesPerformed") {
+                return match prev_indefinite {
+                    Some(e) => Ok((Err(e), server)),
+                    None => Err(unsupported(format!(
+                        "a NoWritesPerformed error on the first attempt ({err}): Go goes on with a nil error"
+                    ))),
+                };
+            }
+            return Ok((Err(err), server));
+        }
+    }
+
+    /// Error handling paths of `Operation.Execute` / `Server.ProcessError` the port does
+    /// not reproduce: reauthentication (391 with credentials) and comparing the topology
+    /// version of a state change error with the server's (when both have one).
+    fn check_error_handling(&self, server: &ServerDesc, e: &CommandError) -> Result<()> {
+        if e.code == 391 && self.opts.auth.is_some() {
+            return Err(unsupported(format!(
+                "a ReauthenticationRequired error ({e}): Go reauthenticates and retries"
+            )));
+        }
+        let described = |addr: &str| {
+            self.topo
+                .desc
+                .servers
+                .iter()
+                .any(|s| s.addr == addr && s.topology_version)
+                || self
+                    .conns
+                    .get(addr)
+                    .is_some_and(|c| c.desc.topology_version)
+        };
+        if e.topology_version
+            && (not_primary(e) || node_is_recovering(e))
+            && (server.topology_version || described(&server.addr))
+        {
+            return Err(unsupported(format!(
+                "a state change error with a topologyVersion ({e}): Go compares it with the server's"
+            )));
+        }
+        Ok(())
+    }
+
+    /// `Server.ProcessError` for a command error: a "not primary" or "node is recovering"
+    /// error marks the server Unknown with the error as its last error and asks its monitor
+    /// for an immediate check; "node is shutting down" or a server older than 4.2 also clears
+    /// its connection pool.
+    fn process_error(&mut self, server: &ServerDesc, e: &CommandError) {
+        if !(not_primary(e) || node_is_recovering(e)) {
+            return;
+        }
+        // Load balanced: the description stays (updateDescription does nothing), there is no
+        // monitor to wake; the pool is cleared for the connection's serviceId (one service
+        // here) under the same conditions.
+        let wire_max = self
+            .conns
+            .get(&server.addr)
+            .and_then(|c| c.desc.wire)
+            .map(|w| w.1);
+        self.topo
+            .mark_unknown(&server.addr, LastError::Go(e.to_string()));
+        self.topo.request_immediate_check();
+        if node_is_shutting_down(e) || wire_max.is_none_or(|m| m < 8) {
+            self.conns.remove(&server.addr);
+        }
     }
 
     /// A cursor-returning read drained like `cursor.All`: the documents in order, or the
@@ -459,7 +758,11 @@ impl Client {
             let get_more = Document::new()
                 .with("getMore", Bson::Int64(id))
                 .with("collection", Bson::String(coll.as_bytes().to_vec()));
-            let reply = match self.send(&server, &db, get_more, false, None, true)? {
+            // getMore: its own operation context, without a CSOT maxTimeMS.
+            self.start_op(false);
+            let r = self.send(&server, &db, get_more, false, None, true);
+            self.end_op();
+            let reply = match r? {
                 Ok(r) => r,
                 Err(e) => return Ok(Err(e)),
             };
@@ -479,6 +782,11 @@ impl Client {
         let Ok(server) = self.select(&ReadPref::primary_preferred()) else {
             return;
         };
+        if self.conn(&server).is_err() {
+            return;
+        }
+        let lb_desc = self.lb_conn_desc(&server);
+        let server = lb_desc.unwrap_or(server);
         let ids = Document::new().with(
             "0",
             Bson::Document(Document::new().with("id", Bson::Binary(4, self.lsid.to_vec()))),

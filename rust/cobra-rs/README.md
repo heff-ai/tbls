@@ -1,0 +1,71 @@
+# cobra-rs
+
+What spf13/cobra v1.10.2 and spf13/pflag v1.0.9 do for tbls' command tree (`cmd/*.go`):
+routing (`Find`, `stripFlags`), pflag parsing and its error texts, help and usage, argument
+checks, `version`, `completion` (and `-o FILE`), the `__complete` protocol, the root command
+(`--when`, `-c`, `--dsn`, unknown commands and flags) and external `tbls-<name>`
+subcommands. `answer`/`answer_os` cover a whole command line; `Outcome::Run` hands `doc out
+ls lint diff coverage` to `cmd-rs`; `Outcome::Decline` sends the command line to the Go
+original.
+
+## Arguments that are not UTF-8 (`answer_os`)
+
+Go keeps `os.Args` and the environment as bytes. The front door passes the OS's arguments to
+`cobra_rs::answer_os(&[OsString], ...)`:
+
+- every argument UTF-8 (and `TBLS_DSN`/`TBLS_DOC_PATH` UTF-8): `answer`, as before;
+- otherwise, on Unix, an **escaped run**: words are parsed as Go strings (bytes) and the
+  values handed on are `String`s in which each byte Go's `utf8.DecodeRune` rejects is the
+  character U+10FF00+byte (`config_rs::argbytes`; lossless, ASCII untouched, so
+  `filepath.Clean`/`Join`/`Abs`, `PickOption` and `strings.Split` on ASCII separators give
+  Go's answer on the escaped text). An argument (or one of those variables) that already holds
+  U+10FF80..U+10FFFF as UTF-8 declines, so in an escaped run every such character stands for
+  an argument byte; config-rs declines a config file or environment value holding one.
+  Windows declines arguments that are not UTF-8.
+
+Answered as Go's bytes in an escaped run (proved by `tests/probes/argv_bytes.py`):
+
+- pflag (`pflag::parse_bytes`, on bytes for every run): `unknown flag: --<bytes>`,
+  `unknown shorthand flag: 'Ã' in -<bytes>` (pflag quotes `string(byte)`'s first byte),
+  `bad flag syntax`, `flag needs an argument`, `invalid argument "<%q>" ...` with
+  `strconv.Quote` of the bytes (`\xff` per invalid byte, Go's `DecodeRune` widths: an
+  overlong or a surrogate is one `\x` per byte), `strconv.ParseBool`/`ParseInt` and
+  `encoding/csv` errors (`--table`) over bytes; help (`-h` wins over any argument),
+  `accepts at most N arg(s)`, `completion <bytes>` (`invalid argument "\xfe" for "tbls
+  completion"`), `version`, `help <bytes>`.
+- `completion <shell> -o <bytes>`: the file at Go's bytes, `open`/`write` `*PathError` texts.
+- root: `Error: unknown command "<bytes>"`, `Error: unknown flag: '<bytes>'` + help;
+  `tbls-<bytes>` looked up on `PATH`'s bytes (`safeexec.LookPath`, `filepath.Join` on bytes),
+  run with argv bytes; `-c`/`--dsn` picked as bytes, `TBLS_DSN`/`TBLS_CONFIG_PATH` set to
+  `cfg.DSN.URL`/`cfg.Path`'s bytes; `TBLS_SCHEMA` created under `TMPDIR`'s bytes; the
+  schema-load warning keeps the path bytes; `exec: "<%q>"`/`fork/exec <bytes>` texts.
+- `--when` that is not UTF-8 declines (expr-lang reads runes), as does `__complete`.
+
+`Outcome::Run` carries `Parsed { escaped: true, .. }`; cmd-rs decides per command which values
+it uses as bytes (see `cmd-rs/src/commands.rs`: `-c`, `--dsn`/DSN `json://<path>`, `out -o`,
+`out -t`, `ls` patterns, `doc` doc path, invalid `--er-format`, and `TBLS_DSN`/
+`TBLS_DOC_PATH`) and declines the rest.
+
+### Proof (`tests/probes/argv_bytes.py`, 2026-12-11)
+
+`python3 tests/probes/argv_bytes.py <scratch dir>` runs ./tbls and the front door from the same
+fresh directory with bytes argv and environment: 190 command lines (every command: flag
+errors, help, argument counts, `-c`, `--dsn`/DSN `json://`/`sq://`/words, `-o`, `-t`, patterns,
+`--table` CSV, `--when`, `version`, `help`, `completion [-o]`, `__complete`, external
+subcommands, `TBLS_DSN`, `TBLS_DOC_PATH`, `TBLS_CONFIG_PATH`, `HOME`, `PATH`, `TMPDIR`) for
+each of 8 invalid sequences (0xFF, a lone continuation byte, 0xFE, an overlong `/`, a
+surrogate in UTF-8, a truncated 4-byte sequence, a value past U+10FFFF, Latin-1), plus PATH
+directories that are not UTF-8 and the escape range itself. Compared: stdout, stderr, exit
+code, every file in the working directory and `TMPDIR`, and what `tbls-<name>` received (argv,
+`TBLS_DSN`, `TBLS_CONFIG_PATH`, `HOME`, `TBLS_SCHEMA`).
+
+| cases | identical | declined | mismatched |
+|---:|---:|---:|---:|
+| 1526 | 1301 | 225 | 0 |
+
+The declines (28 families x 8 sequences, plus an argument holding U+10FFFF): `__complete`,
+`--when`, DSNs other than `json://` (`sq://<bytes>`, bare words, URLs), `--table`/`--include`/
+`--exclude`/`--label`, `doc --base-url`, `coverage --format`, `diff` with such a DSN or doc
+path, `out -t config` with such a DSN or doc path. Normalized as accepted elsewhere: Go's
+`go-graphviz` wazero cache in `TMPDIR` (ADR-009) and xlsx containers/relationship ids
+(ADR-015); the ER format is Mermaid (SVG differences are ADR-009's).

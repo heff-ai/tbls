@@ -66,9 +66,11 @@ fn go_lower(s: &str) -> String {
 }
 
 /// Go `strconv.ParseInt(s, 10, 64)` / `strconv.Atoi(s)`; the error is Go's text
-/// (`strconv.ParseInt: parsing "x": invalid syntax`).
+/// (`strconv.ParseInt: parsing "x": invalid syntax`). Like Go's `ParseUint`, the digits
+/// are read left to right and an overflow is reported as soon as it happens, before a later
+/// byte that is not a digit (`99999999999999999999x` is out of range, not a syntax error).
 fn parse_int(s: &str, func: &str) -> Result<i64> {
-    let quoted = datasource_rs::goquote::go_quote(s).map_err(|e| unsupported(e.to_string()))?;
+    let quoted = gojson::quote::quote(s).ok_or_else(|| unsupported("strconv.Quote"))?;
     let syntax = || format!("strconv.{func}: parsing {quoted}: invalid syntax");
     let range = || format!("strconv.{func}: parsing {quoted}: value out of range");
     let (neg, digits) = match s.as_bytes().first() {
@@ -76,18 +78,32 @@ fn parse_int(s: &str, func: &str) -> Result<i64> {
         Some(b'-') => (true, &s[1..]),
         _ => (false, s),
     };
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+    if digits.is_empty() {
         return Err(Error::Go(syntax()));
     }
-    let mut v: i128 = 0;
+    // ParseUint(digits, 10, 64): cutoff = maxUint64/10 + 1.
+    const CUTOFF: u64 = u64::MAX / 10 + 1;
+    let mut n: u64 = 0;
     for b in digits.bytes() {
-        v = v * 10 + i128::from(b - b'0');
-        if v > i128::from(i64::MAX) + 1 {
+        if !b.is_ascii_digit() {
+            return Err(Error::Go(syntax()));
+        }
+        if n >= CUTOFF {
             return Err(Error::Go(range()));
         }
+        n *= 10;
+        let Some(n1) = n.checked_add(u64::from(b - b'0')) else {
+            return Err(Error::Go(range()));
+        };
+        n = n1;
     }
-    let v = if neg { -v } else { v };
-    i64::try_from(v).map_err(|_| Error::Go(range()))
+    // ParseInt's range check on the unsigned value.
+    const INT_CUTOFF: u64 = 1 << 63;
+    if (!neg && n >= INT_CUTOFF) || (neg && n > INT_CUTOFF) {
+        return Err(Error::Go(range()));
+    }
+    let v = i128::from(n);
+    i64::try_from(if neg { -v } else { v }).map_err(|_| Error::Go(range()))
 }
 
 /// The tri-state boolean parameters (`-1` unset, `0`, `1`).
@@ -356,39 +372,59 @@ impl Uri {
     }
 }
 
-/// `sqlite3GetBoolean(z, 0)` (`getSafetyLevel(z, 1, 0) != 0`).
+/// `sqlite3GetBoolean(z, 0)` (`getSafetyLevel(z, 1, 0) != 0`): a value starting with a
+/// digit is `sqlite3Atoi(z) != 0` (SQLite 3.54.1 compares the whole `int`, so `256` is
+/// true), otherwise one of the words `on`, `yes`, `true`.
 fn get_boolean(z: &[u8]) -> Result<bool> {
     if z.first().is_some_and(u8::is_ascii_digit) {
-        // `(u8)sqlite3Atoi(z)`
-        if z.len() > 1 && z.first() == Some(&b'0') && matches!(z.get(1), Some(b'x' | b'X')) {
-            return Err(unsupported("hexadecimal URI boolean"));
-        }
-        let digits: Vec<u8> = z
-            .iter()
-            .take_while(|c| c.is_ascii_digit())
-            .copied()
-            .collect();
-        let sig: &[u8] = {
-            let k = digits
-                .iter()
-                .position(|&c| c != b'0')
-                .unwrap_or(digits.len());
-            &digits[k..]
-        };
-        if sig.len() > 10 {
-            return Ok(false);
-        }
-        let mut v: u64 = 0;
-        for c in sig {
-            v = v * 10 + u64::from(c - b'0');
-        }
-        if v > i32::MAX as u64 {
-            return Ok(false);
-        }
-        return Ok((v & 0xff) != 0);
+        return Ok(sqlite3_atoi(z) != 0);
     }
     let lower = z.to_ascii_lowercase();
     Ok(matches!(lower.as_slice(), b"on" | b"yes" | b"true"))
+}
+
+/// `sqlite3Atoi`: `sqlite3GetInt32` (decimal or `0x` hexadecimal, 0 when it fails).
+fn sqlite3_atoi(z: &[u8]) -> i32 {
+    let at = |i: usize| z.get(i).copied().unwrap_or(0);
+    let mut i = 0;
+    let mut neg = false;
+    if at(0) == b'-' {
+        neg = true;
+        i = 1;
+    } else if at(0) == b'+' {
+        i = 1;
+    } else if at(0) == b'0' && matches!(at(1), b'x' | b'X') && at(2).is_ascii_hexdigit() {
+        i = 2;
+        while at(i) == b'0' {
+            i += 1;
+        }
+        let mut u: u32 = 0;
+        let mut k = 0;
+        while k < 8 && at(i + k).is_ascii_hexdigit() {
+            u = u * 16 + u32::from(hexval(at(i + k)).unwrap_or(0));
+            k += 1;
+        }
+        if u & 0x8000_0000 == 0 && !at(i + k).is_ascii_hexdigit() {
+            return i32::try_from(u).unwrap_or(0);
+        }
+        return 0;
+    }
+    if !at(i).is_ascii_digit() {
+        return 0;
+    }
+    while at(i) == b'0' {
+        i += 1;
+    }
+    let mut v: i64 = 0;
+    let mut k = 0;
+    while k < 11 && at(i + k).is_ascii_digit() {
+        v = v * 10 + i64::from(at(i + k) - b'0');
+        k += 1;
+    }
+    if k > 10 || v - i64::from(neg) > 2_147_483_647 {
+        return 0;
+    }
+    i32::try_from(if neg { -v } else { v }).unwrap_or(0)
 }
 
 fn hexval(c: u8) -> Option<u8> {
@@ -500,6 +536,7 @@ fn parse_uri(z: &[u8]) -> Result<Uri> {
                 }
             }
             b"mode" => {
+                let mask = OPEN_READONLY | OPEN_READWRITE | OPEN_CREATE | OPEN_MEMORY;
                 let mode = match val.as_slice() {
                     b"ro" => OPEN_READONLY,
                     b"rw" => OPEN_READWRITE,
@@ -507,8 +544,12 @@ fn parse_uri(z: &[u8]) -> Result<Uri> {
                     b"memory" => OPEN_MEMORY,
                     _ => return Err(go(format!("no such access mode: {v}"))),
                 };
-                flags =
-                    (flags & !(OPEN_READONLY | OPEN_READWRITE | OPEN_CREATE | OPEN_MEMORY)) | mode;
+                // The limit is the flags as the earlier `mode=` options left them:
+                // `mode=ro&mode=rw` is SQLITE_PERM.
+                if mode & !OPEN_MEMORY > (mask & flags) {
+                    return Err(go(format!("access mode not allowed: {v}")));
+                }
+                flags = (flags & !mask) | mode;
             }
             _ => {}
         }
@@ -530,7 +571,15 @@ pub(crate) fn open(dsn: &str) -> Result<Opened> {
     let uri = parse_uri(name.as_bytes())?;
     let vfs_name: Option<Vec<u8>> = match &uri.vfs {
         Some(v) => Some(v.clone()),
-        None if !p.vfs.is_empty() => Some(p.vfs.as_bytes().to_vec()),
+        // C.CString(vfsName): SQLite sees the name up to its first NUL.
+        None if !p.vfs.is_empty() => Some(
+            p.vfs
+                .as_bytes()
+                .split(|&c| c == 0)
+                .next()
+                .unwrap_or_default()
+                .to_vec(),
+        ),
         None => None,
     };
     let Some(vfs) = find_vfs(vfs_name.as_deref()) else {
@@ -623,8 +672,8 @@ mod unix {
 
     /// `MAX_PATHNAME + 1`, the output buffer of `unixFullPathname`.
     const N_OUT: usize = 513;
-    /// `SQLITE_MAX_SYMLINK`.
-    const MAX_SYMLINK: u32 = 100;
+    /// `SQLITE_MAX_SYMLINK` (200 in SQLite 3.54.1's `sqliteLimit.h`).
+    const MAX_SYMLINK: u32 = 200;
 
     pub(super) fn errno_text(n: i32) -> Result<String> {
         gosys::errno::errno_text(i64::from(n))
@@ -836,6 +885,15 @@ mod unix {
         Ok(())
     }
 
+    /// `unixCheckReservedLock` for a `nolock=1` connection that found a `-journal`: another
+    /// process's RESERVED lock makes the journal not hot (decline, as `check_locks` does).
+    pub(super) fn check_reserved(f: &File) -> Result<()> {
+        if conflicting_lock(f, true, RESERVED_BYTE, 1)? {
+            return Err(unsupported("another process holds a lock on the database"));
+        }
+        Ok(())
+    }
+
     pub(super) fn side(path: &Path, suffix: &str) -> PathBuf {
         let mut p = path.as_os_str().to_os_string();
         p.push(suffix);
@@ -855,6 +913,8 @@ mod unix {
         pub(super) len: u64,
         pub(super) header: Vec<u8>,
         pub(super) wal_exists: bool,
+        /// `unixAccess(SQLITE_ACCESS_EXISTS)` of the `-journal`: a regular file counts only
+        /// when it is not empty.
         pub(super) journal_exists: bool,
     }
 
@@ -939,37 +999,59 @@ mod unix {
         })
     }
 
-    /// A WAL database needs its `-wal` and `-shm` files: SQLite creates the missing ones
-    /// (and leaves them for a read-only connection). Decline what this port does not model:
-    /// files it could not create, a `-shm` it may not write, a `-wal` it may not read.
-    /// pagerSharedLock on a hot journal with a writable database: the journal is opened for
-    /// read/write; when only a read-only open succeeds, the first read fails with
-    /// `SQLITE_CANTOPEN` and the errno of the failed read/write open.
-    pub(super) fn hot_journal_error(path: &Path) -> Result<Option<Error>> {
+    /// `hasHotJournal` for a non-empty database whose `-journal` is a non-empty regular file and that
+    /// no other process holds a RESERVED lock on (`check_locks` declines that): the journal
+    /// is hot when its first byte is not zero, and also when SQLite cannot open it read-only
+    /// (`SQLITE_CANTOPEN` is taken as hot).
+    pub(super) fn journal_is_hot(path: &Path) -> Result<bool> {
         let journal = side(path, "-journal");
-        let first = std::fs::File::open(&journal)
-            .ok()
-            .and_then(|mut f| {
-                let mut b = [0u8; 1];
-                f.read(&mut b).ok().map(|n| if n == 1 { b[0] } else { 0 })
-            })
-            .unwrap_or(0);
-        if first == 0 {
-            return Ok(None);
+        let Ok(mut f) = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(nix::fcntl::OFlag::O_NOFOLLOW.bits())
+            .open(&journal)
+        else {
+            return Ok(true);
+        };
+        let mut b = [0u8; 1];
+        match f.read(&mut b) {
+            Ok(1) => Ok(b[0] != 0),
+            Ok(_) => Ok(false),
+            Err(e) => Err(unsupported(format!("reading the -journal: {e}"))),
         }
+    }
+
+    /// What `pagerSharedLock` does with a hot journal, as far as it decides the answer:
+    /// a read-only connection fails (`SQLITE_READONLY_ROLLBACK`); a read/write one opens the
+    /// journal for read/write, and when only a read-only open (or no open) succeeds the
+    /// first read fails with `SQLITE_CANTOPEN` and the errno of the failed open. Otherwise the
+    /// journal is played back and deleted: when SQLite could not delete it
+    /// (`SQLITE_IOERR_DELETE`), this port declines.
+    pub(super) fn hot_journal_error(path: &Path, read_only: bool) -> Result<Option<Error>> {
+        if read_only {
+            return Ok(Some(go("attempt to write a readonly database")));
+        }
+        let journal = side(path, "-journal");
         let rw = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
             .custom_flags(nix::fcntl::OFlag::O_NOFOLLOW.bits())
             .open(&journal);
-        let Err(e) = rw else {
-            return Ok(None);
+        let e = match rw {
+            Ok(_) => {
+                journal_deletable(&journal)?;
+                return Ok(None);
+            }
+            Err(e) => e,
         };
         let n = os_errno(&e)?;
         if n == EISDIR {
             return Err(unsupported("the -journal is a directory"));
         }
-        let n = match std::fs::File::open(&journal) {
+        let n = match std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(nix::fcntl::OFlag::O_NOFOLLOW.bits())
+            .open(&journal)
+        {
             Ok(_) => n,
             Err(e2) => os_errno(&e2)?,
         };
@@ -979,6 +1061,38 @@ mod unix {
         ))))
     }
 
+    /// Whether `unlink(2)` of the played-back journal would succeed: write and search
+    /// permission on its directory, and, in a sticky directory, owning the file or the
+    /// directory (or being root). Anything else (`disk I/O error: permission denied` /
+    /// `operation not permitted` in Go, after SQLite wrote the rolled-back pages) declines.
+    fn journal_deletable(journal: &Path) -> Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let dir = match journal.parent() {
+            Some(d) if !d.as_os_str().is_empty() => d,
+            _ => Path::new("/"),
+        };
+        let cannot = || Err(unsupported("a hot journal SQLite could not delete"));
+        if nix::unistd::access(
+            dir,
+            nix::unistd::AccessFlags::W_OK | nix::unistd::AccessFlags::X_OK,
+        )
+        .is_err()
+        {
+            return cannot();
+        }
+        let (Ok(dm), Ok(jm)) = (std::fs::metadata(dir), std::fs::symlink_metadata(journal)) else {
+            return cannot();
+        };
+        let euid = nix::unistd::geteuid().as_raw();
+        if dm.mode() & 0o1000 != 0 && euid != 0 && euid != dm.uid() && euid != jm.uid() {
+            return cannot();
+        }
+        Ok(())
+    }
+
+    /// A WAL database needs its `-wal` and `-shm` files: SQLite creates the missing ones
+    /// (and leaves them for a read-only connection). Decline what this port does not model:
+    /// files it could not create, a `-shm` it may not write, a `-wal` it may not read.
     pub(super) fn wal_files_usable(path: &Path) -> bool {
         let wal = side(path, "-wal");
         let shm = side(path, "-shm");
@@ -1035,15 +1149,24 @@ fn file_open(p: &GoParams, uri: &Uri, vfs: Vfs, immutable: bool, nolock: bool) -
             "WAL database without locking (nolock or unix-none)",
         ));
     }
-    // A hot journal SQLite could only open read-only (the first read fails).
-    let journal_error = if !immutable && !read_only && st.journal_exists && st.len > 0 {
-        unix::hot_journal_error(&path)?
-    } else {
-        None
-    };
+    // A hot journal: a read-only connection, or one that SQLite could only open read-only,
+    // fails at the first read.
+    let journal_error =
+        if !immutable && st.journal_exists && st.len > 0 && unix::journal_is_hot(&path)? {
+            unix::hot_journal_error(&path, read_only)?
+        } else {
+            None
+        };
     if !immutable {
-        if !nolock && matches!(vfs, Vfs::Unix | Vfs::UnixExcl) {
-            unix::check_locks(&f, &path, vfs == Vfs::UnixExcl, st.journal_exists)?;
+        if matches!(vfs, Vfs::Unix | Vfs::UnixExcl) {
+            if !nolock {
+                unix::check_locks(&f, &path, vfs == Vfs::UnixExcl, st.journal_exists)?;
+            } else if st.journal_exists {
+                // nolock=1 takes no locks, but hasHotJournal still asks
+                // unixCheckReservedLock (F_GETLK): a RESERVED lock elsewhere means the
+                // journal is not hot.
+                unix::check_reserved(&f)?;
+            }
         }
         if (wal_mode || st.wal_exists) && st.len > 0 && !unix::wal_files_usable(&path) {
             return Err(unsupported(
@@ -1162,6 +1285,10 @@ mod tests {
         assert!(
             matches!(parse_uri(b"file:x?mode=r"), Err(Error::Go(m)) if m == "no such access mode: r")
         );
+        assert!(
+            matches!(parse_uri(b"file:x?mode=ro&mode=rw"), Err(Error::Go(m)) if m == "access mode not allowed: rw")
+        );
+        assert!(parse_uri(b"file:x?mode=memory&mode=rwc").is_ok());
     }
 
     #[test]
@@ -1169,7 +1296,19 @@ mod tests {
         for (z, b) in [
             ("1", true),
             ("0", false),
-            ("256", false),
+            ("256", true),
+            ("0256", true),
+            ("4294967296", false),
+            ("2147483648", false),
+            ("2147483647", true),
+            ("00000000000", false),
+            ("0x100", true),
+            ("0x0", false),
+            ("0x80000000", false),
+            ("0x", false),
+            ("0xg", false),
+            ("0x1g", true),
+            ("0x123456789", false),
             ("yes", true),
             ("ON", true),
             ("x", false),
@@ -1191,6 +1330,16 @@ mod tests {
         assert_eq!(
             parse_int("-9223372036854775808", "ParseInt").unwrap(),
             i64::MIN
+        );
+        // Go reports the overflow before the byte that is not a digit.
+        assert!(
+            matches!(parse_int("99999999999999999999x", "ParseInt"), Err(Error::Go(m)) if m.ends_with("value out of range"))
+        );
+        assert!(
+            matches!(parse_int("9999999999999999999x", "ParseInt"), Err(Error::Go(m)) if m.ends_with("invalid syntax"))
+        );
+        assert!(
+            matches!(parse_int("-18446744073709551616", "Atoi"), Err(Error::Go(m)) if m.ends_with("value out of range"))
         );
     }
 }

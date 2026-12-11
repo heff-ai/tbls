@@ -40,13 +40,19 @@ const GCP_IAM_CREDENTIALS_BASE: &str = "https://iamcredentials.googleapis.com";
 /// The transports: the injected one (tests), else gosnowflake's WIF transport (no proxy).
 pub struct Clients {
     pub custom: Option<Arc<dyn Transport>>,
+    /// gosnowflake's OCSP check on the WIF transport (`createTransport`), when enabled.
+    pub revocation: Option<gohttp::tls::VerifyPeerCertificate>,
 }
 
 impl Clients {
     fn wif(&self) -> Result<Arc<dyn Transport>> {
         match &self.custom {
             Some(t) => Ok(Arc::clone(t)),
-            None => Ok(Arc::new(GoHttp::with(TransportKind::Wif, None)?)),
+            None => Ok(Arc::new(GoHttp::with_revocation(
+                TransportKind::Wif,
+                None,
+                self.revocation.clone(),
+            )?)),
         }
     }
 }
@@ -125,7 +131,9 @@ fn unmarshal_map(
     let node = match gojsonc::parse(b) {
         Ok(n) => n,
         Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-            return Err(unsupported("a JSON syntax error text Go quotes with Unicode tables"));
+            return Err(unsupported(
+                "a JSON syntax error text Go quotes with Unicode tables",
+            ));
         }
         Err(m) => return Err(go(m)),
     };
@@ -172,8 +180,11 @@ fn extract_claims(token: &str) -> Result<Option<Vec<(String, Node)>>> {
             "token is malformed: token contains an invalid number of segments".into(),
         ));
     }
-    let header = raw_url_b64_decode(parts[0])
-        .map_err(|e| wrap(format!("token is malformed: could not base64 decode header: {e}")))?;
+    let header = raw_url_b64_decode(parts[0]).map_err(|e| {
+        wrap(format!(
+            "token is malformed: could not base64 decode header: {e}"
+        ))
+    })?;
     let header = match unmarshal_map(&header, "map[string]interface {}") {
         Ok(h) => h,
         Err(Error::Go(m)) => {
@@ -183,8 +194,11 @@ fn extract_claims(token: &str) -> Result<Option<Vec<(String, Node)>>> {
         }
         Err(e) => return Err(e),
     };
-    let claims = raw_url_b64_decode(parts[1])
-        .map_err(|e| wrap(format!("token is malformed: could not base64 decode claim: {e}")))?;
+    let claims = raw_url_b64_decode(parts[1]).map_err(|e| {
+        wrap(format!(
+            "token is malformed: could not base64 decode claim: {e}"
+        ))
+    })?;
     let claims = match unmarshal_map(&claims, "jwt.MapClaims") {
         Ok(c) => c,
         Err(Error::Go(m)) => {
@@ -319,14 +333,19 @@ fn gcp_attestation(cfg: &Config, clients: &Clients) -> Result<Attestation> {
 }
 
 /// `json.NewDecoder(resp.Body).Decode(&struct{ F string `json:"<name>"` })`: the field.
-fn decode_anonymous_string_field(resp: &crate::transport::HttpResponse, name: &str) -> Result<String> {
+fn decode_anonymous_string_field(
+    resp: &crate::transport::HttpResponse,
+    name: &str,
+) -> Result<String> {
     let (start, end) = match gojsonc::decoder_first_value(&resp.body) {
         Ok(r) => r,
         Err(m) if (m == "unexpected EOF" || m == "EOF") && resp.body_err.is_some() => {
             return Err(resp.body_err.clone().unwrap_or_else(|| go(m)));
         }
         Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-            return Err(unsupported("a JSON syntax error text Go quotes with Unicode tables"));
+            return Err(unsupported(
+                "a JSON syntax error text Go quotes with Unicode tables",
+            ));
         }
         Err(m) => return Err(go(m)),
     };
@@ -488,7 +507,11 @@ fn azure_attestation(cfg: &Config, clients: &Clients) -> Result<Attestation> {
         if header.is_empty() {
             return Err(go("managed identity is not enabled on this Azure function"));
         }
-        let fail = |m: String| go(format!("failed to create Azure Functions identity request: {m}"));
+        let fail = |m: String| {
+            go(format!(
+                "failed to create Azure Functions identity request: {m}"
+            ))
+        };
         let parsed = match datasource_rs::neturl::parse(&endpoint) {
             Ok(u) => u,
             Err(e) => {
@@ -529,7 +552,9 @@ fn azure_attestation(cfg: &Config, clients: &Clients) -> Result<Attestation> {
     }
     let token = match gojsonc::check_valid(json.as_bytes()) {
         Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-            return Err(unsupported("a JSON syntax error text Go quotes with Unicode tables"));
+            return Err(unsupported(
+                "a JSON syntax error text Go quotes with Unicode tables",
+            ));
         }
         Err(m) => return Err(go(format!("failed to extract token from JSON: {m}"))),
         Ok(()) => {
@@ -807,7 +832,9 @@ mod tests {
         assert_eq!((s.as_str(), i.as_str()), ("s", "i"));
         assert_eq!(
             extract_sub_iss("a.b").unwrap_err(),
-            go("unable to extract JWT claims from token: token is malformed: token contains an invalid number of segments")
+            go(
+                "unable to extract JWT claims from token: token is malformed: token contains an invalid number of segments"
+            )
         );
     }
 }

@@ -1,0 +1,4 @@
+{
+ "dsn": "databricks://dbc-mock.cloud.databricks.com:443/sql/1.0/warehouses/abc?catalog=workspace&schema=nesting_examples&token=dapi123",
+ "error": "failed to get table info: failed during request visitor: default auth: Post \"https://dbc-mock.cloud.databricks.com/oidc/v1/token\": {\"error\":\"invalid_grant\",\"error_description\":\"bad federation policy\"}. Config: host=https://dbc-mock.cloud.databricks.com:443, token=***, actions_id_token_request_url=https://actions.example.com/idtoken?api-version=2.0, actions_id_token_request_token=ghreq. Env: ACTIONS_ID_TOKEN_REQUEST_URL, ACTIONS_ID_TOKEN_REQUEST_TOKEN"
+}

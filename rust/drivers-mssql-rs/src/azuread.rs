@@ -75,7 +75,8 @@ pub fn validate(
         adal_workflow: 1,
         ..Config::default()
     };
-    let is = |w: &str| workflow.eq_ignore_ascii_case(w);
+    // strings.EqualFold (KELVIN SIGN and LONG S fold to `k` / `s`).
+    let is = |w: &str| azidentity::gostr::equal_fold_ascii(&workflow, w);
     if is("ActiveDirectoryPassword") {
         if c.application_client_id.is_empty() {
             return Err(go(
@@ -220,12 +221,13 @@ pub fn validate(
     }
     let d = get("disableinstancediscovery");
     if !d.is_empty() {
-        c.opts.disable_instance_discovery = d.eq_ignore_ascii_case("true") || d == "1";
+        c.opts.disable_instance_discovery =
+            azidentity::gostr::equal_fold_ascii(&d, "true") || d == "1";
     }
     c.token_file_path = get("tokenfilepath");
     let s = get("sendcertificatechain");
     if !s.is_empty() {
-        c.opts.send_certificate_chain = s.eq_ignore_ascii_case("true") || s == "1";
+        c.opts.send_certificate_chain = azidentity::gostr::equal_fold_ascii(&s, "true") || s == "1";
     }
     c.workflow = workflow;
     Ok(Some(c))

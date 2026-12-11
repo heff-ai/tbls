@@ -1,0 +1,40 @@
+package main
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"net"
+	"os"
+	"time"
+)
+
+func main() {
+	dir := os.Args[1]
+	cab, _ := os.ReadFile(dir + "/ca.crt")
+	b, _ := pem.Decode(cab)
+	ca, err := x509.ParseCertificate(b.Bytes)
+	if err != nil { panic(err) }
+	kb, _ := os.ReadFile(dir + "/ca.key")
+	k, _ := pem.Decode(kb)
+	cak0, err := x509.ParsePKCS8PrivateKey(k.Bytes); cak := cak0
+	if err != nil { panic(err) }
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(4242),
+		Subject:      pkix.Name{CommonName: "localhost"},
+		NotBefore:    time.Date(2031, 1, 2, 3, 4, 5, 0, time.UTC),
+		NotAfter:     time.Date(2032, 1, 2, 3, 4, 5, 0, time.UTC),
+		DNSNames:     []string{"localhost"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca, &key.PublicKey, cak)
+	if err != nil { panic(err) }
+	os.WriteFile(dir+"/server-future.crt", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0644)
+	kd, _ := x509.MarshalECPrivateKey(key)
+	os.WriteFile(dir+"/server-future.key", pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kd}), 0600)
+}

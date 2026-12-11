@@ -170,11 +170,11 @@ fn find(args: &[String], st: &mut State) -> (Target, Vec<String>) {
         return (Target::Root, args.to_vec());
     };
     if let Some(c) = SUBCOMMANDS.iter().find(|c| c.name == *next) {
-        return (Target::Sub(*c), args_minus_first_x(args, next));
+        return (Target::Sub(*c), args_minus_first_x(args, next.as_bytes()));
     }
     if *next == SHELL_COMP_REQUEST_CMD || *next == SHELL_COMP_NO_DESC_REQUEST_CMD {
         st.called_as = next.to_string();
-        return (Target::Complete, args_minus_first_x(args, next));
+        return (Target::Complete, args_minus_first_x(args, next.as_bytes()));
     }
     (Target::Root, args.to_vec())
 }
@@ -441,21 +441,22 @@ fn exec_output(name: &str, args: &[String], env: &Env) -> Result<Option<Vec<u8>>
     if !cfg!(target_os = "linux") {
         return Err("os/exec lookup is Linux's".into());
     }
-    let Some(path) = look_path(name, env) else {
+    let Some(found) = look_path(name.as_bytes(), env) else {
         return Ok(None);
     };
-    let path = if path.starts_with('/') {
-        path
+    let b = found.as_encoded_bytes();
+    let path = if b.starts_with(b"/") {
+        std::path::PathBuf::from(&found)
     } else {
         if execerrdot(env.godebug.as_deref().unwrap_or(""))? != Some("0") {
             return Ok(None);
         }
         // execve resolves a relative path against the working directory; Command::new
         // would search PATH for a name without a slash.
-        if path.contains('/') {
-            path
+        if b.contains(&b'/') {
+            std::path::PathBuf::from(&found)
         } else {
-            format!("./{path}")
+            std::path::Path::new(".").join(&found)
         }
     };
     let mut command = std::process::Command::new(&path);
@@ -660,8 +661,10 @@ fn comp_debug(msg: &[u8], cenv: &CompleteEnv, stderr: &mut Vec<u8>) -> Result<()
             use std::os::unix::fs::OpenOptionsExt;
             opts.mode(0o644);
         }
+        // EPIPE on BASH_COMP_DEBUG_FILE=/dev/stdout with a broken stdout is the write's error
+        // in Go (CheckErr prints it).
         if let Ok(mut f) = opts.open(path)
-            && let Err(e) = f.write_all(msg)
+            && let Err(e) = gostdio::file_writes(|| f.write_all(msg))
         {
             {
                 let Some(errno) = e.raw_os_error().and_then(crate::gosys::errno_text) else {

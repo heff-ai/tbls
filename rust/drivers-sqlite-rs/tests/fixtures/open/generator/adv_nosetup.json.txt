@@ -1,0 +1,1116 @@
+[
+{
+"dsn": "{d}/plain.db?_cache_size=99999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=-99999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=9999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=18446744073709551616",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=18446744073709551615",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=-18446744073709551616",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=9223372036854775808",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=-9223372036854775809",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=00000000000000000000000001",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=%2B99999999999999999999",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=184467440737095516150",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=1844674407370955161x5",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=99999999999999999999_",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=0x10",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=1_000",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_cache_size=１",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=99999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=-99999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=9999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=18446744073709551616",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=18446744073709551615",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=-18446744073709551616",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=9223372036854775808",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=-9223372036854775809",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=00000000000000000000000001",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=%2B99999999999999999999",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=184467440737095516150",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=1844674407370955161x5",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=99999999999999999999_",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=0x10",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=1_000",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_busy_timeout=１",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=99999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=-99999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=9999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=18446744073709551616",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=18446744073709551615",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=-18446744073709551616",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=9223372036854775808",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=-9223372036854775809",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=00000000000000000000000001",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=%2B99999999999999999999",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=184467440737095516150",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=1844674407370955161x5",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=99999999999999999999_",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=0x10",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=1_000",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_timeout=１",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=99999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=-99999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=9999999999999999999x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=18446744073709551616",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=18446744073709551615",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=-18446744073709551616",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=9223372036854775808",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=-9223372036854775809",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=00000000000000000000000001",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=%2B99999999999999999999",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=184467440737095516150",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=1844674407370955161x5",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=99999999999999999999_",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=0x10",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=1_000",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?_stmt_cache_size=１",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=256",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=256&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0256",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0256&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=512",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=512&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=4294967296",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=4294967296&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=2147483647",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=2147483647&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=2147483648",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=2147483648&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=-1",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=-1&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=+1",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=+1&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=00000000001",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=00000000001&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=000000000001",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=000000000001&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x100",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x100&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x0",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x0&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x80000000",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x80000000&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x7fffffff",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x7fffffff&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0xg",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0xg&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x000000001",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x000000001&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x123456789",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x123456789&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x1g",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x1g&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0X0000000000000000000ff",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0X0000000000000000000ff&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=1x",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=1x&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x1",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x1&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0XA",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0XA&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=00x1",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=00x1&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=0x-1",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=0x-1&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=10000000000",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=10000000000&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=1e3",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=1e3&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable= 1",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock= 1&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=yes",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=yes&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=YES",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=YES&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=tRuE",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=tRuE&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=On",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=On&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=full",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=full&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=extra",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=extra&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=no",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=no&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=off",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=off&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=false",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=false&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=2",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=2&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/wal_committed.db?immutable=3",
+"files": [
+"wal_committed.db",
+"wal_committed.db-wal"
+]
+},
+{
+"dsn": "file:{d}/hot_journal.db?nolock=3&mode=ro",
+"files": [
+"hot_journal.db",
+"hot_journal.db-journal"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=ro&mode=rwc",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=ro&mode=rw",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=rw&mode=rwc",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=ro&mode=ro",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=memory&mode=ro",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=memory&mode=rwc",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=ro&mode=memory",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=rw&mode=ro",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=ro&cache=shared&mode=rw",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=rwc&mode=rw&mode=rwc",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=memory&mode=rw",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?cache=private&cache=shared",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=ro&mode=bad",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?mode=rw&mode=memory&mode=rwc",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?vfs=%00",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?vfs=%00",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?vfs=unix%00x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?vfs=unix%00x",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?vfs=memdb%00",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?vfs=memdb%00",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?vfs=%00&vfs=unix",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?vfs=%00&vfs=unix",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?vfs=nosuch%00",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?vfs=nosuch%00",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/plain.db?vfs=unix-excl%00a",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "file:{d}/plain.db?vfs=unix-excl%00a",
+"files": [
+"plain.db"
+]
+},
+{
+"dsn": "{d}/vtab_fts4_notindexed_last.db",
+"files": [
+"schema/vtab_fts4_notindexed_last.db:vtab_fts4_notindexed_last.db"
+],
+"name": "schema/vtab_fts4_notindexed_last.db"
+},
+{
+"dsn": "{d}/vtab_fts4_dup_cols.db",
+"files": [
+"schema/vtab_fts4_dup_cols.db:vtab_fts4_dup_cols.db"
+],
+"name": "schema/vtab_fts4_dup_cols.db"
+},
+{
+"dsn": "{d}/vtab_fts5_dup_cols.db",
+"files": [
+"schema/vtab_fts5_dup_cols.db:vtab_fts5_dup_cols.db"
+],
+"name": "schema/vtab_fts5_dup_cols.db"
+},
+{
+"dsn": "{d}/vtab_rtree_dup_cols.db",
+"files": [
+"schema/vtab_rtree_dup_cols.db:vtab_rtree_dup_cols.db"
+],
+"name": "schema/vtab_rtree_dup_cols.db"
+}
+]

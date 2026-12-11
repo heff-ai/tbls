@@ -1,0 +1,56 @@
+"""TLS terminators in front of ClickHouse: port BASE+i -> upstream (native 19000 or http 18123)."""
+import socket, ssl, sys, threading, time
+D = sys.argv[1]; BASE = int(sys.argv[2]); UP = int(sys.argv[3])
+SC = [  # (name, cert, opts)
+ ("good", "good", {}), ("expired", "expired", {}), ("future", "future", {}), ("cnonly", "cnonly", {}),
+ ("selfsigned", "selfsigned", {}), ("otherca", "otherca", {}), ("wronghost", "wronghost", {}), ("iponly", "iponly", {}),
+ ("sha1", "sha1", {"sec0": 1}), ("p384", "p384", {}), ("p521", "p521", {}), ("p256", "p256", {}),
+ ("clientauth", "clientauth", {}), ("chainok", "chainok", {}), ("chainmissing", "chainmissing", {}), ("wildcard", "wildcard", {}),
+ ("needcert13", "good", {"req": 1}), ("needcert12", "good", {"req": 1, "max12": 1}),
+ ("tls12", "good", {"max12": 1}), ("cbc12", "good", {"max12": 1, "ciphers": "ECDHE-RSA-AES128-SHA"}),
+ ("tls10", "good", {"tls10": 1}), ("dhe12", "good", {"max12": 1, "ciphers": "DHE-RSA-AES128-GCM-SHA256"}),
+ ("rsakx12", "good", {"max12": 1, "ciphers": "AES128-GCM-SHA256"}), ("chacha12", "good", {"max12": 1, "ciphers": "ECDHE-RSA-CHACHA20-POLY1305"}),
+ ("sha384", "sha384", {}), ("closeafter", "good", {"close": 1}), ("p384_12", "p384", {"max12": 1}),
+ ("ecdsa_cbc12", "p256", {"max12": 1, "ciphers": "ECDHE-ECDSA-AES256-SHA"}), ("aes256gcm13", "good", {"tls13suite": "TLS_AES_256_GCM_SHA384"}),
+]
+def pipe(a, b):
+    try:
+        while True:
+            d = a.recv(65536)
+            if not d: break
+            b.sendall(d)
+    except Exception: pass
+    for x in (a, b):
+        try: x.shutdown(socket.SHUT_RDWR)
+        except Exception: pass
+def serve(i, name, cert, o):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(f"{D}/{cert}.crt", f"{D}/{cert}.key")
+    if o.get("sec0") or o.get("tls10") or o.get("ciphers"): ctx.set_ciphers((o.get("ciphers") or "DEFAULT") + ":@SECLEVEL=0")
+    if o.get("max12"): ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    if o.get("tls10"):
+        ctx.minimum_version = ssl.TLSVersion.TLSv1; ctx.maximum_version = ssl.TLSVersion.TLSv1
+    if o.get("req"):
+        ctx.verify_mode = ssl.CERT_REQUIRED; ctx.load_verify_locations(f"{D}/ca.crt")
+    if o.get("ciphers", "").startswith("DHE"):
+        try: ctx.load_dh_params(f"{D}/dh.pem")
+        except Exception: pass
+    ls = socket.socket(); ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    ls.bind(("127.0.0.1", BASE + i)); ls.listen(16)
+    while True:
+        c, _ = ls.accept()
+        def h(c=c):
+            try:
+                s = ctx.wrap_socket(c, server_side=True)
+            except Exception as e:
+                c.close(); return
+            if o.get("close"):
+                s.close(); return
+            u = socket.create_connection(("127.0.0.1", UP))
+            threading.Thread(target=pipe, args=(s, u), daemon=True).start()
+            pipe(u, s)
+        threading.Thread(target=h, daemon=True).start()
+for i, (n, c, o) in enumerate(SC):
+    threading.Thread(target=serve, args=(i, n, c, o), daemon=True).start()
+print("ready", [(BASE + i, n) for i, (n, _, _) in enumerate(SC)], flush=True)
+while True: time.sleep(3600)

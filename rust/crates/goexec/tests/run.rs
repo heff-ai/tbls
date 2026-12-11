@@ -81,3 +81,48 @@ fn failures() {
     );
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+#[test]
+fn run_inherit_order_bytes_and_status() {
+    let d = tmp("inherit");
+    let out = d.join("out");
+    let bin = script(
+        &d,
+        "sub",
+        &format!(
+            "#!/bin/sh\n{{ cat /proc/$$/environ; printf '|'; cat /proc/$$/cmdline; }} > {}\nexit 4\n",
+            out.display()
+        ),
+        0o755,
+    );
+    let env: Vec<Vec<u8>> = vec![b"Z=1".to_vec(), b"A=\xff".to_vec(), b"Z=2".to_vec()];
+    let args = vec![b"a\xfe".to_vec(), b"--x=\xc0\xaf".to_vec()];
+    let w = goexec::run_inherit(bin.as_bytes(), &args, &env).unwrap();
+    assert_eq!(w, gosys::process::Wait::Exited(4));
+    let got = std::fs::read(&out).unwrap();
+    // dedupEnv: Z's last value wins in its position; argv as given (sh adds itself first).
+    let want: Vec<u8> = [
+        b"A=\xff\0Z=2\0|/bin/sh\0".as_slice(),
+        bin.as_bytes(),
+        b"\0a\xfe\0--x=\xc0\xaf\0",
+    ]
+    .concat();
+    assert_eq!(got, want);
+    let noexec = script(&d, "noexec", "echo hi\n", 0o755);
+    assert_eq!(
+        goexec::run_inherit(noexec.as_bytes(), &[], &[]),
+        Err(goexec::StartError::Errno(libc_enoexec()))
+    );
+    assert_eq!(
+        goexec::run_inherit(b"/bin/true", &[], &[b"A=\0".to_vec()]),
+        Err(goexec::StartError::Go(
+            "exec: environment variable contains NUL".into()
+        ))
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// ENOEXEC on Linux.
+fn libc_enoexec() -> i32 {
+    8
+}

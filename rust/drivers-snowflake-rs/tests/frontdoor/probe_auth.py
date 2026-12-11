@@ -24,6 +24,8 @@ PROBE = os.environ.get('PROBE', SCRATCH + '/probes/drivers-snowflake-rs/probe')
 RUST = os.path.join(CRATE, 'target/debug/examples/analyze')
 MOCK = os.path.join(CRATE, 'target/debug/examples/mock')
 TLSFRONT = os.environ.get('TLSFRONT', SCRATCH + '/fdx/tlsfront/tlsfront')
+# tests/fixtures/generator/ocspfront.go.txt, built (see its header)
+OCSPFRONT = os.environ.get('OCSPFRONT', SCRATCH + '/fdx/ocspfront/ocspfront')
 
 BASE = json.load(open(os.path.join(FX, 'scenarios/empty_schema.json')))
 LOGIN_OK = BASE['logins'][0]
@@ -110,6 +112,84 @@ def version_as(typ, value, **meta):
             d['rowtype'][0]['type'] = typ
             d['rowtype'][0].update(meta)
             d['rowset'] = [[value]]
+    return s
+
+
+OC = HTTPS + '&loginTimeout=10&ocspFailOpen='
+
+
+def ocsp_case(name, mode, **o):
+    """An OCSP case over HTTPS with ocspFront (`o`: leaf, inter, cache modes, env, seed,
+    log_set) in fail-open (`mode` 'open') or fail-closed mode ('closed'; 'env': the
+    SF_DISABLE_OCSP_CHECKS opt-in, no DSN parameter)."""
+    dsn = OC + {'open': 'true', 'closed': 'false'}[mode] if mode != 'env' else HTTPS + '&loginTimeout=10'
+    return dict(name=name, dsn=dsn, scenario=scen(), https='ocsp', ocsp=o)
+
+
+CR = HTTPS + '&loginTimeout=10&certRevocationCheckMode='
+
+
+def crl_case(name, mode, extra='', **o):
+    """A CRL case over HTTPS with ocspfront (`o`: crlleaf, crlinter, short) in
+    certRevocationCheckMode `mode` (ENABLED/ADVISORY), with more DSN parameters `extra`."""
+    return dict(name=name, dsn=CR + mode + extra, scenario=scen(), https='ocsp',
+                ocsp=dict(o, leaf=o.get('leaf', 'none'), inter=o.get('inter', 'none')))
+
+
+def seed(entries):
+    """A cache file with `entries` {cert name: age in seconds} (responses are taken from a
+    first run's cache server: the 'good' cache mode writes them, so seeds use stand-ins)."""
+    def make(keys):
+        now = int(time.time())
+        return json.dumps({keys[n]: [now - age, resp] for n, (age, resp) in entries.items()}, separators=(',', ':'))
+    return make
+
+
+CHA = json.load(open(os.path.join(FX, 'scenarios/chunks_arrow.json')))
+CHA_D0 = base64.b64decode(CHA['gets']['/chunks/arrow/data_0'][0]['body_b64'])
+
+
+def cha(cut=None, keep=None, comment_type=None, inline=True, prefetch=None):
+    """chunks_arrow with chunk data_0 cut after `cut` bytes (the body read then fails) or
+    ending cleanly after `keep` bytes; the tables query's COMMENT typed `comment_type`;
+    without the inline Arrow part; CLIENT_PREFETCH_THREADS = `prefetch`."""
+    s = copy.deepcopy(CHA)
+    r = s['gets']['/chunks/arrow/data_0'][0]
+    if cut is not None:
+        r['cut'] = cut
+    if keep is not None:
+        r['body_b64'] = base64.b64encode(CHA_D0[:keep]).decode()
+    for q in s['queries']:
+        d = q['responses'][0]['body']['data']
+        if q['sql'].startswith('SELECT table_name'):
+            if comment_type:
+                d['rowtype'][2]['type'] = comment_type
+            if not inline:
+                d.pop('rowsetBase64', None)
+    if prefetch is not None:
+        for part in [lg['body']['data'] for lg in s['logins']] + [q['responses'][0]['body']['data'] for q in s['queries']]:
+            for prm in part.get('parameters') or []:
+                if prm['name'] == 'CLIENT_PREFETCH_THREADS':
+                    prm['value'] = prefetch
+    return s
+
+
+ARROW_TYPES = json.load(open(os.path.join(FX, 'scenarios/arrow_types.json')))
+
+
+def version_arrow(name):
+    """chunks_json with CURRENT_VERSION() answered in Arrow with one typed column (streams by
+    arrow-go: tests/fixtures/generator/gen_arrow_types.go.txt)."""
+    a = ARROW_TYPES[name]
+    s = copy.deepcopy(CH)
+    for q in s['queries']:
+        if q['sql'].startswith('SELECT CURRENT_VERSION'):
+            d = q['responses'][0]['body']['data']
+            d['rowtype'][0]['type'] = a['type']
+            d['rowtype'][0]['scale'] = a['scale']
+            d['queryResultFormat'] = 'arrow'
+            d.pop('rowset', None)
+            d['rowsetBase64'] = a['b64']
     return s
 
 
@@ -216,6 +296,13 @@ CASES = [
          env={'IDENTITY_ENDPOINT': 'http://127.0.0.1:1/msi/token', 'IDENTITY_HEADER': 'h'}, scenario=scen()),
     dict(name='wif_gcp_no_metadata', dsn=WIF + '&workloadIdentityProvider=GCP', https='trusted', scenario=scen()),
     dict(name='wif_aws', dsn=WIF + '&workloadIdentityProvider=AWS', https='trusted', env=AWS_ENV, scenario=scen()),
+    # SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES widens the WIF host allowlist
+    dict(name='wif_host_suffix_env', dsn='sf://tbls_user:secret@myaccount.example.com:443/MYDB/EMPTY?account=myaccount&loginTimeout=10&authenticator=WORKLOAD_IDENTITY&workloadIdentityProvider=AWS',
+         https='trusted', env=dict(AWS_ENV, SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES=' Example.COM. ,,'), scenario=scen()),
+    dict(name='wif_host_suffix_env_other', dsn='sf://tbls_user:secret@myaccount.example.com:443/MYDB/EMPTY?account=myaccount&loginTimeout=10&authenticator=WORKLOAD_IDENTITY&workloadIdentityProvider=AWS',
+         https='trusted', env=dict(AWS_ENV, SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES='other.com,ample.com'), scenario=scen()),
+    dict(name='wif_host_suffix_env_blank', dsn='sf://tbls_user:secret@myaccount.example.com:443/MYDB/EMPTY?account=myaccount&loginTimeout=10&authenticator=WORKLOAD_IDENTITY&workloadIdentityProvider=AWS',
+         https='trusted', env=dict(AWS_ENV, SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES='  '), scenario=scen()),
     dict(name='wif_aws_host', dsn=WIF + '&workloadIdentityProvider=AWS&workloadIdentityHost=sts.example.com%3A8443%2Fv%2F', https='trusted',
          env=AWS_ENV, scenario=scen()),
     dict(name='wif_aws_host_bad', dsn=WIF + '&workloadIdentityProvider=AWS&workloadIdentityHost=ftp%3A%2F%2Fx', https='trusted', env=AWS_ENV, scenario=scen()),
@@ -283,6 +370,77 @@ CASES = [
     dict(name='version_null_date', dsn=CH_DSN, scenario=version_as('date', None)),
     dict(name='tables_typed', dsn=CH_DSN, scenario=tables_as(['text', 'variant', 'date'])),
     dict(name='tables_typed_bad', dsn=CH_DSN, scenario=tables_as(['text', 'text', 'timestamp_ntz'])),
+] + [dict(name='arrow_' + k, dsn=CH_DSN, scenario=version_arrow(k)) for k in sorted(ARROW_TYPES)] + [
+    # OCSP (ocspFailOpen / SF_DISABLE_OCSP_CHECKS): responder, cache server, cache file
+    ocsp_case('ocsp_open_good', 'open'),
+    ocsp_case('ocsp_closed_good', 'closed'),
+    ocsp_case('ocsp_env_good', 'env', env={'SF_DISABLE_OCSP_CHECKS': 'false'}),
+    ocsp_case('ocsp_open_revoked', 'open', leaf='revoked'),
+    ocsp_case('ocsp_closed_revoked', 'closed', leaf='revoked'),
+    ocsp_case('ocsp_closed_inter_revoked', 'closed', inter='revoked'),
+    ocsp_case('ocsp_open_unknown', 'open', leaf='unknown'),
+    ocsp_case('ocsp_closed_unknown', 'closed', leaf='unknown', log_set=True),
+    ocsp_case('ocsp_open_404', 'open', leaf='http404'),
+    ocsp_case('ocsp_closed_404', 'closed', leaf='http404', log_set=True),
+    ocsp_case('ocsp_open_500', 'open', inter='http500', log_set=True),
+    ocsp_case('ocsp_open_unauthorized', 'open', leaf='unauthorized', log_set=True),
+    ocsp_case('ocsp_open_badsig', 'open', leaf='badsig', log_set=True),
+    ocsp_case('ocsp_open_wrongserial', 'open', leaf='wrongserial', log_set=True),
+    ocsp_case('ocsp_open_stale', 'open', leaf='stale'),
+    ocsp_case('ocsp_closed_stale', 'closed', leaf='stale', log_set=True),
+    ocsp_case('ocsp_closed_nonext', 'closed', leaf='nonext', log_set=True),
+    ocsp_case('ocsp_closed_future', 'closed', inter='future', log_set=True),
+    ocsp_case('ocsp_open_none', 'open', leaf='none'),
+    ocsp_case('ocsp_closed_none', 'closed', leaf='none', log_set=True),
+    ocsp_case('ocsp_closed_test_no_url', 'closed', env={'SF_OCSP_TEST_NO_OCSP_RESPONDER_URL': 'TRUE'}, log_set=True),
+    ocsp_case('ocsp_open_test_url', 'open', leaf='none', env={'SF_OCSP_TEST_RESPONDER_URL': 'http://$OCSP$/ocsp/leaf'}),
+    ocsp_case('ocsp_cache_good', 'open', cache='good'),
+    ocsp_case('ocsp_cache_revoked', 'open', cache='revoked'),
+    ocsp_case('ocsp_cache_old', 'open', cache='old'),
+    ocsp_case('ocsp_cache_short', 'open', cache='short'),
+    ocsp_case('ocsp_cache_empty', 'closed', cache='empty'),
+    ocsp_case('ocsp_cache_500', 'open', cache='http500', log_set=True),
+    ocsp_case('ocsp_cache_garbage', 'open', cache='garbage'),
+    ocsp_case('ocsp_cache_server_off', 'open', cache='good', env={'SF_OCSP_RESPONSE_CACHE_SERVER_ENABLED': 'false'}),
+    ocsp_case('ocsp_seed_bad', 'open', seed=lambda keys: '{"x": [1, "y"]} not json'),
+    ocsp_case('ocsp_seed_junk_entries', 'open', seed=lambda keys: json.dumps({keys['leaf']: [1, 'AAAA'], keys['inter']: ['x', 'y'], 'bad!': [1, 'x']})),
+    ocsp_case('ocsp_seed_expired', 'open', seed=lambda keys: json.dumps({keys['leaf']: [1, 'MAA='], keys['inter']: [time.time(), '!!']})),
+    # CRL (certRevocationCheckMode): distribution points, caches, modes
+    crl_case('crl_enabled_good', 'ENABLED', crlleaf='good', crlinter='good'),
+    crl_case('crl_advisory_good', 'ADVISORY', crlleaf='good', crlinter='good'),
+    crl_case('crl_enabled_revoked_leaf', 'ENABLED', crlleaf='revoked', crlinter='good'),
+    crl_case('crl_advisory_revoked_inter', 'ADVISORY', crlleaf='good', crlinter='revoked'),
+    crl_case('crl_enabled_404', 'ENABLED', crlleaf='http404', crlinter='good', log_set=True),
+    crl_case('crl_advisory_404', 'ADVISORY', crlleaf='http404', crlinter='good'),
+    crl_case('crl_enabled_expired', 'ENABLED', crlleaf='good', crlinter='expired', log_set=True),
+    crl_case('crl_enabled_garbage', 'ENABLED', crlleaf='garbage', crlinter='good', log_set=True),
+    crl_case('crl_enabled_badsig', 'ENABLED', crlleaf='badsig', crlinter='good', log_set=True),
+    crl_case('crl_enabled_idp', 'ENABLED', crlleaf='idp', crlinter='good'),
+    crl_case('crl_enabled_idpother', 'ENABLED', crlleaf='idpother', crlinter='good', log_set=True),
+    crl_case('crl_enabled_no_dp', 'ENABLED', crlleaf='good', log_set=True),
+    crl_case('crl_enabled_no_dp_allowed', 'ENABLED', '&crlAllowCertificatesWithoutCrlURL=true', crlleaf='good'),
+    crl_case('crl_advisory_no_dp', 'ADVISORY'),
+    crl_case('crl_enabled_short', 'ENABLED', crlleaf='good', crlinter='good', short=True),
+    crl_case('crl_disk_disabled', 'ENABLED', '&crlOnDiskCacheDisabled=true', crlleaf='good', crlinter='good'),
+    crl_case('crl_memory_disabled', 'ENABLED', '&crlInMemoryCacheDisabled=true', crlleaf='good', crlinter='good'),
+    crl_case('crl_max_size', 'ENABLED', '&crlDownloadMaxSize=100', crlleaf='good', crlinter='good', log_set=True),
+    crl_case('crl_with_ocsp', 'ENABLED', '&ocspFailOpen=true', crlleaf='good', crlinter='good'),
+    # Arrow result chunks that end early (arrow-go's ipc.Reader texts) or fail to convert
+    dict(name='arrow_chunk_cut_schema', dsn=CH_DSN, scenario=cha(cut=2)),
+    dict(name='arrow_chunk_cut_schema_meta', dsn=CH_DSN, scenario=cha(cut=100)),
+    dict(name='arrow_chunk_cut_boundary', dsn=CH_DSN, scenario=cha(cut=792)),
+    dict(name='arrow_chunk_cut_meta', dsn=CH_DSN, scenario=cha(cut=800)),
+    dict(name='arrow_chunk_cut_body', dsn=CH_DSN, scenario=cha(cut=1100)),
+    dict(name='arrow_chunk_end_boundary', dsn=CH_DSN, scenario=cha(keep=1232)),
+    dict(name='arrow_chunk_end_body', dsn=CH_DSN, scenario=cha(keep=1100)),
+    dict(name='arrow_chunk_end_cont', dsn=CH_DSN, scenario=cha(keep=794)),
+    dict(name='arrow_chunk_end_len', dsn=CH_DSN, scenario=cha(keep=796), go_timeout=60),
+    dict(name='arrow_chunk_end_schema', dsn=CH_DSN, scenario=cha(keep=500)),
+    dict(name='arrow_inline_bad_type', dsn=CH_DSN, scenario=cha(comment_type='null')),
+    dict(name='arrow_chunk_bad_type', dsn=CH_DSN, scenario=cha(comment_type='null', inline=False, prefetch=1)),
+    dict(name='arrow_chunk_bad_type_concurrent', dsn=CH_DSN, scenario=cha(comment_type='null', inline=False)),
+    dict(name='arrow_chunk_ok_prefetch1', dsn=CH_DSN, scenario=cha(prefetch=1)),
+] + [
     # numbers Go's json reports with their literal, malformed JSON
     dict(name='num_session_frac', dsn=HTTP, scenario=scen(logins=[{'body_text': json.dumps(LOGIN_OK['body']).replace('"$SID$"', '1.5')}])),
     dict(name='num_validity_frac', dsn=HTTP, scenario=scen(logins=[{'body_text': json.dumps(login_with(validityInSeconds='VV')['body']).replace('"VV"', '3600.50').replace('"$SID$"', '1')}])),
@@ -306,6 +464,10 @@ SUBS = [
     (re.compile(r'"APPLICATION_PATH":"[^"]*"'), '"APPLICATION_PATH":"<exe>"'),
     (re.compile(r'^time=\S+ ', re.M), 'time=T '),
     (re.compile(r'Connection failed after \S+ milliseconds'), 'Connection failed after D milliseconds'),
+    # OCSP times (validity, revocation) of responses made at run time
+    (re.compile(r'20\d\d-\d\d-\d\d \d\d:\d\d:\d\d \+0000 UTC'), '<time>'),
+    # the OCSP cache server's retry count depends on Go's random back-off within 5 s
+    (re.compile(r'(OCSP Cache Server\. timeout after 5s and) [23] attempts'), r'\1 N attempts'),
 ]
 
 
@@ -395,10 +557,49 @@ def cache_state(home, port):
         for f in files:
             p = os.path.join(root, f)
             rel = os.path.relpath(p, home)
-            if rel.startswith('tmp'):
+            if rel.startswith(('tmp', 'ocspcache')):
                 continue
             out[rel] = (oct(os.stat(p).st_mode & 0o777), norm(open(p, 'rb').read().decode('utf-8', 'replace'), port))
     return out
+
+
+def ocsp_state(d, home, case):
+    """The OCSP responder/cache server requests (a list, or a set for cases whose retry count
+    is random) and the OCSP cache file with keys named by certificate, times and responses
+    masked."""
+    if case.get('https') != 'ocsp':
+        return None
+    lp = os.path.join(d, 'ocsplog')
+    log = open(lp).read().splitlines() if os.path.exists(lp) else []
+    if case['ocsp'].get('log_set'):
+        log = sorted(set(log))
+    names = {v: k for k, v in json.load(open(os.path.join(d, 'keys.json'))).items()}
+    cdir = os.path.join(home, 'ocspcache')
+    oaddr = open(os.path.join(d, 'ocspaddr')).read()
+    files = {}
+    if os.path.isdir(cdir):
+        for f in sorted(os.listdir(cdir)):
+            p = os.path.join(cdir, f)
+            if os.path.isdir(p):
+                files[f] = 'dir %s' % oct(os.stat(p).st_mode & 0o777)
+                for g in sorted(os.listdir(p)):
+                    q = os.path.join(p, g)
+                    raw = open(q, 'rb').read()
+                    files[f + '/' + g.replace(oaddr.replace(':', '%3A'), '$OCSP$')] = (
+                        oct(os.stat(q).st_mode & 0o777), raw[:1] == b'0')
+                continue
+            raw = open(p, 'rb').read()
+            try:
+                m = json.loads(raw) if raw.strip() else None
+                shown = {names.get(k, k): [type(v[0]).__name__, 'resp' if isinstance(v[1], str) else v[1]] for k, v in m.items()} if isinstance(m, dict) else m
+                # the file's bytes must also be what json.Marshal writes (sorted keys, no spaces)
+                shape = re.sub(rb'\[[0-9.e+-]+,"[A-Za-z0-9+/=]+"\]', b'E', raw)
+                for k in names:
+                    shape = shape.replace(k.encode(), b'K')
+            except ValueError:
+                shown, shape = 'not json', b''
+            files[f] = (oct(os.stat(p).st_mode & 0o777), shown, shape.decode('utf-8', 'replace'))
+    return {'log': log, 'files': files}
 
 
 def run_side(case, side, port):
@@ -435,7 +636,33 @@ def run_side(case, side, port):
             env[k] = v.replace('$PORT$', str(port)).replace('$HOME$', home)
         dsn = case['dsn'].replace('$PORT$', str(port)).replace('$BASE$', 'http://127.0.0.1:%d' % port)
         https = case.get('https')
-        if https:
+        if https == 'ocsp':
+            # a chain whose leaf and intermediate name a local OCSP responder (ocspfront)
+            af, ca = os.path.join(d, 'addr'), os.path.join(d, 'ca.pem')
+            o = case['ocsp']
+            procs.append(subprocess.Popen([OCSPFRONT, '-upstream', '127.0.0.1:%d' % port, '-ca', ca, '-addr', af,
+                                           '-log', os.path.join(d, 'connects'), '-ocsplog', os.path.join(d, 'ocsplog'),
+                                           '-keys', os.path.join(d, 'keys.json'), '-leaf', o.get('leaf', 'good'),
+                                           '-inter', o.get('inter', 'good'), '-cache', o.get('cache', 'none'),
+                                           '-crlleaf', o.get('crlleaf', 'none'), '-crlinter', o.get('crlinter', 'none')]
+                                          + (['-short'] if o.get('short') else [])))
+            wait_file(af)
+            a = dict(x.split('=', 1) for x in open(af).read().split())
+            env['HTTPS_PROXY'] = 'http://' + a['proxy']
+            env['SSL_CERT_FILE'] = ca
+            env['SF_OCSP_RESPONSE_CACHE_SERVER_URL'] = 'http://%s/cache' % a['ocsp']
+            env['SF_OCSP_RESPONSE_CACHE_DIR'] = os.path.join(home, 'ocspcache')
+            env['SNOWFLAKE_CRL_ON_DISK_CACHE_DIR'] = os.path.join(home, 'ocspcache', 'crls')
+            open(os.path.join(d, 'ocspaddr'), 'w').write(a['ocsp'])
+            for k, v in o.get('env', {}).items():
+                env[k] = v.replace('$OCSP$', a['ocsp']).replace('$HOME$', home)
+            if 'seed' in o:
+                # a cache file from a previous run (entries named by certificate)
+                keys = json.load(open(os.path.join(d, 'keys.json')))
+                os.makedirs(env['SF_OCSP_RESPONSE_CACHE_DIR'], exist_ok=True)
+                open(os.path.join(env['SF_OCSP_RESPONSE_CACHE_DIR'], 'ocsp_response_cache.json'), 'w').write(
+                    o['seed'](keys))
+        elif https:
             af, ca = os.path.join(d, 'addr'), os.path.join(d, 'ca.pem')
             procs.append(subprocess.Popen([TLSFRONT, '-upstream', '127.0.0.1:%d' % port, '-ca', ca, '-addr', af,
                                            '-log', os.path.join(d, 'connects'),
@@ -451,9 +678,21 @@ def run_side(case, side, port):
                 env['SSL_CERT_FILE'] = ca
         if side == 'go':
             env['SNOWFLAKE_DISABLE_PLATFORM_DETECTION'] = 'true'
-            p = subprocess.run([PROBE, 'analyze', dsn], capture_output=True, env=env, cwd=home, timeout=600)
-            r = json.loads(p.stdout)[0]
-            result = ('error', r['error']) if r.get('error') else ('json', r.get('json'))
+            try:
+                p = subprocess.run([PROBE, 'analyze', dsn], capture_output=True, env=env, cwd=home,
+                                   timeout=case.get('go_timeout', 600))
+            except subprocess.TimeoutExpired:
+                # gosnowflake waits forever (the port must decline)
+                p = None
+            if p is None:
+                result = ('hang', 'no answer after %ds' % case.get('go_timeout', 600))
+            elif not p.stdout and b'panic: ' in p.stderr:
+                # gosnowflake panicked (e.g. a type assertion on an Arrow column): the port
+                # must decline.
+                result = ('panic', p.stderr.decode(errors='replace').split('\n', 1)[0])
+            else:
+                r = json.loads(p.stdout)[0]
+                result = ('error', r['error']) if r.get('error') else ('json', r.get('json'))
         else:
             p = subprocess.run([RUST, dsn], capture_output=True, env=env, cwd=home, timeout=600)
             o = p.stdout.decode()
@@ -471,10 +710,11 @@ def run_side(case, side, port):
         connects = sorted(set(open(os.path.join(d, 'connects')).read().split('\n'))) if os.path.exists(os.path.join(d, 'connects')) else []
         return {
             'result': (result[0], norm(result[1] or '', port)),
-            'stderr': norm(''.join(l for l in p.stderr.decode().splitlines(True) if 'source=telemetry.go:' not in l), port),
+            'stderr': norm(''.join(l for l in p.stderr.decode().splitlines(True) if 'source=telemetry.go:' not in l), port) if p else '',
             'requests': reqs_of(lf, port, side),
             'cache': cache_state(home, port),
             'connects': [c for c in connects if c],
+            'ocsp': ocsp_state(d, home, case),
         }
     finally:
         for pr in procs:
@@ -507,7 +747,7 @@ def main():
             declined += 1
             print('%-32s DECLINED %s   (go: %s)' % (c['name'], r['result'][1][:100], g['result'][1][:100].replace('\n', ' ')))
             continue
-        ds = [k for k in ('result', 'stderr', 'requests', 'cache', 'connects') if g[k] != r[k]]
+        ds = [k for k in ('result', 'stderr', 'requests', 'cache', 'connects', 'ocsp') if g[k] != r[k]]
         if ds:
             diff.append(c['name'])
             print('%-32s DIFFERENT %s' % (c['name'], ds))

@@ -368,12 +368,19 @@ fn html_unescape(s: &str) -> Result<String> {
                 None => (false, num),
             };
             let n = digits
-                .find(|c: char| !(if hex { c.is_ascii_hexdigit() } else { c.is_ascii_digit() }))
+                .find(|c: char| {
+                    !(if hex {
+                        c.is_ascii_hexdigit()
+                    } else {
+                        c.is_ascii_digit()
+                    })
+                })
                 .unwrap_or(digits.len());
             if n == 0 {
                 return Err(unsupported("a malformed numeric HTML character reference"));
             }
-            let v = u32::from_str_radix(&digits[..n], if hex { 16 } else { 10 }).unwrap_or(u32::MAX);
+            let v =
+                u32::from_str_radix(&digits[..n], if hex { 16 } else { 10 }).unwrap_or(u32::MAX);
             let c = if (0x80..=0x9F).contains(&v) {
                 REPLACEMENT_TABLE[(v - 0x80) as usize]
             } else if v == 0 || v > 0x10FFFF {
@@ -386,13 +393,21 @@ fn html_unescape(s: &str) -> Result<String> {
             rest = after.strip_prefix(';').unwrap_or(after);
             continue;
         }
-        let named = [("amp;", '&'), ("lt;", '<'), ("gt;", '>'), ("quot;", '"'), ("apos;", '\'')];
+        let named = [
+            ("amp;", '&'),
+            ("lt;", '<'),
+            ("gt;", '>'),
+            ("quot;", '"'),
+            ("apos;", '\''),
+        ];
         if let Some((e, c)) = named.iter().find(|(e, _)| r.starts_with(e)) {
             out.push(*c);
             rest = &r[e.len()..];
             continue;
         }
-        return Err(unsupported("an HTML entity html.UnescapeString maps with its tables"));
+        return Err(unsupported(
+            "an HTML entity html.UnescapeString maps with its tables",
+        ));
     }
     out.push_str(rest);
     Ok(out)

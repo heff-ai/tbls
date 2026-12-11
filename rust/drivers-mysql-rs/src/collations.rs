@@ -180,7 +180,12 @@ mod tests {
     fn commented_out_collations_are_unknown() {
         // go-sql-driver comments these out: `collation=ucs2_general_ci` alone keeps the
         // default id in the handshake (no error, no SET NAMES).
-        for n in ["ucs2_general_ci", "utf16_general_ci", "utf16le_bin", "utf32_bin"] {
+        for n in [
+            "ucs2_general_ci",
+            "utf16_general_ci",
+            "utf16le_bin",
+            "utf32_bin",
+        ] {
             assert_eq!(collation_id(n), None, "{n}");
         }
         assert_eq!(COLLATIONS.len(), 143);

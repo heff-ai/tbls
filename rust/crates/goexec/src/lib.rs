@@ -189,6 +189,44 @@ pub fn run_capture_stdout(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
     }
 }
 
+/// Why [`run_inherit`] did not start the child.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StartError {
+    /// `Start` fails with this text (`exec: environment variable contains NUL`).
+    Go(String),
+    /// `os.StartProcess` failed with this errno: Go's error is the `*PathError`
+    /// `fork/exec <bin>: <errno text>` (`gosys::errno::errno_text`).
+    Errno(i32),
+    /// Not reproduced here; nothing was started.
+    Unsupported(String),
+}
+
+/// `exec.Command(bin, args...)` with `Env = env` (before `dedupEnv`) and `Stdin`, `Stdout`,
+/// `Stderr` set to `os.Stdin`, `os.Stdout`, `os.Stderr` (fds 0, 1 and 2 passed as they are,
+/// close-on-exec cleared), then `Run()`: the child's wait status. This is how tbls runs an
+/// external subcommand `tbls-<name>` (`cmd/root.go`). argv is `[bin, args...]`; the
+/// environment keeps Go's order (`std::process::Command` sorts it). Arguments are Go's bytes.
+///
+/// `bin` must contain a `/` (a bare name goes through `exec.LookPath` again in Go, which the
+/// caller handles).
+pub fn run_inherit(
+    bin: &[u8],
+    args: &[Vec<u8>],
+    env: &[EnvEntry],
+) -> std::result::Result<gosys::process::Wait, StartError> {
+    #[cfg(unix)]
+    {
+        sys::run_inherit(bin, args, env)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (bin, args, env);
+        Err(StartError::Unsupported(
+            "run_inherit is only implemented on Unix".into(),
+        ))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -31,8 +31,8 @@ driver.analyze(&mut s)?;
 - `Mysql::open(driver_dsn, Options)` / `Mysql::open_mariadb(driver_dsn, Options)`: what
   `datasource.Analyze` does for the `mysql` dburl driver (`dburl.Open` = go-sql-driver
   `ParseDSN` of the driver DSN, then `db.Ping()`), then `mysql.New` / `mariadb.New`.
-  `Mysql::new(Conn, Options)`, `Mysql::new_mariadb(Conn, Options)`,
-  `enable_maria_mode()`, `connection()`.
+  `Mysql::new(Conn, Options)`, `Mysql::new_mariadb(Conn, Options)` (the connection seeds
+  the pool as `db.Ping()` leaves it), `enable_maria_mode()`.
 - `Mysql::analyze(&self, &mut Schema)` (Go `Analyze`, with the process-wide support flags),
   `Mysql::analyze_with_support(&self, &mut Schema, &mut Support)` (explicit flags),
   `Mysql::info()` (Go `Info`), `support()` (snapshot of the process-wide flags).
@@ -95,9 +95,22 @@ driver.analyze(&mut s)?;
   answers, dropped when it declines (Go prints them itself then).
 - The SQL is `mysql.go`'s byte for byte (`queries.rs`; a unit test checks each string against
   `drivers/mysql/mysql.go`).
-- One connection serves the whole analysis (Go's pool opens a second one while it iterates the
-  tables); rows are read eagerly and processed in the same order, so errors surface at the
-  same point. With two or more system variables Go builds the `SET` in random map order:
+- `database/sql`'s pool is modelled (`Pool` in `mysql.rs`; tbls sets no limits, so at most
+  `defaultMaxIdleConns` = 2 idle connections): each query takes the most recently released
+  idle connection or opens a new one (a full go-sql-driver connect, its log lines and errors
+  included, e.g. `max_user_connections`). The tables query's rows stay open on their
+  connection until the loop ends, so `SHOW CREATE TABLE` / the view definition query run on
+  a second connection, as in Go. A reused connection first gets `ResetSession`'s liveness
+  check (`checkConnLiveness`, a non-blocking read on the raw socket, under TLS too).
+  `driver.ErrBadConn` (a prepared statement larger than `maxAllowedPacket`) closes the
+  connection and retries like `db.retry`: twice from the pool, then on a new connection.
+- Rows are read eagerly and processed in the same order. A read error in the middle of a
+  result set (the server or a proxy closes the connection) ends the rows like `rows.Next()`:
+  the Go driver never checks `rows.Err()`, so the analysis goes on with the rows read so far,
+  the connection is discarded and the next query runs on another one; the
+  `packets.go:... unexpected EOF` log line is printed when processing reaches it (not when
+  processing an earlier row fails first). `QueryRow(SELECT version())` returns such an error
+  (`Row.Scan` closes the rows). With two or more system variables Go builds the `SET` in random map order:
   the port uses the DSN order and declines if the `SET` fails or two of them are
   character-set/collation variables (where the order matters).
 - go-sql-driver requests MariaDB's `CACHE_METADATA` extended capability when the server has
@@ -137,6 +150,9 @@ driver.analyze(&mut s)?;
 - `strict=...` in the DSN (go-sql-driver panics).
 - I/O timeouts: a `readTimeout`/`writeTimeout` below 1 ms (Go's deadline races the
   syscall), and any read or write timeout that fires (Go's outcome depends on timing).
+- A pooled connection that fails `ResetSession`'s liveness check (the server closed it while
+  idle, or sent something): Go logs `closing bad idle connection: ...` and retries on
+  another connection; whether the close is seen before the next query is timing.
 - Write errors, read errors other than EOF / errno texts on plain TCP / Go-texted TLS errors
   (gohttp), packets out of sequence (Go logs `[warn] unexpected sequence nr` and goes on),
   malformed packets Go would panic on, zlib errors in compressed packets, LOCAL INFILE
@@ -189,6 +205,45 @@ Differential against Go `./tbls` (2026-12-10), probe sources in `tests/probes/`:
 Declines in `my_cases.py.txt`: `strict=true` (Go panics, 3), MySQL 5.7 over TLS (Go
 and rustls both get a `handshake_failure` alert, gohttp declines it, 8), `readTimeout` /
 `writeTimeout=1ns` (2), the `udp` transport (Go hangs, 1).
+
+### Adversarial verification (2026-12-11)
+
+`tests/probes/verify/`, run with the same `run.py.txt` (Go `./tbls` vs the front door):
+throwaway servers `verify-servers.sh.txt` (`w7v-*`: MySQL 8.4.13, 8.0.46, 9.7.4, 5.6.51,
+MariaDB 10.5.29, 11.4.14, all with TLS and unix sockets; the testdata DDLs, every
+`tests/fixtures/sql` script, `adv_my8.sql.txt` / `adv_maria.sql.txt` (invisible and
+functional indexes, spatial / fulltext indexes, generated columns, CHECK constraints,
+partitions, composite and cross-database foreign keys, emoji names, odd defaults), users
+for every auth plugin, account limits (`MAX_USER_CONNECTIONS 1/2`, `MAX_QUERIES_PER_HOUR`),
+`REQUIRE SSL` / `X509`, expired and locked accounts, column-only grants); `proxy2.py.txt`
+(started per case by `px.sh.txt`, TCP or unix) truncates a chosen connection after N bytes
+in either direction, refuses the N-th connection, or closes a connection while it is idle in
+the pool after its k-th command; `proxy.py`-style plugin rewriting (every connect logs).
+
+| suite | cases | identical | declined | mismatched |
+|---|---:|---:|---:|---:|
+| `v1`: 6 servers x fixture/adv/system schemas, TLS, auth, limits, unix, params | 408 | 404 | 4 | 0 |
+| `v2`: server closes a pooled connection while idle (after the k-th command) | 45 | 24 | 21 | 0 |
+| `v3`: truncation of connection 1 / 2 after N bytes (TCP) | 322 | 320 | 2 | 0 |
+| `v4`: truncation with compress / interpolateParams / TLS / MariaDB, connection 3, client side, refused N-th connection, `checkConnLiveness=false` | 402 | 399 | 3 | 0 |
+| `v5`: `maxAllowedPacket` sweep (ErrBadConn retries) with logging connects | 171 | 171 | 0 | 0 |
+| `v6`: unix-socket idle close / truncation, non-UTF-8 charsets, server `max_allowed_packet=1024` | 118 | 101 | 17 | 0 |
+| `v7`: 17 MB view definitions and rows of exactly 0xffffff bytes (text, binary, compress, TLS) | 32 | 32 | 0 | 0 |
+| `v8`: 50 session variables in the DSN on 6 servers (`lc_messages`, `sql_select_limit`, `max_join_size`, `resultset_metadata`, ...) | 318 | 314 | 4 | 0 |
+| `my_cases.py.txt` rerun on the w7v servers (5.7 cases on 5.6) | 276 | 270 | 6 | 0 |
+
+Found and fixed: (1) a server closing an idle pooled connection: Go's `ResetSession` notices
+it and retries on another connection (exit 0 plus a `closing bad idle connection: EOF` log
+line), the port failed with `invalid connection` (12 of 45 `v2` cases; now detected and
+declined: whether the close arrives before the next query is timing, Go itself answers
+either way); (2) a connection lost in the middle of a result set: Go silently keeps the rows
+read so far (`rows.Err()` is never checked) and continues on a new connection, possibly
+exiting 0 with a partial schema or failing later; the port failed at once (61 of 322 `v3`
+cases); (3) `driver.ErrBadConn` retries took new connections instead of the pool's idle
+ones (visible as extra connect log lines). Declines: `maria_binary` (non-UTF-8, 4),
+non-UTF-8 charsets (`sjis`, `latin1` with emoji names, 10), Go panics (nil table after a
+truncated or limited tables query, 8), the timing-dependent idle close (all `v2` cases that
+detect it, 7 unix ones in `v6`), a write error after the server closed (`v4`, Go retries).
 
 `tests/live.rs` (needs the compose databases, `make db`, and `TBLS_LIVE_DB=1`):
 

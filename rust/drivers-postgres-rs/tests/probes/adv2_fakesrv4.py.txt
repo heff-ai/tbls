@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Fake catalog servers (verifier) on 127.0.0.1:45820-45899 (second verifier): odd values in
+catalog values, after a trust login. Every query (simple and extended) gets scripted rows."""
+import socket, struct, threading, time
+
+def msg(t, body=b""):
+    return t + struct.pack("!i", len(body) + 4) + body
+
+def recv_msg(c):
+    hdr = c.recv(5, socket.MSG_WAITALL)
+    if len(hdr) < 5:
+        return None, None
+    n = struct.unpack("!i", hdr[1:])[0]
+    return hdr[:1], c.recv(n - 4, socket.MSG_WAITALL) if n > 4 else b""
+
+def read_startup(c):
+    while True:
+        hdr = c.recv(4, socket.MSG_WAITALL)
+        if len(hdr) < 4:
+            return None
+        n = struct.unpack("!i", hdr)[0]
+        body = c.recv(n - 4, socket.MSG_WAITALL)
+        if struct.unpack("!i", body[:4])[0] == 80877103:
+            c.sendall(b"N"); continue
+        return body
+
+def rowdesc(cols):
+    b = struct.pack("!h", len(cols))
+    for name, oid in cols:
+        b += name.encode() + b"\0" + struct.pack("!ihihih", 0, 0, oid, -1, -1, 0)
+    return msg(b"T", b)
+
+def datarow(vals):
+    b = struct.pack("!h", len(vals))
+    for v in vals:
+        b += struct.pack("!i", -1) if v is None else struct.pack("!i", len(v)) + v
+    return msg(b"D", b)
+
+
+V = b"PostgreSQL 16.1 on x86_64-pc-linux-gnu"
+TEXT, NAME, BOOL, OID, CHAR, BYTEA, INT4, TEXTARR, NAMEARR = 25, 19, 16, 26, 18, 17, 23, 1009, 1003
+# default answers: two tables (a view and a base table with a FK to itself)
+DEFAULT = {
+    "tables": ([("oid", OID), ("table_name", NAME), ("table_type", TEXT), ("table_schema", NAME), ("table_comment", TEXT)],
+               [[b"16384", b"t", b"BASE TABLE", b"public", b"tc"], [b"16390", b"v", b"VIEW", b"public", None]]),
+    "viewdef": ([("pg_get_viewdef", TEXT)], [[b" SELECT t.id\n   FROM t;"]]),
+    "constraints": ([("name", NAME), ("def", TEXT), ("type", CHAR), ("?column?", TEXT), ("array_agg", NAMEARR), ("array_agg", NAMEARR), ("comment", TEXT)],
+                    [[b"t_pkey", b"PRIMARY KEY (id)", b"p", None, b"{id}", None, None],
+                     [b"t_r_fkey", b"FOREIGN KEY (r) REFERENCES t(id)", b"f", b"public.t", b"{r}", b"{id}", b"cc"]]),
+    "triggers": ([("tgname", NAME), ("pg_get_triggerdef", TEXT), ("comment", TEXT)], []),
+    "columns": ([("column_name", NAME), ("column_default", TEXT), ("attgenerated", CHAR), ("is_nullable", BOOL), ("data_type", TEXT), ("comment", TEXT)],
+                [[b"id", None, b"", b"f", b"integer", None], [b"r", b"1", b"", b"t", b"integer", b"rc"]]),
+    "indexes": ([("indexname", NAME), ("indexdef", TEXT), ("array_agg", NAMEARR), ("comment", TEXT)],
+                [[b"t_pkey", b"CREATE UNIQUE INDEX t_pkey ON public.t USING btree (id)", b"{id}", None]]),
+    "prokind": ([("column_name", NAME)], [[b"prokind"]]),
+    "functions": ([("schema_name", NAME), ("specific_name", NAME), ("text", TEXT), ("return_type", NAME), ("arguments", TEXT)],
+                  [[b"public", b"f", b"FUNCTION", b"int4", b"a integer"]]),
+    "enums": ([("nspname", NAME), ("enum_name", NAME), ("enum_values", NAMEARR)], [[b"public", b"e", b"{a,b}"]]),
+}
+
+def col(key, i, v):
+    def f(d):
+        cols, rows = d[key]
+        return cols, [r[:i] + [v] + r[i + 1:] for r in rows]
+    return {key: f}
+
+def coltype(key, i, oid):
+    def f(d):
+        cols, rows = d[key]
+        return cols[:i] + [(cols[i][0], oid)] + cols[i + 1:], rows
+    return {key: f}
+
+def rows(key, rs):
+    return {key: lambda d: (d[key][0], rs)}
+
+def ncols(key, n):
+    return {key: lambda d: (d[key][0][:n], [r[:n] for r in d[key][1]])}
+
+SCEN = {}
+def scen(port, *mods):
+    m = {}
+    for x in mods:
+        for k, f in x.items():
+            if k in m:
+                g = m[k]
+                m[k] = (lambda f, g, k: lambda d: f({**d, k: g(d)}))(f, g, k)
+            else:
+                m[k] = f
+    SCEN[port] = m
+
+p = 45820
+for v in (b"yes", b"true", b"1", b"TRUE", b"x", b"", None, b"t "):
+    scen(p, col("columns", 3, v)); p += 1                        # 45820-45827 is_nullable (bool)
+for v in (b"yes", b"true", b"1", b"t", b"f", b"", None):
+    scen(p, coltype("columns", 3, TEXT), col("columns", 3, v)); p += 1   # 45828-45834 is_nullable as text
+for v in (b"s", b"v", b"x", b"ss", None):
+    scen(p, col("columns", 2, v)); p += 1                        # 45835-45839 attgenerated
+for v in (b'{"a,b",NULL,c}', b"{{r,s},{t,u}}", b"[1:1]={r}", b"{r", b"", b"{}", b'{"r"}', b"{NULL}", b'{"NULL"}', b"{ r }", b'{r,"x\\"y"}', None):
+    scen(p, col("constraints", 4, v)); p += 1                    # 45840-45851 FK column array
+for v in (b"{a,NULL}", b"{}", b'{"a\\\\b","c d"}', b"{{a}}", b"[0:1]={a,b}", b"{a,b", None, b"{ a , b }"):
+    scen(p, col("enums", 2, v)); p += 1                          # 45852-45859 enum values
+scen(p, col("constraints", 1, None)); p += 1                     # 45860 def NULL
+scen(p, col("constraints", 2, b"x")); p += 1                     # 45861 type x
+scen(p, col("constraints", 2, None)); p += 1                     # 45862 type NULL
+scen(p, col("functions", 3, None)); p += 1                       # 45863 return_type NULL
+scen(p, col("functions", 4, None)); p += 1                       # 45864 arguments NULL
+scen(p, rows("viewdef", [[None]])); p += 1                       # 45865 viewdef NULL
+scen(p, rows("viewdef", [[b"a;"], [b"SELECT 1 FROM x;;"]])); p += 1  # 45866 two rows
+scen(p, rows("viewdef", [])); p += 1                             # 45867 no rows
+scen(p, rows("triggers", [[b"tg", None, None]])); p += 1          # 45868 trigger def NULL
+scen(p, ncols("columns", 5)); p += 1                             # 45869 5 columns
+scen(p, ncols("indexes", 3)); p += 1                             # 45870 3 columns
+scen(p, col("indexes", 2, b"{NULL,id}")); p += 1                 # 45871
+scen(p, col("constraints", 1, b"FOREIGN KEY (r) REFERENCES other(id)")); p += 1  # 45872 unknown parent
+scen(p, col("constraints", 1, b"FOREIGN KEY (zz) REFERENCES t(id)")); p += 1     # 45873 unknown column
+scen(p, rows("prokind", [[None]])); p += 1                       # 45874
+scen(p, rows("prokind", [])); p += 1                             # 45875 -> functions95
+scen(p, col("tables", 2, b"MATERIALIZED VIEW")); p += 1          # 45876
+scen(p, col("functions", 2, b"a")); p += 1                       # 45877 prokind a
+scen(p, coltype("columns", 3, INT4), col("columns", 3, b"1")); p += 1  # 45878 int4 nullable
+scen(p, coltype("enums", 2, TEXT)); p += 1                       # 45879 enum array typed text
+scen(p, coltype("constraints", 4, TEXT)); p += 1                 # 45880 array typed text
+scen(p, rows("columns", [[b"id", None, b"", b"f", b"integer", None]] * 2)); p += 1  # 45881 duplicate column
+scen(p, rows("tables", [[b"16384", b"t", b"BASE TABLE", b"public", None]] * 2)); p += 1  # 45882 duplicate table
+scen(p, col("columns", 4, None)); p += 1                         # 45883 data_type NULL
+scen(p, col("columns", 0, b"")); p += 1                          # 45884 empty column name
+scen(p, col("tables", 1, b"")); p += 1                           # 45885 empty table name
+scen(p, col("constraints", 1, b"FOREIGN KEY (r) REFERENCES t(id) MATCH FULL ON DELETE SET NULL (r)")); p += 1  # 45886
+scen(p, col("constraints", 1, b"FOREIGN KEY (r, PERIOD r) REFERENCES t(id, PERIOD id)")); p += 1  # 45887
+scen(p, col("constraints", 1, b"FOREIGN KEY (r) REFERENCES  t (id)")); p += 1  # 45888 two spaces
+scen(p, col("constraints", 1, b"FOREIGN KEY (r) REFERENCES t\t(id)")); p += 1  # 45889 tab
+scen(p, col("viewdef", 0, b" SELECT x.a\n   FROM (public.t x\n     JOIN \"Q\".\"u v\" ON ((1 = 1)));")); p += 1  # 45890
+scen(p, col("viewdef", 0, b"WITH RECURSIVE r AS (SELECT 1) SELECT * FROM r, LATERAL generate_series(1,2) JOIN t ON true")); p += 1  # 45891
+scen(p, col("columns", 5, b"x" * 300000)); p += 1                # 45892 big comment
+scen(p, col("tables", 0, b"00016384")); p += 1                   # 45893 leading zeros
+scen(p, col("constraints", 4, b'{"a\\b"}')); p += 1              # 45894 backslash escape
+scen(p, coltype("tables", 0, INT4)); p += 1                      # 45895 oid as int4
+scen(p, coltype("tables", 0, 20), col("tables", 0, b"9223372036854775807")); p += 1  # 45896 int8 max
+scen(p, coltype("tables", 0, 20), col("tables", 0, b"-5")); p += 1  # 45897 int8 negative
+scen(p, coltype("functions", 2, BYTEA), col("functions", 2, b"\\x41")); p += 1  # 45898 bytea type
+
+def answer_cols(q):
+    q = q.decode(errors="replace")
+    if "version()" in q: return "version"
+    if "current_schema()" in q: return "schema"
+    if q.startswith("SHOW search_path"): return "sp"
+    if "current_user" in q: return "user"
+    if "FROM pg_class AS cls" in q: return "tables"
+    if "pg_get_viewdef" in q: return "viewdef"
+    if "FROM pg_constraint" in q: return "constraints"
+    if "FROM pg_trigger" in q: return "triggers"
+    if "FROM pg_attribute AS attr" in q and "pg_index" not in q: return "columns"
+    if "FROM pg_index" in q: return "indexes"
+    if "information_schema.columns" in q: return "prokind"
+    if "FROM pg_proc" in q: return "functions"
+    if "pg_enum" in q: return "enums"
+    return None
+
+def data(key, sc):
+    d = dict(DEFAULT)
+    d["version"] = ([("version", TEXT)], [[V]])
+    d["schema"] = ([("current_schema", NAME)], [[b"public"]])
+    d["sp"] = ([("search_path", TEXT)], [[b'"$user", public']])
+    d["user"] = ([("current_user", NAME)], [[b"postgres"]])
+    if key in sc:
+        return sc[key](d)
+    return d.get(key, ([("x", TEXT)], []))
+
+def serve_queries(c, sc):
+    q = b""
+    while True:
+        t, body = recv_msg(c)
+        if t is None or t == b"X":
+            return
+        if t == b"Q":
+            key = answer_cols(body.rstrip(b"\0"))
+            cols, rs = data(key, sc)
+            out = rowdesc(cols) + b"".join(datarow(r) for r in rs) + msg(b"C", b"SELECT %d\0" % len(rs))
+            c.sendall(out + msg(b"Z", b"I"))
+        elif t == b"P":
+            q = body[1:].split(b"\0")[0]
+        elif t == b"D":
+            pass
+        elif t == b"S":
+            key = answer_cols(q)
+            cols, rs = data(key, sc)
+            c.sendall(msg(b"1") + msg(b"t", struct.pack("!h", 1) + struct.pack("!i", 26)) + rowdesc(cols) + msg(b"Z", b"I"))
+            while True:
+                t2, _ = recv_msg(c)
+                if t2 is None:
+                    return
+                if t2 == b"S":
+                    out = b"".join(datarow(r) for r in rs) + msg(b"C", b"SELECT %d\0" % len(rs))
+                    c.sendall(msg(b"2") + out + msg(b"Z", b"I"))
+                    break
+
+def handle(c, port):
+    try:
+        if read_startup(c) is None:
+            return
+        c.sendall(msg(b"R", struct.pack("!i", 0)) + msg(b"S", b"server_version\x0016.1\x00") + msg(b"K", struct.pack("!ii", 1, 2)) + msg(b"Z", b"I"))
+        serve_queries(c, SCEN[port])
+    except OSError:
+        pass
+    finally:
+        c.close()
+
+def serve(port):
+    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", port)); s.listen(16)
+    while True:
+        c, _ = s.accept()
+        threading.Thread(target=handle, args=(c, port), daemon=True).start()
+
+if __name__ == "__main__":
+    SCEN[45819] = {}
+    for port in SCEN:
+        threading.Thread(target=serve, args=(port,), daemon=True).start()
+    while True:
+        time.sleep(3600)

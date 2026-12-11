@@ -222,6 +222,44 @@ fn read_exception(r: &mut Reader) -> Result<Error> {
     Ok(Error::Go(format!("code: {code}, message: {message}")))
 }
 
+/// The zone names in Go 1.27.3's embedded tzdata (`time/tzdata`, the `timetzdata` build tag
+/// of the reference and release builds).
+const EMBEDDED_ZONES: &str = include_str!("tznames.txt");
+
+/// clickhouse-go's `timezone.Load(name)` (the server's time zone in the native hello and in
+/// the HTTP hello query) succeeds: `UTC`, `Local`, the empty name, a `Fixed/UTC±HH:MM:SS`
+/// name, or a zone of Go's embedded tzdata (`time.LoadLocation` always falls back to it).
+/// Any other name is `Unsupported`: Go's answer then depends on the system's zoneinfo files
+/// and `ZONEINFO`, and its error text is not reproduced.
+pub(crate) fn check_timezone(name: &str) -> Result<()> {
+    let fixed = |s: &str| -> bool {
+        let Some(rest) = s
+            .strip_prefix("Fixed/UTC+")
+            .or_else(|| s.strip_prefix("Fixed/UTC-"))
+        else {
+            return false;
+        };
+        let b = rest.as_bytes();
+        b.len() == 8
+            && b[2] == b':'
+            && b[5] == b':'
+            && [0, 1, 3, 4, 6, 7].iter().all(|&i| b[i].is_ascii_digit())
+            && b[3] <= b'5'
+            && b[6] <= b'5'
+    };
+    if name.is_empty()
+        || name == "UTC"
+        || name == "Local"
+        || fixed(name)
+        || EMBEDDED_ZONES.lines().any(|l| l == name)
+    {
+        return Ok(());
+    }
+    Err(unsupported(format!(
+        "server time zone {name:?} is not in Go's embedded tzdata (timezone.Load)"
+    )))
+}
+
 /// Go's `TCPAddr.String()`.
 fn addr_text(a: &SocketAddr) -> String {
     match a {
@@ -240,9 +278,9 @@ impl Conn {
     /// `dial` (`conn.go`) for one address: connect (TLS when `secure`), hello, addendum.
     /// `conn_id` is the `stdConnOpener` connection number (1 for tbls' only connection).
     pub fn open(opt: &Options, addr: &str, conn_id: u64) -> Result<Conn> {
-        if opt.dial_timeout_negative || opt.read_timeout_negative {
+        if opt.dial_timeout_negative {
             return Err(unsupported(
-                "a negative dial_timeout / read_timeout (Go's deadline is already past)",
+                "a negative dial_timeout (Go's dial deadline is already past)",
             ));
         }
         let (net, tcp_local, remote) = match &opt.tls {
@@ -302,6 +340,13 @@ impl Conn {
         // handshake: the read deadline is the dial timeout (SetDeadline overrides).
         c.set_read_timeout(opt.dial_timeout)?;
         c.handshake(opt, &addr_text(&remote), conn_id)?;
+        if opt.read_timeout_negative {
+            // The handshake runs under the dial deadline; the ping's read deadline would
+            // already be past (an i/o timeout whose text carries the addresses).
+            return Err(unsupported(
+                "a negative read_timeout (Go's read deadline is already past)",
+            ));
+        }
         c.set_read_timeout(opt.read_timeout)?;
         if c.revision >= REV_ADDENDUM {
             let mut b = Buffer::default();
@@ -357,7 +402,7 @@ impl Conn {
         self.flush(&b)?;
         if self.reader.at_eof().unwrap_or(false) {
             return Err(Error::Go(format!(
-                "handshake: failed to read packet from {remote} (conn_id={conn_id}, auth_db={}): EOF",
+                "handshake: failed to read packet from {remote} (conn_id={conn_id}, auth_db={}): read: EOF",
                 opt.database
             )));
         }
@@ -376,6 +421,7 @@ impl Conn {
                 if s.revision >= REV_SERVER_TIMEZONE {
                     // Go loads it with timezone.Load (tzdata is embedded in tbls).
                     s.timezone = r.string()?;
+                    check_timezone(&s.timezone)?;
                 }
                 if s.revision >= REV_SERVER_DISPLAY_NAME {
                     s.display_name = r.string()?;
@@ -387,8 +433,9 @@ impl Conn {
                 }
                 self.server = s;
             }
-            // Go returns no error here; the revision check below then fails.
-            SERVER_END_OF_STREAM => {}
+            // Go returns from the handshake without an error and without the revision
+            // check: the connection keeps revision 54460 and an empty server hello.
+            SERVER_END_OF_STREAM => return Ok(()),
             p => {
                 return Err(Error::Go(format!(
                     "[handshake] unexpected packet [{p}] from server"

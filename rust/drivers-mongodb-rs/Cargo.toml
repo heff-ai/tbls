@@ -25,6 +25,8 @@ getrandom = { version = "0.2", default-features = false }
 # crypto/x509, net/http (pure Rust: rustls + RustCrypto, see their READMEs).
 gonet = { path = "../crates/gonet" }
 gohttp = { path = "../crates/gohttp" }
+# Go's errno texts (`dial unix ...: connect: <errno>`).
+gosys = { path = "../crates/gosys" }
 # MONGODB-AWS credential providers: the environment view, os.ReadFile texts and RFC 3339
 # parsing shared with the AWS SDK port (crates/awscore), Go's encoding/json texts (gcpauth).
 awscore = { path = "../crates/awscore" }

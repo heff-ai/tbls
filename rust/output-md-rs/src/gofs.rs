@@ -16,6 +16,9 @@ pub struct GoEnv {
     pub cwd: Option<String>,
     /// go-runewidth `EastAsianWidth`.
     pub east_asian: bool,
+    /// An escaped run (`config_rs::argbytes`): paths hold escapes for bytes that are not
+    /// UTF-8; the file system sees the bytes, and directory entries come back escaped.
+    pub escaped: bool,
 }
 
 impl GoEnv {
@@ -24,6 +27,7 @@ impl GoEnv {
         GoEnv {
             cwd: None,
             east_asian: crate::runewidth::default_east_asian(),
+            escaped: false,
         }
     }
 
@@ -48,9 +52,14 @@ impl GoEnv {
 
     /// The OS path for a Go path (relative ones against `cwd` when given).
     pub(crate) fn os_path(&self, p: &str) -> PathBuf {
-        match &self.cwd {
-            Some(c) if !gosys::filepath::is_abs(p) => PathBuf::from(gopath::join(c, p)),
-            _ => PathBuf::from(p),
+        let text = match &self.cwd {
+            Some(c) if !gosys::filepath::is_abs(p) => gopath::join(c, p),
+            _ => p.to_string(),
+        };
+        if self.escaped {
+            config_rs::argbytes::os_path(&text)
+        } else {
+            PathBuf::from(text)
         }
     }
 }
@@ -195,13 +204,16 @@ pub(crate) fn read_dir_names(env: &GoEnv, path: &str) -> Result<Vec<String>> {
     let mut names = Vec::new();
     for ent in rd {
         let ent = ent.map_err(|e| Error::Unsupported(format!("readdirent {path}: {e}")))?;
-        let name = ent
-            .file_name()
-            .into_string()
-            .map_err(|_| Error::Unsupported(format!("non-UTF-8 file name in {path}")))?;
+        let name = if env.escaped {
+            config_rs::argbytes::escape_os(&ent.file_name())
+        } else {
+            ent.file_name().into_string().ok()
+        }
+        .ok_or_else(|| Error::Unsupported(format!("non-UTF-8 file name in {path}")))?;
         names.push(name);
     }
-    names.sort();
+    // Go sorts the names' bytes.
+    names.sort_by_cached_key(|n| config_rs::argbytes::unescape(n));
     Ok(names)
 }
 

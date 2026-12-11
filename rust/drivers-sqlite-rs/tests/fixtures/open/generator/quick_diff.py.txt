@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Quick differential: q.py [--files a,b] [--sh CMD] DSN... ; {d} = case dir. Prints SAME/DIFF/DECL."""
+import json, os, shutil, subprocess, sys, hashlib
+W = os.path.dirname(os.path.abspath(__file__))
+GO = os.path.join(W, 'goprobe')
+RS = os.environ.get('RS', '/home/user/tbls/rust/drivers-sqlite-rs/target/debug/examples/dsnprobe')
+args = sys.argv[1:]
+files = ['plain.db']; sh = None
+while args and args[0].startswith('--'):
+    if args[0] == '--files': files = [f for f in args[1].split(',') if f]; args = args[2:]
+    elif args[0] == '--sh': sh = args[1]; args = args[2:]
+base = os.path.join(W, 'qrun'); shutil.rmtree(base, ignore_errors=True)
+def one(probe, side, dsn):
+    d = os.path.join(base, side); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    for f in files:
+        src, _, dst = f.partition(':')
+        p = src if src.startswith('/') else (os.path.join('/home/user/tbls/rust/crates/sqlite-catalog/tests/fixtures', src[1:]) if src.startswith('@') else os.path.join(W, 'fx', src))
+        shutil.copy(p, os.path.join(d, dst or os.path.basename(src)))
+    if sh: subprocess.run(sh.replace('{d}', d), shell=True, cwd=d, check=True)
+    p = subprocess.run([probe, 'analyze', dsn.replace('{d}', d)], cwd=d, capture_output=True, timeout=60)
+    try: r = json.loads(p.stdout.decode().strip().splitlines()[-1])
+    except Exception: r = {'crash': p.returncode, 'stderr': p.stderr.decode()[-500:]}
+    r.pop('dsn', None)
+    for k in r:
+        if isinstance(r[k], str): r[k] = r[k].replace(d, '{d}')
+    return r
+for dsn in args:
+    g = one(GO, 'go', dsn); r = one(RS, 'rs', dsn)
+    v = 'DECL' if 'unsupported' in r else ('SAME' if g == r else 'DIFF')
+    short = lambda x: {k: (v[:150] if isinstance(v, str) else v) for k, v in x.items()}
+    print(v, dsn, json.dumps(short(g)) if v != 'SAME' or os.environ.get('V') else (g.get('error') or 'ok'), '' if v == 'SAME' else ' RS=' + json.dumps(short(r)))

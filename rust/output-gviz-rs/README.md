@@ -141,3 +141,9 @@ databases):
 Development tool: `cargo run --release --example render -- <svg|png|jpg> <font-or-"">
 <in.dot> <out>...` (`NO_LABEL_FIX=1` switches the label fix off, `LABEL_STATS=1` prints
 label statistics).
+
+## Doc paths that are not UTF-8
+
+In the front door's escaped run (`c.escaped()`, `config_rs::argbytes`), `gostd::mkdir_all`,
+`create` and `lexists` use the bytes the escapes in `c.doc_path` stand for; the printed paths
+keep the escapes, which `cmd-rs` turns into Go's bytes.

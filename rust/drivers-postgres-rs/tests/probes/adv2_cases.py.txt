@@ -1,0 +1,311 @@
+# Second verifier (2026-12-11): the adversarial case files, one section per file of the
+# scratch directory (split at the "# === <file>" lines, each is a run.py cases file).
+# fake4 needs adv2_fakesrv4.py.txt running, fake5 adv2_fakesrv5.py.txt.
+
+# === ver_cases.py
+# Second verifier: PostgreSQL 10-18 (w7x-pg<v> on 457<v>), testdata DDL and x_schema.sql.
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=60):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+def u(v, db, q="sslmode=disable", user="postgres:pgpass"):
+    return f"pg://{user}@localhost:{45700 + v}/{db}" + ("?" + q if q else "")
+for v in (10, 11, 12, 13, 14, 15, 16, 17, 18):
+    for db in ("testdb", "t95", "xs"):
+        c(f"v{v}-{db}-json", u(v, db))
+        c(f"v{v}-{db}-ls", u(v, db), args=["ls"])
+        c(f"v{v}-{db}-md", u(v, db), args=["out", "-t", "md"])
+        c(f"v{v}-{db}-doc", config=f"dsn: {u(v, db)}\ndocPath: dbdoc\ner:\n  skip: true\n", args=["doc"])
+    c(f"v{v}-default-ssl", u(v, "xs", q=""))
+    c(f"v{v}-require", u(v, "xs", q="sslmode=require"))
+    c(f"v{v}-lint", config=f"dsn: {u(v, 'xs')}\nlint:\n  requireColumnComment:\n    enabled: true\n  requireTableComment:\n    enabled: true\n", args=["lint"])
+for db in ("fkquote", "virt", "fkcomma", "fkdot", "fkambig", "fkparen", "period", "nnull"):
+    c(f"v18-{db}-json", u(18, db))
+c("v18-xs-yaml", u(18, "xs"), args=["out", "-t", "yaml"])
+c("v18-xs-dot", u(18, "xs"), args=["out", "-t", "dot"])
+c("v18-xs-mermaid", u(18, "xs"), args=["out", "-t", "mermaid"])
+c("v18-xs-plantuml", u(18, "xs"), args=["out", "-t", "plantuml"])
+c("v18-xs-config", u(18, "xs"), args=["out", "-t", "config"])
+c("v18-xs-include", config=f"dsn: {u(18, 'xs')}\ninclude:\n  - s1.*\n  - '\"Upper\".*'\n", args=["out", "-t", "json"])
+c("v18-xs-exclude", config=f"dsn: {u(18, 'xs')}\nexclude:\n  - s1.users\n", args=["out", "-t", "json"])
+c("v18-xs-viewpoint", config=f"dsn: {u(18, 'xs')}\nviewpoints:\n  - name: vp\n    desc: d\n    tables:\n      - s1.orders\n      - s1.users\n", args=["out", "-t", "json"])
+c("v18-xs-diff", config=f"dsn: {u(18, 'xs')}\ndocPath: dbdoc\ner:\n  skip: true\n", args=["diff"])
+
+# === rt_cases.py
+# Second verifier: role-level server settings and privileges on w7x-pg17 (45717).
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=60):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+def u(user, db="xs", q="sslmode=disable", pw="pw"):
+    return f"pg://{user}:{pw}@localhost:45717/{db}" + ("?" + q if q else "")
+PGPASS = {".pgpass": (0o644, "*:*:*:*:pw\n")}
+for role in ("st1", "st50", "tt", "idle", "idle1", "sp", "spempty", "setrole", "lowpriv", "logall", "ro", "wm", "dbg", "ses"):
+    for db in ("xs", "many"):
+        c(f"{role}-{db}", u(role, db))
+        c(f"{role}-{db}-pgpass", f"pg://{role}@localhost:45717/{db}?sslmode=disable", files=PGPASS)
+c("lowpriv-t95", u("lowpriv", "t95"))
+c("lowpriv-testdb", u("lowpriv", "testdb"))
+c("idle-many-doc", config=f"dsn: {u('idle', 'many')}\ndocPath: dbdoc\ner:\n  skip: true\n", args=["doc"])
+c("idle-many-pgpass-ls", f"pg://idle@localhost:45717/many?sslmode=disable", files=PGPASS, args=["ls"])
+c("opt-idle", u("postgres", "many", q="sslmode=disable&options=-c%20idle_session_timeout%3D100", pw="pgpass"))
+c("opt-idle-pgpass", "pg://postgres@localhost:45717/many?sslmode=disable&options=-c%20idle_session_timeout%3D100", files={".pgpass": (0o644, "*:*:*:*:pgpass\n")})
+c("opt-st", u("postgres", "many", q="sslmode=disable&options=-c%20statement_timeout%3D1", pw="pgpass"))
+c("rt-param-st", u("postgres", "many", q="sslmode=disable&statement_timeout=1", pw="pgpass"))
+c("rt-param-idle", u("postgres", "many", q="sslmode=disable&idle_session_timeout=50", pw="pgpass"))
+c("rt-param-idle-pgpass", "pg://postgres@localhost:45717/many?sslmode=disable&idle_session_timeout=50", files={".pgpass": (0o644, "*:*:*:*:pgpass\n")})
+
+# === tls_cases.py
+# Second verifier: server certificate and TLS parameter variants (w7x-* on 457xx).
+P = "/tmp/claude-0/s/471792556918/scratchpad/w7x-pg/pki"
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=60):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+def u(port, q="", host="localhost", user="postgres:pgpass"):
+    return f"pg://{user}@{host}:{port}/testdb" + ("?" + q if q else "")
+SERVERS = {"p521": 45741, "sha1": 45742, "eku": 45743, "ku": 45744, "crit": 45745, "uri": 45746, "neg": 45747,
+           "pss": 45748, "rsa1024": 45749, "nonca": 45750, "nc": 45751, "pl": 45752, "future": 45753, "rsa8200": 45754,
+           "cbc12": 45755, "chacha12": 45756, "p521kx12": 45757, "p521kx13": 45758, "p384kx13": 45759, "ccm13": 45760,
+           "chacha13": 45761, "ffdhe13": 45762, "x448": 45763, "sha384-12": 45764, "cbc256-12": 45765}
+for tag, port in SERVERS.items():
+    c(f"{tag}-default", u(port))
+    c(f"{tag}-require", u(port, "sslmode=require"))
+    c(f"{tag}-require-root", u(port, f"sslmode=require&sslrootcert={P}/ca.crt"))
+    c(f"{tag}-verify-ca", u(port, f"sslmode=verify-ca&sslrootcert={P}/ca.crt"))
+    c(f"{tag}-verify-full", u(port, f"sslmode=verify-full&sslrootcert={P}/ca.crt"))
+    c(f"{tag}-verify-full-ip", u(port, f"sslmode=verify-full&sslrootcert={P}/ca.crt", host="127.0.0.1"))
+    c(f"{tag}-tls12", u(port, "sslmode=require&ssl_max_protocol_version=TLSv1.2"))
+    c(f"{tag}-dsn-tls", config=f"dsn:\n  url: {u(port)}\n  tls:\n    ca: {P}/ca.crt\n")
+# name-constrained / pathlen intermediates given as the root
+c("nc-root-ncca", u(45751, f"sslmode=verify-full&sslrootcert={P}/ncca.crt"))
+c("nc-root-ncca-ca", u(45751, f"sslmode=verify-ca&sslrootcert={P}/ncca.crt"))
+c("pl-root-int0", u(45752, f"sslmode=verify-ca&sslrootcert={P}/int0.crt"))
+c("nonca-root-nonca", u(45750, f"sslmode=verify-ca&sslrootcert={P}/nonca.crt"))
+c("p521-client-cert", u(45741, f"sslmode=verify-full&sslrootcert={P}/ca.crt&sslcert={P}/client.crt&sslkey={P}/client.key"))
+c("p521kx13-max12", u(45758, "sslmode=require&ssl_max_protocol_version=TLSv1.2"))
+c("cbc12-min13", u(45755, "sslmode=require&ssl_min_protocol_version=TLSv1.3"))
+c("cbc12-prefer", u(45755, "sslmode=prefer"))
+c("cbc12-allow", u(45755, "sslmode=allow"))
+c("ccm13-prefer", u(45760, "sslmode=prefer"))
+c("ccm13-ls", u(45760), args=["ls"])
+
+# === hba_cases.py
+# Second verifier: pg_hba.conf methods (w7x-hba, PostgreSQL 18 on 45770).
+P = "/tmp/claude-0/s/471792556918/scratchpad/w7x-pg/pki"
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=60):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+def u(user, q="sslmode=disable", db="testdb"):
+    return f"pg://{user}@localhost:45770/{db}" + ("?" + q if q else "")
+for user in ("identuser", "identuser:pw", "ldapuser", "ldapuser:x", "ldapsearch:x", "radiususer", "radiususer:x", "rejectuser",
+             "gssu", "gssu:x", "pamu", "pamu:x", "md5stored:pw", "md5stored:bad", "nopw", "nopw:x", "nopwmd5:x", "nopwmd5",
+             "nopwpw", "nopwpw:x", "trustu", "trustu:anything", "sslcert", "nossl", "sslonly:pw", "other", "nosuchuser",
+             "postgres:pgpass", "postgres", "postgres:"):
+    tag = user.replace(":", "-pw-")
+    c(f"hba-{tag}", u(user))
+    c(f"hba-{tag}-require", u(user, "sslmode=require"))
+c("hba-nodb", u("trustu", db="nodb"))
+c("hba-nodb-ssl", u("trustu", "sslmode=require", db="nodb"))
+c("hba-sslcert-cert", u("sslcert", f"sslmode=require&sslcert={P}/client.crt&sslkey={P}/client.key"))
+c("hba-prefer-nossl", u("nossl", "sslmode=prefer"))
+c("hba-allow-sslonly", u("sslonly:pw", "sslmode=allow"))
+c("hba-prefer-sslonly", u("sslonly:pw", "sslmode=prefer"))
+c("hba-gss-require", u("gssu", "sslmode=disable&gssencmode=require"))
+c("hba-gss-prefer", u("gssu", "sslmode=disable&gssencmode=prefer"))
+c("hba-tsa-pgpass", u("trustu", "sslmode=disable&target_session_attrs=read-write"), files={".pgpass": (0o644, "*:*:*:*:x\n")})
+W = {".pgpass": (0o644, "*:*:*:*:x\n")}
+for t in ("100", "20", "1", "300"):
+    c(f"idle{t}-many-pgpass", u("trustu", f"sslmode=disable&idle_session_timeout={t}", db="many"), files=W)
+    c(f"idle{t}-many-pgpass-opt", u("trustu", f"sslmode=disable&options=-c%20idle_session_timeout%3D{t}", db="many"), files=W)
+    c(f"idle{t}-many-pgpass-ls", u("trustu", f"sslmode=disable&idle_session_timeout={t}", db="many"), files=W, args=["ls"])
+c("many-pgpass", u("trustu", "sslmode=disable", db="many"), files=W)
+c("many-pgpass-ssl", u("trustu", "sslmode=require", db="many"), files=W)
+c("many-pgpass-prefer-nossl", u("nossl", "sslmode=prefer", db="many"), files=W)
+
+# === corrupt_cases.py
+# Second verifier: catalog entries whose deparse fails mid-result (w7x-pg17, databases
+# corrupt_* made by copying node trees between relations).
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=60):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+for d in ("corrupt", "corrupt_def", "corrupt_con", "corrupt_idx", "corrupt_trg", "corrupt_fn"):
+    for q in ("sslmode=disable", "sslmode=disable&binary_parameters=yes"):
+        tag = "-bin" if "binary" in q else ""
+        url = f"pg://postgres:pgpass@localhost:45717/{d}?{q}"
+        c(f"{d}{tag}-json", url)
+        c(f"{d}{tag}-ls", url, args=["ls"])
+        c(f"{d}{tag}-md", url, args=["out", "-t", "md"])
+
+# === tsa_cases.py
+# Second verifier: target_session_attrs on PostgreSQL 10-17 (some report neither
+# default_transaction_read_only nor in_hot_standby), read-only roles, odd TimeZone.
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=60):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+for v in (10, 11, 12, 13, 14, 16, 17):
+    for user in ("postgres:pgpass", "rorole:pw", "tzrole:pw"):
+        for tsa in ("any", "read-write", "read-only", "primary", "standby", "prefer-standby"):
+            c(f"v{v}-{user.split(':')[0]}-{tsa}", f"pg://{user}@localhost:{45700+v}/t95?sslmode=disable&target_session_attrs={tsa}")
+    c(f"v{v}-multi-rw", f"pg://rorole:pw@localhost:{45700+v},localhost:{45700+v}/t95?sslmode=disable&target_session_attrs=read-write")
+    c(f"v{v}-tz-param", f"pg://postgres:pgpass@localhost:{45700+v}/t95?sslmode=disable&TimeZone=America/New_York")
+    c(f"v{v}-tz-param-bad", f"pg://postgres:pgpass@localhost:{45700+v}/t95?sslmode=disable&timezone=Not/AZone")
+    c(f"v{v}-dtro-param", f"pg://postgres:pgpass@localhost:{45700+v}/t95?sslmode=disable&default_transaction_read_only=on&target_session_attrs=read-write")
+    c(f"v{v}-hs-param", f"pg://postgres:pgpass@localhost:{45700+v}/t95?sslmode=disable&in_hot_standby=on&target_session_attrs=standby")
+
+# === fake4_cases.py
+# Second verifier: fakesrv4.py scenarios (odd values in every catalog result).
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=30):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+for p in range(45819, 45899):
+    c(f"f4-{p}", f"pg://postgres@localhost:{p}/db?sslmode=disable")
+for p in (45819, 45820, 45835, 45840, 45852, 45869, 45876, 45890):
+    c(f"f4-{p}-bin", f"pg://postgres@localhost:{p}/db?sslmode=disable&binary_parameters=yes")
+    c(f"f4-{p}-rs", f"rs://postgres@localhost:{p}/db?sslmode=disable")
+    c(f"f4-{p}-md", f"pg://postgres@localhost:{p}/db?sslmode=disable", args=["out", "-t", "md"])
+
+# === fake5_cases.py
+# Second verifier: fakesrv5.py (SSLRequest answers, malformed startup messages).
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=30):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+for p in range(45900, 45908):
+    for mode in ("", "require", "prefer", "allow", "verify-full"):
+        c(f"f5-{p}-{mode or 'default'}", f"pg://postgres:pw@localhost:{p}/db" + (f"?sslmode={mode}" if mode else ""))
+for p in range(45910, 45927):
+    c(f"f5-{p}", f"pg://postgres:pw@localhost:{p}/db?sslmode=disable")
+    c(f"f5-{p}-prefer", f"pg://postgres:pw@localhost:{p}/db?sslmode=prefer")
+
+# === multi_cases.py
+# Second verifier: database/sql's second pooled connection reaching another host of a
+# multi-host DSN (role "one" has CONNECTION LIMIT 1 on 45717 only).
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=60):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+c("multi-limit-json", "pg://one:pw@localhost:45717,localhost:45716/xs?sslmode=disable")
+c("multi-limit-ls", "pg://one:pw@localhost:45717,localhost:45716/xs?sslmode=disable", args=["ls"])
+c("multi-limit-t95", "pg://one:pw@localhost:45717,localhost:45716/t95?sslmode=disable")
+c("multi-limit-same-db", "pg://one:pw@localhost:45717,localhost:45717/xs?sslmode=disable")
+c("multi-limit-hostaddr", "pg://one:pw@localhost:45717/xs?sslmode=disable&host=a,b&hostaddr=127.0.0.1,127.0.0.1&port=45717,45716")
+c("multi-limit-reverse", "pg://one:pw@localhost:45716,localhost:45717/xs?sslmode=disable")
+c("multi-limit-tsa", "pg://one:pw@localhost:45717,localhost:45716/xs?sslmode=disable&target_session_attrs=read-write")
+c("multi-limit-env", "pg://one:pw@/xs?sslmode=disable", env={"PGHOST": "localhost,localhost", "PGPORT": "45717,45716"})
+SVC = {".pg_service.conf": (0o600, "[m]\nhost=localhost,localhost\nport=45717,45716\n[same]\nhost=localhost,localhost\nport=45717,45717\n[rev]\nhost=localhost,localhost\nport=45716,45717\n")}
+for role in ("two", "one"):
+    for svc in ("m", "same", "rev"):
+        c(f"svc-{role}-{svc}-t95", f"pg://{role}:pw@localhost/t95?sslmode=disable&service={svc}", files=SVC)
+        c(f"svc-{role}-{svc}-t95-ls", f"pg://{role}:pw@localhost/t95?sslmode=disable&service={svc}", files=SVC, args=["ls"])
+c("svc-two-m-pgpass", "pg://two@localhost/t95?sslmode=disable&service=m", files={**SVC, ".pgpass": (0o644, "*:*:*:*:pw\n")})
+c("svc-two-m-env", "pg://two:pw@/t95?sslmode=disable", env={"PGHOST": "localhost,localhost", "PGPORT": "45717,45716"})
+
+# === auth2_cases.py
+# Second verifier: SCRAM iteration counts, odd role/database names and passwords (w7x-pg17).
+import urllib.parse
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=60):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+Q = urllib.parse.quote
+LONGPW = "a" * 600
+for name, user, pw, db in (
+    ("it1", "it1", "pw", "t95"), ("it1-bad", "it1", "px", "t95"), ("itbig", "itbig", "pw", "t95"),
+    ("admin", "Admin", "pw", "t95"), ("admin-lower", "admin", "pw", "t95"), ("space", "sp ace", "pw", "t95"),
+    ("uni", "ünï", "pw", "t95"), ("uni-nfd", "ünı̈", "pw", "t95"), ("longpw", "longpw", "a" * 599, "t95"),
+    ("longpw-bad", "longpw", "a" * 598, "t95"), ("emoji", "emoji", "🔑pässⅨ", "t95"), ("emoji-nfkc", "emoji", "🔑pässIX", "t95"),
+    ("ctrl", "ctrl", "a\tb c", "t95"), ("longuser63", "u" * 63, "pw", "t95"), ("longuser64", "u" * 64, "pw", "t95"),
+    ("longuser100", "u" * 100, "pw", "t95"), ("mixeddb", "postgres", "pgpass", "Mixed DB"), ("mixeddb-lower", "postgres", "pgpass", "mixed db"),
+    ("longdb64", "postgres", "pgpass", "d" * 64), ("longdb63", "postgres", "pgpass", "d" * 63), ("longdb200", "postgres", "pgpass", "d" * 200),
+    ("db-unicode", "postgres", "pgpass", "dä"), ("db-empty", "postgres", "pgpass", ""), ("user-empty", "", "pgpass", "t95"),
+    ("pw-very-long", "postgres", "x" * 20000, "t95"),
+):
+    c(f"a2-{name}", f"pg://{Q(user, safe='')}:{Q(pw, safe='')}@localhost:45717/{Q(db, safe='')}?sslmode=disable")
+    c(f"a2-{name}-env", f"pg://localhost:45717/{Q(db, safe='')}?sslmode=disable", env={"PGUSER": user, "PGPASSWORD": pw})
+c("a2-pgpass-long", "pg://longpw@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "*:*:*:longpw:" + "a" * 599 + "\n")})
+c("a2-pgpass-emoji", "pg://emoji@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "localhost:45717:t95:emoji:🔑pässⅨ\r\n")})
+c("a2-pgpass-ctrl", "pg://ctrl@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "*:*:*:ctrl:a\tb c\n")})
+c("a2-pgpass-bom", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "﻿localhost:*:*:*:pw\n")})
+c("a2-pgpass-bom2", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "﻿*:*:*:*:px\n*:*:*:*:pw\n")})
+c("a2-pgpass-6fields", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "*:*:*:*:pw:x\n*:*:*:pp:pw\n")})
+c("a2-pgpass-escape-end", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "*:*:*:*:pw\\\n")})
+c("a2-pgpass-host-ip", "pg://pp@127.0.0.1:45717/t95?sslmode=disable", files={".pgpass": (0o600, "localhost:*:*:*:pw\n")})
+c("a2-pgpass-port-mismatch", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "localhost:5432:*:*:pw\n")})
+c("a2-pgpass-db-case", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "*:*:T95:*:pw\n")})
+c("a2-pgpass-spaces", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, " *:*:*:*:pw\n")})
+c("a2-pgpass-comment-mid", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "#x\n\n*:*:*:*:pw # c\n")})
+c("a2-pgpass-empty-pw-url", "pg://pp:@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o600, "*:*:*:*:pw\n")})
+c("a2-pgpass-0400", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o400, "*:*:*:*:pw\n")})
+c("a2-pgpass-0700", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o700, "*:*:*:*:pw\n")})
+c("a2-pgpass-0610", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o610, "*:*:*:*:pw\n")})
+c("a2-pgpass-1600", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o1600, "*:*:*:*:pw\n")})
+c("a2-pgpass-0000", "pg://pp@localhost:45717/t95?sslmode=disable", files={".pgpass": (0o000, "*:*:*:*:pw\n")})
+
+# === sweep_cases.py
+# Second verifier: every lib/pq connection key (URL query) and PG* variable with odd values,
+# against w7x-pg17 (45717, ssl off, scram).
+import urllib.parse
+CASES = []
+def c(name, url=None, args=None, config=None, env=None, files=None, timeout=30):
+    case = {"name": name, "env": env or {}, "files": files or {}, "timeout": timeout}
+    if url is not None: case["url"] = url
+    if config is not None: case["config"] = config
+    if args: case["args"] = args
+    CASES.append(case)
+KEYS = ["application_name", "binary_parameters", "client_encoding", "connect_timeout", "datestyle", "dbname",
+        "disable_prepared_binary_result", "fallback_application_name", "geqo", "host", "hostaddr", "krbspn", "krbsrvname",
+        "load_balance_hosts", "max_protocol_version", "min_protocol_version", "options", "passfile", "password", "port",
+        "service", "ssl_max_protocol_version", "ssl_min_protocol_version", "sslcert", "sslinline", "sslkey", "sslmode",
+        "sslnegotiation", "sslrootcert", "sslsni", "target_session_attrs", "tz", "user", "gssencmode", "sslpassword",
+        "channel_binding", "requirepeer", "require_auth", "sslcertmode", "sslcrl", "sslcrldir", "keepalives",
+        "tcp_user_timeout", "replication", "gsslib", "gssdelegation", "scram_client_key", "oauth_issuer", "search_path",
+        "TimeZone", "DateStyle", "statement_timeout"]
+ENVS = ["PGAPPNAME", "PGCLIENTENCODING", "PGCONNECT_TIMEOUT", "PGDATABASE", "PGDATESTYLE", "PGGEQO", "PGHOST",
+        "PGHOSTADDR", "PGKRBSRVNAME", "PGLOADBALANCEHOSTS", "PGMAXPROTOCOLVERSION", "PGMINPROTOCOLVERSION", "PGOPTIONS",
+        "PGPASSFILE", "PGPASSWORD", "PGPORT", "PGSERVICE", "PGSERVICEFILE", "PGSSLCERT", "PGSSLKEY", "PGSSLMODE",
+        "PGSSLNEGOTIATION", "PGSSLROOTCERT", "PGSSLSNI", "PGTARGETSESSIONATTRS", "PGTZ", "PGUSER",
+        "SSLPGMAXPROTOCOLVERSION", "SSLPGMINPROTOCOLVERSION", "PGSSLMINPROTOCOLVERSION", "PGSSLMAXPROTOCOLVERSION",
+        "PGREQUIREAUTH", "PGCHANNELBINDING", "PGGSSENCMODE", "PGSYSCONFDIR", "PGSSLCRL", "PGLOCALEDIR", "PGREQUIRESSL"]
+VALS = ["", "x", "0", "1", "on", "-1", "a b", "\\", "'q'", "é", "3.2", "TLSv1.3", "require", "2147483648", " 5"]
+for k in KEYS:
+    for i, v in enumerate(VALS):
+        q = urllib.parse.urlencode({"sslmode": "disable", k: v}) if k != "sslmode" else urllib.parse.urlencode({k: v})
+        c(f"k-{k}-{i}", f"pg://postgres:pgpass@localhost:45717/t95?{q}")
+for k in ENVS:
+    for i, v in enumerate(VALS):
+        c(f"e-{k}-{i}", "pg://postgres:pgpass@localhost:45717/t95?sslmode=disable" if k not in ("PGSSLMODE",) else "pg://postgres:pgpass@localhost:45717/t95", env={k: v})

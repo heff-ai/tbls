@@ -409,12 +409,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "gojson"
+version = "0.1.0"
+
+[[package]]
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "goslog",
  "gosys",
  "libc",
  "nix",
+]
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
 ]
 
 [[package]]

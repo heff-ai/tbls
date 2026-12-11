@@ -26,6 +26,8 @@ pub enum ServerKind {
     RsArbiter,
     RsGhost,
     Mongos,
+    /// The single server of a `loadBalanced=true` topology (never monitored).
+    LoadBalancer,
 }
 
 impl ServerKind {
@@ -40,6 +42,7 @@ impl ServerKind {
             ServerKind::RsArbiter => "RSArbiter",
             ServerKind::RsGhost => "RSGhost",
             ServerKind::Mongos => "Mongos",
+            ServerKind::LoadBalancer => "LoadBalancer",
         }
     }
 
@@ -62,6 +65,7 @@ pub enum TopologyKind {
     ReplicaSetNoPrimary,
     ReplicaSetWithPrimary,
     Sharded,
+    LoadBalanced,
 }
 
 impl TopologyKind {
@@ -73,6 +77,7 @@ impl TopologyKind {
             TopologyKind::ReplicaSetNoPrimary => "ReplicaSetNoPrimary",
             TopologyKind::ReplicaSetWithPrimary => "ReplicaSetWithPrimary",
             TopologyKind::Sharded => "Sharded",
+            TopologyKind::LoadBalanced => "LoadBalanced",
         }
     }
 }
@@ -114,12 +119,18 @@ pub struct ServerDesc {
     pub last_update: Option<SystemTime>,
     pub heartbeat_interval: Duration,
     pub compression: Vec<String>,
+    /// The hello carried a `topologyVersion` (SDAM error handling compares it; the port
+    /// declines when it would matter).
+    pub topology_version: bool,
+    /// The hello carried a `serviceId` (an ObjectID; a load balancer's backend).
+    pub service_id: bool,
 }
 
 /// `address.Address.Canonicalize()`.
 pub fn canonicalize(a: &str) -> String {
+    // Address.Network() looks at the address as given (an upper-case "SOCK" is tcp).
     let s = a.to_lowercase();
-    if s.is_empty() || s.ends_with("sock") {
+    if s.is_empty() || a.ends_with("sock") {
         return s;
     }
     match gonet::dial::split_host_port(&s) {
@@ -148,6 +159,8 @@ impl ServerDesc {
             last_update: None,
             heartbeat_interval: Duration::ZERO,
             compression: Vec::new(),
+            topology_version: false,
+            service_id: false,
         }
     }
 
@@ -201,6 +214,17 @@ impl ServerDesc {
                 "arbiters" => strings(v).map(|x| arbiters = x).is_some(),
                 "arbiterOnly" => b(v).map(|x| arbiter_only = x).is_some(),
                 "compression" => strings(v).map(|x| d.compression = x).is_some(),
+                // NewTopologyVersion: a document whose processId / counter, when present,
+                // are an ObjectID / Int64 (Go's other texts are not reproduced: declined).
+                "serviceId" => {
+                    d.service_id = matches!(v, Bson::ObjectId(_));
+                    d.service_id
+                }
+                "topologyVersion" => {
+                    let good = crate::wire::topology_version_ok(v);
+                    d.topology_version = good;
+                    good
+                }
                 "electionId" => match v {
                     Bson::ObjectId(o) => {
                         d.election_id = *o;
@@ -442,7 +466,9 @@ impl TopologyDesc {
                         self.replace(s);
                     }
                 }
-                ServerKind::Unknown | ServerKind::RsGhost => self.replace(s),
+                ServerKind::Unknown | ServerKind::RsGhost | ServerKind::LoadBalancer => {
+                    self.replace(s)
+                }
             },
             TopologyKind::Sharded => match s.kind {
                 ServerKind::Mongos | ServerKind::Unknown => self.replace(s),
@@ -454,7 +480,9 @@ impl TopologyDesc {
                 ServerKind::RsSecondary | ServerKind::RsArbiter | ServerKind::RsMember => {
                     self.update_rs_without_primary(s)
                 }
-                ServerKind::Unknown | ServerKind::RsGhost => self.replace(s),
+                ServerKind::Unknown | ServerKind::RsGhost | ServerKind::LoadBalancer => {
+                    self.replace(s)
+                }
             },
             TopologyKind::ReplicaSetWithPrimary => match s.kind {
                 ServerKind::Standalone | ServerKind::Mongos => {
@@ -465,7 +493,7 @@ impl TopologyDesc {
                 ServerKind::RsSecondary | ServerKind::RsArbiter | ServerKind::RsMember => {
                     self.update_rs_with_primary_from_member(s)
                 }
-                ServerKind::Unknown | ServerKind::RsGhost => {
+                ServerKind::Unknown | ServerKind::RsGhost | ServerKind::LoadBalancer => {
                     self.replace(s);
                     self.check_if_has_primary();
                 }
@@ -488,6 +516,8 @@ impl TopologyDesc {
                     }
                 }
             },
+            // No monitoring routine updates a load balanced topology.
+            TopologyKind::LoadBalanced => return,
         }
         self.compatibility_err = None;
         for server in &self.servers {
@@ -656,6 +686,7 @@ impl Selector {
                 self.select_for_replica_set(t, allowed)?
             }
             TopologyKind::Sharded => by_kind(allowed, ServerKind::Mongos),
+            TopologyKind::LoadBalanced => allowed,
             TopologyKind::Unknown => Vec::new(),
         };
         Ok(self.latency(candidates))
@@ -796,7 +827,7 @@ pub fn check(addr: &str, o: &CheckOptions) -> CheckResult {
     if !o.connect_timeout.is_zero() {
         conn.set_timeouts(Some(o.connect_timeout));
     }
-    let hello = match wire::hello_command(&o.app_name, &o.compressors, None, None) {
+    let hello = match wire::hello_command(&o.app_name, &o.compressors, None, None, false) {
         Ok(h) => h,
         Err(e) => return fail(e),
     };
@@ -821,7 +852,9 @@ pub struct Topology {
     tx: Sender<CheckResult>,
     rx: Receiver<CheckResult>,
     in_flight: HashMap<String, Instant>,
-    last_check: HashMap<String, Instant>,
+    /// Per server: when its monitor started (the phase of Go's `minHeartbeatInterval`
+    /// ticker) and when its last check after the first one took a tick.
+    last_check: HashMap<String, (Instant, Instant)>,
     /// The client's cluster clock (`$clusterTime` with the highest timestamp seen).
     pub cluster_time: Option<Bson>,
 }
@@ -840,12 +873,21 @@ fn cluster_ts(ct: &Bson) -> Option<(u32, u32)> {
 /// The minimum time between two checks of a server (`minHeartbeatInterval`).
 const MIN_HEARTBEAT: Duration = Duration::from_millis(500);
 
+/// The first tick of a `minHeartbeatInterval` ticker started at `start` after `taken`.
+fn next_tick(start: Instant, taken: Instant) -> Instant {
+    let since = taken.saturating_duration_since(start).as_nanos();
+    let step = MIN_HEARTBEAT.as_nanos();
+    let ticks = u32::try_from(since / step + 1).unwrap_or(u32::MAX);
+    start + MIN_HEARTBEAT * ticks
+}
+
 impl Topology {
     /// `Topology.Connect`: the initial description and a first check of every seed.
     pub fn new(
         seeds: &[String],
         replica_set: Option<&str>,
         direct: bool,
+        load_balanced: bool,
         opts: CheckOptions,
     ) -> Topology {
         let (tx, rx) = channel();
@@ -869,6 +911,15 @@ impl Topology {
             let a = canonicalize(s);
             if desc.find(&a).is_none() {
                 desc.servers.push(ServerDesc::unknown(&a, None));
+            }
+        }
+        if load_balanced {
+            // Topology.Connect in LoadBalanced mode: the first seed as a LoadBalancer, no
+            // monitoring routine.
+            desc.kind = TopologyKind::LoadBalanced;
+            desc.servers.truncate(1);
+            for s in &mut desc.servers {
+                s.kind = ServerKind::LoadBalancer;
             }
         }
         let mut t = Topology {
@@ -900,6 +951,9 @@ impl Topology {
     /// Start a check of every server not being checked and not checked in the last
     /// `minHeartbeatInterval`; returns the earliest time a held-back check may start.
     fn check_due(&mut self) -> Option<Instant> {
+        if self.desc.kind == TopologyKind::LoadBalanced {
+            return None;
+        }
         let now = Instant::now();
         let mut next: Option<Instant> = None;
         let addrs: Vec<String> = self.desc.servers.iter().map(|s| s.addr.clone()).collect();
@@ -907,15 +961,20 @@ impl Topology {
             if self.in_flight.contains_key(&addr) {
                 continue;
             }
-            if let Some(last) = self.last_check.get(&addr) {
-                let ready = *last + MIN_HEARTBEAT;
+            // Go's monitor waits for a tick of `time.NewTicker(minHeartbeatInterval)` started
+            // with it before every check but the first: a tick passed since the last one taken
+            // is buffered (check now), else the check waits for the next one.
+            if let Some(&(start, taken)) = self.last_check.get(&addr) {
+                let ready = next_tick(start, taken);
                 if ready > now {
                     next = Some(next.map_or(ready, |n: Instant| n.min(ready)));
                     continue;
                 }
+                self.last_check.insert(addr.clone(), (start, now));
+            } else {
+                self.last_check.insert(addr.clone(), (now, now));
             }
             self.in_flight.insert(addr.clone(), now);
-            self.last_check.insert(addr.clone(), now);
             let tx = self.tx.clone();
             let opts = self.opts.clone();
             std::thread::spawn(move || {
@@ -951,9 +1010,14 @@ impl Topology {
     /// `Topology.SelectServer(ctx, selector)` with `serverSelectionTimeout` (zero: none):
     /// the selected server's description, or Go's error.
     pub fn select(&mut self, sel: &Selector, timeout: Duration) -> Result<ServerDesc> {
+        // selectServerFromDescription: the load balancer is always selectable.
+        if self.desc.kind == TopologyKind::LoadBalanced
+            && let Some(lb) = self.desc.servers.first()
+        {
+            return Ok(lb.clone());
+        }
         let deadline = (!timeout.is_zero()).then(|| Instant::now() + timeout);
         self.drain();
-        let mut first = true;
         loop {
             if let Some(e) = &self.desc.compatibility_err {
                 return Err(Error::Go(e.clone()));
@@ -984,12 +1048,7 @@ impl Topology {
             }
             // No suitable server: ask the monitors for an immediate check, then wait for
             // the next description or the timeout.
-            let next = if first {
-                first = false;
-                None
-            } else {
-                self.check_due()
-            };
+            let next = self.check_due();
             let now = Instant::now();
             if let Some(d) = deadline
                 && now >= d
@@ -998,7 +1057,10 @@ impl Topology {
             }
             let mut wait = Duration::from_millis(50);
             if let Some(n) = next {
-                wait = wait.max(n.saturating_duration_since(now));
+                // Wake at the tick itself (Go's monitor checks on it).
+                wait = n
+                    .saturating_duration_since(now)
+                    .max(Duration::from_millis(1));
             }
             if self.in_flight.is_empty() && next.is_none() {
                 wait = MIN_HEARTBEAT;
@@ -1028,8 +1090,18 @@ impl Topology {
         }
     }
 
+    /// `Server.RequestImmediateCheck`: check every server now (held back by
+    /// `minHeartbeatInterval` since its last check, as Go's monitor is).
+    pub fn request_immediate_check(&mut self) {
+        self.check_due();
+    }
+
     /// Mark a server Unknown after a failed application connection (SDAM error handling).
     pub fn mark_unknown(&mut self, addr: &str, err: LastError) {
+        // Server.updateDescription does nothing in load balanced mode.
+        if self.desc.kind == TopologyKind::LoadBalanced {
+            return;
+        }
         let mut d = ServerDesc::unknown(addr, Some(err));
         d.canonical_addr = String::new();
         self.desc.apply(d);

@@ -1,7 +1,7 @@
 {
  "aws": "",
  "dsn": "mongodb://localhost:37161/mockdb?tls=true&tlsCAFile=tests/fixtures/tls/ocsp/ca.pem&serverSelectionTimeoutMS=700",
- "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37161, Type: Unknown, Last error: dial tcp 127.0.0.1:37161: connect: connection refused }, ] }",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37161, Type: Unknown, Last error: error parsing stapled response: asn1: structure error: tags don't match (16 vs {class:1 tag:14 length:111 isCompound:true}) {optional:false explicit:false application:false private:false defaultValue:<nil> tag:<nil> stringType:0 timeType:0 set:false omitEmpty:false} responseASN1 @2 }, ] }",
  "extra": null,
  "json": null,
  "requests": "",

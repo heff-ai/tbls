@@ -101,22 +101,9 @@ fn response(challenge: &[u8; 8], hash: &[u8; 21]) -> [u8; 24] {
     r
 }
 
-/// Go `strings.ToUpper` (simple case mapping per rune).
+/// Go `strings.ToUpper` (simple per-rune mapping, as Go's tables give it).
 fn go_to_upper(s: &str) -> Result<String> {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        let mut up = c.to_uppercase();
-        match (up.next(), up.next()) {
-            (Some(u), None) => out.push(u),
-            _ if !c.is_ascii() => {
-                return Err(Error::Unsupported(format!(
-                    "strings.ToUpper of {c:?} (no single-rune upper case)"
-                )));
-            }
-            _ => out.push(c),
-        }
-    }
-    Ok(out)
+    Ok(azidentity::gostr::to_upper(s))
 }
 
 fn lm_hash(password: &str) -> Result<[u8; 21]> {

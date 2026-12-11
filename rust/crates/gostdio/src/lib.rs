@@ -140,6 +140,16 @@ pub fn probe(stream: Stream) {
     let _ = stream;
 }
 
+/// Runs `f`, whose writes go to files Go opens itself (`out -o`, `completion -o`, `tbls doc`'s
+/// files, `BASH_COMP_DEBUG_FILE`): Go's `EPIPE` there is the write's error (`epipecheck` only
+/// kills for fd 1 and 2), even when the path names a broken fd 1 or 2 (`-o /dev/stderr`), so a
+/// `SIGPIPE` the kernel raises on this thread meanwhile does not end the process.
+pub fn file_writes<T>(f: impl FnOnce() -> T) -> T {
+    #[cfg(unix)]
+    let _scope = sys::FileWrites::enter();
+    f()
+}
+
 /// Whether a write to `stream` would meet `EPIPE` now: a pipe or FIFO without a reader, or a
 /// socket whose peer is gone.
 pub fn broken_pipe(stream: Stream) -> bool {

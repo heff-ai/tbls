@@ -48,6 +48,11 @@ mod imp {
         Err(io::Error::other("abstract unix sockets are Linux only"))
     }
 
+    /// A duplicate of the socket (go-sql-driver's liveness check reads the raw socket).
+    pub(crate) fn try_clone(s: &UnixStream) -> io::Result<UnixStream> {
+        s.try_clone()
+    }
+
     /// A unix stream as a `gohttp::tls::Socket` (no addresses: gohttp declines the texts that
     /// would need them).
     #[derive(Debug)]
@@ -133,6 +138,10 @@ mod stub {
     }
 
     impl gohttp::tls::Socket for UnixSock {}
+
+    pub(crate) fn try_clone(s: &UnixStream) -> io::Result<UnixStream> {
+        match *s {}
+    }
 
     pub(crate) fn dial(addr: &str) -> Result<UnixStream> {
         Err(Error::Unsupported(format!(
