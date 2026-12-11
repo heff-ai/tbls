@@ -217,7 +217,7 @@ Differential runs against Go `./tbls` (output, stderr, exit status), harness in
 | `verify_adv5.py.txt` (TLS: wrong host, CN only, wildcard, IP only, SHA-1, RSA 1024, expired, not yet valid, ECDSA P-256 / P-384, Ed25519, RSA-PSS, v1 and self-signed, intermediate with and without chain, TLS 1.3 only / 1.2 only, `encrypt=strict` with these, `servercertificate`, `hostnameincertificate`, dsn.tls) | 192 | 177 | 15 | 0 |
 | `verify_adv6.py.txt` (Unicode case mapping and folding in keys, values, `fedauth`, extensions, `%q`) | 30 | 28 | 2 | 0 |
 | `verify_adv7.py.txt` (SQL Browser instance names and NTLM v1 / v2 with `ß`, `ſ`, Greek) | 11 | 11 | 0 | 0 |
-| `verify_az_adv.py.txt` (azuresql URL shapes, tenant / client id edges, token / OIDC / discovery response shapes, proxy / DNS / TLS failures, authority hosts, managed identity, environment and default chain extras, every validation error) | AZ_ADV | | | |
+| `verify_az_adv.py.txt` (azuresql URL shapes, tenant / client id edges, token / OIDC / discovery response shapes, proxy / DNS / TLS failures, authority hosts, managed identity, environment and default chain extras, every validation error; MSAL `WithTenantID`, instance discovery off, empty bodies, `url.PathEscape`) | 138 | 119 | 19 | 0 |
 
 The declines are the expected ones: `tlsmin=1.3` against a TLS 1.2 server (gohttp, see
 above) and the default chain reaching the Azure CLI (ADR-020). Servers: a throwaway SQL
