@@ -200,7 +200,7 @@ const JOURNAL_MAGIC: [u8; 8] = [0xd9, 0xd5, 0x05, 0xf9, 0x20, 0xa1, 0x63, 0xd7];
 const PENDING_BYTE: u32 = 0x4000_0000;
 
 /// `readSuperJournal`: the super-journal name recorded at the end of a journal, if valid.
-fn super_journal_name(j: &[u8]) -> Option<Vec<u8>> {
+pub fn super_journal_name(j: &[u8]) -> Option<Vec<u8>> {
     let sz = j.len();
     if sz < 16 {
         return None;
@@ -989,7 +989,6 @@ impl Pager {
             _ => crate::text::from_go_bytes(b).into_owned(),
         })
     }
-
 }
 
 #[cfg(test)]

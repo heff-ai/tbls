@@ -290,7 +290,7 @@ pub struct Transport {
     /// `ForceAttemptHTTP2` (DefaultTransport: true). HTTP/2 is enabled (ALPN offers `h2`,
     /// `http/1.1`; servers that pick `h2` are spoken to in HTTP/2) unless `tls_client_config`
     /// is set and this is false (Go's `Transport.protocols`; such a transport offers only the
-    /// config's `next_protos`), or `GODEBUG=http2client=0`.
+    /// config's `next_protos`). `GODEBUG=http2client=0` is ignored (D6).
     pub force_attempt_http2: bool,
     /// The Go transport sets `DialContext` (or `Dial`): only the HTTP/2 decision reads it
     /// (with `force_attempt_http2` false, a custom dialer disables HTTP/2 as a TLS config
@@ -1781,8 +1781,8 @@ impl Transport {
 
     /// Whether HTTP/2 is enabled (`Transport.protocols()`).
     fn h2_enabled(&self) -> bool {
-        (self.force_attempt_http2 || (self.tls_client_config.is_none() && !self.custom_dial))
-            && !godebug_http2client_off()
+        // `GODEBUG=http2client=0` is ignored (D6).
+        self.force_attempt_http2 || (self.tls_client_config.is_none() && !self.custom_dial)
     }
 
     /// `dialConn`.
@@ -1989,14 +1989,7 @@ impl Transport {
                 }
             }
         }
-        // Go's HTTP/2 alternate round tripper runs first for every https request (a pooled
-        // HTTP/2 connection lookup); with GODEBUG http2debug it logs to stderr even when the
-        // server then speaks HTTP/1.1.
-        if scheme == "https" && self.h2_enabled() && http2_verbose_logs() {
-            return Err(unsupported(
-                "GODEBUG=http2debug: x/net/http2's verbose logs are not reproduced",
-            ));
-        }
+        // `GODEBUG=http2debug=1|2` (x/net/http2's verbose logs) is ignored (D6).
         if !is_http {
             return Err(bad_string("unsupported protocol scheme", scheme));
         }
@@ -2377,18 +2370,6 @@ enum Dialed {
     H1(PConn),
     /// An HTTP/2 connection; `true` when taken from the pool.
     H2(H2Conn, bool),
-}
-
-/// `GODEBUG=http2client=0` (`internal/godebug` parsing: the last setting wins, no trimming).
-fn godebug_http2client_off() -> bool {
-    crate::godebug("http2client").as_deref() == Some("0")
-}
-
-/// `GODEBUG` containing `http2debug=1` or `http2debug=2` turns on x/net/http2's verbose
-/// logs to stderr (`log` timestamps, connection pointers): not reproduced, so https
-/// requests with HTTP/2 enabled decline.
-fn http2_verbose_logs() -> bool {
-    crate::godebug_contains("http2debug=1") || crate::godebug_contains("http2debug=2")
 }
 
 /// HTTP/2 failures whose x/net/http2 texts are not reproduced decline; i/o timeouts keep

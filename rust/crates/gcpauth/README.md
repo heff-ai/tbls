@@ -106,6 +106,19 @@ client the library uses (auth `DefaultClient` 30s timeout + proxy env; oauth2
   in 1.27.3): syntax errors, `UnmarshalTypeError` texts (root type name, JSON-path fields,
   array-index form), case-insensitive field matching, invalid UTF-8 handling are those of v2.
 
+## Client identification (ADR-019, applied 2026-12-11)
+
+| Field | What Go sends | Why it is not required | What Rust sends |
+|---|---|---|---|
+| `X-Goog-Api-Client` on the external-account STS token exchange | `gl-go/1.27.3 auth/unknown google-byoid-sdk source/<file\|url> sa-impersonation/<bool> config-lifetime/<bool>` | usage metrics describing the user's credential configuration; the RFC 8693 token exchange does not use it | nothing |
+| `User-Agent` on metadata-server requests | `gcloud-golang/0.1` | static client name | kept |
+| `User-Agent` elsewhere | Go's `net/http` default `Go-http-client/1.1` | static | kept |
+
+The token-request debug lines (`GOOGLE_SDK_GO_LOGGING_LEVEL`) list only the headers sent.
+Proof: `tests/go_oracle.rs` removes only that header from Go's recorded requests (8 of 180
+scenarios carry it), compares everything else, and asserts no port request carries
+`X-Goog-Api-Client`.
+
 ## Logging (`GOOGLE_SDK_GO_LOGGING_LEVEL`, ADR-019)
 
 `src/internallog.rs` (on `crates/goslog`): the auth library's debug lines, `<what> request`

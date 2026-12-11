@@ -72,6 +72,8 @@ pub struct LoginInput<'a> {
     /// The transport tests inject (`Options.transport`): also used for the identity
     /// provider and metadata requests, which otherwise get gosnowflake's own transports.
     pub custom_transport: Option<std::sync::Arc<dyn crate::transport::Transport>>,
+    /// The external browser step's ID token, or SAML token and proof key.
+    pub browser: crate::extbrowser::BrowserLogin,
 }
 
 /// The `CLIENT_ENVIRONMENT` fields that vary per request.
@@ -85,7 +87,11 @@ pub struct ClientEnvFields<'a> {
     pub platform_disabled: bool,
 }
 
-/// `authRequestClientEnvironment` as `json.Marshal` writes it (key and value).
+/// `authRequestClientEnvironment` as `json.Marshal` writes it (key and value). ADR-019 keeps
+/// `APPLICATION` (the user's `application` DSN parameter), the configuration-derived
+/// `OCSP_MODE` / `OAUTH_TYPE` / `CERT_REVOCATION_CHECK_MODE` / `PLATFORM`, and `OS`,
+/// `OS_VERSION`, `GO_VERSION` (not `omitempty` in Go); `APPLICATION_PATH` is `unknown`
+/// ([`application_path`]); the dropped fields are listed in `crate::env`.
 pub fn write_client_env(w: &mut JsonWriter, env: &ClientEnv, f: &ClientEnvFields) {
     w.key("CLIENT_ENVIRONMENT");
     w.begin_object_value();
@@ -97,19 +103,6 @@ pub fn write_client_env(w: &mut JsonWriter, env: &ClientEnv, f: &ClientEnvFields
     w.string(&env.os);
     w.key("OS_VERSION");
     w.string(&env.os_version);
-    if let Some(d) = &env.os_details {
-        w.key("OS_DETAILS");
-        w.begin_object_value();
-        for (k, v) in d {
-            w.key(k);
-            w.string(v);
-        }
-        w.end_object();
-    }
-    if !env.isa.is_empty() {
-        w.key("ISA");
-        w.string(&env.isa);
-    }
     w.key("OCSP_MODE");
     w.string(f.ocsp_mode);
     w.key("GO_VERSION");
@@ -130,36 +123,18 @@ pub fn write_client_env(w: &mut JsonWriter, env: &ClientEnv, f: &ClientEnvFields
         w.string("disabled");
         w.end_array();
     }
-    w.key("CORE_LOAD_ERROR");
-    w.string("Minicore is disabled at compile time (built with -tags minicore_disabled)");
-    w.key("CGO_ENABLED");
-    w.bool(true);
-    if !env.linking_mode.is_empty() {
-        w.key("LINKING_MODE");
-        w.string(&env.linking_mode);
-    }
-    if !env.libc_family.is_empty() {
-        w.key("LIBC_FAMILY");
-        w.string(&env.libc_family);
-    }
-    if !env.libc_version.is_empty() {
-        w.key("LIBC_VERSION");
-        w.string(&env.libc_version);
-    }
+    // ADR-019: Go goes on with the `omitempty` descriptive fields `CORE_LOAD_ERROR`,
+    // `CGO_ENABLED`, `LINKING_MODE`, `LIBC_FAMILY` and `LIBC_VERSION` (and `OS_DETAILS`, `ISA`
+    // above); not sent (see `crate::env`).
     w.end_object();
 }
 
-/// `os.Executable()` as gosnowflake reports it.
+/// `APPLICATION_PATH` (ADR-019). Go sends `os.Executable()`, the absolute path of the tbls
+/// binary (it often names the user's home directory); the login does not use it, but the key
+/// is not `omitempty`, so the port sends `unknown`, the value Go sends when `os.Executable`
+/// fails.
 pub fn application_path() -> String {
-    match std::env::current_exe() {
-        Ok(p) => {
-            let s = p.to_string_lossy().into_owned();
-            s.strip_suffix(" (deleted)")
-                .map(str::to_string)
-                .unwrap_or(s)
-        }
-        Err(_) => "unknown".to_string(),
-    }
+    "unknown".to_string()
 }
 
 /// `sfconfig.GetToken`.
@@ -171,6 +146,7 @@ pub fn get_token(cfg: &Config) -> Result<String> {
 }
 
 /// Go `os.FileMode(perm).String()` for permission bits.
+#[cfg_attr(not(unix), allow(dead_code))]
 fn file_mode_string(perm: u32) -> String {
     let mut s = String::from("-");
     for (i, c) in "rwxrwxrwx".chars().enumerate() {
@@ -267,6 +243,7 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
     let mut authenticator = "";
     let mut token = String::new();
     let mut provider = String::new();
+    let mut proof_key = String::new();
     let mut oauth_type = "";
     let passcode_fields = |ext_authn: &mut &str, passcode: &mut String| {
         if cfg.passcode_in_password {
@@ -331,6 +308,29 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
         AuthType::OAuthClientCredentials => {
             oauth_type = "OAUTH_CLIENT_CREDENTIALS";
             token = crate::oauth::authenticate_by_client_credentials(
+                cfg,
+                input.custom_transport.as_ref(),
+            )?;
+            login_name = cfg.user.clone();
+        }
+        AuthType::ExternalBrowser => {
+            login_name = cfg.user.clone();
+            if !input.browser.id_token.is_empty() {
+                authenticator = "ID_TOKEN";
+                token = input.browser.id_token.clone();
+            } else {
+                proof_key = String::from_utf8(input.browser.proof_key.clone())
+                    .map_err(|_| unsupported("a non-UTF-8 proof key"))?;
+                token = String::from_utf8(input.browser.saml_response.clone()).map_err(|_| {
+                    unsupported("a non-UTF-8 SAML token (json.Marshal of the string)")
+                })?;
+                authenticator = "EXTERNALBROWSER";
+            }
+        }
+        AuthType::OAuthAuthorizationCode => {
+            oauth_type = "OAUTH_AUTHORIZATION_CODE";
+            token = crate::oauth::authenticate_by_authorization_code(
+                rest,
                 cfg,
                 input.custom_transport.as_ref(),
             )?;
@@ -424,6 +424,10 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
         },
     );
 
+    if !proof_key.is_empty() {
+        w.key("PROOF_KEY");
+        w.string(&proof_key);
+    }
     if !token.is_empty() {
         w.key("TOKEN");
         w.string(&token);
@@ -534,7 +538,15 @@ pub fn authenticate(rest: &Rest, input: &LoginInput) -> Result<AuthData> {
             cache_op(|c| c.delete(&crate::credcache::mfa_token_spec(cfg)))?;
         }
         if cfg.client_store_temporary_credential == Bool::True
-            && cfg.authenticator == AuthType::OAuthClientCredentials
+            && cfg.authenticator == AuthType::ExternalBrowser
+        {
+            cache_op(|c| c.delete(&crate::credcache::id_token_spec(cfg)))?;
+        }
+        if cfg.client_store_temporary_credential == Bool::True
+            && matches!(
+                cfg.authenticator,
+                AuthType::OAuthClientCredentials | AuthType::OAuthAuthorizationCode
+            )
         {
             cache_op(|c| c.delete(&crate::credcache::oauth_access_token_spec(cfg)))?;
         }
@@ -569,12 +581,19 @@ pub fn authenticate(rest: &Rest, input: &LoginInput) -> Result<AuthData> {
 }
 
 /// `credentialsStorage.<op>`: the file cache on Linux (a no-op when no cache directory is
-/// usable), the OS keychain elsewhere (declined).
-fn cache_op(op: impl FnOnce(&crate::credcache::FileCache) -> Result<()>) -> Result<()> {
-    crate::credcache::supported()?;
-    match crate::credcache::FileCache::open() {
-        Some(c) => op(&c),
+/// usable), the OS keychain on macOS and Windows ([`crate::credcache::storage`]).
+pub(crate) fn cache_op(op: impl FnOnce(&dyn crate::credcache::Store) -> Result<()>) -> Result<()> {
+    match crate::credcache::storage() {
+        Some(c) => op(c.as_ref()),
         None => Ok(()),
+    }
+}
+
+/// `credentialsStorage.getCredential`.
+pub(crate) fn cache_get(spec: &crate::credcache::Spec) -> Result<String> {
+    match crate::credcache::storage() {
+        Some(c) => c.get(spec),
+        None => Ok(String::new()),
     }
 }
 
@@ -589,21 +608,37 @@ pub fn authenticate_with_config(rest: &Rest, input: &mut LoginInput) -> Result<A
     if cfg.authenticator == AuthType::UsernamePasswordMfa
         && cfg.client_request_mfa_token == Bool::True
     {
-        crate::credcache::supported()?;
-        if let Some(c) = crate::credcache::FileCache::open() {
-            input.mfa_token = c.get(&crate::credcache::mfa_token_spec(cfg))?;
+        input.mfa_token = cache_get(&crate::credcache::mfa_token_spec(cfg))?;
+    }
+    if cfg.authenticator == AuthType::ExternalBrowser {
+        if cfg.client_store_temporary_credential == Bool::True {
+            input.browser.id_token = cache_get(&crate::credcache::id_token_spec(cfg))?;
+        }
+        if input.browser.id_token.is_empty() {
+            let (saml, proof) = crate::extbrowser::authenticate_by_external_browser(rest, input)?;
+            input.browser.saml_response = saml;
+            input.browser.proof_key = proof;
         }
     }
     match authenticate(rest, input) {
         Err(Error::Go(m)) => {
-            let number = m
-                .split_once(' ')
-                .and_then(|(n, _)| n.parse::<i64>().ok())
-                .filter(|_| m.split_once(' ').is_some_and(|(_, r)| r.starts_with('(')));
+            // errors.As(err, &se) with se.Number in refreshOAuthTokenErrorCodes: the text of
+            // a *SnowflakeError is `%06d (<state>): ...` or, without a SQL state, `%06d: ...`.
+            let number = m.split_once([' ', ':']).and_then(|(n, r)| {
+                let ok = (m.as_bytes().get(n.len()) == Some(&b' ') && r.starts_with('('))
+                    || (m.as_bytes().get(n.len()) == Some(&b':') && r.starts_with(' '));
+                n.parse::<i64>().ok().filter(|_| ok && n.len() >= 6)
+            });
             if let Some(n) = number
                 && REFRESH_OAUTH_TOKEN_ERROR_CODES.contains(&n)
             {
                 cache_op(|c| c.delete(&crate::credcache::oauth_access_token_spec(cfg)))?;
+                if cfg.authenticator == AuthType::OAuthAuthorizationCode {
+                    crate::oauth::refresh_token(cfg, input.custom_transport.as_ref())?;
+                }
+                // authenticate(sc.ctx, sc, nil, nil): no SAML token or proof key this time.
+                input.browser.saml_response.clear();
+                input.browser.proof_key.clear();
                 return authenticate(rest, input);
             }
             Err(Error::Go(m))
@@ -612,36 +647,39 @@ pub fn authenticate_with_config(rest: &Rest, input: &mut LoginInput) -> Result<A
     }
 }
 
-/// The authenticators (and cache settings) this port logs in with.
+/// The authenticators this port logs in with (every one gosnowflake offers but
+/// TOKENACCESSOR, which tbls cannot configure).
 pub fn check_supported(cfg: &Config) -> Result<()> {
-    let linux = crate::rest::goos() == "linux";
-    // Outside Linux gosnowflake's credential cache is the OS keychain (not reproduced); on
-    // darwin and windows it is on by default for these authenticators.
-    let keychain = |on: bool| -> Result<()> {
-        if on && !linux {
-            crate::credcache::supported()
-        } else {
-            Ok(())
-        }
-    };
-    keychain(cfg.client_store_temporary_credential == Bool::True)?;
     match cfg.authenticator {
-        AuthType::Snowflake
-        | AuthType::Jwt
-        | AuthType::OAuth
-        | AuthType::Pat
-        | AuthType::Okta
-        | AuthType::WorkloadIdentityFederation => Ok(()),
-        AuthType::UsernamePasswordMfa => keychain(cfg.client_request_mfa_token != Bool::False),
-        AuthType::OAuthClientCredentials => {
-            keychain(cfg.client_store_temporary_credential != Bool::False)
-        }
-        AuthType::ExternalBrowser => Err(unsupported(
-            "authenticator=externalbrowser opens a web browser (an external program): needs the user's approval",
-        )),
-        AuthType::OAuthAuthorizationCode => Err(unsupported(
-            "OAUTH_AUTHORIZATION_CODE opens a web browser (an external program): needs the user's approval",
-        )),
         AuthType::TokenAccessor => Err(unsupported("TOKENACCESSOR")),
+        _ => Ok(()),
+    }
+}
+
+/// The defaults `authenticateWithConfig` writes into the configuration before logging in:
+/// on darwin and windows the credential cache is on unless the DSN says otherwise (ID token
+/// / OAuth tokens for the browser and OAuth authenticators, the MFA token for
+/// USERNAME_PASSWORD_MFA), and console login is off by default for the browser and OAuth
+/// authenticators.
+pub fn apply_auth_defaults(cfg: &mut Config) {
+    let keychain_os = matches!(crate::rest::goos(), "darwin" | "windows");
+    if matches!(
+        cfg.authenticator,
+        AuthType::ExternalBrowser
+            | AuthType::OAuthAuthorizationCode
+            | AuthType::OAuthClientCredentials
+    ) {
+        if keychain_os && cfg.client_store_temporary_credential == Bool::NotSet {
+            cfg.client_store_temporary_credential = Bool::True;
+        }
+        if cfg.disable_console_login == Bool::NotSet {
+            cfg.disable_console_login = Bool::True;
+        }
+    }
+    if cfg.authenticator == AuthType::UsernamePasswordMfa
+        && keychain_os
+        && cfg.client_request_mfa_token == Bool::NotSet
+    {
+        cfg.client_request_mfa_token = Bool::True;
     }
 }

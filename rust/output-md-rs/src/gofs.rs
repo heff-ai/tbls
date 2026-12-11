@@ -204,7 +204,10 @@ pub(crate) fn read_dir_names(env: &GoEnv, path: &str) -> Result<Vec<String>> {
     let mut names = Vec::new();
     for ent in rd {
         let ent = ent.map_err(|e| Error::Unsupported(format!("readdirent {path}: {e}")))?;
-        let name = if env.escaped {
+        let name = if schema_rs::gostr::active() {
+            // ADR-018: names compared with a schema holding Go bytes (escaped like its text).
+            go_bytes_name(&ent.file_name())
+        } else if env.escaped {
             config_rs::argbytes::escape_os(&ent.file_name())
         } else {
             ent.file_name().into_string().ok()
@@ -215,6 +218,19 @@ pub(crate) fn read_dir_names(env: &GoEnv, path: &str) -> Result<Vec<String>> {
     // Go sorts the names' bytes.
     names.sort_by_cached_key(|n| config_rs::argbytes::unescape(n));
     Ok(names)
+}
+
+/// A directory entry's name as Go's bytes, escaped like a schema's text (`schema_rs::gostr`).
+fn go_bytes_name(name: &std::ffi::OsStr) -> Option<String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        Some(schema_rs::gostr::from_go_bytes(name.as_bytes()).into_owned())
+    }
+    #[cfg(not(unix))]
+    {
+        name.to_str().map(str::to_string)
+    }
 }
 
 /// Go `os.RemoveAll(path)` (errors are not reproduced).

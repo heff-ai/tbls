@@ -20,8 +20,6 @@ use crate::retry::{AttemptOut, Backoff, Retryer};
 use crate::rt::{Nanos, Runtime, SECOND};
 use crate::sigv4;
 
-/// The Go version of the tbls build the port reproduces (`lang/go#...` in the user agent).
-pub const GO_VERSION: &str = "1.27.3";
 pub const SDK_VERSION: &str = "1.48.0";
 
 /// A service.
@@ -75,8 +73,7 @@ pub struct OpRequest {
     pub anonymous: bool,
     /// DynamoDB `ResourceArn` endpoint parameter (`DescribeTable`: the table name).
     pub resource_arn: Option<String>,
-    /// `retry.AddWithErrorCodes(options.Retryer, codes...)` for this operation (the
-    /// retryer is then not a plain `*retry.Standard`: no `E` user agent feature).
+    /// `retry.AddWithErrorCodes(options.Retryer, codes...)` for this operation.
     pub retry_codes: Vec<String>,
 }
 
@@ -114,17 +111,12 @@ pub struct Client {
     use_dual_stack: bool,
     app_id: String,
     retryer: Retryer,
-    /// The retryer is a plain `*retry.Standard` (user agent feature `E`, or `F` when it is
-    /// a plain `*retry.AdaptiveMode`).
-    standard_ua: bool,
-    adaptive_ua: bool,
     disable_clock_skew: bool,
     account_id_endpoint_mode: String,
     auth_scheme_preference: Vec<String>,
     http: HttpClient,
     skew: Cell<Nanos>,
     pub credentials: Option<Rc<Provider>>,
-    exec_env: String,
     trace: Option<String>,
     env: crate::env::Env,
 }
@@ -245,16 +237,12 @@ impl Client {
                 }
                 r
             },
-            adaptive_ua: cfg.retry_mode == "adaptive",
-            // STS wraps its retryer (`finalizeSTSRetryableErrors`): never a plain Standard.
-            standard_ua: cfg.retry_max_attempts == 0 && svc != Svc::Sts,
             disable_clock_skew: cfg.disable_clock_skew_correction,
             account_id_endpoint_mode: cfg.account_id_endpoint_mode.clone(),
             auth_scheme_preference: cfg.auth_scheme_preference.clone(),
             http,
             skew: Cell::new(0),
             credentials,
-            exec_env: env.get("AWS_EXECUTION_ENV"),
             trace,
             env: env.clone(),
         })
@@ -265,48 +253,18 @@ impl Client {
         self.env.clone()
     }
 
-    /// The `User-Agent` header value of an operation.
-    fn user_agent(&self, req: &OpRequest) -> String {
-        let rules = ua_rules;
-        let (goos, goarch) = go_platform();
-        let mut ua = vec![
-            format!("aws-sdk-go-v2/{SDK_VERSION}"),
-            "ua/2.1".to_string(),
-            format!("os/{}", normalized_os(goos)),
-            format!("lang/go#{GO_VERSION}"),
-            format!("md/GOOS#{goos}"),
-            format!("md/GOARCH#{goarch}"),
-        ];
-        if !self.exec_env.is_empty() {
-            ua.push(format!("exec-env/{}", rules(&self.exec_env)));
-        }
+    /// The `User-Agent` header value of an operation (ADR-019): aws-sdk-go-v2's static SDK
+    /// name and version, the user-agent format version, the service client's static
+    /// `api/<service>#<version>` and the user's own `app/<AppID>` (`sdk_ua_app_id` /
+    /// `AWS_SDK_UA_APP_ID`). Go also sends `os/`, `lang/go#`, `md/GOOS#`, `md/GOARCH#`,
+    /// `exec-env/` (`AWS_EXECUTION_ENV`) and the business-metric feature ids `m/...` (retry
+    /// mode, account id endpoint mode, credential sources): usage analytics no AWS service
+    /// needs (the header is not signed and not required), dropped.
+    fn user_agent(&self) -> String {
         let (api, ver) = self.svc.api();
-        ua.push(format!("api/{api}#{ver}"));
+        let mut out = format!("aws-sdk-go-v2/{SDK_VERSION} ua/2.1 api/{api}#{ver}");
         if !self.app_id.is_empty() {
-            ua.push(format!("app/{}", rules(&self.app_id)));
-        }
-        let mut features: Vec<String> = Vec::new();
-        if self.standard_ua && req.retry_codes.is_empty() {
-            features.push(if self.adaptive_ua { "F" } else { "E" }.into());
-        }
-        if self.svc == Svc::DynamoDB {
-            match self.account_id_endpoint_mode.as_str() {
-                "preferred" => features.push("P".into()),
-                "required" => features.push("R".into()),
-                "disabled" => features.push("Q".into()),
-                _ => {}
-            }
-        }
-        if let Some(c) = &self.credentials {
-            for s in c.sources() {
-                features.push(s.to_string());
-            }
-        }
-        features.sort();
-        features.dedup();
-        let mut out = ua.join(" ");
-        if !features.is_empty() {
-            out.push_str(&format!(" m/{}", features.join(",")));
+            out.push_str(&format!(" app/{}", ua_rules(&self.app_id)));
         }
         out
     }
@@ -327,7 +285,7 @@ impl Client {
         };
         // Build step: invocation id, user agent, recursion detection.
         let invocation_id = rt.uuid();
-        let ua = self.user_agent(req);
+        let ua = self.user_agent();
         // Finalize step: the retry loop.
         let skew = (!self.disable_clock_skew).then_some(&self.skew);
         let mut f = |attempt: usize, attempt_skew: Nanos| {
@@ -701,35 +659,6 @@ fn sanitize_host(scheme: &str, host: &str) -> String {
         return host[..i].trim_start_matches('[').to_string();
     }
     host.split(':').next().unwrap_or_default().to_string()
-}
-
-/// `runtime.GOOS` / `runtime.GOARCH` of this build, in Go's names.
-pub(crate) fn go_platform() -> (&'static str, &'static str) {
-    let os = match std::env::consts::OS {
-        "macos" => "darwin",
-        o => o,
-    };
-    let arch = match std::env::consts::ARCH {
-        "x86_64" => "amd64",
-        "aarch64" => "arm64",
-        "x86" => "386",
-        "powerpc64" => "ppc64",
-        "s390x" => "s390x",
-        "riscv64" => "riscv64",
-        a => a,
-    };
-    (os, arch)
-}
-
-pub(crate) fn normalized_os(goos: &str) -> &'static str {
-    match goos {
-        "android" => "android",
-        "linux" => "linux",
-        "windows" => "windows",
-        "darwin" => "macos",
-        "ios" => "ios",
-        _ => "other",
-    }
 }
 
 /// The user agent's `rules` character mapping.

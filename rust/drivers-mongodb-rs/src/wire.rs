@@ -243,166 +243,54 @@ pub fn dial(
     Ok(Box::new(conn))
 }
 
-/// `runtime.GOOS` / `runtime.GOARCH` of the Go build this port stands in for.
-fn go_os_arch() -> Result<(&'static str, &'static str)> {
-    let os = match std::env::consts::OS {
-        "linux" => "linux",
-        "macos" => "darwin",
-        "windows" => "windows",
-        "freebsd" => "freebsd",
-        o => return Err(Error::Unsupported(format!("client metadata for OS {o}"))),
-    };
-    let arch = match std::env::consts::ARCH {
-        "x86_64" => "amd64",
-        "aarch64" => "arm64",
-        "x86" => "386",
-        a => return Err(Error::Unsupported(format!("client metadata for arch {a}"))),
-    };
-    Ok((os, arch))
-}
-
-fn env(name: &str) -> String {
-    std::env::var(name).unwrap_or_default()
-}
-
-/// `getFaasEnvName`.
-fn faas_env_name() -> &'static str {
-    let mut names: Vec<&'static str> = Vec::new();
-    for var in [
-        "AWS_EXECUTION_ENV",
-        "AWS_LAMBDA_RUNTIME_API",
-        "FUNCTIONS_WORKER_RUNTIME",
-        "K_SERVICE",
-        "FUNCTION_NAME",
-        "VERCEL",
-    ] {
-        let val = env(var);
-        if val.is_empty() {
-            continue;
-        }
-        let name = match var {
-            "AWS_EXECUTION_ENV" => {
-                if !val.starts_with("AWS_Lambda_") {
-                    continue;
-                }
-                "aws.lambda"
-            }
-            "AWS_LAMBDA_RUNTIME_API" => "aws.lambda",
-            "FUNCTIONS_WORKER_RUNTIME" => "azure.func",
-            "K_SERVICE" | "FUNCTION_NAME" => "gcp.func",
-            _ => {
-                names.retain(|n| *n != "aws.lambda");
-                "vercel"
-            }
-        };
-        if !names.contains(&name) {
-            names.push(name);
-        }
-        if names.len() > 1 {
-            names.clear();
-            break;
-        }
-    }
-    names.first().copied().unwrap_or("")
-}
-
-/// `strconv.ParseInt(s, 10, 32)` then `int32`.
-fn parse_i32(s: &str) -> Option<i32> {
-    match crate::gostr::atoi(s) {
-        Ok(v) => i32::try_from(v).ok(),
-        Err(_) => None,
+/// `runtime.GOOS` of the Go build this port stands in for (the handshake's `os.type`).
+fn go_os() -> Result<&'static str> {
+    match std::env::consts::OS {
+        "linux" => Ok("linux"),
+        "macos" => Ok("darwin"),
+        "windows" => Ok("windows"),
+        "freebsd" => Ok("freebsd"),
+        o => Err(Error::Unsupported(format!("client metadata for OS {o}"))),
     }
 }
 
-/// `encodeClientMetadata(appname, 512)` (the `client` field of the handshake).
+/// The `client` field of the handshake (`encodeClientMetadata(appname, 512)`), as ADR-019
+/// keeps it: `application.name` (the user's `appName`, shown in the server's logs and
+/// `currentOp`), and the fields the MongoDB handshake specification requires whenever
+/// `client` is sent: `driver.name` / `driver.version` and `os.type`.
+///
+/// mongo-go-driver also sends `os.architecture`, `platform` (the Go version) and an `env`
+/// document from FaaS and container detection (`AWS_EXECUTION_ENV`,
+/// `AWS_LAMBDA_RUNTIME_API`, `FUNCTIONS_WORKER_RUNTIME`, `K_SERVICE`, `FUNCTION_NAME`,
+/// `VERCEL` with their memory, region and timeout variables, `/.dockerenv`,
+/// `KUBERNETES_SERVICE_HOST`): optional fields servers only log, not sent. The result is
+/// Go's document after all of its size-limit truncation steps; like Go, no `client` when
+/// even that exceeds 512 bytes.
 pub fn client_metadata(app_name: &str) -> Result<Option<Document>> {
-    let (os, arch) = go_os_arch()?;
-    let name = faas_env_name();
-    let docker = std::path::Path::new("/.dockerenv").exists();
-    let k8s = !env("KUBERNETES_SERVICE_HOST").is_empty();
-    let build = |omit_env_non_name: bool,
-                 omit_os_non_type: bool,
-                 omit_env_doc: bool,
-                 truncate_platform: bool|
-     -> Document {
-        let mut d = Document::new();
-        if !app_name.is_empty() {
-            d.push(
-                "application",
-                Bson::Document(Document::new().with("name", Bson::String(app_name.into()))),
-            );
-        }
+    let os = go_os()?;
+    let mut d = Document::new();
+    if !app_name.is_empty() {
         d.push(
-            "driver",
-            Bson::Document(
-                Document::new()
-                    .with("name", Bson::String(b"mongo-go-driver".to_vec()))
-                    .with("version", Bson::String(b"1.17.10".to_vec())),
-            ),
+            "application",
+            Bson::Document(Document::new().with("name", Bson::String(app_name.into()))),
         );
-        let mut o = Document::new().with("type", Bson::String(os.into()));
-        if !omit_os_non_type {
-            o.push("architecture", Bson::String(arch.into()));
-        }
-        d.push("os", Bson::Document(o));
-        if !truncate_platform {
-            d.push("platform", Bson::String(b"go1.27.3".to_vec()));
-        }
-        if !omit_env_doc && (!name.is_empty() || docker || k8s) {
-            let mut e = Document::new();
-            if !name.is_empty() {
-                e.push("name", Bson::String(name.into()));
-            }
-            if !omit_env_non_name {
-                let mut add_i32 = |field: &str, var: &str| {
-                    if let Some(v) = parse_i32(&env(var)) {
-                        e.push(field, Bson::Int32(v));
-                    }
-                };
-                match name {
-                    "aws.lambda" => add_i32("memory_mb", "AWS_LAMBDA_FUNCTION_MEMORY_SIZE"),
-                    "gcp.func" => add_i32("memory_mb", "FUNCTION_MEMORY_MB"),
-                    _ => {}
-                }
-                let region = match name {
-                    "aws.lambda" => env("AWS_REGION"),
-                    "gcp.func" => env("FUNCTION_REGION"),
-                    "vercel" => env("VERCEL_REGION"),
-                    _ => String::new(),
-                };
-                if !region.is_empty() {
-                    e.push("region", Bson::String(region.into_bytes()));
-                }
-                if name == "gcp.func"
-                    && let Some(v) = parse_i32(&env("FUNCTION_TIMEOUT_SEC"))
-                {
-                    e.push("timeout_sec", Bson::Int32(v));
-                }
-            }
-            if docker || k8s {
-                let mut c = Document::new();
-                if docker {
-                    c.push("runtime", Bson::String(b"docker".to_vec()));
-                }
-                if k8s {
-                    c.push("orchestrator", Bson::String(b"kubernetes".to_vec()));
-                }
-                e.push("container", Bson::Document(c));
-            }
-            d.push("env", Bson::Document(e));
-        }
-        d
-    };
-    let mut flags = [false; 4];
-    loop {
-        let d = build(flags[0], flags[1], flags[2], flags[3]);
-        if encode_document(&d)?.len() <= 512 {
-            return Ok(Some(d));
-        }
-        match flags.iter_mut().find(|f| !**f) {
-            Some(f) => *f = true,
-            None => return Ok(None),
-        }
+    }
+    d.push(
+        "driver",
+        Bson::Document(
+            Document::new()
+                .with("name", Bson::String(b"mongo-go-driver".to_vec()))
+                .with("version", Bson::String(b"1.17.10".to_vec())),
+        ),
+    );
+    d.push(
+        "os",
+        Bson::Document(Document::new().with("type", Bson::String(os.into()))),
+    );
+    if encode_document(&d)?.len() <= 512 {
+        Ok(Some(d))
+    } else {
+        Ok(None)
     }
 }
 

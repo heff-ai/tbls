@@ -10,6 +10,22 @@ RPROBE = os.path.join(CRATE, "target/debug/examples/rustprobe")
 GPROBE = os.environ.get("GPROBE", "/tmp/claude-0/s/471792556918/scratchpad/probes/databricks/probe")
 STAMP = re.compile(r"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d ", re.M)
 
+# ADR-019: User-Agent tokens the port does not send; removed from Go's requests only (the same
+# rule as frontdoor.py and tests/replay.rs).
+ADR019_DROPPED = ("go/", "os/", "upstream/", "upstream-version/", "auth/", "cicd/", "runtime/",
+                  "agent/", "meta-harness/")
+
+
+def adr019_go(r):
+    h = r.get("headers")
+    ua = h.get("User-Agent") if isinstance(h, dict) else None
+    if isinstance(ua, str) and ua.startswith(("unknown/0.0.0 databricks-sdk-go/",
+                                               "godatabrickssqlconnector/")):
+        ua = " ".join(t for t in ua.split(" ") if not t.startswith(ADR019_DROPPED))
+        r = dict(r, headers=dict(h, **{"User-Agent": ua}))
+    return r
+
+
 def side(c, which, outdir):
     log = os.path.join(outdir, which + "_log.json")
     if os.path.exists(log): os.remove(log)
@@ -31,6 +47,8 @@ def side(c, which, outdir):
     try: res = json.loads(p.stdout.strip())
     except Exception: res = {"error": f"{which.upper()} CRASH: " + p.stderr[-1500:]}
     lg = json.loads(open(log).read().replace(addr, "@MOCK@")) if os.path.exists(log) else []
+    if which == "go":
+        lg = [adr019_go(r) for r in lg]
     err = STAMP.sub("<T> ", p.stderr)
     if which == "go":
         err = err.replace(addr, "@MOCK@")

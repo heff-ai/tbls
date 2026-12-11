@@ -804,7 +804,7 @@ fn build_rustls(
     if next_protos_len > 0xffff {
         return Err(Error::Go("tls: NextProtos values too large".into()));
     }
-    if matches!(crate::godebug("fips140").as_deref(), Some("on" | "only")) {
+    if matches!(crate::godebug_fips140().as_deref(), Some("on" | "only")) {
         return Err(unsupported(
             "GODEBUG=fips140 (FIPS 140-3 mode) is not reproduced",
         ));

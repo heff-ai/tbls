@@ -1690,10 +1690,10 @@
 {"dsn": "file:{d}/m010_page1.db?_loc=auto&mode=ro", "files": ["@mutated/m010_page1.db"], "go": {"json_fnv": "57c74a18edd54451"}, "verdict": "identical"}
 {"dsn": "file:{d}/m010_page1.db?_loc=auto&immutable=1", "files": ["@mutated/m010_page1.db"], "go": {"json_fnv": "57c74a18edd54451"}, "verdict": "identical"}
 {"dsn": "{d}/m010_page1.db?_loc=auto&_writable_schema=1", "files": ["@mutated/m010_page1.db"], "go": {"json_fnv": "57c74a18edd54451"}, "verdict": "identical"}
-{"dsn": "{d}/m011_bytes.db?_fk=1&_loc=auto", "files": ["@mutated/m011_bytes.db"], "go": {"error": "database disk image is malformed"}, "verdict": "declined"}
-{"dsn": "file:{d}/m011_bytes.db?_loc=auto&mode=ro", "files": ["@mutated/m011_bytes.db"], "go": {"error": "database disk image is malformed"}, "verdict": "declined"}
-{"dsn": "file:{d}/m011_bytes.db?_loc=auto&immutable=1", "files": ["@mutated/m011_bytes.db"], "go": {"error": "database disk image is malformed"}, "verdict": "declined"}
-{"dsn": "{d}/m011_bytes.db?_loc=auto&_writable_schema=1", "files": ["@mutated/m011_bytes.db"], "go": {"error": "database disk image is malformed"}, "verdict": "declined"}
+{"dsn": "{d}/m011_bytes.db?_fk=1&_loc=auto", "files": ["@mutated/m011_bytes.db"], "go": {"error": "database disk image is malformed"}, "verdict": "identical"}
+{"dsn": "file:{d}/m011_bytes.db?_loc=auto&mode=ro", "files": ["@mutated/m011_bytes.db"], "go": {"error": "database disk image is malformed"}, "verdict": "identical"}
+{"dsn": "file:{d}/m011_bytes.db?_loc=auto&immutable=1", "files": ["@mutated/m011_bytes.db"], "go": {"error": "database disk image is malformed"}, "verdict": "identical"}
+{"dsn": "{d}/m011_bytes.db?_loc=auto&_writable_schema=1", "files": ["@mutated/m011_bytes.db"], "go": {"error": "database disk image is malformed"}, "verdict": "identical"}
 {"dsn": "{d}/m012_pagecount.db?_fk=1&_loc=auto", "files": ["@mutated/m012_pagecount.db"], "go": {"error": "database disk image is malformed"}, "verdict": "identical"}
 {"dsn": "file:{d}/m012_pagecount.db?_loc=auto&mode=ro", "files": ["@mutated/m012_pagecount.db"], "go": {"error": "database disk image is malformed"}, "verdict": "identical"}
 {"dsn": "file:{d}/m012_pagecount.db?_loc=auto&immutable=1", "files": ["@mutated/m012_pagecount.db"], "go": {"error": "database disk image is malformed"}, "verdict": "identical"}

@@ -75,6 +75,7 @@ fn recorded_app_cases() {
 #[test]
 fn go_probe_cases() {
     let cases = read_json("lint/cases.json");
+    let order = read_json("lint/unrelated_order.json");
     let dir = work_dir();
     let dir_prefix = format!("{}/", dir.display());
     let mut mismatches = Vec::new();
@@ -92,9 +93,20 @@ fn go_probe_cases() {
         std::fs::write(&config, yaml).expect("write config");
         let plain = run(&schema, &config, false);
         if c["unsupported"].as_bool() == Some(true) {
+            // D8 (ADR-026): Go lists two or more unrelated tables in random map order. The
+            // port's fixed order must be one of the answers Go gave
+            // (tests/probes/lint_unrelated_order.py, recorded in unrelated_order.json).
             unsup += 1;
-            if !matches!(plain, Err(Error::Unsupported(_))) {
-                mismatches.push(format!("{id}: want Unsupported, got {plain:?}"));
+            let seen = &order["cases"][id];
+            match &plain {
+                Ok(p)
+                    if seen.as_array().is_some_and(|v| {
+                        v.iter().any(|g| {
+                            g["stdout"].as_str() == Some(p.stdout.as_str())
+                                && g["code"].as_i64() == Some(i64::from(p.exit_code))
+                        })
+                    }) => {}
+                _ => mismatches.push(format!("{id}: not among Go's answers: {plain:?}")),
             }
             continue;
         }
@@ -140,7 +152,7 @@ fn go_probe_cases() {
     }
     let _ = std::fs::remove_dir_all(&dir);
     eprintln!(
-        "lint cases: {ok} outputs, {err} errors ({config_fallback} declined by config-rs), {unsup} unsupported"
+        "lint cases: {ok} outputs, {err} errors ({config_fallback} declined by config-rs), {unsup} in random map order in Go (port's answer among Go's)"
     );
     assert!(
         mismatches.is_empty(),

@@ -137,7 +137,7 @@ fn check_transport(cfg: &Config) -> Result<()> {
 impl Conn {
     /// `SnowflakeDriver.OpenWithConfig` for a configuration `ParseDSN` +
     /// `FillMissingConfigParameters` produced.
-    pub fn open(cfg: Config, opts: &crate::Options) -> Result<Conn> {
+    pub fn open(mut cfg: Config, opts: &crate::Options) -> Result<Conn> {
         let started = Instant::now();
         config::validate(&cfg)?;
         // `logger.SetLogLevel(config.Tracing)` (user-configurable logging, ADR-019).
@@ -153,6 +153,7 @@ impl Conn {
             }
         }
         auth::check_supported(&cfg)?;
+        auth::apply_auth_defaults(&mut cfg);
         check_easy_logging(&cfg)?;
         check_transport(&cfg)?;
         let transport: Arc<dyn crate::transport::Transport> = match &opts.transport {
@@ -186,6 +187,7 @@ impl Conn {
             sync_params: &sync_params,
             mfa_token: String::new(),
             custom_transport: opts.transport.clone(),
+            browser: Default::default(),
         };
         let data = match auth::authenticate_with_config(&rest, &mut input) {
             Ok(d) => d,

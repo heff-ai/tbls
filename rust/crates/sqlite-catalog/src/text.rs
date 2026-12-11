@@ -92,7 +92,11 @@ pub fn utf16_to_utf8(b: &[u8], big_endian: bool) -> Vec<u8> {
             u32::from(b.get(k).copied().unwrap_or(0)),
             u32::from(b.get(k + 1).copied().unwrap_or(0)),
         );
-        if big_endian { (x << 8) | y } else { x | (y << 8) }
+        if big_endian {
+            (x << 8) | y
+        } else {
+            x | (y << 8)
+        }
     };
     let n = b.len() & !1;
     let mut out = Vec::with_capacity(n * 3 / 2);
@@ -174,7 +178,10 @@ pub fn utf8_to_utf16(b: &[u8]) -> Vec<u16> {
 pub fn utf16_units(b: &[u8], big_endian: bool) -> Vec<u16> {
     b.chunks_exact(2)
         .map(|c| {
-            let pair = [c.first().copied().unwrap_or(0), c.get(1).copied().unwrap_or(0)];
+            let pair = [
+                c.first().copied().unwrap_or(0),
+                c.get(1).copied().unwrap_or(0),
+            ];
             if big_endian {
                 u16::from_be_bytes(pair)
             } else {

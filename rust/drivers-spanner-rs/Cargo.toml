@@ -11,6 +11,8 @@ name = "drivers_spanner_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Where Go panics: first line, exit 2 (ADR-024).
+godiag = { path = "../crates/godiag" }
 schema-rs = { path = "../schema-rs" }
 # HTTP/2 + TLS (rustls with RustCrypto) and Go's proxy rules; Go's dialer texts.
 gohttp = { path = "../crates/gohttp" }

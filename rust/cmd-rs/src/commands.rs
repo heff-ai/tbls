@@ -434,6 +434,7 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
     // the files that follow.
     // The files' writes are to files Go opens itself (EPIPE is their error, see
     // `gostdio::file_writes`); the Deferred paths still die of a broken stdout.
+    let crashed_before = godiag::crash::raised();
     let result = gostdio::file_writes(|| {
         output_md_rs::doc(
             &s,
@@ -455,13 +456,19 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
             godiag::debug::raised(&m);
             Ok(crate::answer::print_error(stdout, &p.bytes(&m), false))
         }
-        // A Go panic part way (ADR-024): the paths printed before it stay; the front door
-        // prints the crash.
-        Err(schema_rs::Error::Unsupported(_)) if godiag::crash::raised() => Ok(Done {
-            stdout,
-            code: godiag::crash::EXIT_CODE,
-            ..Done::default()
-        }),
+        // A Go panic while the files are written (a user template `template.Must` rejects,
+        // ADR-024): Go's first panic line and exit 2, after the paths printed so far. Go has
+        // also left the files it wrote before the panic and an empty one for the page it was
+        // rendering; the port checks the templates before it writes (output-md-rs renders
+        // every page first, output-gviz-rs every image), so it leaves no half-written
+        // document behind (a deliberate deviation, ADR-024; no fallback to Go).
+        Err(schema_rs::Error::Unsupported(_)) if !crashed_before && godiag::crash::raised() => {
+            Ok(Done {
+                stdout,
+                code: godiag::crash::EXIT_CODE,
+                ..Done::default()
+            })
+        }
         Err(schema_rs::Error::Unsupported(r)) => decline(r),
     }
 }

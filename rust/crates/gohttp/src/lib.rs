@@ -75,19 +75,17 @@ pub(crate) fn unsupported(s: impl Into<String>) -> Error {
     Error::Unsupported(s.into())
 }
 
-/// `internal/godebug`'s value of the setting `name` in `$GODEBUG` (`k=v` pairs separated by
-/// commas, the last setting wins, names match exactly, `#` starts a bisect pattern);
-/// `None` when unset (Go 1.27 defaults: the main module is `go 1.27.3`).
-pub(crate) fn godebug(name: &str) -> Option<String> {
+/// `GODEBUG` is ignored (D6: Go runtime knobs; the port behaves as Go with `GODEBUG`
+/// unset: `http2client`, `http2debug`, `tlsmlkem`, `tlssecpmlkem`, ... have no effect). The
+/// one setting still read is `fips140=on|only`, a security policy the user asked for: it is
+/// declined rather than silently ignored (TLS must never be weaker than asked; see
+/// DECISIONS.md, D6). `internal/godebug` parsing: `k=v` pairs separated by commas, the last
+/// setting wins, names match exactly, `#` starts a bisect pattern.
+pub(crate) fn godebug_fips140() -> Option<String> {
     let env = std::env::var_os("GODEBUG")?;
     let env = env.to_string_lossy();
     env.split(',').rev().find_map(|kv| {
         let (k, v) = kv.split_once('=')?;
-        (k == name).then(|| v.split('#').next().unwrap_or_default().to_string())
+        (k == "fips140").then(|| v.split('#').next().unwrap_or_default().to_string())
     })
-}
-
-/// The raw `$GODEBUG` contains `needle` (x/net/http2's `strings.Contains` checks).
-pub(crate) fn godebug_contains(needle: &str) -> bool {
-    std::env::var_os("GODEBUG").is_some_and(|e| e.to_string_lossy().contains(needle))
 }

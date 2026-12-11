@@ -18,9 +18,6 @@ use crate::{Ctx, Error, Result, go, unsupported};
 
 const BODY_LIMIT: usize = 1 << 20;
 
-/// `externalaccount.goVersion()` for Go 1.27.3.
-const GO_VERSION: &str = "1.27.3";
-
 /// `secs` seconds after `now` as Go's `time.Now().Add(time.Duration(secs) * time.Second)`
 /// computes it (no int64 overflow reproduced).
 pub fn after_secs(ctx: &Ctx, secs: i64) -> Result<crate::gotime::Instant> {
@@ -44,13 +41,11 @@ fn sts_request(
     mut data: Values,
     client_id: &str,
     client_secret: &str,
-    extra_headers: Vec<(String, String)>,
 ) -> TResult<StsResponse> {
     let mut headers = vec![(
         "Content-Type".to_string(),
         "application/x-www-form-urlencoded".to_string(),
     )];
-    headers.extend(extra_headers);
     // InjectAuthentication with StyleInHeader.
     if !client_id.is_empty() && !client_secret.is_empty() {
         let plain = format!("{client_id}:{client_secret}");
@@ -161,7 +156,6 @@ impl TokenProvider for AuthorizedUser {
             data,
             &self.client_id,
             &self.client_secret,
-            Vec::new(),
         )?;
         if r.expires_in < 0 {
             return Err(go("credentials: invalid expiry from security token service").into());
@@ -190,15 +184,6 @@ enum Subject {
         headers: Vec<(String, String)>,
         format: Option<(String, String)>,
     },
-}
-
-impl Subject {
-    fn provider_type(&self) -> &'static str {
-        match self {
-            Subject::File { .. } => "file",
-            Subject::Url { .. } => "url",
-        }
-    }
 }
 
 /// Go `bytes.TrimSpace` (ASCII and Unicode `White_Space`).
@@ -361,8 +346,6 @@ struct Sts {
     client_id: String,
     client_secret: String,
     workforce_pool_user_project: String,
-    impersonation: bool,
-    lifetime_set: bool,
 }
 
 impl TokenProvider for Sts {
@@ -387,19 +370,17 @@ impl TokenProvider for Sts {
             o.push('}');
             data.set("options", &o);
         }
-        let goog = format!(
-            "gl-go/{GO_VERSION} auth/unknown google-byoid-sdk source/{} sa-impersonation/{} config-lifetime/{}",
-            self.subject.provider_type(),
-            self.impersonation,
-            self.lifetime_set
-        );
+        // ADR-019: Go adds `X-Goog-Api-Client: gl-go/<go version> auth/unknown
+        // google-byoid-sdk source/<file|url|aws|executable> sa-impersonation/<bool>
+        // config-lifetime/<bool>` (usage metrics describing the user's credential
+        // configuration). The token exchange does not need it (RFC 8693; Google's STS
+        // answers without it), so the port does not send it.
         let r = sts_request(
             &self.ctx,
             &self.token_url,
             data,
             &self.client_id,
             &self.client_secret,
-            vec![("X-Goog-Api-Client".into(), goog)],
         )?;
         if r.expires_in <= 0 {
             return Err(go("credentials: got invalid expiry from security token service").into());
@@ -556,8 +537,6 @@ pub fn handle_external_account(
         client_id: f.str("client_id"),
         client_secret: f.str("client_secret"),
         workforce_pool_user_project: wpup,
-        impersonation: !imp_url.is_empty(),
-        lifetime_set: lifetime != 0,
     };
     if imp_url.is_empty() {
         return Ok(auth_cache(Arc::new(sts), ctx.clock.clone()));

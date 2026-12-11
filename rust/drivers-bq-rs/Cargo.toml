@@ -12,6 +12,8 @@ name = "drivers_bq_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Where Go panics: first line, exit 2 (ADR-024).
+godiag = { path = "../crates/godiag" }
 schema-rs = { path = "../schema-rs" }
 gcpauth = { path = "../crates/gcpauth", features = ["gohttp"] }
 gohttp = { path = "../crates/gohttp" }

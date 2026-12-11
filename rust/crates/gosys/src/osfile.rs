@@ -53,9 +53,124 @@ fn fix_long_path_unchanged(path: &str) -> bool {
     n < 248
 }
 
+/// Why a file operation failed, as the caller reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FileError {
+    /// Go's error text (`open <path>: ...`, `read <path>: ...`), exactly.
+    Go(String),
+    /// Not reproduced (the caller declines).
+    Unsupported(String),
+}
+
+impl FileError {
+    /// The Go text, or the reason it is not reproduced.
+    pub fn text(&self) -> &str {
+        match self {
+            FileError::Go(t) | FileError::Unsupported(t) => t,
+        }
+    }
+}
+
+fn path_err(op: &str, path: &str, e: &std::io::Error) -> FileError {
+    match crate::oserror::path_error_any(op, path, e) {
+        Ok(t) => FileError::Go(t),
+        Err(r) => FileError::Unsupported(r),
+    }
+}
+
+/// windows: Go opens files with `FILE_FLAG_BACKUP_SEMANTICS`, so `os.Open` of a directory
+/// succeeds and its first read fails with `ERROR_INVALID_FUNCTION`; Rust's `std` opens
+/// without that flag and gets `ERROR_ACCESS_DENIED`. The caller's open error, or Go's read
+/// error for a directory.
+fn open_error(path: &str, e: &std::io::Error) -> FileError {
+    if cfg!(windows)
+        && e.raw_os_error() == Some(5)
+        && std::fs::metadata(path).is_ok_and(|m| m.is_dir())
+    {
+        return path_err("read", path, &std::io::Error::from_raw_os_error(1));
+    }
+    path_err("open", path, e)
+}
+
+/// `os.Open(path)` followed by reading it all, as `os.ReadFile` and the `bufio.Scanner`
+/// loops over an `os.Open`ed file do: `open <path>: <errno>` when the open fails,
+/// `read <path>: <errno>` when a read does (a directory: `is a directory` on Unix,
+/// `Incorrect function.` on windows), with the running OS's `syscall.Errno` texts.
+pub fn read_file(path: &str) -> Result<Vec<u8>, FileError> {
+    use std::io::Read;
+    if path.contains('\0') {
+        return Err(path_err(
+            "open",
+            path,
+            &std::io::Error::from(std::io::ErrorKind::InvalidInput),
+        ));
+    }
+    let mut f = std::fs::File::open(path).map_err(|e| open_error(path, &e))?;
+    let mut b = Vec::new();
+    f.read_to_end(&mut b).map_err(|e| path_err("read", path, &e))?;
+    Ok(b)
+}
+
+/// Whether a failed `os.Open`/`os.Stat` is `errors.Is(err, fs.ErrNotExist)`: `ENOENT` on
+/// Unix; windows `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND` and `ERROR_BAD_NETPATH`
+/// (`syscall.Errno.Is`). A directory opened as a file on windows is not.
+pub fn is_not_exist(e: &std::io::Error) -> bool {
+    match e.raw_os_error().map(i64::from) {
+        Some(n) if cfg!(windows) => matches!(n, 2 | 3 | 53),
+        Some(n) => n == crate::errno::consts::ENOENT,
+        None => e.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+/// lib/pq's `pqutil.ErrNotExists`: the `*PathError`'s errno is `syscall.ENOENT` or
+/// `syscall.ENOTDIR` (windows: `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND`).
+pub fn is_enoent_or_enotdir(e: &std::io::Error) -> bool {
+    matches!(
+        e.raw_os_error().map(i64::from),
+        Some(n) if n == crate::errno::consts::ENOENT || n == crate::errno::consts::ENOTDIR
+    )
+}
+
+/// Whether a failed open or read is Go's `EISDIR` (`read <path>: is a directory`): a Unix
+/// read of a directory. windows reports such reads as `ERROR_INVALID_FUNCTION` instead
+/// ([`read_file`] handles both).
+pub fn is_dir_read_error(e: &std::io::Error) -> bool {
+    e.raw_os_error().map(i64::from) == Some(crate::errno::consts::EISDIR) && !cfg!(windows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn read_file_texts() {
+        let dir = std::env::temp_dir().join(format!("gosys-rf-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let d = dir.to_string_lossy().into_owned();
+        let missing = crate::filepath::join(&[&d, "missing"]);
+        let r = read_file(&missing);
+        let want_missing = if cfg!(windows) {
+            format!("open {missing}: The system cannot find the file specified.")
+        } else {
+            format!("open {missing}: no such file or directory")
+        };
+        assert_eq!(r, Err(FileError::Go(want_missing)));
+        let want_dir = if cfg!(windows) {
+            format!("read {d}: Incorrect function.")
+        } else {
+            format!("read {d}: is a directory")
+        };
+        assert_eq!(read_file(&d), Err(FileError::Go(want_dir)));
+        let nul = format!("{d}\0x");
+        assert_eq!(
+            read_file(&nul),
+            Err(FileError::Go(format!("open {nul}: invalid argument")))
+        );
+        let f = crate::filepath::join(&[&d, "f"]);
+        let _ = std::fs::write(&f, b"abc");
+        assert_eq!(read_file(&f), Ok(b"abc".to_vec()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn long_paths_answer_off_windows_only() {

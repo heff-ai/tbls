@@ -13,8 +13,9 @@ pub fn go_wildcard_match(pattern: &str, s: &str) -> bool {
     if pattern == "*" || s == pattern {
         return true;
     }
-    let p = pattern.as_bytes();
-    let s = s.as_bytes();
+    // Go's bytes (text that is not UTF-8 carried as escapes, see `crate::gostr`).
+    let (p, s) = (crate::gostr::go_bytes(pattern), crate::gostr::go_bytes(s));
+    let (p, s): (&[u8], &[u8]) = (&p, &s);
     // isize: `checkPattern` may move the string index below zero (never read again).
     let plen = p.len() as isize;
     let slen = s.len() as isize;

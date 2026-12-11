@@ -127,8 +127,20 @@ fn fnv(s: &str) -> String {
     format!("{h:016x}")
 }
 
+/// The front door runs on the main thread (8 MiB stack); the parser recurses once per nesting
+/// level as Go's does, so run the corpus with a main-thread-sized stack, not the 2 MiB of a
+/// test thread (the deepest flagged inputs overflowed it).
 #[test]
 fn corpus_matches_go() {
+    std::thread::Builder::new()
+        .stack_size(8 << 20)
+        .spawn(corpus_matches_go_inner)
+        .expect("thread")
+        .join()
+        .expect("corpus");
+}
+
+fn corpus_matches_go_inner() {
     let text = std::fs::read_to_string(fixtures().join("corpus.jsonl")).expect("corpus");
     let envs = [("c", env("c")), ("f", env("f")), ("v", env("v"))];
     let dir = work_dir("corpus");

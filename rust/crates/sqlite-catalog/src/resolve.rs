@@ -14,8 +14,9 @@
 //! while a schema loads), compound ORDER BY terms that are expressions
 //! (`resolveOrderByTermToExprList` with `sqlite3ExprCompare`), `VIEWs and/or subqueries nested
 //! too deep` (`pParse->nNestSel`). The sixth and later result columns of one name get a
-//! random suffix in SQLite (`sqlite3_randomness`); those names answer `Unsupported` unless
-//! deterministic suffixes were asked for.
+//! random suffix in SQLite (`sqlite3_randomness`); with deterministic suffixes (the default,
+//! ADR-017) the counter goes on instead, advanced past every name of the result; with them off
+//! those names answer `Unsupported` (the exact model of SQLite for the differential tests).
 
 use std::collections::HashMap;
 
@@ -2462,12 +2463,33 @@ impl Ctx<'_> {
         for (i, it) in list.iter().enumerate() {
             initial.push(self.initial_column_name(i, it)?);
         }
+        // SQLite's hash table of the names assigned so far (keys compared as
+        // `sqlite3StrICmp`: ASCII case folded), with the column that holds each; and the
+        // names the later columns start from (counted, as several may share one). Hashed, so
+        // a view of SQLite's maximum of 2,000 same-named columns stays quadratic at worst.
+        let key = |n: &str| n.to_ascii_lowercase();
+        let mut assigned: HashMap<String, usize> = HashMap::with_capacity(list.len());
+        let mut later: HashMap<String, usize> = HashMap::new();
+        if self.deterministic_suffixes {
+            for n in &initial {
+                *later.entry(key(n)).or_insert(0) += 1;
+            }
+        }
         let mut cols: Vec<Column> = Vec::with_capacity(list.len());
-        for (i, (it, name)) in list.iter().zip(initial.iter()).enumerate() {
+        for (it, name) in list.iter().zip(initial.iter()) {
+            if self.deterministic_suffixes {
+                let k = key(name);
+                if let Some(c) = later.get_mut(&k) {
+                    *c -= 1;
+                    if *c == 0 {
+                        later.remove(&k);
+                    }
+                }
+            }
             let mut name = name.clone();
             let mut cnt = 0u64;
             let mut noexpand = false;
-            while let Some(k) = cols.iter().position(|c| stricmp(&c.name, &name)) {
+            while let Some(&k) = assigned.get(&key(&name)) {
                 if list.get(k).is_some_and(|x| x.using_term) {
                     noexpand = true;
                 }
@@ -2487,12 +2509,9 @@ impl Ctx<'_> {
                         // (`base:cnt+1`) is none of the names already assigned and none of
                         // the names the later columns start from, so that it can neither
                         // collide nor rename a later column (`a:5` written by the user).
-                        let later = initial.get(i + 1..).unwrap_or_default();
                         loop {
-                            let next = format!("{base}:{}", cnt + 1);
-                            if cols.iter().any(|c| stricmp(&c.name, &next))
-                                || later.iter().any(|l| stricmp(l, &next))
-                            {
+                            let next = key(&format!("{base}:{}", cnt + 1));
+                            if assigned.contains_key(&next) || later.contains_key(&next) {
                                 cnt += 1;
                             } else {
                                 break;
@@ -2504,6 +2523,7 @@ impl Ctx<'_> {
                     }
                 }
             }
+            assigned.insert(key(&name), cols.len());
             cols.push(Column {
                 name,
                 noexpand: noexpand || it.no_expand,

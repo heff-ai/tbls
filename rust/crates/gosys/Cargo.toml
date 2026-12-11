@@ -10,10 +10,16 @@ license = "MIT"
 [lib]
 name = "gosys"
 
-# FormatMessageW (Go's syscall.Errno.Error()) and MoveFileExW (os.Rename) on windows
+# FormatMessageW (Go's syscall.Errno.Error()), MoveFileExW (os.Rename) and GetUserNameExW
+# (lib/pq's user name) on windows
 # (raw-dylib imports, no import libraries, no C).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", default-features = false, features = ["Win32_System_Diagnostics_Debug", "Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_System_Diagnostics_Debug", "Win32_Storage_FileSystem", "Win32_Security_Authentication_Identity"] }
+
+# getpwuid_r and sysconf, which Go's darwin os/user calls in libSystem (src/darwin.rs): OS
+# bindings only.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
 
 [lints.rust]
 unsafe_code = "deny"

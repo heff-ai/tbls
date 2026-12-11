@@ -3,7 +3,7 @@
 //! the driver's error texts, and `Config.normalize`.
 //!
 //! `Unsupported` (the caller falls back to the Go original) only for:
-//! - `strict` (go-sql-driver panics);
+//! - `strict` (go-sql-driver panics: a recorded crash, ADR-024);
 //! - `loc` with `ZONEINFO` set, or with `GOROOT` set for a name no zone source has, or a
 //!   zone file larger than Go's `maxFileSize`;
 //! - percent-decoding that yields bytes that are not UTF-8 (Go keeps raw bytes).
@@ -269,9 +269,10 @@ fn parse_params(cfg: &mut Config, params: &str) -> Result<()> {
                 })?;
             }
             "strict" => {
-                return Err(Error::Unsupported(
-                    "go-sql-driver panics on the removed strict parameter".into(),
-                ));
+                // go-sql-driver panics (ADR-024).
+                return Err(Error::Unsupported(godiag::crash::panic(
+                    "strict mode has been removed. See https://github.com/go-sql-driver/mysql/wiki/strict-mode",
+                )));
             }
             "timeout" => cfg.timeout = positive(parse_duration(value).map_err(go)?),
             "tls" => {

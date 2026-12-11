@@ -177,41 +177,32 @@ fn split_url(dsn: &str) -> Result<BTreeMap<String, String>> {
     if !port.is_empty() {
         res.insert("port".to_string(), port);
     }
-    // `u.Query()` drops malformed pairs; Go walks the map in random order and stops at the
-    // first duplicate, so the error is reproduced only when exactly one key can fail.
+    // `u.Query()` drops malformed pairs. Go walks the map in random order and stops at the
+    // first key given twice or whose lower-case form is already in `res` (filled as it goes),
+    // so with several such keys the one named differs between runs. The port walks the keys
+    // in the order they first appear in the URL, one of Go's possible orders (D8, ADR-026).
     let query = u.query().map_err(|e| Error::Unsupported(e.to_string()))?;
-    let mut lowered: BTreeMap<String, Vec<&String>> = BTreeMap::new();
+    let mut order = neturl::query_key_order(&u.raw_query);
+    order.retain(|k| query.contains_key(k));
     for k in query.keys() {
-        lowered.entry(to_lower(k)).or_default().push(k);
+        if !order.contains(k) {
+            order.push(k.clone());
+        }
     }
-    if lowered.values().any(|ks| ks.len() > 1) {
-        return Err(Error::Unsupported(
-            "connection string keys that differ only in case (Go reports one at random)".into(),
-        ));
-    }
-    let mut failing = Vec::new();
-    for (k, v) in &query {
+    for k in &order {
+        let Some(v) = query.get(k) else { continue };
         if v.len() > 1 {
-            failing.push(format!("key {k} provided more than once"));
-        } else if res.contains_key(&to_lower(k)) {
-            failing.push(format!(
+            return Err(Error::Go(format!("key {k} provided more than once")));
+        }
+        let lk = to_lower(k);
+        if res.contains_key(&lk) {
+            return Err(Error::Go(format!(
                 "key {} provided more than once (connection string keys are case-insensitive; remove the duplicate)",
                 quote(k)?
-            ));
+            )));
         }
-    }
-    match failing.len() {
-        0 => {}
-        1 => return Err(Error::Go(failing.remove(0))),
-        _ => {
-            return Err(Error::Unsupported(
-                "several duplicate keys (Go reports one at random)".into(),
-            ));
-        }
-    }
-    for (k, v) in query {
-        if let Some(v) = v.into_iter().next() {
-            res.insert(to_lower(&k), v);
+        if let Some(v) = v.first() {
+            res.insert(lk, v.clone());
         }
     }
     Ok(res)
@@ -808,10 +799,10 @@ mod tests {
             go_err("sqlserver://u@h:1/?User+Id=x"),
             "key \"User Id\" provided more than once (connection string keys are case-insensitive; remove the duplicate)"
         );
-        assert!(
-            parse("sqlserver://h:1/?Database=a&database=b")
-                .unwrap_err()
-                .is_unsupported()
+        // D8 (ADR-026): keys differing only in case, walked in URL order.
+        assert_eq!(
+            go_err("sqlserver://h:1/?Database=a&database=b"),
+            "key \"database\" provided more than once (connection string keys are case-insensitive; remove the duplicate)"
         );
         assert_eq!(
             go_err("sqlserver://h:99999/"),

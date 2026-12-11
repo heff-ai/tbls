@@ -10,6 +10,10 @@
 //! the endpoint prefix in error texts is mapped back; the token endpoint is answered by an
 //! in-memory `gcpauth::Transport`; retries do not sleep. The scratch run of the same cases
 //! (both real binaries through the MITM proxy, with TLS) matched with no normalization.
+//!
+//! ADR-019: Go's API requests carry `X-Goog-Api-Client: gl-go/<go version> gccl/<version>`
+//! (client usage metrics); the port does not send it. Only that header is removed from Go's
+//! recorded requests ([`adr019_go_headers`]); the port's requests are compared as sent.
 
 #![allow(
     clippy::unwrap_used,
@@ -425,6 +429,20 @@ fn run_case(case: &Value) -> Run {
     }
 }
 
+/// Go's recorded API request headers without `X-Goog-Api-Client` (ADR-019).
+fn adr019_go_headers(h: &Value) -> Value {
+    let mut h = h.clone();
+    if let Some(o) = h.as_object_mut()
+        && let Some(v) = o.remove("X-Goog-Api-Client")
+    {
+        assert!(
+            v.to_string().contains("gl-go/"),
+            "unexpected X-Goog-Api-Client {v}"
+        );
+    }
+    h
+}
+
 #[test]
 fn replay_matches_go() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
@@ -482,9 +500,15 @@ fn replay_matches_go() {
                 .unwrap()
                 .iter()
                 .filter(|q| q["host"].as_str().unwrap_or("").starts_with("bigquery."))
-                .map(|q| json!({"method": q["method"], "uri": q["uri"], "headers": q["headers"]}))
+                .map(|q| json!({"method": q["method"], "uri": q["uri"], "headers": adr019_go_headers(&q["headers"])}))
                 .collect();
             reqs += go_api.len();
+            for q in &r.api_reqs {
+                assert!(
+                    q["headers"].get("X-Goog-Api-Client").is_none(),
+                    "{n}: ADR-019: the port sent X-Goog-Api-Client"
+                );
+            }
             if go_api != r.api_reqs {
                 why.push(format!(
                     "api requests:\n--- go\n{}\n--- rust\n{}",

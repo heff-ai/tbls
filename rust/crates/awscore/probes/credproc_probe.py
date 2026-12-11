@@ -7,9 +7,18 @@ The fake program (a shell script in a scratch directory) records what it saw: it
 (`$0` is the shell's `-c` view), stdin, fds 0-2, the working directory and the whole
 environment in order, then prints the case's output. A plain-HTTP fake DynamoDB endpoint
 (`AWS_ENDPOINT_URL`) records every request; the SigV4 `Authorization` header shows which
-access key signed it, `X-Amz-Security-Token` the session token, `User-Agent` the credential
-source feature codes. Compared: stdout, stderr, exit status, the recording and the requests
-(SigV4 date/signature and invocation ids normalized).
+access key signed it, `X-Amz-Security-Token` the session token. Compared: stdout, stderr,
+exit status, the recording and the requests (SigV4 date/signature and invocation ids
+normalized). ADR-019: Go's `User-Agent` also names the credential source in its business
+metrics (`m/...,v,w`) next to `os/`, `lang/`, `md/` and `exec-env/`; the port sends none of
+them, so exactly those tokens are removed from Go's requests (only Go's) before comparing.
+
+Deliberate deviation (ADR-020, RULES "never print credentials or secrets"): when the output
+cannot be parsed, Go echoes it in the error, secret values included; the port masks the string
+values of the `SecretAccessKey` / `SessionToken` members with `xxxxx`. The expected Rust
+stdout/stderr is therefore Go's with `mask_secrets` applied (an independent Python implementation of
+the same lexical rule), and every case also checks that no secret marker (`TOPSECRET`) ever
+reaches the Rust side's stdout or stderr.
 
 usage: credproc_probe.py [-j N] [--only a,b] [--slow]
 """
@@ -33,6 +42,55 @@ tr '\0' '\n' < /proc/$$/environ | grep -v '^RUST_ANYTHING_FALLBACK_LOG='
 '''
 
 OK = '{"Version":1,"AccessKeyId":"AKIDPROC","SecretAccessKey":"SECRET","SessionToken":"TOKEN","Expiration":"2099-01-02T03:04:05Z"}'
+
+
+SECRET_KEYS = ('secretaccesskey', 'sessiontoken')
+
+
+def _str_end(s, i):
+    j = i + 1
+    while j < len(s):
+        if s[j] == '\\':
+            j += 2
+        elif s[j] == '"':
+            return j + 1, True
+        else:
+            j += 1
+    return len(s), False
+
+
+def mask_secrets(s):
+    """Masks the string value of every SecretAccessKey / SessionToken member (case folded as
+    encoding/json does), lexically: malformed and cut-off output too."""
+    out, i = [], 0
+    while i < len(s):
+        if s[i] != '"':
+            out.append(s[i])
+            i += 1
+            continue
+        ke, kc = _str_end(s, i)
+        out.append(s[i:ke])
+        k = ke
+        while k < len(s) and s[k] in ' \t\r\n':
+            k += 1
+        try:
+            key = json.loads(s[i:ke]) if kc else ''
+        except ValueError:
+            key = s[i + 1:ke - 1]
+        key = key.replace('\u017f', 's').replace('\u212a', 'k').lower() if isinstance(key, str) else ''
+        if not kc or k >= len(s) or s[k] != ':' or key not in SECRET_KEYS:
+            i = ke
+            continue
+        v = k + 1
+        while v < len(s) and s[v] in ' \t\r\n':
+            v += 1
+        if v >= len(s) or s[v] != '"':
+            i = ke
+            continue
+        ve, vc = _str_end(s, v)
+        out.append(s[ke:v + 1] + 'xxxxx' + ('"' if vc else ''))
+        i = ve
+    return ''.join(out)
 
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -68,6 +126,15 @@ SUBS = [
     (re.compile(r'SDK \d{4}/\d\d/\d\d \d\d:\d\d:\d\d'), 'SDK <stamp>'),
 ]
 
+ADR019_DROPPED = ('os/', 'lang/', 'md/', 'exec-env/', 'm/')
+
+
+def adr019_ua(v):
+    """Go's aws-sdk-go-v2 User-Agent without the tokens ADR-019 drops."""
+    if not v.startswith('aws-sdk-go-v2/'):
+        return v
+    return ' '.join(t for t in v.split(' ') if not t.startswith(ADR019_DROPPED))
+
 
 def run(case, binary):
     work = tempfile.mkdtemp(prefix='credproc-')
@@ -80,9 +147,16 @@ def run(case, binary):
         os.makedirs(home)
         bindir = os.path.join(work, 'bin')
         os.makedirs(bindir)
-        prog = os.path.join(bindir, 'cred')
+        progdir = os.path.join(work, case.get('progdir', 'bin'))
+        os.makedirs(progdir, exist_ok=True)
+        prog = os.path.join(progdir, 'cred')
         open(prog, 'w').write(REC + case.get('script', "printf '%s' '" + OK + "'\n"))
         os.chmod(prog, 0o755)
+        for rel, (body, mode) in case.get('files', {}).items():
+            fp = os.path.join(work, rel)
+            os.makedirs(os.path.dirname(fp), exist_ok=True)
+            open(fp, 'w').write(body.replace('{{W}}', work))
+            os.chmod(fp, mode)
         cmd = case.get('cmd', prog).replace('{{W}}', work)
         cfg = '[profile p]\n' + case.get('extra', '') + 'credential_process = ' + cmd + '\n'
         open(os.path.join(work, 'config'), 'w').write(cfg)
@@ -123,6 +197,9 @@ def run(case, binary):
             s = r.sub(t, s)
         return s
     reqs = json.loads(norm(json.dumps(srv.log)))
+    if binary == GO:
+        for r in reqs:
+            r['headers'] = [[k, adr019_ua(v) if k == 'user-agent' else v] for k, v in r['headers']]
     shutil.rmtree(work, ignore_errors=True)
     return {'stdout': norm(out), 'stderr': norm(err), 'code': code, 'rec': norm(rec),
             'requests': reqs, 'declined': declined}
@@ -172,10 +249,57 @@ case('expiration_offset', script="echo '{\"Version\":1,\"AccessKeyId\":\"A\",\"S
 case('expiration_null', script="echo '{\"Version\":1,\"AccessKeyId\":\"A\",\"SecretAccessKey\":\"S\",\"Expiration\":null}'\n")
 case('expiration_bad', script="echo '{\"Version\":1,\"AccessKeyId\":\"A\",\"SecretAccessKey\":\"S\",\"Expiration\":\"tomorrow\"}'\n")
 case('expiration_number', script="echo '{\"Version\":1,\"AccessKeyId\":\"A\",\"SecretAccessKey\":\"S\",\"Expiration\":5}'\n")
+for i, e in enumerate(['"2099-01-01T00:00:00"', '"2099-01-01T24:00:00Z"', '"2099-01-01T00:00:00+24:00"',
+                       '"2099-01-01 00:00:00Z"', '"2099-01-01T00:00:00,1Z"', 'true', '{}', '[]',
+                       '"2099-01-01T0:00:00Z"', '"2099-02-30T00:00:00Z"', '"2096-02-29T00:00:00Z"', '""',
+                       '"0000-01-01T00:00:00Z"', '"2099-01-01T00:00:00.1234567891Z"', '"2099-01-01T00:00:00Z "']):
+    case('expiration_variant_%02d' % i, script="echo '{\"Version\":1,\"AccessKeyId\":\"A\",\"SecretAccessKey\":\"S\",\"Expiration\":%s}'\n" % e)
+for i, body in enumerate(['{"Expiration":"x","Version":"1"}', '{"Version":"1","Expiration":"x"}',
+                          '{"Version":"1","Expiration":5}', '{"Expiration":5,"Version":"1"}',
+                          '{"Expiration":5,"AccessKeyId":7}', '{"accesskeyid":[],"EXPIRATION":"y"}']):
+    case('two_errors_%d' % i, script="echo '%s'\n" % body)
 case('no_sh_on_path', env={'PATH': '{{W}}/home'})
 case('empty_path', env={'PATH': ''})
 case('env_creds_win', env={'AWS_ACCESS_KEY_ID': 'ENVAK', 'AWS_SECRET_ACCESS_KEY': 'ENVSK'})
 case('grandchild_holds_stdout', script="(sleep 2; echo late >&2) & printf '%s' '" + OK + "'\n")
+# Adversarial cases (wave 10 verification): secrets in echoed output, quoting, PATH tricks,
+# huge/slow/malformed output.
+SEC = '"SecretAccessKey":"TOPSECRET-1","SessionToken":"TOPSECRET-2"'
+case('secret_bad_expiration', script="echo '{\"Version\":1,\"AccessKeyId\":\"A\",%s,\"Expiration\":\"tomorrow\"}'\n" % SEC)
+case('secret_syntax_error', script="echo '{\"Version\":1,\"AccessKeyId\":\"A\",%s,}'\n" % SEC)
+case('secret_cut_off', script="printf '%%s' '{\"Version\":1,\"SecretAccessKey\":\"TOPSECRET-3'\n")
+case('secret_type_error', script="echo '{\"Version\":\"1\",%s}'\n" % SEC)
+case('secret_lowercase_keys', script="echo '{\"secretaccesskey\":\"TOPSECRET-4\",\"sessiontoken\" : \"TOPSECRET-5\",\"Version\":[]}'\n")
+case('secret_escaped_key', script="echo '{\"Secret\\u0041ccessKey\":\"TOPSECRET-6\",\"Version\":{}}'\n")
+case('secret_valid_but_version_2', script="echo '{\"Version\":2,\"AccessKeyId\":\"A\",%s}'\n" % SEC)
+case('secret_exit_nonzero', script="echo '{\"Version\":1,%s}'; echo 'warn' >&2; exit 3\n" % SEC)
+case('space_in_program_dir', progdir='b in', cmd='"{{W}}/b in/cred" \'x y\' "$HOME"')
+case('unquoted_space_in_program_dir', progdir='b in', cmd='{{W}}/b in/cred')
+case('semicolon_and_redirect', cmd='true; {{W}}/bin/cred 2>/dev/null </dev/null')
+case('command_substitution', cmd='{{W}}/bin/cred "$(echo sub)" `echo bq`')
+case('leading_dash_command', cmd='-x')
+case('glob_in_command', cmd='{{W}}/b?n/cr?d {{W}}/b*')
+case('relative_sh_on_path', env={'PATH': 'fake:/usr/bin:/bin'},
+     files={'fake/sh': ('#!/bin/sh\necho FAKE-SH-RAN >> {{W}}/rec.txt\n', 0o755)})
+case('dot_path_entry_sh', env={'PATH': '.:/usr/bin:/bin'},
+     files={'sh': ('#!/bin/sh\necho FAKE-SH-RAN >> {{W}}/rec.txt\n', 0o755)})
+case('empty_path_entry_sh', env={'PATH': ':/usr/bin:/bin'},
+     files={'sh': ('#!/bin/sh\necho FAKE-SH-RAN >> {{W}}/rec.txt\n', 0o755)})
+case('absolute_fake_sh_first', env={'PATH': '{{W}}/fake:/usr/bin:/bin'},
+     files={'fake/sh': ('#!/bin/sh\necho "FAKE-SH-RAN $*" >> {{W}}/rec.txt\nexec /bin/sh "$@"\n', 0o755)})
+case('sh_not_executable_first', env={'PATH': '{{W}}/fake:/usr/bin:/bin'},
+     files={'fake/sh': ('#!/bin/sh\necho FAKE >> {{W}}/rec.txt\n', 0o644)})
+case('huge_valid_output', script="printf '%s' '" + OK[:-1] + ",' ; head -c 3000000 /dev/zero | tr '\\0' ' '; printf '\"X\":1}'\n")
+case('huge_invalid_output', script="head -c 200000 /dev/zero | tr '\\0' 'a'\n")
+case('slow_success', script="sleep 3; printf '%s' '" + OK + "'\n", timeout=60)
+case('stdout_closed_early', script="exec 1>&-; sleep 1\n")
+case('nul_in_output', script="printf '{\"Version\":1,\\000}'\n")
+case('bom_output', script="printf '\\357\\273\\277%s' '" + OK + "'\n")
+case('crlf_output', script="printf '%s\\r\\n' '" + OK + "'\n")
+case('duplicate_members', script="echo '{\"Version\":1,\"AccessKeyId\":\"A1\",\"AccessKeyId\":\"A2\",\"SecretAccessKey\":\"S\"}'\n")
+case('profile_cmd_with_crlf', cmd='{{W}}/bin/cred\r')
+case('killed_by_sigterm', script="kill -TERM $$\n")
+case('exit_255', script="exit 255\n")
 if '--slow' in sys.argv:
     case('timeout_kill', script="sleep 70; printf '%s' '" + OK + "'\n", timeout=150)
 
@@ -194,10 +318,15 @@ def main():
     with ThreadPoolExecutor(jobs) as ex:
         for c, g, r in ex.map(one, cases):
             tot['cases'] += 1
+            # The deliberate deviation: Go's echoed secrets are masked on the Rust side.
+            g['stdout'], g['stderr'] = mask_secrets(g['stdout']), mask_secrets(g['stderr'])
+            leaked = 'TOPSECRET' in r['stdout'] + r['stderr']
+            if leaked:
+                print('   SECRET LEAKED on the Rust side')
             if r['declined']:
                 v = 'declined'
             else:
-                v = 'identical' if all(g[k] == r[k] for k in ('stdout', 'stderr', 'code', 'rec', 'requests')) else 'mismatched'
+                v = 'identical' if not leaked and all(g[k] == r[k] for k in ('stdout', 'stderr', 'code', 'rec', 'requests')) else 'mismatched'
             tot[v] += 1
             print('%-32s %-10s go=%s rust=%s %s' % (c['name'], v, g['code'], r['code'], g['stderr'].strip()[:150].replace('\n', ' | ')), flush=True)
             if v == 'mismatched':

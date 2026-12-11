@@ -576,7 +576,8 @@ fn open_ini(path: &str) -> Result<Option<Sections>> {
         .map_err(|_| unsupported("a shared AWS config file that is not UTF-8"))?;
     ini::parse(&text, path)
         .map(Some)
-        .ok_or_else(|| unsupported("a shared config value that is a lone quote (Go panics)"))
+        // `unquote` of a lone quote slices `s[1:0]`: Go panics (ADR-024).
+        .ok_or_else(|| unsupported(godiag::crash::slice_bounds("[1:0]")))
 }
 
 fn load_ini_files(files: &[String]) -> Result<Sections> {

@@ -25,7 +25,7 @@ means the caller declines (never a guessed text).
   `os.ReadFile` with Go's `*PathError` texts.
 - `credchain` + `creds`: `resolveCredentialChain` (environment, shared keys, AssumeRole with
   `source_profile` / `credential_source`, web identity, SSO and its token cache / OIDC
-  refresh, login sessions, `credential_process` declined) and `aws.CredentialsCache`;
+  refresh, login sessions, `credential_process`) and `aws.CredentialsCache`;
   `endpointcreds` (container credentials, `parse_rfc3339`), `imds` (IMDSv2 / v1 fallback with
   the client's 250 ms dial and 500 ms `ResponseHeaderTimeout`), `sso`, `sts`.
 - `client`, `retry`, `goerr`, `sigv4`, `http`: the smithy middleware stack (invocation id,
@@ -33,10 +33,43 @@ means the caller declines (never a guessed text).
 - `endpoints`, `proto`, `sjson`, `xml`, `schema` (`src/data/schemas.json`): endpoint rules and
   the awsJson1.0, restJson1 and awsQuery codecs of DynamoDB, STS, SSO and SSO OIDC.
 
+## `credential_process` (ADR-020 item 2, `src/process.rs`)
+
+`processcreds` v1.21.0 as the SDK runs it: `exec.CommandContext(ctx, "sh", "-c", <command>)`
+(`cmd.exe /C` on Windows; the shell is the documented behaviour of the setting), `sh` found
+with `exec.LookPath` on `PATH`, `cmd.Env = os.Environ()` (the startup environment in order
+with the `aws_*` DSN parameter tbls `os.Setenv`s, `crates/goexec`), stdin and stderr passed
+through (MFA prompts), stdout captured, a one-minute deadline that kills the shell
+(`process provider error: credential process timed out: signal: killed`), otherwise
+`error in credential_process: <exit status | start error>`. The output is decoded as
+`CredentialProcessResponse` with `encoding/json`'s case-insensitive field matching, the first
+failing member reported (`json: cannot unmarshal ...` or the `time.Parse` error of
+`Expiration`), then `Version` 1, `AccessKeyId`, `SecretAccessKey` checked (`parse failed of
+process output: <out>, error: ...`, `wrong version in process output (not 1)`, `missing
+AccessKeyId in process output`, ...). Sources `v`, `w` in the user agent; a `role_arn` in the
+same profile assumes the role with these credentials. The credentials are only kept in
+memory. MONGODB-AWS uses mongo-go-driver's own chain, which has no `credential_process`.
+
+Deliberate deviation (ADR-020, verification pass): Go's `parse failed of process output:
+<out>, error: ...` echoes the whole output, secrets included; the port masks the string value
+of every `SecretAccessKey` / `SessionToken` member with `xxxxx` (`mask_secret_members`,
+matched as `encoding/json` folds names, lexically so that cut-off output is masked to its end).
+
+Proof: `probes/credproc_probe.py` (Go `./tbls` vs the front door on `dynamodb://` against a
+recording fake endpoint; a fake credential program records argv, fds, cwd and the whole
+environment): 61 cases identical (shell features and `$VAR` expansion in the command, relative
+and PATH commands, stdin/stderr passthrough, DSN `aws_profile` overlay, env order, assume role,
+exit codes, signals, missing `sh`, empty PATH, invalid / trailing / null / array JSON, type
+errors, 15 `Expiration` shapes, two-error orderings, a grandchild keeping stdout open), 30
+adversarial cases (secrets in unparsable output, compared against Go's text with the same
+masking and checked for leaks; quoting and spaces; `;`, `$(...)`, globs; fake `sh` in relative,
+`.`, empty and absolute `PATH` entries; 3 MB / 200 KB / slow / NUL / BOM / CRLF output;
+signals), 91 in all, plus `--slow` (the 60 s timeout) identical. `drivers-dynamo-rs` `tests/aws.rs` case
+`credential_process_unsupported` now answers Go's recorded error.
+
 ## Unsupported
 
-See `drivers-dynamo-rs/README.md` ("Unsupported"): `credential_process` (runs an external
-program; needs the user's approval, ADR-011), endpoint discovery, login-session refresh, IMDS
+See `drivers-dynamo-rs/README.md` ("Unsupported"): endpoint discovery, login-session refresh, IMDS
 bodies slower than 2 s (Go's 5 s operation timeout may apply), and the listed text cases.
 Timestamps (`xml::parse_date_time`, `endpointcreds::parse_rfc3339`) are Unix nanoseconds in an
 `i64`: a date outside 1677-09-21..2262-04-11 (e.g. a `0001-01-01T00:00:00Z` expiration) is
@@ -97,10 +130,25 @@ No AWS SDK crate (they default to `aws-lc-rs`); TLS and HTTP from `crates/gohttp
 RustCrypto), SigV4 / SHA-1 / SHA-256 from RustCrypto, JSON from `serde_json` and
 `crates/gcpauth`'s Go `encoding/json` port. `cargo tree -e normal,build --target all` has no
 `*-sys`, `cc`, `cmake`, `bindgen`, `links =`, ring, aws-lc, openssl, native-tls or WASM. Nothing
-launches an executable. No background telemetry (ADR-019). Open question for the user: the
-`User-Agent` is reproduced as Go sends it, including the SDK's feature ids (`m/E,P,...`,
-"business metrics" naming SDK features in use); dropping them would be an ADR-019 deviation
-that changes every request's bytes (not done without approval).
+launches an executable. No background telemetry (ADR-019).
+
+## Client identification (ADR-019, applied 2026-12-11)
+
+The `User-Agent` (`client.rs` `user_agent`, `imds.rs`) keeps what is static or user-configured
+and leaves out aws-sdk-go-v2's usage analytics. The header is optional for every AWS API and
+SigV4 does not sign it, so signatures and every other byte of the requests are unchanged.
+
+| Field | What Go sends | Why it is not required | What Rust sends |
+|---|---|---|---|
+| `os/`, `lang/go#`, `md/GOOS#`, `md/GOARCH#` | `os/linux lang/go#1.27.3 md/GOOS#linux md/GOARCH#amd64` | SDK usage analytics | nothing |
+| `exec-env/` | `exec-env/<AWS_EXECUTION_ENV>` | execution-environment detection | nothing |
+| `m/` | business-metric feature ids (`m/E,P,g`: retry mode, account-id endpoint mode, credential source ids `g`, `n`, `o`, `v`, `w`, ...) | feature-use analytics | nothing |
+| `app/` | `app/<sdk_ua_app_id or AWS_SDK_UA_APP_ID>` | user-configured | kept |
+| SDK name and version, format, service | `aws-sdk-go-v2/1.48.0 ua/2.1 api/<service>#<version>` (IMDS: `ft/ec2-imds`) | static | kept |
+
+Proof: `drivers-dynamo-rs` `tests/aws.rs` (Go's recorded `User-Agent` with exactly these
+tokens removed, everything else byte for byte, the port's requests checked to carry none),
+`drivers-dynamo-rs/tests/frontdoor/run.py` and `probes/credproc_probe.py` (Go side only).
 
 ## Proof
 
@@ -114,3 +162,9 @@ endpoint's scheme, host, path (`smithyhttp.JoinPath`) and raw path go into the o
 empty request URL; an endpoint Go parses as opaque (`AWS_ENDPOINT_URL=localhost:8000`) gives
 `localhost:///` in Go's error text. Found and proved through the front door by
 `drivers-dynamo-rs/tests/frontdoor/adversarial.py` (2026-12-10).
+
+## Wave 9 (2026-12-11)
+
+`unquote` of a lone quote records Go's crash (`slice bounds out of range [1:0]`, ADR-024); a
+cached SSO token with several bad fields reports the first in document order (a repeated key
+keeps its first position), one of Go's map orders (ADR-026).

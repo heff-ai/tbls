@@ -56,3 +56,13 @@ mismatches; the last 3,738 from a verification pass: 3,733 identical, 5 deep-nes
 declines, 0 mismatches) and the scratch runs
 listed in the config-rs README (249,920 configs, 0 mismatches); `output-yaml-rs`'s gates
 (25,108 encoder cases) are unchanged.
+
+## Wave 9 (2026-12-11): Go panics are crashes (ADR-024)
+
+Every "Go panics" decline of the parser, decoder, AST and formatter is now a recorded crash
+(`godiag::crash`): nil dereferences (`panic: runtime error: invalid memory address or nil
+pointer dereference`), `strings.Repeat` with a negative count (`panic: strings: negative
+Repeat count`), and alias recursion in the formatter, detected exactly (an alias met again
+inside its own expansion repeats forever: Go's `fatal error: stack overflow`). Still declined:
+nesting deeper than the port recurses without a cycle, and the merge-map duplicate keys whose
+order is Go's map order.

@@ -160,9 +160,72 @@ pub trait Env: Send + Sync {
     }
     /// Go's standard logger (`log.Printf`, which databricks-sdk-go's default `SimpleLogger`
     /// writes its Info and Warn lines with): `2006/01/02 15:04:05 <msg>` on stderr.
+    /// `exec.Command(name, args...).Output()` (the Databricks and Azure CLIs of the default
+    /// credential chain, ADR-020). `Err` is a reason to decline.
+    fn command_output(
+        &self,
+        name: &str,
+        args: &[String],
+    ) -> std::result::Result<CmdResult, String> {
+        system_command_output(name, args)
+    }
     fn log(&self, msg: &str) {
         goslog::prelude::flush();
-        eprintln!("{} {msg}", crate::goutil::log_stamp(self.now_unix()));
+        // log.Printf adds a newline only when the message does not end with one.
+        let nl = if msg.ends_with('\n') { "" } else { "\n" };
+        eprint!("{} {msg}{nl}", crate::goutil::log_stamp(self.now_unix()));
+    }
+}
+
+/// What `exec.Command(name, args...).Output()` returned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CmdResult {
+    /// Exit status 0: stdout.
+    Ok(Vec<u8>),
+    /// An `*exec.ExitError`: the captured stderr and the error text (`exit status 1`).
+    Exit { stderr: Vec<u8>, text: String },
+    /// Any other error (lookup, start): Go's text.
+    Start(String),
+}
+
+/// `exec.Command(name, args...).Output()` as Go runs it: `exec.LookPath` for a bare name,
+/// stdin `/dev/null`, stdout and stderr captured, the environment inherited, no timeout.
+pub fn system_command_output(
+    name: &str,
+    args: &[String],
+) -> std::result::Result<CmdResult, String> {
+    let path_env = std::env::var("PATH").unwrap_or_default();
+    let path = match goexec::command_path(name, &path_env) {
+        Ok(p) => p,
+        Err(goexec::Error::Go(t)) => return Ok(CmdResult::Start(t)),
+        Err(goexec::Error::Unsupported(u)) => return Err(u),
+    };
+    let mut argv = vec![name.as_bytes().to_vec()];
+    argv.extend(args.iter().map(|a| a.as_bytes().to_vec()));
+    let env = goexec::go_environ(&goexec::startup_environ(), &[]);
+    let spec = goexec::Spec {
+        path: path.as_bytes(),
+        argv: &argv,
+        env: &env,
+        stdin: goexec::Stdin::Null,
+        stdout: goexec::Stdout::Capture,
+        stderr: goexec::Stderr::Capture,
+        timeout: None,
+    };
+    match goexec::run_spec(&spec) {
+        Ok(f) => match f.wait_error() {
+            None => Ok(CmdResult::Ok(f.stdout)),
+            Some(text) => Ok(CmdResult::Exit {
+                stderr: f.stderr,
+                text,
+            }),
+        },
+        Err(goexec::StartError::Go(t)) => Ok(CmdResult::Start(t)),
+        Err(goexec::StartError::Errno(n)) => match gosys::errno::errno_text(i64::from(n)) {
+            Some(t) => Ok(CmdResult::Start(format!("fork/exec {path}: {t}"))),
+            None => Err(format!("errno {n} text")),
+        },
+        Err(goexec::StartError::Unsupported(u)) => Err(u),
     }
 }
 

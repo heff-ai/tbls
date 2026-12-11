@@ -78,25 +78,24 @@ pub fn label_join(labels: &Labels) -> String {
     format!("`{}`", names.join("` `"))
 }
 
-/// `escape`: `gitlab.com/golang-commonmark/mdurl.Encode`.
+/// `escape`: `gitlab.com/golang-commonmark/mdurl.Encode`, over Go's bytes (text that is not
+/// UTF-8 carried as escapes, `schema_rs::gostr`): a rune of 0x80 or more, valid or not
+/// (`utf8.RuneError` of width 1), has each of its bytes percent-encoded.
 pub fn escape(rawurl: &str) -> String {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     const KEEP: &[u8] =
         b"!#$&'()*+,-./0123456789:;=?@ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz~";
-    let b = rawurl.as_bytes();
+    let b = schema_rs::gostr::go_bytes(rawurl);
+    let b: &[u8] = &b;
     let mut out: Vec<u8> = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
         let c = b[i];
         if c >= 0x80 {
-            // A whole UTF-8 sequence (the input is valid UTF-8): every byte percent-encoded.
-            let n = rawurl[i..].chars().next().map_or(1, char::len_utf8);
-            for &x in &b[i..i + n] {
-                out.push(b'%');
-                out.push(HEX[usize::from(x >> 4)]);
-                out.push(HEX[usize::from(x & 0xf)]);
-            }
-            i += n;
+            out.push(b'%');
+            out.push(HEX[usize::from(c >> 4)]);
+            out.push(HEX[usize::from(c & 0xf)]);
+            i += 1;
             continue;
         }
         if c == b'%' {
@@ -120,13 +119,15 @@ pub fn escape(rawurl: &str) -> String {
         }
         i += 1;
     }
-    // Only ASCII bytes and whole UTF-8 sequences were percent-encoded: the result is ASCII.
+    // Every byte of 0x80 or more was percent-encoded: the result is ASCII.
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// `escape_mermaid`: every rune outside `[a-zA-Z0-9_\-]` becomes `_`.
+/// `escape_mermaid`: every rune outside `[a-zA-Z0-9_\-]` becomes `_` (Go's `regexp` reads
+/// each byte that is not UTF-8 as one rune).
 pub fn escape_mermaid(text: &str) -> String {
-    text.chars()
+    schema_rs::gostr::go_runes(text)
+        .into_iter()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
                 c

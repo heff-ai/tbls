@@ -415,27 +415,9 @@ fn gen_valid_args(
     Ok((completions, DIRECTIVE_NO_FILE_COMP))
 }
 
-/// The `execerrdot` setting in `GODEBUG` (internal/godebug `parse`: `k=v` pairs separated by
-/// commas, the last one wins, the name ends at the first `=`). `Err` for a bisect pattern
-/// (`v#pattern`), which is not reproduced.
-fn execerrdot(godebug: &str) -> Result<Option<&str>, String> {
-    for seg in godebug.rsplit(',') {
-        let Some((name, arg)) = seg.split_once('=') else {
-            continue;
-        };
-        if name == "execerrdot" {
-            if arg.contains('#') {
-                return Err("GODEBUG execerrdot with a bisect pattern".into());
-            }
-            return Ok(Some(arg));
-        }
-    }
-    Ok(None)
-}
-
 /// `exec.Command(name, args...).Output()`: `Some(stdout)` on success, `None` on any error
-/// (not found, found in a relative `PATH` entry (`exec.ErrDot`, unless `GODEBUG` has
-/// `execerrdot=0`), start failure, non-zero exit or signal). stdin is the null device, stderr
+/// (not found, found in a relative `PATH` entry (`exec.ErrDot`; `GODEBUG=execerrdot=0` is
+/// ignored, D6), start failure, non-zero exit or signal). stdin is the null device, stderr
 /// is captured and dropped.
 fn exec_output(name: &str, args: &[String], env: &Env) -> Result<Option<Vec<u8>>, String> {
     if !cfg!(target_os = "linux") {
@@ -445,20 +427,12 @@ fn exec_output(name: &str, args: &[String], env: &Env) -> Result<Option<Vec<u8>>
         return Ok(None);
     };
     let b = found.as_encoded_bytes();
-    let path = if b.starts_with(b"/") {
-        std::path::PathBuf::from(&found)
-    } else {
-        if execerrdot(env.godebug.as_deref().unwrap_or(""))? != Some("0") {
-            return Ok(None);
-        }
-        // execve resolves a relative path against the working directory; Command::new
-        // would search PATH for a name without a slash.
-        if b.contains(&b'/') {
-            std::path::PathBuf::from(&found)
-        } else {
-            std::path::Path::new(".").join(&found)
-        }
-    };
+    if !b.starts_with(b"/") {
+        // `exec.ErrDot`: Go's default (GODEBUG unset) refuses a match in a relative `PATH`
+        // entry.
+        return Ok(None);
+    }
+    let path = std::path::PathBuf::from(&found);
     let mut command = std::process::Command::new(&path);
     #[cfg(unix)]
     {
@@ -814,9 +788,5 @@ mod tests {
             directive_string(64),
             "ERROR: unexpected ShellCompDirective value: 64"
         );
-        assert_eq!(execerrdot("a=1,execerrdot=0,b=2"), Ok(Some("0")));
-        assert_eq!(execerrdot("execerrdot=0,execerrdot=1"), Ok(Some("1")));
-        assert_eq!(execerrdot("execerrdot,x=execerrdot=0"), Ok(None));
-        assert!(execerrdot("execerrdot=0#x").is_err());
     }
 }

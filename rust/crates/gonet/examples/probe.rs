@@ -1,15 +1,16 @@
 //! Differential probe (same interface as the Go probe used to prove this crate):
 //! `probe dial <network> <address> [timeout-ms]` or `probe lookupip <host>`. Prints
-//! `OK <remote>` / `OK [ips]`, Go's error text, or `UNSUPPORTED: <why>`. With
-//! `GONET_NETGO=1` it behaves as a `netgo` build (`System::netgo`).
+//! `OK <remote>` / `OK [ips]`, Go's error text, or `UNSUPPORTED: <why>`. By default it
+//! behaves as tbls' released Linux binaries (`netgo`); with `GONET_CGO=1` as a cgo build
+//! without `netgo` (`System::cgo_resolver`, non-default).
 
 use std::time::Duration;
 
-/// The running system, as a `netgo` build when `GONET_NETGO=1`.
+/// The running system, as a cgo build without `netgo` when `GONET_CGO=1`.
 fn system() -> Option<gonet::conf::System> {
-    if std::env::var_os("GONET_NETGO").is_some_and(|v| v == "1") {
+    if std::env::var_os("GONET_CGO").is_some_and(|v| v == "1") {
         let mut s = gonet::conf::System::load();
-        s.netgo = true;
+        s.cgo_resolver = true;
         Some(s)
     } else {
         None

@@ -14,6 +14,10 @@
 //!
 //! The 16 hex digits of `randIDForProcess` in request ids are random per process in Go and
 //! are normalized.
+//!
+//! ADR-019: Go's calls carry `x-goog-api-client: gl-go/... gccl/... gapic/... gax/... grpc/...
+//! pb/...` (client usage metrics); the port does not send it. That key is left out of Go's
+//! recorded metadata only (`ADR019_DROPPED`); the port's metadata is compared as sent.
 
 #![allow(
     clippy::expect_used,
@@ -114,6 +118,12 @@ struct Sent {
 }
 
 fn sent_of(call: &Call) -> Sent {
+    for (k, _) in &call.metadata {
+        assert!(
+            !ADR019_DROPPED.contains(&k.as_str()),
+            "ADR-019: the port sent {k}"
+        );
+    }
     let mut md: Vec<(String, String)> = call
         .metadata
         .iter()
@@ -136,11 +146,14 @@ const TRANSPORT_HEADERS: &[&str] = &[
     "grpc-accept-encoding",
 ];
 
+/// Metadata Go sends and the port does not (ADR-019).
+const ADR019_DROPPED: &[&str] = &["x-goog-api-client"];
+
 /// A Go wire-log record as `Sent` plus the recorded reply.
 fn recorded(rec: &Value) -> (Sent, Reply) {
     let mut md = Vec::new();
     for (k, vs) in rec["md"].as_object().expect("md") {
-        if TRANSPORT_HEADERS.contains(&k.as_str()) {
+        if TRANSPORT_HEADERS.contains(&k.as_str()) || ADR019_DROPPED.contains(&k.as_str()) {
             continue;
         }
         for v in vs.as_array().expect("md values") {

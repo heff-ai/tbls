@@ -24,7 +24,8 @@ impl Rendered {
         if let Some(e @ Error::Unsupported(_)) = self.err {
             return Err(e);
         }
-        wr.write_all(self.out.as_bytes())
+        // Go's bytes (text that is not UTF-8 carried as escapes, `schema_rs::gostr`).
+        wr.write_all(&schema_rs::gostr::go_bytes(&self.out))
             .map_err(|e| Error::Unsupported(format!("write error: {e}")))?;
         match self.err {
             Some(e) => Err(e),
@@ -60,8 +61,7 @@ pub(crate) fn er_switches(c: &Config) -> (bool, bool) {
 /// `*config.ER.Distance` (Go dereferences it; a nil pointer panics, ADR-024). `Config.Load`
 /// always sets it, so the nil case is a guard for configs that were never loaded.
 pub(crate) fn er_distance(c: &Config) -> Result<i64> {
-    c.er
-        .distance
+    c.er.distance
         .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))
 }
 

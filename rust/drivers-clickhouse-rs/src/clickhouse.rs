@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
 
 use schema_rs::{Column, Constraint, Dict, Driver, DriverMeta, Error, Function, Index, Result};
-use schema_rs::{Schema, Table, TableId};
+use schema_rs::{Schema, Table};
 
 use crate::dsn::{self, OpenStrategy, Options, Protocol};
 use crate::http::HttpConn;
@@ -445,56 +445,21 @@ impl ClickHouse {
 }
 
 /// The "referenced tables" loop: Go ranges over `strTableDependencies`, a map, so the order
-/// of its entries is random (the order of the names inside one entry is the server's). For
-/// each table T and each name D in T's `dependencies_table` (the views fed by T), the table
-/// named D (looked up in this database only) gets T appended to its referenced tables; the
-/// first D not found is Go's error.
+/// of its entries differs between runs (the order of the names inside one entry is the
+/// server's). For each table T and each name D in T's `dependencies_table` (the views fed by
+/// T), the table named D (looked up in this database only) gets T appended to its referenced
+/// tables; the first D not found is Go's error.
 ///
-/// What is determined is reproduced: the error when every entry that fails fails first on
-/// the same name, and the referenced tables when no table receives two different tables.
-/// Anything else depends on Go's map order and is `Unsupported`.
+/// The port ranges over the entries in insertion order (the server's row order, `deps`), one
+/// of Go's possible orders (D8, ADR-026): a Go map of up to 8 entries iterates a rotation of
+/// its insertion order, and this is the rotation that starts at the first entry.
 fn referenced_tables(s: &mut Schema, deps: &[(String, Vec<String>)]) -> Result<()> {
-    let mut appends: Vec<(TableId, TableId)> = Vec::new();
-    // The first missing name of each entry that has one.
-    let mut first_missing: Vec<&str> = Vec::new();
     for (table_name, dependencies) in deps {
         let target = s.find_table_by_name(table_name)?;
         for dependency in dependencies {
-            match s.find_table_by_name(dependency) {
-                Ok(t) => appends.push((t, target)),
-                Err(Error::Go(_)) => {
-                    if !first_missing.contains(&dependency.as_str()) {
-                        first_missing.push(dependency);
-                    }
-                    break;
-                }
-                Err(e) => return Err(e),
-            }
+            let t = s.find_table_by_name(dependency)?;
+            s.table_mut(t).referenced_tables.push(target);
         }
-    }
-    match first_missing.as_slice() {
-        [] => {}
-        [one] => return Err(Error::Go(format!("not found table '{one}'"))),
-        _ => {
-            return Err(unsupported(format!(
-                "dependencies {} are not tables of the schema; Go reports one of them depending on its map order",
-                first_missing.join(", ")
-            )));
-        }
-    }
-    for &(t, target) in &appends {
-        if appends
-            .iter()
-            .any(|&(t2, other)| t2 == t && other != target)
-        {
-            return Err(unsupported(format!(
-                "table {} is referenced from several tables; Go orders them at random",
-                s.table(t).name
-            )));
-        }
-    }
-    for (t, target) in appends {
-        s.table_mut(t).referenced_tables.push(target);
     }
     Ok(())
 }
@@ -537,19 +502,15 @@ mod tests {
 
     #[test]
     fn references_follow_dependencies() {
+        // mv2 gets src and other in insertion order (D8).
         let mut s = schema(&["src", "mv1", "mv2", "other"]);
         let d = deps(&[("src", &["mv1", "mv2"]), ("mv1", &[]), ("other", &["mv2"])]);
-        // mv2 would get src and other in map order.
-        assert!(matches!(
-            referenced_tables(&mut s, &d),
-            Err(Error::Unsupported(_))
-        ));
+        assert_eq!(referenced_tables(&mut s, &d), Ok(()));
+        assert_eq!(refs(&s, "mv2"), vec!["src", "other"]);
         let mut s = schema(&["src", "mv1", "mv2"]);
         let d = deps(&[("src", &["mv1", "mv2", "mv1"]), ("mv1", &["mv2"])]);
-        assert!(matches!(
-            referenced_tables(&mut s, &d),
-            Err(Error::Unsupported(_))
-        ));
+        assert_eq!(referenced_tables(&mut s, &d), Ok(()));
+        assert_eq!(refs(&s, "mv2"), vec!["src", "mv1"]);
         let mut s = schema(&["src", "mv1", "mv2"]);
         let d = deps(&[("src", &["mv1", "mv2", "mv1"]), ("mv2", &[])]);
         assert_eq!(referenced_tables(&mut s, &d), Ok(()));
@@ -567,21 +528,14 @@ mod tests {
             referenced_tables(&mut s, &d),
             Err(Error::Go("not found table 'gone1'".into()))
         );
-        // Two entries failing on the same name: the same error whichever comes first.
-        let mut s = schema(&["s1", "s2"]);
-        let d = deps(&[("s1", &["gone"]), ("s2", &["gone", "other"])]);
-        assert_eq!(
-            referenced_tables(&mut s, &d),
-            Err(Error::Go("not found table 'gone'".into()))
-        );
-        // Two entries failing on different names: map order.
+        // Two entries failing on different names: the first entry's (D8).
         let mut s = schema(&["s1", "s2"]);
         let d = deps(&[("s1", &["gone1"]), ("s2", &["gone2"])]);
-        assert!(matches!(
+        assert_eq!(
             referenced_tables(&mut s, &d),
-            Err(Error::Unsupported(_))
-        ));
-        // A failure wins over a map-order reference list.
+            Err(Error::Go("not found table 'gone1'".into()))
+        );
+        // A failure wins over the reference lists.
         let mut s = schema(&["s1", "s2", "x"]);
         let d = deps(&[("s1", &["x"]), ("s2", &["x", "gone"])]);
         assert_eq!(

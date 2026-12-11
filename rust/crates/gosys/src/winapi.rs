@@ -70,3 +70,26 @@ pub(crate) fn move_file_ex_replace(from: &str, to: &str) -> std::io::Result<()> 
         Ok(())
     }
 }
+
+/// `syscall.GetUserNameEx(NameSamCompatible, &name[0], &size)` with lib/pq's buffer (128
+/// units, size 127, no retry): the name (`UTF16ToString`), or the error code
+/// (`errnoErr(GetLastError())`; Go turns 0 into `EINVAL`).
+pub(crate) fn user_name_sam_compatible() -> Result<String, i64> {
+    use windows_sys::Win32::Security::Authentication::Identity::{
+        GetUserNameExW, NameSamCompatible,
+    };
+    let mut name = [0u16; 128];
+    let mut size: u32 = 127;
+    // SAFETY: `name` holds 128 writable units and `size` (127) does not exceed it.
+    #[allow(unsafe_code)]
+    let ok = unsafe { GetUserNameExW(NameSamCompatible, name.as_mut_ptr(), &mut size) };
+    if ok == 0 {
+        let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
+        return Err(if code == 0 {
+            crate::tables::windows::EINVAL
+        } else {
+            i64::from(code)
+        });
+    }
+    Ok(crate::user::utf16_to_string(&name))
+}

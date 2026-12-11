@@ -1,0 +1,45 @@
+// The Go side of tests/probes/netgo_probe.py: Go's net package as tbls' released Linux
+// binaries build it. Build it outside the repository (the file is .txt so that the root
+// module does not compile it):
+//
+//	mkdir /tmp/goprobe && cp goprobe.go.txt /tmp/goprobe/main.go && cd /tmp/goprobe &&
+//	go mod init goprobe && CGO_ENABLED=1 go build -tags netgo -installsuffix netgo \
+//	    -ldflags "-linkmode external -extldflags '-static'" -o probe .
+//
+// usage: probe dial <network> <addr> [timeout-ms] | probe lookupip <host>
+package main
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"time"
+)
+
+func main() {
+	switch os.Args[1] {
+	case "dial":
+		d := net.Dialer{}
+		ctx := context.Background()
+		if len(os.Args) > 4 {
+			var ms int
+			fmt.Sscan(os.Args[4], &ms)
+			d.Timeout = time.Duration(ms) * time.Millisecond
+		}
+		c, err := d.DialContext(ctx, os.Args[2], os.Args[3])
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+		fmt.Println("OK", c.RemoteAddr())
+		c.Close()
+	case "lookupip":
+		ips, err := net.LookupIP(os.Args[2])
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+		fmt.Println("OK", ips)
+	}
+}

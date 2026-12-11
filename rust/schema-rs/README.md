@@ -37,6 +37,12 @@ derived `Clone` copies the arena.
   `find_constrains_by_column_name`, `has_column_with_values`, `show_column`,
   `collect_tables_and_relations`; free functions `viewpoint_name`, `to_cardinality`,
   `go_wildcard_match`.
+- Go bytes (ADR-018): `gostr` (`from_go_bytes`, `go_bytes`, `unescape`, `go_runes`,
+  `go_lossy`, `go_rune_count`, `go_cmp`, `unescape_buffer`, `Scope`, `allow_go_bytes`),
+  `Schema::holds_go_bytes` / `set_holds_go_bytes`. Text that is not UTF-8 is carried as escape
+  characters U+10FF00 + byte (a real U+10FF80..U+10FFFF byte by byte); inside a `Scope` opened
+  for a schema that holds such text, JSON writes U+FFFD per invalid byte (Go 1.27, unescaped),
+  `sort` and the wildcard filters compare Go's bytes. Valid UTF-8 takes the same path as before.
 - YAML: `to_yaml_output`, `table_to_yaml_output`, `unmarshal_yaml` always return `Unsupported`.
 
 ## JSON decoding: Go 1.27.3 `encoding/json` is json/v2 underneath

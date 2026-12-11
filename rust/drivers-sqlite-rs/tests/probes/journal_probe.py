@@ -80,8 +80,8 @@ def hot(db):
 
 
 def kill_states(work, n, rnd):
+    """Yield one crashed state directory at a time (the caller deletes it after use)."""
     scenarios = ["delete", "delete", "persist", "truncate", "vacuum", "wal", "wal_to_delete"]
-    states = []
     tmp = os.path.join(work, "writer")
     os.makedirs(tmp, exist_ok=True)
     db = os.path.join(tmp, "w.db")
@@ -98,50 +98,49 @@ def kill_states(work, n, rnd):
         if hot(db) or os.path.exists(db + "-wal"):
             d = os.path.join(work, "states", f"k{i:04d}_{sc}")
             snapshot(db, d)
-            states.append(d)
-    return states
+            yield d
 
 
-def damaged(work, states, rnd):
+def damaged(work, s, k, wal_state, rnd):
+    """Damaged copies of hot state `s`, and a WAL from an earlier state next to its journal."""
     out = []
-    hots = [s for s in states if hot(os.path.join(s, "db.sqlite3"))]
-    wals = [s for s in states if os.path.exists(os.path.join(s, "db.sqlite3-wal"))]
-    for k, s in enumerate(hots):
-        j = open(os.path.join(s, "db.sqlite3-journal"), "rb").read()
-        ps = int.from_bytes(j[24:28], "big") or 4096
-        sector = int.from_bytes(j[20:24], "big") or 512
-        nrec_room = max(0, (len(j) - sector) // (ps + 8))
-        variants = {
-            "torn": j[: rnd.randint(1, max(1, len(j) - 1))],
-            "torn_page": j[: sector + rnd.randint(0, max(0, nrec_room - 1)) * (ps + 8) + rnd.randint(1, ps + 7)],
-            "nonce": j[:12] + rnd.randbytes(4) + j[16:],
-            "nrec0": j[:8] + b"\0\0\0\0" + j[12:],
-            "nrec_ff": j[:8] + b"\xff\xff\xff\xff" + j[12:],
-            "pagesize": j[:24] + rnd.choice([0, 1024, 3000, 65536, 131072]).to_bytes(4, "big") + j[28:],
-            "sector": j[:20] + rnd.choice([0, 32, 1024, 4096, 100]).to_bytes(4, "big") + j[24:],
-            "zero_first": b"\0" + j[1:],
-        }
-        if nrec_room > 0:
-            r = rnd.randrange(nrec_room)
-            at = sector + r * (ps + 8)
-            ck = at + 4 + ps
-            if ck + 4 <= len(j):
-                variants["cksum"] = j[:ck] + bytes(b ^ 0x5A for b in j[ck : ck + 4]) + j[ck + 4 :]
-            d = at + 4 + rnd.randrange(ps)
-            if d < len(j):
-                variants["pagedata"] = j[:d] + bytes([j[d] ^ 0xFF]) + j[d + 1 :]
-        for name, data in variants.items():
-            d = os.path.join(work, "states", f"m{k:04d}_{name}_" + os.path.basename(s))
-            snapshot(os.path.join(s, "db.sqlite3"), d)
-            with open(os.path.join(d, "db.sqlite3-journal"), "wb") as f:
-                f.write(data)
-            out.append(d)
-        if wals:
-            w = rnd.choice(wals)
-            d = os.path.join(work, "states", f"x{k:04d}_walplusjournal_" + os.path.basename(s))
-            snapshot(os.path.join(s, "db.sqlite3"), d)
-            shutil.copyfile(os.path.join(w, "db.sqlite3-wal"), os.path.join(d, "db.sqlite3-wal"))
-            out.append(d)
+    if not hot(os.path.join(s, "db.sqlite3")):
+        return out
+    j = open(os.path.join(s, "db.sqlite3-journal"), "rb").read()
+    ps = int.from_bytes(j[24:28], "big") or 4096
+    sector = int.from_bytes(j[20:24], "big") or 512
+    nrec_room = max(0, (len(j) - sector) // (ps + 8))
+    variants = {
+        "torn": j[: rnd.randint(1, max(1, len(j) - 1))],
+        "torn_page": j[: sector + rnd.randint(0, max(0, nrec_room - 1)) * (ps + 8) + rnd.randint(1, ps + 7)],
+        "nonce": j[:12] + rnd.randbytes(4) + j[16:],
+        "nrec0": j[:8] + b"\0\0\0\0" + j[12:],
+        "nrec_ff": j[:8] + b"\xff\xff\xff\xff" + j[12:],
+        "pagesize": j[:24] + rnd.choice([0, 1024, 3000, 65536, 131072]).to_bytes(4, "big") + j[28:],
+        "sector": j[:20] + rnd.choice([0, 32, 1024, 4096, 100]).to_bytes(4, "big") + j[24:],
+        "zero_first": b"\0" + j[1:],
+    }
+    if nrec_room > 0:
+        r = rnd.randrange(nrec_room)
+        at = sector + r * (ps + 8)
+        ck = at + 4 + ps
+        if ck + 4 <= len(j):
+            variants["cksum"] = j[:ck] + bytes(b ^ 0x5A for b in j[ck : ck + 4]) + j[ck + 4 :]
+        d = at + 4 + rnd.randrange(ps)
+        if d < len(j):
+            variants["pagedata"] = j[:d] + bytes([j[d] ^ 0xFF]) + j[d + 1 :]
+    for name, data in variants.items():
+        d = os.path.join(work, "states", f"m{k:04d}_{name}_" + os.path.basename(s))
+        snapshot(os.path.join(s, "db.sqlite3"), d)
+        with open(os.path.join(d, "db.sqlite3-journal"), "wb") as f:
+            f.write(data)
+        out.append(d)
+    if wal_state is not None:
+        d = os.path.join(work, "states", f"x{k:04d}_walplusjournal_" + os.path.basename(s))
+        snapshot(os.path.join(s, "db.sqlite3"), d)
+        with open(os.path.join(d, "db.sqlite3-wal"), "wb") as f:
+            f.write(wal_state)
+        out.append(d)
     return out
 
 
@@ -163,6 +162,67 @@ def run(binary, db, env):
     return p.returncode, p.stdout, p.stderr
 
 
+def kind(s):
+    b = os.path.basename(s)
+    return b.split("_")[1] if b.startswith(("m", "x")) else "killed_" + b.split("_", 1)[1]
+
+
+def check_state(a, s, ctx, stats, by_kind):
+    run_dir, db, fb, env = ctx
+    stats["states"] += 1
+    kst = by_kind.setdefault(kind(s), {"states": 0, "identical": 0, "declined": 0, "mismatched": 0})
+    kst["states"] += 1
+    shutil.rmtree(run_dir, ignore_errors=True)
+    snapshot(os.path.join(s, "db.sqlite3"), run_dir)
+    was_hot = hot(db)
+    has_wal = os.path.exists(db + "-wal")
+    stats["hot"] += was_hot
+    stats["wal"] += has_wal
+    before = digest(db)
+    if os.path.exists(fb):
+        os.remove(fb)
+    r = run(a.rust, db, env)
+    declined = os.path.exists(fb) and os.path.getsize(fb) > 0
+    # A declined run ran Go (which rolls back by writing): only a Rust answer is checked.
+    if not declined and digest(db) != before:
+        stats["rust_wrote"] += 1
+        print("RUST WROTE", s)
+    shutil.rmtree(run_dir, ignore_errors=True)
+    snapshot(os.path.join(s, "db.sqlite3"), run_dir)
+    img = os.path.join(a.work, "image")
+    if os.path.exists(img):
+        os.remove(img)
+    has_img = subprocess.run([a.image, db, img], capture_output=True).returncode == 0
+    if digest(db) != before:
+        stats["rust_wrote"] += 1
+        print("IMAGE WROTE", s)
+    shutil.rmtree(run_dir, ignore_errors=True)
+    snapshot(os.path.join(s, "db.sqlite3"), run_dir)
+    g = run(a.go, db, dict(os.environ))
+    stats["go_error"] += g[0] != 0
+    if declined:
+        stats["declined"] += 1
+        kst["declined"] += 1
+        print("DECLINED", s)
+    elif r == g:
+        stats["identical"] += 1
+        kst["identical"] += 1
+    else:
+        stats["mismatched"] += 1
+        kst["mismatched"] += 1
+        print("MISMATCH", s, "go", g[0], g[2][:200], "rust", r[0], r[2][:200])
+    rolled = was_hot and not hot(db)
+    if rolled and not has_wal and has_img:
+        stats["image_checked"] += 1
+        if open(db, "rb").read() == open(img, "rb").read():
+            stats["image_equal"] += 1
+        else:
+            stats["image_diff"] += 1
+            print("IMAGE DIFFERS", s)
+    if os.path.exists(img):
+        os.remove(img)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--go", required=True)
@@ -175,60 +235,24 @@ def main():
     rnd = random.Random(a.seed)
     shutil.rmtree(a.work, ignore_errors=True)
     os.makedirs(a.work)
-    states = kill_states(a.work, a.kills, rnd)
-    states += damaged(a.work, states, rnd)
     run_dir = os.path.join(a.work, "run")
-    db = os.path.join(run_dir, "db.sqlite3")
-    fb = os.path.join(a.work, "fallback.log")
-    env = dict(os.environ, RUST_ANYTHING_FALLBACK_LOG=fb)
+    ctx = (run_dir, os.path.join(run_dir, "db.sqlite3"), os.path.join(a.work, "fallback.log"),
+           dict(os.environ, RUST_ANYTHING_FALLBACK_LOG=os.path.join(a.work, "fallback.log")))
     stats = {"states": 0, "hot": 0, "wal": 0, "identical": 0, "declined": 0, "mismatched": 0,
              "rust_wrote": 0, "image_checked": 0, "image_equal": 0, "image_diff": 0, "go_error": 0}
-    for s in sorted(states):
-        stats["states"] += 1
-        shutil.rmtree(run_dir, ignore_errors=True)
-        snapshot(os.path.join(s, "db.sqlite3"), run_dir)
-        was_hot = hot(db)
-        has_wal = os.path.exists(db + "-wal")
-        stats["hot"] += was_hot
-        stats["wal"] += has_wal
-        before = digest(db)
-        if os.path.exists(fb):
-            os.remove(fb)
-        r = run(a.rust, db, env)
-        declined = os.path.exists(fb) and os.path.getsize(fb) > 0
-        # A declined run ran Go (which rolls back by writing): only a Rust answer is checked.
-        if not declined and digest(db) != before:
-            stats["rust_wrote"] += 1
-            print("RUST WROTE", s)
-        shutil.rmtree(run_dir, ignore_errors=True)
-        snapshot(os.path.join(s, "db.sqlite3"), run_dir)
-        img = os.path.join(a.work, "image")
-        if os.path.exists(img):
-            os.remove(img)
-        has_img = subprocess.run([a.image, db, img], capture_output=True).returncode == 0
-        if digest(db) != before:
-            stats["rust_wrote"] += 1
-            print("IMAGE WROTE", s)
-        shutil.rmtree(run_dir, ignore_errors=True)
-        snapshot(os.path.join(s, "db.sqlite3"), run_dir)
-        g = run(a.go, db, dict(os.environ))
-        stats["go_error"] += g[0] != 0
-        if declined:
-            stats["declined"] += 1
-            print("DECLINED", s, open(fb).read().strip()[:200])
-        elif r == g:
-            stats["identical"] += 1
-        else:
-            stats["mismatched"] += 1
-            print("MISMATCH", s, "go", g[0], g[2][:200], "rust", r[0], r[2][:200])
-        rolled = was_hot and not hot(db)
-        if rolled and not has_wal and has_img:
-            stats["image_checked"] += 1
-            if open(db, "rb").read() == open(img, "rb").read():
-                stats["image_equal"] += 1
-            else:
-                stats["image_diff"] += 1
-                print("IMAGE DIFFERS", s)
+    by_kind = {}
+    wal_state = None
+    # Each state is checked and deleted at once (the files are megabytes each).
+    for k, base_state in enumerate(kill_states(a.work, a.kills, rnd)):
+        group = [base_state] + damaged(a.work, base_state, k, wal_state, rnd)
+        w = os.path.join(base_state, "db.sqlite3-wal")
+        if os.path.exists(w):
+            wal_state = open(w, "rb").read()
+        for s in group:
+            check_state(a, s, ctx, stats, by_kind)
+            shutil.rmtree(s, ignore_errors=True)
+    for k in sorted(by_kind):
+        print(f"{k:28s} {by_kind[k]}")
     print(stats)
     sys.exit(1 if stats["mismatched"] or stats["rust_wrote"] or stats["image_diff"] else 0)
 

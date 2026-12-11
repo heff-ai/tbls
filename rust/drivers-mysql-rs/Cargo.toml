@@ -11,6 +11,8 @@ name = "drivers_mysql_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Where Go panics: first line, exit 2 (ADR-024).
+godiag = { path = "../crates/godiag" }
 # Go init-time stderr lines come first (goslog::prelude).
 goslog = { path = "../crates/goslog" }
 schema-rs = { path = "../schema-rs" }

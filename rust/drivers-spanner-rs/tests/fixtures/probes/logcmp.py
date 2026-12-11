@@ -54,7 +54,12 @@ def scan_string(b, i):
     return i + 1
 
 
-def sort_headers(line):
+# ADR-019: the port does not send `x-goog-api-client` (Spanner's gl-go/gccl/gapic/gax/grpc/pb
+# and the auth library's google-byoid-sdk usage metrics); removed from Go's lines only.
+ADR019_DROPPED = (b'"x-goog-api-client":',)
+
+
+def sort_headers(line, drop=()):
     out, i = bytearray(), 0
     while True:
         j = line.find(b'"headers":{', i)
@@ -78,17 +83,18 @@ def sort_headers(line):
             elif c == b',' and depth == 0:
                 members.append(line[start:k]); start = k + 1
             k += 1
-        out += b','.join(sorted(m for m in members if m)) + b'}'
+        out += b','.join(sorted(m for m in members
+                                if m and not m.lower().startswith(drop))) + b'}'
         i = k + 1
 
 
-def norm(stderr, google=False):
+def norm(stderr, google=False, go=False):
     lines = []
     for l in stderr.split(b'\n'):
         m = TS.match(l)
         if m:
             l = b'{"timestamp":"TS"' + l[m.end():]
-            l = sort_headers(l)
+            l = sort_headers(l, ADR019_DROPPED if go else ())
             l = SRV_TIME.sub(rb'"\1":"T"', l)
             l = JWT.sub(jwt_norm, l)
             if google:
@@ -121,7 +127,7 @@ def run(binary, args, env, google, timeout=120):
         if os.path.exists(fb) and os.path.getsize(fb):
             return ('fallback', b'', open(fb, 'rb').read())
         return (r.returncode, REQ_ID.sub(b'1.R.', r.stdout.replace(d.encode(), b'D')),
-                norm(r.stderr.replace(d.encode(), b'D'), google))
+                norm(r.stderr.replace(d.encode(), b'D'), google, binary != RUST))
     except subprocess.TimeoutExpired:
         return ('timeout', b'', b'')
     finally:

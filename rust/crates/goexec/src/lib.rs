@@ -375,6 +375,15 @@ pub enum Stdin {
     Inherit,
 }
 
+/// What the child's stdout is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stdout {
+    /// A buffer: a pipe read to EOF ([`Finished::stdout`]).
+    Capture,
+    /// `Cmd.Stdout = os.Stdout`: fd 1 passed through.
+    Inherit,
+}
+
 /// What the child's stderr is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stderr {
@@ -385,7 +394,7 @@ pub enum Stderr {
 }
 
 /// `exec.CommandContext(ctx, name, args...)` with its `Path` already resolved (the caller ran
-/// [`look_path`] for a bare name, as `exec.Command` does) and stdout captured.
+/// [`look_path`] for a bare name, as `exec.Command` does).
 #[derive(Debug, Clone)]
 pub struct Spec<'a> {
     /// `Cmd.Path` (contains `/` on Unix).
@@ -395,6 +404,7 @@ pub struct Spec<'a> {
     /// `Cmd.Env` before `dedupEnv`.
     pub env: &'a [EnvEntry],
     pub stdin: Stdin,
+    pub stdout: Stdout,
     pub stderr: Stderr,
     /// The context deadline: when it passes before the child exits, the child is killed
     /// (`Cmd.Cancel` = `Process.Kill`, SIGKILL).

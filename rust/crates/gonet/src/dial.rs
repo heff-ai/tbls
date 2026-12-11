@@ -18,7 +18,7 @@ use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use crate::conf::{HostAddr, System, parse_godebug, resolv};
+use crate::conf::{HostAddr, System, resolv};
 use crate::dns::{LookupError, Transport, lookup_ip_addr};
 #[cfg(unix)]
 use crate::errno::errno_text;
@@ -180,17 +180,21 @@ fn go_connect(
     }
 }
 
-/// Where Go's dialer is not reproduced (windows: `ConnectEx`, WSA error texts): decline.
-#[cfg(not(unix))]
+/// `dialSingle` for TCP on windows (`crate::windows`: `WSASocketW`, `bind`, `ConnectEx`).
+#[cfg(windows)]
 fn dial_single(
-    _ra: SocketAddr,
+    ra: SocketAddr,
     ra_text: &str,
-    _deadline: Option<Instant>,
-    _ipv6only: bool,
+    deadline: Option<Instant>,
+    ipv6only: bool,
 ) -> Dialed<TcpStream> {
-    Err(unsupported(format!(
-        "dial tcp {ra_text}: Go's dialer on this OS is not reproduced"
-    )))
+    if let Some(d) = deadline
+        && d <= Instant::now()
+    {
+        return Ok(Err(format!("dial tcp {ra_text}: i/o timeout")));
+    }
+    Ok(crate::windows::dial_tcp(&ra, deadline, ipv6only)?
+        .map_err(|t| format!("dial tcp {ra_text}: {t}")))
 }
 
 /// `dialSingle` for TCP to `ra` (printed as `ra_text`) until `deadline`.
@@ -231,12 +235,13 @@ pub(crate) fn dial_tcp_addr(
     dial_single(addr, text, deadline, false)
 }
 
-/// `Dialer.DialContext("udp", server)` where Go's dialer is not reproduced: decline.
-#[cfg(not(unix))]
-pub(crate) fn dial_udp(text: &str, _addr: SocketAddr, _deadline: Instant) -> Dialed<UdpSocket> {
-    Err(unsupported(format!(
-        "dial udp {text}: Go's dialer on this OS is not reproduced"
-    )))
+/// `Dialer.DialContext("udp", server)` on windows (`crate::windows`).
+#[cfg(windows)]
+pub(crate) fn dial_udp(text: &str, addr: SocketAddr, deadline: Instant) -> Dialed<UdpSocket> {
+    if Instant::now() >= deadline {
+        return Ok(Err(format!("dial udp {text}: i/o timeout")));
+    }
+    Ok(crate::windows::dial_udp(&addr)?.map_err(|t| format!("dial udp {text}: {t}")))
 }
 
 /// `Dialer.DialContext("udp", server)` to an IP literal address: socket + connect.
@@ -409,7 +414,6 @@ impl Dialer {
     pub fn lookup_ip(&self, host: &str) -> Result<Vec<Ip>> {
         crate::check_platform()?;
         let sys = self.system.clone().unwrap_or_else(System::load);
-        check_godebug(&sys)?;
         if host.is_empty() {
             return Err(Error::Go("lookup : no such host".into()));
         }
@@ -435,9 +439,7 @@ impl Dialer {
         let (host, port) = split_host_port(address).map_err(op)?;
         let (_, needs_lookup) = crate::cgo::parse_port(&port);
         let sys_for_port = if needs_lookup {
-            let sys = self.system.clone().unwrap_or_else(System::load);
-            check_godebug(&sys)?;
-            Some(sys)
+            Some(self.system.clone().unwrap_or_else(System::load))
         } else {
             None
         };
@@ -453,7 +455,6 @@ impl Dialer {
             Some(a) => vec![a],
             None => {
                 let sys = self.system.clone().unwrap_or_else(System::load);
-                check_godebug(&sys)?;
                 let r = Arc::new(resolv(&sys, &host));
                 lookup_ip_addr(r, &self.transport, network, &host, deadline).map_err(
                     |e| match e {
@@ -506,14 +507,6 @@ impl Dialer {
             ))),
         }
     }
-}
-
-/// `GODEBUG=netdns=<n>` with a debug level prints to stderr: not reproduced.
-fn check_godebug(sys: &System) -> Result<()> {
-    if parse_godebug(&sys.godebug).debug_level > 0 {
-        return Err(unsupported("GODEBUG netdns debug output"));
-    }
-    Ok(())
 }
 
 /// `net.Dialer{}.DialContext(ctx, "tcp", address)` on the running system, with

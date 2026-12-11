@@ -261,30 +261,143 @@ Consequences: the dependency tree of `rust/app` has no C, FFI or WASM (only the 
 rustls-webpki and is never built). Test databases are written by the Go original's go-sqlite3,
 outside the Rust tree.
 
+### ADR-016 addendum: hot rollback journals are rolled back in memory (approved by the user, 2026-12-11; D10)
+Approval qualification: read-only recovery, provided it produces a consistent database snapshot.
+go-sqlite3 rolls a hot journal back into the database file (a write) before reading;
+`sqlite-catalog` plays it back in memory (`pager_playback`: every page of every journal segment
+whose checksum holds, the header's page count, the file truncated or extended to the original
+size) and never writes the database, its `-journal` or `-wal`. Proof
+(`drivers-sqlite-rs/tests/probes/journal_probe.py`): writers killed with SIGKILL at random times
+(multi-page and multi-transaction DDL with cache spills, synchronous OFF/NORMAL/FULL, PERSIST and
+TRUNCATE journals, VACUUM with page-size changes, WAL and WAL/DELETE switching) plus damaged
+copies (torn at random offsets and inside a page record, bad page checksum, changed nonce, page
+data, nRec 0 / 0xffffffff, page size and sector size fields, zeroed first byte, a WAL from another
+state next to a hot journal); for each, the Rust front door's output equals Go's (stdout, stderr,
+exit code), every file is byte-identical before and after the Rust run, and the in-memory image
+(`sqlite_catalog::rolled_back_image`) equals the file Go's rollback left, byte for byte. Run
+2026-12-11 (400 kills, seed 20261211): 2,503 states (2,219 with a hot journal, 281 with a WAL;
+Go itself fails on 841, e.g. `database disk image is malformed`): 2,501 identical, 2 declined
+(corrupted variants, the decline falls back to Go), 0 mismatched; the Rust run wrote nothing in
+any state; 1,954 of 1,954 rolled-back images identical to Go's file. Kept as
+before: a read-only connection fails with `attempt to write a readonly database`; a hot journal
+SQLite could not delete afterwards (directory not writable, sticky directory) still declines (Go
+writes the rolled-back pages, then fails with `disk I/O error: ...`; the text needs a non-root
+recording, D13).
+Adversarial verification (2026-12-11): `journal_probe.py` again with seed 7 (60 kills): 380
+states, 380 identical, 0 declined, 297/297 rolled-back images equal to Go's file, nothing
+written. Gap found and fixed: a hot journal of a multi-database commit (a super-journal record).
+SQLite plays it back only when the super-journal exists (already modelled), and afterwards
+(`pager_delsuper`) reads the super-journal's child list and each existing child's super-journal
+name before deleting it; a super-journal or a child that is a directory then fails the open with
+`disk I/O error: is a directory` (Go exit 1, after the rollback), which the Rust driver answered
+with the schema. `drivers-sqlite-rs` (`super_journal_error`) now models those reads read-only
+(the journal itself counts as already deleted; a child that names the super-journal keeps it;
+the unlink is not done, and a super-journal SQLite could not unlink declines like the journal);
+`sqlite_catalog::super_journal_name` is exported for it. Proof:
+`drivers-sqlite-rs/tests/probes/superjournal_probe.py` (missing, empty, existing, relative,
+badly named and directory super-journals; child lists with a directory, the journal itself, a
+child naming it back, a child naming another; 3 journal states each: 39 identical, 0 declined,
+the Rust run changed no file, super-journals included) and `tests/superjournal.rs`.
+
 ## ADR-017: deterministic names for SQLite's random column-name suffix (approved by the user, 2026-12-11; D2)
-Approval qualification: the deterministic names must stay collision-free (the counter advances past any name already in the result).
+Status: implemented (wave 9, 2026-12-11). Approval qualification: the deterministic names must stay
+collision-free.
 Context: `sqlite3ColumnsFromExprList` names the 2nd..5th result columns of one name `a:1`..`a:4`,
 then draws the suffix from `sqlite3_randomness`, a ChaCha20 stream seeded once per process from
 `/dev/urandom` (`unixRandomness`). Three runs of the same go-sqlite3 probe named the 6th column
 `a:1201448407`, `a:714301139`, `a:456915085`: the Go original's output for such a view is not
-reproducible, so no fixed answer can match it. `sqlite-catalog` models each draw with a number SQLite
-can never print (so collisions, `:digits` stripping and propagation stay exact; a view whose error or
-outer query hides the suffix answers exactly) and answers `Unsupported` when a view's own columns
-carry one (12 + 9 statements of the views5 / views6 corpora).
-Proposal: when the Go fallback is gone, answer such views with the draw replaced by the counter
-(`a:5`, `a:6`, ...; one of the outputs SQLite can produce, the same on every run). Implemented behind
-`Database::set_deterministic_suffixes(true)` (off by default; tested by `random_suffix_views`
-against the views5 answers: identical except the random digits). Not enabled in `drivers-sqlite-rs`
-until approved.
+reproducible, so no fixed answer can match it.
+Decision: `sqlite-catalog` names such columns with a counter, on by default
+(`Database::set_deterministic_suffixes`, also set explicitly by `drivers-sqlite-rs`). Where SQLite
+draws (the 5th collision of one name), the counter is advanced until `base:N` is none of the names
+already given to a column of the result and none of the names the later columns of the result
+start from (compared case-insensitively, as SQLite compares column names), so it can neither
+collide nor rename a column the user named `a:5` later in the same SELECT; SQLite's own uniqueness
+loop then runs unchanged. Every name before the first draw is SQLite's; the result is one of the
+answers SQLite can give (the draw happened to return that number), the same on every run. The
+`Unsupported` answer for these views is gone from the driver; with the switch off the crate keeps
+the exact model of SQLite (a number SQLite can never print, `Unsupported` when a view's own columns
+carry it) for the differential tests against go-sqlite3.
+Deviation (documented, tested): a view that references such a column by its counter name
+(`CREATE VIEW r AS SELECT "a:5" FROM v`) resolves it; in SQLite the name almost never exists, so
+the double-quoted identifier falls back to a string literal (column `"a:5"`). Corpus `suffix/`
+view `v_ref`; no such reference occurs in the views5/views6 corpora.
+Proof: `crates/sqlite-catalog/tests/reference.rs`: `suffix_corpus` and
+`deterministic_suffix_names` (13 views written by go-sqlite3: 7 and 20 same-named columns, user
+columns `a:5`/`a:6` after and before the draws, `'a:5'` as an expression and as an alias, mixed
+case `A`/`a` with `A:5` taken, two interleaved names with `b:5` taken, `x:1` repeated (the 5th
+already draws), propagation through `*`, a join of two such views, a subquery, the `v_ref`
+reference), `deterministic_suffix_views5` / `deterministic_suffix_views6` (every statement of the
+28,505 + 51,622-statement corpora identical to the SQLite model except the views that carried a
+random suffix, whose names are unique and differ only in the counter).
+Adversarial verification (2026-12-11): the counter loop scanned every assigned and later name
+per step (cubic): a view of SQLite's maximum of 2,000 same-named columns took 18.6 s in the
+debug front door (Go: 0.07 s). The assigned and later names are now hashed (ASCII case folded,
+as `sqlite3StrICmp`): 0.7 s; test `deterministic_suffix_wide` (`suffix/wide.db`, written by C
+SQLite: 2,000 `a`, 2,000 alternating `a`/`A`, and `Ä`/`ä`, which SQLite's ASCII-only folding
+keeps apart). `drivers-sqlite-rs/tests/probes/suffix_fuzz.py` (random views over 26 kinds of
+item: `a`, `A`, `a:5`, `A:5`, `a:`, `:5`, `a:05`, `a:4294967295`, `x:1`, `'a:5'`, nested `*`):
+9,509 views (3,841 on the hashed build), every list unique, identical to C SQLite where SQLite
+draws nothing, and otherwise an answer SQLite's own loop can give with some draw; 0 failures.
 
 ## ADR-018: text that is not valid in the database encoding (option (b) approved by the user, 2026-12-11; D3)
-Context: SQLite passes such bytes through `sqlite3_column_text`, and go-sqlite3 into Go strings; tbls
-then writes them raw (Markdown, DOT, ...) or replaced by U+FFFD per byte (JSON). The Rust port's
-values (`sqlite-catalog`, `schema-rs`, every output crate) are Rust strings. In the corrupted
-corpora this is now the main remaining `Unsupported` cause (134 of 1,500 mutated2 databases).
-Options: (a) keep declining (current); (b) carry byte strings from the reader through `schema-rs`
-to every output, reproducing Go's per-format behavior. (b) changes shared crates outside the
-SQLite driver and needs the user's decision.
+Status: implemented in `sqlite-catalog`, `drivers-sqlite-rs`, `schema-rs` and the output crates
+(wave 9, 2026-12-11); switched on per command by `cmd-rs` (patch pending, see Consequences).
+Context: SQLite passes such bytes through `sqlite3_column_text` (UTF-16 databases: its own
+translation, `sqlite3VdbeMemTranslate`, which writes a lone surrogate as three bytes), and
+go-sqlite3 into Go strings; tbls writes them raw or per format.
+Decision: carry Go's bytes in Rust `String`s with the convention of `config_rs::argbytes`: each
+byte `utf8.DecodeRune` rejects is the character U+10FF00 + byte; a real character of
+U+10FF80..=U+10FFFF is escaped byte by byte too, so every escape is one byte (lossless). Valid
+UTF-8 is never touched (same speed as before). `sqlite_catalog::text` produces them (UTF-8 bytes,
+SQLite's UTF-16 translation, `READ_UTF8` for parameters compared in UTF-16 databases),
+`Schema::holds_go_bytes()` marks a schema that has them, and `schema_rs::gostr` holds Go's string
+operations on them inside a `Scope` the outputs open for such a schema (outside, the escape range
+is plain text, so a real U+10FFxxx from `json://` stays a character). Per format (all checked
+against `./tbls`): JSON (`out -t json`, `schema.json`, `Clone`) U+FFFD per invalid byte,
+unescaped (Go 1.27's json v1-on-v2); Markdown, DOT, PlantUML, Mermaid, `doc` files and file names,
+`diff` texts and labels: raw bytes, with `mdurl.Encode` percent-encoding each byte, Mermaid's
+`[^a-zA-Z0-9_\-]` and go-runewidth (`--adjust-table`) reading each invalid byte as one
+`utf8.RuneError`; YAML: inside `MarshalYAML` values goccy re-parses, so plain scalars get U+FFFD
+per byte and quoted ones (`strconv.Quote`'s `\xNN`) the rune NN; `out -t config`: raw bytes;
+xlsx: shared strings raw, `encoding/xml` parts (sheet names, formulas) U+FFFD, rune counts per
+Go; `--sort` and wildcard filters compare bytes. Errors carry the escapes and are printed as bytes.
+Remaining declines (a schema holding such text): ER images (svg/png/jpg, also `doc` with images:
+Go's Graphviz C falls back from the HTML label and fails with `node NAME, port PORT unrecognized`
+after writing the image, exit 1; graphviz-pure does not model it); user templates (`len`, `slice`,
+`printf` would need Go's bytes in `crates/gotemplate`); `ls`, `lint`, `coverage` (printed by
+`cmd-rs`, `config-rs`, `coverage-rs`, which do not use `gostr` yet); YAML text outside a
+`MarshalYAML` value or a quoted `out -t config` scalar (never database text for SQLite).
+Consequences: the drivers return escaped text only when the command allows it
+(`schema_rs::gostr::allow_go_bytes(true)`); otherwise they still decline. `cmd-rs` must set it in
+`out`, `doc` and `diff` and print driver errors with `gostr::unescape`
+(`research/adr018-cmd-rs.patch`, 3 opt-in lines and the error printing; not applied by this lane,
+which does not own `cmd-rs`). Proof: `drivers-sqlite-rs/tests/probes/bytes_probe.py` with that
+patch (scratch build) vs `./tbls`: crafted databases (invalid bytes in every kind of name, type,
+default, index, view, trigger, foreign key; a real U+10FFFF; UTF-16le/be with lone surrogates,
+U+FFFE, odd lengths, malformed-schema errors) and the 45 databases of the mutated, mutated2,
+journals and formats corpora whose Go output holds such text: 18 command lines each (every `out`
+format, `doc` with and without `--adjust-table`, `doc` with Mermaid ER, `diff`, `ls`, `lint`,
+`coverage`): 0 mismatched; declined only as listed above. Adversarial verification (2026-12-11,
+`tests/probes/bytes_adversarial.py`, `bytes_fuzz.py`) found two mismatches, both fixed:
+`out -t config` sorted `columnComments` keys by their escaped form (Go sorts the map keys as
+Go bytes: `x\xc3`, `x\xc3z`, `xé`, ...) and quoted a key that needs quoting (`'lit\xf4...'`,
+`` `\xc3` ``, `a\\\xff`) with `\U0010ffNN` instead of `strconv.Quote`'s `\xNN`
+(`output-yaml-rs`: such a map is encoded in Go's byte order; quoted scalars outside a
+`MarshalYAML` value get `strconv.Quote` of the bytes; test `tests/go_bytes.rs`); `out -t xlsx`
+gave `a\xc3`, `a\xff` and `a\u{fffd}` separate sheets, where excl's sheet key
+(`strings.ToLower(NFKC(name))`) turns each invalid byte into U+FFFD and reopens one sheet
+(`output-xlsx-rs` `Workbook::open_sheet`; test `tests/go_bytes.rs`). After the fixes: 2
+adversarial databases x 28 command lines (sorting, wildcards, `--table`, every format): 48
+identical, 8 declined (`--table`/`--include` arguments that are themselves not UTF-8, decided
+in `cmd-rs`), 0 mismatched; 75 random databases x 12 command lines: 900 identical, 0
+mismatched; the original probe (crafted + mutated subset): 108 identical, 36 declined as
+listed, 0 mismatched. The claim that YAML quoted scalars outside a `MarshalYAML` value never
+hold database text was wrong (`out -t config` keys are column names); `out -t yaml` still
+declines them (none found). `sqlite-catalog` reference corpora:
+0 mismatches, `Unsupported` for invalid text gone (mutated 147 -> 3, mutated2 730 -> 85, the rest
+being CHECK expressions and corrupt cells); `drivers-sqlite-rs` `tests/open.rs`: 16 cases declined
+when recorded now identical.
 
 ## ADR-019: No incidental telemetry; Spanner's background client metrics dropped (approved by the user, 2026-12-10)
 
@@ -346,6 +459,14 @@ Dropped so far:
   OCSP checks (`ocspFailOpen`, `SF_DISABLE_OCSP_CHECKS`: responder requests, the OCSP
   response cache server and cache file) are kept as operational behaviour
   (`drivers-snowflake-rs/src/crl.rs`, `src/ocsp.rs`).
+- Every command, Snowflake or not (2026-12-11, wave 9): gosnowflake's package init
+  (`credentialsStorage = newSecureStorageManager()`) creates `$SF_TEMPORARY_CREDENTIAL_CACHE_DIR`,
+  `$XDG_CACHE_HOME/snowflake` or `$HOME/.cache/snowflake` (0700, parents 0755) at start-up of
+  every tbls command and logs a `level=WARN` slog line when `SF_TEMPORARY_CREDENTIAL_CACHE_DIR`
+  is set but unusable. The Rust tbls does neither outside the Snowflake driver: the directory
+  is looked up (and created, as Go does) only when a Snowflake connection uses the credential
+  cache (`drivers-snowflake-rs/src/credcache.rs`). Deliberate deviation: an incidental side
+  effect of linking the driver, not user-facing functionality.
 
 User-configurable logging kept (2026-12-10, `crates/goslog`): `GOOGLE_SDK_GO_LOGGING_LEVEL`
 (BigQuery, Spanner, the auth library), Spanner's client-options log, `GRPC_GO_LOG_*` values
@@ -378,18 +499,61 @@ Audit of the port and of tbls' Go dependencies (2026-12-10), beyond the list abo
   MongoDB's OCSP responder requests (certificate revocation checking, skipped with
   `tlsDisableOCSPEndpointCheck` as in Go; 2026-12-11, nothing dropped in mongo-go-driver's
   compression, OCSP, load-balancer, retry or `timeoutMS` paths).
-- In-band client identification inside requests that are made anyway (no extra request), kept
-  identical to Go pending the user's decision (dropping any of them changes request bytes):
-  User-Agent / `x-goog-api-client` versions (BigQuery, Spanner, gcpauth's
-  `google-byoid-sdk source/... sa-impersonation/... config-lifetime/...` and `cred-type`
-  metrics on token requests), aws-sdk-go-v2's `m/...` business-metric ids in the User-Agent,
-  databricks-sdk-go's User-Agent (`auth/`, `cicd/`, `runtime/` and AI-`agent/` detection, `upstream/`), MongoDB's
-  handshake client metadata (FaaS and container detection), MySQL connection attributes
-  (`_client_name`, `_os`, `_platform`, `_pid`; note: the port sends `_client_name`
-  `tbls-drivers-mysql-rs` where Go sends `Go-MySQL-Driver`), ClickHouse and MSSQL client host names, and Snowflake's
-  `CLIENT_ENVIRONMENT` (see the drivers-snowflake-rs README: the `omitempty` descriptive
-  fields `OS_DETAILS`, `ISA`, `CGO_ENABLED`, `CORE_*`, `LINKING_MODE`, `LIBC_*` are not needed
-  operationally and could be dropped; `CLIENT_APP_ID`/`CLIENT_APP_VERSION` must stay).
+- In-band client identification inside requests that are made anyway (no extra request):
+  applied 2026-12-11 (wave 10 package T, standing policy, no further decision needed); see
+  the table below. Still sent as Go sends it, in crates outside that package (follow-ups for
+  their owners): MySQL connection attributes (`_os`, `_platform`, `_pid`; the port sends
+  `_client_name` `tbls-drivers-mysql-rs` where Go sends `Go-MySQL-Driver`), the ClickHouse
+  client host name, the MSSQL LOGIN7 host name, and azidentity's `User-Agent`
+  (`azsdk-go-azidentity/v1.14.1 (go1.27.3; <os>)`).
+
+### In-band client identification (applied 2026-12-11, wave 10 package T)
+
+Rule, field by field: a field stays when the protocol or service requires it for the request
+to work, or when it is user-configured (the user's own application name: MongoDB `appName`,
+Snowflake `application`, AWS `sdk_ua_app_id`); a static, non-identifying client name and
+version stays where one is customary. Everything else that only reports the client's
+platform, environment or feature use is dropped. No request is added or removed; only the
+listed bytes change. Proof: each crate's differential test removes exactly the dropped
+fields from Go's recorded requests (and only Go's), compares everything else byte for byte,
+and asserts the port never sends a dropped field (Rust side compared as sent). The same
+Go-side-only normalization is in the front-door harnesses (`RUST_ANYTHING_FALLBACK_LOG`
+tells the sides apart).
+
+| Field | What Go sends | Why it is not required | What Rust sends |
+|---|---|---|---|
+| aws-sdk-go-v2 `User-Agent` `os/`, `lang/go#`, `md/GOOS#`, `md/GOARCH#` (DynamoDB, STS, SSO, SSO OIDC, IMDS) | `os/linux lang/go#1.27.3 md/GOOS#linux md/GOARCH#amd64` | SDK usage analytics; the header is optional for every AWS API and not signed by SigV4 | nothing (kept: `aws-sdk-go-v2/1.48.0 ua/2.1 api/<service>#<version>`, IMDS `ft/ec2-imds`) |
+| aws-sdk-go-v2 `exec-env/` | `exec-env/<AWS_EXECUTION_ENV>` (e.g. `AWS_ECS_FARGATE`) | execution-environment detection | nothing |
+| aws-sdk-go-v2 `m/` business metrics | `m/E,P,g`, `m/n,o`, `m/AC,AD,E,P` (retry mode, account-id endpoint mode, credential source ids, ...) | feature-use analytics | nothing |
+| aws-sdk-go-v2 `app/` | `app/<sdk_ua_app_id / AWS_SDK_UA_APP_ID>` | user-configured | kept, unchanged |
+| BigQuery `X-Goog-Api-Client` | `gl-go/1.27.3 gccl/1.86.2` | client usage metrics; the API does not require it | nothing (kept: `User-Agent: gcloud-golang-bigquery/1.86.2`); the `GOOGLE_SDK_GO_LOGGING_LEVEL=debug` `api request` line no longer lists it |
+| Spanner gRPC `x-goog-api-client` | `gl-go/1.27.3 gccl/1.96.1 gapic/1.96.1 gax/2.27.0 grpc/1.84.0 pb/1.36` | client usage metrics; Spanner and the emulator answer without it | nothing (kept: `user-agent: spanner-go/v1.96.1 grpc-go/1.84.0`, routing/resource/request-id metadata) |
+| gcpauth external-account STS `X-Goog-Api-Client` | `gl-go/1.27.3 auth/unknown google-byoid-sdk source/<file\|url> sa-impersonation/<bool> config-lifetime/<bool>` | describes the user's credential configuration; RFC 8693 token exchange does not use it | nothing |
+| databricks-sdk-go `User-Agent` `go/`, `os/` | `go/1.27.3 os/linux` | SDK usage analytics; REST and OAuth endpoints do not require them | nothing (kept: `unknown/0.0.0 databricks-sdk-go/0.199.0`) |
+| databricks-sdk-go `upstream/`, `upstream-version/` | from `DATABRICKS_SDK_UPSTREAM(_VERSION)` | attribution for tools wrapping the SDK | nothing |
+| databricks-sdk-go `auth/` | `auth/pat`, `auth/oauth-m2m`, `auth/azure-msi`, ... | reports the credential type in use | nothing |
+| databricks-sdk-go `cicd/` | `cicd/github`, `gitlab`, `jenkins`, ... (CI variables) | CI environment detection | nothing |
+| databricks-sdk-go `runtime/` | `runtime/<DATABRICKS_RUNTIME_VERSION>` | runtime detection | nothing |
+| databricks-sdk-go / databricks-sql-go `agent/`, `meta-harness/` | `agent/claude-code`, `cursor`, ... (`CLAUDECODE`, `CURSOR_AGENT`, `AGENT`, ...), `meta-harness/omnigent` | AI coding agent detection | nothing (kept: `godatabrickssqlconnector/1.19.0`); Go's panic on an invalid agent value goes with it |
+| Snowflake `CLIENT_ENVIRONMENT.OS_DETAILS` | `/etc/os-release` `NAME`, `PRETTY_NAME`, `ID`, `VERSION`, `VERSION_ID`, `BUILD_ID`, `IMAGE_*` | `omitempty`: Go itself omits it off Linux | nothing |
+| Snowflake `ISA` | `amd64` | `omitempty` | nothing |
+| Snowflake `CORE_VERSION` / `CORE_LOAD_ERROR` / `CORE_FILE_NAME` | `Minicore is disabled at compile time (built with -tags minicore_disabled)` | `omitempty`; describes a library tbls does not ship | nothing |
+| Snowflake `CGO_ENABLED` | `true` | `omitempty` | nothing |
+| Snowflake `LINKING_MODE` | `dynamic` / `static` (`/proc/self/exe` parsed as ELF) | `omitempty` | nothing (the port no longer reads its own executable at every login) |
+| Snowflake `LIBC_FAMILY` / `LIBC_VERSION` | `glibc` / `2.36` (`/proc/self/maps`, libc's ELF version definitions) | `omitempty` | nothing |
+| Snowflake `APPLICATION_PATH` | `os.Executable()`: the binary's absolute path (often the user's home directory) | not used by the service, but not `omitempty` | `unknown` (the value Go sends when `os.Executable` fails) |
+| Snowflake kept | `CLIENT_APP_ID` `Go`, `CLIENT_APP_VERSION` `2.4.0`, `APPLICATION` (user), `OS`, `OS_VERSION`, `GO_VERSION` (not `omitempty`), `OCSP_MODE`, `OAUTH_TYPE`, `CERT_REVOCATION_CHECK_MODE`, `PLATFORM` `["disabled"]`, `User-Agent: Go/2.4.0 (<os>-<arch>) gc/go1.27.3` | service-visible client identity and configuration-derived fields | unchanged |
+| MongoDB handshake `client.os.architecture` | `amd64` | optional in the MongoDB handshake specification | nothing |
+| MongoDB `client.platform` | `go1.27.3` | optional | nothing |
+| MongoDB `client.env` | FaaS `name` (`aws.lambda`, `azure.func`, `gcp.func`, `vercel`) with `memory_mb`, `region`, `timeout_sec`; `container.runtime` `docker` (`/.dockerenv`), `container.orchestrator` `kubernetes` | optional; environment detection | nothing |
+| MongoDB kept | `application.name` (user `appName`), `driver.name` `mongo-go-driver`, `driver.version` `1.17.10`, `os.type` | required by the handshake specification whenever `client` is sent (`appName` is user-configured) | unchanged; the document is Go's own fully truncated form, and like Go no `client` when even that exceeds 512 bytes |
+| MONGODB-AWS | no SDK `User-Agent` (Go's `net/http` default `Go-http-client/1.1`) | nothing to drop | unchanged |
+
+Kept as operational (not identification): `amz-sdk-invocation-id`, `amz-sdk-request`
+(retry correlation), `X-Amzn-Trace-Id` (Lambda recursion detection), Databricks
+`traceparent`, Spanner `x-goog-spanner-request-id`, Snowflake request ids. Side effects: the
+MongoDB decline for an unknown CPU architecture (`client metadata for arch ...`) is gone;
+gcpauth/BigQuery/Spanner debug log lines list only the headers actually sent.
 
 ## ADR-020: authentication that needs an external program or the OS keychain (approved by the user, 2026-12-11; D1)
 Approval qualification: approved strictly as the existing user-facing authentication integrations; preserve the original trust boundaries and credential security; never use external programs as shortcuts for built-in functionality.
@@ -422,52 +586,202 @@ Proposal: 2, 3 and 5 run programs the user chose and configured, the same reason
 the platform's browser opener as Go does, and print the sign-in URL to stderr if it fails, as Go
 does. For 4, allow OS keychain bindings (OS bindings like `libc`, no C compiled).
 
-## ADR-021: Go's cgo resolver without libc's resolver; NSS modules glibc would load (decided 2026-12-11, D4: match the released netgo binaries)
-Decision: the reference behavior is the officially released `netgo` binaries. The ported glibc/cgo path is switched off; recording differences caused by changing the reference build are documented and verified.
+### Implemented (wave 10, 2026-12-11)
 
-Context: the reference build the cases were recorded with (`go build`, cgo enabled by
-go-sqlite3) sends some lookups to libc's `getaddrinfo` (`GODEBUG=netdns=cgo`, `LOCALDOMAIN`,
-`RES_OPTIONS`, `HOSTALIASES`, unknown `resolv.conf` options, `nsswitch.conf` sources other than
-`files`/`dns`, `myhostname`/`mdns*` for local and `.local` names, `%`/`\` in names) and named
-ports (`host:postgresql`) to libc's service lookup; their error texts differ from Go's resolver
-(`lookup db: no such host` without a server, `Temporary failure in name resolution`, errno texts
-for `EAI_SYSTEM`). `crates/gonet` now reproduces this in Rust without calling libc's resolver
-(only OS bindings via `nix`: sockets, `IP_RECVERR`, poll, netlink): glibc 2.39's `getaddrinfo`,
-`res_send`/`res_query`/`res_search`, `nss_files`, `nss_dns`, `nsswitch.conf` actions, `host.conf`
-(its warnings printed to stderr as glibc does), RFC 3484 sorting with `gai.conf`, `/etc/services`,
-modules `dlopen` cannot find (`UNAVAIL`, `EBUSY`), and the `myhostname` (systemd 255) and nss-mdns
-0.15.1 modules. Proof: differential runs against the Go original with the real glibc and the real
-module libraries (see the crate docs), 0 mismatches.
+Every item runs in Rust where Go runs it, and nowhere else; the declines are gone. Processes
+are started by `crates/goexec` (`run_spec`: Go's `exec.LookPath`/`exec.Command` path
+resolution, argv as given (never a shell, except where the SDK itself documents one),
+`dedupEnv`'d `os.Environ()` in Go's order, stdin/stdout/stderr as the Go code wires them,
+signal mask and defaults, the context deadline's SIGKILL, `ProcessState` texts).
 
-Open points for the user:
+| item | where | what runs | proof (vs `./tbls`) |
+|---|---|---|---|
+| 1 Snowflake `externalbrowser` | `drivers-snowflake-rs` `extbrowser.rs`, `browser.rs` | loopback listener (127.0.0.1, free port), IdP URL + proof key from `/session/authenticator-request` (or the console login URL with a fresh proof key), pkg/browser's opener: the first of `xdg-open`, `x-www-browser`, `www-browser` found by `exec.LookPath` (macOS `open`, Windows `ShellExecuteW`), URL as its only argument, its stdout/stderr tbls' own; the `net/http` callback server (Origin/CORS checks against the account URL, GET `/?token=`, POST JSON/form), `externalBrowserTimeout`; ID token cache | `tests/frontdoor/browser_probe.py`: 27 cases identical |
+| 1 Snowflake `OAUTH_AUTHORIZATION_CODE` | `oauth.rs`, `browser.rs` | listener on the `oauthRedirectURI` port or a free one, `AuthCodeURL` with state (UUID) and S256 PKCE, the raw callback socket, state check, code exchange (`AuthStyleInHeader`, `code_verifier`), access/refresh token cache, error 260018 and the refresh-token grant | same harness: 18 cases identical |
+| 1 Databricks U2M | - | not reachable from tbls: databricks-sdk-go v0.199.0 has no browser strategy (`databricks-cli` is its U2M), and tbls always builds the databricks-sql-go DSN with a token (user `token`) or `authType=OauthM2M` first, so `OauthU2M` cannot be selected; the remaining `oauthu2m` branch in `sqlgo.rs` is unreachable | - |
+| 2 AWS `credential_process` | `crates/awscore` `process.rs` | `sh -c <command>` (`cmd.exe /C` on Windows, the documented SDK behaviour), `os.Environ()` with the `aws_*` DSN `os.Setenv`s, stdin and stderr passed through (MFA prompts), 1 min deadline (`credential process timed out: signal: killed`), `CredentialProcessResponse` JSON (first failing member wins, `time.Parse` of `Expiration`), Version/AccessKeyId/SecretAccessKey checks, assume-role on top. MONGODB-AWS (mongo-go-driver's own chain) has no `credential_process` | `crates/awscore/probes/credproc_probe.py`: 62 cases identical (incl. the 70 s timeout case) |
+| 3 Databricks `databricks-cli` | `drivers-databricks-rs` `clitoken.rs`, `sdkauth.rs` | `findDatabricksCli`, `databricks version` (semver gates `--profile` >= v0.207.1, `--force-refresh` >= v0.296.0, the SDK's WARN/INFO lines), `databricks auth token --host <host> | --profile <p> [--account-id]`, JSON/expiry parsing, cached token source | `tests/tools/cli_probe.py`: 17 cases identical |
+| 3 Databricks `azure-cli` | same | `az account show`, `az account get-access-token --resource <r> [--tenant] [--subscription]` with the service-principal / MSI / subscription fallbacks, `expiresOn` in `time.Local`, the management token header, the `[INFO]` lines | same harness: 19 cases identical |
+| 3 Google strategies | - | still declined (`google-credentials`, `google-id`: idtoken / impersonation, no external program) | - |
+| 4 keychain token cache | `drivers-snowflake-rs` `keyring.rs`, `credcache.rs` | macOS: generic password, service `snowflake_credential_cache`, account = the v2 key, created with `SecAccessCreate("", [])` (no trusted application, as go-keychain), update on duplicate; Windows: `CredWriteW`/`CredReadW`/`CredDeleteW` on `snowflake_credential_cache:snowflake_credential_cache:<key>` (`CRED_PERSIST_LOCAL_MACHINE`); darwin/windows turn the cache on by default for the browser/OAuth authenticators and the MFA token as Go does | logic: `MemKeyring` unit tests; `cargo clippy --target {aarch64,x86_64}-apple-darwin,x86_64-pc-windows-gnu` clean; needs a live Mac/Windows run (see the crate README) |
+| 5 GitHub `gh auth token` | `datasource-github-rs` `auth.rs` | `GH_PATH` or `safeexec.LookPath("gh")`, `exec.Command(gh, "auth", "token", "--secure-storage", "--hostname", <host>).Output()` (stdin /dev/null, stderr captured and dropped), `strings.TrimSpace`; any failure = no token; gh's `config.yml`/`hosts.yml` (default host, `oauth_token`) for the YAML subset gh writes | `tests/probes/gen_cases_ghauth.py`: 70 cases, 67 identical, 3 declined (GitHub App auth, YAML outside the subset) |
 
-1. Other NSS modules glibc would `dlopen` for `hosts` (`resolve`, `mymachines`, `sss`,
-   `winbind`, `ldap`, `nis`, `wins`, `libvirt`, ...) talk to a daemon over a private protocol;
-   gonet declines when such a module is installed (Go runs). Options per module: (a) a Rust client
-   of the daemon's protocol, checked against the real module library with a scripted daemon
-   (feasible for `resolve`: JSON varlink `io.systemd.Resolve.ResolveHostname` on
-   `/run/systemd/resolve/io.systemd.Resolve`, the default on Fedora and Arch:
-   `hosts: files myhostname resolve [!UNAVAIL=return] dns`; also `mymachines`); (b) behave as if
-   the module were not installed (glibc's `dlopen` failure: `UNAVAIL`, then the next source),
-   exact whenever the daemon does not know the name, different when it does; (c) keep declining.
-   Proposal: (a) for `resolve`, (b) for the rest.
-2. Which build is the original: tbls' release binaries (goreleaser, tag `netgo`) never use the
-   cgo resolver: Go's resolver only, `GODEBUG=netdns=cgo` ignored, ports from Go's table and
-   `/etc/services` only. gonet reproduces the recorded reference build by default and the
-   release builds with `System::netgo = true`. Proposal: keep the reference build's behavior
-   (the recordings), and decide whether the front door should switch to `netgo` to match the
-   released binaries.
-3. Version drift: the Go original's cgo path follows whatever glibc and NSS modules the machine
-   has; gonet follows glibc 2.39 (Ubuntu 24.04), systemd 255 and nss-mdns 0.15.1. Proposal:
-   accept (differences between glibc versions in these paths are rare: error texts are glibc's
-   `gai_strerror` texts and `no such host`).
-4. Remaining declines: a running nscd (its cache answers first), `myhostname`'s `_outbound`
-   (interface-bound sockets), multipath default routes for `_gateway`, `host.conf` `trim`,
-   `no-aaaa` with an AAAA query, `gai.conf` prefixes without `/bits` (glibc reads an
-   uninitialized pointer), `GODEBUG=netdns=1` debug output, configuration files that are
-   directories, DNS responses glibc would read past their end. Proposal: keep declining until
-   one is seen in practice; for the lift, map each to the closest behavior (nscd: ignore it, as
-   when it is not running).
+Correction to the proposal: gosnowflake does **not** print the sign-in URL when the opener
+fails; it logs `failed to open a browser. err: ...` (ERROR level) and the login fails with
+the opener's error. The port does exactly that.
+
+Trust boundaries kept: the programs are only the ones Go runs (the user's PATH / configured
+paths), the callback listeners bind only 127.0.0.1, the OAuth `state` and the PKCE verifier
+are checked/sent as in Go, the external-browser callback keeps gosnowflake's Origin rules,
+tokens are read from stdout or the callback and only kept in memory or written to the same
+cache Go writes (file cache on Linux, keychain on macOS/Windows), never to argv, logs or
+other files. No item adds a weaker authentication or TLS path than Go's (D12 audit below).
+
+### Adversarial verification (wave 10, 2026-12-11)
+
+An independent pass re-ran every proof and added adversarial cases to the same harnesses
+(Go `./tbls` vs the front door). Results: credential_process 91 + the 70 s timeout case
+identical (30 new: secrets in unparsable output, quoting, spaces in the program path, `;`,
+`$(...)`, globs, a leading `-`, fake `sh` in relative / `.` / empty / absolute `PATH`
+entries, non-executable `sh`, 3 MB valid and 200 KB invalid output, slow, closed stdout, NUL,
+BOM, CRLF, duplicate members, SIGTERM, exit 255); browser sign-in 72 identical (27 new:
+replayed callbacks, idle pre-connections, POST without / with `null` / two / port-mismatched
+Origins, absolute-form request URIs, `BROWSER` set (ignored by both), slow / signalled
+openers, openers only in `.` or empty `PATH` entries, `xdg-open` a directory, OAuth replay,
+garbage first connection, missing / upper-case / repeated `state`, POSTed code, occupied
+redirect ports on 127.0.0.1 and 0.0.0.0; every run also checks from the opener that the
+callback port listens only on 127.0.0.1 and that the opener inherits no descriptor beyond
+0-2, and that no SAML/ID/access/refresh token or code reaches tbls' output); Databricks CLIs
+61 identical (25 new: relative / `.` / empty `PATH` entries, `DATABRICKS_CLI_PATH` relative,
+a directory, a bare name, missing, non-executable CLIs, signals, padded / BOM / empty / null
+JSON, CRLF and pre-release versions, bad and missing `expiresOn`); gh 70 cases: 66 identical,
+1 identical on rerun (a fd listing of the fake `gh` that varies in Go), 3 declined (GitHub App
+auth; a `hosts.yml` with a sequence or an anchor).
+
+Found and fixed:
+
+1. **Secrets printed (security).** When `credential_process` output cannot be parsed, Go's
+   error (`parse failed of process output: <output>, error: ...`) echoes the whole output,
+   `SecretAccessKey` and `SessionToken` included; the port printed it too. Deliberate
+   deviation (RULES: never print credentials): `awscore::process::mask_secret_members`
+   replaces the string value of every `SecretAccessKey` / `SessionToken` member (matched as
+   `encoding/json` folds names; lexically, so cut-off or malformed output is masked to its end)
+   with `xxxxx`. The rest of the text is Go's. The probe compares against Go's text with the
+   same masking (an independent Python implementation) and fails on any `TOPSECRET` marker in
+   the Rust output.
+2. `externalbrowser`: an absolute-form callback (`GET http://localhost:<p>/?token=...`) did
+   not log gosnowflake's `response is malformed.` ERROR line (`authexternalbrowser.go:196`).
+3. `azure-cli`: an `expiresOn` that `time.ParseInLocation` rejects (or a missing one) declined;
+   the port now gives Go's `cannot parse expiry: parsing time ...` (Go 1.27's `time.parse` for
+   that layout, checked against 3,048 Go answers, 590 kept as
+   `drivers-databricks-rs/tests/fixtures/az_expiry_parse.json`).
+4. GitHub: any gh `config.yml` / `hosts.yml` declined, i.e. every `gh auth login` user (even
+   with `GITHUB_TOKEN` set). go-gh's `config.Read` / `DefaultHost` / `hosts.<host>.oauth_token`
+   are now reproduced for the block-mapping YAML subset gh writes (comments, plain and simply
+   quoted scalars, empty values, nested mappings; anything else declines, and only when the
+   file can matter), 29 new identical cases.
+5. OAuth `state`: a failing OS random source would have produced the all-zero UUID (gosnowflake
+   `NewUUID` logs and keeps zero bytes, but Go 1.24+ `crypto/rand` never returns an error); the
+   port now fails the login instead of sending a predictable state.
+
+### D12 audit (2026-12-11): authentication and TLS fallbacks, Go vs Rust
+
+| driver | Go (this tbls build) | Rust | weaker than Go? |
+|---|---|---|---|
+| PostgreSQL TLS | lib/pq v1.12.3: `sslmode` unset = TLS required without verification (no fallback); `prefer` retries without TLS on any TLS error, `allow` retries with TLS after a failed plain startup; `verify-ca`/`verify-full` verify; `sslrootcert=system` forces `verify-full`; `sslnegotiation=direct` rejects weak modes | same retries and checks (`pq/conn.rs` open loop, `pq/ssl.rs`); proved in wave 7 (`drivers-postgres-rs` harness) | no |
+| PostgreSQL auth | cleartext, MD5, SCRAM-SHA-256(-PLUS not offered), GSS/SSPI: `pq: kerberos error: no GSSAPI provider registered`; `PGGSS*`/`PGKRBSRVNAME` env: not supported error | same texts, no GSS fallback to password (`pq/conn.rs:1300`) | no |
+| MySQL | `tls=false` default; `preferred` = fallback to plain only when the server has no TLS; cleartext/old passwords only with `allowCleartextPasswords`/`allowOldPasswords`; caching_sha2 full auth only over TLS/unix socket or RSA-encrypted | same (`proto.rs` 787-830, `tls.rs`) | no |
+| SQL Server | `encrypt` default (TLS for login), `strict`, `disable`; NTLM only when the user has a domain or `authenticator=ntlm`; no other integrated-auth provider is registered (`authenticator=krb5` etc.: `provider krb5 not found`) | same (`connect.rs` 800-840); `azuresql://` fedauth flows in `crates/azidentity` | no |
+| SQL Server Azure AD | `DefaultAzureCredential`: Environment, WorkloadIdentity, ManagedIdentity, then Azure CLI / azd / PowerShell (external programs); Interactive (browser), DeviceCode | the first three ported; the developer-tool credentials and the interactive/device-code flows still decline (Go fallback) | no (declined, not downgraded) |
+| MongoDB | SCRAM negotiation (`saslSupportedMechs`), MONGODB-CR, PLAIN, X509, AWS (own chain: env, web identity, ECS, EC2), OIDC; GSSAPI: `GSSAPI support not enabled during build (-tags gssapi)`; TLS per URI options | same (`auth.rs`, `options.rs:472`, `awscreds.rs`) | no |
+| Snowflake | password, MFA (passcode, token cache), OKTA native SAML (URL prefix checks), JWT, OAuth, PAT, OAuth client credentials, WIF, externalbrowser, OAuth authorization code; OCSP fail-open default, CRL modes, `insecureMode` | all ported with the same caches and checks; no authenticator falls back to another | no |
+| Databricks | chain pat, basic, oauth-m2m, databricks-cli, metadata-service (localhost only), OIDC x4, azure-msi, azure-client-secret, azure-cli, google x2, in this order; an explicit `auth_type` never falls through | same order (`sdkauth.rs` `STRATEGIES`); google strategies decline | no |
+| DynamoDB (AWS) | env keys, web identity, profile chain (source profile, credential source, web identity, SSO, login, credential_process, container, IMDS), assume role | same order (`credchain.rs`) | no |
+| BigQuery / Spanner (GCP ADC) | `GOOGLE_APPLICATION_CREDENTIALS`, gcloud ADC file, metadata server | `crates/gcpauth` (same order; no gcloud program is run by Go either) | no |
+| GitHub | `GH_TOKEN`/`GITHUB_TOKEN` (or enterprise), gh config `oauth_token`, `gh auth token`, GitHub App | env and `gh auth token` ported; gh config files and GitHub App decline | no |
+
+
+## ADR-021: name resolution as in the released `netgo` binaries (approved by the user, 2026-12-11; D4)
+Approval qualification: match the officially released netgo binaries; document and verify any
+recording differences caused by changing the reference build.
+
+Context: tbls' release builds (`.goreleaser/linux.yml` and `windows.yml`: `-a -tags
+netgo,timetzdata,sqlite_fts5,minicore_disabled -installsuffix netgo`, `CGO_ENABLED=1`,
+`-extldflags '-static'`, Linux also `-linkmode external`) have no cgo resolver: Go's own
+resolver answers every lookup and named ports come from Go's table and `/etc/services`.
+`darwin.yml` builds with cgo and without `netgo` (Go prefers libSystem's resolver there,
+`goosPrefersCgo`). The reference `./tbls` the cases were recorded with is a plain `go build
+-tags timetzdata,sqlite_fts5,sqlite_json1,minicore_disabled` (cgo on, no `netgo`), which sent
+some lookups to glibc's `getaddrinfo` (`LOCALDOMAIN`, `RES_OPTIONS`, `HOSTALIASES`, unknown
+`resolv.conf` options, `nsswitch.conf` sources other than `files`/`dns`, non-standard
+criteria, `myhostname`/`mdns*` for local and `.local` names, `%`/`\` in names,
+`GODEBUG=netdns=cgo`) and named ports to libc's service lookup. `crates/gonet` had reproduced
+that cgo path without calling libc's resolver (glibc 2.39's `getaddrinfo`, `nss_files`,
+`nss_dns`, `myhostname`, nss-mdns, `host.conf`, `gai.conf`) and declined other NSS modules,
+a running nscd and a few glibc corner cases.
+
+Decision:
+- Linux: `gonet` behaves as the release build: Go's pure resolver for every lookup and Go's
+  service table, whatever the environment, `resolv.conf` options or `nsswitch.conf` sources
+  say (`conf::lookup_order`: `mustUseGoResolver`). The ported glibc/cgo path stays in the
+  crate behind the non-default switch `conf::System::cgo_resolver` (false everywhere in tbls;
+  `examples/probe.rs` turns it on with `GONET_CGO=1`), with its unit tests; nothing in the
+  front door can reach it, so its declines (NSS modules such as `resolve`/`sss`/`winbind`,
+  nscd, `_outbound`, multipath `_gateway`, `host.conf trim`, `no-aaaa`, `gai.conf` without
+  `/bits`) are gone from the product. The former open points 1, 3 and 4 of this ADR (NSS
+  modules, glibc version drift, the remaining glibc declines) no longer arise.
+- darwin: unchanged (ADR-022): libSystem's `getaddrinfo` like the darwin release build.
+- windows: the release build is `netgo` like Linux; the Windows dialer still declines
+  (ADR-022/D11 lane).
+- `GODEBUG` (`netdns=go|cgo|<debug level>`, `netedns0=0`) is not read: ADR-027 (D6).
+
+Reference build used for the comparison (`tbls.netgo`, built from the recording commit
+7639f0a with `rust/scripts/netgo_compare.py`): `-a -buildvcs=false -tags
+netgo,timetzdata,sqlite_fts5,minicore_disabled -installsuffix netgo`, `CGO_ENABLED=1`,
+`-ldflags "-s -w -X github.com/k1LoW/tbls.commit=7639f0a -X github.com/k1LoW/tbls.date=reference
+-linkmode external -extldflags '-static'"` (the release `-X` version values replaced by the
+recording's, so `tbls version` prints the same). Static glibc is available here (Ubuntu
+24.04, glibc 2.39 `libc.a`): the binary is a fully static ELF, as released. The linker warns
+that `dlopen` (go-sqlite3's extension loading, unused by tbls) and `os/user`'s
+`getpwuid_r`/`getgrgid_r`... need the same glibc at run time, as in every release build.
+
+Tag differences between the two Go builds, checked with `go list -deps -f '{{.GoFiles}}
+{{.CgoFiles}}'` for each tag set: `sqlite_json1` changes nothing (go-sqlite3 v1.14.53 has no
+file with that tag; SQLite 3.54.1 builds JSON in by default), and `netgo` changes only package
+`net` (`cgo_unix*.go` and `netgo_off.go` replaced by `cgo_stub.go` and `netgo_on.go`). Static
+linking changes no Go code.
+
+Recording differences caused by changing the reference build (2026-12-11,
+`python3 rust/scripts/netgo_compare.py`, databases up, every case of `rust/app-cases` replayed
+against both Go builds in scratch copies of the case tree):
+
+| build | identical to the recording | differ | what differs |
+|---|---|---|---|
+| reference `./tbls` (cgo, no netgo) | 517/545 | 28 | 284 SVG + 22 PNG ER image files |
+| `tbls.netgo` (release flags) | 517/545 | 28 | the same 306 files, byte-identical problems |
+
+Cases where the two Go builds differ from each other: **none**. The 28 cases that differ from
+the recording under both builds are the `doc` cases that write ER images (`doc-adjust`,
+`doc-azuresql`, `doc-clickhouse`, `doc-detect-relations`, `doc-detect-relations-singular`,
+`doc-dict`, `doc-dynamodb`, `doc-env-mysql56`, `doc-exclude`, `doc-font`, `doc-hide`,
+`doc-hide-not-related-column`, `doc-mariadb`, `doc-mongo`, `doc-mssql`, `doc-mysql`,
+`doc-mysql56`, `doc-number`, `doc-png`, `doc-postgres`, `doc-postgres18`, `doc-postgres95`,
+`doc-sqlite`, `doc-sqlite-base-url`, `doc-sqlite-dsn-flag`, `doc-sqlite-table-filter`,
+`doc-viewpoints`, `trap-273-doc`): their image files were re-recorded from the Rust build
+(graphviz-pure, ADR-009/012/013, approved), so Go's go-graphviz images differ from the
+recording whatever the build. No DNS-related text changed: the recorded DNS failures
+(`example-001-doc`, `example-004-diff`, `example-020-doc`, `trap-238-diff`, `trap-250-doc`, ...)
+were recorded on a machine whose `nsswitch.conf` is `hosts: files dns` with no `LOCALDOMAIN`/
+`RES_OPTIONS`/`HOSTALIASES`, where the cgo build also used Go's resolver. The two builds
+differ only on machines with such settings, which `crates/gonet`'s harness covers below.
+
+Proof for `crates/gonet` against the release build (`crates/gonet/tests/probes/`,
+2026-12-11; scenarios.py, fakedns.py, goprobe.go.txt, netgo_probe.py; mount + UTS namespaces):
+- probe mode (Go 1.27.3 `net` built like the release, `-tags netgo`, static, against
+  `examples/probe.rs`): 554 dials/lookups over 141 configurations: 542 identical, 12 approved
+  deviations (`GODEBUG=netdns=1|2|go+1|cgo+2`: Go prints `go package net: ...` debug lines to
+  stderr, ADR-027), 0 declined, 0 different;
+- e2e mode (`tbls.netgo out -t json pg://...` against the front door, every `dial tcp` probe
+  with a numeric port): 268 runs: 260 identical, 8 approved deviations (the same GODEBUG debug
+  lines), 0 declined, 0 different (`rotate` with two servers: Go races its A/AAAA goroutines
+  for the first server; either server is one of Go's outputs).
+The scenarios include one or more case for every decline and cgo-only path removed:
+`LOCALDOMAIN` (empty, one and two domains), `RES_OPTIONS` (`ndots`, `timeout`/`attempts`,
+`rotate`, `inet6 debug`, `no-aaaa`), `HOSTALIASES`, all three together, `RESOLV_HOST_CONF`/
+`RESOLV_MULTI`; 16 `resolv.conf` options Go does not know; `sortlist`; 22 `nsswitch.conf`
+shapes (`resolve`, `mymachines`, `sss`, `winbind`, `ldap`, `nis`, `myhostname` for
+`localhost`/`_gateway`/`_outbound`/the host name, `mdns4_minimal`/`mdns6_minimal`/`mdns` with
+`.local` names and `/etc/mdns.allow`, non-standard and lower-case criteria, an empty `hosts:`,
+repeated lines, a line without colon); `%` and `\` in names; inet_aton forms (`127.1`,
+`0x7f000001`, `1.2.3.04`, `017700000001`); `gai.conf` (with and without `/bits`) and
+`host.conf` (`multi off`, `trim`, `reorder`, `spoof`); named ports from `/etc/services`
+(aliases, case, hex, udp-only, missing file); each of `resolv.conf`, `nsswitch.conf`,
+`hosts`, `services`, `host.conf`, `gai.conf` as a directory; a running nscd
+(`/run/nscd/socket`); `GODEBUG=netdns=go|cgo|...|netedns0=0`.
+
+Deliberate deviations: none beyond ADR-027 (GODEBUG). Pending for the final re-recording
+(HANDOFF "Re-recording against the netgo reference"): rebuild `./tbls` with the release flags
+and re-record; per the table above no recorded output changes.
 
 ## ADR-022: macOS and Windows targets; one shared `gosys` crate (approved by the user, 2026-12-11; D11)
 Approval qualification: preserve all three platforms and add native CI verification on Linux, macOS and Windows wherever possible.
@@ -526,3 +840,177 @@ Points for the user:
    and no cache in `TMPDIR` yet, Go panics at init in every command (`panic: write
    $TMPDIR/go-graphviz/wazero-...tmp: file too large`, exit 2); the Rust build has no WASM
    (ADR-009) and runs. Go's `TMPDIR/go-graphviz` directory itself is not created either.
+
+## ADR-024: Go panics and fatal runtime errors as ordinary Rust error paths (approved by the user, 2026-12-11; D7)
+
+Context: on some inputs Go tbls panics (an index out of range, a nil dereference,
+`template.Must`, `strings.Repeat` with a negative count, a slice bound that wrapped) or dies of
+a fatal runtime error (unbounded alias recursion in goccy/go-yaml: `runtime: goroutine stack
+exceeds 1000000000-byte limit` ... `fatal error: stack overflow`). Go then prints the panic and
+a goroutine dump on stderr and exits 2. Until now the port declined these inputs (fallback to
+`./tbls`), which cannot remain after `app lift`.
+
+Decision (the user's qualification: preserve the error message and exit code, handle the
+condition gracefully, no deliberate panicking):
+- The site records the crash with `crates/godiag` (`godiag::crash::{panic, index_out_of_range,
+  slice_bounds, nil_dereference, stack_overflow}`) and returns its crate's ordinary "stop"
+  error; no Rust `panic!`/`unwrap` is involved. The first crash of the process wins, as in Go.
+- The front door (`rust/app/src/units/cmd.rs`) prints what Go printed on stdout before the
+  panic (e.g. `doc` paths, a template's partial output), then Go's first stderr line
+  (`panic: <value>`, the value formatted as Go's `printpanicval` does, newlines indented by a
+  tab; ` [recovered]` forms supported) and exits 2. For a stack overflow it prints Go's first
+  line and Go's `fatal error: stack overflow` line.
+- Deliberately not printed: the goroutine dump and Go's second line for nil dereferences
+  (`[signal SIGSEGV: segmentation violation code=... addr=... pc=...]`) and stack overflows
+  (`runtime: sp=... stack=[...]`). They are Go-internal diagnostics holding addresses that
+  differ between runs, Go file paths and goroutine ids; no user-facing information is lost.
+- A crash recorded on a path Go never reaches (e.g. the port renders before opening `-o`,
+  Go opens first) is discarded when the command finishes with its ordinary answer.
+
+Sites converted (2026-12-11): bq/spanner DSN without a path (`datasource-rs`), snowflake DSN
+without a schema path (after login and logout, `cmd-rs/src/source.rs`), `AnalyzeJSON` guard,
+goccy/go-yaml nil dereferences (`crates/goyaml` parser/decoder/ast, 820 corpus configs),
+alias recursion (stack overflow, detected exactly: an alias met again inside its own
+expansion), `strings.Repeat` with a negative count, buildkite/interpolate
+`${VAR:off:len}` overflow, go-pluralize guards (`config-rs`), `er.distance` nil and viewpoint
+schema nil guards and `template.Must` parse errors (`output-rs`, also used by `output-md-rs`),
+viewpoint schema nil guard (`cmd-rs`), MySQL constraint of an unlisted table, short handshake
+scramble, empty RSA seed and the removed `strict` parameter (`drivers-mysql-rs`), SQL Server empty peer chain guard
+(`drivers-mssql-rs`), BigQuery nil response fields (`drivers-bq-rs`, 47 corpus cases),
+Databricks agent name guard and `TypeDesc.Types[0]`/`PrimitiveEntry` (`drivers-databricks-rs`),
+Spanner `ResultSetMetadata` without `RowType` (`drivers-spanner-rs`), DynamoDB nil string
+members (`drivers-dynamo-rs`), a lone-quote shared-config value (`crates/awscore`), MongoDB encrypted-key cipher panics (`drivers-mongodb-rs`).
+A short auth-switch scramble (go-sql-driver reads stale bytes of its read buffer past the
+slice) is zero-padded instead: deterministic, and the server rejects it either way.
+
+Proof: `cmd-rs/tests/probes/crash_order.py` and `config-rs/tests/probes/panic_corpus.py`
+(front door vs `./tbls`: stdout, exit code and first stderr line identical), the bq JSON corpus
+and the MongoDB `enckeys` test (crash first line equals Go's recorded panic), the
+`datasource-rs` DSN corpus (every Go panic is a recorded crash). Sites still declined and
+why: see `research/fallback-audit.md` section 7.1 and the wave-9 B1 report in HANDOFF.
+
+Addendum (verifier, 2026-12-11): `tbls doc` with a template that Go's `template.Must` rejects
+(md index/table/viewpoint, dot/puml schema or table templates used for the ER images) no
+longer falls back to Go. Go's first `panic:` line and exit 2 are kept; deliberate deviation:
+Go has already written the files before the panic (README.md, ER images, with `--rm-dist`
+after emptying the doc directory) plus an empty file for the page it was rendering, and
+printed their paths; the port checks the templates before its first file operation, so it
+writes no half-finished document and prints only the paths of files it actually wrote (a
+prefix of Go's stdout; every file it leaves is one Go leaves too). Proof: probe kind
+`crashdoc` in `cmd-rs/tests/probes/crash_order.py` (5 cases).
+
+## ADR-025: `DEBUG=1` prints a Rust-native diagnostic instead of Go stack frames (approved by the user, 2026-12-11; D5)
+
+Context: Go's `printError` prints `fmt.Println(err, errors.StackTraces(err))` when `DEBUG`
+parses as true (`strconv.ParseBool`: `1 t T TRUE true True`): the error, a space, then
+`k1LoW/errors` frames of the Go program (`github.com/k1LoW/tbls/...` / `file.go:123`), all on
+stdout. A Rust binary has no Go frames; until now every `DEBUG` run fell back to Go.
+
+Decision (the user's qualification: keep useful debugging, Rust-native diagnostics, never
+expose credentials):
+- stdout is exactly what the Rust tbls prints without `DEBUG` (Go's error line), so scripts
+  that read the error text see the same line; the exit code is unchanged.
+- stderr then carries the diagnostic of `godiag::debug::report`: the error chain (outermost
+  first, built from the messages recorded where errors were raised: each layer of Go-style
+  `fmt.Errorf("...: %w")` wrapping is one link) and a `std::backtrace::Backtrace` captured
+  with `force_capture` where the innermost error was raised (`RUST_BACKTRACE` is not needed).
+  Raise sites are recorded (only with `DEBUG` on) in `config-rs` (`go_err`), `cmd-rs` (every
+  error entering the command layer, `printError` of `out`/`doc`, external drivers), `cobra-rs`
+  (`printError`, external subcommand failures); other crates' errors carry the backtrace of the
+  point where they enter `cmd-rs`. With `DEBUG` on, a Rust panic (a port bug) also prints a
+  redacted message and backtrace.
+- Every line of the diagnostic goes through `godiag::redact::redact` (tests in
+  `crates/godiag/src/redact.rs`): URL passwords and userinfo (`user:xxxxx@`, a lone userinfo
+  `xxxxx@`), go-sql-driver `user:pass@tcp(...)`, secret `key=value` / `key: value` / JSON
+  pairs (password, secret, token, API/private/account/access keys, SAS, signatures, AWS secret
+  keys and session tokens, passphrases), `Authorization`/`Proxy-Authorization`/`Cookie`/
+  `Set-Cookie`/API-key headers, `Bearer`/`Basic` credentials, PEM private keys, JWTs, GitHub /
+  Databricks / AWS / Google / Slack token formats, and the value of every environment variable
+  whose name marks a secret (`PGPASSWORD`, `MYSQL_PWD`, `*_TOKEN`, `*_SECRET*`, ...).
+- Symbols: release builds keep Cargo's default (`debug = 0`, `strip = "none"`), so backtrace
+  frames carry function names but no file/line; `strip = true`/`"symbols"` (the benchmark
+  variant) leaves frames unnamed, `debug = "line-tables-only"` adds file:line at a size cost.
+  The benchmarks report both; the shipped profile is to be chosen with them.
+
+Deviation from Go: the Go frames (and the space before them) are not printed; the Rust
+diagnostic is on stderr. Proof: `cmd-rs/tests/probes/crash_order.py` debug cases (stdout and
+exit code equal Go's without DEBUG; diagnostic present; no secret from argv or the environment
+in it); `godiag` unit tests.
+
+## ADR-026: fixed order where Go's map iteration is random (D8); what compatibility tests normalize (D9) (approved by the user, 2026-12-11)
+
+D8. Where Go ranges over a map and the order reaches the output, the port uses one fixed order
+that Go can produce. A Go (1.24+ swiss) map of up to 8 entries iterates its single group from
+a random slot, i.e. a rotation of its insertion order, so insertion order (the rotation that
+starts at the first slot) is always one of Go's outputs; checked by running Go repeatedly
+(`cmd-rs/tests/probes/crash_order.py`, 30 runs per case).
+- `lint` `unrelatedTable` with 2+ tables: schema table order (`config-rs/src/lint.rs`).
+- missing `columnComments`/`columnLabels`/`indexComments`/`constraintComments`/
+  `triggerComments` keys: the first missing key in sorted order (Go starts at a random slot,
+  so any missing key can be the one named; the error ends the command, nothing else is
+  observable) (`config-rs/src/modify.rs`). A relation that fails part way is now Go's error
+  text too (the half-attached relation Go leaves behind is never printed).
+- `aws_*` DSN parameters: the first in the URL is set (`datasource-rs`).
+- colliding SQL Server keys (`canonicalizeSQLServerKeys`, go-mssqldb
+  `splitConnectionStringURL`): URL order (`datasource-rs`, `drivers-mssql-rs`); Go names
+  either key (36/4 in 40 runs for `?Database=x&DATABASE=y`).
+- ClickHouse `dependencies_table`: server row order (`drivers-clickhouse-rs`).
+- Databricks foreign-key relations of one table: query order (already so).
+For maps of more than 8 entries the claim rests on Go's random seed and offsets.
+
+D9. The 545-case replay normalizes nothing (no case holds a random id). Crate harnesses may
+normalize only values that differ between runs of the same binary: the MongoDB implicit
+session id (`lsid`) inside server error texts (the port no longer declines them: it prints the
+server's text with its own random id, as Go does) and DynamoDB request ids inside error texts;
+and, already in place and listed for the user: ephemeral client ports and `[mysql]` log
+timestamps (mysql/mssql probes), `Average RTT` (mongo), Spanner's client `requestID`, JWT
+`iat`/`exp` and Snowflake login request fields derived from the clock (snowflake), the current
+time in certificate-expiry errors (mssql).
+
+## ADR-027: `GODEBUG` is ignored (approved by the user, 2026-12-11; D6)
+
+Context: `GODEBUG` holds Go runtime knobs. Before this decision the port either reproduced a
+setting or declined (the Go original ran): `cobra-rs` declined every external `tbls-<name>`
+subcommand when `GODEBUG` was non-empty and reproduced `execerrdot` in `__complete`;
+`datasource-rs` declined external drivers found in a relative `PATH` entry under
+`execerrdot`; `crates/gonet` honoured `netdns=go|cgo`, `netedns0=0` and declined
+`netdns=<debug level>`; `crates/gohttp` honoured `http2client=0`, `tlsmlkem=0`,
+`tlssecpmlkem=0` and declined `http2debug=1|2`; `drivers-mongodb-rs` declined `x509rsacrt`;
+`config-rs` declined http(s) DSN hosts with several colons because of `urlstrictcolons`.
+
+Decision: the Rust tbls behaves as Go 1.27.3 does with `GODEBUG` unset (the defaults of this
+`go 1.27.3` module). The variable is still passed unchanged to the programs tbls runs
+(external subcommands and drivers, authentication helpers), as Go does.
+- `execerrdot=0`: ignored; a program found in a relative `PATH` entry is refused with Go's
+  default `exec.ErrDot` behaviour (completion gets no candidates from it; an external driver
+  fails with `exec: "<name>": cannot run executable found relative to current directory`).
+- `netdns=go|cgo`, `netedns0=0`: ignored; the resolver is the release build's (ADR-021), with
+  EDNS(0) as by default. `netdns=<debug level>`: Go's `go package net: ...` debug lines on
+  stderr are not printed (stdout and exit code unchanged).
+- `http2client=0`, `http2debug=1|2`: ignored; HTTP/2 as by default, no x/net/http2 debug log.
+- `tlsmlkem=0`, `tlssecpmlkem=0`: ignored; the ClientHello keeps Go's default post-quantum
+  hybrids (never weaker than Go's default).
+- `x509rsacrt=0`: ignored; RSA client keys are checked as by default.
+- `urlstrictcolons=0`: ignored; an http(s) DSN host with several colons is rejected as Go 1.27
+  does by default (`parse "http://u:p@h:1:2/": invalid port ":1:2" after host`), no longer a
+  decline.
+
+Kept, needs the user's decision: `fips140=on|only` (FIPS 140-3 mode) still declines TLS in
+`crates/gohttp`. It is a security policy, not a debugging knob: ignoring it would silently
+negotiate algorithms the user excluded (X25519, ChaCha20, the ML-KEM hybrids), which the
+standing rule "never silently downgrade TLS" forbids. Options: (a) restrict gohttp's TLS
+offer to Go's FIPS-approved set under `fips140=on|only` (pure Rust, the rustls provider
+already allows choosing suites and groups; to be checked against Go's ClientHello under
+`fips140=on`); (b) fail with an error (a deviation, but never weaker); (c) ignore it like the
+rest. Proposal: (a), with (b) until it is proven.
+
+Deviations from Go (deliberate): every run where a `GODEBUG` setting changes Go's behaviour
+(the list above). Proof: `cobra-rs` `tests/complete_cases.rs` (126 `GODEBUG` completion cases
+answer as Go's twin case without `GODEBUG`, recorded with the netgo build; 0 declined),
+`tests/probe_cases.rs` (the external subcommand under `execerrdot=0` is answered);
+`crates/gohttp` `tests/kx_parity.rs` `client_hello_ignores_godebug` (24 ClientHellos under
+12 values equal Go's with `GODEBUG` unset); `crates/gonet` `tests/probes/netgo_probe.py`
+(`godebug-*` scenarios: identical except Go's netdns debug lines, ADR-021);
+`config-rs` `tests/differential.rs` (the several-colons DSN now answered and equal to Go);
+`cmd-rs/tests/probes/extdriver_e2e.py` case `godebug-execerrdot` (expected: Go with `GODEBUG`
+unset).

@@ -335,21 +335,16 @@ impl ActiveKeyExchange for HybridKx {
 }
 
 /// Go 1.27.3's default key exchanges in preference order, for a rustls provider
-/// (`defaultCurveEnabled`: `GODEBUG=tlsmlkem=0` drops the three hybrids,
-/// `GODEBUG=tlssecpmlkem=0` the two SecP* hybrids).
+/// (`defaultCurveEnabled` with `GODEBUG` unset: `tlsmlkem=0` and `tlssecpmlkem=0`, which
+/// would drop the post-quantum hybrids, are ignored, D6).
 pub fn go_default_groups() -> Vec<&'static dyn SupportedKxGroup> {
     let rc = rustls_rustcrypto::provider().kx_groups;
     let find = |g: NamedGroup| rc.iter().copied().find(|k| k.name() == g);
-    let mlkem = crate::godebug("tlsmlkem").as_deref() != Some("0");
-    let secp_mlkem = mlkem && crate::godebug("tlssecpmlkem").as_deref() != Some("0");
-    let mut out: Vec<&'static dyn SupportedKxGroup> = Vec::new();
-    if mlkem {
-        out.push(&X25519_MLKEM768_GROUP);
-    }
-    if secp_mlkem {
-        out.push(&SECP256R1_MLKEM768_GROUP);
-        out.push(&SECP384R1_MLKEM1024_GROUP);
-    }
+    let mut out: Vec<&'static dyn SupportedKxGroup> = vec![
+        &X25519_MLKEM768_GROUP,
+        &SECP256R1_MLKEM768_GROUP,
+        &SECP384R1_MLKEM1024_GROUP,
+    ];
     out.extend(find(NamedGroup::X25519));
     out.extend(find(NamedGroup::secp256r1));
     out.extend(find(NamedGroup::secp384r1));

@@ -15,6 +15,7 @@ dependencies = [
 name = "config-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "gojson",
  "gosys",
  "goyaml",
@@ -33,6 +34,13 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
+
+[[package]]
+name = "godiag"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
 
 [[package]]
 name = "gojson"
@@ -56,6 +64,7 @@ dependencies = [
 name = "goyaml"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "schema-rs",
 ]
 
@@ -103,6 +112,7 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
  "gosys",
  "gotemplate",
  "schema-rs",

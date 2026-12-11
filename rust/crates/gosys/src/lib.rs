@@ -11,6 +11,8 @@
 //! - [`process`], `(*os.ProcessState).String()` (`exit status N`, `signal: killed`, windows'
 //!   hexadecimal exit codes);
 //! - [`osfile`], `os.Rename`'s system call (`MoveFileExW` on windows);
+//! - [`user`], `os/user.Current()` on darwin (libSystem's `getpwuid_r`) and lib/pq's windows
+//!   user name (`GetUserNameExW`);
 //! - [`filepath`], `path/filepath` and `internal/filepathlite` for Unix and Windows (`Clean`,
 //!   `Join`, `Split`, `Dir`, `Base`, `Ext`, `IsAbs`, `VolumeName` with drive letters, UNC and
 //!   `\\?\` / `\\.\` device paths, `SplitList` with windows' quotes), and `Abs` / `os.Getwd`
@@ -34,8 +36,11 @@ pub mod osfile;
 pub mod process;
 pub mod signal;
 pub mod tables;
+pub mod user;
 #[cfg(windows)]
 mod winapi;
+#[cfg(target_os = "macos")]
+mod darwin;
 
 /// A Go `GOOS` this crate has tables for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

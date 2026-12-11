@@ -50,6 +50,11 @@ fn value_matches(got: &Value, want: &J) -> bool {
         (Value::Null, J::Null) => true,
         (Value::Integer(i), J::Number(n)) => n.as_i64() == Some(*i),
         (Value::Text(s), J::String(w)) => s == w,
+        // TEXT that is not valid UTF-8 (ADR-018): the bytes Go got, carried as escapes.
+        (Value::Text(s), J::Object(o)) => o
+            .get("tx")
+            .and_then(J::as_str)
+            .is_some_and(|h| hex(&go_bytes(s)) == h),
         (Value::Real(f), J::Object(o)) => o
             .get("r")
             .and_then(J::as_str)
@@ -63,6 +68,48 @@ fn value_matches(got: &Value, want: &J) -> bool {
         }),
         _ => false,
     }
+}
+
+/// The bytes Go holds for a value carried with escapes (U+10FF00 + byte, see `text.rs`).
+fn go_bytes(s: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    for c in s.chars() {
+        let u = u32::from(c);
+        if (0x10_FF80..=0x10_FFFF).contains(&u) {
+            out.push((u - 0x10_FF00) as u8);
+        } else {
+            let mut b = [0u8; 4];
+            out.extend_from_slice(c.encode_utf8(&mut b).as_bytes());
+        }
+    }
+    out
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// An error text as the generator's JSON holds it: Go's encoder writes U+FFFD for each byte
+/// `utf8.DecodeRune` rejects.
+fn go_json_text(s: &str) -> String {
+    let b = go_bytes(s);
+    let mut out = String::new();
+    let mut i = 0;
+    while i < b.len() {
+        let rest = b.get(i..).unwrap_or_default();
+        let valid = match std::str::from_utf8(rest) {
+            Ok(v) => v,
+            Err(e) => std::str::from_utf8(rest.get(..e.valid_up_to()).unwrap_or_default())
+                .unwrap_or_default(),
+        };
+        out.push_str(valid);
+        i += valid.len();
+        if i < b.len() {
+            out.push('\u{FFFD}');
+            i += 1;
+        }
+    }
+    out
 }
 
 fn rows_match(got: &Rows, cols: Option<&J>, want: &J) -> bool {
@@ -174,7 +221,7 @@ fn run_corpus(corpus: &str) -> Stats {
                     }
                 }
                 Err(Error::Sqlite(m)) => {
-                    if want_err == Some(m.as_str()) && !at_next {
+                    if want_err == Some(go_json_text(&m).as_str()) && !at_next {
                         st.identical += 1;
                     } else {
                         all_identical = false;
@@ -536,7 +583,10 @@ fn suffix_corpus() {
     let st = run_corpus("suffix");
     check("suffix", &st, false);
     let (_, suffixed, other) = deterministic_corpus("suffix");
-    assert!(suffixed >= 10, "suffix: {suffixed} views with a counter suffix");
+    assert!(
+        suffixed >= 10,
+        "suffix: {suffixed} views with a counter suffix"
+    );
     // v_ref: `"a:5"` names no column in SQLite (the 6th column is `a:<random>`), so SQLite
     // reads it as a string literal; with the counter it is the column `a:5` (ADR-017).
     assert!(
@@ -552,9 +602,9 @@ fn suffix_corpus() {
 /// `suffix.jsonl`).
 #[test]
 fn deterministic_suffix_names() {
-    let Ok(db) = open_deterministic("suffix", "suffix") else {
-        panic!("suffix.db");
-    };
+    let db = open_deterministic("suffix", "suffix");
+    assert!(db.is_ok(), "suffix.db: {db:?}");
+    let Ok(db) = db else { return };
     let names = |v: &str| -> Vec<String> {
         match db.query(&format!("PRAGMA table_xinfo(`{v}`)"), &[]) {
             Ok(r) => r
@@ -572,7 +622,10 @@ fn deterministic_suffix_names() {
         .chain((1..20).map(|i| format!("a:{i}")))
         .collect();
     let cases: Vec<(&str, Vec<String>)> = vec![
-        ("v_seven", s(&["a", "a:1", "a:2", "a:3", "a:4", "a:5", "a:6"])),
+        (
+            "v_seven",
+            s(&["a", "a:1", "a:2", "a:3", "a:4", "a:5", "a:6"]),
+        ),
         // The user's own `a:5` and `a:6` (later in the result) keep their names.
         (
             "v_literal",
@@ -608,12 +661,15 @@ fn deterministic_suffix_names() {
             s(&["x:1", "x:2", "x:3", "x:4", "x:5", "x:6", "x:7"]),
         ),
         // Propagated through `*` unchanged (the names are already unique).
-        ("v_nested", s(&["a", "a:1", "a:2", "a:3", "a:4", "a:5", "a:6"])),
+        (
+            "v_nested",
+            s(&["a", "a:1", "a:2", "a:3", "a:4", "a:5", "a:6"]),
+        ),
         (
             "v_join",
             s(&[
-                "a", "a:1", "a:2", "a:3", "a:4", "a:5", "a:6", "a:7", "a:8", "a:9", "a:10",
-                "a:11", "a:12", "a:13",
+                "a", "a:1", "a:2", "a:3", "a:4", "a:5", "a:6", "a:7", "a:8", "a:9", "a:10", "a:11",
+                "a:12", "a:13",
             ]),
         ),
         (
@@ -632,12 +688,68 @@ fn deterministic_suffix_names() {
             "{v}: names collide: {got:?}"
         );
         // The same on every run and every connection.
-        let Ok(again) = open_deterministic("suffix", "suffix") else {
-            panic!("suffix.db");
+        let again = open_deterministic("suffix", "suffix");
+        let Ok(again) = again else {
+            unreachable!("suffix.db opened above")
         };
         let r = again.query(&format!("PRAGMA table_xinfo(`{v}`)"), &[]);
         assert!(r.is_ok_and(|r| r.rows.len() == got.len()), "{v}");
     }
+}
+
+/// ADR-017 at SQLite's limit: 2,000 result columns of one name (and of `a`/`A`), named in
+/// well under a second, unique and the same on every run; and SQLite's case folding is ASCII
+/// only (`Ä` and `ä` are two names, as `PRAGMA table_info` of C SQLite shows:
+/// `Ä, ä, Ä:1, Ä:2, Ä:3, Ä:4, Ä:<random>, ä:1`). `suffix/wide.db` was written by C SQLite.
+#[test]
+fn deterministic_suffix_wide() {
+    let open = || open_deterministic("suffix", "wide");
+    let Ok(db) = open() else {
+        unreachable!("suffix/wide.db: {:?}", open().err())
+    };
+    let names = |db: &Database, v: &str| -> Vec<String> {
+        match db.query(&format!("PRAGMA table_xinfo(`{v}`)"), &[]) {
+            Ok(r) => r
+                .rows
+                .iter()
+                .map(|r| match r.get(1) {
+                    Some(Value::Text(s)) => s.clone(),
+                    _ => String::new(),
+                })
+                .collect(),
+            Err(e) => vec![format!("error: {e}")],
+        }
+    };
+    let start = std::time::Instant::now();
+    let wide = names(&db, "v_wide");
+    let want: Vec<String> = std::iter::once("a".to_string())
+        .chain((1..2000).map(|i| format!("a:{i}")))
+        .collect();
+    assert_eq!(wide, want);
+    let case = names(&db, "v_wide_case");
+    let mut seen = std::collections::HashSet::new();
+    assert!(
+        case.len() == 2000 && case.iter().all(|n| seen.insert(n.to_ascii_lowercase())),
+        "v_wide_case: {} names, collisions",
+        case.len()
+    );
+    assert_eq!(
+        case.get(..6),
+        Some(&s(&["a", "A:1", "a:2", "A:3", "a:4", "A:5"])[..])
+    );
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(5),
+        "naming 4,000 columns took {:?}",
+        start.elapsed()
+    );
+    assert_eq!(
+        names(&db, "v_fold"),
+        s(&["Ä", "ä", "Ä:1", "Ä:2", "Ä:3", "Ä:4", "Ä:5", "ä:1"])
+    );
+    let Ok(again) = open() else {
+        unreachable!("opened above")
+    };
+    assert_eq!(names(&again, "v_wide_case"), case);
 }
 
 fn s(v: &[&str]) -> Vec<String> {

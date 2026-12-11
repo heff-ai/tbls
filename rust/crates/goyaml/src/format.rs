@@ -296,35 +296,39 @@ impl Formatter<'_, '_> {
                 s.push_str(&self.node(value.as_deref())?);
                 s
             }
-            Node::Alias { start, value } => {
-                let v = value
-                    .as_deref()
-                    // `n.Value.GetToken()` on a nil Value.
-                    .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))?;
-                let name_tok = v
-                    .token()
-                    .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))?;
-                let name = self.a.get(name_tok).value.clone();
-                if let Some(Some(node)) = self.anchors.get(&name) {
-                    let node: &Node = node;
-                    if self.expanding.contains(&name) {
-                        return Err(Error::Unsupported(godiag::crash::stack_overflow()));
-                    }
-                    self.expanding.push(name);
-                    let formatted = self.node(Some(node));
-                    self.expanding.pop();
-                    let mut formatted = formatted?;
-                    if formatted.contains('\n') {
-                        let ignore_first = !formatted.starts_with('\n');
-                        let indent = self.a.get(*start).pos.indent_num;
-                        formatted = add_indent_space(indent, &formatted, ignore_first)?;
-                    }
-                    return Ok(formatted);
-                }
-                let mut s = self.origin(Some(*start)).to_string();
-                s.push_str(&self.node(Some(v))?);
-                s
-            }
+            Node::Alias { start, value } => return self.alias(*start, value.as_deref()),
         })
+    }
+
+    /// Go `formatAlias` (a method of its own so that `node_inner`'s frame stays small: the
+    /// formatter recurses once per nesting level).
+    #[inline(never)]
+    fn alias(&mut self, start: TokId, value: Option<&Node>) -> Result<String> {
+        let v = value
+            // `n.Value.GetToken()` on a nil Value.
+            .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))?;
+        let name_tok = v
+            .token()
+            .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))?;
+        let name = self.a.get(name_tok).value.clone();
+        if let Some(Some(node)) = self.anchors.get(&name) {
+            let node: &Node = node;
+            if self.expanding.contains(&name) {
+                return Err(Error::Unsupported(godiag::crash::stack_overflow()));
+            }
+            self.expanding.push(name);
+            let formatted = self.node(Some(node));
+            self.expanding.pop();
+            let mut formatted = formatted?;
+            if formatted.contains('\n') {
+                let ignore_first = !formatted.starts_with('\n');
+                let indent = self.a.get(start).pos.indent_num;
+                formatted = add_indent_space(indent, &formatted, ignore_first)?;
+            }
+            return Ok(formatted);
+        }
+        let mut s = self.origin(Some(start)).to_string();
+        s.push_str(&self.node(Some(v))?);
+        Ok(s)
     }
 }

@@ -167,6 +167,7 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 name = "config-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "gojson",
  "gosys",
  "goyaml",
@@ -308,6 +309,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "goexec",
  "gosys",
  "schema-rs",
@@ -365,6 +367,7 @@ dependencies = [
  "config-rs",
  "datasource-rs",
  "gcpauth",
+ "godiag",
  "gohttp",
  "goslog",
  "output-md-rs",
@@ -514,9 +517,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "godiag"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "goexec"
 version = "0.1.0"
 dependencies = [
+ "gojson",
  "gosys",
  "libc",
  "nix",
@@ -584,6 +595,7 @@ dependencies = [
 name = "goyaml"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "schema-rs",
 ]
 
@@ -812,6 +824,8 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
+ "gosys",
  "gotemplate",
  "schema-rs",
 ]

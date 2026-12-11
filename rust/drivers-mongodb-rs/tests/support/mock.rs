@@ -1462,3 +1462,70 @@ pub const SCENARIOS: &[&str] = &[
     "lb",
     "unix",
 ];
+
+/// Index after the balanced `{...}` starting at `open` (quote-aware).
+fn balanced_end(s: &[u8], open: usize) -> usize {
+    let (mut depth, mut i, mut in_str) = (0usize, open, false);
+    while i < s.len() {
+        let c = s[i];
+        if in_str {
+            if c == b'\\' {
+                i += 1;
+            } else if c == b'"' {
+                in_str = false;
+            }
+        } else if c == b'"' {
+            in_str = true;
+        } else if c == b'{' {
+            depth += 1;
+        } else if c == b'}' {
+            depth -= 1;
+            if depth == 0 {
+                return i + 1;
+            }
+        }
+        i += 1;
+    }
+    s.len()
+}
+
+/// Removes `key: <value>` (a string or a document, with its leading `, `) from `doc`.
+fn remove_member(doc: &str, key: &str) -> String {
+    let pat = format!(", {key}: ");
+    let Some(i) = doc.find(&pat) else {
+        return doc.to_string();
+    };
+    let v = i + pat.len();
+    let b = doc.as_bytes();
+    let end = if b[v] == b'{' {
+        balanced_end(b, v)
+    } else {
+        // A string value.
+        let mut j = v + 1;
+        while j < b.len() && b[j] != b'"' {
+            j += if b[j] == b'\\' { 2 } else { 1 };
+        }
+        j + 1
+    };
+    format!("{}{}", &doc[..i], &doc[end..])
+}
+
+/// ADR-019: Go's recorded request log with the handshake fields ADR-019 drops removed from every
+/// `client: {...}` document (only there).
+pub fn adr019_go_log(log: &str) -> String {
+    let mut out = String::new();
+    let mut rest = log;
+    while let Some(i) = rest.find("client: {") {
+        let start = i + "client: ".len();
+        out.push_str(&rest[..start]);
+        let end = balanced_end(rest.as_bytes(), start);
+        let mut doc = rest[start..end].to_string();
+        doc = remove_member(&doc, "architecture");
+        doc = remove_member(&doc, "platform");
+        doc = remove_member(&doc, "env");
+        out.push_str(&doc);
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}

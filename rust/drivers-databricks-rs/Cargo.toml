@@ -11,6 +11,8 @@ name = "drivers_databricks_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Where Go panics: first line, exit 2 (ADR-024).
+godiag = { path = "../crates/godiag" }
 schema-rs = { path = "../schema-rs" }
 # The DSN layer (Analysis::Databricks) and Go's net/url.
 datasource-rs = { path = "../datasource-rs" }
@@ -20,6 +22,10 @@ gohttp = { path = "../crates/gohttp" }
 goslog = { path = "../crates/goslog" }
 # Go's os.PathError texts and path/filepath (config files, CLI lookups).
 gosys = { path = "../crates/gosys" }
+# The databricks / az CLIs of the SDK default credential chain, run as os/exec runs them (ADR-020).
+goexec = { path = "../crates/goexec" }
+# Go encoding/json syntax error texts (CLI responses).
+gojsonc = { package = "gojson", path = "../crates/gojson" }
 # gzip response bodies of the plain-HTTP test transport (pure Rust).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 # LZ4_FRAME-compressed Arrow IPC buffers (arrow-go's ipc reader decompresses them; pure Rust).

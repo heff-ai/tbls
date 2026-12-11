@@ -4,7 +4,9 @@ example) through fakebq (HTTPS MITM proxy + scripted BigQuery API, see fakebq.go
 every scenario in ../fixtures/cases, over the command matrix of
 rust/scripts/frontdoor_matrix.py. Each command gets a fresh fakebq (scenario state such as
 `times` and retries starts over) and its recorded requests (method, host, URI, headers, body,
-token exchanges) are compared too.
+token exchanges) are compared too. ADR-019: the port does not send `X-Goog-Api-Client` (usage
+metrics: BigQuery's `gl-go/... gccl/...`, the auth library's `google-byoid-sdk ...`), so that
+header is removed from the requests of Go's runs only; the port's are compared as recorded.
 
 usage: frontdoor.py <fakebq binary> [results.json] [-j N] [--emulator HOST:PORT]
         [--spanner HOST:PORT] [--only name,name]
@@ -32,6 +34,14 @@ def norm(s):
     return s
 
 
+def adr019_go(r):
+    """Go's recorded request without the X-Goog-Api-Client usage-metrics header (ADR-019)."""
+    h = r.get('headers')
+    if isinstance(h, dict):
+        r = dict(r, headers={k: v for k, v in h.items() if k.lower() != 'x-goog-api-client'})
+    return r
+
+
 def fake_hook(scenario, distinct=False):
     """Starts fakebq for one step; returns a closure that stops it and returns the requests."""
     def hook(step, env):
@@ -49,9 +59,13 @@ def fake_hook(scenario, distinct=False):
         for k in list(env):
             env[k] = env[k].replace('{{PLAIN}}', a['plain'])
 
+        go_side = 'RUST_ANYTHING_FALLBACK_LOG' not in env
+
         def done():
             p.kill(); p.wait()
             reqs = [json.loads(l) for l in open(rec)] if os.path.exists(rec) else []
+            if go_side:
+                reqs = [adr019_go(r) for r in reqs]
             import shutil; shutil.rmtree(d, ignore_errors=True)
             if distinct:
                 return sorted({json.dumps(r, sort_keys=True) for r in reqs})

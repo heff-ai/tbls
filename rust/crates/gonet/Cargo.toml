@@ -26,6 +26,12 @@ nix = { version = "0.31", default-features = false, features = ["socket", "net",
 # OS bindings only (`src/darwin.rs`).
 libc = "0.2"
 
+[target.'cfg(windows)'.dependencies]
+# Winsock and IP Helper, which Go's windows net package calls (WSASocketW, bind, connect,
+# WSAIoctl, GetAdaptersAddresses, GetSystemDirectoryW): raw-dylib OS bindings, no C
+# (`src/windows.rs`).
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_System_SystemInformation"] }
+
 [lints.rust]
 unsafe_code = "deny"
 unused_lifetimes = "warn"

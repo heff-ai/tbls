@@ -48,6 +48,11 @@ impl Snowflake {
         Self::open(&t.driver_dsn, Options::default())
     }
 
+    /// `db.Close()` without analyzing (a deferred close that runs while the caller fails).
+    pub fn close(self) {
+        self.db.close();
+    }
+
     /// `(*Snowflake).Analyze`, then `db.Close()` (the deferred close of
     /// `datasource.Analyze`).
     pub fn analyze(mut self, s: &mut Schema) -> Result<()> {

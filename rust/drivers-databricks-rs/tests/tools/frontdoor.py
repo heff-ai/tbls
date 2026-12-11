@@ -55,6 +55,23 @@ RT_LINE = '[0-9/]{10} [0-9:]{8} RoundTripper returned a response & error; ignori
 STAMP = re.compile(r'^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d ', re.M)
 
 
+# ADR-019: User-Agent tokens the port does not send (databricks-sdk-go's go/, os/, upstream/,
+# upstream-version/, auth/, cicd/, runtime/, agent/, meta-harness/; databricks-sql-go's
+# agent/). Removed from the requests of Go's runs only; the port's are compared as sent.
+ADR019_DROPPED = ('go/', 'os/', 'upstream/', 'upstream-version/', 'auth/', 'cicd/', 'runtime/',
+                  'agent/', 'meta-harness/')
+
+
+def adr019_go(r):
+    h = r.get('headers')
+    ua = h.get('User-Agent') if isinstance(h, dict) else None
+    if isinstance(ua, str) and ua.startswith(('unknown/0.0.0 databricks-sdk-go/',
+                                               'godatabrickssqlconnector/')):
+        ua = ' '.join(t for t in ua.split(' ') if not t.startswith(ADR019_DROPPED))
+        r = dict(r, headers=dict(h, **{'User-Agent': ua}))
+    return r
+
+
 def norm(s):
     # Go's log.Printf time stamps (databricks-sdk-go's [WARN] lines)
     return STAMP.sub('<stamp> ', s)
@@ -103,6 +120,8 @@ def hook_for(scenario, unordered):
             flags = [r for r in log if r['target'].startswith(FLAGS)]
             log = [strip_framing(r, side) for r in log
                    if '/telemetry-ext' not in r['target'] and not r['target'].startswith(FLAGS)]
+            if side == 'go':
+                log = [adr019_go(r) for r in log]
             s = side
             fb = env.get('RUST_ANYTHING_FALLBACK_LOG')
             if fb and os.path.exists(fb) and os.path.getsize(fb) > 0:

@@ -67,7 +67,7 @@ fn is_prefix_equal(u1: &Url, u2: &Url) -> bool {
     u1.hostname() == u2.hostname() && port(u1) == port(u2) && u1.scheme == u2.scheme
 }
 
-fn okta_headers() -> Vec<(String, String)> {
+pub(crate) fn okta_headers() -> Vec<(String, String)> {
     vec![
         ("Content-Type".to_string(), "application/json".to_string()),
         ("accept".to_string(), "application/json".to_string()),
@@ -110,19 +110,17 @@ fn saml_request_body(input: &LoginInput) -> Vec<u8> {
     w.finish().into_bytes()
 }
 
-/// `authenticateBySAML`: the SAML response (the IdP's HTML page).
-pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
-    let cfg = input.cfg;
-    let okta_url = parse_url(&cfg.okta_url)?;
+/// `postAuthSAML` (`authokta.go`): POST `/session/authenticator-request` (also used by
+/// external browser sign-in to get the IdP URL and proof key): the decoded `authResponse`.
+pub(crate) fn post_auth_saml(rest: &Rest, body: Vec<u8>) -> Result<Value> {
     let headers = okta_headers();
-    // step 1: postAuthSAML
     let mut params = Values::new();
     params.insert("requestId".to_string(), vec![new_uuid()]);
     let full = rest.full_url(AUTHENTICATOR_REQUEST_PATH, Some(&params));
     let resp = rest.post(
         full.clone(),
         &headers,
-        saml_request_body(input),
+        body,
         rest.login_timeout,
         RetryCfg::Nil,
     )?;
@@ -176,6 +174,16 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
             .into());
         }
     };
+    Ok(respd)
+}
+
+/// `authenticateBySAML`: the SAML response (the IdP's HTML page).
+pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
+    let cfg = input.cfg;
+    let okta_url = parse_url(&cfg.okta_url)?;
+    let headers = okta_headers();
+    // step 1: postAuthSAML
+    let respd = post_auth_saml(rest, saml_request_body(input))?;
     if !field_bool(&respd, &AUTH_RESPONSE, "success") {
         rest.logger
             .error("authokta.go:92", "Authentication FAILED", None);

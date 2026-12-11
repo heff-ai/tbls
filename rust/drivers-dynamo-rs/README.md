@@ -56,7 +56,8 @@ The SDK modules below live in `crates/awscore` (extracted 2026-12-10, shared wit
 - `endpoints`: the partition table and the BDD rule sets of DynamoDB (FIPS, dual-stack,
   account id endpoints, China, GovCloud, custom endpoints), STS, SSO and SSO OIDC.
 - `client`, `retry`, `goerr`: the smithy middleware stack: invocation id, User-Agent
-  (with feature ids), Standard / adaptive retryer (backoff, retry quota, throttling,
+  (ADR-019: without aws-sdk-go-v2's `os/`, `lang/`, `md/`, `exec-env/` and `m/` feature-id
+  tokens; table in `crates/awscore/README.md`), Standard / adaptive retryer (backoff, retry quota, throttling,
   `X-Amz-Retry-After`, max attempts), clock-skew correction, SigV4 (`sigv4`), CRC32
   warnings, the error wrapper chain and its `Error()` text.
 - `proto`, `sjson`, `schema` (+ `src/data/schemas.json`, dumped from the Go service
@@ -67,8 +68,7 @@ The SDK modules below live in `crates/awscore` (extracted 2026-12-10, shared wit
 
 ## Unsupported (answered with `Error::Unsupported`, never a different result)
 
-- `credential_process`: runs an external program; built-in functionality must not run
-  executables without the user's approval (ADR-011).
+- (`credential_process` runs since 2026-12-11, ADR-020: `crates/awscore/src/process.rs`.)
 - Endpoint discovery enabled (`AWS_ENABLE_ENDPOINT_DISCOVERY=true` /
   `endpoint_discovery_enabled`): Go runs `DescribeEndpoints` in a goroutine; which later
   request uses the result is timing-dependent.
@@ -118,7 +118,7 @@ scripts in the graph are version / feature probes. Nothing launches an executabl
   warnings), exit code, files, every request the servers received and the SSO token cache
   compared after normalizing SigV4 dates / signatures, invocation ids, session names and
   time stamps. Result (2026-12-10): 2,167 steps: 2,114 identical, 53 declined, 0 different.
-  Declines: `credential_process`, endpoint discovery and the two login-session cases (on
+  Declines (2026-12-10; `credential_process` is no longer one since 2026-12-11): `credential_process`, endpoint discovery and the two login-session cases (on
   the real clock the fixture's session has expired, so both need the unported DPoP refresh),
   12 each; `lint -c` with `unrelatedTable` over two or more tables (Go's random map order), 5.
 - Unit tests: SigV4 against Go, INI, endpoint rules, retry, JSON / XML deserializers.
@@ -129,3 +129,11 @@ scripts in the graph are version / feature probes. Nothing launches an executabl
     cd rust/drivers-dynamo-rs && TBLS_LIVE_DB=1 cargo test --test analyze
 
 See `tests/fixtures/README.md` for regenerating the expected outputs.
+
+## Wave 9 (2026-12-11)
+
+A nil string member Go dereferences is a recorded crash (ADR-024). With `crates/awscore`: a
+lone-quote INI value records `panic: runtime error: slice bounds out of range [1:0]`, and
+several bad SSO cache fields report the first in document order (ADR-026; Go gave 4 different
+answers in 30 runs, the port's among them). Harnesses normalize only the DynamoDB request id
+inside error texts (D9).

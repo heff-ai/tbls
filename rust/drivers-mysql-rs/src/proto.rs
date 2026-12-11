@@ -684,14 +684,14 @@ impl Conn {
         if plugin.is_empty() {
             plugin = DEFAULT_AUTH_PLUGIN.to_string();
         }
-        let auth_resp = match self.auth(&auth_data, &plugin) {
+        let auth_resp = match self.auth(&auth_data, &plugin, true) {
             Ok(r) => r,
             Err(Error::Go(t)) => {
                 self.log(&format!(
                     "could not use requested auth plugin '{plugin}': {t}"
                 ))?;
                 plugin = DEFAULT_AUTH_PLUGIN.to_string();
-                self.auth(&auth_data, &plugin)?
+                self.auth(&auth_data, &plugin, true)?
             }
             Err(e) => return Err(e),
         };
@@ -778,7 +778,10 @@ impl Conn {
     }
 
     /// `mc.auth`: the auth response for a plugin.
-    fn auth(&mut self, auth_data: &[u8], plugin: &str) -> Result<Vec<u8>> {
+    /// `handshake`: `auth_data` is the handshake's memory-safe copy (an 8- or 20-byte array,
+    /// so its capacity is its length); otherwise it is a slice of the connection's read
+    /// buffer.
+    fn auth(&mut self, auth_data: &[u8], plugin: &str, handshake: bool) -> Result<Vec<u8>> {
         let passwd = self.cfg.passwd.clone();
         match plugin {
             "caching_sha2_password" => Ok(auth::scramble_sha256_password(auth_data, &passwd)),
@@ -789,10 +792,8 @@ impl Conn {
                 if passwd.is_empty() {
                     return Ok(Vec::new());
                 }
-                let s = auth_data
-                    .get(..8)
-                    .ok_or_else(|| Error::Unsupported("short scramble (Go panics)".into()))?;
-                let mut r = auth::scramble_old_password(s, &passwd);
+                let s = scramble_prefix(auth_data, 8, handshake)?;
+                let mut r = auth::scramble_old_password(&s, &passwd);
                 r.push(0);
                 Ok(r)
             }
@@ -810,10 +811,8 @@ impl Conn {
                         "this user requires mysql native password authentication".into(),
                     ));
                 }
-                let s = auth_data
-                    .get(..20)
-                    .ok_or_else(|| Error::Unsupported("short scramble (Go panics)".into()))?;
-                Ok(auth::scramble_password(s, &passwd))
+                let s = scramble_prefix(auth_data, 20, handshake)?;
+                Ok(auth::scramble_password(&s, &passwd))
             }
             "sha256_password" => {
                 if passwd.is_empty() {
@@ -1006,17 +1005,19 @@ impl Conn {
         let (mut auth_data, new_plugin) = self.read_auth_result()?;
         let mut plugin = plugin.to_string();
         if !new_plugin.is_empty() {
-            let data = match auth_data {
-                None => old_auth_data.clone(),
+            // `authData` nil: the handshake's copy (capacity = length); otherwise a slice of
+            // the read buffer.
+            let (data, handshake) = match auth_data {
+                None => (old_auth_data.clone(), true),
                 Some(d) => {
                     // copy(oldAuthData, authData)
                     let n = d.len().min(old_auth_data.len());
                     old_auth_data[..n].copy_from_slice(&d[..n]);
-                    d
+                    (d, false)
                 }
             };
             plugin = new_plugin;
-            let auth_resp = self.auth(&data, &plugin)?;
+            let auth_resp = self.auth(&data, &plugin, handshake)?;
             self.write_packet(&auth_resp)?;
             let (d, p) = self.read_auth_result()?;
             if !p.is_empty() {
@@ -1860,6 +1861,26 @@ impl Conn {
         }
         String::from_utf8(buf).ok()
     }
+}
+
+/// go-sql-driver `authData[:n]`. A short scramble only comes from a broken server. Go slices
+/// up to the capacity: the handshake's copy has capacity = length, so Go panics there (ADR-024:
+/// first line, exit 2); an auth-switch scramble is a slice of the read buffer, whose capacity
+/// is larger, so Go reads whatever stale bytes follow it in the buffer. The port uses zero
+/// bytes there instead (deterministic; the server rejects the scramble either way, ADR-024).
+fn scramble_prefix(auth_data: &[u8], n: usize, handshake: bool) -> Result<Vec<u8>> {
+    if let Some(s) = auth_data.get(..n) {
+        return Ok(s.to_vec());
+    }
+    if handshake {
+        return Err(Error::Unsupported(godiag::crash::slice_bounds(format!(
+            "[:{n}] with capacity {}",
+            auth_data.len()
+        ))));
+    }
+    let mut v = auth_data.to_vec();
+    v.resize(n, 0);
+    Ok(v)
 }
 
 #[cfg(test)]

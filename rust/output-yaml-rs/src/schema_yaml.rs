@@ -290,17 +290,195 @@ pub fn schema_value(sc: &Schema) -> GoValue {
     GoValue::Struct(f)
 }
 
+/// ADR-018: a schema holding text that is not UTF-8 (escapes, `schema_rs::gostr`). Inside a
+/// `MarshalYAML` result (tables, columns, relations: every string the database supplies)
+/// goccy/go-yaml parses the bytes again: a plain scalar's invalid bytes become U+FFFD each
+/// (the scanner's `[]rune`), and a quoted one (`strconv.Quote`: `\xff`) decodes each to the
+/// rune of the same number (U+00FF). The strings are mapped to those values before encoding,
+/// so the encoder sees valid UTF-8, as Go's printer does after the re-parse. Outside, Go
+/// writes the bytes as they are when `raw_outside` (the caller writes the escapes as bytes):
+/// a plain scalar keeps its escapes, and a quoted one is `strconv.Quote` of Go's bytes
+/// (`\xNN` per invalid byte), which the encoder cannot write: `fix` receives the text the
+/// encoder writes for it and Go's, for the caller to replace ([`apply_quote_fixes`]). Without
+/// `raw_outside` such a scalar is not ported. Map keys are treated like values, and a map
+/// whose keys hold escapes is ordered by Go's bytes (goccy sorts `map[string]V` keys as Go
+/// strings).
+pub(crate) fn go_bytes_value(
+    v: GoValue,
+    in_marshal: bool,
+    raw_outside: bool,
+    fix: &mut Vec<(String, String)>,
+) -> Result<GoValue> {
+    use schema_rs::gostr::{go_bytes, has_escapes};
+    Ok(match v {
+        GoValue::Str(x) => GoValue::Str(go_bytes_str(x, in_marshal, raw_outside, fix)?),
+        GoValue::Seq(xs) => GoValue::Seq(
+            xs.into_iter()
+                .map(|x| go_bytes_value(x, in_marshal, raw_outside, fix))
+                .collect::<Result<_>>()?,
+        ),
+        GoValue::Map(xs) if xs.iter().any(|(k, _)| has_escapes(k)) => {
+            // Ordered here by Go's bytes, and kept in that order (a struct encodes like a map
+            // but unsorted): the encoder would sort the mapped keys otherwise.
+            let mut xs = xs;
+            xs.sort_by(|a, b| go_bytes(&a.0).cmp(&go_bytes(&b.0)));
+            GoValue::Struct(
+                xs.into_iter()
+                    .map(|(k, x)| {
+                        Ok((
+                            go_bytes_str(k, in_marshal, raw_outside, fix)?,
+                            go_bytes_value(x, in_marshal, raw_outside, fix)?,
+                        ))
+                    })
+                    .collect::<Result<_>>()?,
+            )
+        }
+        GoValue::Map(xs) => GoValue::Map(
+            xs.into_iter()
+                .map(|(k, x)| Ok((k, go_bytes_value(x, in_marshal, raw_outside, fix)?)))
+                .collect::<Result<_>>()?,
+        ),
+        GoValue::Struct(xs) => GoValue::Struct(
+            xs.into_iter()
+                .map(|(k, x)| Ok((k, go_bytes_value(x, in_marshal, raw_outside, fix)?)))
+                .collect::<Result<_>>()?,
+        ),
+        GoValue::Marshal(x) => {
+            GoValue::Marshal(Box::new(go_bytes_value(*x, true, raw_outside, fix)?))
+        }
+        other => other,
+    })
+}
+
+/// One string of [`go_bytes_value`].
+fn go_bytes_str(
+    x: String,
+    in_marshal: bool,
+    raw_outside: bool,
+    fix: &mut Vec<(String, String)>,
+) -> Result<String> {
+    use schema_rs::gostr::{go_bytes, go_lossy, has_escapes};
+    if !has_escapes(&x) {
+        return Ok(x);
+    }
+    let lossy = go_lossy(&x).into_owned();
+    let quoted = crate::goyaml::token::is_need_quoted(&lossy).unwrap_or(true);
+    if !in_marshal {
+        if !raw_outside {
+            if !quoted {
+                return Ok(x);
+            }
+            return Err(crate::Error::Unsupported(
+                "YAML of text that is not UTF-8 outside a MarshalYAML value".into(),
+            ));
+        }
+        if quoted {
+            // The encoder quotes the escapes as runes (\U0010ffNN); Go quotes the bytes.
+            if !crate::goyaml::token::is_need_quoted(&x).unwrap_or(true) {
+                return Err(crate::Error::Unsupported(
+                    "YAML quoting of text that is not UTF-8".into(),
+                ));
+            }
+            let ours = crate::goyaml::gostr::go_quote(&x);
+            let go = strconv_quote_bytes(&go_bytes(&x));
+            if !fix.iter().any(|(o, _)| *o == ours) {
+                fix.push((ours, go));
+            }
+        }
+        return Ok(x);
+    }
+    if quoted {
+        // strconv.Quote writes each invalid byte as \xNN; the re-parse decodes it to the
+        // rune NN.
+        let b = go_bytes(&x);
+        let mut out = String::with_capacity(b.len());
+        let mut i = 0;
+        while i < b.len() {
+            let rest = b.get(i..).unwrap_or_default();
+            let valid = match std::str::from_utf8(rest) {
+                Ok(v) => v,
+                Err(e) => std::str::from_utf8(rest.get(..e.valid_up_to()).unwrap_or_default())
+                    .unwrap_or_default(),
+            };
+            out.push_str(valid);
+            i += valid.len();
+            if let Some(&c) = b.get(i) {
+                out.push(char::from(c));
+                i += 1;
+            }
+        }
+        Ok(out)
+    } else {
+        Ok(lossy)
+    }
+}
+
+/// Go `strconv.Quote` of a byte string: each byte `utf8.DecodeRune` rejects is `\xNN`
+/// (lowercase hex), every rune as `strconv.Quote` writes it.
+pub(crate) fn strconv_quote_bytes(b: &[u8]) -> String {
+    let mut out = String::from("\"");
+    let mut i = 0;
+    while i < b.len() {
+        let rest = b.get(i..).unwrap_or_default();
+        let (valid, bad) = match std::str::from_utf8(rest) {
+            Ok(v) => (v, 0),
+            Err(e) => (
+                std::str::from_utf8(rest.get(..e.valid_up_to()).unwrap_or_default())
+                    .unwrap_or_default(),
+                e.error_len().unwrap_or(rest.len() - e.valid_up_to()),
+            ),
+        };
+        if !valid.is_empty() {
+            let q = crate::goyaml::gostr::go_quote(valid);
+            out.push_str(q.get(1..q.len() - 1).unwrap_or_default());
+        }
+        i += valid.len();
+        // A maximal invalid subsequence: every byte of it is rejected on its own by Go.
+        for &c in b.get(i..i + bad).unwrap_or_default() {
+            out.push_str(&format!("\\x{c:02x}"));
+        }
+        i += bad;
+    }
+    out.push('"');
+    out
+}
+
+/// Replaces each quoted scalar the encoder wrote for text that is not UTF-8 by Go's
+/// `strconv.Quote` of its bytes (see [`go_bytes_value`]).
+pub(crate) fn apply_quote_fixes(mut out: String, fix: &[(String, String)]) -> Result<String> {
+    for (ours, go) in fix {
+        if !out.contains(ours.as_str()) {
+            return Err(crate::Error::Unsupported(
+                "YAML quoting of text that is not UTF-8 (scalar not found)".into(),
+            ));
+        }
+        out = out.replace(ours.as_str(), go);
+    }
+    Ok(out)
+}
+
+/// The value to encode for `v` of `sc` (see [`go_bytes_value`]).
+fn encodable(sc: &Schema, v: GoValue) -> Result<GoValue> {
+    if !sc.holds_go_bytes() {
+        return Ok(v);
+    }
+    let _go_bytes = schema_rs::gostr::Scope::new(true);
+    go_bytes_value(v, false, false, &mut Vec::new())
+}
+
 /// `(*yaml.YAML).OutputSchema`: the bytes `tbls out -t yaml` writes.
 ///
 /// `Err(Error::Go(msg))` is the error Go returns (tbls prints `msg` and exits 1), e.g. a
 /// syntax error from re-parsing a `MarshalYAML` result with mixed line breaks.
 pub fn output_schema(sc: &Schema) -> Result<Vec<u8>> {
     let mut arena = Arena::new();
-    Ok(marshal(&mut arena, &schema_value(sc))?.into_bytes())
+    let v = encodable(sc, schema_value(sc))?;
+    Ok(marshal(&mut arena, &v)?.into_bytes())
 }
 
 /// `(*yaml.YAML).OutputTable`.
 pub fn output_table(sc: &Schema, t: TableId) -> Result<Vec<u8>> {
     let mut arena = Arena::new();
-    Ok(marshal(&mut arena, &table_value(sc, sc.table(t)))?.into_bytes())
+    let v = encodable(sc, table_value(sc, sc.table(t)))?;
+    Ok(marshal(&mut arena, &v)?.into_bytes())
 }

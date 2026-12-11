@@ -2,8 +2,10 @@
 //! `CLIENT_TELEMETRY_ENABLED` (and whose SQL errors would add `client_sql_exception` events in
 //! Go), the port sends no request to `/telemetry/send`, and every login request says
 //! `"PLATFORM":["disabled"]` (no cloud platform detection), as Go with
-//! `SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true`. `tests/replay.rs` checks that output, errors,
-//! stderr and all other requests equal Go's.
+//! `SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true`. ADR-019 (client identification): the login's
+//! `CLIENT_ENVIRONMENT` carries none of the dropped descriptive fields and `APPLICATION_PATH`
+//! is `unknown`, while `CLIENT_APP_ID` / `CLIENT_APP_VERSION` stay. `tests/replay.rs` checks
+//! that output, errors, stderr and all other requests equal Go's.
 
 mod common;
 
@@ -69,7 +71,29 @@ fn no_telemetry_and_no_platform_detection() {
         assert!(!logins.is_empty(), "{scenario}");
         for b in logins {
             assert!(
-                b.contains(r#","PLATFORM":["disabled"],"#),
+                b.contains(r#","PLATFORM":["disabled"]}"#),
+                "{scenario}: {b}"
+            );
+            // ADR-019 (client identification): no descriptive machine fields, no binary path.
+            for k in [
+                "OS_DETAILS",
+                "ISA",
+                "CORE_VERSION",
+                "CORE_LOAD_ERROR",
+                "CORE_FILE_NAME",
+                "CGO_ENABLED",
+                "LINKING_MODE",
+                "LIBC_FAMILY",
+                "LIBC_VERSION",
+            ] {
+                assert!(!b.contains(&format!("\"{k}\":")), "{scenario}: {k} in {b}");
+            }
+            assert!(
+                b.contains(r#""APPLICATION_PATH":"unknown","#),
+                "{scenario}: {b}"
+            );
+            assert!(
+                b.contains(r#""CLIENT_APP_ID":"Go","CLIENT_APP_VERSION":"2.4.0","#),
                 "{scenario}: {b}"
             );
         }

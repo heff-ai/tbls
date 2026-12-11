@@ -66,7 +66,8 @@ pub struct Md<'a> {
 /// Write rendered bytes; a failing writer is not reproduced (Go's template engine would
 /// report it in its own words).
 fn emit(wr: &mut dyn Write, out: &str) -> Result<()> {
-    wr.write_all(out.as_bytes())
+    // Go's bytes (text that is not UTF-8 carried as escapes, `schema_rs::gostr`).
+    wr.write_all(&schema_rs::gostr::go_bytes(out))
         .map_err(|e| Error::Unsupported(format!("write error: {e}")))
 }
 
@@ -343,8 +344,13 @@ impl<'a> Md<'a> {
     fn mermaid_block(render: impl FnOnce(&mut Vec<u8>) -> Result<()>) -> Result<String> {
         let mut buf = Vec::new();
         render(&mut buf)?;
-        let body = String::from_utf8(buf)
-            .map_err(|_| Error::Unsupported("mermaid output is not UTF-8".into()))?;
+        // Go's bytes (ADR-018) are carried as escapes again inside a Go-bytes scope.
+        let body = if schema_rs::gostr::active() {
+            schema_rs::gostr::from_go_bytes(&buf).into_owned()
+        } else {
+            String::from_utf8(buf)
+                .map_err(|_| Error::Unsupported("mermaid output is not UTF-8".into()))?
+        };
         Ok(format!("```mermaid\n{body}```"))
     }
 
@@ -855,12 +861,14 @@ impl<'a> Md<'a> {
 
     /// Go `OutputSchema(wr, s)`.
     pub fn output_schema(&self, wr: &mut dyn Write, s: &Schema) -> Result<()> {
+        let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         emit_page(wr, self.render_schema_page(s)?)
     }
 
     /// Go `OutputTable(wr, t)`; `t` is a table of `s` (Go's `*Table` reaches the rest of the
     /// schema through its relations).
     pub fn output_table(&self, wr: &mut dyn Write, s: &Schema, t: TableId) -> Result<()> {
+        let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         emit_page(wr, self.render_table_page(s, t)?)
     }
 

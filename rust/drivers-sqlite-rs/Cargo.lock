@@ -33,6 +33,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "goexec",
  "gosys",
  "schema-rs",
@@ -65,9 +66,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
+name = "godiag"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "goexec"
 version = "0.1.0"
 dependencies = [
+ "gojson",
  "gosys",
  "libc",
  "nix",

@@ -146,9 +146,22 @@ pub struct Header {
 
 /// The column names (and markers) an expression of a CHECK constraint or generated column
 /// refers to.
+/// [`collect_refs`] of a CHECK constraint.
+fn collect_check_refs(e: &Expr, out: &mut Vec<String>) {
+    let from = out.len();
+    collect_refs(e, out);
+    for r in out.iter_mut().skip(from) {
+        if r == PARAMETER {
+            *r = CHECK_PARAMETER.into();
+        }
+    }
+}
+
 fn collect_refs(e: &Expr, out: &mut Vec<String>) {
     match e.op {
         tk::ID => out.push(e.token.clone()),
+        // A parameter (`?`, `:x`, ...): resolveExprStep reports it (see CHECK_PARAMETER).
+        tk::VARIABLE => out.push(PARAMETER.into()),
         tk::DOT => {
             let mut r = e;
             while r.op == tk::DOT {
@@ -182,6 +195,12 @@ fn collect_refs(e: &Expr, out: &mut Vec<String>) {
         collect_refs(x, out);
     }
 }
+
+/// A parameter in a CHECK or generated column expression (`check_refs`).
+pub const PARAMETER: &str = "\u{0}parameter";
+/// A parameter in a CHECK constraint (`check_refs`): `parameters prohibited in CHECK
+/// constraints` when nothing else in the table's expressions fails to resolve.
+pub const CHECK_PARAMETER: &str = "\u{0}parameter in a CHECK constraint";
 
 /// The error of a schema statement followed by more text after its semicolon.
 pub const TRAILING: &str = "\u{0}text after the statement";
@@ -625,7 +644,7 @@ impl<'a> Parser<'a> {
                     self.i += 1;
                     self.expect(tk::LP)?;
                     let e = self.expr()?;
-                    collect_refs(&e, &mut self.check_refs);
+                    collect_check_refs(&e, &mut self.check_refs);
                     self.expect(tk::RP)?;
                 }
                 tk::REFERENCES => {
@@ -878,7 +897,7 @@ impl<'a> Parser<'a> {
                 self.i += 1;
                 self.expect(tk::LP)?;
                 let e = self.expr()?;
-                collect_refs(&e, &mut self.check_refs);
+                collect_check_refs(&e, &mut self.check_refs);
                 self.expect(tk::RP)?;
                 self.onconf()?;
             }

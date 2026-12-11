@@ -133,9 +133,19 @@ fn json_corpus_matches_go() {
         };
         let root = x["root"].as_str().unwrap();
         let status = x["status"].as_u64().unwrap_or(200) as u16;
-        match run(root, &doc, status) {
+        let _ = godiag::crash::take();
+        let out = run(root, &doc, status);
+        // ADR-024: Go's panic is recorded with Go's message.
+        let crash = godiag::crash::take();
+        match out {
             Out::Value(v) if v == go => same += 1,
-            Out::Unsupported(_) if go.get("panic").is_some() => panics += 1,
+            Out::Unsupported(_)
+                if go.get("panic").is_some()
+                    && crash.as_ref().map(|c| c.first_line())
+                        == go["panic"].as_str().map(|p| format!("panic: {p}")) =>
+            {
+                panics += 1
+            }
             Out::Unsupported(u) => declined.push((i, u, go)),
             Out::Value(v) => bad.push((i, v, go)),
         }
@@ -147,7 +157,7 @@ fn json_corpus_matches_go() {
         eprintln!("line {}: declined ({u}); go {go}", i + 1);
     }
     eprintln!(
-        "{} cases: {same} identical, {panics} Go panics declined, {} other declines, {} mismatches",
+        "{} cases: {same} identical, {panics} Go panics reproduced (first line), {} other declines, {} mismatches",
         inputs.lines().count(),
         declined.len(),
         bad.len()

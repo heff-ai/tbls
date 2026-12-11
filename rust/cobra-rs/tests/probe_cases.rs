@@ -145,6 +145,10 @@ fn recorded_go_cases() {
         let root = base.join(i.to_string());
         let _ = std::fs::remove_dir_all(&root);
         let (work, env) = setup(&root, case);
+        let debug = env.iter().any(|(k, v)| {
+            k.as_str() == "DEBUG"
+                && matches!(v.as_str(), "1" | "t" | "T" | "TRUE" | "true" | "True")
+        });
         let before = snapshot(&work);
         let args: Vec<String> = case["args"]
             .as_array()
@@ -208,6 +212,17 @@ fn recorded_go_cases() {
             .map(|v| v.as_str().unwrap().to_string())
             .collect();
         let want_stdout = case["stdout"].as_str().unwrap();
+        // ADR-025: with DEBUG Go prints `err` + " " + its stack frames (none for cobra's own
+        // errors); the port prints the line as without DEBUG and its diagnostic on stderr.
+        if debug
+            && code == 1
+            && want_stdout.strip_suffix(" \n").map(|l| format!("{l}\n")) == Some(stdout.clone())
+            && stderr.starts_with("DEBUG: Rust diagnostic")
+            && case["stderr"].as_str() == Some("")
+        {
+            let _ = std::fs::remove_dir_all(&root);
+            continue;
+        }
         if stdout_value(&stdout) != stdout_value(want_stdout)
             || stderr != case["stderr"].as_str().unwrap()
             || i64::from(code) != case["code"].as_i64().unwrap()

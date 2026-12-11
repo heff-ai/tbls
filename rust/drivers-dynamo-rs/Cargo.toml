@@ -11,6 +11,8 @@ name = "drivers_dynamo_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Where Go panics: first line, exit 2 (ADR-024).
+godiag = { path = "../crates/godiag" }
 schema-rs = { path = "../schema-rs" }
 # The aws-sdk-go-v2 port (config, credential chain, endpoint rules, retries, SigV4, protocol
 # codecs, error texts) over crates/gohttp.

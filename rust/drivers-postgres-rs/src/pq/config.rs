@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use datasource_rs::neturl;
-use schema_rs::Result;
+use schema_rs::{Error, Result};
 
 use crate::pq::netip::{Addr, parse_addr};
 use crate::pq::strconv::{parse_bool, parse_int64, parse_uint};
@@ -238,7 +238,9 @@ impl Env {
         for (k, v) in std::env::vars_os() {
             let Some(k) = k.to_str() else { continue };
             let relevant =
-                k.starts_with("PG") || k.starts_with("SSLPG") || k == "USER" || k == "HOME";
+                k.starts_with("PG")
+                    || k.starts_with("SSLPG")
+                    || matches!(k.to_ascii_uppercase().as_str(), "USER" | "HOME" | "APPDATA");
             match v.into_string() {
                 Ok(v) => vars.push((k.to_string(), v)),
                 Err(_) if relevant => {
@@ -257,6 +259,21 @@ impl Env {
             .iter()
             .rev()
             .find(|(kk, _)| kk == k)
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("")
+    }
+
+    /// `os.Getenv(k)`: on windows the name matches without regard to case (the system's
+    /// `GetEnvironmentVariableW`); lib/pq's `PG*` variables come from `os.Environ()` and
+    /// match exactly ([`Env::get`]).
+    pub(crate) fn getenv(&self, k: &str) -> &str {
+        if !cfg!(windows) {
+            return self.get(k);
+        }
+        self.vars
+            .iter()
+            .rev()
+            .find(|(kk, _)| kk.eq_ignore_ascii_case(k))
             .map(|(_, v)| v.as_str())
             .unwrap_or("")
     }
@@ -288,9 +305,8 @@ impl Config {
                 join_host_port(&a.go_string(), &self.port.to_string()),
             );
         }
-        if self.host.starts_with('/') || self.host.starts_with('@') {
-            let sock =
-                datasource_rs::gopath::join(&[&self.host, &format!(".s.PGSQL.{}", self.port)]);
+        if gosys::filepath::is_abs(&self.host) || self.host.starts_with('@') {
+            let sock = gosys::filepath::join(&[&self.host, &format!(".s.PGSQL.{}", self.port)]);
             return ("unix", sock);
         }
         ("tcp", join_host_port(&self.host, &self.port.to_string()))
@@ -399,13 +415,7 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
     cfg.client_encoding = "UTF8".into();
     cfg.datestyle = "ISO, MDY".into();
     if !cfg.isset("user") {
-        // pqutil.User: $USER, else os/user.Current().Username.
-        let u = env.get("USER");
-        cfg.user = if u.is_empty() {
-            current_user()?.0
-        } else {
-            u.to_string()
-        };
+        cfg.user = pq_user(env)?;
     }
     if cfg.network().0 == "unix" {
         cfg.ssl_mode = "disable".into();
@@ -443,10 +453,32 @@ pub fn new_config(dsn: &str, env: &Env) -> Result<Config> {
     Ok(cfg)
 }
 
-/// Go `user.Current()` for the process's uid: (`Username`, `HomeDir`), read from
+/// lib/pq `pqutil.User()`: on windows `GetUserNameExW(NameSamCompatible)` without the
+/// domain; elsewhere `$USER`, else `user.Current().Username` (its error is the answer).
+fn pq_user(env: &Env) -> Result<String> {
+    if cfg!(windows) {
+        return gosys::user::windows_sam_compatible_base().map_err(user_error);
+    }
+    let u = env.getenv("USER");
+    if !u.is_empty() {
+        return Ok(u.to_string());
+    }
+    Ok(current_user()?.0)
+}
+
+fn user_error(e: gosys::user::UserError) -> Error {
+    match e {
+        gosys::user::UserError::Go(t) => go(t),
+        gosys::user::UserError::Unsupported(t) => unsupported(t),
+    }
+}
+
+/// Go `user.Current()` for the process's uid: (`Username`, `HomeDir`). Linux: read from
 /// `/etc/passwd` (what the pure-Go `os/user` does; the cgo build asks NSS, whose `files`
-/// source is the same file). A uid not found there is `Unsupported` (NSS may know it from
-/// elsewhere).
+/// source is the same file); a uid not found there is `Unsupported` (NSS may know it from
+/// elsewhere). darwin: libSystem's `getpwuid_r`, as Go's `os/user` there (`gosys::user`),
+/// its failure as Go's error text.
+#[cfg(not(any(target_os = "macos", windows)))]
 pub(crate) fn current_user() -> Result<(String, String)> {
     use std::os::unix::fs::MetadataExt;
     let uid = std::fs::metadata("/proc/self")
@@ -463,18 +495,39 @@ pub(crate) fn current_user() -> Result<(String, String)> {
     Err(unsupported(format!("uid {uid} is not in /etc/passwd")))
 }
 
-/// lib/pq `pqutil.Home(subdir)`: `$HOME` (`os.UserHomeDir`), else `user.Current().HomeDir`;
-/// empty when neither is known.
+/// See the Linux variant; darwin asks libSystem like Go, windows never gets here (lib/pq
+/// reads `GetUserNameExW` and `%APPDATA%` there).
+#[cfg(any(target_os = "macos", windows))]
+pub(crate) fn current_user() -> Result<(String, String)> {
+    let u = gosys::user::current().map_err(user_error)?;
+    Ok((u.username, u.home_dir))
+}
+
+/// lib/pq `pqutil.Home(subdir)`. windows: `%APPDATA%\postgresql` (for both values of
+/// `subdir`), empty without `APPDATA`. Elsewhere `$HOME` (`os.UserHomeDir`), else
+/// `user.Current().HomeDir` (empty when that fails), then `.postgresql` for `subdir`.
 pub(crate) fn pq_home(env: &Env, subdir: bool) -> Result<String> {
-    let mut home = env.get("HOME").to_string();
+    if cfg!(windows) {
+        let ad = env.getenv("APPDATA");
+        if ad.is_empty() {
+            return Ok(String::new());
+        }
+        return Ok(gosys::filepath::join(&[ad, "postgresql"]));
+    }
+    let mut home = env.getenv("HOME").to_string();
     if home.is_empty() {
-        home = current_user()?.1;
+        home = match current_user() {
+            Ok(u) => u.1,
+            // `user.Current()` failed: lib/pq ignores the error.
+            Err(Error::Go(_)) => return Ok(String::new()),
+            Err(e) => return Err(e),
+        };
         if home.is_empty() {
             return Ok(String::new());
         }
     }
     if subdir {
-        home = datasource_rs::gopath::join(&[&home, ".postgresql"]);
+        home = gosys::filepath::join(&[&home, ".postgresql"]);
     }
     Ok(home)
 }
@@ -487,7 +540,7 @@ fn from_service(cfg: &mut Config, env: &Env) -> Result<()> {
     if !cfg.isset("PGSERVICEFILE") {
         let home = pq_home(env, false)?;
         if !home.is_empty() {
-            cfg.service_file = datasource_rs::gopath::join(&[&home, ".pg_service.conf"]);
+            cfg.service_file = gosys::filepath::join(&[&home, ".pg_service.conf"]);
         }
     }
     let opts = match find_service(&cfg.service_file, &cfg.service)? {

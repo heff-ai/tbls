@@ -170,8 +170,10 @@ def cases(base_path):
         add(f"bad-json-{k}", {"tbls-driver-foodb": emit(v)}, out)
     add("debug-env", {"tbls-driver-foodb": GOOD}, out, env_extra=[b"DEBUG=1"])
     add("godebug-unrelated", {"tbls-driver-foodb": PROBE}, out, env_extra=[b"GODEBUG=foo=1"])
+    # D6: GODEBUG is ignored, so the expected answer is Go's with GODEBUG unset (exec.ErrDot:
+    # the driver found in "." does not run), not Go's under execerrdot=0.
     add("godebug-execerrdot", {"tbls-driver-foodb": PROBE}, out,
-        env_extra=[b"GODEBUG=execerrdot=0"], path=".:" + base_path, cwd_in_bin=True)
+        env_extra=[b"GODEBUG=execerrdot=0"], path=".:" + base_path, cwd_in_bin=True, d6=True)
     # os.Setenv by the first data source (aws_* parameter) is visible to the driver, in place.
     add("setenv-overlay-dynamodb", {"tbls-driver-foodb": PROBE},
         ["diff", "dynamodb://ap-northeast-1?aws_secret_access_key=dummy2", "foodb://x"],
@@ -277,7 +279,10 @@ def main():
         # Same paths for both binaries (the probe reports cwd and argv0): run Go, move its
         # results away, then run Rust in the same directory.
         work = os.path.join(scratch, "w")
-        g = run_one(case, GO, work, base_path, hugefile, launch, flog)
+        gcase = case
+        if case.get("d6"):
+            gcase = dict(case, env_extra=[e for e in case.get("env_extra", []) if not e.startswith(b"GODEBUG=")])
+        g = run_one(gcase, GO, work, base_path, hugefile, launch, flog)
         r = run_one(case, RUST, work, base_path, hugefile, launch, flog)
         if case.get("mask_time"):
             mask = lambda b: re.sub(rb'"time":"[^"]*"', b'"time":"T"', b)

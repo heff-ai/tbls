@@ -1019,7 +1019,9 @@ impl Conn {
         }
         if let Some(pem) = &setup.common_name_intermediates {
             let Some(leaf) = peers.first() else {
-                return Err(Error::Unsupported("no peer certificate (Go panics)".into()));
+                // `cs.PeerCertificates[0]`: Go panics (ADR-024). crypto/tls rejects an empty
+                // certificate chain before VerifyConnection, so this is a guard.
+                return Err(Error::Unsupported(godiag::crash::index_out_of_range(0, 0)));
             };
             let leaf = gohttp::x509::parse_certificate(leaf)
                 .map_err(|e| Error::Unsupported(format!("peer certificate: {e}")))?;

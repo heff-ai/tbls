@@ -7,47 +7,53 @@
 //! `dial tcp 127.0.0.1:5432: connect: connection refused`, ... That text depends on how Go
 //! resolves names and dials addresses, which this crate reproduces:
 //!
-//! - [`conf`]: which resolver Go uses (`conf.go`: the pure-Go one, or cgo's `getaddrinfo`),
-//!   from `GODEBUG`, the environment, `/etc/resolv.conf` (`dnsconfig_unix.go`) and
-//!   `/etc/nsswitch.conf` (`nss.go`), and the `/etc/hosts` lookup (`hosts.go`);
+//! The reference is tbls' released binaries (ADR-021, D4): on Linux a `netgo` build
+//! (goreleaser `-tags netgo`), so every lookup goes through Go's own resolver and named ports
+//! through Go's service table; on darwin a cgo build (libSystem's resolver). `GODEBUG` is not
+//! read (D6: `netdns=go|cgo|<debug level>` and `netedns0=0` behave as with `GODEBUG` unset).
+//!
+//! - [`conf`]: which resolver Go uses (`conf.go`) and its inputs: `/etc/resolv.conf`
+//!   (`dnsconfig_unix.go`), `/etc/nsswitch.conf` (`nss.go`) and the `/etc/hosts` lookup
+//!   (`hosts.go`);
 //! - [`dns`]: the pure-Go DNS client (`dnsclient_unix.go`) with the subset of
 //!   `golang.org/x/net/dns/dnsmessage` it uses ([`dnsmsg`]), including `rotate`;
-//! - [`cgo`]: Go's cgo resolver (`cgo_unix.go`): what Go makes of `getaddrinfo`'s results
-//!   and `EAI_*` errors, and service-port lookups (`lookupPort`, `goLookupPort`);
-//! - [`glibc`]: glibc 2.39's `getaddrinfo` reproduced without calling libc's resolver:
-//!   `resolv.conf` with `LOCALDOMAIN`/`RES_OPTIONS`/`HOSTALIASES`, `host.conf`,
-//!   `nsswitch.conf` actions, the `files` and `dns` modules (`res_send`'s UDP/TCP state
-//!   machine, search lists, `errno`/`h_errno` mapping), modules `dlopen` cannot find, the
-//!   `myhostname` and nss-mdns modules, RFC 3484 sorting with `/etc/gai.conf`, and
-//!   `/etc/services`;
 //! - [`addrselect`]: RFC 6724 destination address sorting (`addrselect.go`);
 //! - [`dial`]: `net.Dialer.DialContext` for TCP (`dial.go`, `ipsock.go`): named ports,
 //!   address list, primaries and fallbacks, `dialParallel`/`dialSerial`, `socket:` versus
 //!   `connect:` errors (separate system calls), `net.OpError` texts;
 //! - [`ip`]: `net.IP`/`netip.Addr` parsing and formatting; [`errno`]: `syscall.Errno` texts.
 //!
-//! Whatever this crate cannot reproduce exactly answers [`Error::Unsupported`] (the caller
-//! then declines, and the Go original runs): NSS modules glibc would load other than
-//! `myhostname` and nss-mdns (`resolve`, `sss`, `winbind`, `ldap`, ...), a running nscd,
-//! `myhostname`'s `_outbound`, multipath default routes for `_gateway`, `host.conf` `trim`,
-//! `resolv.conf` `no-aaaa` with an AAAA query, `gai.conf` prefixes without `/bits` (glibc
-//! reads an uninitialized pointer), debug output (`GODEBUG=netdns=1`), IPv6 zones in a few
-//! places, configuration files that are directories, and responses glibc would read past
-//! their end.
+//! Behind the non-default switch [`conf::System::cgo_resolver`] (a `go build` with cgo and
+//! without `netgo`, the build the cases were first recorded with): [`cgo`], Go's cgo resolver
+//! (`cgo_unix.go`: what Go makes of `getaddrinfo`'s results and `EAI_*` errors, service-port
+//! lookups), and [`glibc`], glibc 2.39's `getaddrinfo` reproduced without calling libc's
+//! resolver (`resolv.conf` with `LOCALDOMAIN`/`RES_OPTIONS`/`HOSTALIASES`, `host.conf`,
+//! `nsswitch.conf` actions, the `files` and `dns` modules, modules `dlopen` cannot find, the
+//! `myhostname` and nss-mdns modules, RFC 3484 sorting with `/etc/gai.conf`, `/etc/services`).
+//! Nothing in tbls turns it on; its declines (other NSS modules, nscd, `_outbound`, ...) are
+//! unreachable in the default build.
 //!
-//! Proof: a differential run against Go 1.27.3 (a cgo-enabled `net` probe, like tbls, on
-//! Ubuntu's glibc 2.39) with the same `/etc` files, host name, environment, NSS modules
-//! (`LD_LIBRARY_PATH`), scripted DNS servers and a scripted avahi-daemon socket in
-//! mount/UTS namespaces (`examples/probe.rs` is the Rust side): 1,146 dials and lookups
-//! over 241 configurations against the reference build (pure-Go and cgo paths: every pure-Go
-//! scenario again under `netdns=cgo`, glibc-only literals, `nsswitch.conf` actions and
-//! missing modules, `host.conf`, `LOCALDOMAIN`/`RES_OPTIONS`/`HOSTALIASES`, resolv.conf
-//! options, response quirks, `sortlist`/`gai.conf` sorting, named ports, `rotate`,
-//! `myhostname` and the six nss-mdns modules), 1,141 identical, 5 declined, none different;
-//! and 164 against a `netgo` build with `System::netgo`, all identical. Go races its A and
-//! AAAA goroutines under `rotate`; there every outcome Go showed in 8 runs counts.
-//! `tests/go_texts.rs` keeps Go's texts with given files and a local scripted server, so it
-//! runs anywhere (on linux).
+//! Whatever this crate cannot reproduce exactly answers [`Error::Unsupported`] (the caller
+//! then declines): on Linux in the default build only DNS server addresses or socket
+//! failures it cannot express in Go's terms, a dial to an empty host (the local system) and
+//! networks other than TCP.
+//!
+//! Proof (`tests/probes/netgo_probe.py`, 2026-12-11): 554 dials and lookups over 141
+//! configurations in mount/UTS namespaces (scripted DNS servers, replaced `/etc` files and
+//! directories, host names, environment) against Go 1.27.3's `net` built as tbls' Linux
+//! releases (`goprobe.go.txt`, `-tags netgo`, static): 542 identical, 12 approved deviations
+//! (`GODEBUG=netdns=<debug level>`: Go prints `go package net: ...` debug lines to stderr, D6),
+//! 0 declined, 0 different; the same scenarios end to end (`--e2e`: the netgo tbls build
+//! against the front door, `tbls out` with a PostgreSQL DSN) are listed in the crate's
+//! entry of DECISIONS.md ADR-021. The scenarios include everything the cgo build left to
+//! glibc (`LOCALDOMAIN`, `RES_OPTIONS`, `HOSTALIASES`, unknown `resolv.conf` options, NSS
+//! sources such as `resolve`/`myhostname`/`mdns4_minimal`, non-standard criteria, `%` and `\`
+//! in names, inet_aton literals, `host.conf`, `gai.conf`, a running nscd, named ports and
+//! `GODEBUG=netdns=cgo`). The earlier differential run of the cgo path (1,146 dials and
+//! lookups over 241 configurations against the cgo reference build with the real glibc and
+//! NSS modules, 0 different) still describes [`glibc`]. Go races its A and AAAA goroutines
+//! under `rotate`; there every outcome Go showed in 8 runs counts. `tests/go_texts.rs` keeps
+//! Go's texts with given files and a local scripted server, so it runs anywhere (on linux).
 //!
 //! Platforms (errno texts from the shared `gosys` crate, per GOOS/GOARCH):
 //!
@@ -57,11 +63,16 @@
 //!   for `EAI_NONAME`/`EAI_NODATA`, `too many open files` for `EAI_SYSTEM` because Go never
 //!   reads errno there, `gai_strerror` otherwise); the dialer is the linux one with darwin's
 //!   socket setup (`setnonblock`, `IPV6_V6ONLY` errors ignored) and darwin's errno texts.
-//!   Declined: Go's own resolver (`GODEBUG=netdns=go`), named ports, SRV/TXT lookups
+//!   Declined: named ports, SRV/TXT lookups
 //!   (`res_nsearch`), IPv6 results with a scope id. Type-checked only (`cargo clippy --target
 //!   {x86_64,aarch64}-apple-darwin`); a run on a Mac is still needed.
-//! - windows: every dial and lookup declines (`ConnectEx`, `GetAddrInfoW`, WSA texts are not
-//!   reproduced); the crate compiles for `x86_64-pc-windows-gnu` so the front door does.
+//! - windows (`windows.rs`): tbls' windows releases are `netgo` builds, so lookups take Go's
+//!   own resolver with windows' inputs (the hosts file under `GetSystemDirectory()`, DNS
+//!   servers from `GetAdaptersAddresses`, `files,dns`), and the dialer is Go's Winsock one
+//!   (`WSASocketW`, `bind` + `ConnectEx` texts `connectex: ...`, UDP `SIO_UDP_CONNRESET` off,
+//!   `wsarecv`/`wsasend` in I/O errors) with `FormatMessageW` texts. Checked natively by the
+//!   tests in `windows.rs` on the CI's windows runner (`.github/workflows/rust-port.yml`).
+//! - [`unix`]: `net.Dial("unix", name)` on all three (abstract names on linux and windows).
 
 // Off Linux most of the crate (glibc's resolver, the pure-Go resolver's DNS client) is
 // compiled but unreachable: darwin takes libSystem's resolver, other OSes decline.
@@ -81,6 +92,9 @@ pub mod dnsmsg;
 pub mod errno;
 pub mod glibc;
 pub mod ip;
+pub mod unix;
+#[cfg(windows)]
+mod windows;
 
 pub use dial::{Dialer, dial_tcp};
 
@@ -111,12 +125,51 @@ pub(crate) fn unsupported(s: impl Into<String>) -> Error {
     Error::Unsupported(s.into())
 }
 
-/// Go's dialer and resolver are reproduced for linux and darwin (amd64, arm64); elsewhere
-/// (windows: `ConnectEx`, `GetAddrInfoW` and WSA texts) every dial and lookup declines.
+/// Go's dialer and resolver are reproduced for linux, darwin and windows (amd64, arm64);
+/// elsewhere every dial and lookup declines.
 pub(crate) fn check_platform() -> Result<()> {
-    if cfg!(any(target_os = "linux", target_os = "macos")) && gosys::platform().is_some() {
+    if cfg!(any(target_os = "linux", target_os = "macos", windows)) && gosys::platform().is_some()
+    {
         Ok(())
     } else {
         Err(unsupported("Go's net package on this OS is not reproduced"))
+    }
+}
+
+/// The system call names Go's `net.OpError` gives socket reads and writes
+/// (`readSyscallName`/`writeSyscallName`: `read`/`write`, windows `wsarecv`/`wsasend`).
+pub const READ_SYSCALL: &str = if cfg!(windows) { "wsarecv" } else { "read" };
+/// See [`READ_SYSCALL`].
+pub const WRITE_SYSCALL: &str = if cfg!(windows) { "wsasend" } else { "write" };
+
+/// The system call name inside a socket I/O error for the operation `op` (`read`, `write`).
+pub fn io_syscall(op: &str) -> &str {
+    match op {
+        "read" => READ_SYSCALL,
+        "write" => WRITE_SYSCALL,
+        o => o,
+    }
+}
+
+/// Whether a socket read or write failed because its deadline (a Rust timeout) passed: Go's
+/// `i/o timeout`. Unix reports `EAGAIN`/`EWOULDBLOCK` for `SO_RCVTIMEO`, windows
+/// `WSAETIMEDOUT`; errors without an OS code count when their kind says so.
+pub fn is_deadline_error(e: &std::io::Error) -> bool {
+    if !matches!(
+        e.kind(),
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+    ) {
+        return false;
+    }
+    match e.raw_os_error() {
+        None => true,
+        Some(n) => {
+            let n = i64::from(n);
+            if cfg!(windows) {
+                n == 10060 || n == 10035
+            } else {
+                n == gosys::errno::consts::EAGAIN || n == gosys::errno::consts::EWOULDBLOCK
+            }
+        }
     }
 }

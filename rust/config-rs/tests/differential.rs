@@ -82,6 +82,7 @@ fn modify_schema_matches_go() {
         }
     };
     let mut tally = Tally::default();
+    let mut d8_errors = 0usize;
     let dir = work_dir("modify");
     for c in fx["cases"].as_array().expect("cases") {
         let id = c["id"].as_str().unwrap_or_default();
@@ -154,9 +155,22 @@ fn modify_schema_matches_go() {
             m.insert("config".into(), dump_config(&cfg));
             Ok(m)
         })();
-        tally.record(id, flagged, got.map_or_else(|o| o, Outcome::Value), &want);
+        // ADR-026 (D8): a ModifySchema error ends the command, so only its text is observable;
+        // Go applies map keys in random order before failing (the probe recorded one run's
+        // partial schema and missing key). The port names the first missing key in sorted
+        // order and applies nothing: accept its error when it has Go's shape (the same text
+        // up to the quoted name), whatever partial state Go recorded.
+        let got = match got {
+            Ok(m) if same_error_shape(&m, &want) => {
+                d8_errors += 1;
+                Outcome::Value(want.as_object().cloned().unwrap_or_default())
+            }
+            other => other.map_or_else(|o| o, Outcome::Value),
+        };
+        tally.record(id, flagged, got, &want);
     }
     let _ = std::fs::remove_dir_all(&dir);
+    eprintln!("modify: {d8_errors} ModifySchema errors compared by text only (ADR-026)");
     tally.report("modify");
 }
 
@@ -271,11 +285,11 @@ fn masked_dsn_matches_go() {
                 Outcome::Value(o)
             }
         };
-        // The only DSNs allowed to be Unsupported: an IP-literal host, an http(s) host with
-        // several colons, and errors whose quoted URL holds non-ASCII text.
+        // The only DSNs allowed to be Unsupported: an IP-literal host and errors whose quoted
+        // URL holds non-ASCII text (an http(s) host with several colons is answered as Go
+        // 1.27 does with GODEBUG unset, D6).
         let flagged = [
             "http://u:p@[::1]:80/",
-            "http://u:p@h:1:2/",
             "pg://u:p\u{e4}@h/",
             "pg://\u{fc}:p@h/",
         ]
@@ -283,4 +297,25 @@ fn masked_dsn_matches_go() {
         tally.record(u, flagged, got, c);
     }
     tally.report("masked");
+}
+
+/// Both hold a ModifySchema error with the same text once the first `'quoted'` name is removed.
+fn same_error_shape(got: &Map<String, Value>, want: &Value) -> bool {
+    let shape = |s: &str| -> String {
+        match (
+            s.find('\''),
+            s.find('\'')
+                .and_then(|i| s[i + 1..].find('\'').map(|j| i + 1 + j)),
+        ) {
+            (Some(a), Some(b)) => format!("{}''{}", &s[..a], &s[b + 1..]),
+            _ => s.to_string(),
+        }
+    };
+    match (
+        got.get("modifyError").and_then(Value::as_str),
+        want["modifyError"].as_str(),
+    ) {
+        (Some(g), Some(w)) => shape(g) == shape(w),
+        _ => false,
+    }
 }

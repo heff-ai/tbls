@@ -13071,7 +13071,7 @@
    "GODEBUG": "execerrdot=0"
   },
   "setup": [],
-  "expect_decline": true,
+  "expect_decline": false,
   "stdout": "argv0=tbls-foo argc=0\nTBLS_DSN=\nTBLS_CONFIG_PATH=\nTBLS_SCHEMA=unset\n",
   "stderr": "Warning: TBLS_SCHEMA is not set because the schema could not be loaded: unsupported driver ''\nto-stderr\n",
   "code": 0,

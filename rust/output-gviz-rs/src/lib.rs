@@ -89,11 +89,13 @@ impl<'a> Gviz<'a> {
 
     /// Go `OutputSchema`: the image of the whole schema.
     pub fn schema_image(&self, s: &Schema) -> Result<Vec<u8>> {
+        go_bytes_not_rendered(s)?;
         self.image(|b| self.dot.output_schema(b, s))
     }
 
     /// Go `OutputTable`: the image of table `t` of `s`.
     pub fn table_image(&self, s: &Schema, t: TableId) -> Result<Vec<u8>> {
+        go_bytes_not_rendered(s)?;
         self.image(|b| self.dot.output_table(b, s, t))
     }
 
@@ -106,6 +108,19 @@ impl<'a> Gviz<'a> {
     pub fn output_viewpoint(&self, wr: &mut dyn Write, v: &Viewpoint) -> Result<()> {
         write_all(wr, &self.viewpoint_image(v)?)
     }
+}
+
+/// ADR-018: a schema holding text that is not UTF-8. go-graphviz hands those bytes to
+/// Graphviz C, whose HTML labels then fail (expat) and fall back to plain text, so edges to
+/// the label's ports fail with `node NAME, port PORT unrecognized` after the image is written
+/// (exit 1). graphviz-pure does not model that yet: the original renders these.
+fn go_bytes_not_rendered(s: &Schema) -> Result<()> {
+    if s.holds_go_bytes() {
+        return Err(Error::Unsupported(
+            "an ER image of a schema holding text that is not UTF-8".into(),
+        ));
+    }
+    Ok(())
 }
 
 fn write_all(wr: &mut dyn Write, b: &[u8]) -> Result<()> {

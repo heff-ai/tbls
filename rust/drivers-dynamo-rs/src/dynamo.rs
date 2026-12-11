@@ -195,7 +195,11 @@ fn string_list(v: &Val, field: &str) -> Vec<Option<String>> {
 fn req_string(m: &Val, field: &str) -> Result<String> {
     m.str(field)
         .map(str::to_string)
-        .ok_or_else(|| unsupported(format!("{field} missing (Go dereferences a nil pointer)")))
+        // Go dereferences the nil pointer: a crash (ADR-024).
+        .ok_or_else(|| {
+            let _ = field;
+            Error::Unsupported(godiag::crash::nil_dereference())
+        })
 }
 
 /// An enum member: `string(x.Field)`, "" when absent.

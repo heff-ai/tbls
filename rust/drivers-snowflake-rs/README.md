@@ -58,9 +58,9 @@ The driver itself sends no client telemetry and runs no platform detection (ADR-
   reads `GET_DDL` and columns, so a second session logs in (as in Go); idle connections are
   reused LIFO, at most two kept, closed in pool order at the end (two `DELETE` session
   requests). Sequence ids, request ids and GUIDs per request as gosnowflake.
-- Login: the `login-request` body field for field (`CLIENT_ENVIRONMENT` with OS details from
-  `/etc/os-release`, glibc version from the ELF version definitions, linking mode, OCSP and
-  CRL modes, `"PLATFORM":["disabled"]` (ADR-019, below); outside Linux `OS_VERSION` is
+- Login: the `login-request` body field for field (`CLIENT_ENVIRONMENT` without the
+  descriptive fields ADR-019 drops, `APPLICATION_PATH` `unknown`, OCSP and CRL modes,
+  `"PLATFORM":["disabled"]` (ADR-019, below); outside Linux `OS_VERSION` is
   `unix.Uname` (rustix, libc on macOS) or the Windows `CurrentVersion` registry values
   (`windows-sys`), OS bindings only), session parameters from the DSN, password / MFA passcode /
   OAuth token / PAT (also from `tokenFilePath` with its permission checks) / key-pair JWT
@@ -191,15 +191,55 @@ log level: <VALUE>`; `trace`/`debug`/`info`/`warn` decline (above). Checked agai
   OpenTelemetry `traceparent` propagation is not ported (Go injects it only from a span in the
   context; tbls has none).
 
+## Browser sign-in and the OS keychain (ADR-020, approved 2026-12-11)
+
+- `authenticator=externalbrowser` (`src/extbrowser.rs`, `src/browser.rs`): a loopback
+  listener (`0.0.0.0:<port>` opened and closed, then 127.0.0.1, as `createLocalTCPListener`),
+  the IdP URL and proof key from `/session/authenticator-request` (`disableConsoleLogin`, the
+  default) or the console login URL with a fresh proof key, pkg/browser's opener (Linux: the
+  first of `xdg-open`, `x-www-browser`, `www-browser` that `exec.LookPath` finds; macOS:
+  `open`; Windows: `ShellExecuteW`), the URL as the only argument (no shell), stdin
+  `/dev/null`, stdout and stderr tbls' own, waited for. If it fails Go does not print the URL:
+  it logs `failed to open a browser. err: ...` and the login fails with the opener's error,
+  as here. The callback server is gosnowflake's `net/http` handler: GET `/?token=`, POST JSON
+  or form bodies, OPTIONS preflight, Origin checked against the account URL, `Connection:
+  close` responses (sorted headers, `Date`), 10 s read/write timeouts per connection, the
+  first token wins; `externalBrowserTimeout` (default 120 s) bounds the whole flow
+  (`authentication timed out`). With `clientStoreTemporaryCredential` the cached ID token
+  replaces the browser (`AUTHENTICATOR=ID_TOKEN`), is deleted when the login fails and stored
+  after a successful one.
+- `authenticator=OAUTH_AUTHORIZATION_CODE` (`src/oauth.rs`): the cached access token, else a
+  listener on the `oauthRedirectURI` port (or a free one with `http://127.0.0.1:<port>`),
+  `AuthCodeURL` with a UUID state and an S256 PKCE challenge (`LOCAL_APPLICATION` client when
+  none is configured and Snowflake is the IdP), the browser, one raw callback connection (read
+  until a short read), `http.ReadRequest`, the `error`/`state` checks, the code exchange
+  (`AuthStyleInHeader`, `code_verifier`, `enable_single_use_refresh_tokens`), the answer to
+  the browser after the exchange (`buildResponse`), all within `externalBrowserTimeout`
+  (`authentication via browser timed out`). With the cache: access and refresh tokens are
+  stored; a refresh token without an access token is `260018: `, after which (and after
+  390303/390318 login errors) the refresh-token grant runs (`SetBasicAuth`, failures are
+  warnings that drop the refresh token) and the login is retried.
+- The token cache (`src/credcache.rs` `storage()`): the JSON file on Linux; on macOS and
+  Windows the OS keychain (`src/keyring.rs`, 99designs/keyring as gosnowflake configures it):
+  a generic password with service `snowflake_credential_cache` and account
+  `SnowflakeTokenCache.v2.<type>.<sha256>` created with `SecAccessCreate("", [])` (no
+  application trusted, so macOS asks before any program reads it, as for Go's items;
+  `SecItemUpdate` on a duplicate), or the Windows credential
+  `snowflake_credential_cache:snowflake_credential_cache:<key>` (`CredWriteW`,
+  `CRED_PERSIST_LOCAL_MACHINE`). On darwin and windows the cache is on by default for
+  `externalbrowser`, the OAuth authenticators and the MFA token (`apply_auth_defaults`), and
+  console login is off by default, as `authenticateWithConfig` sets them. Tokens go only to
+  the login request and the cache; they are never logged.
+- Live checks still needed (not possible here): a real Snowflake account with SSO and with
+  OAuth (both flows end to end in a real browser); on a Mac, the keychain items (the
+  `Security` prompt for an item created with an empty trusted list, reading an item the Go
+  binary created and vice versa, the update path); on Windows, `ShellExecuteW` opening the
+  default browser and the Credential Manager entries (shared with the Go binary).
+
 ## Unsupported (with the reason in the error)
 
-For the user's approval (external programs or the OS keychain, which the port does not use):
-
-- `authenticator=externalbrowser` and `OAUTH_AUTHORIZATION_CODE`: they open a web browser.
-- The credential cache outside Linux: gosnowflake keeps the MFA token, ID token and OAuth
-  tokens in the macOS Keychain / Windows Credential Manager (and caches them by default
-  there), so `USERNAME_PASSWORD_MFA`, `OAUTH_CLIENT_CREDENTIALS` and
-  `clientStoreTemporaryCredential=true` decline on darwin and windows.
+Not reproduced (browser sign-in): a SAML or callback token that is not UTF-8 once unescaped
+(`json.Marshal` would write U+FFFD escapes), an `oauthRedirectURI` port outside 0-65535.
 
 Not reproduced:
 
@@ -235,20 +275,50 @@ Not reproduced:
   (linux-amd64) gc/go1.27.3`, `CLIENT_APP_ID`/`CLIENT_APP_VERSION`, `GO_VERSION`), so
   Snowflake applies the same version and feature decisions; the alternative is to report the
   Rust port truthfully (a client id the server does not know: not recommended).
-- `CLIENT_ENVIRONMENT` descriptive fields. Not needed operationally as far as the Go driver
-  shows: Go declares `OS_DETAILS` (the `/etc/os-release` fields), `ISA`, `CGO_ENABLED`,
-  `CORE_VERSION`/`CORE_LOAD_ERROR`/`CORE_FILE_NAME` (minicore), `LINKING_MODE`, `LIBC_FAMILY`
-  and `LIBC_VERSION` `omitempty` and omits them itself depending on the build (cgo off,
-  minicore, static linking) and the machine, so the server accepts their absence;
-  gosnowflake's own code calls them "client environment telemetry". `GO_VERSION`, `OS`,
-  `OS_VERSION`, `OCSP_MODE`, `APPLICATION` (the user's `application` DSN parameter) and
-  `APPLICATION_PATH` are always sent by Go. Recommendation: keep the body identical to Go
-  until the user decides (no extra request, no resource cost); under ADR-019 the
-  privacy-minded option is to drop the `omitempty` fields above (what a cgo-free, static Go
-  build with minicore off would mostly omit too) and keep the always-sent ones. Not done
-  without approval: it changes the login body Snowflake stores in its login history.
+- `CLIENT_ENVIRONMENT` descriptive fields: decided and applied 2026-12-11 (ADR-019 standing
+  policy), see "Client identification" below.
+
+## Client identification (ADR-019, applied 2026-12-11)
+
+| Field | What Go sends | Why it is not required | What Rust sends |
+|---|---|---|---|
+| `OS_DETAILS` | `/etc/os-release` `NAME`, `PRETTY_NAME`, `ID`, `VERSION`, `VERSION_ID`, `BUILD_ID`, `IMAGE_ID`, `IMAGE_VERSION` | `omitempty` (Go omits it off Linux) | nothing; `/etc/os-release` is not read |
+| `ISA` | `amd64` | `omitempty` | nothing |
+| `CORE_VERSION`, `CORE_LOAD_ERROR`, `CORE_FILE_NAME` | `Minicore is disabled at compile time (built with -tags minicore_disabled)` | `omitempty`; describes a library tbls does not ship | nothing |
+| `CGO_ENABLED` | `true` | `omitempty` | nothing |
+| `LINKING_MODE` | `dynamic` / `static` (`/proc/self/exe` parsed as ELF) | `omitempty` | nothing; the executable is no longer read at every login |
+| `LIBC_FAMILY`, `LIBC_VERSION` | `glibc`, `2.36` (`/proc/self/maps`, libc's ELF version definitions) | `omitempty` | nothing |
+| `APPLICATION_PATH` | `os.Executable()` (absolute path of the binary) | unused by the service, but not `omitempty` | `unknown` (Go's own value when `os.Executable` fails) |
+| `CLIENT_APP_ID`, `CLIENT_APP_VERSION` | `Go`, `2.4.0` | the server's version and feature decisions | kept |
+| `APPLICATION` | the `application` DSN parameter | user-configured | kept |
+| `OS`, `OS_VERSION`, `GO_VERSION`, `OCSP_MODE`, `OAUTH_TYPE`, `CERT_REVOCATION_CHECK_MODE`, `PLATFORM`, `User-Agent: Go/2.4.0 (<os>-<arch>) gc/go1.27.3` | as Go | always sent by Go (not `omitempty`) or configuration-derived | kept |
+
+Proof: `tests/replay.rs` applies exactly this to Go's recorded bodies (`adr019_go_body`; 60
+login requests), compares every other byte and asserts no port body carries a dropped field;
+`tests/no_telemetry.rs` checks each login has none of them, `APPLICATION_PATH` `unknown` and
+`CLIENT_APP_ID`/`CLIENT_APP_VERSION`; the front-door harnesses (`run.py`, `probe_auth.py`,
+`browser_probe.py`, the `adversarial*.py` on top) normalize Go's side only
+(`tests/frontdoor/adr019.py`).
 
 ## Proof
+
+Browser sign-in (`tests/frontdoor/browser_probe.py`, 2026-12-11): Go `./tbls` vs the front
+door on `out -t json`, a fresh `examples/mock` per run and a fake `xdg-open` (records argv,
+fds, cwd and the environment, then performs the case's callback from a detached child and
+records the HTTP answers): 45 cases (27 `externalbrowser`: IdP and console login, GET/POST/
+OPTIONS callbacks, bad and null origins, bad paths and methods, bad escapes, opener
+stdout/stderr, failing / missing / non-executable openers, `x-www-browser`/`www-browser`,
+relative PATH entries, timeouts, IdP errors and bad URLs, login failures, ID token cache on/off
+and rejected; 18 `OAUTH_AUTHORIZATION_CODE`: default and explicit clients, scopes and roles,
+redirect URIs, state and error callbacks, garbage requests, token endpoint errors, single-use
+refresh tokens, timeouts, cache reuse and the refresh-token grant after 390318/390303), plus
+27 adversarial cases (replayed callbacks, idle pre-connections, Origin variants, absolute-form
+URIs, `BROWSER` set, slow / signalled openers, `.` and empty `PATH` entries, OAuth replay,
+garbage first connection, missing / upper-case / repeated `state`, occupied redirect ports);
+every run also checks that the callback port listens only on 127.0.0.1, that the opener
+inherits no descriptor beyond 0-2, that no token or code reaches tbls' output, and the cache
+file and directory modes: 72 identical, 0 declined.
+
 
 - `tests/replay.rs`: 55 cases (`tests/fixtures/cases.json`) against a scripted Snowflake
   endpoint (`tests/common/mock.rs`, modeled on gosnowflake's wiremock fixtures; answers in

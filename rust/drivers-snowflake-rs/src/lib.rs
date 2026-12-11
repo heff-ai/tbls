@@ -12,6 +12,7 @@
 
 pub mod arrow;
 pub mod auth;
+pub mod browser;
 pub mod config;
 pub mod conn;
 pub mod convert;
@@ -20,10 +21,12 @@ pub mod crl;
 pub mod db;
 pub mod env;
 pub mod errors;
+pub mod extbrowser;
 pub mod godur;
 pub mod gojson;
 pub mod gostrconv;
 pub mod jwt;
+pub mod keyring;
 pub mod log;
 pub mod oauth;
 pub mod ocsp;

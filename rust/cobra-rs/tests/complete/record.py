@@ -240,6 +240,15 @@ def gen():
     for env in [{"DEBUG": "true"}, {"DEBUG": "1"}, {"DEBUG": "false"}, {"DEBUG": "x"}]:
         add([], env=env)
         add(["doc", "--nope", ""], env=env)
+    # D6 (GODEBUG is ignored): every GODEBUG case gets its twin without GODEBUG, whose Go
+    # answer is what the port must print for both (`go_unset` in the fixture).
+    have = {key(c) for c in cases}
+    for c in list(cases):
+        if "GODEBUG" in c["env"]:
+            t = dict(c, env={k: v for k, v in c["env"].items() if k != "GODEBUG"})
+            if key(t) not in have:
+                have.add(key(t))
+                cases.append(t)
     # `tbls -c __complete ...` takes __complete as the config path: not a completion request
     return [c for c in cases if not (c["argv"][:1] == ["-c"] and c["argv"][1] in ("__complete", "__completeNoDesc"))]
 
@@ -338,6 +347,11 @@ def record(go, fresh):
             table.append(r)
         c["go"] = index[k]
     shutil.rmtree(base)
+    by_key = {key(c): c for c in cases}
+    for c in cases:
+        if "GODEBUG" in c["env"]:
+            t = by_key[key(dict(c, env={k: v for k, v in c["env"].items() if k != "GODEBUG"}))]
+            c["go_unset"] = t["go"]
     with open(FIXTURE, "w") as fh:
         json.dump({"paths": PATHS, "layout": lay, "results": table, "cases": cases}, fh, ensure_ascii=False,
                   separators=(",", ":"))
@@ -361,7 +375,8 @@ def compare(binary, merged):
         out, err, code, dbg = run_one(binary, rs[i % 4], c, extra=extra)
         res = {"declined": (code == 100 and err.startswith(b"DECLINE"))
                            or (fallback_log and os.path.getsize(extra["RUST_ANYTHING_FALLBACK_LOG"]) > 0)}
-        g = fx["results"][c["go"]]
+        # D6: GODEBUG is ignored, so the answer is Go's with GODEBUG unset.
+        g = fx["results"][c.get("go_unset", c["go"])]
         res["ok"] = (out == dec(g["stdout"]) and err == dec(g["stderr"]) and code == g["code"]
                      and dbg == dec(g["debug_file"]))
         res["detail"] = (out, err, code, dbg)
@@ -385,7 +400,7 @@ def compare(binary, merged):
     for c, d in bad[:400]:
         print("MISMATCH", json.dumps(c["argv"], ensure_ascii=False), c["path"], c["env"])
         print("  got ", d)
-        print("  want", fx["results"][c["go"]])
+        print("  want", fx["results"][c.get("go_unset", c["go"])])
     if merged:
         # one pipe for stdout and stderr: the write order must be cobra's
         go = sys.argv[sys.argv.index("--merged") + 1] if len(sys.argv) > sys.argv.index("--merged") + 1 else None

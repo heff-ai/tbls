@@ -37,13 +37,21 @@ fn fnv1a64(b: &[u8]) -> String {
     format!("{h:016x}")
 }
 
+/// A driver's text as the recorded JSON holds it: U+FFFD for each byte that is not UTF-8.
+fn lossy(m: &str) -> String {
+    let _go_bytes = schema_rs::gostr::Scope::new(true);
+    schema_rs::gostr::go_lossy(m).into_owned()
+}
+
 #[test]
 fn open_differential_replay() {
     let text = fs::read_to_string(fixtures().join("expected.jsonl")).expect("expected.jsonl");
     let base = std::env::temp_dir().join(format!("drivers-sqlite-rs-open-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     let mut bad = Vec::new();
-    let (mut same, mut declined) = (0, 0);
+    let (mut same, mut declined, mut newly) = (0, 0, 0);
+    // ADR-018: text that is not UTF-8 is answered as Go's bytes (the `out`/`doc` commands).
+    schema_rs::gostr::allow_go_bytes(true);
     for (n, line) in text.lines().enumerate() {
         let case: serde_json::Value = serde_json::from_str(line).expect("json line");
         let dir = base.join(n.to_string());
@@ -77,9 +85,27 @@ fn open_differential_replay() {
                     bad.push(format!("{n} {dsn}: Unsupported({why})"));
                 }
             }
-            _ if want_declined => bad.push(format!("{n} {dsn}: answered a declined case")),
+            // A case declined when the corpus was recorded may be answered now: it must be
+            // Go's answer.
+            Err(Error::Go(m)) if want_declined => {
+                let m = lossy(&m).replace(d, "{d}");
+                if case["go"]["error"].as_str() == Some(m.as_str()) {
+                    newly += 1;
+                } else {
+                    bad.push(format!("{n} {dsn}: error {m:?}, Go {}", case["go"]));
+                }
+            }
+            Ok(s) if want_declined => {
+                let h = fnv1a64(&s.to_json_output(false));
+                if case["go"]["json_fnv"].as_str() == Some(h.as_str()) {
+                    newly += 1;
+                } else {
+                    bad.push(format!("{n} {dsn}: JSON {h}, Go {}", case["go"]));
+                }
+            }
             Err(Error::Go(m)) => {
-                let m = m.replace(d, "{d}");
+                // The recorded texts are JSON: U+FFFD for each byte that is not UTF-8.
+                let m = lossy(&m).replace(d, "{d}");
                 if case["go"]["error"].as_str() == Some(m.as_str()) {
                     same += 1;
                 } else {
@@ -98,7 +124,9 @@ fn open_differential_replay() {
         let _ = fs::remove_dir_all(&dir);
     }
     let _ = fs::remove_dir_all(&base);
-    eprintln!("open replay: {same} identical, {declined} declined");
+    eprintln!(
+        "open replay: {same} identical, {newly} declined when recorded and identical now, {declined} declined"
+    );
     assert!(
         bad.is_empty(),
         "{} differences:\n{}",

@@ -37,6 +37,8 @@ gojsonc = { package = "gojson", path = "../crates/gojson" }
 awscore = { path = "../crates/awscore" }
 # Go's path/filepath (the OCSP cache directory).
 gosys = { path = "../crates/gosys" }
+# Browser sign-in: the platform opener run as pkg/browser runs it (ADR-020).
+goexec = { path = "../crates/goexec" }
 # gzip result chunks (pure-Rust inflate).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 
@@ -47,7 +49,14 @@ miniz_oxide = { version = "0.8", default-features = false, features = ["with-all
 rustix = { version = "1", default-features = false, features = ["std", "system"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", default-features = false, features = ["Win32_Foundation", "Win32_System_Registry"] }
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_Foundation", "Win32_System_Registry", "Win32_Security_Credentials", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+# The token cache in the macOS keychain (Keychain Services): bindings to the system
+# Security and CoreFoundation frameworks, no C compiled (ADR-020).
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework-sys = { version = "2", default-features = false }
+core-foundation = { version = "0.10", default-features = false }
+core-foundation-sys = { version = "0.8", default-features = false }
 
 [dev-dependencies]
 base64 = "0.22"

@@ -68,9 +68,7 @@ pub struct System {
     pub mdns_allow: StatState,
     /// `os.Hostname()` (`None`: it failed).
     pub hostname: Option<String>,
-    /// `GODEBUG`.
-    pub godebug: String,
-    /// `LOCALDOMAIN` is set (even empty).
+    /// `LOCALDOMAIN` is set (even empty; read only with [`System::cgo_resolver`]).
     pub localdomain_defined: bool,
     /// `RES_OPTIONS`.
     pub res_options: String,
@@ -96,10 +94,13 @@ pub struct System {
     pub env: Vec<(String, Vec<u8>)>,
     /// NSS module availability decided by the caller (tests) instead of a library search.
     pub module_override: Vec<(Vec<u8>, crate::glibc::conf::Module)>,
-    /// Behave as a binary built with the `netgo` tag (tbls' goreleaser builds): Go's own
-    /// resolver and service table only. `false` is the reference build (`go build`, cgo
-    /// enabled by go-sqlite3), whose behavior the recorded cases hold.
-    pub netgo: bool,
+    /// Non-default switch (Linux): behave as a `go build` with cgo and without the `netgo`
+    /// tag, which sends some lookups to glibc's `getaddrinfo` (reproduced by
+    /// [`crate::glibc`]). `false` (the default) is tbls' released Linux binaries
+    /// (goreleaser: `-tags netgo`, ADR-021): Go's own resolver and service table for every
+    /// lookup. darwin always takes the system resolver (its releases are cgo without
+    /// `netgo`), whatever this says.
+    pub cgo_resolver: bool,
 }
 
 /// The environment variables glibc's resolver and NSS read.
@@ -141,10 +142,9 @@ impl System {
         System {
             resolv_conf: FileState::read("/etc/resolv.conf"),
             nsswitch_conf: FileState::read("/etc/nsswitch.conf"),
-            hosts: FileState::read("/etc/hosts"),
+            hosts: FileState::read(&hosts_path()),
             mdns_allow,
             hostname: os_hostname(),
-            godebug: var("GODEBUG"),
             localdomain_defined: std::env::var_os("LOCALDOMAIN").is_some(),
             res_options: var("RES_OPTIONS"),
             hostaliases: var("HOSTALIASES"),
@@ -162,7 +162,7 @@ impl System {
             nscd_socket: std::fs::symlink_metadata("/var/run/nscd/socket").is_ok(),
             env,
             module_override: Vec::new(),
-            netgo: false,
+            cgo_resolver: false,
         }
     }
 
@@ -175,7 +175,6 @@ impl System {
             hosts: FileState::text(hosts),
             mdns_allow: StatState::NotExist,
             hostname: Some("host".into()),
-            godebug: String::new(),
             localdomain_defined: false,
             res_options: String::new(),
             hostaliases: String::new(),
@@ -189,7 +188,7 @@ impl System {
             nscd_socket: false,
             env: Vec::new(),
             module_override: Vec::new(),
-            netgo: false,
+            cgo_resolver: false,
         }
     }
 
@@ -675,6 +674,19 @@ fn parse_criteria(x: &[u8]) -> Option<Vec<Criterion>> {
     Some(out)
 }
 
+/// Where Go reads the hosts file (`hostsFilePath`): `/etc/hosts`, on windows
+/// `GetSystemDirectory() + "/Drivers/etc/hosts"`.
+pub fn hosts_path() -> String {
+    #[cfg(windows)]
+    {
+        crate::windows::hosts_path()
+    }
+    #[cfg(not(windows))]
+    {
+        "/etc/hosts".to_string()
+    }
+}
+
 /// The bytes of an environment value (Unix: raw; elsewhere its UTF-8, lossily).
 fn os_bytes(v: std::ffi::OsString) -> Vec<u8> {
     #[cfg(unix)]
@@ -703,54 +715,6 @@ pub enum Order {
     Dns,
 }
 
-/// The `GODEBUG` settings the resolver reads.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct GoDebug {
-    /// `netdns` mode (`go`, `cgo` or other).
-    pub dns_mode: String,
-    /// `netdns` debug level.
-    pub debug_level: i64,
-    /// `netedns0` value.
-    pub netedns0: String,
-}
-
-/// `internal/godebug` lookup of `name` in `GODEBUG` (the last setting wins; `#...` cut).
-fn godebug_value(env: &str, name: &str) -> Option<String> {
-    for kv in env.rsplit(',') {
-        if let Some((k, v)) = kv.split_once('=')
-            && k == name
-        {
-            return Some(v.split('#').next().unwrap_or_default().to_string());
-        }
-    }
-    None
-}
-
-/// `goDebugNetDNS` and `netedns0`.
-pub fn parse_godebug(env: &str) -> GoDebug {
-    let mut d = GoDebug::default();
-    let v = godebug_value(env, "netdns").unwrap_or_default();
-    let mut part = |s: &str| {
-        let Some(c) = s.bytes().next() else {
-            return;
-        };
-        if c.is_ascii_digit() {
-            d.debug_level = dtoi(s.as_bytes());
-        } else {
-            d.dns_mode = s.to_string();
-        }
-    };
-    match v.split_once('+') {
-        Some((a, b)) => {
-            part(a);
-            part(b);
-        }
-        None => part(&v),
-    }
-    d.netedns0 = godebug_value(env, "netedns0").unwrap_or_default();
-    d
-}
-
 /// The resolver configuration of one lookup.
 #[derive(Debug, Clone)]
 pub struct Resolv {
@@ -760,32 +724,37 @@ pub struct Resolv {
     pub dns: DnsConfig,
     /// `/etc/hosts` by lower-cased, `absDomainName`d name.
     pub hosts: Hosts,
-    /// `GODEBUG=netedns0=0`.
-    pub no_edns0: bool,
     /// The inputs (for the cgo resolver).
     pub sys: System,
 }
 
-/// `conf.lookupOrder` for a binary built with cgo (tbls is: go-sqlite3), on Linux, with a
-/// nil `*Resolver` (drivers use the default resolver).
+/// `conf.lookupOrder` with a nil `*Resolver` (drivers use the default resolver), for tbls'
+/// released binaries: on Linux a `netgo` build (`cgoAvailable` false, so
+/// `mustUseGoResolver`), on darwin a cgo build (`goosPrefersCgo`). `GODEBUG` is not read
+/// (D6: `netdns=go|cgo|<n>` and `netedns0` are ignored, as with `GODEBUG` unset). With
+/// [`System::cgo_resolver`] it is a cgo build on Linux instead.
 pub fn lookup_order(sys: &System, hostname: &str) -> (Order, DnsConfig) {
-    let dbg = parse_godebug(&sys.godebug);
-    // A `netgo` build (tbls' release binaries) has no cgo resolver at all.
-    let net_go = dbg.dns_mode == "go" || sys.netgo;
-    let net_cgo = dbg.dns_mode == "cgo";
-    let prefer_cgo =
-        sys.localdomain_defined || !sys.res_options.is_empty() || !sys.hostaliases.is_empty();
+    #[cfg(windows)]
+    {
+        // windows `netgo`: `lookupOrder` returns the fallback order `files,dns` before
+        // reading any configuration; `dnsReadConfig` asks `GetAdaptersAddresses`.
+        let _ = (sys, hostname);
+        return (Order::FilesDns, crate::windows::dns_read_config());
+    }
     let dns = dns_read_config(&sys.resolv_conf, sys.hostname.as_deref());
-    let can_use_cgo;
-    let fallback;
-    if net_go {
-        fallback = Order::FilesDns;
-        can_use_cgo = false;
-    } else if net_cgo || prefer_cgo || cfg!(target_os = "macos") {
+    if cfg!(target_os = "macos") {
         // darwin always prefers the system resolver (`goosPrefersCgo`).
         return (Order::Cgo, dns);
+    }
+    let can_use_cgo;
+    let fallback;
+    if !sys.cgo_resolver {
+        fallback = Order::FilesDns;
+        can_use_cgo = false;
     } else {
-        if hostname.contains('\\') || hostname.contains('%') {
+        let prefer_cgo =
+            sys.localdomain_defined || !sys.res_options.is_empty() || !sys.hostaliases.is_empty();
+        if prefer_cgo || hostname.contains('\\') || hostname.contains('%') {
             return (Order::Cgo, dns);
         }
         fallback = Order::Cgo;
@@ -944,12 +913,10 @@ impl Hosts {
 /// The resolver configuration for looking up `host` on `sys`.
 pub fn resolv(sys: &System, host: &str) -> Resolv {
     let (order, dns) = lookup_order(sys, host);
-    let dbg = parse_godebug(&sys.godebug);
     Resolv {
         order,
         dns,
         hosts: read_hosts(&sys.hosts),
-        no_edns0: dbg.netedns0 == "0",
         sys: sys.clone(),
     }
 }
@@ -981,8 +948,48 @@ mod tests {
 
     #[test]
     fn orders() {
+        // tbls' released Linux binaries (`netgo`): Go's resolver for every name; sources
+        // other than files and dns count as dns when no dns source follows them.
         let o = |rc: &str, nss: &str, host: &str| {
             lookup_order(&System::with_files(rc, nss, ""), host).0
+        };
+        assert_eq!(o("", NSS, "x"), Order::FilesDns);
+        assert_eq!(o("", "hosts: dns files\n", "x"), Order::DnsFiles);
+        assert_eq!(o("", "hosts: files\n", "x"), Order::Files);
+        assert_eq!(o("", "hosts: dns\n", "x"), Order::Dns);
+        assert_eq!(o("", "passwd: files\n", "x"), Order::FilesDns);
+        assert_eq!(o("options foo\n", NSS, "x"), Order::FilesDns);
+        assert_eq!(
+            o("", "hosts: files mdns4_minimal dns\n", "x.local"),
+            Order::FilesDns
+        );
+        assert_eq!(
+            o("", "hosts: files myhostname dns\n", "localhost"),
+            Order::FilesDns
+        );
+        assert_eq!(o("", "hosts: files resolve dns\n", "db"), Order::FilesDns);
+        assert_eq!(o("", "hosts: files resolve\n", "db"), Order::FilesDns);
+        assert_eq!(o("", "hosts: resolve\n", "db"), Order::Dns);
+        assert_eq!(
+            o("", "hosts: files dns [!UNAVAIL=return]\n", "db"),
+            Order::FilesDns
+        );
+        assert_eq!(o("", "hosts files dns\n", "db"), Order::FilesDns);
+        assert_eq!(o("", NSS, "a%b"), Order::FilesDns);
+        let mut env = System::with_files("", NSS, "");
+        env.localdomain_defined = true;
+        env.res_options = "ndots:3".into();
+        env.hostaliases = "/tmp/aliases".into();
+        assert_eq!(lookup_order(&env, "db").0, Order::FilesDns);
+    }
+
+    #[test]
+    fn orders_cgo_build() {
+        // The non-default switch: a cgo build without `netgo`.
+        let o = |rc: &str, nss: &str, host: &str| {
+            let mut sys = System::with_files(rc, nss, "");
+            sys.cgo_resolver = true;
+            lookup_order(&sys, host).0
         };
         assert_eq!(o("", NSS, "x"), Order::FilesDns);
         assert_eq!(o("", "hosts: dns files\n", "x"), Order::DnsFiles);

@@ -13,9 +13,9 @@ pub(crate) enum GoValue {
     Null,
     Int(i64),
     Real(f64),
-    /// TEXT, valid UTF-8 (anything else is `Unsupported` when read).
+    /// TEXT (bytes that are not UTF-8 escaped, see `schema_rs::gostr`).
     Text(String),
-    /// BLOB, valid UTF-8 (only ever scanned into strings here).
+    /// BLOB (only ever scanned into strings here), escaped like TEXT.
     Blob(String),
 }
 
@@ -38,16 +38,37 @@ pub(crate) fn catalog_error(e: sqlite_catalog::Error) -> Error {
     }
 }
 
+thread_local! {
+    /// A value read since [`reset_go_bytes`] held bytes that are not UTF-8 (escaped).
+    static GO_BYTES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Start watching for text that is not UTF-8 (ADR-018).
+pub(crate) fn reset_go_bytes() {
+    GO_BYTES.with(|g| g.set(false));
+}
+
+/// Whether a value read since [`reset_go_bytes`] held bytes that are not UTF-8.
+pub(crate) fn saw_go_bytes() -> bool {
+    GO_BYTES.with(std::cell::Cell::get)
+}
+
+fn note(s: String) -> String {
+    if schema_rs::gostr::has_escapes(&s) {
+        GO_BYTES.with(|g| g.set(true));
+    }
+    s
+}
+
 fn go_value(v: Value) -> Result<GoValue> {
     Ok(match v {
         Value::Null => GoValue::Null,
         Value::Integer(i) => GoValue::Int(i),
         Value::Real(f) => GoValue::Real(f),
-        Value::Text(s) => GoValue::Text(s),
-        Value::Blob(b) => GoValue::Blob(
-            String::from_utf8(b)
-                .map_err(|_| Error::Unsupported("invalid UTF-8 in a SQLite BLOB value".into()))?,
-        ),
+        // TEXT as go-sqlite3 hands it over: the bytes, escaped where they are not UTF-8.
+        Value::Text(s) => GoValue::Text(note(s)),
+        // A BLOB scanned into a string is its bytes (`string(b)`).
+        Value::Blob(b) => GoValue::Blob(note(schema_rs::gostr::from_go_bytes(&b).into_owned())),
     })
 }
 

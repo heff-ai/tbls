@@ -147,3 +147,9 @@ label statistics).
 In the front door's escaped run (`c.escaped()`, `config_rs::argbytes`), `gostd::mkdir_all`,
 `create` and `lexists` use the bytes the escapes in `c.doc_path` stand for; the printed paths
 keep the escapes, which `cmd-rs` turns into Go's bytes.
+
+## Text that is not UTF-8 (ADR-018)
+
+An ER image of a schema with `holds_go_bytes()` declines: go-graphviz hands the bytes to
+Graphviz C, whose HTML labels then fall back to plain text, so edges to their ports fail with
+`node NAME, port PORT unrecognized` after the image is written (exit 1). Not modelled yet.

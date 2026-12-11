@@ -118,6 +118,29 @@ impl Sqlite {
         s: &mut Schema,
         shadow_tables: &mut Vec<String>,
     ) -> Result<()> {
+        // ADR-018: text that is not UTF-8 is carried as escapes (`schema_rs::gostr`) when the
+        // command prints Go's bytes; otherwise it declines as before.
+        crate::goscan::reset_go_bytes();
+        let r = {
+            // The driver's strings carry Go's bytes as escapes (`go_count` counts runes).
+            let _go_bytes = schema_rs::gostr::Scope::new(true);
+            self.analyze_inner(s, shadow_tables)
+        };
+        let saw = crate::goscan::saw_go_bytes()
+            || matches!(&r, Err(Error::Go(m)) if schema_rs::gostr::has_escapes(m));
+        if saw {
+            if !schema_rs::gostr::go_bytes_allowed() {
+                return Err(Error::Unsupported(
+                    "sqlite-catalog: text that is not valid UTF-8 (this command does not print it as Go's bytes yet)"
+                        .into(),
+                ));
+            }
+            s.set_holds_go_bytes(true);
+        }
+        r
+    }
+
+    fn analyze_inner(&self, s: &mut Schema, shadow_tables: &mut Vec<String>) -> Result<()> {
         let db = self.load()?;
         let d = info(&db)?;
         s.driver = Some(d);
@@ -519,7 +542,7 @@ fn convert_column_nullable(s: &str) -> bool {
 /// Go `strings.Count`: an empty separator counts rune boundaries (`RuneCount + 1`).
 fn go_count(s: &str, sep: &str) -> usize {
     if sep.is_empty() {
-        return s.chars().count() + 1;
+        return schema_rs::gostr::go_rune_count(s) + 1;
     }
     s.matches(sep).count()
 }

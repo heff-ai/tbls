@@ -4,6 +4,17 @@
 //! with the auth-style probe: client id and secret in a Basic `Authorization` header first,
 //! then, after any error, in the form body; `doTokenRoundTrip`'s parsing and error texts).
 //!
+//! `authenticator=OAUTH_AUTHORIZATION_CODE` (`authenticateByOAuthAuthorizationCode`,
+//! `doAuthenticateByOAuthAuthorizationCode`, `exchangeAccessToken`, `refreshToken`; ADR-020
+//! item 1): the cached access token, else a loopback listener (the port of
+//! `oauthRedirectURI`, or a free one with `http://127.0.0.1:<port>` as redirect URI), the
+//! browser opened on `oauth2.Config.AuthCodeURL(state, S256 PKCE challenge)`, the callback
+//! request's `state` checked, the code exchanged (`AuthStyleInHeader`, `code_verifier`), the
+//! browser answered with the success page or the error, all within `externalBrowserTimeout`
+//! (`authentication via browser timed out`). With `clientStoreTemporaryCredential` the
+//! access and refresh tokens are cached; a cached refresh token without an access token is
+//! error 260018, after which the access token is refreshed (`grant_type=refresh_token`).
+//!
 //! The token request goes through gosnowflake's OAuth transport (the DSN's proxy or
 //! `ProxyFromEnvironment`, no client timeout). With `clientStoreTemporaryCredential=true` the
 //! access token is read from and written to the credential cache ([`crate::credcache`]).
@@ -142,7 +153,8 @@ fn media_type(v: &str) -> Result<String> {
 
 /// What `doTokenRoundTrip` returns.
 enum RoundTrip {
-    Token(String),
+    /// The access token and the refresh token ("" when absent).
+    Token(String, String),
     Err(String),
 }
 
@@ -181,7 +193,7 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
             resp.status_text
         ))
     };
-    let (access, code, desc, uri) = match media_type(ct)?.as_str() {
+    let (access, refresh, code, desc, uri) = match media_type(ct)?.as_str() {
         "application/x-www-form-urlencoded" | "text/plain" => {
             let text = std::str::from_utf8(body)
                 .map_err(|_| unsupported("a non-UTF-8 form token response"))?;
@@ -200,6 +212,7 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
             let get = |k: &str| gohttp::url::values_get(&vals, k).to_string();
             (
                 get("access_token"),
+                get("refresh_token"),
                 get("error"),
                 get("error_description"),
                 get("error_uri"),
@@ -244,6 +257,7 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
             }
             (
                 field_str(&v, &TOKEN_JSON, "access_token"),
+                field_str(&v, &TOKEN_JSON, "refresh_token"),
                 field_str(&v, &TOKEN_JSON, "error"),
                 field_str(&v, &TOKEN_JSON, "error_description"),
                 field_str(&v, &TOKEN_JSON, "error_uri"),
@@ -258,7 +272,7 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
             "oauth2: server response missing access_token".to_string(),
         ));
     }
-    Ok(RoundTrip::Token(access))
+    Ok(RoundTrip::Token(access, refresh))
 }
 
 /// One `doTokenRoundTrip`.
@@ -302,7 +316,7 @@ fn client_credentials_token(cfg: &Config, t: &dyn Transport) -> Result<String> {
         body: form(v.clone()).into_bytes(),
         timeout: std::time::Duration::ZERO,
     };
-    if let RoundTrip::Token(tok) = round_trip(t, &req)? {
+    if let RoundTrip::Token(tok, _) = round_trip(t, &req)? {
         return Ok(tok);
     }
     // Then AuthStyleInParams.
@@ -322,7 +336,7 @@ fn client_credentials_token(cfg: &Config, t: &dyn Transport) -> Result<String> {
         ..req
     };
     match round_trip(t, &req)? {
-        RoundTrip::Token(tok) => Ok(tok),
+        RoundTrip::Token(tok, _) => Ok(tok),
         RoundTrip::Err(e) => Err(go(e)),
     }
 }
@@ -348,22 +362,427 @@ pub fn authenticate_by_client_credentials(
     let store = cfg.client_store_temporary_credential == Bool::True;
     let spec = crate::credcache::oauth_access_token_spec(cfg);
     if store {
-        crate::credcache::supported()?;
-        if let Some(c) = crate::credcache::FileCache::open() {
-            let tok = c.get(&spec)?;
-            if !tok.is_empty() {
-                return Ok(tok);
-            }
+        let tok = crate::auth::cache_get(&spec)?;
+        if !tok.is_empty() {
+            return Ok(tok);
         }
     }
     if cfg.oauth_token_request_url.is_empty() {
         return Err(go("client credentials flow requires tokenRequestURL"));
     }
     let tok = client_credentials_token(cfg, t)?;
-    if store && let Some(c) = crate::credcache::FileCache::open() {
-        c.set(&spec, &tok)?;
+    if store {
+        crate::auth::cache_op(|c| c.set(&spec, &tok))?;
     }
     Ok(tok)
+}
+
+/// `newOauthClient`'s port: the explicit port of `oauthRedirectURI` (0 = a free port).
+fn redirect_port(cfg: &Config) -> Result<u16> {
+    if cfg.oauth_redirect_uri.is_empty() {
+        return Ok(0);
+    }
+    let u = gohttp::url::parse(&cfg.oauth_redirect_uri).map_err(|e| match e {
+        gohttp::Error::Go(m) => go(m),
+        gohttp::Error::Unsupported(r) => unsupported(r),
+    })?;
+    let p = u.port();
+    if p.is_empty() {
+        return Ok(0);
+    }
+    p.parse::<u16>()
+        .map_err(|_| unsupported("an oauthRedirectURI port outside 0-65535 (net.Listen)"))
+}
+
+/// The OAuth transport (`transportTypeOAuth`): the injected one, or gohttp's.
+fn oauth_transport(
+    cfg: &Config,
+    transport: Option<&std::sync::Arc<dyn Transport>>,
+) -> Result<std::sync::Arc<dyn Transport>> {
+    match transport {
+        Some(t) => Ok(std::sync::Arc::clone(t)),
+        None => Ok(std::sync::Arc::new(
+            crate::transport::GoHttp::with_revocation(
+                crate::transport::TransportKind::OAuth,
+                crate::transport::DsnProxy::from_config(cfg).as_ref(),
+                crate::crl::revocation_hook(cfg, &crate::log::Logger::default())?,
+            )?,
+        )),
+    }
+}
+
+/// `oauthClient.authorizationURL`.
+fn authorization_url(cfg: &Config) -> String {
+    if !cfg.oauth_authorization_url.is_empty() {
+        return cfg.oauth_authorization_url.clone();
+    }
+    let proto = if cfg.protocol.is_empty() {
+        "https"
+    } else {
+        &cfg.protocol
+    };
+    format!(
+        "{proto}://{}/oauth/authorize",
+        crate::credcache::host_with_optional_port(cfg)
+    )
+}
+
+/// `buildAuthorizationCodeConfig`'s client credentials (`LOCAL_APPLICATION` when none are
+/// configured and Snowflake is the identity provider).
+fn code_flow_client(cfg: &Config) -> (String, String) {
+    let snowflake_idp = (cfg.oauth_authorization_url.is_empty()
+        || cfg.oauth_authorization_url.contains(&cfg.host))
+        && (cfg.oauth_token_request_url.is_empty()
+            || cfg.oauth_token_request_url.contains(&cfg.host));
+    if cfg.oauth_client_id.is_empty() && cfg.oauth_client_secret.is_empty() && snowflake_idp {
+        ("LOCAL_APPLICATION".into(), "LOCAL_APPLICATION".into())
+    } else {
+        (cfg.oauth_client_id.clone(), cfg.oauth_client_secret.clone())
+    }
+}
+
+fn base64_raw_url(b: &[u8]) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
+}
+
+/// `oauth2.Config.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))`.
+fn auth_code_url(
+    auth_url: &str,
+    client_id: &str,
+    redirect: &str,
+    scopes: &[String],
+    state: &str,
+    verifier: &str,
+) -> String {
+    use sha2::Digest;
+    let mut v = vec![
+        ("response_type", "code".to_string()),
+        ("client_id", client_id.to_string()),
+    ];
+    if !redirect.is_empty() {
+        v.push(("redirect_uri", redirect.to_string()));
+    }
+    if !scopes.is_empty() {
+        v.push(("scope", scopes.join(" ")));
+    }
+    if !state.is_empty() {
+        v.push(("state", state.to_string()));
+    }
+    v.push(("code_challenge_method", "S256".to_string()));
+    v.push((
+        "code_challenge",
+        base64_raw_url(&sha2::Sha256::digest(verifier.as_bytes())),
+    ));
+    let sep = if auth_url.contains('?') { '&' } else { '?' };
+    format!("{auth_url}{sep}{}", form(v))
+}
+
+/// What the browser part of the flow returned.
+struct CodeResult {
+    access: String,
+    refresh: String,
+    err: Option<crate::errors::Error>,
+}
+
+/// `doAuthenticateByOAuthAuthorizationCode` (runs on its own thread; `deadline` bounds the
+/// socket waits so the thread ends after a timeout).
+fn do_code_flow(
+    cfg: Config,
+    t: std::sync::Arc<dyn Transport>,
+    listener: std::net::TcpListener,
+    port: u16,
+    logger: crate::log::Logger,
+    deadline: std::time::Instant,
+) -> CodeResult {
+    let fail = |e: crate::errors::Error| CodeResult {
+        access: String::new(),
+        refresh: String::new(),
+        err: Some(e),
+    };
+    let (client_id, client_secret) = code_flow_client(&cfg);
+    let redirect = if cfg.oauth_redirect_uri.is_empty() {
+        format!("http://127.0.0.1:{port}")
+    } else {
+        cfg.oauth_redirect_uri.clone()
+    };
+    let scopes = build_scopes(&cfg);
+    // oauth2.GenerateVerifier (32 random bytes) and a UUID state.
+    let mut vb = [0u8; 32];
+    if let Err(e) = getrandom::getrandom(&mut vb) {
+        return fail(unsupported(format!("no OS random source: {e}")));
+    }
+    let verifier = base64_raw_url(&vb);
+    // createState: NewUUID().String() (crypto/rand, which never fails in Go 1.24+: a failing
+    // OS source must not give a predictable all-zero state, so it fails the login here).
+    let mut sb = [0u8; 16];
+    if let Err(e) = getrandom::getrandom(&mut sb) {
+        return fail(unsupported(format!("no OS random source: {e}")));
+    }
+    sb[8] = (sb[8] | 0x40) & 0x7f;
+    sb[6] = (sb[6] & 0x0f) | (4 << 4);
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let state = format!(
+        "{}-{}-{}-{}-{}",
+        hex(&sb[0..4]),
+        hex(&sb[4..6]),
+        hex(&sb[6..8]),
+        hex(&sb[8..10]),
+        hex(&sb[10..16])
+    );
+    let url = auth_code_url(
+        &authorization_url(&cfg),
+        &client_id,
+        &redirect,
+        &scopes,
+        &state,
+        &verifier,
+    );
+    if let Err(e) = crate::browser::open_browser(&url, &logger) {
+        return fail(e);
+    }
+    let (conn, bytes) = match crate::browser::oauth_socket_read(&listener, deadline) {
+        Ok(Some(x)) => x,
+        Ok(None) => return fail(go("authentication via browser timed out")),
+        Err(e) => return fail(e),
+    };
+    let bytes = match bytes {
+        Ok(b) => b,
+        Err(e) => {
+            crate::browser::oauth_socket_respond(conn, &e);
+            return fail(go(e));
+        }
+    };
+    let req = match crate::browser::read_request_bytes(&bytes) {
+        Ok(r) => r,
+        Err(e) => {
+            crate::browser::oauth_socket_respond(conn, &e);
+            return fail(go(e));
+        }
+    };
+    // exchangeAccessToken
+    let query = req.request_uri.split_once('?').map_or("", |(_, q)| q);
+    let query = query.split_once('#').map_or(query, |(q, _)| q);
+    let vals = gohttp::url::parse_query(query)
+        .map(|(v, _)| v)
+        .unwrap_or_default();
+    let get = |k: &str| gohttp::url::values_get(&vals, k).to_string();
+    if !get("error").is_empty() {
+        let msg = format!(
+            "error while getting authentication from oauth: {}. Details: {}",
+            get("error"),
+            get("error_description")
+        );
+        crate::browser::oauth_socket_respond(conn, &html_escape(&msg));
+        return fail(go(msg));
+    }
+    if get("state") != state {
+        let msg = "invalid oauth state received";
+        crate::browser::oauth_socket_respond(conn, msg);
+        return fail(go(msg));
+    }
+    let mut v = vec![
+        ("grant_type", "authorization_code".to_string()),
+        ("code", get("code")),
+        ("redirect_uri", redirect),
+        ("code_verifier", verifier),
+    ];
+    if cfg.enable_single_use_refresh_tokens {
+        v.push(("enable_single_use_refresh_tokens", "true".to_string()));
+    }
+    let basic = format!(
+        "Basic {}",
+        base64_std(
+            format!(
+                "{}:{}",
+                gohttp::url::query_escape(&client_id),
+                gohttp::url::query_escape(&client_secret)
+            )
+            .as_bytes()
+        )
+    );
+    let req = HttpRequest {
+        method: "POST".to_string(),
+        url: crate::credcache::oauth_token_request_url(&cfg),
+        headers: vec![
+            (
+                "Content-Type".to_string(),
+                "application/x-www-form-urlencoded".to_string(),
+            ),
+            ("Authorization".to_string(), basic),
+        ],
+        body: form(v).into_bytes(),
+        timeout: std::time::Duration::ZERO,
+    };
+    match round_trip(t.as_ref(), &req) {
+        Ok(RoundTrip::Token(access, refresh)) => {
+            crate::browser::oauth_socket_respond(conn, OAUTH_SUCCESS_HTML);
+            CodeResult {
+                access,
+                refresh,
+                err: None,
+            }
+        }
+        Ok(RoundTrip::Err(e)) => {
+            crate::browser::oauth_socket_respond(conn, &e);
+            fail(go(e))
+        }
+        Err(e) => {
+            crate::browser::oauth_socket_respond(conn, "");
+            fail(e)
+        }
+    }
+}
+
+const OAUTH_SUCCESS_HTML: &str = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"/>\n<title>OAuth for Snowflake</title></head>\n<body>\nOAuth authentication completed successfully.\n</body></html>";
+
+/// `html.EscapeString`.
+fn html_escape(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '<' => o.push_str("&lt;"),
+            '>' => o.push_str("&gt;"),
+            '&' => o.push_str("&amp;"),
+            '\'' => o.push_str("&#39;"),
+            '"' => o.push_str("&#34;"),
+            c => o.push(c),
+        }
+    }
+    o
+}
+
+/// `newOauthClient` + `authenticateByOAuthAuthorizationCode`: the access token.
+pub fn authenticate_by_authorization_code(
+    rest: &crate::rest::Rest,
+    cfg: &Config,
+    transport: Option<&std::sync::Arc<dyn Transport>>,
+) -> Result<String> {
+    let port = redirect_port(cfg)?;
+    let t = oauth_transport(cfg, transport)?;
+    let store = cfg.client_store_temporary_credential == Bool::True;
+    let access_spec = crate::credcache::oauth_access_token_spec(cfg);
+    let refresh_spec = crate::credcache::oauth_refresh_token_spec(cfg);
+    if store {
+        let tok = crate::auth::cache_get(&access_spec)?;
+        if !tok.is_empty() {
+            return Ok(tok);
+        }
+        if !crate::auth::cache_get(&refresh_spec)?.is_empty() {
+            return Err(crate::errors::SnowflakeError::new(260018, "").into());
+        }
+    }
+    let listener = crate::browser::create_local_tcp_listener(port)?;
+    let callback_port = listener
+        .local_addr()
+        .map_err(|e| unsupported(format!("listener address: {e}")))?
+        .port();
+    let deadline = std::time::Instant::now() + cfg.external_browser_timeout;
+    let owned = cfg.clone();
+    let logger = rest.logger.clone();
+    let res = crate::browser::with_deadline(deadline, move || {
+        do_code_flow(owned, t, listener, callback_port, logger, deadline)
+    });
+    let Some(res) = res else {
+        return Err(go("authentication via browser timed out"));
+    };
+    if store {
+        crate::auth::cache_op(|c| c.set(&access_spec, &res.access))?;
+        crate::auth::cache_op(|c| c.set(&refresh_spec, &res.refresh))?;
+    }
+    match res.err {
+        Some(e) => Err(e),
+        None => Ok(res.access),
+    }
+}
+
+/// `oauthClient.refreshToken` (its failures are warnings in Go: never returned).
+pub fn refresh_token(
+    cfg: &Config,
+    transport: Option<&std::sync::Arc<dyn Transport>>,
+) -> Result<()> {
+    if cfg.client_store_temporary_credential != Bool::True {
+        return Ok(());
+    }
+    // newOauthClient's checks fail before the refresh: a warning, nothing refreshed.
+    if redirect_port(cfg).is_err() {
+        return Ok(());
+    }
+    let refresh_spec = crate::credcache::oauth_refresh_token_spec(cfg);
+    let refresh = crate::auth::cache_get(&refresh_spec)?;
+    if refresh.is_empty() {
+        return Ok(());
+    }
+    let t = oauth_transport(cfg, transport)?;
+    let body = form(vec![
+        ("grant_type", "refresh_token".to_string()),
+        ("refresh_token", refresh),
+        ("scope", build_scopes(cfg).join(" ")),
+    ]);
+    // req.SetBasicAuth(id, secret): no escaping.
+    let basic = format!(
+        "Basic {}",
+        base64_std(format!("{}:{}", cfg.oauth_client_id, cfg.oauth_client_secret).as_bytes())
+    );
+    let req = HttpRequest {
+        method: "POST".to_string(),
+        url: crate::credcache::oauth_token_request_url(cfg),
+        headers: vec![
+            ("Authorization".to_string(), basic),
+            (
+                "Content-Type".to_string(),
+                "application/x-www-form-urlencoded".to_string(),
+            ),
+        ],
+        body: body.into_bytes(),
+        timeout: std::time::Duration::ZERO,
+    };
+    let drop_refresh = || crate::auth::cache_op(|c| c.delete(&refresh_spec));
+    let resp = match t.round_trip(&req) {
+        Ok(r) => r,
+        Err(TransportError::Unsupported(r)) => return Err(unsupported(r)),
+        Err(TransportError::Go { .. }) => return drop_refresh(),
+    };
+    if resp.status != 200 || resp.body_err.is_some() {
+        return drop_refresh();
+    }
+    // json.NewDecoder(resp.Body).Decode(&tokenExchangeResponseBody{...})
+    let v: Value = match gojsonc::decoder_first_value(&resp.body)
+        .ok()
+        .and_then(|(s, e)| serde_json::from_slice(resp.body.get(s..e)?).ok())
+    {
+        Some(v) => v,
+        None => return drop_refresh(),
+    };
+    // Struct fields are matched case-insensitively (the last match wins); a field of
+    // another type is a decoding error.
+    let field = |k: &str| -> std::result::Result<String, ()> {
+        let mut out = String::new();
+        if let Some(obj) = v.as_object() {
+            for (key, val) in obj {
+                if key.eq_ignore_ascii_case(k) {
+                    match val {
+                        Value::String(x) => out = x.clone(),
+                        Value::Null => {}
+                        _ => return Err(()),
+                    }
+                }
+            }
+        }
+        Ok(out)
+    };
+    if !v.is_object() && !v.is_null() {
+        return drop_refresh();
+    }
+    let (Ok(access), Ok(new_refresh)) = (field("access_token"), field("refresh_token")) else {
+        return drop_refresh();
+    };
+    let access_spec = crate::credcache::oauth_access_token_spec(cfg);
+    crate::auth::cache_op(|c| c.set(&access_spec, &access))?;
+    if !new_refresh.is_empty() {
+        crate::auth::cache_op(|c| c.set(&refresh_spec, &new_refresh))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

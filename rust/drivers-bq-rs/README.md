@@ -59,9 +59,9 @@ in `ProcessState::global()`, so one process means one auth state, as in Go.
   - Path: `{+var}` reserved URI-template expansion into `Path`/`RawPath`, then Go's
     `EscapedPath`. So `?` and `#` in an ID make Go escape the whole path, and `/` stays a path
     separator. That last one is a Go bug, kept.
-  - Headers: `User-Agent: gcloud-golang-bigquery/1.86.2`,
-    `X-Goog-Api-Client: gl-go/1.27.3 gccl/1.86.2`, `Authorization`, `X-Goog-User-Project`, and
-    `Accept-Encoding: gzip`, which gohttp adds with transparent gunzip.
+  - Headers: `User-Agent: gcloud-golang-bigquery/1.86.2`, `Authorization`,
+    `X-Goog-User-Project`, and `Accept-Encoding: gzip`, which gohttp adds with transparent
+    gunzip. Go also sends `X-Goog-Api-Client`; the port does not (ADR-019, below).
 - **Responses.**
   - Decoding is `json.Unmarshal` into the Go types, as Go 1.27's json/v2-backed v1 does it.
     `src/gotypes.rs` is generated from a `reflect` dump of the 183 reachable types. All decode
@@ -91,6 +91,18 @@ in `ProcessState::global()`, so one process means one auth state, as in Go.
   - Views get `ReferencedTables` from `ddl.ParseReferencedTables`; a name that is not found
     becomes an external table.
 
+## Client identification (ADR-019, applied 2026-12-11)
+
+| Field | What Go sends | Why it is not required | What Rust sends |
+|---|---|---|---|
+| `X-Goog-Api-Client` on every API call | `gl-go/1.27.3 gccl/1.86.2` | client usage metrics; the BigQuery API does not require it | nothing |
+| `X-Goog-Api-Client` on the external-account STS token exchange (gcpauth) | `gl-go/1.27.3 auth/unknown google-byoid-sdk source/<file\|url> sa-impersonation/<bool> config-lifetime/<bool>` | describes the user's credential configuration | nothing |
+| `User-Agent` | `gcloud-golang-bigquery/1.86.2` | static client name and version | kept |
+
+Proof: `tests/replay.rs` removes only `X-Goog-Api-Client` from Go's recorded API requests (65
+scenarios, 311 requests, everything else compared) and checks the port sends none;
+`tests/probes/frontdoor.py` and `tests/probes/logcmp.py` do the same on Go's side only.
+
 ## Logging (`GOOGLE_SDK_GO_LOGGING_LEVEL`, ADR-019: user-configurable logging is kept)
 
 `GOOGLE_SDK_GO_LOGGING_LEVEL=debug|info|warn|error` (any case; other values: off) turns on
@@ -98,8 +110,9 @@ gax-go's `internallog` JSON logger on stderr, through `crates/goslog` (`src/logg
 BigQuery's reachable paths only log at debug level:
 
 - `api request` (`doRequest`, after `http.NewRequest`, before the auth transport fetches a
-  token): `method`, `url`, the call's headers (`User-Agent: google-api-go-client/0.5`,
-  `X-Goog-Api-Client`), one line per attempt of `runWithRetry`;
+  token): `method`, `url`, the call's headers (`User-Agent: google-api-go-client/0.5`; Go
+  also lists the `X-Goog-Api-Client` the port does not send), one line per attempt of
+  `runWithRetry`;
 - `api response` (`Do`, after a 2xx body decoded; a 204 has no payload): status, response
   headers, the body through `map[string]any` (sorted keys, Go's float format);
 - the auth library's lines, written by `crates/gcpauth`: `2LO token`, `3LO token`,
@@ -241,3 +254,9 @@ fake server and on the open-source emulator, not against Google.
 6. **The current public datasets.** `make doc_bigquery` / `test_bigquery` against
    `bigquery-public-data` (which changed since `sample/` was recorded): compare `tbls out -t json`
    from both builds with `tests/live.rs` (`BQ_LIVE_GO_TBLS`).
+
+## Wave 9 (2026-12-11): Go panics are crashes (ADR-024)
+
+The nil-dereference conversions record `panic: runtime error: invalid memory address or nil
+pointer dereference` (the JSON corpus checks the recorded first line against the Go probe's
+panic text: 47/47).

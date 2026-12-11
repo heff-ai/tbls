@@ -129,10 +129,10 @@ pub(crate) fn encrypt_password(
     pub_key: &RsaPublicKey,
 ) -> Result<Vec<u8>> {
     if seed.is_empty() {
-        // Go divides by zero.
-        return Err(Error::Unsupported(
-            "empty scramble for RSA password encryption".into(),
-        ));
+        // `seed[i%sLen]` with sLen 0: Go panics (ADR-024).
+        return Err(Error::Unsupported(godiag::crash::panic(
+            "runtime error: integer divide by zero",
+        )));
     }
     let mut plain: Vec<u8> = password.as_bytes().to_vec();
     plain.push(0);

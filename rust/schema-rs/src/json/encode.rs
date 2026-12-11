@@ -19,32 +19,59 @@ pub(crate) enum J {
 
 /// Go `encodeState.string` with `escapeHTML` true.
 pub(crate) fn write_go_string(out: &mut Vec<u8>, s: &str) {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
     out.push(b'"');
-    for c in s.chars() {
-        match c {
-            '"' => out.extend_from_slice(b"\\\""),
-            '\\' => out.extend_from_slice(b"\\\\"),
-            '\u{8}' => out.extend_from_slice(b"\\b"),
-            '\u{c}' => out.extend_from_slice(b"\\f"),
-            '\n' => out.extend_from_slice(b"\\n"),
-            '\r' => out.extend_from_slice(b"\\r"),
-            '\t' => out.extend_from_slice(b"\\t"),
-            '<' | '>' | '&' | '\u{0}'..='\u{1f}' => {
-                let b = c as u8;
-                out.extend_from_slice(b"\\u00");
-                out.push(HEX[(b >> 4) as usize]);
-                out.push(HEX[(b & 0xf) as usize]);
+    if crate::gostr::active() && crate::gostr::has_escapes(s) {
+        // Each byte utf8.DecodeRune rejects is written as U+FFFD, unescaped (Go 1.27's
+        // encoding/json, v1 on v2: AllowInvalidUTF8).
+        let b = crate::gostr::go_bytes(s);
+        let mut i = 0;
+        while i < b.len() {
+            let rest = b.get(i..).unwrap_or_default();
+            let valid = match std::str::from_utf8(rest) {
+                Ok(v) => v,
+                Err(e) => std::str::from_utf8(rest.get(..e.valid_up_to()).unwrap_or_default())
+                    .unwrap_or_default(),
+            };
+            for c in valid.chars() {
+                write_char(out, c);
             }
-            '\u{2028}' => out.extend_from_slice(b"\\u2028"),
-            '\u{2029}' => out.extend_from_slice(b"\\u2029"),
-            c => {
-                let mut buf = [0u8; 4];
-                out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+            i += valid.len();
+            if i < b.len() {
+                out.extend_from_slice("\u{FFFD}".as_bytes());
+                i += 1;
             }
+        }
+    } else {
+        for c in s.chars() {
+            write_char(out, c);
         }
     }
     out.push(b'"');
+}
+
+fn write_char(out: &mut Vec<u8>, c: char) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    match c {
+        '"' => out.extend_from_slice(b"\\\""),
+        '\\' => out.extend_from_slice(b"\\\\"),
+        '\u{8}' => out.extend_from_slice(b"\\b"),
+        '\u{c}' => out.extend_from_slice(b"\\f"),
+        '\n' => out.extend_from_slice(b"\\n"),
+        '\r' => out.extend_from_slice(b"\\r"),
+        '\t' => out.extend_from_slice(b"\\t"),
+        '<' | '>' | '&' | '\u{0}'..='\u{1f}' => {
+            let b = c as u8;
+            out.extend_from_slice(b"\\u00");
+            out.push(HEX[(b >> 4) as usize]);
+            out.push(HEX[(b & 0xf) as usize]);
+        }
+        '\u{2028}' => out.extend_from_slice(b"\\u2028"),
+        '\u{2029}' => out.extend_from_slice(b"\\u2029"),
+        c => {
+            let mut buf = [0u8; 4];
+            out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+        }
+    }
 }
 
 fn newline(out: &mut Vec<u8>, level: usize) {

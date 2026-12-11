@@ -247,6 +247,14 @@ decline is replaced:
 | Platforms | Go builds for darwin and windows | decide whether the Rust tbls targets macOS/Windows at lift; if yes, per-OS errno/resolver/filepath behavior (section 6) |
 | GSSAPI/SSPI/Kerberos auth (PostgreSQL `authentication request` codes 7/9, SQL Server SSPI, MongoDB GSSAPI) | system libraries via Go | needs system libraries (not pure Rust): decline with an error, or approve an exception |
 
+Status 2026-12-11 (wave 9, package B1; the user approved D1-D16): `DEBUG` (ADR-025), the Go
+panics of the crates in package B1 (ADR-024) and the random map orders (ADR-026) no longer
+decline; see HANDOFF "Wave 9 package B1" for the sites still declined and why. The panic
+rows above proposed exit 1 with a plain message; the approved behaviour keeps Go's first
+`panic:` line and exit 2. The `doc` template-panic decline was removed by the verifier (ADR-024
+addendum). Not in this table, found by the verifier: goccy/go-yaml nesting deeper than the
+port's recursion guards (`crates/goyaml`, parser depth 200) declines although Go answers.
+
 ### 7.2 Independent work packages (disjoint crates; can run as parallel subagents now)
 
 | WP | Crate(s) | Items | Size | Blocked on |

@@ -77,6 +77,8 @@ dependencies = [
  "base64 0.22.1",
  "gcpauth",
  "getrandom 0.2.17",
+ "godiag",
+ "goexec",
  "gohttp",
  "gonet",
  "goslog",
@@ -306,6 +308,7 @@ dependencies = [
 name = "config-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "gojson",
  "gosys",
  "goyaml",
@@ -324,6 +327,22 @@ name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+
+[[package]]
+name = "core-foundation"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b2a6cd9ae233e7f62ba4e9353e81a88df7fc8a5987b8d445b4d90c879bd156f6"
+dependencies = [
+ "core-foundation-sys",
+ "libc",
+]
+
+[[package]]
+name = "core-foundation-sys"
+version = "0.8.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
 name = "coverage-rs"
@@ -492,6 +511,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "goexec",
  "gosys",
  "schema-rs",
@@ -567,6 +587,7 @@ name = "drivers-bq-rs"
 version = "0.1.0"
 dependencies = [
  "gcpauth",
+ "godiag",
  "gohttp",
  "goslog",
  "schema-rs",
@@ -590,7 +611,10 @@ version = "0.1.0"
 dependencies = [
  "datasource-rs",
  "getrandom 0.2.17",
+ "godiag",
+ "goexec",
  "gohttp",
+ "gojson",
  "goslog",
  "gosys",
  "lz4_flex",
@@ -603,6 +627,7 @@ name = "drivers-dynamo-rs"
 version = "0.1.0"
 dependencies = [
  "awscore",
+ "godiag",
  "schema-rs",
  "serde_json",
 ]
@@ -618,6 +643,7 @@ dependencies = [
  "des 0.9.0",
  "gcpauth",
  "getrandom 0.2.17",
+ "godiag",
  "gohttp",
  "gonet",
  "gosys",
@@ -643,6 +669,7 @@ dependencies = [
  "azidentity",
  "datasource-rs",
  "des 0.8.1",
+ "godiag",
  "gohttp",
  "gonet",
  "hmac 0.12.1",
@@ -660,6 +687,7 @@ name = "drivers-mysql-rs"
 version = "0.1.0"
 dependencies = [
  "curve25519-dalek",
+ "godiag",
  "gohttp",
  "gojson",
  "gonet",
@@ -696,8 +724,11 @@ version = "0.1.0"
 dependencies = [
  "awscore",
  "base64 0.22.1",
+ "core-foundation",
+ "core-foundation-sys",
  "datasource-rs",
  "getrandom 0.2.17",
+ "goexec",
  "gohttp",
  "gojson",
  "gonet",
@@ -708,6 +739,7 @@ dependencies = [
  "rsa 0.9.10",
  "rustix",
  "schema-rs",
+ "security-framework-sys",
  "serde_json",
  "sha2 0.10.9",
  "windows-sys 0.101.0",
@@ -719,6 +751,7 @@ version = "0.1.0"
 dependencies = [
  "gcpauth",
  "getrandom 0.2.17",
+ "godiag",
  "gohttp",
  "gonet",
  "goslog",
@@ -1043,6 +1076,7 @@ dependencies = [
 name = "goyaml"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "schema-rs",
 ]
 
@@ -1480,6 +1514,7 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
  "gosys",
  "gotemplate",
  "schema-rs",
@@ -2004,6 +2039,16 @@ dependencies = [
  "hybrid-array",
  "subtle",
  "zeroize",
+]
+
+[[package]]
+name = "security-framework-sys"
+version = "2.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ce2691df843ecc5d231c0b14ece2acc3efb62c0a398c7e1d875f3983ce020e3"
+dependencies = [
+ "core-foundation-sys",
+ "libc",
 ]
 
 [[package]]

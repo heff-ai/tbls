@@ -58,7 +58,10 @@ impl Env {
     pub fn environ(&self) -> Vec<Vec<u8>> {
         let start: Vec<Vec<u8>> = match &self.base {
             None => goexec::startup_environ(),
-            Some(b) => b.iter().map(|(k, v)| format!("{k}={v}").into_bytes()).collect(),
+            Some(b) => b
+                .iter()
+                .map(|(k, v)| format!("{k}={v}").into_bytes())
+                .collect(),
         };
         goexec::go_environ(&start, &self.overlay)
     }

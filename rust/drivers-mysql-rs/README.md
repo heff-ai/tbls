@@ -263,3 +263,12 @@ check always run. See `tests/fixtures/README.md`.
 
 `cargo run --example analyze -- [--maria] [--show|--hide] <driver dsn> <schema name>` prints
 the JSON (or the error) for one database.
+
+## Wave 9 (2026-12-11): Go panics (ADR-024)
+
+A constraint of a table `information_schema.tables` does not list (`tableMap[name]` nil), a
+short handshake scramble (`authData[:20]` of the 8-byte copy: `slice bounds out of range
+[:20] with capacity 8`) and an empty RSA seed (`integer divide by zero`) are recorded crashes.
+A short auth-switch scramble is zero-padded (Go reads stale read-buffer bytes; the server
+rejects it either way). Still declined: a server key that is not RSA (Go's exact
+`interface conversion` text needs Go's x509 parse of the other key types).

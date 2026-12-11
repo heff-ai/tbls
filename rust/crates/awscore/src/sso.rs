@@ -83,11 +83,16 @@ fn load_cached_token(path: &str) -> OpResult<Token> {
     let node = gojson::parse_valid(&b);
     // token.UnmarshalJSON: a document that is not an object is ignored (empty token).
     if let Kind::Object(members) = node.kind {
-        // Go ranges over a map: with more than one bad field the reported one is random.
+        // Go ranges over a map and returns the first bad field it meets, so with more than one
+        // the reported field differs between runs. The port takes them in the order the map
+        // was filled (document order; a repeated key keeps its first slot and its last
+        // value), one of Go's possible orders (D8, ADR-026).
         let mut last: Vec<(String, Node)> = Vec::new();
         for (k, v) in members {
-            last.retain(|(x, _)| *x != k);
-            last.push((k, v));
+            match last.iter_mut().find(|(x, _)| *x == k) {
+                Some(slot) => slot.1 = v,
+                None => last.push((k, v)),
+            }
         }
         let mut errors = Vec::new();
         for (k, v) in last {
@@ -124,18 +129,16 @@ fn load_cached_token(path: &str) -> OpResult<Token> {
                 }
             };
             if let Err(e) = r {
+                // `return err`: the fields after it are not read.
                 errors.push(e);
+                break;
             }
         }
-        match errors.len() {
-            0 => {}
-            1 => {
-                return go(format!(
-                    "failed to parse cached SSO token file, {}",
-                    errors.remove(0)
-                ));
-            }
-            _ => return unsupported("several bad token fields (Go reports a random one)"),
+        if !errors.is_empty() {
+            return go(format!(
+                "failed to parse cached SSO token file, {}",
+                errors.remove(0)
+            ));
         }
     }
     if t.access_token.is_empty() || t.expires_at.is_none() {

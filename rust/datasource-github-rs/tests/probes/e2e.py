@@ -54,6 +54,13 @@ def run(fake, case, binary):
             s = s.replace('{{TLSPORT}}', a['tls'].split(':')[1]).replace('{{PLAINPORT}}', a['plain'].split(':')[1])
             return s.replace('{{TLS}}', a['tls']).replace('{{PLAIN}}', a['plain']).replace('{{W}}', work)
 
+        # Files whose content names the fake's ports ({{TLSPORT}}, ...), e.g. gh's hosts.yml.
+        for name, content in case.get('subfiles', {}).items():
+            p = os.path.join(work, name)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, 'w').write(sub(content))
+        for name in case.get('dirs', []):
+            os.makedirs(os.path.join(work, name), exist_ok=True)
         env = {'HOME': home, 'PATH': '/usr/bin:/bin', 'SSL_CERT_FILE': os.path.join(work, 'ca.pem'),
                'TZ': 'UTC'}
         for k, v in case.get('env', {}).items():

@@ -31,6 +31,7 @@ pub const MASK: &str = "xxxxx";
 struct Rules {
     pem: Regex,
     url_userinfo: Regex,
+    url_bad_port: Regex,
     bare_userinfo: Regex,
     header_line: Regex,
     auth_scheme: Regex,
@@ -43,7 +44,7 @@ struct Rules {
 /// Key names that hold secrets (matched case-insensitively as a whole key or as its last
 /// `_`/`-`/`.`-separated part, so `client_secret`, `AWS_SECRET_ACCESS_KEY` and `x-api-key`
 /// match while `tokenizer` or `keyspace` do not).
-const SECRET_KEY: &str = r"(?:[A-Za-z0-9]+[_.\-])*(?:password|passwd|pwd|pass|passphrase|passcode|secret|secret[_\-]?access[_\-]?key|secretkey|token|session[_\-]?token|api[_\-]?key|apikey|private[_\-]?key|privatekey|private[_\-]?key[_\-]?(?:pwd|passphrase|password)|sig|signature|sas|account[_\-]?key|accountkey|shared[_\-]?access[_\-]?key|sharedaccesskey|access[_\-]?key|credentials?[_\-]?json|security[_\-]?token)";
+const SECRET_KEY: &str = r"(?:[A-Za-z0-9]+[_.\-])*(?:password|passwd|pwd|pass|passphrase|passcode|secret|secret[_\-]?access[_\-]?key|secretkey|token|session[_\-]?token|api[_\-]?key|apikey|private[_\-]?key|privatekey|private[_\-]?key[_\-]?(?:pwd|passphrase|password)|sig|signature|sas|account[_\-]?key|accountkey|shared[_\-]?access[_\-]?key|sharedaccesskey|shared[_\-]?access[_\-]?signature|sharedaccesssignature|access[_\-]?key|credentials?[_\-]?json|security[_\-]?token)";
 
 fn rules() -> Option<&'static Rules> {
     static RULES: OnceLock<Option<Rules>> = OnceLock::new();
@@ -54,8 +55,16 @@ fn rules() -> Option<&'static Rules> {
                     r"(?s)-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\z)",
                 )
                 .ok()?,
+                // Go's url.Parse: the userinfo ends at the LAST `@` of the authority (a
+                // password may hold an unescaped `@`).
                 url_userinfo: Regex::new(
-                    r#"([A-Za-z][A-Za-z0-9+.\-]*://)([^/?#@\s"'<>]*)@"#,
+                    r#"([A-Za-z][A-Za-z0-9+.\-]*://)([^/?#\s"'<>]*)@"#,
+                )
+                .ok()?,
+                // A password holding `/`, `?` or `#` unescaped: Go reads `user:pa` as a host
+                // and an invalid port (`invalid port ":pa" after host`) and echoes the URL.
+                url_bad_port: Regex::new(
+                    r#"([A-Za-z][A-Za-z0-9+.\-]*://)([^:/?#@\s"'<>]+):([^\s"'<>]*)@"#,
                 )
                 .ok()?,
                 bare_userinfo: Regex::new(
@@ -163,6 +172,32 @@ pub fn redact_with_env(text: &str, secrets: &[(String, String)]) -> String {
             }
         })
         .into_owned();
+    // The password prefixes Go also echoes as `invalid port ":<prefix>" after host`.
+    let mut bad_ports: Vec<String> = Vec::new();
+    s = r
+        .url_bad_port
+        .replace_all(&s, |c: &regex::Captures<'_>| {
+            let whole = c.get(0).map_or("", |m| m.as_str());
+            let scheme = c.get(1).map_or("", |m| m.as_str());
+            let user = c.get(2).map_or("", |m| m.as_str());
+            let rest = c.get(3).map_or("", |m| m.as_str());
+            // What Go would read as the port: up to the first `/`, `?` or `#`. All digits (or
+            // empty) is a real port, and the `@` belongs to the path or query: keep it.
+            let port = rest.split(['/', '?', '#']).next().unwrap_or_default();
+            if rest == MASK || port.bytes().all(|b| b.is_ascii_digit()) {
+                whole.to_string()
+            } else {
+                bad_ports.push(port.to_string());
+                format!("{scheme}{user}:{MASK}@")
+            }
+        })
+        .into_owned();
+    for port in bad_ports.iter().filter(|p| !p.is_empty()) {
+        s = s.replace(
+            &format!("invalid port \":{port}\" after host"),
+            &format!("invalid port \":{MASK}\" after host"),
+        );
+    }
     s = r
         .bare_userinfo
         .replace_all(&s, |c: &regex::Captures<'_>| {
@@ -238,6 +273,23 @@ mod tests {
             "sf://user:xxxxx@acct/db/sch"
         );
         assert_eq!(r("https://example.com/x"), "https://example.com/x");
+        // Unescaped `@` in a password: Go's userinfo ends at the last `@` of the authority.
+        assert_eq!(
+            r(r#"parse "postgres://u:se@cret@x@127.0.0.1:abc/x": invalid port ":abc" after host"#),
+            r#"parse "postgres://u:xxxxx@127.0.0.1:abc/x": invalid port ":abc" after host"#
+        );
+        // Unescaped `/` in a password: Go reads it as a host and an invalid port.
+        assert_eq!(
+            r(r#"parse "postgres://u:pw/z@h/x": invalid port ":pw" after host"#),
+            r#"parse "postgres://u:xxxxx@h/x": invalid port ":xxxxx" after host"#
+        );
+        assert_eq!(r("mysql://u:p?w#x/y@h/db"), "mysql://u:xxxxx@h/db");
+        // A real port, and an `@` in the path or query: nothing to hide.
+        assert_eq!(
+            r("https://example.com:8080/a@b?mail=x@y"),
+            "https://example.com:8080/a@b?mail=x@y"
+        );
+        assert_eq!(r("https://h:/p@q"), "https://h:/p@q");
     }
 
     #[test]
@@ -269,6 +321,10 @@ mod tests {
         assert_eq!(
             r("https://acct.blob.core.windows.net/c?sv=1&sig=AbC%2Fd"),
             "https://acct.blob.core.windows.net/c?sv=1&sig=xxxxx"
+        );
+        assert_eq!(
+            r("Endpoint=sb://h/;SharedAccessKeyName=n;SharedAccessSignature=sv%3D1"),
+            "Endpoint=sb://h/;SharedAccessKeyName=n;SharedAccessSignature=xxxxx"
         );
         // Not secrets.
         assert_eq!(r("tokenizer=x keyspace=y"), "tokenizer=x keyspace=y");

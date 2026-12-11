@@ -94,8 +94,31 @@ fn recorded_go_completions() {
             declined += 1;
             continue;
         }
-        let go = &fx["results"][case["go"].as_u64().unwrap() as usize];
+        // D6: GODEBUG is ignored, so the answer is Go's with GODEBUG unset (the case's twin
+        // without it, `go_unset`).
+        let go_index = case
+            .get("go_unset")
+            .unwrap_or(&case["go"])
+            .as_u64()
+            .unwrap();
+        let go = &fx["results"][go_index as usize];
         let dbg = std::fs::read(&log).ok();
+        // ADR-025: with DEBUG Go prints `err` + " " + its stack frames (none for cobra's own
+        // errors); the port prints the line as without DEBUG and its diagnostic on stderr.
+        let debug = case["env"]["DEBUG"]
+            .as_str()
+            .is_some_and(|v| matches!(v, "1" | "t" | "T" | "TRUE" | "true" | "True"));
+        if debug && code == 1 {
+            let want = bytes(&go["stdout"]).unwrap_or_default();
+            let line = want.strip_suffix(b" \n").map(|l| [l, b"\n"].concat());
+            if line.as_deref() == Some(out.stdout.as_slice())
+                && out.stderr.starts_with(b"DEBUG: Rust diagnostic")
+                && i64::from(code) == go["code"].as_i64().unwrap()
+            {
+                identical += 1;
+                continue;
+            }
+        }
         if Some(out.stdout.clone()) != bytes(&go["stdout"])
             || Some(out.stderr.clone()) != bytes(&go["stderr"])
             || i64::from(code) != go["code"].as_i64().unwrap()
@@ -119,10 +142,10 @@ fn recorded_go_completions() {
         failures.len(),
         failures[..failures.len().min(40)].join("\n")
     );
-    // Declines: GODEBUG (os/exec's execerrdot) when an external subcommand's own `__complete`
-    // runs, and DEBUG's stack traces for `tbls __complete` without arguments.
+    // No declines: GODEBUG is ignored (D6); DEBUG's stack traces for `tbls __complete`
+    // without arguments are ADR-025's diagnostic (above).
     assert!(
-        identical > 9000 && declined <= 6,
+        identical > 9000 && declined == 0,
         "identical {identical}, declined {declined}"
     );
 }

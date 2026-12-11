@@ -11,6 +11,8 @@ name = "datasource_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Where Go panics (DSNs without a path): first line, exit 2 (ADR-024).
+godiag = { path = "../crates/godiag" }
 schema-rs = { path = "../schema-rs" }
 gosys = { path = "../crates/gosys" }
 # os/exec findExecutable for the external-driver lookup.

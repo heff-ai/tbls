@@ -15,8 +15,6 @@ use schema_rs::{Error, Result};
 use crate::gojson::{self, DecodeError, JVal, Val};
 use crate::gotypes;
 
-/// `runtime.Version()` of the reference build (`gl-go/` in `x-goog-api-client`).
-pub const GO_VERSION: &str = "1.27.3";
 /// `cloud.google.com/go/bigquery/internal.Version`.
 pub const BIGQUERY_VERSION: &str = "1.86.2";
 
@@ -365,8 +363,10 @@ impl Api {
             },
             gohttp::Error::Unsupported(u) => CallError::Unsupported(u),
         })?;
-        let api_client = format!("gl-go/{GO_VERSION} gccl/{BIGQUERY_VERSION}");
-        crate::logging::api_request(&self.log, rpc, &url_s, &api_client);
+        // ADR-019: Go also sets `X-Goog-Api-Client: gl-go/<go version> gccl/<version>`
+        // (client usage metrics the BigQuery API does not need); the port does not send it.
+        // The static `User-Agent` below is kept.
+        crate::logging::api_request(&self.log, rpc, &url_s);
         // authTransport: token (cached / refreshed) and the universe-domain check first.
         let authz = match self.auth.authorization_ex() {
             Ok(a) => a,
@@ -385,7 +385,6 @@ impl Api {
             }
         };
         req.url = u.clone();
-        req.header.set("X-Goog-Api-Client", &api_client);
         req.header.set(
             "User-Agent",
             &format!("gcloud-golang-bigquery/{BIGQUERY_VERSION}"),

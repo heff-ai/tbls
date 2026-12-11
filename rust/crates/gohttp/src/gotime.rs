@@ -462,6 +462,11 @@ fn tzset(s: &str, _last_tx: i64, sec: i64) -> Option<i32> {
     i32::try_from(o).ok()
 }
 
+/// The UTC offset (seconds east) of Go's `time.Local` at unix seconds `secs`.
+pub fn local_offset_at(secs: i64) -> Result<i32> {
+    local_offset(secs)
+}
+
 /// `t.Format(time.RFC3339)` for unix seconds `secs` in Go's `time.Local` (`TZ`,
 /// `/etc/localtime`, the system zoneinfo directories).
 pub fn format_local_rfc3339(secs: i64) -> Result<String> {

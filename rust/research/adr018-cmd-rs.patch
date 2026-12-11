@@ -1,0 +1,71 @@
+--- a/rust/cmd-rs/src/answer.rs
++++ b/rust/cmd-rs/src/answer.rs
+@@ -68,6 +68,10 @@
+         match e {
+             schema_rs::Error::Go(m) => {
+                 godiag::debug::raised(&m);
++                // ADR-018: a database's text that is not UTF-8, carried as escapes.
++                if schema_rs::gostr::go_bytes_allowed() && schema_rs::gostr::has_escapes(&m) {
++                    return Fail::GoBytes(schema_rs::gostr::unescape(&m).into_owned());
++                }
+                 Fail::Go(m)
+             }
+             schema_rs::Error::Unsupported(r) => Fail::Decline(r),
+--- a/rust/cmd-rs/src/commands.rs
++++ b/rust/cmd-rs/src/commands.rs
+@@ -84,6 +84,8 @@
+         return Err(Fail::Go("too many arguments".into()));
+     }
+     escaped_guard(p, &["config", "dsn", "out", "format"], Some(&[0]))?;
++    // ADR-018: the outputs print a database's text that is not UTF-8 as Go's bytes.
++    schema_rs::gostr::allow_go_bytes(true);
+     let mut options = Vec::new();
+     let dsn = p.string("dsn");
+     if !dsn.is_empty() {
+@@ -245,7 +247,11 @@
+         }),
+         Some(m) => Ok(crate::answer::print_error(
+             stdout,
+-            m.as_bytes(),
++            &if s.holds_go_bytes() {
++                schema_rs::gostr::unescape(&m)
++            } else {
++                std::borrow::Cow::Borrowed(m.as_bytes())
++            },
+             stdout_checked,
+         )),
+     }
+@@ -371,6 +377,8 @@
+         return Err(Fail::Go("too many arguments".into()));
+     }
+     escaped_guard(p, &["config", "dsn", "er-format"], Some(&[0, 1]))?;
++    // ADR-018: the outputs print a database's text that is not UTF-8 as Go's bytes.
++    schema_rs::gostr::allow_go_bytes(true);
+     let mut options = Vec::new();
+     if p.bool("adjust-table") {
+         options.push(ConfigOption::Adjust(true));
+@@ -454,7 +462,13 @@
+         // Paths printed before the error stay on stdout, as Go prints them as it goes.
+         Err(schema_rs::Error::Go(m)) => {
+             godiag::debug::raised(&m);
+-            Ok(crate::answer::print_error(stdout, &p.bytes(&m), false))
++            let m = if s.holds_go_bytes() {
++                schema_rs::gostr::unescape(&m).into_owned()
++            } else {
++                m.into_bytes()
++            };
++            let m = String::from_utf8(m).map_or_else(|e| e.into_bytes(), |m| p.bytes(&m));
++            Ok(crate::answer::print_error(stdout, &m, false))
+         }
+         // A Go panic while the files are written (a user template `template.Must` rejects):
+         // Go has written the files before it (README.md, an empty file for the table) and
+@@ -539,6 +553,8 @@
+     // The DSNs are printed (masked) and the doc path is walked: only the config path and an
+     // invalid ER format (an error) are used as bytes.
+     escaped_guard(p, &["config", "er-format"], Some(&[]))?;
++    // ADR-018: the outputs print a database's text that is not UTF-8 as Go's bytes.
++    schema_rs::gostr::allow_go_bytes(true);
+     let mut c = new_config(p)?;
+     let mut c2 = Some(new_config(p)?);
+     // loadDiffOpts
+Only in b/rust/cmd-rs/src: commands.rs.orig

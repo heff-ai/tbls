@@ -9,6 +9,7 @@ pub mod cardinality;
 pub mod dict;
 pub mod error;
 pub mod filter;
+pub mod gostr;
 mod json;
 pub mod model;
 mod schema;

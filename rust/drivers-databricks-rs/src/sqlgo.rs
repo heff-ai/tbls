@@ -264,27 +264,13 @@ pub enum TelemetryPolicy {
 // ---------------------------------------------------------------------------------------
 // User agent
 
-/// `client.BuildUserAgent` (with `agent.Detect`).
-pub fn build_user_agent(env: &dyn Env) -> String {
-    let mut ua = format!("{DRIVER_NAME}/{DRIVER_VERSION}");
-    const AGENTS: &[(&str, &str)] = &[
-        ("ANTIGRAVITY_AGENT", "antigravity"),
-        ("CLAUDECODE", "claude-code"),
-        ("CLINE_ACTIVE", "cline"),
-        ("CODEX_CI", "codex"),
-        ("CURSOR_AGENT", "cursor"),
-        ("GEMINI_CLI", "gemini-cli"),
-        ("OPENCODE", "opencode"),
-    ];
-    let detected: Vec<&str> = AGENTS
-        .iter()
-        .filter(|(e, _)| env.getenv(e).is_some_and(|v| !v.is_empty()))
-        .map(|(_, p)| *p)
-        .collect();
-    if detected.len() == 1 {
-        ua = format!("{ua} agent/{}", detected[0]);
-    }
-    ua
+/// `client.BuildUserAgent` (ADR-019): the driver's static name and version. Go also appends
+/// `agent/<AI coding agent>` when exactly one agent's environment variable is set
+/// (`agent.Detect`), usage analytics the SQL warehouse does not need; not sent.
+/// (`userAgentEntry`, the user's own `(<entry>)` suffix, is a driver option the DSN layer
+/// declines.)
+pub fn build_user_agent(_env: &dyn Env) -> String {
+    format!("{DRIVER_NAME}/{DRIVER_VERSION}")
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1550,16 +1536,19 @@ fn table_schema(md: &TStruct) -> Result<Option<Vec<ColumnDesc>>> {
         let td = c
             .get_struct(2)
             .ok_or_else(|| unsupported("column without a type"))?;
-        let entry = td
-            .get_list(1)
-            .and_then(|(_, l)| match l.first() {
-                Some(TValue::Struct(e)) => Some(e),
-                _ => None,
-            })
-            .ok_or_else(|| unsupported("column type without entries (Go panics)"))?;
+        // `column.TypeDesc.Types[0].PrimitiveEntry` then `entry.Type`: an empty list and a
+        // non-primitive entry are Go panics (ADR-024).
+        let entry = match td.get_list(1) {
+            None => return Err(Error::Unsupported(godiag::crash::index_out_of_range(0, 0))),
+            Some((_, l)) => match l.first() {
+                Some(TValue::Struct(e)) => e,
+                None => return Err(Error::Unsupported(godiag::crash::index_out_of_range(0, 0))),
+                Some(_) => return Err(unsupported("type entry of the wrong type")),
+            },
+        };
         let prim = entry
             .get_struct(1)
-            .ok_or_else(|| unsupported("non-primitive type entry (Go panics)"))?;
+            .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))?;
         let t = prim
             .get_i32(1)
             .ok_or_else(|| unsupported("primitive type entry without a type"))?;

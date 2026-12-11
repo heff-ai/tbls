@@ -4,6 +4,12 @@
 //! printed (`go.json`) and sent (`go_requests.json`, recorded by the same mock behind a TLS
 //! terminator). The Rust port runs against the same mock and must produce the same output
 //! and the same requests, or `Unsupported` for the cases marked `expect_unsupported`.
+//!
+//! ADR-019: the port's `User-Agent`s leave out the usage analytics Go appends
+//! (databricks-sdk-go: `go/`, `os/`, `upstream/`, `upstream-version/`, `auth/`, `cicd/`,
+//! `runtime/`, `agent/`, `meta-harness/`; databricks-sql-go: `agent/`). Exactly those tokens
+//! are removed from the `User-Agent` of Go's recorded requests ([`adr019_go_request`]); every
+//! other header and the body are compared unchanged, and no port request may carry one.
 
 mod mock;
 
@@ -25,6 +31,52 @@ fn normalize_output(json_text: &str) -> J {
         rels.sort_by_key(|r| (r["table"].as_str().unwrap_or("").to_string(), r.to_string()));
     }
     j
+}
+
+/// The `User-Agent` tokens ADR-019 drops.
+const ADR019_DROPPED: [&str; 9] = [
+    "go/",
+    "os/",
+    "upstream/",
+    "upstream-version/",
+    "auth/",
+    "cicd/",
+    "runtime/",
+    "agent/",
+    "meta-harness/",
+];
+
+fn adr019_ua(ua: &str) -> String {
+    ua.split(' ')
+        .filter(|t| !ADR019_DROPPED.iter().any(|d| t.starts_with(d)))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Go's recorded request with the ADR-019 tokens removed from its `User-Agent`.
+fn adr019_go_request(r: &J) -> J {
+    let mut r = r.clone();
+    if let Some(J::String(ua)) = r.get_mut("headers").and_then(|h| h.get_mut("User-Agent"))
+        && (ua.starts_with("unknown/0.0.0 databricks-sdk-go/")
+            || ua.starts_with("godatabrickssqlconnector/"))
+    {
+        *ua = adr019_ua(ua);
+    }
+    r
+}
+
+#[test]
+fn adr019_normalization() {
+    assert_eq!(
+        adr019_ua(
+            "unknown/0.0.0 databricks-sdk-go/0.199.0 go/1.27.3 os/linux upstream/x upstream-version/1 auth/pat cicd/github runtime/15.4 agent/claude-code meta-harness/omnigent"
+        ),
+        "unknown/0.0.0 databricks-sdk-go/0.199.0"
+    );
+    assert_eq!(
+        adr019_ua("godatabrickssqlconnector/1.19.0 agent/claude-code"),
+        "godatabrickssqlconnector/1.19.0"
+    );
 }
 
 fn run_case(dir: &Path) -> Result<(), String> {
@@ -103,7 +155,19 @@ fn run_case(dir: &Path) -> Result<(), String> {
     // Requests.
     std::thread::sleep(std::time::Duration::from_millis(50));
     let mut got: Vec<J> = m.log().iter().map(mock::Logged::to_json).collect();
-    let mut want = go_requests.as_array().cloned().unwrap_or_default();
+    let mut want: Vec<J> = go_requests
+        .as_array()
+        .map(|a| a.iter().map(adr019_go_request).collect())
+        .unwrap_or_default();
+    for r in &got {
+        if let Some(ua) = r["headers"]["User-Agent"].as_str() {
+            for t in ua.split(' ') {
+                if ADR019_DROPPED.iter().any(|d| t.starts_with(d)) {
+                    return Err(format!("{name}: ADR-019: the port sent User-Agent {ua:?}"));
+                }
+            }
+        }
+    }
     let mock_addr = J::String("@MOCK@".into());
     for r in got.iter_mut() {
         if r["headers"]["Host"] == J::String(m.addr.clone()) {
@@ -217,7 +281,7 @@ fn telemetry_skip_option() {
         .unwrap()
         .iter()
         .filter(|r| r["target"] != "/telemetry-ext")
-        .cloned()
+        .map(adr019_go_request)
         .collect();
     assert_eq!(got, want);
 }
@@ -266,7 +330,7 @@ fn telemetry_off_option() {
         .unwrap()
         .iter()
         .filter(|r| r["target"] != "/telemetry-ext" && !flags(r))
-        .cloned()
+        .map(adr019_go_request)
         .collect();
     assert!(go_requests.as_array().unwrap().iter().any(flags));
     assert_eq!(got, want);

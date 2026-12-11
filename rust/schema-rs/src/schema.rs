@@ -85,6 +85,7 @@ impl Schema {
 
     /// Go `MatchTablesByName`.
     pub fn match_tables_by_name(&self, name: &str) -> Result<Vec<TableId>> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let pattern = self.normalize_table_name(name);
         let tables: Vec<TableId> = self
             .tables
@@ -126,49 +127,54 @@ impl Schema {
     /// Go `Sort`: tables, columns, indexes, constraints, triggers, relations (also each
     /// column's parent/child relations), functions, viewpoints and enums. Stable, byte order.
     pub fn sort(&mut self) -> Result<()> {
+        // Go compares bytes: text that is not UTF-8 by its bytes ([`crate::gostr::go_cmp`]).
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
+        use crate::gostr::go_cmp;
         for ti in 0..self.tables.len() {
             let t = self.tables[ti];
             let cols = self.table(t).columns.clone();
             for c in cols {
                 let mut parents = std::mem::take(&mut self.column_mut(c).parent_relations);
                 parents.sort_by(|&a, &b| {
-                    self.table(self.relation(a).parent_table)
-                        .name
-                        .cmp(&self.table(self.relation(b).parent_table).name)
+                    go_cmp(
+                        &self.table(self.relation(a).parent_table).name,
+                        &self.table(self.relation(b).parent_table).name,
+                    )
                 });
                 let mut children = std::mem::take(&mut self.column_mut(c).child_relations);
                 children.sort_by(|&a, &b| {
-                    self.table(self.relation(a).table)
-                        .name
-                        .cmp(&self.table(self.relation(b).table).name)
+                    go_cmp(
+                        &self.table(self.relation(a).table).name,
+                        &self.table(self.relation(b).table).name,
+                    )
                 });
                 let col = self.column_mut(c);
                 col.parent_relations = parents;
                 col.child_relations = children;
             }
             let mut cols = std::mem::take(&mut self.table_mut(t).columns);
-            cols.sort_by(|&a, &b| self.column(a).name.cmp(&self.column(b).name));
+            cols.sort_by(|&a, &b| go_cmp(&self.column(a).name, &self.column(b).name));
             let table = self.table_mut(t);
             table.columns = cols;
-            table.indexes.sort_by(|a, b| a.name.cmp(&b.name));
-            table.constraints.sort_by(|a, b| a.name.cmp(&b.name));
-            table.triggers.sort_by(|a, b| a.name.cmp(&b.name));
+            table.indexes.sort_by(|a, b| go_cmp(&a.name, &b.name));
+            table.constraints.sort_by(|a, b| go_cmp(&a.name, &b.name));
+            table.triggers.sort_by(|a, b| go_cmp(&a.name, &b.name));
         }
         let mut tables = std::mem::take(&mut self.tables);
-        tables.sort_by(|&a, &b| self.table(a).name.cmp(&self.table(b).name));
+        tables.sort_by(|&a, &b| go_cmp(&self.table(a).name, &self.table(b).name));
         self.tables = tables;
         let mut relations = std::mem::take(&mut self.relations);
         relations.sort_by(|&a, &b| self.compare_relations(a, b));
         self.relations = relations;
         self.functions.sort_by(|a, b| {
             if a.name != b.name {
-                return a.name.cmp(&b.name);
+                return go_cmp(&a.name, &b.name);
             }
-            a.arguments.cmp(&b.arguments)
+            go_cmp(&a.arguments, &b.arguments)
         });
-        self.viewpoints.sort_by(|a, b| a.name.cmp(&b.name));
+        self.viewpoints.sort_by(|a, b| go_cmp(&a.name, &b.name));
         // Enum.Values is left as is: the order of the values is part of the definition.
-        self.enums.sort_by(|a, b| a.name.cmp(&b.name));
+        self.enums.sort_by(|a, b| go_cmp(&a.name, &b.name));
         Ok(())
     }
 
@@ -178,22 +184,35 @@ impl Schema {
 
     /// Go `compareRelations`: child table, parent table, child columns, parent columns.
     fn compare_relations(&self, a: RelationId, b: RelationId) -> Ordering {
+        use crate::gostr::go_cmp;
+        let names = |x: &[&str], y: &[&str]| -> Ordering {
+            for (p, q) in x.iter().zip(y) {
+                let o = go_cmp(p, q);
+                if o != Ordering::Equal {
+                    return o;
+                }
+            }
+            x.len().cmp(&y.len())
+        };
         let (ra, rb) = (self.relation(a), self.relation(b));
-        self.table(ra.table)
-            .name
-            .cmp(&self.table(rb.table).name)
+        go_cmp(&self.table(ra.table).name, &self.table(rb.table).name)
             .then_with(|| {
-                self.table(ra.parent_table)
-                    .name
-                    .cmp(&self.table(rb.parent_table).name)
+                go_cmp(
+                    &self.table(ra.parent_table).name,
+                    &self.table(rb.parent_table).name,
+                )
             })
             .then_with(|| {
-                self.column_names(&ra.columns)
-                    .cmp(&self.column_names(&rb.columns))
+                names(
+                    &self.column_names(&ra.columns),
+                    &self.column_names(&rb.columns),
+                )
             })
             .then_with(|| {
-                self.column_names(&ra.parent_columns)
-                    .cmp(&self.column_names(&rb.parent_columns))
+                names(
+                    &self.column_names(&ra.parent_columns),
+                    &self.column_names(&rb.parent_columns),
+                )
             })
     }
 

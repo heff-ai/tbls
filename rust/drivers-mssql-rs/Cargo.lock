@@ -298,6 +298,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "goexec",
  "gosys",
  "schema-rs",
@@ -354,6 +355,7 @@ dependencies = [
  "azidentity",
  "datasource-rs",
  "des",
+ "godiag",
  "gohttp",
  "gonet",
  "hmac 0.12.1",
@@ -506,9 +508,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "godiag"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "goexec"
 version = "0.1.0"
 dependencies = [
+ "gojson",
  "gosys",
  "libc",
  "nix",

@@ -62,17 +62,17 @@ crate) stays free of, and it carries its own Go-checked JSON decoding tables.
 
 ## Declined (`Unsupported`, the original answers)
 
-The 15 declined end-to-end cases: `fs_mode_dirbit`, `blob_null`, `err_tree_null` (Go panics),
+The declined end-to-end cases: `fs_mode_dirbit`, `blob_null`, `err_tree_null` (Go panics),
 `err_tree_rate_precheck_no_tz`, `err_precheck_tz_empty`, `json_repo_bad_time`,
-`json_repo_time_bool`, `json_repo_bad_escape`, `cfg_app_both`, `cfg_gh_on_path`,
-`cfg_gh_path_env`, `cfg_gh_hosts_yml`, `cfg_gh_config_dir`, `cfg_api_url_userinfo`,
-`slow_repo_hang`. In general:
+`json_repo_time_bool`, `json_repo_bad_escape`, `cfg_app_both`, `cfg_api_url_userinfo`,
+`slow_repo_hang` (`cfg_gh_on_path`, `cfg_gh_path_env`, `cfg_gh_hosts_yml` and
+`cfg_gh_config_dir` are identical since ADR-020 item 5 and the gh config reader). In general:
 
 
 - A gh configuration file (`config.yml`/`hosts.yml` in `GH_CONFIG_DIR`, `$XDG_CONFIG_HOME/gh`
-  or `~/.config/gh`): go-gh reads hosts and tokens from it (YAML; not ported).
-- No token in the environment while `GH_PATH` is set or a `gh` file is on `PATH`: go-gh runs
-  `gh auth token --secure-storage --hostname <host>` (an external program; ADR-020 item 5).
+  or `~/.config/gh`) outside the YAML subset gh writes (sequences, flow collections, anchors,
+  tags, block or multi-line scalars, escapes, tabs, CR, non-ASCII, duplicate keys, document
+  markers), and only when it can matter (no `GH_HOST`, or no token in the environment).
 - No token while `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` are set: GitHub App
   authentication (ghinstallation JWT, installation tokens over `http.DefaultTransport`) is not
   ported. With only one of them set, Go's `no credentials found` is reproduced.
@@ -95,12 +95,34 @@ The 15 declined end-to-end cases: `fs_mode_dirbit`, `blob_null`, `err_tree_null`
 - `GH_HOST` with non-ASCII letters (`strings.ToLower`'s Unicode tables).
 - Whatever `gohttp` declines (SOCKS, ...).
 
+## `gh auth token` (ADR-020 item 5)
+
+With no token in the environment, go-gh's `TokenForHost` runs the user's GitHub CLI:
+`GH_PATH`, else `safeexec.LookPath("gh")` (a match in a relative `PATH` entry is kept; a bare
+name is looked up again by `exec.Command`, where Go's `ErrDot` makes it fail), as
+`exec.Command(gh, "auth", "token", "--secure-storage", "--hostname", <host>).Output()`
+(`crates/goexec`: no shell, stdin `/dev/null`, stderr captured and dropped, the environment
+inherited in order). Its stdout, `strings.TrimSpace`d, is the token; any failure (not found,
+not executable, non-zero exit, signal) means no token (`no credentials found`). The token is
+only used for the `Authorization` header. `gen_cases_ghauth.py` proves argv, fds, cwd,
+environment, the header sent, PATH lookups and failures against Go.
+
+Before that, go-gh's `config.Read` (`src/auth.rs` `read_gh_config`, `parse_gh_yaml`): the
+`config.yml` mapping with a non-empty `hosts.yml` appended under `hosts` (a file that cannot
+be read other than a missing one leaves no configuration), `DefaultHost` = `GH_HOST`, else the
+only key of `hosts` when there is exactly one, else `github.com`, and `TokenForHost` takes
+`hosts.<normalized host>.oauth_token` (a scalar's text; "" for null or a mapping) after the
+environment tokens and before `gh`. The YAML is the block-mapping subset gh writes (comments,
+plain scalars, single- and double-quoted scalars without escapes, empty values, nested
+mappings); anything else declines.
+
 ## Proof (differential against Go; Go 1.27.3, the reference `./tbls`)
 
 | test | oracle | cases | identical | declined | different |
 |---|---|---:|---:|---:|---:|
-| `tests/probes/e2e.py` (front door vs `./tbls`, scripted fake API) | `fakegh.go.txt` | 167 | 152 | 15 | 0 |
-| same, `gen_cases_adversarial.py` (independent verification pass) | `fakegh.go.txt` | 179 | 160 | 19 | 0 |
+| `tests/probes/e2e.py` (front door vs `./tbls`, scripted fake API) | `fakegh.go.txt` | 167 | 156 | 11 | 0 |
+| same, `gen_cases_adversarial.py` (independent verification pass) | `fakegh.go.txt` | 179 | 172 | 7 | 0 |
+| same, `gen_cases_ghauth.py` (`gh auth token` and gh config files, ADR-020 item 5, 2026-12-11; incl. the verification pass's adversarial cases) | `fakegh.go.txt` + fake `gh` | 70 | 67 | 3 | 0 |
 | `tests/json_corpus.rs` (committed) | `jsoncheck.go.txt` (go-github v90 decoding) | 1,500 | 1,493 | 7 | 0 |
 | same, seeds 2-5 in scratch | `jsoncheck.go.txt` | 20,000 | 19,823 | 177 | 0 |
 | `tests/b64_corpus.rs` | `b64check.go.txt` (`base64.StdEncoding`) | 3,000 | 3,000 | 0 | 0 |

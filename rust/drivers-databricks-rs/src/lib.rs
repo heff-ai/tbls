@@ -22,6 +22,7 @@
 #![forbid(unsafe_code)]
 
 pub mod arrow;
+pub mod clitoken;
 pub mod driver;
 pub mod env;
 pub mod gojson;

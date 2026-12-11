@@ -8,6 +8,11 @@
 //! replaced). The port must give the same error or output and send the same requests;
 //! cases in `unsupported.txt` must be declined. MONGODB-AWS signatures are checked against
 //! the final messages Go sent (`aws`: payload and server nonce).
+//!
+//! ADR-019: the port's handshake `client` document keeps `application`, `driver` and
+//! `os.type` and leaves out mongo-go-driver's `os.architecture`, `platform` and `env`.
+//! `mock::adr019_go_log` removes exactly those from the `client` documents of Go's recorded
+//! requests; the port's requests are compared as sent.
 
 #[path = "support/mock.rs"]
 mod mock;
@@ -56,6 +61,15 @@ fn extra(s: &Schema) -> String {
         }
     }
     out
+}
+
+#[test]
+fn adr019_normalization() {
+    let go = r#"QUERY {isMaster: 1, helloOk: true, compression: [], client: {application: {name: "a}b"}, driver: {name: "mongo-go-driver", version: "1.17.10"}, os: {type: "linux", architecture: "amd64"}, platform: "go1.27.3", env: {name: "aws.lambda", memory_mb: 1024, container: {runtime: "docker"}}}}"#;
+    assert_eq!(
+        mock::adr019_go_log(go),
+        r#"QUERY {isMaster: 1, helloOk: true, compression: [], client: {application: {name: "a}b"}, driver: {name: "mongo-go-driver", version: "1.17.10"}, os: {type: "linux"}}}"#
+    );
 }
 
 fn norm_rtt(e: &str) -> String {
@@ -171,8 +185,17 @@ fn mock_servers_match_go() {
         .lines()
         .map(|l| l.trim().parse().unwrap())
         .collect();
+    // TBLS_MONGO_MOCK_SCENARIOS=a,b: only those scenarios (e.g. when another process holds a
+    // scenario's fixed ports).
+    let only: Option<Vec<String>> = std::env::var("TBLS_MONGO_MOCK_SCENARIOS")
+        .ok()
+        .map(|v| v.split(',').map(str::to_string).collect());
+    let selected = |s: &str| only.as_ref().is_none_or(|o| o.iter().any(|x| x == s));
     let (mut same, mut declined, mut aws) = (0, 0, 0);
     for scenario in mock::SCENARIOS {
+        if !selected(scenario) {
+            continue;
+        }
         let m = mock::start(mock::scenario(scenario).unwrap());
         for (n, (scen, dsn)) in cases.iter().enumerate() {
             if scen != scenario {
@@ -211,15 +234,27 @@ fn mock_servers_match_go() {
                 }
                 other => panic!("case {n} {dsn}: {other:?}"),
             }
+            let got_log = m.log();
+            for dropped in ["architecture: ", "platform: ", "env: {"] {
+                assert!(
+                    !got_log.contains(dropped),
+                    "case {n} {dsn}: ADR-019: the port sent {dropped}"
+                );
+            }
             assert_eq!(
-                sort_ocsp_runs(&norm_max_time(&m.log())),
-                sort_ocsp_runs(&norm_max_time(exp["requests"].as_str().unwrap())),
+                sort_ocsp_runs(&norm_max_time(&got_log)),
+                sort_ocsp_runs(&norm_max_time(&mock::adr019_go_log(
+                    exp["requests"].as_str().unwrap()
+                ))),
                 "case {n} {dsn}: requests"
             );
             same += 1;
         }
     }
-    assert_eq!(same + declined, cases.len());
-    assert!(aws >= 2, "AWS vectors checked: {aws}");
+    assert_eq!(
+        same + declined,
+        cases.iter().filter(|(s, _)| selected(s)).count()
+    );
+    assert!(only.is_some() || aws >= 2, "AWS vectors checked: {aws}");
     eprintln!("{same} identical to Go, {declined} declined, {aws} AWS signatures");
 }

@@ -228,9 +228,10 @@ fn aws_credential_providers_match_go() {
             .map(|v| v.as_str().unwrap().to_string())
             .collect();
         assert_eq!(http, want_http, "case {name}: AWS endpoint requests");
+        // ADR-019: the handshake fields the port does not send are removed from Go's log.
         assert_eq!(
             m.log(),
-            exp["requests"].as_str().unwrap(),
+            mock::adr019_go_log(exp["requests"].as_str().unwrap()),
             "case {name}: MongoDB requests"
         );
         let payloads = m.aws.lock().unwrap().clone();

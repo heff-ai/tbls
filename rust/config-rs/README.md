@@ -83,8 +83,9 @@ where the port does not reproduce Go (the caller falls back to the Go binary).
   relation with a nil `ParentTable`), a missing key among two or more keys of a
   `columnComments`/`columnLabels`/`indexComments`/`constraintComments`/`triggerComments`
   map (Go's random map order decides what was applied and which key is reported).
-- `MaskedDSN`: IP-literal hosts, http(s) hosts with several colons, net/url error
-  messages that would quote non-ASCII text.
+- `MaskedDSN`: IP-literal hosts, net/url error messages that would quote non-ASCII text.
+  (http(s) hosts with several colons are answered as Go 1.27 with `GODEBUG` unset:
+  `invalid port ":1:2" after host`; `urlstrictcolons=0` is ignored, D6.)
 - Lint: `unrelatedTable` when two or more unrelated tables would be listed (Go ranges over
   a map, so their order in the message is random); with `allOrNothing` and no related table
   the rule is silent and stays supported.
@@ -117,3 +118,21 @@ where the port does not reproduce Go (the caller falls back to the Go binary).
 - Debug helpers: `examples/load_probe.rs` (the Rust side of the corpus, JSON lines in and
   out), `expand_main.go.txt` (Go's `ExpandYAMLBytes` and lexer tokens),
   `unicode_tables.go.txt` (generates `src/yaml/unicode_tables.rs`).
+
+## Wave 9 (2026-12-11): Go panics and map order
+
+- Go panics are recorded crashes (ADR-024), not declines: goccy/go-yaml nil dereferences and
+  alias recursion (stack overflow) via `crates/goyaml`, buildkite/interpolate
+  `${VAR:off:len}` overflow (`slice bounds out of range [:-N]`), the go-pluralize guards. The
+  820 corpus configs on which Go panics give Go's first line and exit 2 through the front door
+  (`tests/probes/panic_corpus.py`: 820/820).
+- Map order (ADR-026): `unrelatedTable` lists its tables in schema order (97 lint cases Go
+  answers in random order: the port's answer is among Go's, `tests/probes/
+  lint_unrelated_order.py`, `tests/fixtures/lint/unrelated_order.json`, checked by
+  `tests/lint.rs`; two cases with more than 8 tables needed a longer search); missing
+  `columnComments` & co. keys name the first missing key in sorted order; a relation that
+  fails part way gives Go's error text (the half-attached relation is never printed).
+  `tests/differential.rs` compares ModifySchema errors by text only (11 cases).
+- `tests/corpus.rs` runs on an 8 MiB thread (the front door's main-thread stack): the deepest
+  flagged inputs overflowed a 2 MiB test thread (also before wave 9).
+- Raise sites for `DEBUG=1` (ADR-025): `error::go_err` records each Go error.

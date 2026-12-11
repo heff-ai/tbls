@@ -11,6 +11,12 @@
 //! what Go sent and returned. This test replays each scenario through gcpauth with an
 //! in-memory transport that answers like those fake servers, and compares requests,
 //! tokens and errors. No Go and no network needed.
+//!
+//! ADR-019: Go's external-account token exchange carries `X-Goog-Api-Client: gl-go/...
+//! google-byoid-sdk source/... sa-impersonation/... config-lifetime/...` (usage metrics);
+//! the port does not send it. That one header is removed from Go's recorded requests
+//! ([`adr019_go_request`]); everything else is compared unchanged, and no port request may
+//! carry an `X-Goog-Api-Client` header.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -455,14 +461,27 @@ fn run_scenario(path: &Path) -> Outcome {
         }
         out
     };
+    let recorded = fake.recorded.lock().unwrap().clone();
+    for r in &recorded {
+        assert!(
+            r["headers"].get("X-Goog-Api-Client").is_none(),
+            "ADR-019: the port sent X-Goog-Api-Client: {r}"
+        );
+    }
+    let go_requests: Vec<Value> = expected["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(adr019_go_request)
+        .collect();
     let got = serde_json::json!({
         "construct_error": construct_error,
-        "requests": dedup(&fake.recorded.lock().unwrap()),
+        "requests": dedup(&recorded),
         "api_calls": api_calls,
     });
     let want = serde_json::json!({
         "construct_error": expected["construct_error"],
-        "requests": dedup(expected["requests"].as_array().unwrap()),
+        "requests": dedup(&go_requests),
         "api_calls": go_calls,
     });
     let matched = got == want;
@@ -480,6 +499,22 @@ fn run_scenario(path: &Path) -> Outcome {
         unsupported: None,
         diff,
     }
+}
+
+/// Go's recorded request without the `X-Goog-Api-Client` usage-metrics header of the STS
+/// token exchange (ADR-019); nothing else is touched.
+fn adr019_go_request(r: &Value) -> Value {
+    let mut r = r.clone();
+    if let Some(h) = r.get_mut("headers").and_then(Value::as_object_mut)
+        && let Some(v) = h.get("X-Goog-Api-Client")
+    {
+        assert!(
+            v.to_string().contains("google-byoid-sdk"),
+            "unexpected X-Goog-Api-Client in a Go auth request: {v}"
+        );
+        h.remove("X-Goog-Api-Client");
+    }
+    r
 }
 
 #[test]

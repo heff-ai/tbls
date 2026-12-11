@@ -66,9 +66,9 @@ impl Decoder {
             // metadata) when the row type has no fields.
             match &r.metadata_fields {
                 None => {
+                    // `metadata.RowType.Fields` on a nil RowType: Go panics (ADR-024).
                     return Err(DecodeError::Other(Error::Unsupported(
-                        "ResultSetMetadata without RowType: Go panics (nil pointer dereference)"
-                            .into(),
+                        godiag::crash::nil_dereference(),
                     )));
                 }
                 Some(f) if !f.is_empty() => self.fields = Some(f.clone()),

@@ -1102,12 +1102,22 @@ fn load_stmt(
                 }
             })?;
             // sqlite3EndTable resolves the CHECK constraints and generated columns: only
-            // plain references to the table's columns are known to resolve as SQLite does.
-            if let Some(r) = parser
-                .check_refs
-                .iter()
-                .find(|r| r.starts_with('\u{0}') || (t.col_index(r).is_none() && !is_rowid(r)))
+            // plain references to the table's columns are known to resolve as SQLite does,
+            // and parameters in CHECK constraints when nothing else fails (resolveExprStep's
+            // `notValidImpl`, the only error of the walk then).
+            let unresolved = |r: &&String| {
+                r.as_str() != crate::parser::CHECK_PARAMETER
+                    && (r.starts_with('\u{0}') || (t.col_index(r).is_none() && !is_rowid(r)))
+            };
+            if !parser.check_refs.iter().any(|r| unresolved(&r))
+                && parser
+                    .check_refs
+                    .iter()
+                    .any(|r| r == crate::parser::CHECK_PARAMETER)
             {
+                return Err(sql_err("parameters prohibited in CHECK constraints"));
+            }
+            if let Some(r) = parser.check_refs.iter().find(unresolved) {
                 return Err(corrupt(
                     name,
                     format!("a CHECK or generated column expression ({r:?}) is not resolved"),

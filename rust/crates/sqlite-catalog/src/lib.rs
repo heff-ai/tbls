@@ -24,9 +24,15 @@
 //! ([`Error::Sqlite`]), or [`Error::Unsupported`] when this crate cannot be sure to answer like
 //! SQLite. Callers fall back to real SQLite (for tbls: the Go original) on `Unsupported`.
 //!
-//! What is still `Unsupported`: text that is not valid in the database encoding (SQLite and Go
-//! pass the bytes on; this crate's values are Rust strings), view columns whose name carries
-//! SQLite's random suffix (only with [`Database::set_deterministic_suffixes`] off), a corrupt cell
+//! Text that is not valid UTF-8 (in a UTF-8 database, or after SQLite's own UTF-16 to UTF-8
+//! translation) is answered as the bytes SQLite hands go-sqlite3, carried in Rust strings as
+//! escape characters (U+10FF00 + byte, see [`text`]; ADR-018). The sixth and later result columns
+//! of one name are named with a counter instead of SQLite's random number (ADR-017, see
+//! [`Database::set_deterministic_suffixes`]).
+//!
+//! What is still `Unsupported`: view columns whose name carries SQLite's random suffix (only
+//! with [`Database::set_deterministic_suffixes`] off), a BLOB in a UTF-16 database's schema
+//! table, a corrupt cell
 //! that makes SQLite read past the end of a page buffer, schema statements whose build errors
 //! are not known to be SQLite's text (CREATE TEMP, a CHECK constraint or generated column that
 //! does not resolve to plain columns and known functions, a trigger body that does not parse),
@@ -70,7 +76,7 @@ mod parser;
 mod resolve;
 mod scan;
 mod schema;
-mod text;
+pub mod text;
 mod token;
 mod vtab;
 
@@ -78,7 +84,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::path::Path;
 
-pub use file::{MasterRow, Value};
+pub use file::{MasterRow, Value, super_journal_name};
 
 use file::Pager;
 use schema::{Column, IDX_APPDEF, IDX_PK, IDX_UNIQUE, Schema, TabKind, Table, stricmp};

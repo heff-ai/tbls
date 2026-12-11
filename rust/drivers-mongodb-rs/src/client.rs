@@ -601,15 +601,11 @@ impl Client {
         }
     }
 
-    /// A server error as Go prints it (`(Name) message`), or Unsupported when the text
-    /// echoes the command with its random session id (retryable reads were retried in
-    /// [`Client::run`] already).
+    /// A server error as Go prints it (`(Name) message`; retryable reads were retried in
+    /// [`Client::run`] already). A text that echoes the command holds the implicit session's
+    /// random `lsid`: it is printed as the server sent it, as Go prints its own random id
+    /// (D9, ADR-026; compatibility tests normalize only that id).
     pub fn command_error(&self, e: &CommandError, _retryable_read: bool) -> Error {
-        if e.message.contains(&self.lsid_text()) {
-            return unsupported(format!(
-                "the server error echoes the command with its random session id: {e}"
-            ));
-        }
         Error::Go(e.to_string())
     }
 

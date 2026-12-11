@@ -22,8 +22,7 @@ use gohttp::{Error, Result};               // Error::Go(exact Go err.Error()) | 
 gohttp::kx::go_default_groups()                 // X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024,
                                                 // X25519, P-256, P-384, P-521 (RustCrypto ml-kem, x25519-dalek,
                                                 // p256/p384/p521); key shares X25519MLKEM768 + X25519 as Go;
-                                                // GODEBUG=tlsmlkem=0 / tlssecpmlkem=0 honoured (Go's GODEBUG
-                                                // parsing: last setting wins, exact names, `#` bisect suffix)
+                                                // GODEBUG (tlsmlkem=0, tlssecpmlkem=0) ignored: D6
 
 // ---- golang.org/x/crypto/ocsp (primitives for mongo-go-driver / gosnowflake ports) -----------
 gohttp::ocsp::parse_response_for_cert(der, cert: Option<&Certificate>, issuer: Option<&Certificate>)
@@ -118,7 +117,7 @@ pub struct gohttp::http::Transport {
     pub pool: ConnPool,                         // keep-alive pools (HTTP/1.1, HTTP/2), shared by clones
     pub force_attempt_http2: bool,              // true (DefaultTransport); HTTP/2 off when false and a
     pub custom_dial: bool,                      //   tls_client_config or a Go DialContext (custom_dial) is set
-}                                               //   (Transport.protocols); GODEBUG=http2client=0 honoured
+}                                               //   (Transport.protocols); GODEBUG=http2client=0 ignored (D6)
 // Proxy URLs: http, https, socks5, socks5h (SOCKS5 with user/password from the URL userinfo).
 // HTTPS to a server that picks ALPN h2: HTTP/2 (x/net/http2 as bundled in net/http): Proto
 // "HTTP/2.0", Status "<code> <StatusText>", Content-Length rules, transparent gzip, connection
@@ -202,10 +201,11 @@ gohttp::gotime::format_local_rfc3339(unix_secs) -> Result<String>   // t.Format(
   this parser rejects (Go's parse texts); a hint text with non-ASCII names.
 - `time.Local` from Go's embedded tzdata (zone name not found on disk).
 - `GODEBUG=fips140=on|only` (FIPS 140-3 mode changes Go's TLS offer and crypto): TLS declines.
-- `GODEBUG` containing `http2debug=1` or `http2debug=2`: x/net/http2 logs to stderr (timestamps,
-  connection pointers) for every https request with HTTP/2 enabled, even to HTTP/1.1 servers
-  (its pooled-connection lookup logs first); such requests decline (user-configurable logging,
-  ADR-019: to implement before `app lift`).
+  This is the one `GODEBUG` setting still read: it is a security policy, and ignoring it would
+  silently negotiate algorithms the user excluded (open point for the user in DECISIONS.md,
+  D6). Every other `GODEBUG` setting is ignored (D6): `http2client=0`, `http2debug=1|2`
+  (x/net/http2's verbose logs), `tlsmlkem=0`, `tlssecpmlkem=0` behave as with `GODEBUG`
+  unset.
 - Proxy URLs with other schemes (e.g. `socks4://`): Go's Transport speaks HTTP proxy to them.
 - HTTP: IDNA host names (Go's x/net/idna Lookup profile is not ported; the `idna` crate's
   UTS 46 processing is not proved equal), `Expect: 100-continue`, 101 Switching Protocols,
@@ -233,8 +233,8 @@ Probes live outside the repo (`/tmp/claude-0/s/471792556918/scratchpad/probes/go
 |---|---|---|
 | `tests/x509_corpus.rs` | `cmd/x509corpus`: random chains (RSA/ECDSA/Ed25519/P-521 keys, expiry, CA flags, path length, key usage, EKU, SANs/IPs/wildcards/CN-only, critical extensions, decoy CAs with same subjects, missing/extra intermediates, self-signed leaves, time zones) and `Certificate.Verify` | 600 cases committed: 570 identical, 22 declined, 0 different; 10,000 more (seeds 2-11) run in scratch: 9,347 identical, 437 declined, 0 different |
 | `tests/http_diff.rs` | `cmd/httpclient` (net/http, crypto/tls) against the same in-process scripted servers (`tests/support`, `examples/testserver.rs`), incl. `ResponseHeaderTimeout`, SOCKS5 (auth, failures, IPv4/IPv6/FQDN targets, TLS through SOCKS), `ConnectionState` OCSP staples and verified chains; independent verification (2026-12-10) added 101 adversarial cases (SOCKS5 user/password/FQDN/port limits, socks5h, SOCKS with RHT/timeouts/redirects/keep-alive, RHT with HEAD/POST/CONNECT proxies/redirects/TLS 1.2, request header and method shapes, NextProtos and version errors, ConnectionState variants) | 343 cases: 340 identical, 3 declined (`socks4://` proxy, `Expect: 100-continue`, TLS 1.0-only), 0 different; Go recorded twice, identical; `garbage-server` races in Go (3 texts over 30 runs, `fixtures/http_go_alternatives.json`) |
-| `tests/h2_client.rs` (live) | `cmd/httpclient` against Go's net/http server (`probes/h2server.go.txt`) with HTTP/2 (`h2tls`) and without (`h1tls`); 70 adversarial cases (Connection/Upgrade/Te/Transfer-Encoding/Keep-Alive headers, invalid and uppercase Hosts, 60 headers, a 20 KB header, DEL/UTF-8 values, custom methods, GET bodies, HEAD and redirects, RHT with a 70 KB body and with reuse) | 170 cases: 161 identical, 9 declined (HTTP/1.1 Trailer; HTTP/2 connection-specific headers and an invalid Host), 0 different; Go recorded twice on fresh servers, identical (`/conn` prints fixed-width ids, so the expected bodies do not depend on the server's connection count); also identical under `GODEBUG=http2client=0`, ` http2client=0` (not a setting for Go), `http2client=0,http2client=1` and `x=1,http2client=0#x` |
-| `tests/kx_parity.rs` | `probes/kxprobe.go.txt`: Go's ClientHello; Go servers restricted to one key exchange each | supported_groups, key_share groups/lengths and versions identical (TLS 1.3 and 1.2-only), also under 12 `GODEBUG` values (`tlsmlkem=0`, `tlssecpmlkem=0`, ordering, spaces, `#` suffixes: `fixtures/kx_hello_godebug.json`, `GODEBUG=<v> kxprobe hello 0|303`; 24 ClientHellos identical); live: 14 servers, 11 identical, 3 declined (hybrid-only servers at TLS 1.2: Go gets handshake_failure), 0 different; with `GODEBUG=tlsmlkem=0` / `tlssecpmlkem=0` (`GOHTTP_KX_EXPECTED=fixtures/kx_handshake_tlsmlkem0.json` / `..._tlssecpmlkem0.json`): 8/6/0 and 9/5/0 |
+| `tests/h2_client.rs` (live) | `cmd/httpclient` against Go's net/http server (`probes/h2server.go.txt`) with HTTP/2 (`h2tls`) and without (`h1tls`); 70 adversarial cases (Connection/Upgrade/Te/Transfer-Encoding/Keep-Alive headers, invalid and uppercase Hosts, 60 headers, a 20 KB header, DEL/UTF-8 values, custom methods, GET bodies, HEAD and redirects, RHT with a 70 KB body and with reuse) | 170 cases: 161 identical, 9 declined (HTTP/1.1 Trailer; HTTP/2 connection-specific headers and an invalid Host), 0 different; Go recorded twice on fresh servers, identical (`/conn` prints fixed-width ids, so the expected bodies do not depend on the server's connection count); `GODEBUG` is ignored (D6), so the `http2client=0` runs of Go are no longer expected to match |
+| `tests/kx_parity.rs` | `probes/kxprobe.go.txt`: Go's ClientHello; Go servers restricted to one key exchange each | supported_groups, key_share groups/lengths and versions identical (TLS 1.3 and 1.2-only); under the 12 `GODEBUG` values of `fixtures/kx_hello_godebug.json` (Go's hellos with `tlsmlkem=0`, ...) the port sends Go's hello with `GODEBUG` unset (D6, 24 ClientHellos); live: 14 servers, 11 identical, 3 declined (hybrid-only servers at TLS 1.2: Go gets handshake_failure), 0 different (the `GODEBUG=tlsmlkem=0` / `tlssecpmlkem=0` oracles `fixtures/kx_handshake_tlsmlkem0.json` / `..._tlssecpmlkem0.json` describe Go only since D6) |
 | `tests/ocsp_corpus.rs` | `probes/ocspcorpus.go.txt`: x/crypto/ocsp v0.58.0 + crypto/x509 on generated responses, requests and byte mutations | committed seed: 1,062 responses (633 identical, 429 declined, 0 different), 240 requests (127/113/0), 32 certificate field sets identical; seeds 2-6 in scratch: 25,370 responses (11,272 identical, 14,098 declined, 0 different), 6,300 requests (2,405/3,895/0); seeds 7-8 with 12 mutations (verification): 3,540 responses (1,832 identical, 1,708 declined, 0 different), 840 requests (368/472/0) |
 | `tests/proxy_table.rs` | `cmd/proxytable` (`httpproxy.Config.ProxyFunc`) | 3,000 identical, 0 different |
 | `tests/roots_table.rs` | `cmd/roots` (`x509.SystemCertPool` with `SSL_CERT_FILE`/`SSL_CERT_DIR`) | 16 identical; live default roots (ignored test) identical (121 certs) |
@@ -250,7 +250,6 @@ PKI), `python3 cases.py > tests/fixtures/http_cases.json`, then `record.sh.txt` 
 probes as described at the top of each test file (`h2cases.py`, `h2server`, `kxprobe`,
 `ocspcorpus`). Live tests (`cargo test -- --ignored`): `GOHTTP_LIVE_SYSTEM_ROOTS=<cmd/roots
 output>`; `GOHTTP_H2_PORTS=<h2server tests/fixtures/certs output>`; `GOHTTP_KX_PORTS=<kxprobe
-serve tests/fixtures/certs output>` (`GOHTTP_KX_EXPECTED` for another oracle, e.g. under a
-`GODEBUG`); more OCSP seeds: `GOHTTP_OCSP_CORPUS=<ocspcorpus SEED N output>[,...]`. Ad-hoc case
+serve tests/fixtures/certs output>` (`GOHTTP_KX_EXPECTED` for another oracle); more OCSP seeds: `GOHTTP_OCSP_CORPUS=<ocspcorpus SEED N output>[,...]`. Ad-hoc case
 files: `GOHTTP_CASES`/`GOHTTP_EXPECTED` (`http_diff`, `GOHTTP_DUMP` writes Rust's outputs) and
 `GOHTTP_H2_CASES`/`GOHTTP_H2_EXPECTED` (`h2_client`).

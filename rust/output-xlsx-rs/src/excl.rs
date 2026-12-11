@@ -230,7 +230,9 @@ impl Workbook {
                 "sheet name {name:?} holds a character whose NFKC/lowercase key differs between Go and Rust"
             )));
         }
-        let key = crate::fold::key(name);
+        // ADR-018: Go's NFKC passes bytes that are not UTF-8 through and `strings.ToLower`
+        // turns each into U+FFFD, so `a\xc3`, `a\xff` and `a\u{fffd}` share one sheet.
+        let key = crate::fold::key(&schema_rs::gostr::go_lossy(name));
         if let Some(i) = self.sheets.iter().position(|s| s.key == key) {
             self.sheets[i].reopen();
             return Ok(i);
@@ -623,6 +625,12 @@ impl Workbook {
         // ioutil.ReadDir order.
         sheets.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
         files.extend(sheets);
+        // ADR-018: text that is not UTF-8 (escapes inside a `schema_rs::gostr::Scope`) is
+        // written as Go's bytes.
+        let files: Vec<_> = files
+            .into_iter()
+            .map(|(n, b)| (n, schema_rs::gostr::unescape_buffer(b)))
+            .collect();
         crate::zip::write(&files)
     }
 }

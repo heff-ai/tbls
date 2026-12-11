@@ -11,6 +11,8 @@ name = "drivers_mongodb_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Where Go panics: first line, exit 2 (ADR-024).
+godiag = { path = "../crates/godiag" }
 schema-rs = { path = "../schema-rs" }
 # SCRAM-SHA-1 / SCRAM-SHA-256 (pure Rust RustCrypto; the optional `asm` features, which build
 # C/assembly, stay off). PBKDF2 is written in src/scram.rs on top of hmac.

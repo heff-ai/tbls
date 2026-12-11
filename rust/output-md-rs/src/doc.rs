@@ -8,7 +8,6 @@
 //! the point Go meets it: the files Go created before it are created, the paths Go
 //! printed are printed.
 
-use crate::difflib::unified_diff;
 use crate::gofs::{self, GoEnv};
 use crate::md::Md;
 use config_rs::{Config, gopath};
@@ -72,7 +71,8 @@ fn output_exists(env: &GoEnv, s: &Schema, path: &str) -> bool {
 }
 
 fn write_all(f: &mut std::fs::File, path: &str, body: &str) -> Result<()> {
-    f.write_all(body.as_bytes())
+    // Go's bytes (text that is not UTF-8 carried as escapes, `schema_rs::gostr`).
+    f.write_all(&schema_rs::gostr::go_bytes(body))
         .map_err(|e| Error::Unsupported(format!("write {path}: {e}")))
 }
 
@@ -111,6 +111,39 @@ fn write_pages(
     Ok(())
 }
 
+/// ADR-018: the context for a schema holding text that is not UTF-8 (escapes, see
+/// `schema_rs::gostr`): a scope in which escapes are Go's bytes, file system paths that turn
+/// escapes into bytes (as for an escaped run), and a stdout that prints Go's bytes (left
+/// escaped in an escaped run, whose caller turns the whole stdout into bytes).
+fn go_bytes_env(env: &GoEnv, s: &Schema) -> (schema_rs::gostr::Scope, GoEnv) {
+    let mut e = env.clone();
+    e.escaped |= s.holds_go_bytes();
+    (schema_rs::gostr::Scope::new(s.holds_go_bytes()), e)
+}
+
+/// A writer that prints Go's bytes for the escapes in what is written (one `write` is one
+/// whole formatted piece, so an escape is never split).
+struct GoBytesOut<'a> {
+    inner: &'a mut dyn Write,
+    unescape: bool,
+}
+
+impl Write for GoBytesOut<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.unescape {
+            self.inner
+                .write_all(&schema_rs::gostr::unescape_buffer(buf.to_vec()))?;
+        } else {
+            self.inner.write_all(buf)?;
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
 /// Go `md.Output(s, c, force)`: write README.md, `<table>.md` and `viewpoint-N.md` under
 /// `c.doc_path`, printing each path to `stdout` as it is written.
 pub fn output(
@@ -120,6 +153,14 @@ pub fn output(
     env: &GoEnv,
     stdout: &mut dyn Write,
 ) -> Result<()> {
+    let escaped_run = env.escaped;
+    let (_go_bytes, env) = go_bytes_env(env, s);
+    let env = &env;
+    let mut out = GoBytesOut {
+        inner: stdout,
+        unescape: s.holds_go_bytes() && !escaped_run,
+    };
+    let stdout: &mut dyn Write = &mut out;
     let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     // Go: filepath.Abs comes first.
     env.abs(&c.doc_path)?;
@@ -161,6 +202,20 @@ pub fn doc(
             c.er.format
         )));
     }
+    if c.need_to_generate_er_images() && s.holds_go_bytes() {
+        // output-gviz-rs declines these images (ADR-018); say so before `--rm-dist` acts.
+        return Err(Error::Unsupported(
+            "ER images of a schema holding text that is not UTF-8".into(),
+        ));
+    }
+    let escaped_run = env.escaped;
+    let (_go_bytes, env) = go_bytes_env(env, s);
+    let env = &env;
+    let mut out = GoBytesOut {
+        inner: stdout,
+        unescape: s.holds_go_bytes() && !escaped_run,
+    };
+    let stdout: &mut dyn Write = &mut out;
     let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     env.abs(&c.doc_path)?;
     let pages = render_pages(s, &md)?;
@@ -188,10 +243,16 @@ pub fn doc(
 }
 
 /// Append `diff 'FROM' 'TO'\n` and the unified diff when the texts differ.
+/// Labels and rendered texts are Go's bytes (escapes inside a `schema_rs::gostr::Scope`).
 fn push_diff(out: &mut Vec<u8>, a: &[u8], b: &[u8], from: &str, to: &str) {
-    let text = unified_diff(a, b, from, to, 3);
+    use schema_rs::gostr::go_bytes;
+    let text = crate::difflib::unified_diff_bytes(a, b, &go_bytes(from), &go_bytes(to), 3);
     if !text.is_empty() {
-        out.extend_from_slice(format!("diff '{from}' '{to}'\n").as_bytes());
+        out.extend_from_slice(b"diff '");
+        out.extend_from_slice(&go_bytes(from));
+        out.extend_from_slice(b"' '");
+        out.extend_from_slice(&go_bytes(to));
+        out.extend_from_slice(b"'\n");
         out.extend_from_slice(&text);
     }
 }
@@ -204,6 +265,17 @@ pub fn diff_schemas(
     c2: &Config,
     env: &GoEnv,
 ) -> Result<Vec<u8>> {
+    if s.holds_go_bytes() != s2.holds_go_bytes() {
+        // One scope reads escapes as bytes for both texts: a real U+10FF80..U+10FFFF in the
+        // other schema would be misread.
+        let other = if s.holds_go_bytes() { s2 } else { s };
+        if schema_rs::gostr::bytes_hold_escapes(&other.marshal_json()) {
+            return Err(Error::Unsupported(
+                "diff of a schema holding text that is not UTF-8 with one holding U+10FF80..U+10FFFF".into(),
+            ));
+        }
+    }
+    let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes() || s2.holds_go_bytes());
     let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     let md2 = Md::with_east_asian(c2, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     let mut diff = Vec::new();
@@ -214,7 +286,13 @@ pub fn diff_schemas(
     let from = format!("tbls doc {mdsn_a}");
     let mdsn_b = c2.masked_dsn()?;
     let to = format!("tbls doc {mdsn_b}");
-    push_diff(&mut diff, a.as_bytes(), b.as_bytes(), &from, &to);
+    push_diff(
+        &mut diff,
+        &schema_rs::gostr::go_bytes(&a),
+        &schema_rs::gostr::go_bytes(&b),
+        &from,
+        &to,
+    );
 
     let mut diffed: Vec<&str> = Vec::new();
     for &t in &s.tables {
@@ -227,7 +305,13 @@ pub fn diff_schemas(
             Err(_) => String::new(),
         };
         let to = format!("{mdsn_b} {name}");
-        push_diff(&mut diff, a.as_bytes(), b.as_bytes(), &from, &to);
+        push_diff(
+            &mut diff,
+            &schema_rs::gostr::go_bytes(&a),
+            &schema_rs::gostr::go_bytes(&b),
+            &from,
+            &to,
+        );
     }
     for &t in &s2.tables {
         let name = &s2.table(t).name;
@@ -237,7 +321,7 @@ pub fn diff_schemas(
         let from = format!("{mdsn_a} {name}");
         let b = md2.render_table(s2, t)?;
         let to = format!("{mdsn_b} {name}");
-        push_diff(&mut diff, b"", b.as_bytes(), &from, &to);
+        push_diff(&mut diff, b"", &schema_rs::gostr::go_bytes(&b), &from, &to);
     }
     Ok(diff)
 }
@@ -272,6 +356,8 @@ pub fn diff_schema_and_docs(
     c: &Config,
     env: &GoEnv,
 ) -> Result<Vec<u8>> {
+    let (_go_bytes, env) = go_bytes_env(env, s);
+    let env = &env;
     let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     let mut diff = Vec::new();
     let full_path = env.abs(doc_path)?;
@@ -284,7 +370,7 @@ pub fn diff_schema_and_docs(
     let mdsn = c.masked_dsn()?;
     let to = format!("tbls doc {mdsn}");
     let from = gopath::join(doc_path, "README.md");
-    push_diff(&mut diff, &a, buf.as_bytes(), &from, &to);
+    push_diff(&mut diff, &a, &schema_rs::gostr::go_bytes(&buf), &from, &to);
     diffed.push("README.md".into());
 
     // tables
@@ -295,7 +381,7 @@ pub fn diff_schema_and_docs(
         let file = format!("{name}.md");
         let a = read(&gopath::join(&full_path, &file));
         let from = gopath::join(doc_path, &file);
-        push_diff(&mut diff, &a, buf.as_bytes(), &from, &to);
+        push_diff(&mut diff, &a, &schema_rs::gostr::go_bytes(&buf), &from, &to);
         diffed.push(file);
     }
 
@@ -307,7 +393,7 @@ pub fn diff_schema_and_docs(
         let buf = md.render_viewpoint(i, v)?;
         let a = read(&gopath::join(&full_path, &file));
         let from = gopath::join(doc_path, &file);
-        push_diff(&mut diff, &a, buf.as_bytes(), &from, &to);
+        push_diff(&mut diff, &a, &schema_rs::gostr::go_bytes(&buf), &from, &to);
         diffed.push(file);
     }
 

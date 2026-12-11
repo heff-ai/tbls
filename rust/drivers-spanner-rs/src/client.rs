@@ -16,10 +16,6 @@ use crate::{Error, Result};
 pub const USER_AGENT: &str = "spanner-go/v1.96.1";
 /// grpc-go's version in the user agent.
 pub const GRPC_VERSION: &str = "1.84.0";
-/// `x-goog-api-client` of the generated client (`SetGoogleClientInfo("gccl", "1.96.1")`)
-/// as built by Go 1.27.3 with gax v2.27.0, grpc v1.84.0, protobuf v1.36.
-pub const X_GOOG_API_CLIENT: &str =
-    "gl-go/1.27.3 gccl/1.96.1 gapic/1.96.1 gax/2.27.0 grpc/1.84.0 pb/1.36";
 
 const METHOD_CREATE_SESSION: &str = "/google.spanner.v1.Spanner/CreateSession";
 const METHOD_EXECUTE_STREAMING_SQL: &str = "/google.spanner.v1.Spanner/ExecuteStreamingSql";
@@ -215,7 +211,10 @@ impl<'a> Client<'a> {
         )
     }
 
-    /// `sc.md` (+ route-to-leader) + gapic headers + request id.
+    /// `sc.md` (+ route-to-leader) + gapic headers + request id. ADR-019: the generated
+    /// client's `x-goog-api-client: gl-go/<go> gccl/<v> gapic/<v> gax/<v> grpc/<v> pb/<v>`
+    /// (client usage metrics; Spanner and the emulator answer without it) is not sent; the
+    /// static `user-agent: spanner-go/v1.96.1 grpc-go/1.84.0` is kept.
     fn metadata(
         &self,
         params: String,
@@ -223,10 +222,6 @@ impl<'a> Client<'a> {
         route_to_leader: bool,
     ) -> Vec<(String, String)> {
         let mut md = vec![
-            (
-                "x-goog-api-client".to_string(),
-                X_GOOG_API_CLIENT.to_string(),
-            ),
             ("x-goog-request-params".to_string(), params),
             (
                 "google-cloud-resource-prefix".to_string(),

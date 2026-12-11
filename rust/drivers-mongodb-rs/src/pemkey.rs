@@ -459,14 +459,16 @@ pub fn decrypt_pkcs8(der: &[u8], password: &[u8]) -> Result<Vec<u8>> {
     // cipher.Decrypt: Go panics on a wrong IV size or partial blocks.
     let bs = ciph.block_size();
     if iv.len() != bs {
-        return Err(unsupported(
-            "a PBES2 IV of the wrong size (Go panics in cipher.NewCBCDecrypter)",
-        ));
+        // Go panics (ADR-024).
+        return Err(Error::Unsupported(godiag::crash::panic(
+            "cipher.NewCBCDecrypter: IV length must equal block size",
+        )));
     }
     if encrypted.len() % bs != 0 {
-        return Err(unsupported(
-            "PBES2 data that is not whole blocks (Go panics in CryptBlocks)",
-        ));
+        // Go panics (ADR-024).
+        return Err(Error::Unsupported(godiag::crash::panic(
+            "crypto/cipher: input not full blocks",
+        )));
     }
     let plain = ciph.cbc_decrypt(&symkey, iv, encrypted)?;
     match parse_pkcs8_key(&plain)? {
@@ -705,7 +707,8 @@ fn rsa_key(der: &[u8]) -> Result<Option<Vec<u8>>> {
         &qinv.magnitude,
     ) {
         Some(true) => {}
-        Some(false) if !godebug_has("x509rsacrt=0") => return Ok(None),
+        // `GODEBUG=x509rsacrt=0` is ignored (D6): the CRT values are checked as by default.
+        Some(false) => return Ok(None),
         _ => {
             return Err(unsupported(
                 "an RSA client key this port cannot validate as Go",
@@ -852,12 +855,6 @@ fn rsa_check(
         return Some(false);
     }
     Some(true)
-}
-
-/// Whether `GODEBUG` names `setting` (the last occurrence wins in Go; any mention declines).
-fn godebug_has(setting: &str) -> bool {
-    let key = setting.split('=').next().unwrap_or_default();
-    std::env::var("GODEBUG").is_ok_and(|v| v.split(',').any(|kv| kv.trim().starts_with(key)))
 }
 
 /// `pem.Encode` of a block without headers.

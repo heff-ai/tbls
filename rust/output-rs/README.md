@@ -109,3 +109,17 @@ whose JSON loads (39 files); `tests/recorded.rs` does the same in Rust for all 1
 (detect-relations with the external table put back into the arena, outside `tables`).
 The replay is test scaffolding, not part of the crate: it misses a column whose FK
 relation was turned virtual by an `override: true` config relation.
+
+## Text that is not UTF-8 (ADR-018)
+
+For a schema with `holds_go_bytes()`, `output_schema`/`output_table` open a
+`schema_rs::gostr::Scope` and write Go's bytes: names and SQL raw, `escape` (`mdurl.Encode`)
+percent-encodes each byte of 0x80 or more, `escape_mermaid` reads each invalid byte as one rune.
+User templates over such a schema decline (`len`, `slice`, `printf` would need Go's bytes in
+`crates/gotemplate`). Proof: `drivers-sqlite-rs/tests/probes/bytes_probe.py`.
+
+## Wave 9 (2026-12-11): Go panics are crashes (ADR-024)
+
+A user template Go cannot parse (`template.Must`) records `panic: <parse error>`; the nil
+`er.distance` and viewpoint-schema guards record a nil dereference. For `out` the front door
+prints what was written before (nothing for these sites) and the first line, exit 2.

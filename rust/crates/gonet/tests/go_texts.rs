@@ -665,11 +665,18 @@ fn dialer_with(
     d
 }
 
-/// The cgo resolver (glibc's `getaddrinfo`, reproduced): Go's texts from the differential
-/// run (`netdns=cgo`, unknown resolv.conf options, nsswitch sources Go leaves to libc).
+/// The cgo resolver (glibc's `getaddrinfo`, reproduced) of a cgo build without `netgo`
+/// (the non-default `System::cgo_resolver`): Go's texts from the differential run against
+/// such a build (`netdns=cgo`, unknown resolv.conf options, nsswitch sources Go leaves to
+/// libc).
 #[test]
 fn cgo_resolver() {
-    let cgo = |s: &mut System| s.godebug = "netdns=cgo".into();
+    // `GODEBUG=netdns=cgo` is no longer read (D6); `LOCALDOMAIN` defined for Go but not
+    // for glibc (`System::env`) sends every lookup to the cgo resolver in the same way.
+    let cgo = |s: &mut System| {
+        s.cgo_resolver = true;
+        s.localdomain_defined = true;
+    };
     // NXDOMAIN, SERVFAIL, no server: glibc's errors carry no server.
     let d = dialer_with(NS2, NSS, HOSTS, Arc::new(|_, _| nx()), cgo);
     assert_eq!(
@@ -691,7 +698,7 @@ fn cgo_resolver() {
         "dial tcp: lookup db: Temporary failure in name resolution"
     );
     // Unknown options send Go to libc, which ignores them.
-    let d = dialer(
+    let d = dialer_with(
         "nameserver 127.0.0.2\noptions inet6\n",
         NSS,
         HOSTS,
@@ -705,6 +712,7 @@ fn cgo_resolver() {
                 Reply::default()
             }
         }),
+        cgo,
     );
     assert_eq!(lookup(&d, "db"), "OK [127.0.0.1]");
     // inet_aton forms glibc accepts and Go does not parse.
@@ -722,7 +730,7 @@ fn cgo_resolver() {
     );
     // A module dlopen cannot find, last in the list: EAI_SYSTEM with EBUSY.
     let absent = |s: &mut System| {
-        s.godebug = "netdns=cgo".into();
+        cgo(s);
         s.module_override = vec![(b"foo".to_vec(), gonet::glibc::conf::Module::Absent)];
     };
     let d = dialer_with(
@@ -755,6 +763,7 @@ fn cgo_resolver() {
         HOSTS,
         Arc::new(|_, _| nx()),
         |s| {
+            s.cgo_resolver = true;
             s.module_override = vec![(
                 b"mdns4_minimal".to_vec(),
                 gonet::glibc::conf::Module::Absent,
@@ -765,16 +774,9 @@ fn cgo_resolver() {
         text(d.dial("tcp", "x.local:1")),
         "dial tcp: lookup x.local: no such host"
     );
-    // GODEBUG: the last netdns setting wins.
-    let d = dialer_with(NS2, NSS, HOSTS, Arc::new(|_, _| nx()), |s| {
-        s.godebug = "netdns=cgo,netdns=go".into();
-    });
-    assert_eq!(
-        text(d.dial("tcp", "db:1")),
-        "dial tcp: lookup db on 127.0.0.2:53: no such host"
-    );
     // Named ports: libc's /etc/services, then Go's own table.
     let d = dialer_with(NS2, NSS, HOSTS, Arc::new(|_, _| nx()), |s| {
+        s.cgo_resolver = true;
         s.services = gonet::conf::FileState::text("mydb 1/tcp\nhex 0x10/tcp\n");
     });
     assert_eq!(
@@ -787,19 +789,83 @@ fn cgo_resolver() {
     );
     let p = closed_port();
     let d = dialer_with(NS2, NSS, HOSTS, Arc::new(|_, _| nx()), |s| {
+        s.cgo_resolver = true;
         s.services = gonet::conf::FileState::text(&format!("mydb {p}/tcp\n"));
     });
     assert_eq!(
         text(d.dial("tcp", "127.0.0.1:MYDB")),
         format!("dial tcp 127.0.0.1:{p}: connect: connection refused")
     );
+}
+
+/// tbls' released Linux binaries (`netgo`, the default): what the cgo build left to glibc
+/// is Go's own resolver's (texts from the differential run against a `netgo` build of tbls,
+/// `tests/probes/netgo_probe.py`).
+#[test]
+fn netgo_build() {
+    // Unknown resolv.conf options, nsswitch sources other than files/dns, names with `%`:
+    // Go's resolver, its texts name the server.
+    let d = dialer(
+        "nameserver 127.0.0.2\noptions inet6\n",
+        NSS,
+        HOSTS,
+        Arc::new(|_, _| nx()),
+    );
+    assert_eq!(
+        text(d.dial("tcp", "db:1")),
+        "dial tcp: lookup db on 127.0.0.2:53: no such host"
+    );
+    for nss in [
+        "hosts: files resolve [!UNAVAIL=return] dns\n",
+        "hosts: files mdns4_minimal [NOTFOUND=return] dns myhostname\n",
+        "hosts: files dns [!UNAVAIL=return]\n",
+        "hosts files dns\n",
+    ] {
+        let d = dialer(NS2, nss, HOSTS, Arc::new(|_, _| nx()));
+        assert_eq!(
+            text(d.dial("tcp", "x.local:1")),
+            "dial tcp: lookup x.local on 127.0.0.2:53: no such host",
+            "{nss}"
+        );
+    }
+    // glibc's inet_aton forms are all-numeric names to Go (`isDomainName` is false).
+    let d = dialer(NS2, NSS, HOSTS, Arc::new(|_, _| nx()));
+    assert_eq!(lookup(&d, "127.1"), "lookup 127.1: no such host");
+    assert_eq!(
+        text(d.dial("tcp", "a%b:1")),
+        "dial tcp: lookup a%b: no such host"
+    );
+    // LOCALDOMAIN, RES_OPTIONS and HOSTALIASES are glibc's: Go's resolver ignores them.
     let d = dialer_with(NS2, NSS, HOSTS, Arc::new(|_, _| nx()), |s| {
-        s.godebug = "netdns=go".into();
+        s.localdomain_defined = true;
+        s.res_options = "ndots:5 attempts:9".into();
+        s.hostaliases = "/nonexistent".into();
+        s.env = vec![
+            ("LOCALDOMAIN".into(), b"example.com".to_vec()),
+            ("RES_OPTIONS".into(), b"ndots:5 attempts:9".to_vec()),
+            ("HOSTALIASES".into(), b"/nonexistent".to_vec()),
+        ];
+    });
+    assert_eq!(
+        text(d.dial("tcp", "db:1")),
+        "dial tcp: lookup db on 127.0.0.2:53: no such host"
+    );
+    // Named ports: Go's own table and /etc/services only.
+    let p = closed_port();
+    let d = dialer_with(NS2, NSS, HOSTS, Arc::new(|_, _| nx()), |s| {
+        s.services = gonet::conf::FileState::text(&format!("mydb {p}/tcp\n"));
     });
     assert_eq!(
         text(d.dial("tcp", "127.0.0.1:nope")),
         "dial tcp: lookup tcp/nope: unknown port"
     );
+    // `lookupPortMap` lower-cases the service.
+    for svc in ["mydb", "MYDB"] {
+        assert_eq!(
+            text(d.dial("tcp", &format!("127.0.0.1:{svc}"))),
+            format!("dial tcp 127.0.0.1:{p}: connect: connection refused")
+        );
+    }
 }
 
 /// `rotate` in Go's resolver: the AAAA goroutine starts first and draws the first server.

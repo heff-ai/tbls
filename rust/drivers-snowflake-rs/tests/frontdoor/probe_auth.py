@@ -17,6 +17,8 @@ env:   PROBE (Go probe binary), TLSFRONT (tlsfront binary)
 import base64, copy, hashlib, hmac, json, os, re, shutil, socket, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import adr019  # noqa: E402
 CRATE = os.path.abspath(os.path.join(HERE, '../..'))
 FX = os.path.join(CRATE, 'tests/fixtures')
 SCRATCH = '/tmp/claude-0/s/471792556918/scratchpad'
@@ -461,7 +463,6 @@ CASES = [
 UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
 SUBS = [
     (re.compile(r'clientStartTime=\d+'), 'clientStartTime=<ms>'),
-    (re.compile(r'"APPLICATION_PATH":"[^"]*"'), '"APPLICATION_PATH":"<exe>"'),
     (re.compile(r'^time=\S+ ', re.M), 'time=T '),
     (re.compile(r'Connection failed after \S+ milliseconds'), 'Connection failed after D milliseconds'),
     # OCSP times (validity, revocation) of responses made at run time
@@ -539,7 +540,8 @@ def reqs_raw(logf, port, side):
                 TELE[side] += 1
                 continue
             hs = ['%s: %s' % (k, '<n>' if k.lower() == 'content-length' else v) for k, v in r['headers']]
-            out.append(norm('%s %s\n%s\n\n%s' % (r['method'], r['target'], '\n'.join(hs), norm_body(r['body'])), port))
+            body = adr019.go_body(r['body']) if side == 'go' else r['body']
+            out.append(norm('%s %s\n%s\n\n%s' % (r['method'], r['target'], '\n'.join(hs), norm_body(body)), port))
     return out
 
 

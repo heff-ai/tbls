@@ -280,6 +280,17 @@ fn format_range_unified(start: usize, stop: usize) -> String {
 /// Go `difflib.GetUnifiedDiffString(UnifiedDiff{A, B, FromFile, ToFile, Context})` with
 /// `A = SplitLines(a)` and `B = SplitLines(b)`.
 pub fn unified_diff(a: &[u8], b: &[u8], from_file: &str, to_file: &str, context: usize) -> Vec<u8> {
+    unified_diff_bytes(a, b, from_file.as_bytes(), to_file.as_bytes(), context)
+}
+
+/// [`unified_diff`] with labels that are Go strings of any bytes.
+pub fn unified_diff_bytes(
+    a: &[u8],
+    b: &[u8],
+    from_file: &[u8],
+    to_file: &[u8],
+    context: usize,
+) -> Vec<u8> {
     let a_lines = split_lines(a);
     let b_lines = split_lines(b);
     let a_refs: Vec<&[u8]> = a_lines.iter().map(Vec::as_slice).collect();
@@ -291,8 +302,11 @@ pub fn unified_diff(a: &[u8], b: &[u8], from_file: &str, to_file: &str, context:
         if !started {
             started = true;
             if !from_file.is_empty() || !to_file.is_empty() {
-                out.extend_from_slice(format!("--- {from_file}\n").as_bytes());
-                out.extend_from_slice(format!("+++ {to_file}\n").as_bytes());
+                out.extend_from_slice(b"--- ");
+                out.extend_from_slice(from_file);
+                out.extend_from_slice(b"\n+++ ");
+                out.extend_from_slice(to_file);
+                out.push(b'\n');
             }
         }
         let (Some(first), Some(last)) = (g.first(), g.last()) else {

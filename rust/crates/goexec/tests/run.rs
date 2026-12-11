@@ -142,6 +142,7 @@ fn run_spec_argv0_stderr_timeout_lookpath() {
         argv: &argv,
         env: &[],
         stdin: goexec::Stdin::Null,
+        stdout: goexec::Stdout::Capture,
         stderr: goexec::Stderr::Capture,
         timeout: None,
     })
@@ -156,6 +157,7 @@ fn run_spec_argv0_stderr_timeout_lookpath() {
         argv: &[b"slow".to_vec()],
         env: &[],
         stdin: goexec::Stdin::Null,
+        stdout: goexec::Stdout::Capture,
         stderr: goexec::Stderr::Inherit,
         timeout: Some(std::time::Duration::from_millis(200)),
     })
@@ -164,7 +166,10 @@ fn run_spec_argv0_stderr_timeout_lookpath() {
     assert_eq!(f.wait_error().as_deref(), Some("signal: killed"));
     // exec.LookPath.
     let path = format!("/nonexistent:{}", d.display());
-    assert_eq!(goexec::look_path("tool", &path), (format!("{}/tool", d.display()), None));
+    assert_eq!(
+        goexec::look_path("tool", &path),
+        (format!("{}/tool", d.display()), None)
+    );
     assert_eq!(
         goexec::look_path("nope", &path).1.as_deref(),
         Some("exec: \"nope\": executable file not found in $PATH")

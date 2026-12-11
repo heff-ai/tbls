@@ -49,3 +49,24 @@ the fallback does not run the driver twice.
 `unsafe` is confined to `src/sys.rs`: `sigaddset` for real-time signals (nix's `Signal` has no
 variants for them) and `waitpid` with the raw status (nix rejects real-time termination
 signals).
+
+## The general runner (ADR-020, 2026-12-11)
+
+`run_spec(&Spec)` is `exec.CommandContext(ctx, name, args...)` + `Start` + `Wait` for the
+authentication integrations Go runs (AWS `credential_process`, `gh auth token`, the
+`databricks` and `az` CLIs, the browser opener): `Spec.path` is the resolved path
+(`command_path(name, PATH)`: a name that is its own base name goes through `look_path`, Go's
+`exec.LookPath` with the `ErrDot` error for matches in relative `PATH` entries, any other name
+is used as given), `argv` includes argv[0] (the name as given), the environment is `Cmd.Env`
+before `dedupEnv`, stdin `/dev/null` or fd 0, stdout and stderr a pipe or fd 1 / fd 2 (Go's
+order of setup: stdin, stdout pipe, stderr pipe), the same signal mask and defaults as above,
+and an optional deadline after which the child is sent SIGKILL (`Cmd.Cancel`); `Wait` reaps the
+child (`waitid(WNOWAIT)` first, so the kill never hits a reused pid), then reads the pipes to
+EOF as Go does without `WaitDelay` (a grandchild holding stdout keeps it waiting).
+`Finished::wait_error()` is `Cmd.Wait`'s error text. `safeexec_look_path` is
+`github.com/cli/safeexec`'s lookup (ErrDot accepted). Windows: `look_path` follows safeexec
+(`PATHEXT`, no current directory; os/exec also tries the current directory with `ErrDot`) and
+`run_spec` uses `CreateProcessW` through `std::process` with the arguments joined by
+`windows_escape_arg` (Go's `syscall.EscapeArg`) and passed raw; neither was run on Windows.
+Tests: `tests/run.rs` `run_spec_argv0_stderr_timeout_lookpath`; end to end in the probes of
+`crates/awscore`, `datasource-github-rs`, `drivers-databricks-rs` and `drivers-snowflake-rs`.

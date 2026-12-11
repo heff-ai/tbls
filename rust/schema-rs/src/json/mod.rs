@@ -61,6 +61,7 @@ impl Schema {
 
     /// Go `json.Marshal(s)` (the custom `Schema.MarshalJSON`): compact, no newline.
     pub fn marshal_json(&self) -> Vec<u8> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let mut out = Vec::new();
         self.schema_json().write(&mut out, false, 0);
         out
@@ -69,6 +70,7 @@ impl Schema {
     /// `output/json` `OutputSchema`: `inline` is compact, otherwise
     /// `SetIndent("", "  ")`; both end with a newline.
     pub fn to_json_output(&self, inline: bool) -> Vec<u8> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let mut out = Vec::new();
         self.schema_json().write(&mut out, !inline, 0);
         out.push(b'\n');
@@ -77,6 +79,7 @@ impl Schema {
 
     /// Go `json.Marshal(t)` of a table (`Table.MarshalJSON`).
     pub fn table_marshal_json(&self, t: TableId) -> Vec<u8> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let mut out = Vec::new();
         self.table_json(t).write(&mut out, false, 0);
         out
@@ -84,6 +87,7 @@ impl Schema {
 
     /// `output/json` `OutputTable`.
     pub fn table_to_json_output(&self, t: TableId, inline: bool) -> Vec<u8> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let mut out = Vec::new();
         self.table_json(t).write(&mut out, !inline, 0);
         out.push(b'\n');
@@ -92,6 +96,7 @@ impl Schema {
 
     /// Go `json.Marshal(c)` of a column (`Column.MarshalJSON`).
     pub fn column_marshal_json(&self, c: ColumnId) -> Vec<u8> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let mut out = Vec::new();
         self.column_json(c).write(&mut out, false, 0);
         out
@@ -99,6 +104,7 @@ impl Schema {
 
     /// Go `json.Marshal(r)` of a relation (`Relation.MarshalJSON`).
     pub fn relation_marshal_json(&self, r: RelationId) -> Vec<u8> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let mut out = Vec::new();
         self.relation_json(r).write(&mut out, false, 0);
         out

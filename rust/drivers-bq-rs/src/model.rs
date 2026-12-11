@@ -1,17 +1,19 @@
 //! What `cloud.google.com/go/bigquery` makes of the decoded responses
 //! (`bqToDatasetMetadata`, `TableIterator.fetch` / `bqToTable`, `bqToTableMetadata`), limited
 //! to what tbls reads, plus every error and panic those conversions can produce: a panic
-//! (nil pointer dereference: tbls crashes) is `Unsupported`, an error is Go's text.
+//! (nil pointer dereference: tbls crashes) is recorded as a Go crash and returned as
+//! `Unsupported` (ADR-024: the front door prints Go's first line and exits 2), an error is
+//! Go's text.
 
 use schema_rs::{Error, Result};
 
 use crate::gojson::{Kind, Val};
 use crate::gotypes::{self, TYPES};
 
+/// Go dereferences a nil pointer converting `what` (ADR-024).
 fn panic_decline(what: &str) -> Error {
-    Error::Unsupported(format!(
-        "Go panics (nil pointer dereference) converting {what}"
-    ))
+    let _ = what;
+    Error::Unsupported(godiag::crash::nil_dereference())
 }
 
 /// A decoded value with its Go type.

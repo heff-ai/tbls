@@ -7,7 +7,10 @@
 //! tbls' `error` level) and leaves the cache unused, as here.
 //!
 //! On macOS and Windows gosnowflake keeps these tokens in the OS keychain (99designs/keyring):
-//! not reproduced, the callers decline ([`supported`]).
+//! [`crate::keyring`]. [`storage`] is gosnowflake's `credentialsStorage` for the platform.
+
+// The file cache is only used on Linux; elsewhere its helpers are compiled but idle.
+#![cfg_attr(not(unix), allow(dead_code))]
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -55,15 +58,38 @@ pub enum Spec {
     },
 }
 
-/// Whether this platform's credential storage is reproduced (the file cache on Linux).
-pub fn supported() -> Result<()> {
-    if std::env::consts::OS == "linux" {
-        Ok(())
-    } else {
-        Err(unsupported(
-            "gosnowflake's credential cache outside Linux is the OS keychain (99designs/keyring): needs the user's approval",
-        ))
+/// gosnowflake's `secureStorageManager` operations (failures are debug lines in Go: they
+/// leave the cache unused).
+pub trait Store {
+    /// `getCredential` ("" when absent).
+    fn get(&self, spec: &Spec) -> Result<String>;
+    /// `setCredential` (an empty value is not stored).
+    fn set(&self, spec: &Spec, value: &str) -> Result<()>;
+    /// `deleteCredential`.
+    fn delete(&self, spec: &Spec) -> Result<()>;
+}
+
+/// `credentialsStorage`: the file cache on Linux (`None`, the no-op manager, when no cache
+/// directory is usable), the OS keychain on macOS and Windows, nothing elsewhere.
+pub fn storage() -> Option<Box<dyn Store>> {
+    #[cfg(target_os = "linux")]
+    {
+        FileCache::open().map(|c| Box::new(c) as Box<dyn Store>)
     }
+    #[cfg(any(target_os = "macos", windows))]
+    {
+        Some(Box::new(crate::keyring::os_keyring()))
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+    {
+        None
+    }
+}
+
+/// Kept for callers that check before using the cache: every platform tbls ships for is
+/// reproduced.
+pub fn supported() -> Result<()> {
+    Ok(())
 }
 
 /// `hostWithOptionalPort`.
@@ -117,6 +143,16 @@ pub fn id_token_spec(cfg: &Config) -> Spec {
 pub fn oauth_access_token_spec(cfg: &Config) -> Spec {
     Spec::OAuth {
         tt: TokenType::OauthAccessToken,
+        idp: oauth_token_request_url(cfg),
+        snowflake: host_with_optional_port(cfg),
+        username: cfg.user.clone(),
+        role: cfg.role.clone(),
+    }
+}
+
+pub fn oauth_refresh_token_spec(cfg: &Config) -> Spec {
+    Spec::OAuth {
+        tt: TokenType::OauthRefreshToken,
         idp: oauth_token_request_url(cfg),
         snowflake: host_with_optional_port(cfg),
         username: cfg.user.clone(),
@@ -268,6 +304,18 @@ impl Spec {
     }
 }
 
+impl Store for FileCache {
+    fn get(&self, spec: &Spec) -> Result<String> {
+        FileCache::get(self, spec)
+    }
+    fn set(&self, spec: &Spec, value: &str) -> Result<()> {
+        FileCache::set(self, spec, value)
+    }
+    fn delete(&self, spec: &Spec) -> Result<()> {
+        FileCache::delete(self, spec)
+    }
+}
+
 /// `fileBasedSecureStorageManager` (`None` from [`FileCache::open`]: the no-op manager).
 #[derive(Debug, Clone)]
 pub struct FileCache {
@@ -282,7 +330,7 @@ fn env(k: &str) -> String {
 
 #[cfg(not(unix))]
 impl FileCache {
-    /// Not reproduced outside Linux ([`supported`] declines first).
+    /// The file cache is only used on Linux ([`storage`]).
     pub fn open() -> Option<FileCache> {
         None
     }

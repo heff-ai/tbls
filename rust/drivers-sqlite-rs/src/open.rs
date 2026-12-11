@@ -1039,7 +1039,7 @@ mod unix {
         let e = match rw {
             Ok(_) => {
                 journal_deletable(&journal)?;
-                return Ok(None);
+                return super_journal_error(&journal);
             }
             Err(e) => e,
         };
@@ -1059,6 +1059,105 @@ mod unix {
             "unable to open database file: {}",
             errno_text(n)?
         ))))
+    }
+
+    /// `pager_delsuper`, read-only: after a hot journal that names an existing super-journal
+    /// (a multi-database commit) is played back and deleted, SQLite reads the super-journal's
+    /// list of child journals, and deletes it unless a child that still exists names it. The
+    /// reads can fail (a super-journal or child that is a directory: `disk I/O error: is a
+    /// directory`, Go exit 1 after the rollback); the delete itself is left undone (D10: the
+    /// user's files are never modified), and declined like the journal's when SQLite could not
+    /// do it.
+    fn super_journal_error(journal: &Path) -> Result<Option<Error>> {
+        use std::io::{Seek, SeekFrom};
+        use std::os::unix::fs::MetadataExt;
+        let Ok(j) = std::fs::read(journal) else {
+            return Ok(None);
+        };
+        let Some(name) = sqlite_catalog::super_journal_name(&j) else {
+            return Ok(None);
+        };
+        let sup = Path::new(OsStr::from_bytes(&name));
+        // unixAccess(SQLITE_ACCESS_EXISTS): a missing (or empty) super-journal means the
+        // transaction committed: no playback, no delsuper.
+        let exists = |p: &Path| std::fs::metadata(p).is_ok_and(|m| !m.is_file() || m.len() > 0);
+        if !exists(sup) {
+            return Ok(None);
+        }
+        let read_err = |e: &std::io::Error| -> Result<Option<Error>> {
+            Ok(Some(go(format!(
+                "disk I/O error: {}",
+                errno_text(os_errno(e)?)?
+            ))))
+        };
+        // unixOpen(SQLITE_OPEN_READONLY) + unixFileSize + unixRead of the whole file.
+        let open = |p: &Path| -> Result<File> {
+            let m = std::fs::metadata(p).map_err(|e| unsupported(format!("stat: {e}")))?;
+            if !m.is_file() && !m.is_dir() {
+                // A FIFO or device: SQLite's open/read would block or read a device.
+                return Err(unsupported("a super-journal that is not a regular file"));
+            }
+            File::open(p)
+                .map_err(|e| unsupported(format!("opening a super-journal or child journal: {e}")))
+        };
+        let mut f = open(sup)?;
+        let n = f
+            .metadata()
+            .map_err(|e| unsupported(format!("fstat: {e}")))?
+            .len();
+        let mut list = Vec::new();
+        if n > 0
+            && let Err(e) = (&mut f).take(n).read_to_end(&mut list)
+        {
+            return read_err(&e);
+        }
+        // The journal played back is already deleted when SQLite walks the children.
+        let me = std::fs::metadata(journal).ok().map(|m| (m.dev(), m.ino()));
+        for child in list.split(|&c| c == 0) {
+            if child.is_empty() {
+                continue;
+            }
+            let cp = Path::new(OsStr::from_bytes(child));
+            if !exists(cp) {
+                continue;
+            }
+            let cm = std::fs::metadata(cp).ok().map(|m| (m.dev(), m.ino()));
+            if cm.is_some() && cm == me {
+                continue;
+            }
+            let mut c = open(cp)?;
+            let sz = c
+                .metadata()
+                .map_err(|e| unsupported(format!("fstat: {e}")))?
+                .len();
+            // readSuperJournal: the first read is the 4-byte length at szJ-16.
+            if sz >= 16 {
+                let mut b = [0u8; 4];
+                if let Err(e) = c
+                    .seek(SeekFrom::Start(sz - 16))
+                    .and_then(|_| c.read_exact(&mut b))
+                {
+                    return read_err(&e);
+                }
+            }
+            let mut cj = Vec::new();
+            if let Err(e) = c
+                .seek(SeekFrom::Start(0))
+                .and_then(|_| c.read_to_end(&mut cj))
+            {
+                return read_err(&e);
+            }
+            if sqlite_catalog::super_journal_name(&cj).is_some_and(|s| s == name) {
+                // A live child still names it: SQLite keeps the super-journal.
+                return Ok(None);
+            }
+        }
+        // SQLite would unlink the super-journal here.
+        if std::fs::metadata(sup).is_ok_and(|m| m.is_dir()) {
+            return Ok(Some(go(format!("disk I/O error: {}", errno_text(EISDIR)?))));
+        }
+        journal_deletable(sup)?;
+        Ok(None)
     }
 
     /// Whether `unlink(2)` of the played-back journal would succeed: write and search

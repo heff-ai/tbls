@@ -62,6 +62,7 @@ pub fn execute(command: &str, env: &Env, timeout: std::time::Duration) -> OpResu
         argv: &argv,
         env: &environ,
         stdin: goexec::Stdin::Inherit,
+        stdout: goexec::Stdout::Capture,
         stderr: goexec::Stderr::Inherit,
         timeout: Some(timeout),
     };
@@ -87,6 +88,168 @@ pub fn execute(command: &str, env: &Env, timeout: std::time::Duration) -> OpResu
         out = replace_all(&out, b"\\\"", b"\"");
     }
     Ok(out)
+}
+
+/// A record holding only the document's (last) `Expiration` member.
+fn expiration_only(out: &[u8]) -> gojson::Rec {
+    let mut raw = None;
+    if let JKind::Object(members) = gojson::parse_valid(out).kind {
+        for (k, v) in members {
+            if k.eq_ignore_ascii_case("expiration") {
+                raw = out.get(v.start..v.end).map(<[u8]>::to_vec);
+            }
+        }
+    }
+    let mut rec = gojson::Rec::default();
+    rec.vals.push(("Expiration", gojson::Val::Raw(raw)));
+    rec
+}
+
+/// When decoding failed: whether the failing member that comes first is `Expiration`
+/// (`Some(true)`: its error is the one Go reports), another field (`Some(false)`), or unclear
+/// (`None`: a non-ASCII member name `encoding/json` may fold onto a field).
+fn expiration_fails_first(out: &[u8]) -> Option<bool> {
+    let JKind::Object(members) = gojson::parse_valid(out).kind else {
+        return Some(false);
+    };
+    for (k, v) in members {
+        if !k.is_ascii() {
+            return None;
+        }
+        let k = k.to_ascii_lowercase();
+        let bad = match k.as_str() {
+            "expiration" => match &v.kind {
+                JKind::Null => false,
+                JKind::String(s) => gcpauth::gotime::parse_rfc3339(s).is_err(),
+                _ => true,
+            },
+            "version" => match &v.kind {
+                JKind::Null => false,
+                JKind::Number(n) => n.parse::<i64>().is_err(),
+                _ => true,
+            },
+            "accesskeyid" | "secretaccesskey" | "sessiontoken" | "accountid" => {
+                !matches!(v.kind, JKind::Null | JKind::String(_))
+            }
+            _ => false,
+        };
+        if bad {
+            return Some(k == "expiration");
+        }
+    }
+    Some(false)
+}
+
+/// What replaces a secret value in an echoed process output (Go's `url.URL.Redacted` mask,
+/// as `godiag` uses it).
+pub const MASK: &[u8] = b"xxxxx";
+
+/// The member names whose string values are secrets, folded as `encoding/json` matches
+/// field names (case-insensitively, `U+017F` as `s`, `U+212A` as `k`).
+fn is_secret_member(raw_key: &[u8]) -> bool {
+    let key = json_unescape_lossy(raw_key);
+    let folded: String = key
+        .chars()
+        .map(|c| match c {
+            '\u{17f}' => 's',
+            '\u{212a}' => 'k',
+            c => c.to_ascii_lowercase(),
+        })
+        .collect();
+    matches!(folded.as_str(), "secretaccesskey" | "sessiontoken")
+}
+
+/// The text of a JSON string's contents (escapes decoded; invalid escapes kept as written).
+fn json_unescape_lossy(raw: &[u8]) -> String {
+    let s = String::from_utf8_lossy(raw);
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match it.next() {
+            Some('u') => {
+                let hex: String = (0..4).filter_map(|_| it.next()).collect();
+                match u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+                    Some(ch) => out.push(ch),
+                    None => {
+                        out.push_str("\\u");
+                        out.push_str(&hex);
+                    }
+                }
+            }
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some('r') => out.push('\r'),
+            Some('b') => out.push('\u{8}'),
+            Some('f') => out.push('\u{c}'),
+            Some(o) => out.push(o),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+/// The end of the JSON string starting at `start` (the index of its opening quote): the index
+/// after the closing quote and `true`, or `b.len()` and `false` when it is not terminated.
+fn string_end(b: &[u8], start: usize) -> (usize, bool) {
+    let mut i = start + 1;
+    while let Some(&c) = b.get(i) {
+        match c {
+            b'\\' => i += 2,
+            b'"' => return (i + 1, true),
+            _ => i += 1,
+        }
+    }
+    (b.len(), false)
+}
+
+/// `out` with the string value of every `"SecretAccessKey"` / `"SessionToken"` member
+/// replaced by [`MASK`] (lexically, so that malformed or cut-off output is masked too; an
+/// unterminated secret value is masked to the end).
+pub fn mask_secret_members(out: &[u8]) -> Vec<u8> {
+    let ws = |c: u8| matches!(c, b' ' | b'\t' | b'\r' | b'\n');
+    let mut res = Vec::with_capacity(out.len());
+    let mut i = 0;
+    while i < out.len() {
+        let c = out.get(i).copied().unwrap_or_default();
+        if c != b'"' {
+            res.push(c);
+            i += 1;
+            continue;
+        }
+        let (key_end, key_closed) = string_end(out, i);
+        res.extend_from_slice(out.get(i..key_end).unwrap_or_default());
+        let mut k = key_end;
+        while out.get(k).copied().is_some_and(ws) {
+            k += 1;
+        }
+        if !key_closed
+            || out.get(k) != Some(&b':')
+            || !is_secret_member(out.get(i + 1..key_end - 1).unwrap_or_default())
+        {
+            i = key_end;
+            continue;
+        }
+        let mut v = k + 1;
+        while out.get(v).copied().is_some_and(ws) {
+            v += 1;
+        }
+        if out.get(v) != Some(&b'"') {
+            i = key_end;
+            continue;
+        }
+        let (v_end, v_closed) = string_end(out, v);
+        res.extend_from_slice(out.get(key_end..=v).unwrap_or_default());
+        res.extend_from_slice(MASK);
+        if v_closed {
+            res.push(b'"');
+        }
+        i = v_end;
+    }
+    res
 }
 
 fn replace_all(b: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
@@ -129,8 +292,11 @@ static RESPONSE: StructDef = StructDef {
 pub fn parse_output(out: &[u8]) -> OpResult<Credentials> {
     let unsupported = |u: String| Err(OpError::Unsupported(u));
     let parse_failed = |e: String| {
-        // fmt %s of the raw output: the bytes as they are.
-        match std::str::from_utf8(out) {
+        // fmt %s of the raw output: the bytes as they are, except that the values of the
+        // secret members (`SecretAccessKey`, `SessionToken`) are masked: Go prints them, the
+        // port never prints a secret (RULES, ADR-020 "Deviations").
+        let masked = mask_secret_members(out);
+        match std::str::from_utf8(&masked) {
             Ok(o) => Err(provider_error(format!(
                 "parse failed of process output: {o}, error: {e}"
             ))),
@@ -143,27 +309,51 @@ pub fn parse_output(out: &[u8]) -> OpResult<Credentials> {
         }
         return parse_failed(t);
     }
+    // encoding/json (json/v2 underneath): the first failing member in document order is the
+    // error reported, a type error or the time.Parse error of `Expiration`.
     let rec = match gojson::unmarshal_struct(out, &RESPONSE) {
         Ok(r) => r,
-        Err(gojson::DecodeError::Go(t)) => return parse_failed(t),
+        Err(gojson::DecodeError::Go(t)) => match expiration_fails_first(out) {
+            Some(false) => return parse_failed(t),
+            Some(true) => {
+                // The Expiration error, below, is the first one: decode the rest leniently.
+                expiration_only(out)
+            }
+            None => {
+                return unsupported(
+                    "a credential_process output with a non-ASCII member name and an error".into(),
+                );
+            }
+        },
         Err(gojson::DecodeError::Unsupported(u)) => return unsupported(u),
     };
     let expires = match rec.raw("Expiration") {
         None => None,
         Some(raw) => match gojson::parse_valid(&raw).kind {
             JKind::Null => None,
-            JKind::String(s) => match crate::endpointcreds::parse_rfc3339(&s) {
-                Some(n) => Some(n),
-                None => {
+            JKind::String(s) => match gcpauth::gotime::parse_rfc3339(&s) {
+                // Nanoseconds beyond i64 (years before 1678 or after 2262) are clamped:
+                // the value only decides whether the credentials have expired.
+                Ok(t) => {
+                    Some(i64::try_from(t.0).unwrap_or(if t.0 < 0 { i64::MIN } else { i64::MAX }))
+                }
+                Err(Some(t)) => return parse_failed(t),
+                Err(None) => {
                     return unsupported(format!(
-                        "a credential_process Expiration Go's time.Time may reject ({s})"
+                        "a credential_process Expiration time.Parse may treat specially ({s})"
                     ));
                 }
             },
-            _ => {
-                return unsupported(
-                    "a non-string credential_process Expiration (time.Time.UnmarshalJSON)".into(),
-                );
+            k => {
+                let what = match k {
+                    JKind::Number(_) => "number",
+                    JKind::Bool(_) => "bool",
+                    JKind::Array(_) => "array",
+                    _ => "object",
+                };
+                return parse_failed(format!(
+                    "json: cannot unmarshal {what} into Go struct field CredentialProcessResponse.Expiration of type time.Time"
+                ));
             }
         },
     };
@@ -225,6 +415,39 @@ mod tests {
             err(""),
             "process provider error: parse failed of process output: , error: unexpected end of JSON input"
         );
+    }
+
+    #[test]
+    fn secrets_never_echoed() {
+        let m = |s: &str| String::from_utf8(mask_secret_members(s.as_bytes())).unwrap();
+        assert_eq!(
+            m(
+                r#"{"AccessKeyId":"AK","SecretAccessKey":"S1","SessionToken" : "T\"1","Expiration":"x"}"#
+            ),
+            r#"{"AccessKeyId":"AK","SecretAccessKey":"xxxxx","SessionToken" : "xxxxx","Expiration":"x"}"#
+        );
+        assert_eq!(
+            m(r#"{"secretaccesskey":"S","SESSIONTOKEN":"T","sessiontoken":5}"#),
+            r#"{"secretaccesskey":"xxxxx","SESSIONTOKEN":"xxxxx","sessiontoken":5}"#
+        );
+        assert_eq!(
+            m("{\"\u{17f}ecretAccessKey\":\"S\"}"),
+            "{\"\u{17f}ecretAccessKey\":\"xxxxx\"}"
+        );
+        // Cut off inside the secret: masked to the end.
+        assert_eq!(
+            m(r#"{"SecretAccessKey":"abc\"#),
+            r#"{"SecretAccessKey":"xxxxx"#
+        );
+        assert_eq!(m(r#"{"SecretAccessKey""#), r#"{"SecretAccessKey""#);
+        assert_eq!(m("plain text"), "plain text");
+        let e = err(
+            r#"{"Version":1,"AccessKeyId":"A","SecretAccessKey":"TOPSECRET","SessionToken":"STOK","Expiration":"tomorrow"}"#,
+        );
+        assert!(!e.contains("TOPSECRET") && !e.contains("STOK"), "{e}");
+        assert!(e.contains(r#""SecretAccessKey":"xxxxx""#), "{e}");
+        let e = err(r#"{"Version":1,"SecretAccessKey":"TOPSECRET",}"#);
+        assert!(!e.contains("TOPSECRET"), "{e}");
     }
 
     #[test]

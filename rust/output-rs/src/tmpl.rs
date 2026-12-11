@@ -91,6 +91,13 @@ pub fn execute<'a>(name: &str, text: &str, dict: &'a Dict, data: Val<'a>) -> Res
         }
         Err(gotemplate::Error::Unsupported(u)) => return Err(Error::Unsupported(u)),
     };
+    if schema_rs::gostr::active() {
+        // ADR-018: the schema holds text that is not UTF-8. A template's `len`, `slice`,
+        // `index` and `printf` would have to see Go's bytes; crates/gotemplate does not yet.
+        return Err(Error::Unsupported(
+            "a user template over text that is not UTF-8".into(),
+        ));
+    }
     let (out, err) = t.execute(Some(data));
     match err {
         None => Ok(Rendered { out, err: None }),

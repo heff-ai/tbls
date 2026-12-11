@@ -10,6 +10,12 @@
 //! `telemetry.go` stderr lines are left out of the expectation (and counted), and the port
 //! must send no `/telemetry/send` request at all. The Go runs had platform detection off
 //! (`SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true`), which is what the port always sends.
+//!
+//! ADR-019 (client identification): the login's `CLIENT_ENVIRONMENT` leaves out Go's
+//! `omitempty` descriptive fields (`OS_DETAILS`, `ISA`, `CORE_*`, `CGO_ENABLED`,
+//! `LINKING_MODE`, `LIBC_*`) and sends `APPLICATION_PATH` `unknown`. [`adr019_go_body`]
+//! applies exactly that to Go's recorded bodies (only Go's); the port's bodies are compared
+//! as sent, and must not contain any of those fields.
 
 mod common;
 
@@ -36,8 +42,6 @@ fn norm_text(s: &str) -> String {
     let s = cst.replace_all(&s, "clientStartTime=<ms>");
     let ts = Regex::new(r#""timestamp":\d+"#).unwrap();
     let s = ts.replace_all(&s, "\"timestamp\":0");
-    let app = Regex::new(r#""APPLICATION_PATH":"[^"]*""#).unwrap();
-    let s = app.replace_all(&s, "\"APPLICATION_PATH\":\"<exe>\"");
     let stack = Regex::new(r#""Stacktrace":"(\\.|[^"\\])*""#).unwrap();
     let mut s = stack
         .replace_all(&s, "\"Stacktrace\":\"<stack>\"")
@@ -46,22 +50,13 @@ fn norm_text(s: &str) -> String {
     // host, where it matched exactly: set TBLS_SNOWFLAKE_STRICT_ENV=1 to compare it).
     if std::env::var_os("TBLS_SNOWFLAKE_STRICT_ENV").is_none() {
         for (re, rep) in [
-            (r#""OS_DETAILS":\{[^}]*\},"#, ""),
-            (
-                r#""(OS|OS_VERSION|ISA|LINKING_MODE|LIBC_FAMILY|LIBC_VERSION)":"[^"]*""#,
-                "\"$1\":\"<env>\"",
-            ),
+            (r#""(OS|OS_VERSION)":"[^"]*""#, "\"$1\":\"<env>\""),
             (
                 r"Go/2\.4\.0 \([a-z0-9]+-[a-z0-9]+\)",
                 "Go/2.4.0 (<os>-<arch>)",
             ),
         ] {
             s = Regex::new(re).unwrap().replace_all(&s, rep).into_owned();
-        }
-        // A machine without a libc mapped (or /etc/os-release) omits the fields.
-        for k in ["LIBC_FAMILY", "LIBC_VERSION"] {
-            let re = Regex::new(&format!(r#","{k}":"<env>""#)).unwrap();
-            s = re.replace_all(&s, "").into_owned();
         }
     }
     s
@@ -87,7 +82,45 @@ fn norm_jwt(s: &str) -> String {
     .into_owned()
 }
 
-fn norm_request(r: &Value, port: &str) -> (String, String) {
+/// The `CLIENT_ENVIRONMENT` members ADR-019 drops (Go writes each with a leading comma).
+const ADR019_DROPPED: [&str; 9] = [
+    r#","OS_DETAILS":\{[^}]*\}"#,
+    r#","ISA":"[^"]*""#,
+    r#","CORE_VERSION":"(\\.|[^"\\])*""#,
+    r#","CORE_LOAD_ERROR":"(\\.|[^"\\])*""#,
+    r#","CORE_FILE_NAME":"(\\.|[^"\\])*""#,
+    r#","CGO_ENABLED":(true|false)"#,
+    r#","LINKING_MODE":"[^"]*""#,
+    r#","LIBC_FAMILY":"[^"]*""#,
+    r#","LIBC_VERSION":"[^"]*""#,
+];
+
+/// Go's recorded body as the port sends it under ADR-019: the dropped `CLIENT_ENVIRONMENT`
+/// members removed and a non-empty `APPLICATION_PATH` replaced by `unknown`.
+fn adr019_go_body(body: &str) -> String {
+    let mut s = body.to_string();
+    for re in ADR019_DROPPED {
+        s = Regex::new(re).unwrap().replace_all(&s, "").into_owned();
+    }
+    Regex::new(r#""APPLICATION_PATH":"(\\.|[^"\\])+""#)
+        .unwrap()
+        .replace_all(&s, "\"APPLICATION_PATH\":\"unknown\"")
+        .into_owned()
+}
+
+#[test]
+fn adr019_normalization() {
+    let go = r#"{"CLIENT_ENVIRONMENT":{"APPLICATION":"tbls","APPLICATION_PATH":"/home/u/bin/tbls","OS":"linux","OS_VERSION":"Linux-6.1","OS_DETAILS":{"ID":"debian","NAME":"Debian"},"ISA":"amd64","OCSP_MODE":"FAIL_OPEN","GO_VERSION":"go1.27.3","PLATFORM":["disabled"],"CORE_LOAD_ERROR":"Minicore is disabled at compile time (built with -tags minicore_disabled)","CGO_ENABLED":true,"LINKING_MODE":"dynamic","LIBC_FAMILY":"glibc","LIBC_VERSION":"2.36"}}"#;
+    assert_eq!(
+        adr019_go_body(go),
+        r#"{"CLIENT_ENVIRONMENT":{"APPLICATION":"tbls","APPLICATION_PATH":"unknown","OS":"linux","OS_VERSION":"Linux-6.1","OCSP_MODE":"FAIL_OPEN","GO_VERSION":"go1.27.3","PLATFORM":["disabled"]}}"#
+    );
+    // The authenticator request's empty path stays empty.
+    let e = r#"{"APPLICATION_PATH":""}"#;
+    assert_eq!(adr019_go_body(e), e);
+}
+
+fn norm_request(r: &Value, port: &str, go: bool) -> (String, String) {
     let method = r["method"].as_str().unwrap_or("");
     let target = norm_text(r["target"].as_str().unwrap_or(""));
     let mut headers = Vec::new();
@@ -99,7 +132,19 @@ fn norm_request(r: &Value, port: &str) -> (String, String) {
         }
         headers.push(format!("{k}: {v}"));
     }
-    let body = norm_jwt(&norm_text(r["body"].as_str().unwrap_or("")));
+    let raw = r["body"].as_str().unwrap_or("");
+    let raw = if go {
+        adr019_go_body(raw)
+    } else {
+        for re in ADR019_DROPPED {
+            assert!(
+                !Regex::new(re).unwrap().is_match(raw),
+                "ADR-019: the port sent {re}"
+            );
+        }
+        raw.to_string()
+    };
+    let body = norm_jwt(&norm_text(&raw));
     let path = target.split('?').next().unwrap_or("").to_string();
     (
         path,
@@ -107,11 +152,11 @@ fn norm_request(r: &Value, port: &str) -> (String, String) {
     )
 }
 
-fn norm_requests(rs: &[Value], port: &str) -> (Vec<String>, Vec<String>) {
+fn norm_requests(rs: &[Value], port: &str, go: bool) -> (Vec<String>, Vec<String>) {
     let mut main = Vec::new();
     let mut chunks = Vec::new();
     for r in rs {
-        let (path, text) = norm_request(r, port);
+        let (path, text) = norm_request(r, port, go);
         if path.starts_with("/chunks/") {
             chunks.push(text);
         } else {
@@ -332,8 +377,8 @@ fn replay_cases(transport: Option<Arc<dyn Transport>>) {
                 "{rust_tele} /telemetry/send request(s) (ADR-019: none)"
             ));
         }
-        let (wm, wc) = norm_requests(&want_reqs, &port);
-        let (gm, gc) = norm_requests(&got_reqs, &port);
+        let (wm, wc) = norm_requests(&want_reqs, &port, true);
+        let (gm, gc) = norm_requests(&got_reqs, &port, false);
         if wm != gm {
             let n = wm.len().max(gm.len());
             for i in 0..n {

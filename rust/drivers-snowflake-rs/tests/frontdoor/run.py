@@ -21,6 +21,8 @@ CRATE = os.path.abspath(os.path.join(HERE, '../..'))
 sys.path.insert(0, os.path.join(CRATE, '../scripts'))
 import frontdoor_cloud as fc  # noqa: E402
 import frontdoor_matrix as fm  # noqa: E402
+sys.path.insert(0, HERE)
+import adr019  # noqa: E402
 
 FX = os.path.join(CRATE, 'tests/fixtures')
 MOCK = os.path.join(CRATE, 'target/debug/examples/mock')
@@ -32,7 +34,6 @@ UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 SUBS = [
     (re.compile(r'clientStartTime=\d+'), 'clientStartTime=<ms>'),
     (re.compile(r'"timestamp":\d+'), '"timestamp":0'),
-    (re.compile(r'"APPLICATION_PATH":"[^"]*"'), '"APPLICATION_PATH":"<exe>"'),
     (re.compile(r'"Stacktrace":"(\\.|[^"\\])*"'), '"Stacktrace":"<stack>"'),
 ]
 
@@ -83,8 +84,9 @@ def norm_requests(log, side='go'):
             tele += 1
             continue
         hs = ['%s: %s' % (k, '<n>' if k.lower() == 'content-length' else v) for k, v in r['headers']]
+        body = r['body'] if side == 'rust' else adr019.go_body(r['body'])
         text = '%s %s\n%s\n\n%s' % (r['method'], target, '\n'.join(hs),
-                                     norm_jwt(norm_text(norm_platform(r['body'], side, path))))
+                                     norm_jwt(norm_text(norm_platform(body, side, path))))
         (chunks if path.startswith('/chunks/') else main).append(text)
     return main + sorted(chunks), tele
 

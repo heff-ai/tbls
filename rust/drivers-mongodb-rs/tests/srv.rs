@@ -86,9 +86,10 @@ fn srv_matches_go() {
             other => panic!("case {n} {dsn}: {other:?}"),
         }
         if exp["random"] != serde_json::Value::Bool(true) {
+            // ADR-019: the handshake fields the port does not send are removed from Go's log.
             assert_eq!(
                 m.log(),
-                exp["requests"].as_str().unwrap(),
+                mock::adr019_go_log(exp["requests"].as_str().unwrap()),
                 "case {n} {dsn}: requests"
             );
         }

@@ -89,6 +89,11 @@ pub struct SqlTarget {
     pub show_auto_increment: bool,
     /// `mysql.HideAutoIcrrement()` was passed.
     pub hide_auto_increment: bool,
+    /// Go panics with this message once the connection is open and pinged (`s.Name =
+    /// splitted[2]` of a `snowflake://` DSN without a schema path, ADR-024): the caller opens
+    /// and pings the database, then records the crash with
+    /// `godiag::crash::panic(msg)` instead of analyzing.
+    pub panic_after_ping: Option<String>,
 }
 
 /// What `datasource.Analyze` reads, up to the connection.
@@ -283,6 +288,7 @@ fn analyze_impl(
         Parsed::Url(o) => o,
         Parsed::Foreign(_) => return Err(Error::unsupported("re-parsed URL changed scheme")),
     };
+    let mut panic_after_ping = None;
     let (kind, schema_name) = match u.driver.as_str() {
         "postgres" => (
             if u.url.scheme == "rs" || u.url.scheme == "redshift" {
@@ -302,18 +308,21 @@ fn analyze_impl(
         ),
         "sqlite3" => (DriverKind::Sqlite, splitted[splitted.len() - 1]),
         "sqlserver" | "azuresql" => (DriverKind::Mssql, splitted[1]),
-        "snowflake" => {
-            let Some(name) = splitted.get(2) else {
-                return Err(Error::unsupported(
-                    "snowflake DSN without a schema path: Go panics (index out of range) after connecting",
+        "snowflake" => match splitted.get(2) {
+            Some(name) => (DriverKind::Snowflake, *name),
+            None => {
+                panic_after_ping = Some(format!(
+                    "runtime error: index out of range [2] with length {}",
+                    splitted.len()
                 ));
-            };
-            (DriverKind::Snowflake, *name)
-        }
+                (DriverKind::Snowflake, "")
+            }
+        },
         "clickhouse" => (DriverKind::Clickhouse, splitted[1]),
         other => return Err(Error::go(format!("unsupported driver '{other}'"))),
     };
     Ok(Analysis::Sql(Box::new(SqlTarget {
+        panic_after_ping,
         kind,
         schema_name: schema_name.to_string(),
         url: urlstr,
@@ -380,9 +389,8 @@ pub fn read_go_file_at(path: &str, os: &std::path::Path) -> Result<Vec<u8>> {
 pub fn analyze_json(urlstr: &str) -> Result<Schema> {
     // strings.Split(urlstr, "json://")[1]
     let Some(path) = urlstr.split("json://").nth(1) else {
-        return Err(Error::unsupported(
-            "AnalyzeJSON without json:// panics (index out of range)",
-        ));
+        // Go panics (ADR-024); Analyze only calls it for json:// URLs, so this is a guard.
+        return Err(Error::Unsupported(godiag::crash::index_out_of_range(1, 1)));
     };
     let b = read_go_file(path)?;
     Ok(Schema::load_json(&b)?)
@@ -454,16 +462,8 @@ pub fn analyze_with_ext_driver(urlstr: &str, path_env: &str) -> Result<Analysis>
     }
     match look_path(&format!("tbls-driver-{scheme}"), path_env) {
         // exec.Command looks a bare name up again, and exec.LookPath (unlike safeexec)
-        // refuses a match in the current directory (ErrDot), so Run fails.
-        Some(bin)
-            if !bin.contains('/')
-                && std::env::var_os("GODEBUG")
-                    .is_some_and(|g| g.to_string_lossy().contains("execerrdot")) =>
-        {
-            Err(Error::unsupported(
-                "GODEBUG execerrdot changes exec.LookPath",
-            ))
-        }
+        // refuses a match in the current directory (ErrDot), so Run fails
+        // (`GODEBUG=execerrdot=0` is ignored, D6).
         Some(bin) if !bin.contains('/') => Err(Error::go(format!(
             "exec: {}: cannot run executable found relative to current directory",
             crate::goquote::go_quote(&bin)?
@@ -502,10 +502,12 @@ fn google_credentials_env(values: &Values) -> Result<Vec<(String, String)>> {
 fn prepare_bigquery(urlstr: &str) -> Result<Analysis> {
     let u = neturl::parse(urlstr)?;
     let splitted: Vec<&str> = u.path.split('/').collect();
+    // `datasetID := splitted[1]` comes before the credentials are read: Go panics (ADR-024).
     let Some(dataset_id) = splitted.get(1) else {
-        return Err(Error::unsupported(
-            "bigquery DSN without a dataset path: Go panics (index out of range)",
-        ));
+        return Err(Error::Unsupported(godiag::crash::index_out_of_range(
+            1,
+            splitted.len(),
+        )));
     };
     let project_id = u.host.clone();
     let env = google_credentials_env(&u.query()?)?;
@@ -520,10 +522,13 @@ fn prepare_bigquery(urlstr: &str) -> Result<Analysis> {
 fn prepare_spanner(urlstr: &str) -> Result<Analysis> {
     let u = neturl::parse(urlstr)?;
     let splitted: Vec<&str> = u.path.split('/').collect();
+    // `splitted[1]`, `splitted[2]` before the credentials are read: Go panics (ADR-024).
     if splitted.len() < 3 {
-        return Err(Error::unsupported(
-            "spanner DSN without instance/database path: Go panics (index out of range)",
-        ));
+        let i = if splitted.len() < 2 { 1 } else { 2 };
+        return Err(Error::Unsupported(godiag::crash::index_out_of_range(
+            i,
+            splitted.len(),
+        )));
     }
     let project_id = u.host.clone();
     let (instance_id, database_id) = (splitted[1].to_string(), splitted[2].to_string());
@@ -541,22 +546,23 @@ fn prepare_spanner(urlstr: &str) -> Result<Analysis> {
 fn prepare_dynamodb(urlstr: &str) -> Result<Analysis> {
     let u = neturl::parse(urlstr)?;
     let values = u.query()?;
-    let aws: Vec<&String> = values.keys().filter(|k| k.starts_with("aws_")).collect();
-    let env = match aws.as_slice() {
-        [] => Vec::new(),
-        [k] => {
+    // setEnvAWSCredentials: the first `aws_*` key met while ranging over the map is set (and
+    // only that one). Go's order is random; the port takes the first in the URL, one of Go's
+    // possible orders (D8, ADR-026).
+    let first = neturl::query_key_order(&u.raw_query)
+        .into_iter()
+        .find(|k| k.starts_with("aws_") && values.contains_key(k))
+        .or_else(|| values.keys().find(|k| k.starts_with("aws_")).cloned());
+    let env = match first {
+        None => Vec::new(),
+        Some(k) => {
             if !k.is_ascii() {
                 return Err(Error::unsupported("strings.ToUpper of a non-ASCII key"));
             }
             let key = k.to_ascii_uppercase();
-            let v = values_get(&values, k);
+            let v = values_get(&values, &k);
             check_setenv(&key, v)?;
             vec![(key, v.to_string())]
-        }
-        _ => {
-            return Err(Error::unsupported(
-                "more than one aws_* parameter: Go sets only the first one in random map order",
-            ));
         }
     };
     let region = u.host.clone();
@@ -662,48 +668,34 @@ fn prepare_databricks(urlstr: &str) -> Result<Analysis> {
     })
 }
 
-/// `canonicalizeSQLServerKeys`. Go walks the map in random order; when that order decides
-/// which key the error names, this returns `Unsupported`.
-fn canonicalize_sqlserver_keys(values: &mut Values) -> Result<()> {
-    let mut groups: BTreeMap<String, (bool, Vec<String>)> = BTreeMap::new();
+/// `canonicalizeSQLServerKeys`: every key that is not lower case moves to its lower-case
+/// form; a key whose lower-case form is already present is an error naming it. Go walks the
+/// map's keys in random order, so with several colliding keys the key named differs between
+/// runs. The port walks them in the order they first appear in the URL query (`raw_query`;
+/// keys added since come after, sorted), one of Go's possible orders (D8, ADR-026).
+fn canonicalize_sqlserver_keys(values: &mut Values, raw_query: &str) -> Result<()> {
+    let mut keys = neturl::query_key_order(raw_query);
+    keys.retain(|k| values.contains_key(k));
     for k in values.keys() {
-        let lk = k.to_lowercase();
+        if !keys.contains(k) {
+            keys.push(k.clone());
+        }
+    }
+    for k in keys {
         if !k.is_ascii() {
             return Err(Error::unsupported("strings.ToLower of a non-ASCII key"));
         }
-        let g = groups.entry(lk.clone()).or_default();
-        if lk == *k {
-            g.0 = true;
-        } else {
-            g.1.push(k.clone());
+        let lk = k.to_lowercase();
+        if lk == k {
+            continue;
         }
-    }
-    let mut candidates: Vec<&String> = Vec::new();
-    for (has_lower, upper) in groups.values() {
-        if (*has_lower && !upper.is_empty()) || upper.len() >= 2 {
-            candidates.extend(upper.iter());
-        }
-    }
-    match candidates.as_slice() {
-        [] => {}
-        [k] => {
+        if values.contains_key(&lk) {
             return Err(Error::go(format!(
                 "connection string key {} provided more than once (keys are case-insensitive)",
-                crate::goquote::go_quote(k)?
+                crate::goquote::go_quote(&k)?
             )));
         }
-        _ => {
-            return Err(Error::unsupported(
-                "several colliding SQL Server keys: Go's error names one in random map order",
-            ));
-        }
-    }
-    let keys: Vec<String> = values.keys().cloned().collect();
-    for k in keys {
-        let lk = k.to_lowercase();
-        if lk != k
-            && let Some(v) = values.remove(&k)
-        {
+        if let Some(v) = values.remove(&k) {
             values.insert(lk, v);
         }
     }
@@ -757,8 +749,8 @@ fn apply_postgres_tls(t: &Tls, values: &mut Values) -> Result<()> {
     Ok(())
 }
 
-fn apply_sqlserver_tls(t: &Tls, values: &mut Values) -> Result<()> {
-    canonicalize_sqlserver_keys(values)?;
+fn apply_sqlserver_tls(t: &Tls, values: &mut Values, raw_query: &str) -> Result<()> {
+    canonicalize_sqlserver_keys(values, raw_query)?;
     if !t.cert.is_empty() {
         return Err(Error::go(
             "dsn.tls.cert/dsn.tls.key are not supported for driver 'sqlserver'",
@@ -813,7 +805,7 @@ fn apply_tls_config(u: &mut DbUrl, t: &Tls, mysql_tls: Option<MysqlTlsRegister<'
             values_set(&mut values, "tls", &name);
         }
         "postgres" => apply_postgres_tls(t, &mut values)?,
-        "sqlserver" | "azuresql" => apply_sqlserver_tls(t, &mut values)?,
+        "sqlserver" | "azuresql" => apply_sqlserver_tls(t, &mut values, &u.url.raw_query)?,
         d => {
             return Err(Error::go(format!(
                 "dsn.tls is not supported for driver '{d}'"
@@ -829,7 +821,7 @@ fn apply_tls_config(u: &mut DbUrl, t: &Tls, mysql_tls: Option<MysqlTlsRegister<'
 pub fn prepare_azuresql_url(urlstr: &str, t: Option<&Tls>) -> Result<(String, String)> {
     let mut u = neturl::parse(urlstr)?;
     let mut q = u.query()?;
-    canonicalize_sqlserver_keys(&mut q)?;
+    canonicalize_sqlserver_keys(&mut q, &u.raw_query)?;
     let mut db_name = values_get(&q, "database").to_string();
     if db_name.is_empty() && !u.path.is_empty() && u.path != "/" {
         db_name = u.path.strip_prefix('/').unwrap_or(&u.path).to_string();
@@ -848,7 +840,7 @@ pub fn prepare_azuresql_url(urlstr: &str, t: Option<&Tls>) -> Result<(String, St
     }
     if let Some(t) = t {
         validate_tls_options(t)?;
-        apply_sqlserver_tls(t, &mut q)?;
+        apply_sqlserver_tls(t, &mut q, "")?;
     }
     if values_get(&q, "encrypt").is_empty() {
         values_set(&mut q, "encrypt", "true");

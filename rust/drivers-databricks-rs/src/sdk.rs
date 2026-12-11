@@ -20,9 +20,6 @@ use crate::sdkauth::{
 use crate::sdkcfg::Config;
 
 pub const SDK_VERSION: &str = "0.199.0";
-/// The Go toolchain the reference binary is built with (`go.mod`: go 1.27.3); the SDK
-/// reports it in its `User-Agent` (`go/<version>`).
-pub const GO_VERSION: &str = "1.27.3";
 
 fn unsupported(m: impl Into<String>) -> Error {
     Error::Unsupported(m.into())
@@ -56,115 +53,15 @@ pub struct TableInfo {
     pub columns: Vec<ColumnInfo>,
 }
 
-/// `useragent.FromContext` base: product, sdk, go, os, then upstream.
-pub(crate) fn base_user_agent(env: &dyn Env) -> String {
-    let mut s = format!(
-        "unknown/0.0.0 databricks-sdk-go/{SDK_VERSION} go/{GO_VERSION} os/{}",
-        std::env::consts::OS
-    );
-    let up = env.getenv("DATABRICKS_SDK_UPSTREAM").unwrap_or_default();
-    let upv = env
-        .getenv("DATABRICKS_SDK_UPSTREAM_VERSION")
-        .unwrap_or_default();
-    if !up.is_empty() && !upv.is_empty() {
-        if !alphanum_or_semver(&up) || !alphanum_or_semver(&upv) {
-            return s;
-        }
-        s.push_str(&format!(" upstream/{up} upstream-version/{upv}"));
-    }
-    s
-}
-
-fn alphanum(s: &str) -> bool {
-    !s.is_empty()
-        && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'+' | b'-'))
-}
-
-fn alphanum_or_semver(s: &str) -> bool {
-    // Every semver string is also matched by the alphanumeric pattern except build
-    // metadata with characters outside it, which cannot occur ('+' and '.' are allowed).
-    alphanum(s)
-}
-
-/// `useragent.Sanitize`.
-fn sanitize(s: &str) -> String {
-    s.chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '+' | '-') {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect()
-}
-
-fn cicd_provider(env: &dyn Env) -> &'static str {
-    let set = |k: &str| env.getenv(k).is_some();
-    let eq = |k: &str, v: &str| env.getenv(k).as_deref() == Some(v);
-    if eq("GITHUB_ACTIONS", "true") {
-        "github"
-    } else if eq("GITLAB_CI", "true") {
-        "gitlab"
-    } else if set("JENKINS_URL") {
-        "jenkins"
-    } else if eq("TF_BUILD", "True") {
-        "azure-devops"
-    } else if eq("CIRCLECI", "true") {
-        "circle"
-    } else if eq("TRAVIS", "true") {
-        "travis"
-    } else if set("BITBUCKET_BUILD_NUMBER") {
-        "bitbucket"
-    } else if set("PROJECT_ID") && set("BUILD_ID") && set("PROJECT_NUMBER") && set("LOCATION") {
-        "google-cloud-build"
-    } else if set("CODEBUILD_BUILD_ARN") {
-        "aws-code-build"
-    } else if set("TFC_RUN_ID") {
-        "tf-cloud"
-    } else {
-        ""
-    }
-}
-
-fn agent_provider(env: &dyn Env) -> String {
-    const AGENTS: &[(&str, &str)] = &[
-        ("AMP_CURRENT_THREAD_ID", "amp"),
-        ("ANTIGRAVITY_AGENT", "antigravity"),
-        ("AUGMENT_AGENT", "augment"),
-        ("CLAUDECODE", "claude-code"),
-        ("CLINE_ACTIVE", "cline"),
-        ("CODEX_CI", "codex"),
-        ("COPILOT_CLI", "copilot-cli"),
-        ("CURSOR_AGENT", "cursor"),
-        ("GEMINI_CLI", "gemini-cli"),
-        ("GOOSE_TERMINAL", "goose"),
-        ("KIRO", "kiro"),
-        ("OPENCLAW_SHELL", "openclaw"),
-        ("OPENCODE", "opencode"),
-        ("PI_CODING_AGENT", "pi"),
-        ("VSCODE_AGENT", "vscode-agent"),
-        ("WINDSURF_AGENT", "windsurf"),
-    ];
-    let m: Vec<&str> = AGENTS
-        .iter()
-        .filter(|(e, _)| env.getenv(e).is_some())
-        .map(|(_, p)| *p)
-        .collect();
-    match m.len() {
-        1 => m[0].to_string(),
-        0 => {
-            let mut v = env.getenv("AGENT").unwrap_or_default();
-            if v.is_empty() {
-                v = env.getenv("AI_AGENT").unwrap_or_default();
-            }
-            let mut v = sanitize(&v);
-            v.truncate(64);
-            v
-        }
-        _ => "multiple".into(),
-    }
+/// The SDK's `User-Agent` (ADR-019): the product (`unknown/0.0.0`, tbls sets none) and the
+/// SDK's static name and version. databricks-sdk-go's `useragent.FromContext` also adds
+/// `go/<version>`, `os/<GOOS>`, `upstream/` + `upstream-version/` (from
+/// `DATABRICKS_SDK_UPSTREAM*`), and the workspace client adds `auth/<auth type>`, `cicd/<CI
+/// provider>` (CI environment variables), `runtime/<DATABRICKS_RUNTIME_VERSION>`,
+/// `agent/<AI coding agent>` (agent environment variables) and `meta-harness/omnigent`:
+/// usage analytics the Databricks REST APIs and OAuth endpoints do not need, not sent.
+pub(crate) fn base_user_agent(_env: &dyn Env) -> String {
+    format!("unknown/0.0.0 databricks-sdk-go/{SDK_VERSION}")
 }
 
 /// `*databricks.WorkspaceClient` (the parts used): the resolved config, the refresh and
@@ -412,34 +309,9 @@ impl WorkspaceClient {
         r
     }
 
-    /// The workspace client's `User-Agent` (base, `auth/`, `cicd/`, `runtime/`, `agent/`,
-    /// `meta-harness/`).
-    fn user_agent(&self) -> Result<String> {
-        let env = self.env.as_ref();
-        let mut ua = base_user_agent(env);
-        let at = self.cfg.get("auth_type");
-        if !at.is_empty() {
-            ua.push_str(&format!(" auth/{at}"));
-        }
-        let c = cicd_provider(env);
-        if !c.is_empty() {
-            ua.push_str(&format!(" cicd/{c}"));
-        }
-        let rt = sanitize(&env.getenv("DATABRICKS_RUNTIME_VERSION").unwrap_or_default());
-        if !rt.is_empty() {
-            ua.push_str(&format!(" runtime/{rt}"));
-        }
-        let ag = agent_provider(env);
-        if !ag.is_empty() {
-            if !alphanum(&ag) {
-                return Err(unsupported("an agent name the SDK rejects (Go panics)"));
-            }
-            ua.push_str(&format!(" agent/{ag}"));
-        }
-        if env.getenv("OMNIGENT").is_some() {
-            ua.push_str(" meta-harness/omnigent");
-        }
-        Ok(ua)
+    /// The workspace client's `User-Agent`: the base one (ADR-019, see [`base_user_agent`]).
+    fn user_agent(&self) -> String {
+        base_user_agent(self.env.as_ref())
     }
 
     /// `w.Tables.Get(ctx, catalog.GetTableRequest{FullName})`; `Err(Go)` texts are the
@@ -483,10 +355,7 @@ impl WorkspaceClient {
                 if !ws_id.is_empty() {
                     req.set_header("X-Databricks-Workspace-Id", &ws_id);
                 }
-                let ua = me.user_agent().map_err(|e| match e {
-                    Error::Unsupported(m) => E::Unsup(m),
-                    Error::Go(m) => E::go(m),
-                })?;
+                let ua = me.user_agent();
                 Ok(Built {
                     req,
                     user_agent: ua,

@@ -17,7 +17,7 @@ The Go original goes through two Databricks libraries; the parts it uses are por
 | Arrow IPC (arrow/go v12 reader) | `src/arrow.rs` (flatbuffers read by hand) |
 | databricks-sdk-go v0.199.0: `NewWorkspaceClient`, host metadata, `Tables.Get` (path escaping through Go's `url.Parse`), `apierr` parsers (JSON, `CODE: msg`, HTML `<pre>`, SCIM), user agent, traceparent | `src/sdk.rs` |
 | databricks-sdk-go config: attribute table, `environment` loader (`DATABRICKS_*`, `ARM_*`, `GOOGLE_CREDENTIALS`, `ACTIONS_*`), `config-file` loader (`DATABRICKS_CONFIG_PROFILE` / `DATABRICKS_CONFIG_FILE`, `[__settings__]`), gopkg.in/ini.v1 v1.67.0 parser, `Validate`, `DebugString`, environments / clouds | `src/sdkcfg.rs` |
-| databricks-sdk-go `httpclient.ApiClient` (retries for `RetryTimeout`, default 5 min, `retries.backoff` with jitter; rate limiter; `refreshTokenErrorMapper` incl. Azure AD errors; the body-reset failure of OAuth form posts), `auth.NewRetryingTokenSource`, `cachedTokenSource` (async refresh run in line), the default credential chain: `pat`, `basic`, `oauth-m2m` (workspace, account and unified hosts), `databricks-cli` (PATH lookup only), `metadata-service`, `github-oidc`, `azure-devops-oidc`, `env-oidc`, `file-oidc`, `github-oidc-azure`, `azure-msi`, `azure-client-secret`, `azure-cli` (tenant lookup, PATH lookup only), `google-*` (detection only) | `src/sdkauth.rs` |
+| databricks-sdk-go `httpclient.ApiClient` (retries for `RetryTimeout`, default 5 min, `retries.backoff` with jitter; rate limiter; `refreshTokenErrorMapper` incl. Azure AD errors; the body-reset failure of OAuth form posts), `auth.NewRetryingTokenSource`, `cachedTokenSource` (async refresh run in line), the default credential chain: `pat`, `basic`, `oauth-m2m` (workspace, account and unified hosts), `databricks-cli` (ADR-020: `databricks version` / `auth token`, `src/clitoken.rs`), `metadata-service`, `github-oidc`, `azure-devops-oidc`, `env-oidc`, `file-oidc`, `github-oidc-azure`, `azure-msi`, `azure-client-secret`, `azure-cli` (ADR-020: `az account show` / `get-access-token`, `src/clitoken.rs`), `google-*` (detection only) | `src/sdkauth.rs` |
 | `database/sql` `convertAssign` of float64/float32/`time.Time`, arrow-go `decimal128.ToFloat64`, `strconv.FormatFloat`, RFC3339Nano, `rowscanner.HandleDateTime`, sql-go `jsonfmt`/`decimalfmt` for nested values | `src/govalue.rs` |
 | `encoding/json` behaviors used (struct field case folding, last duplicate wins, `json.Marshal` escaping) | `src/gojson.rs` |
 | `net/http` + `crypto/tls` | `crates/gohttp` through `src/transport.rs` |
@@ -63,6 +63,36 @@ The tbls front door (`cmd-rs/src/source.rs`) calls
 the Go driver's usage telemetry is not reproduced, nor the feature-flag GET whose only use is
 deciding it (ADR-019, approved policy; see below).
 
+## CLI strategies (ADR-020 item 3, 2026-12-11)
+
+`databricks-cli` and `azure-cli` run the user's CLIs exactly where databricks-sdk-go v0.199.0
+runs them (`src/clitoken.rs`, `crates/goexec`: `exec.Command` path lookup, no shell, stdin
+`/dev/null`, stdout/stderr captured, the environment inherited):
+
+- `databricks-cli` (`NewCliTokenSource`): `findDatabricksCli` (PATH entries, legacy CLI
+  check, `DATABRICKS_CLI_PATH`, `databricks.exe` on Windows), `databricks version`
+  (`golang.org/x/mod/semver`: `--profile` from v0.207.1, `--force-refresh` from v0.296.0;
+  the SDK's `[WARN]`/`[INFO]` lines for old, dev and undetectable versions), then
+  `databricks auth token --host <host> [--account-id <id>] | --profile <p> [--force-refresh]`
+  once eagerly and again through a fresh cached token source, its JSON (`access_token`,
+  `token_type`, `expiry` in RFC 3339 or `2006-01-02 15:04:05[.f]`) and error texts
+  (`cannot get access token: <stderr>: exit status N`, `cannot parse CLI response: ...`,
+  `cannot parse token expiry: ...`).
+- `azure-cli` (`azureCliTokenSource`): `az account show --output json` (MSI and service
+  principal detection), `az account get-access-token --resource <r> --output json
+  [--tenant <t>] [--subscription <s>]` with the subscription and tenant fallbacks and their
+  `[INFO]`/`[WARN]` lines, `expiresOn` in `time.Local` (a value `time.ParseInLocation`
+  rejects, or none: Go's `cannot parse expiry: parsing time ...`, its `time.parse` checked
+  against 3,048 Go answers, `tests/fixtures/az_expiry_parse.json`), the app token and the management
+  token (the `X-Databricks-Azure-SP-Management-Token` header, skipped when it fails), "No
+  subscription found" / "executable file not found" skipping the strategy.
+
+Proof: `tests/tools/cli_probe.py` (Go `./tbls` vs the front door on `out -t json` against the
+mock workspace, fake `databricks` and `az` recording every call): 36 cases (17 databricks-cli,
+19 azure-cli) plus 25 adversarial ones (relative / `.` / empty `PATH` entries, odd
+`DATABRICKS_CLI_PATH`s, non-executable and signalled CLIs, padded / BOM / empty / null JSON,
+CRLF and pre-release versions, bad and missing `expiresOn`), 61 identical, 0 declined.
+
 ## Go behavior kept (selection)
 
 - Every request the Go program sends, in order, with the same method, path, headers and body:
@@ -87,8 +117,8 @@ deciding it (ADR-019, approved policy; see below).
   databricks-config issuer selection, header-then-params auth-style probing, token reuse with
   the 10 s expiry delta, form-encoded or JSON token responses, oauth2 error texts. The SDK's
   eager credential configuration in `NewWorkspaceClient` (discovery + token request at client
-  creation), its chunked token-request body, `auth/<type>`, `cicd/`, `runtime/`, `agent/` user-agent
-  parts, `X-Databricks-Workspace-Id` from host metadata.
+  creation), its chunked token-request body, `X-Databricks-Workspace-Id` from host metadata.
+  The User-Agent's environment tokens are not sent (ADR-019, see "Client identification").
 - Driver: table names `schema.table` in catalog mode, view definitions, `COLLECT_LIST` arrays
   parsed like Go (JSON escapes kept), FOREIGN KEY definitions, relations from the referential
   constraints (scan errors skip rows; missing columns ignored), nested STRUCT/ARRAY/MAP expansion
@@ -97,6 +127,24 @@ deciding it (ADR-019, approved policy; see below).
   uses the query order (constraint name), which is one of the orders Go produces; the fixtures
   compare those groups as sets. (Over 4 Go probe runs of the TPC-H sample, Go printed the other
   order of `lineitem`'s two relations once; the committed sample has the Rust order.)
+
+## Client identification (ADR-019, applied 2026-12-11)
+
+| Field | What Go sends | Why it is not required | What Rust sends |
+|---|---|---|---|
+| SDK `User-Agent` `go/`, `os/` | `go/1.27.3 os/linux` | SDK usage analytics; REST and OAuth endpoints do not require them | nothing |
+| SDK `upstream/`, `upstream-version/` | from `DATABRICKS_SDK_UPSTREAM` / `_VERSION` | attribution for tools that wrap the SDK | nothing |
+| SDK `auth/` | `auth/pat`, `auth/oauth-m2m`, `auth/azure-msi`, ... | reports the credential type in use | nothing |
+| SDK `cicd/` | `cicd/github`, `gitlab`, `jenkins`, `azure-devops`, ... (CI variables) | CI detection | nothing |
+| SDK `runtime/` | `runtime/<DATABRICKS_RUNTIME_VERSION>` | runtime detection | nothing |
+| SDK `agent/`, `meta-harness/` | `agent/claude-code`, `cursor`, ... (`CLAUDECODE`, `CURSOR_AGENT`, `AGENT`, `AI_AGENT`, ...), `meta-harness/omnigent` | AI coding agent detection | nothing (Go's panic on an invalid agent value goes with it) |
+| sql-go `User-Agent` `agent/` | `agent/<agent>` when exactly one agent variable is set | AI coding agent detection | nothing |
+| static names | `unknown/0.0.0 databricks-sdk-go/0.199.0`, `godatabrickssqlconnector/1.19.0` | static client name and version | kept |
+
+Proof: `tests/replay.rs` removes exactly these tokens from the `User-Agent` of Go's recorded
+requests (363 fixtures, 3,682 requests, 675 of them normalized), compares everything else and
+checks no port request carries one; `tests/tools/frontdoor.py` (also used by `cli_probe.py`,
+`adversarial.py`) and `run_sdk.py` normalize Go's side only.
 
 ## Proof (differential against the Go original)
 
@@ -234,12 +282,9 @@ commands (`version`, `--help`, `out`, `ls`, a flag error, a json:// error, `comp
   too; what the front door uses), `TelemetryPolicy::Skip` (no upload, the feature-flag GET still sent)
   or the library default `TelemetryPolicy::Unsupported`.
 - A `/.well-known/databricks-config` document Go fails to decode (see stderr).
-- **OAuth U2M** (`authType=OauthU2M`): opens a browser - needs the user's approval; declined.
-- SDK strategies that run an external program (ADR-020, user approval needed): `databricks-cli`
-  when the `databricks` CLI is found on `PATH` (or `DATABRICKS_CLI_PATH`), `azure-cli` when `az`
-  is found (Go runs `databricks auth token` / `az account get-access-token`). Not found: Go's
-  behaviour (skipped in the chain, `databricks CLI not found` / `not configured`) is reproduced;
-  only the lookup is done, nothing is executed.
+- `authType=OauthU2M` (databricks-sql-go's browser login): unreachable from tbls, which always
+  builds the SQL DSN with a token (user `token`) or `authType=OauthM2M` first; the branch in
+  `src/sqlgo.rs` stays a decline.
 - SDK `google-credentials` / `google-id` when configured on a GCP workspace
   (google.golang.org/api `idtoken` and `impersonate` ID tokens are not ported; detection and
   the "not configured" paths are). `skip_verify` in a profile. Config values Go reads with
@@ -319,3 +364,11 @@ no `ring`/`aws-lc-rs`/`openssl`/`native-tls`, no WASM. Direct dependencies: `sch
 `path/filepath`), `miniz_oxide`, `lz4_flex` (pure-Rust LZ4 frames, decode only), `getrandom`
 (OS randomness through libc). Dev: `serde_json`, `sha2`, `lz4_flex` (frame encoder for the
 mock).
+
+## Wave 9 (2026-12-11): Go panics (ADR-024)
+
+Recorded crashes: `TypeDesc.Types[0]` of an empty type list (`index out of range [0] with
+length 0`), a non-primitive entry (nil dereference), the user-agent guard (`invalid
+alphanumeric or semver string: ...`). Still declined: `FetchResults` without results and the
+Arrow LZ4 buffer panics (Go's panic site and text there are not established; a replay fixture
+against the Go driver is needed). Foreign-key relations of one table keep query order (D8).

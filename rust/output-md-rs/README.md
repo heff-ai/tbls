@@ -141,3 +141,11 @@ for, and `os.ReadDir` names come back escaped (sorted by their bytes). The paths
 the error texts keep the escapes; `cmd-rs` turns them into Go's bytes after checking that
 nothing else printed can hold an escape character (a schema holding U+10FF80..U+10FFFF, or
 user templates, decline). `diff` with such a doc path declines in `cmd-rs`.
+
+## Text that is not UTF-8 (ADR-018)
+
+For a schema with `holds_go_bytes()`: pages, file names (`<table>.md`), printed paths, `diff`
+texts and labels are Go's bytes; go-runewidth measures each invalid byte as one
+`utf8.RuneError` (`--adjust-table`); directory entries compared by `diff` are escaped the same
+way; the Mermaid ER block is carried through as bytes. Proof:
+`drivers-sqlite-rs/tests/probes/bytes_probe.py`.

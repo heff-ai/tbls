@@ -17,7 +17,9 @@ fn main() {
         };
         match parse_dsn(&dsn) {
             Err(Error::Go(t)) => println!("ERR {t}"),
-            Err(Error::Unsupported(r)) if r.contains("strict") => println!("PANIC"),
+            Err(Error::Unsupported(r)) if r.contains("strict mode has been removed") => {
+                println!("PANIC")
+            }
             Err(e) => println!("UNSUPPORTED {e}"),
             Ok(c) => {
                 let mut ps: Vec<String> =

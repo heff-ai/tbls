@@ -365,9 +365,9 @@ impl Mysql {
             }
 
             let t = table_map.get(&table_name).copied().ok_or_else(|| {
-                Error::Unsupported(format!(
-                    "constraint of table {table_name:?} not listed in information_schema.tables (Go panics)"
-                ))
+                // `tableMap[tableName].Constraints` of a table not listed: a nil
+                // dereference in Go (ADR-024).
+                Error::Unsupported(godiag::crash::nil_dereference())
             })?;
 
             let mut constraint_def = String::new();
@@ -434,9 +434,8 @@ impl Mysql {
                 let constraint_name = sc.string(1)?;
                 let check_clause = sc.string(2)?;
                 let t = table_map.get(&table_name).copied().ok_or_else(|| {
-                    Error::Unsupported(format!(
-                        "CHECK constraint of table {table_name:?} not listed in information_schema.tables (Go panics)"
-                    ))
+                    // A nil dereference in Go (ADR-024).
+                    Error::Unsupported(godiag::crash::nil_dereference())
                 })?;
                 s.table_mut(t).constraints.push(Constraint {
                     name: constraint_name,

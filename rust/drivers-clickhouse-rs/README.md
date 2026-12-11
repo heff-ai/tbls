@@ -274,3 +274,10 @@ errors with a negative `read_timeout` or sub-second `conn_max_lifetime`.
   block decoding, UUID text, exception text and the referenced-tables determinism rules.
 
 See `tests/fixtures/README.md` to regenerate the expected outputs.
+
+## Wave 9 (2026-12-11): map order (ADR-026)
+
+The referenced-tables loop ranges over the dependencies in the server's row order (one of
+Go's map orders): no decline for several referencing tables or several missing dependencies
+any more (unit tests in `src/clickhouse.rs`). Still declined: `connection_open_strategy=random`
+with several hosts (a user-chosen random host, not map order), `debug=true`.

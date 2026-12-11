@@ -93,3 +93,21 @@ receives (`std::process::Command` sorts it; now started with `goexec::run_inheri
 The adversarial declines: a non-UTF-8 working directory or `$PWD`, config `${VAR}` holding
 bytes that are not UTF-8, `doc` of a schema holding U+10FF80..U+10FFFF, `--dsn -<bytes>`,
 `__complete` under a non-UTF-8 argv[0].
+
+## Wave 9 (2026-12-11): `DEBUG=1`
+
+`printError` under `DEBUG` no longer declines (ADR-025): the error line on stdout as without
+`DEBUG`, then the Rust diagnostic (`godiag::debug::diagnostic`: error chain and backtrace,
+credentials redacted) on stderr (`Done::stdout_first`). External subcommands run under
+`DEBUG` too; their failure (`exit status N`) gets the same diagnostic.
+
+## Wave 9 (2026-12-11): `GODEBUG` is ignored (D6, ADR-027)
+
+External `tbls-<name>` subcommands no longer decline when `GODEBUG` is set, and `__complete`
+no longer reads `execerrdot`: the port behaves as Go with `GODEBUG` unset (a subcommand found
+in a relative `PATH` entry gives no completions, Go's default `exec.ErrDot`). The variable is
+still passed to the subcommand unchanged. Proof: `tests/complete_cases.rs` compares each of the
+126 `GODEBUG` cases with Go's answer for its twin case without `GODEBUG` (`go_unset` in
+`tests/fixtures/complete_cases.json`; 51 twins recorded with the release `netgo` build by
+`tests/complete/record.py record`; 12 of the 126 are deliberate deviations where Go under
+`execerrdot=0` runs the relative subcommand), 0 declined.

@@ -79,4 +79,80 @@ case('gh_app_vars_but_gh_ok', env={'GITHUB_APP_ID': '1', 'GITHUB_APP_PRIVATE_KEY
 case('gh_doc', cmd=['doc', '-f', '--er-format', 'mermaid'], post=['{{W}}/out'])
 case('gh_env_order', env={'ZZZ': '1', 'AAA': '2', 'MMM': '3'})
 case('gh_nul_free_huge_output', xfiles={'bin/gh': gh('head -c 200000 /dev/zero | tr "\\0" a; echo\n')}, routes=[])
+# Adversarial cases (wave 10 verification).
+case('adv_gh_path_with_spaces', env={'GH_PATH': '{{W}}/my tools/g h'}, xfiles={'my tools/g h': OK})
+case('adv_gh_path_dot_slash', env={'GH_PATH': './tools/mygh'}, xfiles={'tools/mygh': OK})
+case('adv_gh_slow', xfiles={'bin/gh': gh('sleep 2; echo gho_slow\n')})
+case('adv_gh_grandchild_holds_stdout', xfiles={'bin/gh': gh('(sleep 2; echo late) & echo gho_gc\n')})
+case('adv_gh_sigterm', xfiles={'bin/gh': gh('kill -TERM $$\n')}, routes=[])
+case('adv_gh_crlf_token', xfiles={'bin/gh': gh('printf "gho_crlf\\r\\n"\n')})
+case('adv_gh_token_with_inner_space', xfiles={'bin/gh': gh('printf "gho a b\\n"\n')})
+case('adv_gh_shell_metachar_host', env={'GITHUB_API_URL': None, 'GH_HOST': 'a;b$(x)'}, routes=[], timeout=30)
+case('adv_gh_upper_host', env={'GITHUB_API_URL': None, 'GH_HOST': 'LOCALHOST:{{TLSPORT}}'},
+     routes=ok_routes('small.json', SMALL, prefix='/api/v3'))
+case('adv_gh_path_env_not_executable', env={'GH_PATH': '{{W}}/tools/mygh'}, xfiles={'tools/mygh': OK},
+     xmode={'tools/mygh': 0o644}, routes=[])
+case('adv_gh_fake_gh_in_relative_and_abs', env={'PATH': 'rel:{{W}}/bin:/usr/bin:/bin'},
+     xfiles={'rel/gh': gh('echo WRONG-relative\n'), 'bin/gh': OK})
+# gh configuration files (go-gh config.Read: DefaultHost, hosts.<host>.oauth_token).
+HOSTS_SECURE = 'github.com:\n    users:\n        octocat:\n    git_protocol: https\n    user: octocat\n'
+HOSTS_TOKEN = ('github.com:\n    users:\n        octocat:\n            oauth_token: gho_user\n'
+               '    git_protocol: https\n    user: octocat\n    oauth_token: gho_cfgtok # from gh\n')
+GH_DEFAULT_CONFIG = '''# The current version of the config schema
+version: "1"
+# What protocol to use when performing git operations. Supported values: ssh, https
+git_protocol: https
+# What editor gh should run when creating issues, pull requests, etc. If blank, will refer to environment.
+editor:
+# When to interactively prompt. This is a global config that cannot be overridden by hostname. Supported values: enabled, disabled
+prompt: enabled
+# A pager program to send command output to, e.g. "less". If blank, will refer to environment. Set the value to "cat" to disable the pager.
+pager:
+# Aliases allow you to create nicknames for gh commands
+aliases:
+    co: pr checkout
+    igrep: '!gh issue list --label="$1" | grep "$2"'
+# The path to a unix socket through which send HTTP connections. If blank, HTTP traffic will be handled by net/http.DefaultTransport.
+http_unix_socket:
+# What web browser gh should use when opening URLs. If blank, will refer to environment.
+browser:
+'''
+CFG = 'home/.config/gh/'
+case('cfg_hosts_secure_storage', files={CFG + 'hosts.yml': HOSTS_SECURE})
+case('cfg_hosts_token', files={CFG + 'hosts.yml': HOSTS_TOKEN})
+case('cfg_env_token_wins', env={'GITHUB_TOKEN': 'envtok'}, files={CFG + 'hosts.yml': HOSTS_TOKEN})
+case('cfg_default_config_and_secure_hosts', files={CFG + 'config.yml': GH_DEFAULT_CONFIG, CFG + 'hosts.yml': HOSTS_SECURE})
+case('cfg_config_yml_only', files={CFG + 'config.yml': GH_DEFAULT_CONFIG})
+case('cfg_config_yml_hosts_first', files={CFG + 'config.yml': 'hosts:\n  github.com:\n    oauth_token: first\n',
+                                           CFG + 'hosts.yml': HOSTS_TOKEN})
+case('cfg_gh_config_dir', env={'GH_CONFIG_DIR': '{{W}}/ghc'}, files={'ghc/hosts.yml': HOSTS_TOKEN})
+case('cfg_xdg_config_home', env={'XDG_CONFIG_HOME': '{{W}}/xdg'}, files={'xdg/gh/hosts.yml': HOSTS_TOKEN})
+case('cfg_two_hosts_default_github', files={CFG + 'hosts.yml': HOSTS_TOKEN + 'ghe.example.com:\n    oauth_token: other\n'})
+case('cfg_single_enterprise_host', env={'GITHUB_API_URL': None},
+     subfiles={CFG + 'hosts.yml': 'localhost:{{TLSPORT}}:\n    oauth_token: ent_tok\n    user: me\n'},
+     routes=ok_routes('small.json', SMALL, prefix='/api/v3'))
+case('cfg_single_enterprise_host_secure', env={'GITHUB_API_URL': None},
+     subfiles={CFG + 'hosts.yml': 'localhost:{{TLSPORT}}:\n    user: me\n'},
+     routes=ok_routes('small.json', SMALL, prefix='/api/v3'))
+case('cfg_single_enterprise_host_but_gh_host', env={'GH_HOST': 'github.com'},
+     subfiles={CFG + 'hosts.yml': 'localhost:{{TLSPORT}}:\n    oauth_token: ent_tok\n'})
+case('cfg_token_quoted', files={CFG + 'hosts.yml': "github.com:\n    oauth_token: 'gho_q''x'\n"})
+case('cfg_token_double_quoted', files={CFG + 'hosts.yml': 'github.com:\n    oauth_token: "gho_dq"\n'})
+case('cfg_token_null_tilde', files={CFG + 'hosts.yml': 'github.com:\n    oauth_token: ~\n'})
+case('cfg_token_empty_value', files={CFG + 'hosts.yml': 'github.com:\n    oauth_token:\n'})
+case('cfg_token_is_mapping', files={CFG + 'hosts.yml': 'github.com:\n    oauth_token:\n        x: y\n'})
+case('cfg_hosts_scalar', files={CFG + 'hosts.yml': 'github.com: x\n'})
+case('cfg_empty_hosts_file', files={CFG + 'hosts.yml': ''})
+case('cfg_comment_only_hosts', files={CFG + 'hosts.yml': '# nothing\n\n'})
+case('cfg_upper_host_key', files={CFG + 'hosts.yml': 'GitHub.com:\n    oauth_token: up\n'})
+case('cfg_hosts_is_directory', dirs=[CFG + 'hosts.yml'])
+case('cfg_hosts_unreadable_dir_with_token', dirs=[CFG + 'hosts.yml'], files={CFG + 'config.yml': 'hosts:\n  github.com:\n    oauth_token: c\n'})
+case('cfg_two_space_indent', files={CFG + 'hosts.yml': 'github.com:\n  oauth_token: two\n  user: me\n'})
+case('cfg_comments_everywhere', files={CFG + 'hosts.yml': '# head\ngithub.com: # host\n  # inner\n    oauth_token: cmt # trailing\n'})
+case('adv_gh_hosts_yml_sequence_decline', files={CFG + 'hosts.yml': 'github.com:\n    users:\n        - octocat\n'},
+     expect='declined')
+case('adv_gh_hosts_yml_anchor_decline', files={CFG + 'hosts.yml': 'github.com: &h\n    oauth_token: x\n'},
+     expect='declined')
+case('adv_gh_invalid_yaml_but_irrelevant', env={'GH_HOST': 'github.com', 'GITHUB_TOKEN': 'envtok'},
+     files={CFG + 'hosts.yml': 'github.com: [\n'})
 json.dump(cases, sys.stdout, indent=1)

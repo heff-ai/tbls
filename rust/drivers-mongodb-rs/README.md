@@ -90,9 +90,9 @@ port declines (fall back to the Go original until the lift; afterwards report it
   connections to members), `readConcernLevel` on `count` and `aggregate`.
 - Sessions and gossip: the implicit session's `lsid` on every command (also `ping`), the
   highest `$clusterTime` seen (monitors and replies), `endSessions` at disconnect.
-- Handshake: the legacy `OP_QUERY` `isMaster` (SecondaryOK) with Go's client metadata
-  (`driver` mongo-go-driver 1.17.10, `os` type and architecture, `platform` go1.27.3, FaaS /
-  container `env`, the 512-byte truncation steps), `saslSupportedMechs` only for the default
+- Handshake: the legacy `OP_QUERY` `isMaster` (SecondaryOK) with the client metadata ADR-019
+  keeps (`application` name, `driver` mongo-go-driver 1.17.10, `os.type`; no `client` above
+  512 bytes, as Go), `saslSupportedMechs` only for the default
   mechanism, `speculativeAuthenticate`, `compression` list.
 - Wire compression (`compressors=zlib,snappy,zstd`, `zlibCompressionLevel`): the first of the
   client's compressors the server's hello lists, `OP_COMPRESSED` for every command after the
@@ -159,7 +159,24 @@ connection), as in Go. The environment is `Env` (`analyze_mongodb_env`): the pro
 environment plus what earlier `datasource` calls `os.Setenv` (cmd-rs passes that overlay).
 The HTTP keep-alive pool is per client (Go: process-wide `httputil.DefaultHTTPClient`):
 the same requests, possibly a different number of proxy `CONNECT`s across several MongoDB
-DSNs in one `tbls diff`. No telemetry is involved (ADR-019: nothing dropped).
+DSNs in one `tbls diff`. No telemetry is involved (ADR-019: no request dropped).
+
+## Client identification (ADR-019, applied 2026-12-11)
+
+| Field | What Go sends | Why it is not required | What Rust sends |
+|---|---|---|---|
+| `client.os.architecture` | `amd64` | optional in the MongoDB handshake specification | nothing |
+| `client.platform` | `go1.27.3` | optional | nothing |
+| `client.env` | FaaS `name` (`aws.lambda`, `azure.func`, `gcp.func`, `vercel`), `memory_mb`, `region`, `timeout_sec`; `container.runtime` `docker` (`/.dockerenv`), `container.orchestrator` `kubernetes` | optional; environment detection | nothing |
+| `client.application.name` | the user's `appName` | user-configured (server logs, `currentOp`) | kept |
+| `client.driver.name` / `.version`, `client.os.type` | `mongo-go-driver`, `1.17.10`, `linux` | required whenever `client` is sent | kept |
+
+The result equals Go's own document after all four size-limit truncation steps. The decline
+for an unknown CPU architecture is gone. MONGODB-AWS requests carry no SDK user agent (Go's
+`net/http` default), nothing to drop. Proof: `tests/mock.rs` (143 cases), `tests/aws.rs` (128),
+`tests/srv.rs` (19) remove exactly these fields from the `client` documents of Go's recorded
+requests (`tests/support/mock.rs` `adr019_go_log`) and compare everything else; `mock.rs`
+also asserts the port sends none; `tests/frontdoor/mock_e2e.py` normalizes Go's side only.
 
 ## Unsupported (declined, never a silent difference)
 
@@ -279,3 +296,14 @@ against public responders, a real load balancer such as Atlas serverless / Data 
 behind `loadBalanced=true`), MONGODB-AWS against real STS, MONGODB-OIDC on Azure / GCP; IPv6
 networking (this container has no IPv6: native `[::1]` TLS was proved with IPv4-mapped
 literals only).
+
+## Wave 9 (2026-12-11): lsid echo, encrypted-key panics
+
+- A server error that echoes the command with the implicit session's random `lsid` is printed
+  as received (D9, ADR-026), not declined: Go prints its own random id the same way. Checked
+  on a throwaway mongod 4.4.18 with a role-less user: `(Unauthorized) not authorized on
+  testdb to execute command { listCollections: 1, ..., lsid: { id: UUID("...") }, ... }`,
+  Go and the front door identical but for the UUID, no fallback. Harnesses normalize only that
+  id (and `Average RTT`).
+- Encrypted keys Go panics on (PBES2 IV size, partial blocks) record Go's panic
+  (`tests/enckeys.rs` checks the first line against the probe's: 2/2).

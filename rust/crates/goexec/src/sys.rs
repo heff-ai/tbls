@@ -286,7 +286,8 @@ pub(crate) fn find_executable_err(path: &str) -> Option<String> {
     use nix::fcntl::{AT_FDCWD, AtFlags};
     use nix::unistd::{AccessFlags, faccessat};
     use std::os::unix::fs::PermissionsExt;
-    let text = |n: i32| gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
+    let text =
+        |n: i32| gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
     let md = match std::fs::metadata(path) {
         Ok(md) => md,
         Err(e) => {
@@ -359,7 +360,10 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
         let w = above_stdio(w).map_err(|e| StartError::Unsupported(format!("dup: {e}")))?;
         Ok((r, w))
     };
-    let (out_r, out_w) = pipe()?;
+    let out_pipe = match spec.stdout {
+        crate::Stdout::Capture => Some(pipe()?),
+        crate::Stdout::Inherit => None,
+    };
     let err_pipe = match spec.stderr {
         crate::Stderr::Capture => Some(pipe()?),
         crate::Stderr::Inherit => None,
@@ -373,7 +377,10 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
         Some(fd) => actions.add_dup2(fd.as_raw_fd(), 0),
         None => actions.add_dup2(0, 0),
     }
-    .and_then(|()| actions.add_dup2(out_w.as_raw_fd(), 1))
+    .and_then(|()| match &out_pipe {
+        Some((_, w)) => actions.add_dup2(w.as_raw_fd(), 1),
+        None => actions.add_dup2(1, 1),
+    })
     .and_then(|()| match &err_pipe {
         Some((_, w)) => actions.add_dup2(w.as_raw_fd(), 2),
         None => actions.add_dup2(2, 2),
@@ -407,7 +414,10 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         posix_spawn(path.as_c_str(), &actions, &attr, &argv, &envp)
     };
-    drop(out_w);
+    let out_r = out_pipe.map(|(r, w)| {
+        drop(w);
+        r
+    });
     let err_r = err_pipe.map(|(r, w)| {
         drop(w);
         r
@@ -422,7 +432,7 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
             b
         })
     };
-    let out_t = read_all(out_r);
+    let out_t = out_r.map(read_all);
     let err_t = err_r.map(read_all);
     // watchCtx: kill at the deadline unless the child has exited.
     let state = Arc::new((Mutex::new((false, false)), Condvar::new()));
@@ -430,7 +440,9 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
         let state = Arc::clone(&state);
         std::thread::spawn(move || {
             let (lock, cv) = &*state;
-            let mut g = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut g = lock
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             loop {
                 if g.0 {
                     return;
@@ -451,7 +463,9 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
     let waited = wait_exited_nowait(pid);
     let killed = {
         let (lock, cv) = &*state;
-        let mut g = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut g = lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         g.0 = true;
         cv.notify_all();
         g.1
@@ -461,8 +475,12 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
     }
     waited.map_err(|e| unsupported("waitid", e))?;
     let status = wait_raw(pid).map_err(|e| unsupported("waitpid", e))?;
-    let stdout = out_t.join().unwrap_or_default();
-    let stderr = err_t.map(|t| t.join().unwrap_or_default()).unwrap_or_default();
+    let stdout = out_t
+        .map(|t| t.join().unwrap_or_default())
+        .unwrap_or_default();
+    let stderr = err_t
+        .map(|t| t.join().unwrap_or_default())
+        .unwrap_or_default();
     let deadline_passed = deadline.is_some_and(|d| std::time::Instant::now() >= d);
     let wait = if libc::WIFEXITED(status) {
         gosys::process::Wait::Exited(libc::WEXITSTATUS(status) as u32)

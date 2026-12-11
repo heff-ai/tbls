@@ -24,3 +24,12 @@ MongoDB, DynamoDB, BigQuery, Spanner, Databricks, or the external driver binary)
 
 Every error is `Error::Go(msg)` (exactly Go's `err.Error()`) or `Error::Unsupported`
 (fall back to the Go original). See `tests/fixtures/README.md` for the proof.
+
+## Wave 9 (2026-12-11): Go panics and map order
+
+- bq/spanner DSNs without the path segments Go indexes record Go's crash (`index out of range
+  [1] with length 1`, `[2] with length 2`); a `snowflake://` DSN without a schema path carries
+  `SqlTarget::panic_after_ping` (Go panics after login; cmd-rs logs out, then crashes).
+- `aws_*` parameters: the first in the URL is set; colliding SQL Server keys are walked in URL
+  order (`neturl::query_key_order`), one of Go's random orders (ADR-026). DSN corpus: 0
+  mismatches, 94 fewer declines (`tests/fixtures/dsn_unsupported.txt`).

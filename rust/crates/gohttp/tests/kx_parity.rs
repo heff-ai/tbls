@@ -4,8 +4,8 @@
 //!   entries (group and length) equal Go's (`fixtures/kx_hello.json`, `kxprobe hello 0` and
 //!   `kxprobe hello 303`). Cipher suites and signature algorithms are printed, not compared: Go
 //!   also offers the ECDHE CBC suites and ML-DSA, which rustls has no implementation of.
-//! - `client_hello_godebug_matches_go` (offline): the same under `GODEBUG` values
-//!   (`tlsmlkem=0`, `tlssecpmlkem=0`, Go's parsing rules; `fixtures/kx_hello_godebug.json`).
+//! - `client_hello_ignores_godebug` (offline): under `GODEBUG` values (`tlsmlkem=0`,
+//!   `tlssecpmlkem=0`, ...) the ClientHello stays Go's with `GODEBUG` unset (D6).
 //! - `handshakes_match_go` (live, ignored): against Go servers restricted to one key exchange
 //!   each (`kxprobe serve <certs>`, ports in `GOHTTP_KX_PORTS`), the negotiated group and
 //!   version equal what Go's client got (`fixtures/kx_handshake.json`, `kxprobe client`);
@@ -155,10 +155,10 @@ fn client_hello_groups_match_go() {
     }
 }
 
-/// `client_hello_godebug_matches_go`'s child: prints the ClientHello summary under the
+/// `client_hello_ignores_godebug`'s child: prints the ClientHello summary under the
 /// `GODEBUG` the parent set (`GOHTTP_KX_CHILD_MAX`: the max version).
 #[test]
-#[ignore = "child process of client_hello_godebug_matches_go"]
+#[ignore = "child process of client_hello_ignores_godebug"]
 fn kx_hello_child() {
     let max = std::env::var("GOHTTP_KX_CHILD_MAX")
         .unwrap()
@@ -167,19 +167,22 @@ fn kx_hello_child() {
     println!("KXHELLO {}", rust_hello(max));
 }
 
-/// `GODEBUG=tlsmlkem=0` / `tlssecpmlkem=0` (Go's `defaultCurveEnabled`) and Go's GODEBUG
-/// parsing (last setting wins, exact names, `#` bisect suffix): Go's ClientHello under each
-/// value is `fixtures/kx_hello_godebug.json` (`GODEBUG=<value> kxprobe hello 0|303`).
+/// `GODEBUG` is ignored (D6): under every value of `fixtures/kx_hello_godebug.json` (Go's
+/// ClientHellos with `tlsmlkem=0`, `tlssecpmlkem=0`, ... recorded with `GODEBUG=<value>
+/// kxprobe hello 0|303`, kept to show what Go would drop) the port sends Go's ClientHello
+/// with `GODEBUG` unset (`fixtures/kx_hello.json`), post-quantum hybrids included.
 #[test]
-fn client_hello_godebug_matches_go() {
+fn client_hello_ignores_godebug() {
     let dir = env!("CARGO_MANIFEST_DIR");
-    let go: Value = serde_json::from_str(
-        &std::fs::read_to_string(format!("{dir}/tests/fixtures/kx_hello_godebug.json")).unwrap(),
-    )
-    .unwrap();
+    let read = |f: &str| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(format!("{dir}/tests/fixtures/{f}")).unwrap())
+            .unwrap()
+    };
+    let godebug_values = read("kx_hello_godebug.json");
+    let unset = read("kx_hello.json");
     let exe = std::env::current_exe().unwrap();
     let mut n = 0;
-    for (godebug, by_max) in go.as_object().unwrap() {
+    for godebug in godebug_values.as_object().unwrap().keys() {
         for (key, max) in [("max0", 0u16), ("max303", tls::VERSION_TLS12)] {
             let out = std::process::Command::new(&exe)
                 .args(["kx_hello_child", "--exact", "--ignored", "--nocapture"])
@@ -193,7 +196,7 @@ fn client_hello_godebug_matches_go() {
                 .find_map(|l| l.strip_prefix("KXHELLO "))
                 .unwrap_or_else(|| panic!("no hello from the child: {text}"));
             let rs: Value = serde_json::from_str(line).unwrap();
-            let g = &by_max[key];
+            let g = &unset[key];
             let shares = |v: &Value| v.as_array().cloned().unwrap_or_default();
             assert_eq!(
                 rs["groups"], g["groups"],
@@ -211,7 +214,7 @@ fn client_hello_godebug_matches_go() {
             n += 1;
         }
     }
-    eprintln!("GODEBUG ClientHellos: {n} identical");
+    eprintln!("ClientHellos under GODEBUG values: {n}, all Go's with GODEBUG unset");
 }
 
 #[test]

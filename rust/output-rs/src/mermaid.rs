@@ -172,10 +172,12 @@ impl<'a> Mermaid<'a> {
 
 impl Output for Mermaid<'_> {
     fn output_schema(&self, wr: &mut dyn Write, s: &Schema) -> Result<()> {
+        let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         self.render_schema(s)?.emit(wr)
     }
 
     fn output_table(&self, wr: &mut dyn Write, s: &Schema, t: TableId) -> Result<()> {
+        let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         self.render_table(s, t)?.emit(wr)
     }
 }

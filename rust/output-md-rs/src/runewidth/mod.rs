@@ -176,8 +176,12 @@ fn grapheme_width(cluster: &str, east_asian: bool) -> usize {
     width + glyph.unwrap_or(0).min(2)
 }
 
-/// Go `Condition.StringWidth(s)` (valid UTF-8 input).
+/// Go `Condition.StringWidth(s)`. Text that is not UTF-8 (escapes inside a
+/// `schema_rs::gostr::Scope`) is measured as Go decodes it: each invalid byte is one
+/// `utf8.RuneError` (U+FFFD).
 pub fn string_width(s: &str, east_asian: bool) -> usize {
+    let lossy = schema_rs::gostr::go_lossy(s);
+    let s: &str = &lossy;
     if s.is_ascii() {
         return s.bytes().filter(|&b| (0x20..0x7f).contains(&b)).count();
     }

@@ -57,6 +57,7 @@ impl Schema {
     /// Go `Filter`: drop the tables (and their relations) and the functions the option
     /// excludes.
     pub fn filter(&mut self, opt: &mut FilterOption) -> Result<()> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let (_, excludes) = self.separate_tables_that_are_included_or_not(opt)?;
         for t in excludes {
             let name = self.table(t).name.clone();
@@ -79,6 +80,7 @@ impl Schema {
         &self,
         opt: &mut FilterOption,
     ) -> Result<(Vec<TableId>, Vec<TableId>)> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let i = self.normalized_twice(&mut opt.include);
         let e = self.normalized_twice(&mut opt.exclude);
 
@@ -187,6 +189,7 @@ impl Schema {
         &self,
         opt: &mut FilterOption,
     ) -> Result<(Vec<usize>, Vec<usize>)> {
+        let _go_bytes = crate::gostr::Scope::new(self.go_bytes || crate::gostr::active());
         let i = self.normalized_twice(&mut opt.include);
         let e = self.normalized_twice(&mut opt.exclude);
         let mut includes = Vec::new();

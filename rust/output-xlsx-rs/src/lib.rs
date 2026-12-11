@@ -1,6 +1,11 @@
 //! Rust port of tbls `output/xlsx` (`tbls out -t xlsx`), written with the part of
 //! github.com/loadoff/excl it uses ([`excl`]).
 //!
+//! Text that is not UTF-8 (ADR-018, a schema with `holds_go_bytes()`): shared strings keep
+//! Go's raw bytes (excl's byte-level escaping), parts written through `encoding/xml` (sheet
+//! names, formulas) get U+FFFD per invalid byte, and sheet-name rune counts and truncation are
+//! Go's (`drivers-sqlite-rs/tests/probes/bytes_probe.py`).
+//!
 //! The workbook parts (`[Content_Types].xml`, `_rels/.rels`, `xl/_rels/workbook.xml.rels`,
 //! `xl/sharedStrings.xml`, `xl/styles.xml`, `xl/theme/theme1.xml`, `xl/workbook.xml`,
 //! `xl/worksheets/sheetN.xml`) are byte for byte what Go writes, in the same zip order and
@@ -27,6 +32,7 @@ use excl::Workbook;
 
 /// `xlsx.New(c).OutputSchema(wr, s)`: the bytes Go writes to `wr`.
 pub fn output_schema(c: &Config, s: &Schema) -> Result<Vec<u8>> {
+    let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
     let x = Xlsx { c, s };
     let mut w = Workbook::create();
     x.create_schema_sheet(&mut w)?;
@@ -38,6 +44,7 @@ pub fn output_schema(c: &Config, s: &Schema) -> Result<Vec<u8>> {
 
 /// `xlsx.New(c).OutputTable(wr, t)`.
 pub fn output_table(c: &Config, s: &Schema, t: TableId) -> Result<Vec<u8>> {
+    let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
     let x = Xlsx { c, s };
     let mut w = Workbook::create();
     x.create_table_sheet(&mut w, t)?;
@@ -49,15 +56,27 @@ struct Xlsx<'a> {
     s: &'a Schema,
 }
 
-/// Go `utf8.RuneCountInString`.
+/// Go `utf8.RuneCountInString` (Go's bytes, ADR-018).
 fn runes(s: &str) -> usize {
-    s.chars().count()
+    schema_rs::gostr::go_rune_count(s)
 }
 
-/// `tableSheetName`: Excel limits sheet names to 31 characters.
+/// `tableSheetName`: Excel limits sheet names to 31 characters (`string([]rune(name)[:31])`:
+/// a byte that is not UTF-8 becomes U+FFFD).
 pub fn table_sheet_name(name: &str) -> String {
     if runes(name) > 31 {
-        name.chars().take(31).collect()
+        let mut out = String::new();
+        for ch in schema_rs::gostr::go_runes(name).into_iter().take(31) {
+            if schema_rs::gostr::active() && schema_rs::gostr::is_escape(ch) {
+                let mut b = [0u8; 4];
+                out.push_str(&schema_rs::gostr::from_go_bytes(
+                    ch.encode_utf8(&mut b).as_bytes(),
+                ));
+            } else {
+                out.push(ch);
+            }
+        }
+        out
     } else {
         name.to_string()
     }

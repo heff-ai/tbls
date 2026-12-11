@@ -106,7 +106,14 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                 // ADR-019: the driver sends no client telemetry and runs no cloud platform
                 // detection (the login says `"PLATFORM":["disabled"]`).
                 DriverKind::Snowflake => {
-                    drivers_snowflake_rs::Snowflake::open_target(&t)?.analyze(&mut s)?
+                    let db = drivers_snowflake_rs::Snowflake::open_target(&t)?;
+                    if let Some(msg) = &t.panic_after_ping {
+                        // `s.Name = splitted[2]` panics after the ping; the deferred
+                        // `db.Close()` runs while it unwinds (ADR-024).
+                        db.close();
+                        return decline(godiag::crash::panic(msg.clone()));
+                    }
+                    db.analyze(&mut s)?
                 }
             }
         }

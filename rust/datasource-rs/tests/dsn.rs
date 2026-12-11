@@ -267,7 +267,48 @@ fn dsn_corpus_matches_go() {
             headers: Default::default(),
             tls: tls_of(tls_v),
         };
-        match analyze_with_path(&dsn, &path_env) {
+        let _ = godiag::crash::take();
+        let analysis = analyze_with_path(&dsn, &path_env);
+        // ADR-024: where Go panics, the port records the crash (bq/spanner before connecting,
+        // snowflake after the ping).
+        let crashed = godiag::crash::take().is_some();
+        if panics {
+            match &analysis {
+                Err(Error::Unsupported(_)) if crashed => {
+                    t.checks += 1;
+                    continue;
+                }
+                Ok(Analysis::Sql(sql)) if sql.panic_after_ping.is_some() => {
+                    t.checks += 1;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        // D8 (ADR-026): Go sets the first `aws_*` key of its random map order; the port the
+        // first in the URL. The probe lists every key, so check the one the port set.
+        if let Ok(Analysis::Dynamodb { env, .. }) = &analysis
+            && dry["params"]["aws_keys"]
+                .as_str()
+                .is_some_and(|n| n != "0" && n != "1")
+        {
+            let first = input
+                .split_once('?')
+                .map(|(_, q)| q)
+                .unwrap_or("")
+                .split('&')
+                .filter_map(|kv| kv.split('=').next())
+                .find(|k| k.starts_with("aws_"))
+                .map(str::to_ascii_uppercase);
+            match (env.as_slice(), first) {
+                ([(k, v)], Some(f)) if *k == f && dry["params"][format!("env:{k}")] == json!(v) => {
+                    t.checks += 1;
+                }
+                _ => t.mismatch(input, format!("aws_*: got {env:?}")),
+            }
+            continue;
+        }
+        match analysis {
             Err(Error::Unsupported(_)) => t.unsupported("analyze", input, tls_v),
             Err(Error::Go(m)) => {
                 let want = if panics {
@@ -279,6 +320,10 @@ fn dsn_corpus_matches_go() {
                 };
                 match want {
                     Some(w) if w == m => t.checks += 1,
+                    // D8 (ADR-026): with several colliding SQL Server keys Go names one in
+                    // random map order (the probe recorded one run); the port names the
+                    // colliding key that comes later in the URL.
+                    Some(w) if same_collision(w, &m) => t.checks += 1,
                     Some(w) => t.mismatch(input, format!("analyze: want err {w:?} got {m:?}")),
                     None => t.mismatch(input, format!("analyze: unexpected err {m:?} (Go: {dry})")),
                 }
@@ -330,4 +375,14 @@ fn dsn_corpus_matches_go() {
         pinned, got_text,
         "the set of Unsupported inputs changed (dsn_unsupported.txt)"
     );
+}
+
+/// Two `canonicalizeSQLServerKeys` errors naming keys that differ only in case.
+fn same_collision(want: &str, got: &str) -> bool {
+    let key = |s: &str| {
+        s.strip_prefix("connection string key \"")
+            .and_then(|r| r.strip_suffix("\" provided more than once (keys are case-insensitive)"))
+            .map(str::to_lowercase)
+    };
+    key(want).is_some() && key(want) == key(got)
 }

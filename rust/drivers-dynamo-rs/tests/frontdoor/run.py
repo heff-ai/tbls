@@ -10,7 +10,9 @@ servers saw and the case's `check_files` (SSO token cache) are compared.
 
 Unlike tests/aws.rs, both binaries run on the real clock and random source: SigV4 dates and
 signatures, invocation ids, `ttl=` values, session names and timestamps in written cache
-files are normalized; retry backoffs really sleep.
+files are normalized; retry backoffs really sleep. ADR-019: the `User-Agent` tokens the port
+does not send (aws-sdk-go-v2's `os/`, `lang/`, `md/`, `exec-env/` and `m/...` usage analytics)
+are removed from the requests of Go's runs only; the port's are compared as sent.
 
 usage: run.py [results.json] [-j N] [--only case,case]   (needs cargo build --example mockserver)
 """
@@ -41,6 +43,16 @@ SUBS = [
 ]
 
 
+ADR019_UA = re.compile(r'(User-Agent: aws-sdk-go-v2/)([^\r\n]*)')
+ADR019_DROPPED = ('os/', 'lang/', 'md/', 'exec-env/', 'm/')
+
+
+def adr019_ua(s):
+    """Removes the User-Agent tokens ADR-019 drops (aws-sdk-go-v2 usage analytics)."""
+    return ADR019_UA.sub(lambda m: m.group(1) + ' '.join(
+        t for t in m.group(2).split(' ') if not t.startswith(ADR019_DROPPED)), s)
+
+
 def norm(s):
     for r, t in SUBS:
         s = r.sub(t, s)
@@ -53,6 +65,7 @@ def hook_for(path, case):
         if case.get('servers'):
             m.stdout.readline()  # "ready"
         work = os.path.dirname(env['TMPDIR'])
+        go_side = 'RUST_ANYTHING_FALLBACK_LOG' not in env
 
         def done():
             out, _ = m.communicate('\n', timeout=60)
@@ -64,7 +77,10 @@ def hook_for(path, case):
                 files[p] = norm(open(real).read()) if os.path.exists(real) else '<missing>'
                 d = os.path.dirname(real)
                 files[p + ' (dir)'] = sorted(os.listdir(d)) if os.path.isdir(d) else None
-            return {'requests': [norm(r.replace(work, '$TMP')) for r in log], 'check_files': files}
+            reqs = [norm(r.replace(work, '$TMP')) for r in log]
+            if go_side:
+                reqs = [adr019_ua(r) for r in reqs]
+            return {'requests': reqs, 'check_files': files}
         return done
     return hook
 

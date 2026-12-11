@@ -308,6 +308,29 @@ pub fn parse_query(query: &str) -> Result<(Values, Option<String>)> {
     Ok((m, err))
 }
 
+/// The keys of [`parse_query`]'s result in the order `url.ParseQuery` first inserts them into
+/// its map (left to right in the query). A Go map with up to 8 keys iterates a rotation of
+/// its insertion order, so this order is one of Go's possible iteration orders (D8, ADR-026).
+pub fn query_key_order(query: &str) -> Vec<String> {
+    let Ok((m, _)) = parse_query(query) else {
+        return Vec::new();
+    };
+    let mut order: Vec<String> = Vec::new();
+    for key in query.split('&') {
+        if key.is_empty() || key.contains(';') {
+            continue;
+        }
+        let k = key.split_once('=').map_or(key, |(k, _)| k);
+        if let Ok(k) = query_unescape(k)
+            && m.contains_key(&k)
+            && !order.contains(&k)
+        {
+            order.push(k);
+        }
+    }
+    order
+}
+
 /// Go `url.URL`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Url {

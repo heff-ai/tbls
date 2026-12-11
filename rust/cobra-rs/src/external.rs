@@ -295,9 +295,6 @@ impl External {
         env: &Env,
         loader: &mut dyn SchemaLoader,
     ) -> Result<External, Outcome> {
-        if env.godebug.as_deref().is_some_and(|g| !g.is_empty()) {
-            return Err(Outcome::Decline("GODEBUG may change os/exec".into()));
-        }
         if gosys::platform().is_none() {
             return Err(Outcome::Decline(
                 "Go's errno and signal texts on this platform are not reproduced".into(),

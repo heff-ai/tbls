@@ -407,12 +407,27 @@ pub struct Schema {
     /// `json:"viewpoints,omitempty"`
     pub viewpoints: Viewpoints,
     pub(crate) arena: Arena,
+    /// Text that is not UTF-8 is carried with escapes (see [`crate::gostr`]).
+    pub(crate) go_bytes: bool,
 }
 
 impl Schema {
     /// An empty schema (Go `&schema.Schema{}`).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Whether the schema's strings hold Go bytes that are not UTF-8, carried as escape
+    /// characters U+10FF80..=U+10FFFF ([`crate::gostr`]); the outputs then write those
+    /// characters as the bytes they stand for.
+    pub fn holds_go_bytes(&self) -> bool {
+        self.go_bytes
+    }
+
+    /// Mark the schema as holding escaped Go bytes (a driver that read text that is not
+    /// UTF-8; see [`crate::gostr`]).
+    pub fn set_holds_go_bytes(&mut self, on: bool) {
+        self.go_bytes = on;
     }
 
     /// Put a table in the arena without listing it in `tables` (Go `&Table{...}`).

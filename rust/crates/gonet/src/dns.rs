@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use crate::conf::{DnsConfig, HostAddr, Order, Resolv, System, dns_read_config, parse_godebug};
+use crate::conf::{DnsConfig, HostAddr, Order, Resolv, System, dns_read_config};
 use crate::dnsmsg::{
     PErr, Parser, RCODE_NAME_ERROR, RCODE_SERVER_FAILURE, RCODE_SUCCESS, Srv, TYPE_A, TYPE_AAAA,
     TYPE_CNAME, TYPE_OPT, TYPE_SRV, TYPE_TXT, build_query,
@@ -170,7 +170,7 @@ fn io_text(op: &str, e: &std::io::Error, timed_out: bool) -> Option<String> {
         return Some(I_O_TIMEOUT.to_string());
     }
     e.raw_os_error()
-        .map(|n| format!("{op}: {}", crate::errno::errno_text(n)))
+        .map(|n| format!("{}: {}", crate::io_syscall(op), crate::errno::errno_text(n)))
 }
 
 /// One exchange outcome: the response, or the error text for `DNSError.Err`.
@@ -612,8 +612,9 @@ pub fn go_lookup_ip(
     name: &str,
     deadline: Option<Instant>,
 ) -> std::result::Result<Vec<HostAddr>, LookupError> {
-    // darwin: Go prefers libSystem's getaddrinfo (`goosPrefersCgo`); its own resolver there
-    // (`GODEBUG=netdns=go`) is not reproduced. Other OSes than linux and darwin decline.
+    // darwin: Go prefers libSystem's getaddrinfo (`goosPrefersCgo`; `GODEBUG=netdns=go` is
+    // ignored, D6), so the order is always cgo there. Other OSes than linux and darwin
+    // decline.
     #[cfg(target_os = "macos")]
     {
         let _ = (t, deadline);
@@ -621,10 +622,10 @@ pub fn go_lookup_ip(
             return crate::darwin::cgo_lookup_ip(network, name);
         }
         return Err(LookupError::Unsupported(
-            "Go's own resolver on darwin (GODEBUG=netdns=go) is not reproduced".into(),
+            "Go's own resolver on darwin is not reproduced".into(),
         ));
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         let _ = (t, deadline);
         return Err(LookupError::Unsupported(format!(
@@ -632,12 +633,13 @@ pub fn go_lookup_ip(
             r.order
         )));
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     go_lookup_ip_linux(r, t, network, name, deadline)
 }
 
-/// [`go_lookup_ip`] on Linux.
-#[cfg(target_os = "linux")]
+/// [`go_lookup_ip`] on Linux (and windows, whose `netgo` build runs the same code with
+/// windows' inputs).
+#[cfg(any(target_os = "linux", windows))]
 fn go_lookup_ip_linux(
     r: &Arc<Resolv>,
     t: &Transport,
@@ -666,7 +668,8 @@ fn go_lookup_ip_linux(
         Some(b'6') => vec![TYPE_AAAA],
         _ => vec![TYPE_A, TYPE_AAAA],
     };
-    let edns0 = !r.no_edns0;
+    // `GODEBUG=netedns0=0` is ignored (D6): EDNS(0) as with `GODEBUG` unset.
+    let edns0 = true;
     let mut addrs: Vec<Ip> = Vec::new();
     let mut last_err: Option<DnsError> = None;
     let rooted = format!("{name}.");
@@ -799,14 +802,9 @@ pub fn lookup(
     if !is_domain_name(name) {
         return Err(LookupError::Dns(DnsError::new(NO_SUCH_HOST, name, "")));
     }
-    let dbg = parse_godebug(&sys.godebug);
-    if dbg.debug_level > 0 {
-        return Err(LookupError::Unsupported(
-            "GODEBUG netdns debug output".into(),
-        ));
-    }
+    // `GODEBUG` (`netdns=<n>` debug output, `netedns0=0`) is ignored (D6).
     let cfg = dns_read_config(&sys.resolv_conf, sys.hostname.as_deref());
-    let edns0 = dbg.netedns0 != "0";
+    let edns0 = true;
     let mut last: Option<DnsError> = None;
     for fqdn in cfg.name_list(name) {
         match try_one_name(t, &cfg, edns0, &fqdn, qtype, None, server_offset(&cfg)) {

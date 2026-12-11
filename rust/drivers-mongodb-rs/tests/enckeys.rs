@@ -45,7 +45,9 @@ fn encrypted_client_keys_match_go() {
     let (mut same, mut unsup, mut panics) = (0, 0, 0);
     for e in &exp {
         let dsn = e["dsn"].as_str().unwrap();
+        let _ = godiag::crash::take();
         let got = analyze(dsn);
+        let crash = godiag::crash::take();
         let name = dsn
             .split("enckeys/")
             .nth(1)
@@ -54,9 +56,12 @@ fn encrypted_client_keys_match_go() {
             .next()
             .unwrap();
         if e.get("panic").is_some() {
+            // ADR-024: the crash is recorded with Go's first line.
             assert!(
-                matches!(got, Err(Error::Unsupported(_))),
-                "{dsn}: Go panics, port: {got:?}"
+                matches!(got, Err(Error::Unsupported(_)))
+                    && crash.as_ref().map(|c| c.first_line()).as_deref() == e["panic"].as_str(),
+                "{dsn}: Go panics ({}), port: {got:?} {crash:?}",
+                e["panic"]
             );
             panics += 1;
             continue;
@@ -72,6 +77,8 @@ fn encrypted_client_keys_match_go() {
         }
         same += 1;
     }
-    eprintln!("{same} identical to Go, {unsup} declined, {panics} Go panics declined");
+    eprintln!(
+        "{same} identical to Go, {unsup} declined, {panics} Go panics reproduced (first line)"
+    );
     assert!(same >= 140);
 }

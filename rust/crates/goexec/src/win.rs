@@ -36,7 +36,10 @@ pub(crate) fn run_spec(spec: &Spec<'_>) -> Result<Finished, StartError> {
         crate::Stdin::Null => Stdio::null(),
         crate::Stdin::Inherit => Stdio::inherit(),
     });
-    cmd.stdout(Stdio::piped());
+    cmd.stdout(match spec.stdout {
+        crate::Stdout::Capture => Stdio::piped(),
+        crate::Stdout::Inherit => Stdio::inherit(),
+    });
     cmd.stderr(match spec.stderr {
         crate::Stderr::Inherit => Stdio::inherit(),
         crate::Stderr::Capture => Stdio::piped(),
@@ -55,8 +58,18 @@ pub(crate) fn run_spec(spec: &Spec<'_>) -> Result<Finished, StartError> {
             b
         })
     };
-    let out_t = read_all(child.stdout.take().map(|r| Box::new(r) as Box<dyn Read + Send>));
-    let err_t = read_all(child.stderr.take().map(|r| Box::new(r) as Box<dyn Read + Send>));
+    let out_t = read_all(
+        child
+            .stdout
+            .take()
+            .map(|r| Box::new(r) as Box<dyn Read + Send>),
+    );
+    let err_t = read_all(
+        child
+            .stderr
+            .take()
+            .map(|r| Box::new(r) as Box<dyn Read + Send>),
+    );
     let mut killed = false;
     let status = loop {
         match child.try_wait() {

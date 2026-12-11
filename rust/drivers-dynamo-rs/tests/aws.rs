@@ -8,6 +8,12 @@
 //! received (byte for byte: SigV4 signatures included) and the SDK's warnings must equal
 //! `tests/fixtures/aws/expected/<case>.json`, recorded from the Go probe against the same
 //! servers. Cases listed in `tests/fixtures/aws/unsupported.txt` must decline instead.
+//!
+//! ADR-019 (in-band client identification): the port's `User-Agent` leaves out the tokens
+//! aws-sdk-go-v2 adds for usage analytics (`os/`, `lang/`, `md/`, `exec-env/` and the
+//! business-metric ids `m/...`). [`adr019_go_request`] removes exactly those tokens from the
+//! `User-Agent` line of Go's recorded requests; everything else (every other header, the
+//! SigV4 signature, which does not sign `User-Agent`, and the body) is compared unchanged.
 
 mod support;
 
@@ -117,6 +123,59 @@ fn run(name: &str, case: &Value) -> Outcome {
     o
 }
 
+/// The `User-Agent` tokens ADR-019 drops (aws-sdk-go-v2's usage analytics).
+const ADR019_DROPPED: [&str; 5] = ["os/", "lang/", "md/", "exec-env/", "m/"];
+
+/// Go's recorded request with the ADR-019 tokens removed from its `User-Agent` line (only
+/// that line is touched). Returns the request and whether a token was removed.
+fn adr019_go_request(raw: &str) -> (String, bool) {
+    let mut changed = false;
+    let lines: Vec<String> = raw
+        .split("\r\n")
+        .map(|l| match l.strip_prefix("User-Agent: ") {
+            Some(ua) if ua.starts_with("aws-sdk-go-v2/") => {
+                let kept: Vec<&str> = ua
+                    .split(' ')
+                    .filter(|t| !ADR019_DROPPED.iter().any(|d| t.starts_with(d)))
+                    .collect();
+                let out = format!("User-Agent: {}", kept.join(" "));
+                changed |= out != l;
+                out
+            }
+            _ => l.to_string(),
+        })
+        .collect();
+    (lines.join("\r\n"), changed)
+}
+
+/// The port's request must not carry any dropped token.
+fn assert_no_dropped_tokens(name: &str, raw: &str) {
+    for l in raw.split("\r\n") {
+        if let Some(ua) = l.strip_prefix("User-Agent: ") {
+            for t in ua.split(' ') {
+                assert!(
+                    !ADR019_DROPPED.iter().any(|d| t.starts_with(d)),
+                    "{name}: dropped User-Agent token {t:?} sent"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn adr019_normalization() {
+    let go = "POST / HTTP/1.1\r\nHost: h\r\nUser-Agent: aws-sdk-go-v2/1.48.0 ua/2.1 os/linux lang/go#1.27.3 md/GOOS#linux md/GOARCH#amd64 exec-env/AWS_ECS_FARGATE api/dynamodb#1.74.0 app/my-app-1 m/E,P,g\r\nX-Amz-Date: d\r\n\r\n{}";
+    let (n, changed) = adr019_go_request(go);
+    assert!(changed);
+    assert_eq!(
+        n,
+        "POST / HTTP/1.1\r\nHost: h\r\nUser-Agent: aws-sdk-go-v2/1.48.0 ua/2.1 api/dynamodb#1.74.0 app/my-app-1\r\nX-Amz-Date: d\r\n\r\n{}"
+    );
+    // Other user agents (Go's net/http default of the ECS/HTTP credential provider) stay.
+    let other = "GET / HTTP/1.1\r\nUser-Agent: Go-http-client/1.1\r\n\r\n";
+    assert_eq!(adr019_go_request(other), (other.to_string(), false));
+}
+
 #[test]
 fn aws_cases() {
     let dir = fixtures().join("aws/cases");
@@ -136,6 +195,7 @@ fn aws_cases() {
         .collect();
     names.sort();
     let (mut same, mut declined, mut failures) = (0, 0, Vec::new());
+    let mut ua_normalized = 0usize;
     for name in &names {
         if only.as_ref().is_some_and(|o| o != name) {
             continue;
@@ -181,8 +241,15 @@ fn aws_cases() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|r| r.as_str().unwrap().to_string())
+            .map(|r| {
+                let (n, changed) = adr019_go_request(r.as_str().unwrap());
+                ua_normalized += usize::from(changed);
+                n
+            })
             .collect();
+        for r in &o.requests {
+            assert_no_dropped_tokens(name, r);
+        }
         if o.requests != ereq {
             let n = o.requests.len().max(ereq.len());
             for i in 0..n {
@@ -226,7 +293,8 @@ fn aws_cases() {
         }
     }
     eprintln!(
-        "aws cases: {same} identical, {declined} declined as listed, {} different",
+        "aws cases: {same} identical, {declined} declined as listed, {} different \
+         ({ua_normalized} Go requests with ADR-019 User-Agent tokens removed)",
         failures.len()
     );
     assert!(failures.is_empty(), "\n{}", failures.join("\n\n"));

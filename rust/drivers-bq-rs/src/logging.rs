@@ -3,8 +3,9 @@
 //! `api request` in `doRequest` (after `http.NewRequest`, before the auth transport fetches
 //! a token) and `api response` in `Do` once the body was decoded (2xx other than 304; a
 //! 204 has no payload). Headers are those the call set: `User-Agent:
-//! google-api-go-client/0.5` (`googleapi.UserAgent`; the transport replaces it later) and
-//! `X-Goog-Api-Client`. The auth library's own lines (token and metadata requests) are
+//! google-api-go-client/0.5` (`googleapi.UserAgent`; the transport replaces it later). Go's
+//! call also sets `X-Goog-Api-Client`, which the port does not send (ADR-019), so the line
+//! does not show it either. The auth library's own lines (token and metadata requests) are
 //! written by gcpauth.
 
 use goslog::internallog::{Logger, group_headers, http_request, http_response};
@@ -28,14 +29,11 @@ pub fn rpc_name(template: &str) -> &'static str {
 }
 
 /// The `api request` line.
-pub fn api_request(log: &Logger, rpc: &str, url: &str, api_client: &str) {
+pub fn api_request(log: &Logger, rpc: &str, url: &str) {
     if !log.enabled(goslog::Level::Debug) {
         return;
     }
-    let headers = group_headers([
-        ("User-Agent", API_USER_AGENT),
-        ("X-Goog-Api-Client", api_client),
-    ]);
+    let headers = group_headers([("User-Agent", API_USER_AGENT)]);
     log.debug(
         "api request",
         &[

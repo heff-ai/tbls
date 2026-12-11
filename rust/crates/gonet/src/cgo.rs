@@ -2,7 +2,7 @@
 //! glibc's `getaddrinfo`, which [`crate::glibc`] reproduces without calling it, and Go's
 //! own service-port lookup.
 
-use crate::conf::{HostAddr, System, get_fields, go_lines, parse_godebug};
+use crate::conf::{HostAddr, System, get_fields, go_lines};
 use crate::dns::{DnsError, LookupError, Transport};
 use crate::errno::errno_text;
 #[cfg(target_os = "linux")]
@@ -215,8 +215,9 @@ pub fn lookup_port(
         )));
     }
     if needs_lookup {
-        let go_only = parse_godebug(&sys.godebug).dns_mode == "go" || sys.netgo;
-        if go_only {
+        // tbls' released Linux binaries are `netgo` builds (`mustUseGoResolver`): Go's own
+        // service table only; the cgo build (non-default) asks libc first.
+        if !sys.cgo_resolver {
             match go_lookup_port(sys, service) {
                 Ok(p) => port = p,
                 Err(e) => return Ok(Err(e)),

@@ -77,3 +77,15 @@ None of these occurred in the differential corpus except the stack-overflow conf
 
 Beyond the committed corpus, scratch runs of 78,000 more random cases (exotic indicator,
 line-break and DSN strings) gave 0 mismatches and 0 Unsupported.
+
+## Text that is not UTF-8 (ADR-018)
+
+`out -t yaml`: strings inside a `MarshalYAML` value (tables, columns, relations) are re-parsed by
+goccy/go-yaml in Go, so a plain scalar gets U+FFFD per invalid byte and a quoted one (Go's
+`strconv.Quote` writes `\xNN`) the rune NN; the values are mapped so before encoding.
+`out -t config`: the comment keys are Go's raw bytes, in Go's byte order (goccy sorts
+`map[string]V` keys as Go strings; such a map is encoded as an ordered struct), and a key or
+value that needs quoting is `strconv.Quote` of the bytes (`\xNN`, swapped in for the encoder's
+quoting of the escapes after encoding). `out -t yaml`: a quoted scalar outside a `MarshalYAML`
+value declines (none found). Proof: `drivers-sqlite-rs/tests/probes/bytes_probe.py`,
+`bytes_adversarial.py`, `bytes_fuzz.py`; `tests/go_bytes.rs`.

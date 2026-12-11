@@ -122,19 +122,12 @@ impl ImdsProvider {
             .map_err(|e| OpError::Unsupported(e.to_string()))?;
         http.set_dial_timeout(Duration::from_millis(250));
         http.set_response_header_timeout(Duration::from_millis(500));
-        let (goos, goarch) = crate::client::go_platform();
-        let mut ua = format!(
-            "aws-sdk-go-v2/{} ua/2.1 os/{} lang/go#{} md/GOOS#{goos} md/GOARCH#{goarch}",
-            crate::client::SDK_VERSION,
-            crate::client::normalized_os(goos),
-            crate::client::GO_VERSION
+        // ADR-019: the SDK's static name and version and the IMDS client's `ft/ec2-imds`;
+        // Go also sends `os/`, `lang/go#`, `md/GOOS#`, `md/GOARCH#` and `exec-env/`.
+        let ua = format!(
+            "aws-sdk-go-v2/{} ua/2.1 {USER_AGENT_SUFFIX}",
+            crate::client::SDK_VERSION
         );
-        let exec = cfg.sources_env.get("AWS_EXECUTION_ENV");
-        if !exec.is_empty() {
-            ua.push_str(&format!(" exec-env/{}", crate::client::ua_rules(&exec)));
-        }
-        ua.push(' ');
-        ua.push_str(USER_AGENT_SUFFIX);
         Ok(ImdsProvider {
             sources: sources.clone(),
             endpoint,

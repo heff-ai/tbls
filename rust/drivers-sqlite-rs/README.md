@@ -135,9 +135,12 @@ The answers are identical, but go-sqlite3 changes the files and this port only r
   could not create or use (read-only directory, unwritable `-shm`, unreadable `-wal`).
 - `modeof=` and `readonly_shm=` URI parameters,
   FIFOs and devices, a `-wal` or `-journal` that is not a regular file, NUL in the DSN.
-- Text that is not valid UTF-8 (names, SQL, defaults): Go passes the bytes on (its JSON output
-  replaces each with U+FFFD, the other formats write them raw); `schema_rs` holds Rust strings
-  (ADR-018, pending).
+- Text that is not valid UTF-8 (names, SQL, defaults, errors) when the command has not called
+  `schema_rs::gostr::allow_go_bytes(true)`: since ADR-018 (approved, wave 9) such text is carried
+  as escapes (U+10FF00 + byte, `schema_rs::gostr`) and the schema is marked
+  (`Schema::holds_go_bytes`); `out`, `doc` and `diff` print Go's bytes per format once `cmd-rs`
+  opts in (`rust/research/adr018-cmd-rs.patch`); `ls`, `lint`, `coverage`, ER images and user
+  templates still decline on such a schema.
 - Scans Go would do differently from this port: a REAL into a Go `string`
   (`strconv.FormatFloat`), a non-integer into `int`.
 - Non-unix platforms: only a plain path to an existing file without parameters that need
@@ -149,7 +152,9 @@ Table and index names containing a backtick or NUL are answered: Go splices them
 statement after the other); `sqlite-catalog` reproduces that (syntax errors such as
 `near "b": syntax error`, `unrecognized token: "`a"`, `incomplete input`, comments, other
 pragmas). A name that makes a statement other than a PRAGMA (which could write) is
-`Unsupported`. Corrupt files, hot rollback journals, `pragma_*` table-valued functions in
+`Unsupported`. The sixth and later view columns of one name get counter suffixes (`a:5`, `a:6`,
+..., collision-free; ADR-017) instead of SQLite's random ones. Hot rollback journals are rolled
+back in memory, read-only (D10, ADR-016 addendum; `tests/probes/journal_probe.py`). Corrupt files, `pragma_*` table-valued functions in
 views, nested joins, multi-row VALUES and the other view constructs are answered as SQLite
 answers them.
 
@@ -189,7 +194,8 @@ declined cases are the "Unsupported" list (124 in the main corpus: `_auto_vacuum
 paths 9, the rest one to three each; in the adversarial corpora mostly WAL files SQLite
 cannot use, locks, and hot journals it cannot delete). `tests/open.rs` replays the 2361
 cases that need no shell setup and no other user from `expected.jsonl` (Go's error text or
-the FNV-1a hash of Go's JSON; 2259 identical, 102 declined) on every `cargo test`;
+the FNV-1a hash of Go's JSON; 2263 identical, 16 declined when recorded and identical now
+(text that is not UTF-8, with `allow_go_bytes`), 82 declined) on every `cargo test`;
 regenerate with `generator/export.py.txt` after a harness run.
 
 The adversarial re-check found and fixed nine differences, each now in the corpora above:
@@ -202,3 +208,25 @@ declined); `SQLITE_MAX_SYMLINK` taken as 100 (it is 200; 101..200 links were dec
 `sqlite-catalog`: fts4 `notindexed=` reported the first unmatched column (SQLite reports the
 last), and duplicate declared vtab columns were declined (`vtable constructor failed: t`,
 rtree `duplicate column name: A`).
+
+## Probes (wave 9, D3 and D10)
+
+- `tests/probes/bytes_dbs.py` builds databases whose text is not UTF-8 (UTF-8 bytes rejected by
+  `utf8.DecodeRune`, a real U+10FFFF, UTF-16le/be with lone surrogates, U+FFFE, odd lengths,
+  malformed-schema errors); `tests/probes/bytes_probe.py` compares Go `./tbls` with a front door
+  built with `rust/research/adr018-cmd-rs.patch` for every `out` format, `doc`, `diff`, `ls`,
+  `lint` and `coverage` (stdout, stderr, exit code, every file written; xlsx parts without
+  Go's random ids). Result 2026-12-11: crafted 4 databases + 45 corpus databases, 0 mismatched;
+  declined: ER images, `ls`/`lint`/`coverage` (see ADR-018).
+- `tests/probes/journal_probe.py` (with `journal_writer.py`): writers killed mid-transaction and
+  damaged journals; Go vs Rust output, files unchanged by Rust, in-memory rollback image equal to
+  the file Go rolled back. Result 2026-12-11 (400 kills): 2,503 states, 2,501 identical, 2
+  declined, 0 mismatched, 0 writes by Rust, 1,954/1,954 images identical (ADR-016 addendum).
+- Adversarial verification (2026-12-11): `tests/probes/superjournal_probe.py` (hot journals
+  of multi-database commits: `pager_delsuper` reads, now modelled read-only by
+  `super_journal_error`; 39 identical, files unchanged; `tests/superjournal.rs`),
+  `tests/probes/suffix_fuzz.py` (D2 names vs C SQLite's loop, 9,509 random views, 0 failures),
+  `tests/probes/bytes_adversarial.py` and `tests/probes/bytes_fuzz.py` (D3 orderings,
+  wildcards, quoting, sheet names, random bytes: 948 identical, 0 mismatched after the
+  `out -t config` and xlsx fixes of ADR-018), `journal_probe.py` seed 7 (380 states identical,
+  297/297 images equal).

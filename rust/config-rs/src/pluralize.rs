@@ -434,10 +434,9 @@ fn interpolate(s: &str, args: &[String]) -> Result<String> {
             let Some(a) = args.get(n) else {
                 // `args[element]` past the submatches: Go panics (ADR-024). The built-in
                 // rules only name groups they have, so this is a guard.
-                return Err(crate::Error::Unsupported(godiag::crash::index_out_of_range(
-                    n,
-                    args.len(),
-                )));
+                return Err(crate::Error::Unsupported(
+                    godiag::crash::index_out_of_range(n, args.len()),
+                ));
             };
             out.push_str(a);
             i = j;

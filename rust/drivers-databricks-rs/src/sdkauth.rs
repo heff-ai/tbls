@@ -882,6 +882,25 @@ pub enum Ts {
     Retrying(Box<Ts>),
     /// `azureReuseTokenSource`'s early expiry (40 s).
     Early(Box<Ts>),
+    /// `CliTokenSource` (`databricks auth token ...`).
+    Cli(Vec<String>),
+    /// `azureCliTokenSource` (`az account get-access-token ...`).
+    AzCli(crate::clitoken::AzCliSource),
+}
+
+fn cli_err(e: crate::clitoken::CliError) -> E {
+    match e {
+        crate::clitoken::CliError::Go(m) => E::go(m),
+        crate::clitoken::CliError::Unsup(m) => E::Unsup(m),
+    }
+}
+
+fn cli_token(t: crate::clitoken::CliToken) -> Token {
+    Token {
+        access: t.access,
+        ttype: t.ttype,
+        expiry: Some(t.expiry),
+    }
 }
 
 /// `oidc.IDTokenSource`.
@@ -1124,6 +1143,10 @@ impl Ts {
                     expiry: Some(i128::from(epoch) * SEC),
                 })
             }
+            Ts::Cli(cmd) => crate::clitoken::databricks_cli_token(cx.env, cmd)
+                .map(cli_token)
+                .map_err(cli_err),
+            Ts::AzCli(src) => src.token(cx.env).map(cli_token).map_err(cli_err),
             Ts::Early(inner) => {
                 let mut t = inner.token(cx, deadline)?;
                 // time.Time{}.Add(-40s) for a zero expiry stays non-zero in Go.
@@ -1237,6 +1260,14 @@ impl Cached {
         }
     }
 
+    /// `auth.NewCachedTokenSource(ts, auth.WithCachedToken(t), ...)`.
+    pub fn seeded(ts: Ts, async_refresh: bool, t: Token, now: i128) -> Cached {
+        let mut c = Cached::new(ts, async_refresh);
+        c.token = Some(t);
+        c.update_next(now);
+        c
+    }
+
     fn expired(&self, now: i128) -> bool {
         match &self.token {
             None => true,
@@ -1302,6 +1333,11 @@ pub enum Provider {
         inner: Box<Cached>,
         management: Box<Cached>,
     },
+    /// `azureVisitor(refreshableAuthVisitor(inner))` (no management token).
+    AzureInner {
+        resource_id: String,
+        inner: Box<Cached>,
+    },
 }
 
 impl Provider {
@@ -1329,6 +1365,18 @@ impl Provider {
                 h.push(("Authorization".into(), t.header()));
                 let m = management.token(cx).map_err(|e| e.wrap("cloud token"))?;
                 h.push(("X-Databricks-Azure-SP-Management-Token".into(), m.access));
+                Ok(h)
+            }
+            Provider::AzureInner { resource_id, inner } => {
+                let mut h = Vec::new();
+                if !resource_id.is_empty() {
+                    h.push((
+                        "X-Databricks-Azure-Workspace-Resource-Id".into(),
+                        resource_id.clone(),
+                    ));
+                }
+                let t = inner.token(cx).map_err(|e| e.wrap("inner token"))?;
+                h.push(("Authorization".into(), t.header()));
                 Ok(h)
             }
         }
@@ -1462,10 +1510,22 @@ fn configure(cx: &Cx<'_>, name: &str) -> R<Option<Provider>> {
                     "custom scopes are not supported with databricks-cli auth; scopes are determined by what was last used when logging in with `databricks auth login`",
                 ));
             }
-            find_databricks_cli(cx.env, &g("databricks_cli_path"))?;
-            unsup(
-                "the databricks CLI was found: databricks-cli auth runs it (`databricks auth token`), an external program (needs the user's approval, ADR-020)",
+            // NewCliTokenSource (ADR-020: the CLI the user installed).
+            let cli = find_databricks_cli(cx.env, &g("databricks_cli_path"))?;
+            let cmd = crate::clitoken::resolve_cli_command(
+                cx.env,
+                &cli,
+                &g("profile"),
+                &host,
+                cfg.host_type() == "ACCOUNT_HOST",
+                &g("account_id"),
             )
+            .map_err(cli_err)?
+            .map_err(E::go)?;
+            let mut ts = Ts::Cli(cmd);
+            // The eager ts.Token(ctx), then a fresh cached token source.
+            ts.token(cx, None)?;
+            Ok(Some(Provider::OAuth(Box::new(Cached::new(ts, true)))))
         }
         "metadata-service" => {
             group_check(cfg, name)?;
@@ -1615,12 +1675,54 @@ fn configure(cx: &Cx<'_>, name: &str) -> R<Option<Provider>> {
             if g("azure_tenant_id").is_empty() && !host.is_empty() {
                 load_azure_tenant_id(cx).map_err(|e| e.wrap("load tenant id"))?;
             }
-            if look_path(cx.env, "az")? {
-                return unsup(
-                    "the Azure CLI was found: azure-cli auth runs `az account get-access-token`, an external program (needs the user's approval, ADR-020)",
-                );
-            }
-            Ok(None)
+            // ADR-020: the Azure CLI the user installed.
+            let tenant = match cx.tenant.borrow().clone() {
+                Some(t) => t,
+                None => g("azure_tenant_id"),
+            };
+            let env = cfg.environment();
+            let src = |resource: &str| crate::clitoken::AzCliSource {
+                resource: resource.to_string(),
+                workspace_resource_id: g("azure_workspace_resource_id"),
+                tenant_id: tenant.clone(),
+            };
+            let ts = src(env.azure_application_id);
+            let t = match ts.token(cx.env) {
+                Ok(t) => cli_token(t),
+                Err(crate::clitoken::CliError::Go(e)) => {
+                    if e.contains("No subscription found")
+                        || e.contains("executable file not found")
+                    {
+                        return Ok(None);
+                    }
+                    return Err(E::go(e));
+                }
+                Err(crate::clitoken::CliError::Unsup(m)) => return unsup(m),
+            };
+            // azureEnsureWorkspaceUrl: a no-op, tbls always sets the host.
+            let now = cx.env.now_nanos();
+            let inner = Cached::seeded(Ts::Early(Box::new(Ts::AzCli(ts))), true, t, now);
+            let mts = src(env.management_endpoint());
+            let provider = match mts.token(cx.env) {
+                Ok(m) => Provider::Azure {
+                    resource_id: g("azure_workspace_resource_id"),
+                    inner: Box::new(inner),
+                    management: Box::new(Cached::seeded(
+                        Ts::Early(Box::new(Ts::AzCli(mts))),
+                        true,
+                        cli_token(m),
+                        now,
+                    )),
+                },
+                Err(crate::clitoken::CliError::Unsup(m)) => return unsup(m),
+                Err(crate::clitoken::CliError::Go(_)) => Provider::AzureInner {
+                    resource_id: g("azure_workspace_resource_id"),
+                    inner: Box::new(inner),
+                },
+            };
+            cx.env
+                .log("[INFO] Using Azure CLI authentication with AAD tokens");
+            Ok(Some(provider))
         }
         "google-credentials" => {
             group_check(cfg, name)?;
@@ -1699,31 +1801,8 @@ fn load_azure_tenant_id(cx: &Cx<'_>) -> R<()> {
     }
 }
 
-/// `os/exec.LookPath` on Unix: whether an executable regular file named `name` is on
-/// `PATH` (only looked up, never run).
-fn look_path(env: &dyn Env, name: &str) -> R<bool> {
-    if cfg!(windows) {
-        return unsup("exec.LookPath on windows");
-    }
-    let path = env.getenv("PATH").unwrap_or_default();
-    for dir in gosys::filepath::split_list(&path) {
-        let dir = if dir.is_empty() { ".".to_string() } else { dir };
-        let p = gosys::filepath::join(&[&dir, name]);
-        if let Ok((regular, _, mode)) = env.stat(&p)
-            && regular
-            && mode & 0o111 != 0
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// `findDatabricksCli`: Ok(()) when found, Err(Go) with Go's error otherwise.
-fn find_databricks_cli(env: &dyn Env, cli_path: &str) -> R<()> {
-    if cfg!(windows) {
-        return unsup("databricks CLI lookup on windows");
-    }
+/// `findDatabricksCli`: the CLI's path, or Err(Go) with Go's error.
+fn find_databricks_cli(env: &dyn Env, cli_path: &str) -> R<String> {
     const NOT_FOUND: &str = "databricks CLI not found";
     let stat = |p: &str| -> R<(bool, u64)> {
         match env.stat(p) {
@@ -1760,7 +1839,7 @@ fn find_databricks_cli(env: &dyn Env, cli_path: &str) -> R<()> {
             }
         }
     };
-    let find_in_path = |name: &str| -> R<()> {
+    let find_in_path = |name: &str| -> R<String> {
         let path = env.getenv("PATH").unwrap_or_default();
         if path.is_empty() {
             return Err(E::go(NOT_FOUND));
@@ -1769,7 +1848,7 @@ fn find_databricks_cli(env: &dyn Env, cli_path: &str) -> R<()> {
         for dir in gosys::filepath::split_list(&path) {
             let p = gosys::filepath::join(&[&dir, name]);
             match validate(&p) {
-                Ok(()) => return Ok(()),
+                Ok(()) => return Ok(p),
                 Err(E::Go(g)) if g.msg.starts_with("legacy databricks CLI") => last = E::Go(g),
                 Err(E::Unsup(m)) => return unsup(m),
                 Err(_) => {}
@@ -1778,11 +1857,16 @@ fn find_databricks_cli(env: &dyn Env, cli_path: &str) -> R<()> {
         Err(last)
     };
     if cli_path.is_empty() {
-        return find_in_path("databricks");
+        let r = find_in_path("databricks");
+        if r.is_err() && cfg!(windows) {
+            return find_in_path("databricks.exe");
+        }
+        return r;
     }
-    if cli_path.contains('/') {
+    if cli_path.contains('/') || (cfg!(windows) && cli_path.contains('\\')) {
+        // An explicit path is trusted without the legacy CLI check.
         stat(cli_path)?;
-        return Ok(());
+        return Ok(cli_path.to_string());
     }
     find_in_path(cli_path)
 }

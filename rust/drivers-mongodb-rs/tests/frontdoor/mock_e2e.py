@@ -5,7 +5,8 @@
 directory for every step, so Unix socket names resolve there), over a command subset of
 rust/scripts/frontdoor_matrix.py: stdout, stderr, exit code, written files and every request
 the servers saw (CSOT maxTimeMS values and concurrent OCSP requests normalized as in
-tests/mock.rs).
+tests/mock.rs). ADR-019: `os.architecture`, `platform` and `env` are removed from the handshake
+`client` documents of Go's runs only (the port does not send them); see tests/mock.rs.
 
 Covers wire compression, OCSP (stapled and responder answers), encrypted client keys,
 retryable reads, loadBalanced=true, timeoutMS, Unix domain sockets and TLS to IPv6 literals.
@@ -81,6 +82,58 @@ def norm(s):
     return RTT.sub('Average RTT: <rtt>', s)
 
 
+def _balanced_end(s, i):
+    depth, in_str = 0, False
+    while i < len(s):
+        c = s[i]
+        if in_str:
+            if c == '\\':
+                i += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+        elif c == '{':
+            depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return len(s)
+
+
+def _remove_member(doc, key):
+    i = doc.find(', %s: ' % key)
+    if i < 0:
+        return doc
+    v = i + len(key) + 4
+    if doc[v] == '{':
+        end = _balanced_end(doc, v)
+    else:
+        j = v + 1
+        while j < len(doc) and doc[j] != '"':
+            j += 2 if doc[j] == '\\' else 1
+        end = j + 1
+    return doc[:i] + doc[end:]
+
+
+def adr019_go_log(text):
+    """The handshake fields ADR-019 drops, removed from every `client: {...}` document."""
+    out, rest = [], text
+    while True:
+        i = rest.find('client: {')
+        if i < 0:
+            return ''.join(out) + rest
+        start = i + len('client: ')
+        end = _balanced_end(rest, start)
+        doc = rest[start:end]
+        for k in ('architecture', 'platform', 'env'):
+            doc = _remove_member(doc, k)
+        out.append(rest[:start] + doc)
+        rest = rest[end:]
+
+
 def hook_for(scenario):
     def hook(step, env):
         cwd = os.path.join(os.path.dirname(env['HOME']), 'cwd')
@@ -92,6 +145,8 @@ def hook_for(scenario):
             time.sleep(0.05)
         time.sleep(0.2)
 
+        go_side = 'RUST_ANYTHING_FALLBACK_LOG' not in env
+
         def done():
             time.sleep(0.3)
             p.send_signal(signal.SIGTERM)
@@ -100,6 +155,8 @@ def hook_for(scenario):
                 if f.endswith('sock'):
                     os.remove(os.path.join(cwd, f))
             text = open(log).read() if os.path.exists(log) else ''
+            if go_side:
+                text = adr019_go_log(text)
             return sort_ocsp(MAXTIME.sub('maxTimeMS: NumberLong(<n>)', text).splitlines())
         return done
     return hook

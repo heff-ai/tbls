@@ -9,6 +9,10 @@ JWTs (service-account assertions, self-signed tokens) carry the run's clock: the
 compared without `iat`/`exp`, their signature not at all (the bytes are proved by the replay
 tests).
 
+ADR-019: the port does not send `X-Goog-Api-Client` (BigQuery's `gl-go/... gccl/...` and the
+auth library's `google-byoid-sdk ...` usage metrics), so that one member is removed from the
+`"headers"` objects of Go's log lines only; the port's lines are compared as they are.
+
 usage: logcmp.py <fakebq> [--cases DIR] [--levels debug,info,...] [--only a,b] [-j N]
 """
 import base64, json, os, re, subprocess, sys, tempfile, time
@@ -45,7 +49,10 @@ def scan_string(b, i):
     return i + 1
 
 
-def sort_headers(line):
+ADR019_DROPPED = (b'"x-goog-api-client":',)
+
+
+def sort_headers(line, drop=()):
     out, i = bytearray(), 0
     while True:
         j = line.find(b'"headers":{', i)
@@ -69,18 +76,19 @@ def sort_headers(line):
             elif c == b',' and depth == 0:
                 members.append(line[start:k]); start = k + 1
             k += 1
-        out += b','.join(sorted(m for m in members if m)) + b'}'
+        out += b','.join(sorted(m for m in members
+                                if m and not m.lower().startswith(drop))) + b'}'
         i = k + 1
 
 
-def norm(stderr):
+def norm(stderr, go=False):
     lines = []
     for l in stderr.split(b'\n'):
         m = TS.match(l)
         if m:
             l = b'{"timestamp":"TS"' + l[m.end():]
             l = DATE.sub(b'"Date":"D"', l)
-            l = sort_headers(l)
+            l = sort_headers(l, ADR019_DROPPED if go else ())
             l = JWT.sub(jwt_norm, l)
         elif l.startswith(b'{"timestamp"'):
             l = b'BAD TIMESTAMP ' + l
@@ -120,10 +128,11 @@ def run(binary, c, level, fake):
             if os.path.exists(fb) and os.path.getsize(fb):
                 return 'fallback', b'', open(fb, 'rb').read()
             err = r.stderr.replace(W.encode(), b'W').replace(a['plain'].encode(), b'PLAIN')
-            return r.returncode, r.stdout.replace(W.encode(), b'W'), norm(err)
+            return r.returncode, r.stdout.replace(W.encode(), b'W'), norm(err, binary == GO)
         except subprocess.TimeoutExpired as e:
             # Retried forever by both: compare the distinct lines seen so far.
-            lines = sorted(set(norm((e.stderr or b'').replace(W.encode(), b'W')).split(b'\n')))
+            lines = sorted(set(norm((e.stderr or b'').replace(W.encode(), b'W'),
+                                    binary == GO).split(b'\n')))
             return 'timeout', b'', b'\n'.join(lines)
     finally:
         p.kill(); p.wait()

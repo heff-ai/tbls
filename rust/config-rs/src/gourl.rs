@@ -2,9 +2,9 @@
 //! `Userinfo` and `URL.String`.
 //!
 //! Not reproduced (`Unsupported`): IP-literal hosts (`[...]`, which need
-//! `netip.ParseAddr`), `http`/`https` hosts with several colons (depends on the
-//! `urlstrictcolons` GODEBUG setting), and error messages that would quote non-ASCII text
-//! (`strconv.Quote` needs `unicode.IsPrint`).
+//! `netip.ParseAddr`) and error messages that would quote non-ASCII text (`strconv.Quote`
+//! needs `unicode.IsPrint`). `http`/`https` hosts with several colons are rejected as Go
+//! 1.27 does with `GODEBUG` unset (`urlstrictcolons`; D6).
 
 use crate::error::{Result, go_err, unsupported};
 
@@ -300,12 +300,10 @@ fn parse_host(scheme: &str, host: &str) -> PResult<Vec<u8>> {
     }
     if let Some(mut i) = host.find(':') {
         let last = host.rfind(':').unwrap_or(i);
-        if last != i {
-            if scheme == "http" || scheme == "https" {
-                return Err(ParseErr::Unsupported(
-                    "http(s) URL host with several colons (urlstrictcolons GODEBUG)".to_string(),
-                ));
-            }
+        // Go 1.26+ (`urlstrictcolons`, default for this `go 1.27.3` module; `GODEBUG` is
+        // ignored, D6): an http(s) host keeps its first colon as the port's start, so the
+        // port check below fails; other schemes take the last colon.
+        if last != i && scheme != "http" && scheme != "https" {
             i = last;
         }
         let colon_port = &host[i..];

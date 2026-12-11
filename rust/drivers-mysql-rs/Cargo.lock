@@ -291,6 +291,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "goexec",
  "gosys",
  "schema-rs",
@@ -348,6 +349,7 @@ version = "0.1.0"
 dependencies = [
  "curve25519-dalek",
  "datasource-rs",
+ "godiag",
  "gohttp",
  "gojson",
  "gonet",
@@ -501,9 +503,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "godiag"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "goexec"
 version = "0.1.0"
 dependencies = [
+ "gojson",
  "gosys",
  "libc",
  "nix",

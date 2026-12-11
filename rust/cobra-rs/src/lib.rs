@@ -141,7 +141,6 @@ pub struct Env {
     /// `PATH`'s text (lossy where it is not UTF-8; see `path_os`).
     pub path: Option<String>,
     pub debug: Option<String>,
-    pub godebug: Option<String>,
     /// `TMPDIR`'s text (lossy where it is not UTF-8; see `tmpdir_os`).
     pub tmpdir: Option<String>,
     /// `PATH` and `TMPDIR` as the OS holds them (Go reads their bytes); `None` falls back to
@@ -159,7 +158,6 @@ impl Env {
         Env {
             path: get("PATH"),
             debug: get("DEBUG"),
-            godebug: get("GODEBUG"),
             tmpdir: get("TMPDIR"),
             path_os: std::env::var_os("PATH"),
             tmpdir_os: std::env::var_os("TMPDIR"),
