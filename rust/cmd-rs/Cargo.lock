@@ -290,6 +290,7 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "datasource-rs",
+ "goexec",
  "goslog",
  "gostdio",
  "gosys",
@@ -726,6 +727,7 @@ name = "drivers-sqlite-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "gojson",
  "gosys",
  "nix",
  "regex",
