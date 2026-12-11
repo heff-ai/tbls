@@ -48,6 +48,7 @@ fn read_file(path: &str) -> Result<Vec<u8>> {
     })
 }
 
+#[cfg(unix)]
 const ERR_SSL_KEY_HAS_WORLD_PERMISSIONS: &str = "pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less";
 
 /// `pqutil.SSLKeyPermissions`: nothing to check on windows (`perm_unsupported.go`).

@@ -733,6 +733,8 @@ pub struct Resolv {
 /// `mustUseGoResolver`), on darwin a cgo build (`goosPrefersCgo`). `GODEBUG` is not read
 /// (D6: `netdns=go|cgo|<n>` and `netedns0` are ignored, as with `GODEBUG` unset). With
 /// [`System::cgo_resolver`] it is a cgo build on Linux instead.
+// windows returns before reading resolv.conf.
+#[cfg_attr(windows, allow(unreachable_code))]
 pub fn lookup_order(sys: &System, hostname: &str) -> (Order, DnsConfig) {
     #[cfg(windows)]
     {
