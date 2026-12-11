@@ -237,10 +237,9 @@ impl Env {
         let mut vars = Vec::new();
         for (k, v) in std::env::vars_os() {
             let Some(k) = k.to_str() else { continue };
-            let relevant =
-                k.starts_with("PG")
-                    || k.starts_with("SSLPG")
-                    || matches!(k.to_ascii_uppercase().as_str(), "USER" | "HOME" | "APPDATA");
+            let relevant = k.starts_with("PG")
+                || k.starts_with("SSLPG")
+                || matches!(k.to_ascii_uppercase().as_str(), "USER" | "HOME" | "APPDATA");
             match v.into_string() {
                 Ok(v) => vars.push((k.to_string(), v)),
                 Err(_) if relevant => {

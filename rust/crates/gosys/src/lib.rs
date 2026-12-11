@@ -29,6 +29,8 @@
 //! `path/filepath` for Unix, a build-tag-free copy of the Windows sources) over a generated
 //! corpus. What needs a real macOS or Windows machine is listed in the README.
 
+#[cfg(target_os = "macos")]
+mod darwin;
 pub mod errno;
 pub mod filepath;
 pub mod oserror;
@@ -39,8 +41,6 @@ pub mod tables;
 pub mod user;
 #[cfg(windows)]
 mod winapi;
-#[cfg(target_os = "macos")]
-mod darwin;
 
 /// A Go `GOOS` this crate has tables for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

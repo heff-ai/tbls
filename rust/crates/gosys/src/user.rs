@@ -42,6 +42,24 @@ pub fn current() -> Result<User, UserError> {
     }
 }
 
+/// `user.Current().HomeDir` where Go asks the OS: darwin `getpwuid_r` ([`current`]), windows
+/// the profile directory of the process token (`GetUserProfileDirectoryW`); `None` when
+/// `user.Current()` fails there, and on linux (the callers read `/etc/passwd`).
+pub fn current_home_dir() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        current().ok().map(|u| u.home_dir)
+    }
+    #[cfg(windows)]
+    {
+        crate::winapi::user_profile_directory()
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        None
+    }
+}
+
 /// lib/pq's windows `pqutil.User()`: `GetUserNameExW(NameSamCompatible)` (`DOMAIN\name`),
 /// then `filepath.Base`. Off windows [`UserError::Unsupported`].
 pub fn windows_sam_compatible_base() -> Result<String, UserError> {
@@ -71,7 +89,10 @@ mod tests {
 
     #[test]
     fn utf16() {
-        assert_eq!(utf16_to_string(&[0x61, 0xd800, 0x62, 0, 0x63]), "a\u{fffd}b");
+        assert_eq!(
+            utf16_to_string(&[0x61, 0xd800, 0x62, 0, 0x63]),
+            "a\u{fffd}b"
+        );
         assert_eq!(utf16_to_string(&[]), "");
     }
 

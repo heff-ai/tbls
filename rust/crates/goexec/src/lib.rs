@@ -165,7 +165,14 @@ pub fn find_executable(path: &str) -> bool {
     sys::find_executable(path)
 }
 
-#[cfg(not(unix))]
+/// os/exec `findExecutable` on windows (`chkStat`): `os.Stat` succeeds and it is not a
+/// directory (the `PATHEXT` extensions are [`look_path`]'s business).
+#[cfg(windows)]
+pub fn find_executable(path: &str) -> bool {
+    std::fs::metadata(path).is_ok_and(|m| !m.is_dir())
+}
+
+#[cfg(not(any(unix, windows)))]
 pub fn find_executable(_path: &str) -> bool {
     false
 }

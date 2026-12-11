@@ -5,9 +5,9 @@
 //! extended protocol (`$n` arguments, or lib/pq's binary-parameters mode), all results in
 //! text format, exactly as lib/pq sends and reads them.
 
+use gonet::unix::UnixStream;
 use std::io::{BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use gonet::unix::UnixStream;
 use std::time::{Duration, Instant};
 
 use schema_rs::{Error, Result};
@@ -540,7 +540,9 @@ fn dial(cfg: &Config) -> Result<Stream> {
             Ok(Ok(s)) => Ok(Stream::Unix(s)),
             Ok(Err(t)) => Err(go(format!("dial unix {address}: {t}"))),
             Err(gonet::Error::Go(t)) => Err(go(t)),
-            Err(gonet::Error::Unsupported(t)) => Err(unsupported(format!("dial unix {address}: {t}"))),
+            Err(gonet::Error::Unsupported(t)) => {
+                Err(unsupported(format!("dial unix {address}: {t}")))
+            }
         };
     }
     if cfg.hostaddr.as_ref().is_some_and(|a| !a.zone().is_empty()) {
@@ -1040,13 +1042,11 @@ impl Conn {
             return go(format!("{prefix}: i/o timeout"));
         }
         match e.raw_os_error() {
-            Some(n) if self.connecting => {
-                go(format!(
-                    "{prefix}: {}: {}",
-                    gonet::io_syscall(op),
-                    gonet::errno::errno_text(n)
-                ))
-            }
+            Some(n) if self.connecting => go(format!(
+                "{prefix}: {}: {}",
+                gonet::io_syscall(op),
+                gonet::errno::errno_text(n)
+            )),
             _ => io_err(e),
         }
     }

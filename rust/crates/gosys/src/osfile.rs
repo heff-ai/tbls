@@ -1,20 +1,20 @@
 //! `os` file operations whose system call differs between Go and Rust's `std` on a platform.
 
 /// `os.Rename(from, to)`'s system call, as a Rust I/O result (the caller formats Go's
-/// `*LinkError`), or `None` where it is not reproduced (the caller declines).
+/// `*LinkError`); always `Some` (kept as an `Option` for the callers).
 ///
 /// Unix: `rename(2)`, which `std::fs::rename` also calls. Windows: Go calls
 /// `MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING)` (`internal/syscall/windows.Rename`), while
 /// `std` first tries a POSIX-semantics rename that also replaces a target other processes hold
-/// open, so this calls `MoveFileExW` itself, for the paths Go's `fixLongPath` leaves alone
-/// ([`rename_reproduced`]); the others (where Go adds `\\?\`) answer `None`.
+/// open, so this calls `MoveFileExW` itself, with the paths Go's `fixLongPath` passes
+/// ([`add_extended_prefix`]).
 pub fn rename(from: &str, to: &str) -> Option<std::io::Result<()>> {
-    if !rename_reproduced(from, to) {
-        return None;
-    }
     #[cfg(windows)]
     {
-        Some(crate::winapi::move_file_ex_replace(from, to))
+        Some(crate::winapi::move_file_ex_replace(
+            &add_extended_prefix(from),
+            &add_extended_prefix(to),
+        ))
     }
     #[cfg(not(windows))]
     {
@@ -22,11 +22,46 @@ pub fn rename(from: &str, to: &str) -> Option<std::io::Result<()>> {
     }
 }
 
-/// Whether [`rename`] answers for these paths: always off windows; on windows when Go's
-/// `fixLongPath` leaves both alone (already `\\?\` / `\??\` paths, or under 248 bytes with
-/// a relative path counted after `Getwd()` and a separator), so `MoveFileExW` gets Go's strings.
-pub fn rename_reproduced(from: &str, to: &str) -> bool {
-    !cfg!(windows) || (fix_long_path_unchanged(from) && fix_long_path_unchanged(to))
+/// Whether [`rename`] answers for these paths: always (windows paths Go's `fixLongPath`
+/// changes get the same `\\?\` form, [`add_extended_prefix`]).
+pub fn rename_reproduced(_from: &str, _to: &str) -> bool {
+    true
+}
+
+/// `addExtendedPrefix(path)` (`os/path_windows.go`, a process that is not long-path aware):
+/// paths already in `\\?\` / `\??\` form and paths under 248 bytes (a relative one counted
+/// after `Getwd()` and a separator) stay; others become `\\?\` + `GetFullPathNameW(path)`
+/// (UNC paths `\\?\UNC\...`, device paths `\\.\...` without a prefix). Off windows the
+/// path as it is.
+pub fn add_extended_prefix(path: &str) -> String {
+    if fix_long_path_unchanged(path) || !cfg!(windows) {
+        return path.to_string();
+    }
+    let b = path.as_bytes();
+    let sep = |c: Option<&u8>| matches!(c, Some(b'\\' | b'/'));
+    let (unc, device) = if b.len() >= 2 && sep(b.first()) && sep(b.get(1)) {
+        if b.len() >= 4 && b.get(2) == Some(&b'.') && sep(b.get(3)) {
+            (false, true)
+        } else {
+            (true, false)
+        }
+    } else {
+        (false, false)
+    };
+    #[cfg(windows)]
+    let full = crate::winapi::full_path_name(path);
+    #[cfg(not(windows))]
+    let full: Option<String> = None;
+    let Some(full) = full else {
+        return path.to_string();
+    };
+    if unc {
+        format!("\\\\?\\UNC\\{}", full.get(2..).unwrap_or_default())
+    } else if device {
+        full
+    } else {
+        format!("\\\\?\\{full}")
+    }
 }
 
 /// `addExtendedPrefix(path) == path` (`os/path_windows.go`), for a process that is not
@@ -107,7 +142,8 @@ pub fn read_file(path: &str) -> Result<Vec<u8>, FileError> {
     }
     let mut f = std::fs::File::open(path).map_err(|e| open_error(path, &e))?;
     let mut b = Vec::new();
-    f.read_to_end(&mut b).map_err(|e| path_err("read", path, &e))?;
+    f.read_to_end(&mut b)
+        .map_err(|e| path_err("read", path, &e))?;
     Ok(b)
 }
 
@@ -173,10 +209,21 @@ mod tests {
     }
 
     #[test]
-    fn long_paths_answer_off_windows_only() {
+    fn long_paths_are_reproduced() {
         let long = "x".repeat(300);
-        assert_eq!(rename_reproduced(&long, "y"), !cfg!(windows));
-        assert!(rename_reproduced("a", "b"));
+        assert!(rename_reproduced(&long, "y"));
+        assert_eq!(add_extended_prefix("a"), "a");
+        if cfg!(windows) {
+            let p = format!("C:\\{}", "x".repeat(300));
+            assert_eq!(add_extended_prefix(&p), format!("\\\\?\\{p}"));
+            let unc = format!("\\\\srv\\share\\{}", "x".repeat(300));
+            assert_eq!(
+                add_extended_prefix(&unc),
+                format!("\\\\?\\UNC\\srv\\share\\{}", "x".repeat(300))
+            );
+        } else {
+            assert_eq!(add_extended_prefix(&long), long);
+        }
     }
 
     #[test]

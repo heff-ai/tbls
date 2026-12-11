@@ -24,9 +24,9 @@ use windows_sys::Win32::Security::Cryptography::{
     AUTHTYPE_SERVER, CERT_CHAIN_CONTEXT, CERT_CHAIN_PARA, CERT_CHAIN_POLICY_PARA,
     CERT_CHAIN_POLICY_SSL, CERT_CHAIN_POLICY_STATUS, CERT_CONTEXT, CERT_STORE_ADD_ALWAYS,
     CERT_STORE_DEFER_CLOSE_UNTIL_LAST_FREE_FLAG, CERT_STORE_PROV_MEMORY,
-    CERT_TRUST_IS_NOT_TIME_VALID, CERT_TRUST_IS_NOT_VALID_FOR_USAGE, CertAddCertificateContextToStore,
-    CertCloseStore, CertCreateCertificateContext, CertFreeCertificateChain,
-    CertFreeCertificateContext, CertGetCertificateChain, CertOpenStore,
+    CERT_TRUST_IS_NOT_TIME_VALID, CERT_TRUST_IS_NOT_VALID_FOR_USAGE,
+    CertAddCertificateContextToStore, CertCloseStore, CertCreateCertificateContext,
+    CertFreeCertificateChain, CertFreeCertificateContext, CertGetCertificateChain, CertOpenStore,
     CertVerifyCertificateChainPolicy, HTTPSPolicyCallbackData, PKCS_7_ASN_ENCODING,
     USAGE_MATCH_TYPE_AND, USAGE_MATCH_TYPE_OR, X509_ASN_ENCODING,
 };
@@ -326,7 +326,8 @@ pub(crate) fn system_verify(
         CertGetCertificateChain(
             std::ptr::null_mut(),
             store_ctx.0,
-            ft.as_ref().map_or(std::ptr::null(), |f| f as *const FILETIME),
+            ft.as_ref()
+                .map_or(std::ptr::null(), |f| f as *const FILETIME),
             (*store_ctx.0).hCertStore,
             &para,
             CERT_CHAIN_RETURN_LOWER_QUALITY_CONTEXTS,

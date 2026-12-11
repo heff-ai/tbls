@@ -323,7 +323,7 @@ fn store_cached_token(rt: &Runtime, path: &str, t: &Token, mode: u32) -> OpResul
         return unsupported("a failed write of the SSO token cache");
     }
     drop(f);
-    // os.Rename (MoveFileExW on windows, as Go; a long windows path declines).
+    // os.Rename (MoveFileExW on windows with Go's fixLongPath, gosys::osfile).
     match gosys::osfile::rename(&tmp, path) {
         Some(Ok(())) => {}
         Some(Err(e)) => {

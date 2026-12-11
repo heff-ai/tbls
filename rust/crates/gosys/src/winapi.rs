@@ -93,3 +93,63 @@ pub(crate) fn user_name_sam_compatible() -> Result<String, i64> {
     }
     Ok(crate::user::utf16_to_string(&name))
 }
+
+/// `GetFullPathNameW(path)` as Go's `addExtendedPrefix` calls it (`None` on failure or a NUL).
+pub(crate) fn full_path_name(path: &str) -> Option<String> {
+    use windows_sys::Win32::Storage::FileSystem::GetFullPathNameW;
+    if path.contains('\0') {
+        return None;
+    }
+    let p: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut n = p.len() as u32 + 1;
+    loop {
+        let mut buf = vec![0u16; n as usize];
+        // SAFETY: `p` is NUL-terminated; `buf` holds `n` writable units.
+        #[allow(unsafe_code)]
+        let r = unsafe { GetFullPathNameW(p.as_ptr(), n, buf.as_mut_ptr(), std::ptr::null_mut()) };
+        if r == 0 {
+            return None;
+        }
+        if r <= n {
+            buf.truncate(r as usize);
+            return Some(String::from_utf16_lossy(&buf));
+        }
+        n = r;
+    }
+}
+
+/// `Token.GetUserProfileDirectory()` of `syscall.OpenCurrentProcessToken()` (the `HomeDir`
+/// of Go's windows `user.Current()`): 100 units first, grown on `ERROR_INSUFFICIENT_BUFFER`.
+pub(crate) fn user_profile_directory() -> Option<String> {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Security::TOKEN_QUERY;
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    use windows_sys::Win32::UI::Shell::GetUserProfileDirectoryW;
+    let mut token: HANDLE = std::ptr::null_mut();
+    // SAFETY: the pseudo handle of this process and a writable token handle.
+    #[allow(unsafe_code)]
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
+        return None;
+    }
+    let mut n: u32 = 100;
+    let r = loop {
+        let mut b = vec![0u16; n as usize];
+        let len = b.len() as u32;
+        // SAFETY: `b` holds `n` writable units; `token` is open.
+        #[allow(unsafe_code)]
+        let ok = unsafe { GetUserProfileDirectoryW(token, b.as_mut_ptr(), &mut n) };
+        if ok != 0 {
+            break Some(crate::user::utf16_to_string(&b));
+        }
+        let e = std::io::Error::last_os_error().raw_os_error();
+        if e != Some(122) || n <= len {
+            break None;
+        }
+    };
+    // SAFETY: the token handle is open and closed once.
+    #[allow(unsafe_code)]
+    unsafe {
+        CloseHandle(token)
+    };
+    r
+}

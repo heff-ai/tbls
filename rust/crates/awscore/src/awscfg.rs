@@ -984,12 +984,16 @@ fn set_from_ini_sections(
 /// The variable `os.UserHomeDir()` reads (`USERPROFILE` on windows).
 const HOME_VAR: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
 
-/// `os.UserHomeDir()`, then `user.Current().HomeDir` (from `/etc/passwd`, as Go's pure-Go
-/// `os/user` on Linux; elsewhere, where Go asks the OS, this declines).
+/// `os.UserHomeDir()`, then `user.Current().HomeDir` (Linux: from `/etc/passwd`; darwin and
+/// windows ask the OS as Go does, `gosys::user::current_home_dir`, and an unknown home is
+/// empty, so the shared files are `.aws/...` relative to the working directory, as in Go).
 pub fn user_home_dir(env: &Env) -> Result<String> {
     let h = env.get(HOME_VAR);
     if !h.is_empty() {
         return Ok(h);
+    }
+    if cfg!(any(target_os = "macos", windows)) {
+        return Ok(gosys::user::current_home_dir().unwrap_or_default());
     }
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     let uid = status

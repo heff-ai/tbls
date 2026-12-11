@@ -42,6 +42,12 @@ Go implementation details. Do not retain Go fallbacks merely to reproduce Go-spe
 runtime behavior, nondeterminism or internal diagnostics. Continue toward complete removal of the
 Go runtime dependency, then the final compatibility audit and the benchmarks.
 
+## Correction (user, 2026-12-11)
+"I have NEVER authorized dropping existing functionality." Every one of the 288 missing features
+in rust/research/decline-inventory.json is implemented wherever the original tbls supports it;
+relaxed error wording applies only where Go and Rust both fail for equivalent reasons; anything
+not reproducible in pure Rust goes to the user for explicit approval. CI is out of scope entirely.
+
 ## What each qualification means for the work
 
 | # | Consequence |
