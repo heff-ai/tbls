@@ -89,7 +89,8 @@ pub fn format_node_with_resolved_alias(
         t = p;
         guard += 1;
         if guard > 10_000_000 {
-            return Err(unsupported("token chain loops"));
+            // The scanner builds a finite, acyclic token list.
+            return Err(crate::token::internal("token chain loops"));
         }
     }
     f.origins.insert(t.0, a.get(t).origin.clone());
@@ -106,7 +107,8 @@ pub fn format_node_with_resolved_alias(
         f.origins.insert(t.0, std::mem::take(&mut origin));
         guard += 1;
         if guard > 10_000_000 {
-            return Err(unsupported("token chain loops"));
+            // The scanner builds a finite, acyclic token list.
+            return Err(crate::token::internal("token chain loops"));
         }
     }
     let body = f.node(Some(n))?;
@@ -207,7 +209,7 @@ impl Formatter<'_, '_> {
 
     fn node(&mut self, n: Option<&Node>) -> Result<String> {
         self.depth += 1;
-        if self.depth > MAX_DEPTH {
+        if crate::stack::too_deep(self.depth, MAX_DEPTH) {
             return Err(unsupported("nesting deeper than this port recurses"));
         }
         let r = self.node_inner(n);

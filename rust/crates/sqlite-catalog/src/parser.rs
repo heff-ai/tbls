@@ -1847,7 +1847,15 @@ impl<'a> Parser<'a> {
     // ------------------------------------------------------------------ expressions
 
     pub fn expr(&mut self) -> PResult<Expr> {
-        self.expr_prec(0)
+        let e = self.expr_prec(0)?;
+        // sqlite3ExprCheckHeight as the tree is built (sqlite3PExpr and friends).
+        if crate::ast::expr_height(&e) > crate::ast::MAX_EXPR_DEPTH {
+            return Err(format!(
+                "Expression tree is too large (maximum depth {})",
+                crate::ast::MAX_EXPR_DEPTH
+            ));
+        }
+        Ok(e)
     }
 
     fn expr_prec(&mut self, min: u8) -> PResult<Expr> {
@@ -2574,7 +2582,7 @@ mod tests {
         assert!(t.without_rowid && t.strict);
         let kinds: Vec<String> = t.actions.iter().map(|a| format!("{a:?}")).collect();
         assert!(kinds.iter().any(|k| k.contains("varchar (10)")));
-        assert!(kinds.iter().any(|k| k.contains("Default(\"- 1\")")));
+        assert!(kinds.iter().any(|k| k.contains("Default(\"- 1\", true)")));
         assert!(
             kinds
                 .iter()

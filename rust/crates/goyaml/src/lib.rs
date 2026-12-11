@@ -15,9 +15,11 @@ mod isprint_tables;
 pub mod parser;
 pub mod printer;
 pub mod scanner;
+pub mod stack;
 pub mod token;
 
 pub use encoder::{GoValue, marshal};
+pub use stack::set_stack_budget;
 
 /// Errors: the same type as `schema-rs` / `config-rs` (`Go(msg)` is exactly Go's
 /// `err.Error()`, `Unsupported(reason)` asks the caller to fall back to the Go original).

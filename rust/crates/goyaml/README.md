@@ -35,20 +35,31 @@ Pure Rust, no dependencies besides `schema-rs` (for the shared `Error` type).
 
 ## What returns `Unsupported`
 
-- Go panics: a `TagNode` used where a sequence is expected whose value is not a sequence
-  (`labels: !!str 1`: `ArrayRange()` returns nil and `decodeSlice` dereferences it), a flow
-  sequence holding a block entry (`[- a]`), nil anchor/alias names, `strings.Repeat` with a
-  negative count, alias recursion in the formatter (Go overflows its stack), slicing in
-  `${VAR:offset:length}` past `int` (config-rs).
-- Random map order: two or more keys of a merge (`<<`) map already present in a struct.
-- `fmt.Sprint` of a `!!timestamp` with a numeric zone offset (the zone name depends on
-  `time.Local`); a year with a sign.
-- An alias that would make a pointer field point at another field's storage.
-- `[]byte` (`!!binary`) that is not UTF-8 converted to a string.
-- Nesting deeper than this port recurses (parser 200 levels, decoder 2000), e.g. ~100
-  nested flow collections or ~150 nested block mappings.
+- Go panics (D7, recorded with `godiag::crash`, printed by the front door, exit 2): a
+  `TagNode` used where a sequence is expected whose value is not a sequence, a flow sequence
+  holding a block entry (`[- a]`), nil anchor/alias names, `strings.Repeat` with a negative
+  count, alias recursion in the formatter (Go overflows its stack).
+- Nesting deeper than the thread's stack: by default the parser nests 200 levels, the
+  decoder 2,000 and the formatter 1,000 (what a 2 MiB thread holds; Go recurses on a stack
+  that grows to 1 GB). A caller on a large-stack thread calls `goyaml::set_stack_budget(bytes)`
+  at the top of that thread and nesting (and the number of documents in a stream) is then
+  limited only by that stack (`parser::tests::deep_nesting_with_a_stack_budget`); the front
+  door must do this (P1) before these declines are gone.
+- Still open: `!!binary` that is not UTF-8 decoded into a string, and a block scalar whose
+  re-indentation cuts a line inside a UTF-8 sequence (both need Go's bytes carried to the
+  config and YAML outputs), and the scanner's `bad(...)` invariants (`src/scanner.rs`:
+  buffer reslices, multi-line state, a scanner that makes no progress where Go loops
+  forever), not yet proven unreachable.
+- Internal errors (never a fallback): a comment token reaching `parseToken` (every entry
+  point parses with mode 0, so comments are filtered before grouping; Go's decoder sets
+  `ParseComments` only for the `CommentToMap` option, which tbls never passes).
 
-## Proof
+Closed in wave 11 (P2): hexadecimal floats at the float64 overflow boundary (Go's `atofHex`
+rounding decides), an alias that makes a pointer field point at an anchored value (Go takes
+the anchor's address; the copy reads the same since nothing decodes into it again), the merge
+map with two or more duplicate keys (the smallest key is reported: D8), `fmt.Sprint` of a
+`!!timestamp` with a numeric offset (Go's `time.Parse` with `time.Local` from `TZ`, through
+`tbls_expr::gotime`), and internal invariants (an internal error, never a fallback).
 
 Through `config-rs/tests/corpus.rs` (43,658 configs, `config.Load` in Go vs Rust; the
 first 39,920: 39,090 identical, 820 Go panics declined, 10 time-zone declines, 0

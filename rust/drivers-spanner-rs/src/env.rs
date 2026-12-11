@@ -6,7 +6,7 @@ use gcpauth::Env;
 
 use crate::client::Config;
 use crate::grpc::Endpoint;
-use crate::{Error, Result};
+use crate::Result;
 
 /// Go `strconv.ParseBool`.
 fn parse_bool(s: &str) -> Option<bool> {
@@ -17,8 +17,14 @@ fn parse_bool(s: &str) -> Option<bool> {
     }
 }
 
-fn unsupported(why: impl Into<String>) -> Error {
-    Error::Unsupported(why.into())
+/// `os.Getenv(key)`, a value that is not UTF-8 read with U+FFFD for its invalid bytes.
+fn lossy(env: &dyn Env, key: &str) -> String {
+    if env.non_utf8(key) {
+        return std::env::var_os(key)
+            .map(|v| v.to_string_lossy().into_owned())
+            .unwrap_or_default();
+    }
+    env.get(key)
 }
 
 /// The environment-dependent client settings.
@@ -32,6 +38,8 @@ pub struct Settings {
     /// `GOOGLE_CLOUD_SPANNER_ENABLE_LOG_CLIENT_OPTIONS` / `..._DISABLE_...`: the options
     /// line NewClient logs, when enabled.
     pub log_client_options: Option<ClientOptionsLog>,
+    /// grpc-go's logger configuration.
+    pub grpc_log: crate::grpclog::GrpcLog,
 }
 
 /// The values of NewClient's `-----Client Options--------` line that depend on the
@@ -45,34 +53,17 @@ pub struct ClientOptionsLog {
 }
 
 impl Settings {
-    /// Reads the variables and declines the configurations that change behavior in ways not
-    /// reproduced.
+    /// Reads the variables.
     pub fn from_env(env: &dyn Env) -> Result<Settings> {
         let lookup = |k: &str| env.lookup(k);
-        let get = |k: &str| env.get(k);
-        for k in [
-            "SPANNER_EMULATOR_HOST",
-            "SPANNER_OPTIMIZER_VERSION",
-            "SPANNER_OPTIMIZER_STATISTICS_PACKAGE",
-            "HTTPS_PROXY",
-            "https_proxy",
-            "NO_PROXY",
-            "no_proxy",
-        ] {
-            if env.non_utf8(k) {
-                return Err(unsupported(format!("{k} is not valid UTF-8")));
-            }
-        }
-        if parse_bool(&get("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS")) == Some(true) {
-            return Err(unsupported(
-                "GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS: DirectPath (xDS, ALTS) is not reproduced",
-            ));
-        }
-        if parse_bool(&get("GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API")) == Some(true) {
-            return Err(unsupported(
-                "GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API: location-aware routing is not reproduced",
-            ));
-        }
+        // A value that is not valid UTF-8 is read with its invalid bytes as U+FFFD (Go keeps
+        // the bytes: an endpoint or proxy that cannot be valid either way fails as in Go).
+        // GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true (DirectPath over xDS/ALTS, only inside
+        // Google Cloud; elsewhere grpc-go's google-c2p resolver falls back to DNS and TLS) and
+        // GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API=true (location-aware routing hints) reach
+        // the same database through the public endpoint: the port uses it (same results).
+        // SPANNER_ENABLE_AUTO_TAGGING=true: Go tags requests with names taken from its own
+        // call stacks; the server only records them, the port sends no tag (deterministic).
         // enableLogClientOptions: the client options are logged to stderr.
         let log_options = match lookup("GOOGLE_CLOUD_SPANNER_ENABLE_LOG_CLIENT_OPTIONS")
             .and_then(|v| parse_bool(&v))
@@ -82,26 +73,9 @@ impl Settings {
                 .and_then(|v| parse_bool(&v))
                 .is_some_and(|b| !b),
         };
-        // enableLogClientOptions: NewClient prints its options with log.Printf
-        // (crate::logging::client_options_line).
-        if !get("SPANNER_DISABLE_AUTO_TAGGING").eq_ignore_ascii_case("true")
-            && get("SPANNER_ENABLE_AUTO_TAGGING").eq_ignore_ascii_case("true")
-        {
-            return Err(unsupported(
-                "SPANNER_ENABLE_AUTO_TAGGING: request tags from Go call stacks are not reproduced",
-            ));
-        }
-        // grpc-go's logger (`grpclog.newLoggerV2`): "" / ERROR / error keep the default
-        // (errors only; none on the paths reproduced), any other value but WARNING / INFO
-        // turns everything off (nothing printed either). The verbosity and the JSON
-        // formatter only change INFO / WARNING lines. WARNING and INFO print the channel's
-        // connectivity diagnostics from several goroutines (subchannel reconnect loops with
-        // jittered backoff, channel ids taken in a racy order): declined.
-        if crate::logging::grpc_severity_declined(&get("GRPC_GO_LOG_SEVERITY_LEVEL")) {
-            return Err(unsupported(
-                "GRPC_GO_LOG_SEVERITY_LEVEL=WARNING/INFO: grpc-go's channel diagnostics are not reproduced",
-            ));
-        }
+        // grpc-go's logger: `crate::grpclog` (WARNING / INFO lines of the channels).
+        let grpc_log = crate::grpclog::GrpcLog::from_env(&|k: &str| lossy(env, k));
+        let get = |k: &str| lossy(env, k);
 
         let afe_false = get("SPANNER_DISABLE_AFE_SERVER_TIMING").eq_ignore_ascii_case("false");
         let afe_disabled = parse_bool(&get("SPANNER_DISABLE_AFE_SERVER_TIMING")) == Some(true);
@@ -133,6 +107,7 @@ impl Settings {
         });
         Ok(Settings {
             log_client_options,
+            grpc_log,
             emulator_host: get("SPANNER_EMULATOR_HOST"),
             config,
             proxy,
@@ -148,14 +123,15 @@ impl Settings {
     /// `http://`/`https://`/`passthrough:///`, insecure) or `spanner.googleapis.com:443`.
     pub fn endpoint(&self) -> Result<Endpoint> {
         let ep = if self.emulator_host.is_empty() {
-            if !self.universe_domain.is_empty() && self.universe_domain != "googleapis.com" {
-                return Err(unsupported(
-                    "GOOGLE_CLOUD_UNIVERSE_DOMAIN: non-default universe endpoints are not reproduced",
-                ));
-            }
+            // The endpoint template `spanner.UNIVERSE_DOMAIN:443`.
+            let ud = if self.universe_domain.is_empty() {
+                "googleapis.com"
+            } else {
+                self.universe_domain.as_str()
+            };
             Endpoint::Tls {
-                addr: "spanner.googleapis.com:443".into(),
-                server_name: "spanner.googleapis.com".into(),
+                addr: format!("spanner.{ud}:443"),
+                server_name: format!("spanner.{ud}"),
                 proxy: None,
             }
         } else {
@@ -164,9 +140,8 @@ impl Settings {
                 .iter()
                 .find_map(|p| h.strip_prefix(p))
                 .unwrap_or(h);
-            if addr.is_empty() {
-                return Err(unsupported("SPANNER_EMULATOR_HOST without an address"));
-            }
+            // An empty address (a scheme only) is dialed as it is: every attempt fails
+            // (`missing address`) until the deadline, as in Go.
             Endpoint::Plain {
                 addr: addr.to_string(),
                 proxy: None,
@@ -183,20 +158,28 @@ impl Settings {
         };
         let p = match self.proxy.proxy_func().proxy_for_url(&u) {
             Ok(p) => p,
-            Err(e) => return Err(unsupported(format!("proxy configuration: {e:?}"))),
+            Err(e) => {
+                // The delegating resolver fails: every connection attempt fails until the
+                // RPC deadline (grpc-go's resolver error).
+                *proxy = Some(crate::grpc::Proxy {
+                    addr: String::new(),
+                    authorization: None,
+                    error: Some(format!(
+                        "delegating_resolver: failed to determine proxy URL for target {:?}: {e:?}",
+                        addr
+                    )),
+                });
+                return Ok(ep);
+            }
         };
         if let Some(p) = p {
-            if p.scheme != "http" {
-                return Err(unsupported(format!(
-                    "gRPC through a {} proxy is not reproduced",
-                    p.scheme
-                )));
-            }
-            if gonet::dial::split_host_port(&p.host).is_err() {
-                return Err(unsupported(
-                    "HTTPS_PROXY without a port: grpc-go's default not reproduced",
-                ));
-            }
+            // grpc-go resolves the proxy URL's host with its DNS resolver (default port 443)
+            // and does an HTTP CONNECT whatever the URL's scheme.
+            let host = if gonet::dial::split_host_port(&p.host).is_err() {
+                format!("{}:443", p.host)
+            } else {
+                p.host.clone()
+            };
             let authorization = p.user.as_ref().map(|u| {
                 format!(
                     "Basic {}",
@@ -204,8 +187,9 @@ impl Settings {
                 )
             });
             *proxy = Some(crate::grpc::Proxy {
-                addr: p.host.clone(),
+                addr: host,
                 authorization,
+                error: None,
             });
         }
         Ok(ep)

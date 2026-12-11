@@ -6,9 +6,9 @@
 //!
 //! Every error is Go's `err.Error()`: SQLite's message, plus `": "` and the OS errno text
 //! where go-sqlite3 appends `sqlite3_system_errno` (`SQLITE_CANTOPEN`, `SQLITE_IOERR`).
-//! What this module cannot be sure to answer like go-sqlite3 is `Unsupported`; in particular
-//! everything that would make SQLite write to the database (a journal mode change, an
-//! auto-vacuum change) or wait on another process's lock.
+//! Nothing here declines: the journal mode and auto-vacuum pragmas, other processes' locks
+//! (SQLite's busy handler) and the odd journal and WAL files are answered as go-sqlite3
+//! answers them, without writing the user's files (see the README's "Files SQLite writes").
 
 use std::path::PathBuf;
 
@@ -18,10 +18,6 @@ use sqlite_catalog::OpenOptions;
 
 fn go(msg: impl Into<String>) -> Error {
     Error::Go(msg.into())
-}
-
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
 }
 
 /// Where the opened connection reads from.
@@ -34,11 +30,55 @@ pub(crate) enum Target {
     File(PathBuf),
 }
 
+/// A lock the analysis runs into: tbls' nested queries take a second database/sql
+/// connection while the first still holds the database (go-sqlite3 waits for the busy
+/// timeout, then reports `database is locked`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Wait {
+    None,
+    /// The second connection cannot read (or, for its own `PRAGMA auto_vacuum`, write) while
+    /// the first holds its lock: the first nested query (after a first table or view row)
+    /// waits this many milliseconds, then fails.
+    Nested(i64),
+}
+
 /// The result of a successful open.
 #[derive(Debug, Clone)]
 pub(crate) struct Opened {
     pub(crate) target: Target,
     pub(crate) opts: OpenOptions,
+    pub(crate) wait: Wait,
+}
+
+/// SQLite's busy handler (`sqliteDefaultBusyCallback`): sleep in growing steps while `blocked`
+/// says the lock is still held, up to `timeout` ms in all. Ok when the lock was released,
+/// `database is locked` otherwise.
+pub(crate) fn busy_wait(timeout: i64, mut blocked: impl FnMut() -> Result<bool>) -> Result<()> {
+    const DELAYS: [i64; 12] = [1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50, 100];
+    let mut count = 0usize;
+    let mut prior: i64 = 0;
+    loop {
+        if !blocked()? {
+            return Ok(());
+        }
+        let mut delay = DELAYS.get(count).copied().unwrap_or(100);
+        if prior + delay > timeout {
+            delay = timeout - prior;
+            if delay <= 0 {
+                return Err(go("database is locked"));
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(
+            u64::try_from(delay).unwrap_or(0),
+        ));
+        prior += delay;
+        count += 1;
+    }
+}
+
+/// Go's `syscall.Errno(n).Error()` on this platform (`errno N` for a number without text).
+pub(crate) fn go_errno(n: i32) -> String {
+    gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"))
 }
 
 /// Go's `strings.ToUpper` for matching against ASCII words: besides ASCII, only `ı` and `ſ`
@@ -70,7 +110,8 @@ fn go_lower(s: &str) -> String {
 /// are read left to right and an overflow is reported as soon as it happens, before a later
 /// byte that is not a digit (`99999999999999999999x` is out of range, not a syntax error).
 fn parse_int(s: &str, func: &str) -> Result<i64> {
-    let quoted = gojson::quote::quote(s).ok_or_else(|| unsupported("strconv.Quote"))?;
+    // A DSN value's escapes are Go's bytes (`go_parse_query`): `strconv.Quote` writes `\xNN`.
+    let quoted = gojson::quote::quote_bytes_str(&schema_rs::gostr::unescape(s));
     let syntax = || format!("strconv.{func}: parsing {quoted}: invalid syntax");
     let range = || format!("strconv.{func}: parsing {quoted}: value out of range");
     let (neg, digits) = match s.as_bytes().first() {
@@ -147,6 +188,82 @@ struct GoParams {
     journal_mode: String,
     locking_exclusive: bool,
     vfs: String,
+    /// `_busy_timeout` / `_timeout` in milliseconds (go-sqlite3's default 5000).
+    busy_timeout: i64,
+}
+
+/// Go `url.ParseQuery` as go-sqlite3 calls it: the values and the first error. A pair that
+/// decodes to bytes that are not UTF-8 is kept (Go strings hold any bytes), as Go's bytes
+/// escaped by `schema_rs::gostr` (an unknown key is ignored; a known key's value reaches its
+/// check and error text, like Go's).
+fn go_parse_query(query: &str) -> (Values, Option<String>) {
+    let mut m = Values::new();
+    let mut err: Option<String> = None;
+    if query.matches('&').count() + 1 > 10000 {
+        return (
+            m,
+            Some("number of URL query parameters exceeded limit".to_string()),
+        );
+    }
+    let unescape = |x: &str| -> std::result::Result<String, String> {
+        match neturl::query_unescape(x) {
+            // A real character of the escape range is carried byte by byte too.
+            Ok(v) => Ok(schema_rs::gostr::from_go_bytes(v.as_bytes()).into_owned()),
+            Err(datasource_rs::Error::Go(e)) => Err(e),
+            // Every escape is valid (that is checked first); the bytes are not UTF-8.
+            Err(datasource_rs::Error::Unsupported(_)) => {
+                let b = x.as_bytes();
+                let mut out = Vec::with_capacity(b.len());
+                let mut i = 0;
+                while let Some(&c) = b.get(i) {
+                    let hex = |at: usize| {
+                        b.get(at)
+                            .and_then(|&h| char::from(h).to_digit(16))
+                            .and_then(|d| u8::try_from(d).ok())
+                    };
+                    match c {
+                        b'%' => {
+                            let (Some(hi), Some(lo)) = (hex(i + 1), hex(i + 2)) else {
+                                return Err(format!("invalid URL escape {:?}", x));
+                            };
+                            out.push(hi << 4 | lo);
+                            i += 3;
+                        }
+                        b'+' => {
+                            out.push(b' ');
+                            i += 1;
+                        }
+                        _ => {
+                            out.push(c);
+                            i += 1;
+                        }
+                    }
+                }
+                Ok(schema_rs::gostr::from_go_bytes(&out).into_owned())
+            }
+        }
+    };
+    for key in query.split('&') {
+        if key.contains(';') {
+            err = Some("invalid semicolon separator in query".to_string());
+            continue;
+        }
+        if key.is_empty() {
+            continue;
+        }
+        let (k, v) = key.split_once('=').unwrap_or((key, ""));
+        let (k, v) = match (unescape(k), unescape(v)) {
+            (Ok(k), Ok(v)) => (k, v),
+            (Err(e), _) | (_, Err(e)) => {
+                if err.is_none() {
+                    err = Some(e);
+                }
+                continue;
+            }
+        };
+        m.entry(k).or_default().push(v);
+    }
+    (m, err)
 }
 
 /// `SQLiteDriver.Open` up to `sqlite3_open_v2`: the parameters and their errors, and the
@@ -154,14 +271,13 @@ struct GoParams {
 fn go_params(dsn: &str) -> Result<(GoParams, &str)> {
     let mut p = GoParams {
         auto_vacuum: -1,
+        busy_timeout: 5000,
         ..GoParams::default()
     };
     let Some(pos) = dsn.find('?').filter(|&pos| pos >= 1) else {
         return Ok((p, dsn));
     };
-    let (params, err) = neturl::parse_query(&dsn[pos + 1..]).map_err(|e| match e {
-        datasource_rs::Error::Go(m) | datasource_rs::Error::Unsupported(m) => unsupported(m),
-    })?;
+    let (params, err) = go_parse_query(&dsn[pos + 1..]);
     if let Some(e) = err {
         return Err(go(e));
     }
@@ -208,7 +324,7 @@ fn go_params(dsn: &str) -> Result<(GoParams, &str)> {
     }
     let val = get(pkey(&params, "_busy_timeout", "_timeout"));
     if !val.is_empty() {
-        parse_int(val, "ParseInt")
+        p.busy_timeout = parse_int(val, "ParseInt")
             .map_err(|e| prefix_go(e, &format!("Invalid _busy_timeout: {val}: ")))?;
     }
     go_bool(
@@ -565,9 +681,8 @@ fn parse_uri(z: &[u8]) -> Result<Uri> {
 /// `SQLiteDriver.Open` + `db.Ping()`: open `dsn` as go-sqlite3 does.
 pub(crate) fn open(dsn: &str) -> Result<Opened> {
     let (p, name) = go_params(dsn)?;
-    if name.contains('\0') {
-        return Err(unsupported("NUL in a SQLite DSN"));
-    }
+    // C.CString(dsn): SQLite sees the name up to its first NUL.
+    let name = name.split('\0').next().unwrap_or_default();
     let uri = parse_uri(name.as_bytes())?;
     let vfs_name: Option<Vec<u8>> = match &uri.vfs {
         Some(v) => Some(v.clone()),
@@ -586,16 +701,6 @@ pub(crate) fn open(dsn: &str) -> Result<Opened> {
         let v = String::from_utf8_lossy(vfs_name.as_deref().unwrap_or_default()).into_owned();
         return Err(go(format!("no such vfs: {v}")));
     };
-    if vfs == Vfs::UnixDotfile {
-        // Each of database/sql's connections takes the dot-file lock; tbls' nested queries
-        // then wait for the busy timeout ("database is locked").
-        return Err(unsupported("vfs=unix-dotfile"));
-    }
-    for unported in ["modeof", "readonly_shm"] {
-        if uri.param(unported).is_some() {
-            return Err(unsupported(format!("URI parameter {unported}")));
-        }
-    }
     let immutable = uri.boolean("immutable")?;
     let nolock = uri.boolean("nolock")?;
 
@@ -606,19 +711,24 @@ pub(crate) fn open(dsn: &str) -> Result<Opened> {
         || vfs == Vfs::Memdb;
     if memory {
         if vfs == Vfs::Memdb && uri.file.len() + 8 > 1024 {
-            return Err(unsupported("memdb file name too long"));
+            // memdbFullPathname: SQLITE_CANTOPEN; go-sqlite3 appends the thread's errno
+            // (EINVAL, observed with the Go build).
+            return Err(go(format!(
+                "unable to open database file: {}",
+                go_errno(22)
+            )));
         }
         let read_only = uri.flags & OPEN_READONLY != 0;
-        if p.auto_vacuum > 0 && read_only {
-            return Err(unsupported(
-                "_auto_vacuum on a read-only in-memory database",
-            ));
-        }
         crypt_error(&p)?;
+        if p.auto_vacuum > 0 && read_only {
+            // PRAGMA auto_vacuum on an empty database starts a write transaction.
+            return Err(go("attempt to write a readonly database"));
+        }
         auth_error(&p)?;
         return Ok(Opened {
             target: Target::Memory,
             opts: OpenOptions::default(),
+            wait: Wait::None,
         });
     }
     file_open(&p, &uri, vfs, immutable, nolock)
@@ -669,6 +779,8 @@ mod unix {
 
     const ENOENT: i32 = 2;
     const EISDIR: i32 = 21;
+    const ELOOP: i32 = 40;
+    const ESPIPE: i32 = 29;
 
     /// `MAX_PATHNAME + 1`, the output buffer of `unixFullPathname`.
     const N_OUT: usize = 513;
@@ -676,21 +788,23 @@ mod unix {
     const MAX_SYMLINK: u32 = 200;
 
     pub(super) fn errno_text(n: i32) -> Result<String> {
-        gosys::errno::errno_text(i64::from(n))
-            .ok_or_else(|| unsupported(format!("no Go text for errno {n}")))
+        Ok(go_errno(n))
     }
 
+    /// The errno of a failed system call (every error of `std::fs` on this platform carries
+    /// one; EIO for one that would not).
     fn os_errno(e: &std::io::Error) -> Result<i32> {
-        e.raw_os_error()
-            .ok_or_else(|| unsupported(format!("I/O error without errno: {e}")))
+        Ok(e.raw_os_error().unwrap_or(EIO))
     }
+
+    const EIO: i32 = 5;
 
     /// `unixFullPathname` failed.
     pub(super) enum PathError {
         /// `SQLITE_CANTOPEN` with this errno.
         Errno(i32),
-        /// `SQLITE_CANTOPEN` whose errno is whatever an earlier call left (not reproduced).
-        Other(&'static str),
+        /// `SQLITE_CANTOPEN` whose errno is whatever an earlier call left (EINVAL observed).
+        Other,
     }
 
     struct DbPath {
@@ -717,7 +831,7 @@ mod unix {
             }
             if self.out.len() + name.len() + 2 >= N_OUT {
                 if self.err.is_none() {
-                    self.err = Some(PathError::Other("path too long"));
+                    self.err = Some(PathError::Other);
                 }
                 return;
             }
@@ -731,12 +845,12 @@ mod unix {
                 Err(e) => match e.raw_os_error() {
                     Some(ENOENT) => {}
                     Some(n) => self.err = Some(PathError::Errno(n)),
-                    None => self.err = Some(PathError::Other("lstat")),
+                    None => self.err = Some(PathError::Other),
                 },
                 Ok(m) if m.file_type().is_symlink() => {
                     self.n_symlink += 1;
                     if self.n_symlink > MAX_SYMLINK + 1 {
-                        self.err = Some(PathError::Other("too many symbolic links"));
+                        self.err = Some(PathError::Other);
                         return;
                     }
                     let link = match std::fs::read_link(path) {
@@ -744,13 +858,13 @@ mod unix {
                         Err(e) => {
                             self.err = Some(match e.raw_os_error() {
                                 Some(n) => PathError::Errno(n),
-                                None => PathError::Other("readlink"),
+                                None => PathError::Other,
                             });
                             return;
                         }
                     };
                     if link.is_empty() || link.len() >= 4096 {
-                        self.err = Some(PathError::Other("readlink length"));
+                        self.err = Some(PathError::Other);
                         return;
                     }
                     if link.first() == Some(&b'/') {
@@ -796,11 +910,11 @@ mod unix {
         if z.first() != Some(&b'/') {
             let cwd = std::env::current_dir().map_err(|e| match e.raw_os_error() {
                 Some(n) => PathError::Errno(n),
-                None => PathError::Other("getcwd"),
+                None => PathError::Other,
             })?;
             let cwd = cwd.into_os_string().into_vec_bytes();
             if cwd.len() >= 4096 {
-                return Err(PathError::Other("getcwd length"));
+                return Err(PathError::Other);
             }
             p.append_all(&cwd);
         }
@@ -809,7 +923,7 @@ mod unix {
             return Err(e);
         }
         if p.out.len() < 2 {
-            return Err(PathError::Other("path shorter than two bytes"));
+            return Err(PathError::Other);
         }
         Ok(p.out)
     }
@@ -827,14 +941,16 @@ mod unix {
         use nix::libc::{F_RDLCK, F_UNLCK, F_WRLCK, SEEK_SET, c_short};
         fn short<T: TryInto<c_short>>(v: T) -> Result<c_short> {
             v.try_into()
-                .map_err(|_| unsupported("lock constant out of range"))
+                .map_err(|_| go("sqlite: internal error: lock constant out of range"))
         }
         let mut fl: nix::libc::flock = zero_flock();
         fl.l_type = short(if write { F_WRLCK } else { F_RDLCK })?;
         fl.l_whence = short(SEEK_SET)?;
         fl.l_start = start;
         fl.l_len = len;
-        fcntl(f, FcntlArg::F_GETLK(&mut fl)).map_err(|e| unsupported(format!("F_GETLK: {e}")))?;
+        // unixCheckReservedLock / unixFileLock: a failing fcntl is SQLITE_IOERR with its errno.
+        fcntl(f, FcntlArg::F_GETLK(&mut fl))
+            .map_err(|e| go(format!("disk I/O error: {}", go_errno(e as i32))))?;
         Ok(i64::from(fl.l_type) != i64::from(F_UNLCK))
     }
 
@@ -849,49 +965,20 @@ mod unix {
         }
     }
 
-    /// The database is in use by another process in a way that makes SQLite wait (the busy
-    /// handler, then `database is locked`) or read something else than the files hold.
-    pub(super) fn check_locks(
-        f: &File,
-        path: &Path,
-        excl: bool,
-        journal_exists: bool,
-    ) -> Result<()> {
-        let busy = || Err(unsupported("another process holds a lock on the database"));
+    /// Whether another process's lock keeps this connection from reading (its SHARED lock):
+    /// a PENDING or EXCLUSIVE lock (any lock at all for `unix-excl`, which locks exclusively).
+    pub(super) fn read_blocked(f: &File, excl: bool) -> Result<bool> {
         if excl {
-            // unix-excl: an exclusive lock, which any other process's lock blocks.
-            if conflicting_lock(f, true, PENDING_BYTE, 512)? {
-                return busy();
-            }
-        } else {
-            // A writer in PENDING or EXCLUSIVE state blocks the SHARED lock.
-            if conflicting_lock(f, false, PENDING_BYTE, 1)?
-                || conflicting_lock(f, false, SHARED_FIRST, SHARED_SIZE)?
-            {
-                return busy();
-            }
-            // With a RESERVED lock held elsewhere a -journal is not hot (hasHotJournal).
-            if journal_exists && conflicting_lock(f, true, RESERVED_BYTE, 1)? {
-                return busy();
-            }
+            return conflicting_lock(f, true, PENDING_BYTE, 512);
         }
-        let shm = side(path, "-shm");
-        if let Ok(s) = File::open(&shm)
-            && conflicting_lock(&s, true, 0, 0)?
-        {
-            // Another connection has the WAL database open: its wal-index is live.
-            return busy();
-        }
-        Ok(())
+        Ok(conflicting_lock(f, false, PENDING_BYTE, 1)?
+            || conflicting_lock(f, false, SHARED_FIRST, SHARED_SIZE)?)
     }
 
-    /// `unixCheckReservedLock` for a `nolock=1` connection that found a `-journal`: another
-    /// process's RESERVED lock makes the journal not hot (decline, as `check_locks` does).
-    pub(super) fn check_reserved(f: &File) -> Result<()> {
-        if conflicting_lock(f, true, RESERVED_BYTE, 1)? {
-            return Err(unsupported("another process holds a lock on the database"));
-        }
-        Ok(())
+    /// `unixCheckReservedLock`: another process holds the RESERVED lock (a writer is in a
+    /// transaction; its `-journal` is not hot).
+    pub(super) fn reserved_elsewhere(f: &File) -> Result<bool> {
+        conflicting_lock(f, true, RESERVED_BYTE, 1)
     }
 
     pub(super) fn side(path: &Path, suffix: &str) -> PathBuf {
@@ -902,10 +989,6 @@ mod unix {
 
     fn writable(path: &Path) -> bool {
         nix::unistd::access(path, nix::unistd::AccessFlags::W_OK).is_ok()
-    }
-
-    fn readable(path: &Path) -> bool {
-        nix::unistd::access(path, nix::unistd::AccessFlags::R_OK).is_ok()
     }
 
     /// What the opened file holds that decides the pragma rules.
@@ -919,7 +1002,23 @@ mod unix {
     }
 
     /// `unixOpen` of the main database file, then the checks of the first read.
-    pub(super) fn open_file(path: &Path, flags: u32, immutable: bool) -> Result<(File, bool)> {
+    /// `findCreateFileMode` with the `modeof=` URI parameter: the permission bits of that
+    /// file (`disk I/O error: <errno>` when it cannot be stat'ed).
+    pub(super) fn modeof(file: &[u8]) -> Result<u32> {
+        use std::os::unix::fs::PermissionsExt;
+        let p = Path::new(OsStr::from_bytes(file));
+        match std::fs::metadata(p) {
+            Ok(m) => Ok(m.permissions().mode() & 0o777),
+            Err(e) => Err(go(format!("disk I/O error: {}", go_errno(os_errno(&e)?)))),
+        }
+    }
+
+    pub(super) fn open_file(
+        path: &Path,
+        flags: u32,
+        immutable: bool,
+        mode: Option<u32>,
+    ) -> Result<(File, bool)> {
         let mut read_only = flags & OPEN_READONLY != 0 || immutable;
         let create = flags & OPEN_CREATE != 0 && !immutable;
         let nofollow = nix::fcntl::OFlag::O_NOFOLLOW.bits();
@@ -930,9 +1029,20 @@ mod unix {
                 o.write(true);
             }
             if create && !ro {
-                o.create(true).mode(0o644);
+                o.create(true).mode(mode.unwrap_or(0o644));
             }
-            o.open(path)
+            let f = o.open(path)?;
+            // robust_open: an empty file gets exactly the requested mode (umask aside).
+            if let Some(m) = mode {
+                use std::os::unix::fs::PermissionsExt;
+                if let Ok(md) = f.metadata()
+                    && md.len() == 0
+                    && md.permissions().mode() & 0o777 != m
+                {
+                    let _ = f.set_permissions(std::fs::Permissions::from_mode(m));
+                }
+            }
+            Ok::<File, std::io::Error>(f)
         };
         let f = match try_open(read_only, create) {
             Ok(f) => f,
@@ -955,56 +1065,94 @@ mod unix {
                 }
             }
         };
-        let m = f
-            .metadata()
-            .map_err(|e| unsupported(format!("fstat: {e}")))?;
+        let m = f.metadata().map_err(|e| {
+            go(format!(
+                "disk I/O error: {}",
+                go_errno(e.raw_os_error().unwrap_or(EIO))
+            ))
+        })?;
         if m.is_dir() {
             // sqlite3PagerReadFileheader: read() fails with EISDIR (SQLITE_IOERR_READ).
             return Err(go(format!("disk I/O error: {}", errno_text(EISDIR)?)));
         }
-        if !m.is_file() {
-            return Err(unsupported("not a regular file"));
+        {
+            use std::os::unix::fs::FileTypeExt;
+            let ft = m.file_type();
+            if ft.is_fifo() || ft.is_socket() {
+                // sqlite3PagerReadFileheader: pread() on a pipe fails with ESPIPE.
+                return Err(go(format!("disk I/O error: {}", go_errno(ESPIPE))));
+            }
         }
+        // A device: fstat reports size 0, so SQLite sees an empty database.
         Ok((f, read_only))
     }
 
     pub(super) fn file_state(f: &mut File, path: &Path) -> Result<FileState> {
-        let len = f
-            .metadata()
-            .map_err(|e| unsupported(format!("fstat: {e}")))?
-            .len();
+        let md = f.metadata().map_err(|e| {
+            go(format!(
+                "disk I/O error: {}",
+                go_errno(os_errno(&e).unwrap_or(EIO))
+            ))
+        })?;
+        let len = if md.is_file() { md.len() } else { 0 };
         let mut header = vec![0u8; 100];
         let mut got = 0;
-        while got < header.len() {
-            match f.read(&mut header[got..]) {
+        // Only what the file holds (a FIFO or device reports size 0 and is never read).
+        let want = usize::try_from(len.min(100)).unwrap_or(100);
+        while got < want {
+            match f.read(header.get_mut(got..want).unwrap_or_default()) {
                 Ok(0) => break,
                 Ok(n) => got += n,
-                Err(e) => return Err(unsupported(format!("read: {e}"))),
+                Err(e) => {
+                    return Err(go(format!("disk I/O error: {}", go_errno(os_errno(&e)?))));
+                }
             }
         }
-        let meta = |s: &str| std::fs::symlink_metadata(side(path, s)).ok();
-        let wal = meta("-wal");
-        let journal = meta("-journal");
-        if wal.as_ref().is_some_and(|m| !m.is_file()) {
-            return Err(unsupported("the -wal is not a regular file"));
+        let wal = std::fs::symlink_metadata(side(path, "-wal")).ok();
+        if let Some(m) = &wal
+            && !m.is_file()
+            && len > 0
+        {
+            // sqlite3WalOpen (O_NOFOLLOW): a directory fails with EISDIR, a symbolic link
+            // with ELOOP. A FIFO or device would block or be read as an endless WAL.
+            let ft = m.file_type();
+            let why = if ft.is_dir() {
+                go_errno(EISDIR)
+            } else if ft.is_symlink() {
+                go_errno(ELOOP)
+            } else {
+                "the -wal file is not a regular file".to_string()
+            };
+            return Err(go(format!("unable to open database file: {why}")));
         }
-        if journal.as_ref().is_some_and(|m| !m.is_file()) {
-            return Err(unsupported("the -journal is not a regular file"));
-        }
+        // unixAccess(SQLITE_ACCESS_EXISTS) follows links: a regular file counts only when it
+        // is not empty, anything else always.
+        let journal = std::fs::metadata(side(path, "-journal")).ok();
         Ok(FileState {
             len,
             header,
             wal_exists: wal.is_some(),
-            journal_exists: journal.is_some_and(|m| m.len() > 0),
+            journal_exists: journal.is_some_and(|m| !m.is_file() || m.len() > 0),
         })
     }
 
     /// `hasHotJournal` for a non-empty database whose `-journal` is a non-empty regular file and that
-    /// no other process holds a RESERVED lock on (`check_locks` declines that): the journal
+    /// no other process holds a RESERVED lock on (`check_locks` answers that case: the journal is not hot): the journal
     /// is hot when its first byte is not zero, and also when SQLite cannot open it read-only
     /// (`SQLITE_CANTOPEN` is taken as hot).
     pub(super) fn journal_is_hot(path: &Path) -> Result<bool> {
         let journal = side(path, "-journal");
+        if let Ok(m) = std::fs::symlink_metadata(&journal) {
+            use std::os::unix::fs::FileTypeExt;
+            let ft = m.file_type();
+            if ft.is_fifo() || ft.is_socket() {
+                // SQLite's read-only open of a FIFO blocks until a writer appears (the Go
+                // build hangs here): answer instead of waiting forever.
+                return Err(go(
+                    "disk I/O error: the -journal file is a named pipe or socket",
+                ));
+            }
+        }
         let Ok(mut f) = std::fs::OpenOptions::new()
             .read(true)
             .custom_flags(nix::fcntl::OFlag::O_NOFOLLOW.bits())
@@ -1016,7 +1164,8 @@ mod unix {
         match f.read(&mut b) {
             Ok(1) => Ok(b[0] != 0),
             Ok(_) => Ok(false),
-            Err(e) => Err(unsupported(format!("reading the -journal: {e}"))),
+            // hasHotJournal: the first read fails (a directory: EISDIR), SQLITE_IOERR_READ.
+            Err(e) => Err(go(format!("disk I/O error: {}", go_errno(os_errno(&e)?)))),
         }
     }
 
@@ -1025,7 +1174,7 @@ mod unix {
     /// journal for read/write, and when only a read-only open (or no open) succeeds the
     /// first read fails with `SQLITE_CANTOPEN` and the errno of the failed open. Otherwise the
     /// journal is played back and deleted: when SQLite could not delete it
-    /// (`SQLITE_IOERR_DELETE`), this port declines.
+    /// (`SQLITE_IOERR_DELETE`), Go's `disk I/O error: <errno>`.
     pub(super) fn hot_journal_error(path: &Path, read_only: bool) -> Result<Option<Error>> {
         if read_only {
             return Ok(Some(go("attempt to write a readonly database")));
@@ -1045,7 +1194,8 @@ mod unix {
         };
         let n = os_errno(&e)?;
         if n == EISDIR {
-            return Err(unsupported("the -journal is a directory"));
+            // A directory was already reported by hasHotJournal's read (EISDIR).
+            return Ok(Some(go(format!("disk I/O error: {}", go_errno(EISDIR)))));
         }
         let n = match std::fs::OpenOptions::new()
             .read(true)
@@ -1066,8 +1216,7 @@ mod unix {
     /// list of child journals, and deletes it unless a child that still exists names it. The
     /// reads can fail (a super-journal or child that is a directory: `disk I/O error: is a
     /// directory`, Go exit 1 after the rollback); the delete itself is left undone (D10: the
-    /// user's files are never modified), and declined like the journal's when SQLite could not
-    /// do it.
+    /// user's files are never modified).
     fn super_journal_error(journal: &Path) -> Result<Option<Error>> {
         use std::io::{Seek, SeekFrom};
         use std::os::unix::fs::MetadataExt;
@@ -1092,18 +1241,30 @@ mod unix {
         };
         // unixOpen(SQLITE_OPEN_READONLY) + unixFileSize + unixRead of the whole file.
         let open = |p: &Path| -> Result<File> {
-            let m = std::fs::metadata(p).map_err(|e| unsupported(format!("stat: {e}")))?;
+            let io = |e: std::io::Error| {
+                go(format!(
+                    "disk I/O error: {}",
+                    go_errno(e.raw_os_error().unwrap_or(EIO))
+                ))
+            };
+            let m = std::fs::metadata(p).map_err(io)?;
             if !m.is_file() && !m.is_dir() {
-                // A FIFO or device: SQLite's open/read would block or read a device.
-                return Err(unsupported("a super-journal that is not a regular file"));
+                // A FIFO or device: SQLite's open/read would block (the Go build hangs).
+                return Err(go(
+                    "disk I/O error: a super-journal or child journal that is not a regular file",
+                ));
             }
-            File::open(p)
-                .map_err(|e| unsupported(format!("opening a super-journal or child journal: {e}")))
+            File::open(p).map_err(io)
         };
         let mut f = open(sup)?;
         let n = f
             .metadata()
-            .map_err(|e| unsupported(format!("fstat: {e}")))?
+            .map_err(|e| {
+                go(format!(
+                    "disk I/O error: {}",
+                    go_errno(e.raw_os_error().unwrap_or(EIO))
+                ))
+            })?
             .len();
         let mut list = Vec::new();
         if n > 0
@@ -1128,7 +1289,12 @@ mod unix {
             let mut c = open(cp)?;
             let sz = c
                 .metadata()
-                .map_err(|e| unsupported(format!("fstat: {e}")))?
+                .map_err(|e| {
+                    go(format!(
+                        "disk I/O error: {}",
+                        go_errno(e.raw_os_error().unwrap_or(EIO))
+                    ))
+                })?
                 .len();
             // readSuperJournal: the first read is the 4-byte length at szJ-16.
             if sz >= 16 {
@@ -1163,50 +1329,94 @@ mod unix {
     /// Whether `unlink(2)` of the played-back journal would succeed: write and search
     /// permission on its directory, and, in a sticky directory, owning the file or the
     /// directory (or being root). Anything else (`disk I/O error: permission denied` /
-    /// `operation not permitted` in Go, after SQLite wrote the rolled-back pages) declines.
+    /// `operation not permitted` in Go, after SQLite wrote the rolled-back pages) is that error.
     fn journal_deletable(journal: &Path) -> Result<()> {
         use std::os::unix::fs::MetadataExt;
         let dir = match journal.parent() {
             Some(d) if !d.as_os_str().is_empty() => d,
             _ => Path::new("/"),
         };
-        let cannot = || Err(unsupported("a hot journal SQLite could not delete"));
-        if nix::unistd::access(
+        // unlink(2) fails: SQLITE_IOERR_DELETE with its errno (after SQLite rolled the pages
+        // back; this reader rolls back in memory only, D10).
+        let cannot = |errno: i32| Err(go(format!("disk I/O error: {}", go_errno(errno))));
+        const EACCES: i32 = 13;
+        const EPERM: i32 = 1;
+        if let Err(e) = nix::unistd::access(
             dir,
             nix::unistd::AccessFlags::W_OK | nix::unistd::AccessFlags::X_OK,
-        )
-        .is_err()
-        {
-            return cannot();
+        ) {
+            return cannot(e as i32);
         }
         let (Ok(dm), Ok(jm)) = (std::fs::metadata(dir), std::fs::symlink_metadata(journal)) else {
-            return cannot();
+            return cannot(EACCES);
         };
         let euid = nix::unistd::geteuid().as_raw();
         if dm.mode() & 0o1000 != 0 && euid != 0 && euid != dm.uid() && euid != jm.uid() {
-            return cannot();
+            return cannot(EPERM);
         }
         Ok(())
     }
 
-    /// A WAL database needs its `-wal` and `-shm` files: SQLite creates the missing ones
-    /// (and leaves them for a read-only connection). Decline what this port does not model:
-    /// files it could not create, a `-shm` it may not write, a `-wal` it may not read.
-    pub(super) fn wal_files_usable(path: &Path) -> bool {
-        let wal = side(path, "-wal");
-        let shm = side(path, "-shm");
-        let dir = path.parent().unwrap_or(Path::new("/"));
-        let wal_ok = if wal.exists() {
-            readable(&wal)
-        } else {
-            writable(dir)
+    /// `unixOpen` of a WAL side file as `sqlite3WalOpen` / `unixOpenSharedMemory` do it:
+    /// read/write (creating a missing file: the directory must be writable), else read-only;
+    /// the errno of the last failed open makes `unable to open database file: <errno>`.
+    /// `rw_first` false: only the read-only open (`readonly_shm=1`).
+    fn side_open_error(p: &Path, rw_first: bool, new_jrnl: bool) -> Option<Error> {
+        const EACCES: i32 = 13;
+        let nofollow = nix::fcntl::OFlag::O_NOFOLLOW.bits();
+        let open = |rw: bool| {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(rw)
+                .custom_flags(nofollow)
+                .open(p)
+                .map(|_| ())
         };
-        let shm_ok = if shm.exists() {
-            writable(&shm) && readable(&shm)
-        } else {
-            writable(dir)
-        };
-        wal_ok && shm_ok
+        let exists = std::fs::symlink_metadata(p).is_ok();
+        if rw_first {
+            let rw = if exists {
+                open(true).map_err(|e| e.raw_os_error().unwrap_or(EIO))
+            } else {
+                let dir = match p.parent() {
+                    Some(d) if !d.as_os_str().is_empty() => d,
+                    _ => Path::new("/"),
+                };
+                // O_CREAT succeeds where the directory may be written (SQLite then creates
+                // the file; this reader leaves it uncreated, see the README).
+                if writable(dir) {
+                    Ok(())
+                } else if new_jrnl {
+                    // unixOpen: a new journal or WAL in a directory that may not be written
+                    // is SQLITE_READONLY_DIRECTORY.
+                    return Some(go("attempt to write a readonly database"));
+                } else {
+                    Err(EACCES)
+                }
+            };
+            match rw {
+                Ok(()) => return None,
+                Err(EISDIR) => {
+                    return Some(go(format!(
+                        "unable to open database file: {}",
+                        go_errno(EISDIR)
+                    )));
+                }
+                Err(_) => {}
+            }
+        }
+        match open(false) {
+            Ok(()) => None,
+            Err(e) => Some(go(format!(
+                "unable to open database file: {}",
+                go_errno(e.raw_os_error().unwrap_or(EIO))
+            ))),
+        }
+    }
+
+    /// The `-wal` and `-shm` files of a WAL database as SQLite opens them on the first read.
+    pub(super) fn wal_open_error(path: &Path, readonly_shm: bool) -> Option<Error> {
+        side_open_error(&side(path, "-wal"), true, true)
+            .or_else(|| side_open_error(&side(path, "-shm"), !readonly_shm, false))
     }
 }
 
@@ -1214,156 +1424,298 @@ mod unix {
 fn file_open(p: &GoParams, uri: &Uri, vfs: Vfs, immutable: bool, nolock: bool) -> Result<Opened> {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
+    const EINVAL: i32 = 22;
+    const ENOENT: i32 = 2;
+    let cantopen = |n: i32| go(format!("unable to open database file: {}", go_errno(n)));
 
     let full = match unix::full_pathname(&uri.file) {
         Ok(f) => f,
-        Err(unix::PathError::Errno(n)) => {
-            return Err(go(format!(
-                "unable to open database file: {}",
-                unix::errno_text(n)?
-            )));
-        }
-        Err(unix::PathError::Other(why)) => return Err(unsupported(why)),
+        Err(unix::PathError::Errno(n)) => return Err(cantopen(n)),
+        // SQLITE_CANTOPEN with the errno an earlier call left: EINVAL (observed with the Go
+        // build for symbolic link chains past SQLITE_MAX_SYMLINK and overlong paths).
+        Err(unix::PathError::Other) => return Err(cantopen(EINVAL)),
     };
-    // sqlite3PagerOpen: `nPathname+8 > mxPathname` is SQLITE_CANTOPEN with a stale errno.
+    // sqlite3PagerOpen: `nPathname+8 > mxPathname` is SQLITE_CANTOPEN (errno EINVAL, observed).
     if full.len() + 8 > 512 {
-        return Err(unsupported("database path too long"));
+        return Err(cantopen(EINVAL));
     }
     let path = PathBuf::from(OsStr::from_bytes(&full));
-    let (mut f, read_only) = unix::open_file(&path, uri.flags, immutable)?;
+    // findCreateFileMode: `modeof=` is stat'ed before the open.
+    let mode = match uri.param("modeof") {
+        Some(f) => Some(unix::modeof(f)?),
+        None => None,
+    };
+    let readonly_shm = uri.boolean("readonly_shm")?;
+    let (mut f, read_only) = unix::open_file(&path, uri.flags, immutable, mode)?;
     crypt_error(p)?;
 
     let st = unix::file_state(&mut f, &path)?;
-    // lockBtree: the WAL bit of page 1 (as the file holds it; a hot journal or the WAL
-    // could hold another page 1, which the checks below decline).
+    // lockBtree: the WAL bit of page 1 as the file holds it, or a -wal file next to a
+    // non-empty database (pagerOpenWalIfPresent).
     let wal_mode = st.len >= 100 && st.header.get(19) == Some(&2);
-    let auto_vacuum_hdr = st
-        .header
-        .get(52..56)
-        .is_some_and(|b| b.iter().any(|&c| c != 0));
+    let wal = (wal_mode || st.wal_exists) && st.len > 0;
+    let excl_vfs = vfs == Vfs::UnixExcl;
+    let dotfile = vfs == Vfs::UnixDotfile && !immutable;
+    let no_locking = !immutable && (nolock || vfs == Vfs::UnixNone);
+    let posix_locks = !immutable && !nolock && matches!(vfs, Vfs::Unix | Vfs::UnixExcl);
+    // The first read happens before `PRAGMA locking_mode` when another pragma reads first.
+    let pragma_reads_first = p.auto_vacuum >= 0 || !p.journal_mode.is_empty();
+    let heap_wal = p.locking_exclusive && !pragma_reads_first;
 
-    if (wal_mode || st.wal_exists) && st.len > 0 && (nolock || vfs == Vfs::UnixNone) && !immutable {
-        // sqlite3PagerWalSupported is false without locks: SQLITE_CANTOPEN with a stale errno.
-        return Err(unsupported(
-            "WAL database without locking (nolock or unix-none)",
-        ));
+    if wal && (no_locking || (dotfile && !nolock)) && !heap_wal {
+        // sqlite3PagerWalSupported is false without shared-memory locks: SQLITE_CANTOPEN with
+        // the ENOENT of SQLite's earlier probe (observed with the Go build).
+        return Err(cantopen(ENOENT));
     }
+
+    // Other processes' locks.
+    let mut journal_not_hot = false;
+    if posix_locks {
+        if unix::read_blocked(&f, excl_vfs)? {
+            busy_wait(p.busy_timeout, || unix::read_blocked(&f, excl_vfs))?;
+        }
+        // hasHotJournal: with a RESERVED lock held elsewhere the -journal is a live writer's.
+        if st.journal_exists && unix::reserved_elsewhere(&f)? {
+            journal_not_hot = true;
+        }
+    } else if nolock && !immutable && st.journal_exists && matches!(vfs, Vfs::Unix | Vfs::UnixExcl)
+    {
+        // nolock=1 takes no locks, but hasHotJournal still asks unixCheckReservedLock.
+        journal_not_hot = unix::reserved_elsewhere(&f)?;
+    }
+    if dotfile && !nolock {
+        // dotlockLock: another holder's `<db>.lock` makes SQLite wait, then give up; with it
+        // present the journal is not hot (dotlockCheckReservedLock).
+        let lock = unix::side(&path, ".lock");
+        if std::fs::symlink_metadata(&lock).is_ok() {
+            busy_wait(p.busy_timeout, || {
+                Ok(std::fs::symlink_metadata(&lock).is_ok())
+            })?;
+        }
+    }
+
     // A hot journal: a read-only connection, or one that SQLite could only open read-only,
     // fails at the first read.
-    let journal_error =
-        if !immutable && st.journal_exists && st.len > 0 && unix::journal_is_hot(&path)? {
-            unix::hot_journal_error(&path, read_only)?
-        } else {
-            None
-        };
-    if !immutable {
-        if matches!(vfs, Vfs::Unix | Vfs::UnixExcl) {
-            if !nolock {
-                unix::check_locks(&f, &path, vfs == Vfs::UnixExcl, st.journal_exists)?;
-            } else if st.journal_exists {
-                // nolock=1 takes no locks, but hasHotJournal still asks
-                // unixCheckReservedLock (F_GETLK): a RESERVED lock elsewhere means the
-                // journal is not hot.
-                unix::check_reserved(&f)?;
-            }
-        }
-        if (wal_mode || st.wal_exists) && st.len > 0 && !unix::wal_files_usable(&path) {
-            return Err(unsupported(
-                "WAL database whose -wal/-shm files SQLite could not create or use",
-            ));
-        }
+    let hot = !immutable
+        && !journal_not_hot
+        && st.journal_exists
+        && st.len > 0
+        && unix::journal_is_hot(&path)?;
+    let mut first_read_error = if hot {
+        unix::hot_journal_error(&path, read_only)?
+    } else {
+        None
+    };
+    if first_read_error.is_none() && wal && !immutable && !no_locking && !dotfile {
+        first_read_error = unix::wal_open_error(&path, readonly_shm);
     }
     let opts = OpenOptions {
         read_only,
         immutable,
+        journal_not_hot,
     };
-    let load_error = || -> Result<()> {
-        if let Some(e) = &journal_error {
+    finish_open(
+        p,
+        path,
+        opts,
+        wal,
+        hot,
+        no_locking,
+        dotfile && !nolock,
+        first_read_error,
+    )
+}
+
+/// What the first connection's open-time pragmas do (`_auto_vacuum`, `_journal_mode`,
+/// `_locking_mode`, in go-sqlite3's order) and what tbls' second connection then runs into.
+#[allow(clippy::too_many_arguments)]
+fn finish_open(
+    p: &GoParams,
+    path: PathBuf,
+    opts: OpenOptions,
+    wal: bool,
+    hot: bool,
+    no_locking: bool,
+    dotfile: bool,
+    first_read_error: Option<Error>,
+) -> Result<Opened> {
+    const EBADF: i32 = 9;
+    let OpenOptions {
+        read_only,
+        immutable,
+        ..
+    } = opts;
+    // The schema as the first read sees it (errors are the first statement's).
+    // (auto-vacuum database, page count) of the database as the first read loads it.
+    let mut loaded: Option<std::result::Result<(bool, u32), Error>> = None;
+    let mut load = || -> Result<(bool, u32)> {
+        if let Some(e) = &first_read_error {
             return Err(e.clone());
         }
-        sqlite_catalog::Database::open_with(&path, opts)
-            .map(|_| ())
-            .map_err(crate::goscan::catalog_error)
+        loaded
+            .get_or_insert_with(|| {
+                sqlite_catalog::Database::open_with(&path, opts)
+                    .map(|db| (db.is_auto_vacuum(), db.page_count()))
+                    .map_err(crate::goscan::catalog_error)
+            })
+            .clone()
     };
 
-    if p.auto_vacuum > 0 {
-        // PRAGMA auto_vacuum = 1|2 runs a write transaction: it writes page 1 of an empty
-        // file, changes the incremental-vacuum flag of an auto-vacuum database, fails on a
-        // read-only connection, and waits on tbls' other connection.
-        if read_only
-            || immutable
-            || st.len == 0
-            || auto_vacuum_hdr
-            || wal_mode
-            || st.wal_exists
-            || st.journal_exists
-        {
-            return Err(unsupported("_auto_vacuum on this database"));
-        }
-    }
+    let mut conn_writes = false;
     if p.auto_vacuum >= 0 {
-        // The pragma loads the schema before the _auth checks.
-        load_error()?;
+        // PRAGMA auto_vacuum loads the schema (before the _auth checks).
+        let (is_av, n_pages) = load()?;
+        if p.auto_vacuum > 0 {
+            // sqlite3BtreeSetAutoVacuum refuses (silently) to switch a non-empty database
+            // on or off; an empty or auto-vacuum database gets a write transaction.
+            let empty = n_pages == 0;
+            if empty || is_av {
+                if read_only {
+                    return Err(go("attempt to write a readonly database"));
+                }
+                // Every connection writes page 1 (the files are not written here, see the
+                // README); a second connection then waits for the first one's SHARED lock in
+                // rollback mode.
+                conn_writes = is_av;
+            }
+        }
     }
     auth_error(p)?;
-    if let Some(e) = journal_error {
+    if let Some(e) = &first_read_error {
         // The schema is first read by the pragmas below (and every query after them).
-        return Err(e);
+        return Err(e.clone());
     }
-    if p.locking_exclusive && (wal_mode || st.wal_exists || st.journal_exists) {
-        return Err(unsupported(
-            "_locking_mode=EXCLUSIVE on a WAL database or with a journal",
-        ));
-    }
-    if !p.journal_mode.is_empty() {
-        if immutable || st.journal_exists || st.wal_exists != wal_mode {
-            return Err(unsupported("_journal_mode with this database state"));
-        }
+    let mut wal_after = wal;
+    if !p.journal_mode.is_empty() && !immutable {
+        // PRAGMA journal_mode reads the schema first.
+        load()?;
         let want_wal = p.journal_mode == "WAL";
-        if st.len == 0 {
-            if want_wal {
-                return Err(unsupported("_journal_mode=WAL on an empty database file"));
-            }
-        } else if want_wal != wal_mode {
-            if want_wal && read_only {
-                // The schema is read first (PRAGMA journal_mode needs it).
-                load_error()?;
+        if want_wal && !wal {
+            if read_only {
                 return Err(go("attempt to write a readonly database"));
             }
-            return Err(unsupported(
-                "_journal_mode changes the database's journal mode",
-            ));
+            // Converted to WAL (header bytes 18/19; not written here, see the README).
+            wal_after = true;
+            conn_writes = conn_writes || p.locking_exclusive;
+        } else if !want_wal && wal {
+            if read_only {
+                // Leaving WAL takes an exclusive lock: F_SETLK(F_WRLCK) on a read-only
+                // descriptor fails with EBADF.
+                return Err(go(format!("disk I/O error: {}", go_errno(EBADF))));
+            }
+            // Checkpointed and switched back to a rollback journal (not written here).
+            wal_after = false;
         }
     }
+    let mut wait = Wait::None;
+    if p.locking_exclusive && !immutable && !no_locking {
+        if wal_after {
+            if read_only {
+                // pagerExclusiveLock on a read-only descriptor: EBADF at the first read.
+                load()?;
+                return Err(go(format!("disk I/O error: {}", go_errno(EBADF))));
+            }
+            // WAL in exclusive locking mode holds the EXCLUSIVE lock from the first read on.
+            wait = Wait::Nested(p.busy_timeout);
+        } else if conn_writes || (hot && !read_only) {
+            // A write (or a hot journal's rollback) leaves the EXCLUSIVE lock held.
+            wait = Wait::Nested(p.busy_timeout);
+        }
+    }
+    if conn_writes && !wal_after && !read_only {
+        // The second connection's own PRAGMA auto_vacuum must commit while the first one
+        // holds SHARED (rollback mode).
+        wait = Wait::Nested(p.busy_timeout);
+    }
+    if dotfile {
+        // The dot-file lock is the only lock level: the first connection holds it while the
+        // table list is read, the second cannot read.
+        wait = Wait::Nested(p.busy_timeout);
+    }
+    let _ = &mut load;
     Ok(Opened {
         target: Target::File(path),
         opts,
+        wait,
     })
 }
 
 #[cfg(not(unix))]
 fn file_open(p: &GoParams, uri: &Uri, vfs: Vfs, immutable: bool, nolock: bool) -> Result<Opened> {
-    // winOpen / winFullPathname and Windows file locking are not ported: only a plain path
-    // to an existing regular file with no parameters that need them is answered.
-    let _ = (vfs, nolock);
-    if immutable
-        || uri.flags != (OPEN_READWRITE | OPEN_CREATE)
-        || p.auto_vacuum >= 0
-        || !p.journal_mode.is_empty()
-        || p.locking_exclusive
-        || p.auth_create
-        || !p.auth_crypt.is_empty()
+    // The win32 VFS (winFullPathname, winOpen with its read-only retry); the error text is
+    // go-sqlite3's `<SQLite message>: <syscall.Errno text>` with Windows' FormatMessage text.
+    // Lock state of other processes is not probed (LockFileEx): the files are read as they
+    // are (see the README's list of what needs a live Windows check).
+    let _ = vfs;
+    let cantopen = |e: &std::io::Error| {
+        go(format!(
+            "unable to open database file: {}",
+            e.raw_os_error()
+                .map(go_errno)
+                .unwrap_or_else(|| e.to_string())
+        ))
+    };
+    let name = String::from_utf8_lossy(&uri.file).into_owned();
+    let path = std::path::absolute(&name).map_err(|e| cantopen(&e))?;
+    let mut read_only = uri.flags & OPEN_READONLY != 0 || immutable;
+    let create = uri.flags & OPEN_CREATE != 0 && !immutable;
+    let try_open = |ro: bool| {
+        let mut o = std::fs::OpenOptions::new();
+        o.read(true);
+        if !ro {
+            o.write(true);
+            if create {
+                o.create(true);
+            }
+        }
+        o.open(&path)
+    };
+    let f = match try_open(read_only) {
+        Ok(f) => f,
+        Err(e) if !read_only => {
+            let _ = e;
+            read_only = true;
+            try_open(true).map_err(|e| cantopen(&e))?
+        }
+        Err(e) => return Err(cantopen(&e)),
+    };
+    crypt_error(p)?;
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let mut header = [0u8; 100];
     {
-        return Err(unsupported("SQLite open parameters on this platform"));
+        use std::io::Read;
+        let mut r = &f;
+        let _ = r.read(&mut header);
     }
-    let path = PathBuf::from(String::from_utf8_lossy(&uri.file).into_owned());
-    match std::fs::metadata(&path) {
-        Ok(m) if m.is_file() => Ok(Opened {
-            target: Target::File(path),
-            opts: OpenOptions::default(),
-        }),
-        _ => Err(unsupported("SQLite open errors on this platform")),
-    }
+    let side = |sfx: &str| {
+        let mut s = path.as_os_str().to_os_string();
+        s.push(sfx);
+        PathBuf::from(s)
+    };
+    let wal_exists = std::fs::metadata(side("-wal")).is_ok();
+    let wal = (len >= 100 && header[19] == 2 || wal_exists) && len > 0;
+    let journal = std::fs::read(side("-journal")).ok();
+    let hot = !immutable
+        && len > 0
+        && journal
+            .as_ref()
+            .is_some_and(|j| j.first().is_some_and(|&b| b != 0));
+    let first_read_error = (hot && read_only).then(|| go("attempt to write a readonly database"));
+    let opts = OpenOptions {
+        read_only,
+        immutable,
+        journal_not_hot: false,
+    };
+    finish_open(
+        p,
+        path,
+        opts,
+        wal,
+        hot,
+        nolock && !immutable,
+        false,
+        first_read_error,
+    )
 }
 
 #[cfg(test)]
@@ -1415,6 +1767,33 @@ mod tests {
         ] {
             assert_eq!(get_boolean(z.as_bytes()).unwrap(), b, "{z}");
         }
+    }
+
+    #[test]
+    fn query_values_that_are_not_utf8() {
+        let esc = |b: &[u8]| schema_rs::gostr::from_go_bytes(b).into_owned();
+        // An unknown key or value that is not UTF-8 is ignored, as in Go (no decline).
+        let (p, name) = go_params("/x.db?foo=%ff&%fe=1").unwrap();
+        assert_eq!((name, p.busy_timeout), ("/x.db", 5000));
+        let (q, err) = go_parse_query("a=%ff&b=%zz&c=x+%c3%a9");
+        assert_eq!(err.as_deref(), Some("invalid URL escape \"%zz\""));
+        assert_eq!(q.get("a"), Some(&vec![esc(b"\xff")]));
+        assert_eq!(q.get("c"), Some(&vec!["x \u{e9}".to_string()]));
+        // Known keys reach their checks; Go's texts hold the bytes (`./tbls` 2026-12-11).
+        let msg = |dsn: &str| match go_params(dsn) {
+            Err(Error::Go(m)) => schema_rs::gostr::unescape(&m).into_owned(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(msg("/x.db?_mutex=%fe"), b"Invalid _mutex: \xfe");
+        assert_eq!(
+            msg("/x.db?_busy_timeout=9%c3"),
+            b"Invalid _busy_timeout: 9\xc3: strconv.ParseInt: parsing \"9\\xc3\": invalid syntax"
+        );
+        assert_eq!(
+            msg("/x.db?_loc=a%c3%a9%ff"),
+            b"Invalid _loc: a\xc3\xa9\xff: unknown time zone a\xc3\xa9\xff"
+        );
+        assert!(msg("/x.db?_fk=%ff").starts_with(b"Invalid _foreign_keys: \xff, expecting"));
     }
 
     #[test]

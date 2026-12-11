@@ -229,9 +229,16 @@ fn decode(v: &Kind, field: &Field, dst: Dst) -> std::result::Result<Val, DecodeE
         match t.array_element {
             Some(c) => acode = c,
             None => {
-                return Err(DecodeError::Other(Error::Unsupported(
-                    "ARRAY type without an element type: Go prints the proto with %v".into(),
-                )));
+                // errNilArrElemType: `array type %v is with nil array element type`, the Type
+                // in protobuf-go's text format (whose spacing Go varies per build; the port
+                // prints the plain form).
+                return Err(spanner(
+                    FAILED_PRECONDITION,
+                    format!(
+                        "array type {} is with nil array element type",
+                        type_text(t.code)
+                    ),
+                ));
             }
         }
     }
@@ -255,10 +262,18 @@ fn decode(v: &Kind, field: &Field, dst: Dst) -> std::result::Result<Val, DecodeE
             format!("type {go_t} cannot be used for decoding {s}"),
         ));
     }
+    // errSrcVal: `cannot use %v(Kind: %T) as <String|Bool> Value`, the Value in
+    // protobuf-go's text format (plain spacing; see above).
     let src_err = || {
-        DecodeError::Other(Error::Unsupported(
-            "a Value of the wrong kind for its type: Go prints the proto with %v".into(),
-        ))
+        let want = if dst == Dst::Bool { "Bool" } else { "String" };
+        spanner(
+            FAILED_PRECONDITION,
+            format!(
+                "cannot use {}(Kind: {}) as {want} Value",
+                value_text(v),
+                v.go_type()
+            ),
+        )
     };
     match (dst, v) {
         (Dst::Str | Dst::Bool, Kind::Null(_)) => Err(spanner(
@@ -316,4 +331,62 @@ impl Row {
         }
         Ok(out)
     }
+}
+
+/// protobuf-go's text format of a `spanner.v1.Type` holding only its code.
+fn type_text(code: i32) -> String {
+    format!("code:{}", type_code_name(code))
+}
+
+/// protobuf-go's text format of a `google.protobuf.Value` (single-line, plain spacing).
+fn value_text(v: &Kind) -> String {
+    match v {
+        Kind::Unset => String::new(),
+        Kind::Null(_) => "null_value:NULL_VALUE".into(),
+        Kind::Number(f) => format!("number_value:{}", go_float(*f)),
+        Kind::Str(s) => format!(
+            "string_value:{}",
+            crate::goerr::quote(s.as_bytes()).unwrap_or_default()
+        ),
+        Kind::Bool(b) => format!("bool_value:{b}"),
+        Kind::Struct(_) => "struct_value:{}".into(),
+        Kind::List(items) => {
+            let vs: Vec<String> = items
+                .iter()
+                .map(|i| format!("values:{{{}}}", value_text(i)))
+                .collect();
+            format!("list_value:{{{}}}", vs.join(" "))
+        }
+    }
+}
+
+/// `strconv.FormatFloat(f, 'g', -1, 64)` as protobuf-go's text format writes doubles.
+fn go_float(f: f64) -> String {
+    if f.is_nan() {
+        return "nan".into();
+    }
+    if f.is_infinite() {
+        return if f > 0.0 { "inf".into() } else { "-inf".into() };
+    }
+    let s = format!("{f:e}");
+    let exp: i32 = s
+        .split_once('e')
+        .and_then(|(_, e)| e.parse().ok())
+        .unwrap_or(0);
+    // %e when the exponent is < -4 or >= 6 (shortest 'g').
+    if !(-4..6).contains(&exp) {
+        // Rust `1e21` / `1.5e-7` -> Go `1e+21` / `1.5e-07`.
+        let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
+        let (sign, digits) = match e.strip_prefix('-') {
+            Some(d) => ('-', d),
+            None => ('+', e),
+        };
+        let digits = if digits.len() < 2 {
+            format!("0{digits}")
+        } else {
+            digits.to_string()
+        };
+        return format!("{m}e{sign}{digits}");
+    }
+    format!("{f}")
 }

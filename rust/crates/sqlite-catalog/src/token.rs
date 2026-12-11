@@ -800,6 +800,7 @@ pub(crate) fn next_token(rest: &[u8], last: u8) -> (u8, usize) {
 /// Tokenize one statement the way `sqlite3RunParser` feeds the parser: spaces and comments
 /// dropped, WINDOW/OVER/FILTER reclassified, and an error for an illegal token or a NUL.
 /// Stops after the first `;` (which is returned).
+#[cfg(test)]
 pub fn tokenize(src: &str) -> Result<Vec<Tok>, String> {
     let z = src.as_bytes();
     let mut out: Vec<Tok> = Vec::new();

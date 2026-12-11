@@ -104,8 +104,12 @@ pub enum Next {
     Err(LexError),
 }
 
+/// Lexes the source as Go does its bytes: `src` carries invalid bytes as
+/// [`crate::gobytes`] escapes, which read as `utf8.RuneError` (width 1).
 pub struct Lexer<'a> {
     src: &'a str,
+    /// Lengths in `src` of the runes `next` returned (for `backup`).
+    widths: Vec<usize>,
     state: Option<State>,
     tokens: VecDeque<Token>,
     err: Option<LexError>,
@@ -120,6 +124,7 @@ impl<'a> Lexer<'a> {
     pub fn new(src: &'a str) -> Self {
         Lexer {
             src,
+            widths: Vec::new(),
             state: Some(State::Root),
             tokens: VecDeque::new(),
             err: None,
@@ -218,15 +223,16 @@ impl<'a> Lexer<'a> {
             self.eof = true;
             return EOF;
         }
-        let r = self.src[self.end.byte..].chars().next()?;
+        let (r, n) = crate::gobytes::rune_at(self.src, self.end.byte)?;
         self.end.rune += 1;
-        self.end.byte += r.len_utf8();
+        self.end.byte += n;
+        self.widths.push(n);
         Some(r)
     }
 
     fn peek(&self) -> Option<char> {
         if self.end.byte < self.src.len() {
-            self.src[self.end.byte..].chars().next()
+            crate::gobytes::rune_at(self.src, self.end.byte).map(|(r, _)| r)
         } else {
             EOF
         }
@@ -236,9 +242,9 @@ impl<'a> Lexer<'a> {
         if self.eof {
             self.eof = false;
         } else if self.end.rune > 0
-            && let Some(r) = self.src[..self.end.byte].chars().next_back()
+            && let Some(n) = self.widths.pop()
         {
-            self.end.byte -= r.len_utf8();
+            self.end.byte -= n;
             self.end.rune -= 1;
         }
     }
@@ -317,8 +323,8 @@ impl<'a> Lexer<'a> {
         match r {
             '\'' | '"' => {
                 self.scan_string(r);
-                let word = self.word();
-                match unescape(word) {
+                let word = crate::gobytes::go_decoded(self.word());
+                match unescape(&word) {
                     Ok(s) => self.emit_value(Kind::String, s.into_bytes()),
                     Err(e) => {
                         self.error(e.to_string());
@@ -330,8 +336,8 @@ impl<'a> Lexer<'a> {
             'b' | 'B' if matches!(self.peek(), Some('\'') | Some('"')) => {
                 let q = self.next().unwrap_or('\'');
                 self.scan_string(q);
-                let word = self.word();
-                match unescape_bytes(&word[1..]) {
+                let word = crate::gobytes::go_decoded(self.word());
+                match unescape_bytes(word.get(1..).unwrap_or("")) {
                     Ok(v) => self.emit_value(Kind::Bytes, v),
                     Err(e) => {
                         self.error(e.to_string());
@@ -565,15 +571,18 @@ impl<'a> Lexer<'a> {
                 return;
             }
         }
-        let s = self
+        let raw = self
             .src
             .get(self.start.byte + 1..self.end.byte - 1)
-            .unwrap_or("")
-            .to_string();
+            .unwrap_or("");
+        // Without doubled quotes the value is the source's bytes (invalid UTF-8 included);
+        // with them Go rebuilds it rune by rune (`WriteRune`: an invalid byte becomes
+        // U+FFFD).
         if escaped == 0 {
-            self.emit_value(Kind::String, s.into_bytes());
+            self.emit_value(Kind::String, crate::gobytes::unesc(raw));
             return;
         }
+        let s = crate::gobytes::go_decoded(raw);
         let mut out = String::with_capacity(s.len());
         let mut skipped = false;
         for r in s.chars() {

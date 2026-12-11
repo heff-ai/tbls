@@ -10,8 +10,10 @@
 pub mod datasource;
 pub mod dburl;
 pub mod error;
+pub mod gocase;
 pub mod gopath;
 pub mod goquote;
+pub mod netip;
 pub mod neturl;
 
 pub use datasource::{

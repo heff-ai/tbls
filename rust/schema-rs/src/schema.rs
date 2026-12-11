@@ -967,10 +967,43 @@ mod tests {
             Schema::load_json(with_vp),
             Err(Error::Unsupported(_))
         ));
+        // The reason names Go's fatal error (the process-wide slot keeps the first crash of
+        // the test process, which may be another test's).
+        match s.collect_tables_and_relations(a, -1, true) {
+            Err(Error::Unsupported(r)) => assert!(r.contains("stack exceeds"), "{r}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    // A `null` element in a slice Repair walks: Go decodes it as a nil pointer and Repair
+    // dereferences it (panic, exit 2) unless decoding failed first.
+    #[test]
+    fn null_elements_crash_like_go() {
+        for input in [
+            &br#"{"tables":[null]}"#[..],
+            br#"{"tables":[{"name":"t","columns":[null]}]}"#,
+            br#"{"tables":[{"name":"t","indexes":[null]}]}"#,
+            br#"{"tables":[{"name":"t","constraints":[null]}]}"#,
+            br#"{"relations":[null]}"#,
+            br#"{"functions":[null]}"#,
+            br#"{"viewpoints":[null]}"#,
+        ] {
+            match Schema::load_json(input) {
+                Err(Error::Unsupported(r)) => assert!(
+                    r.contains("nil pointer dereference"),
+                    "{}: {r}",
+                    String::from_utf8_lossy(input)
+                ),
+                other => panic!("{}: {other:?}", String::from_utf8_lossy(input)),
+            }
+        }
+        // Decoding fails first: Go reports the type error, no crash.
         assert!(matches!(
-            godiag::crash::peek(),
-            Some(godiag::crash::Crash::StackOverflow)
+            Schema::load_json(br#"{"tables":[null],"name":1}"#),
+            Err(Error::Go(_))
         ));
+        // A key given twice replaces the nil element: no crash.
+        assert!(Schema::load_json(br#"{"tables":[null],"tables":[{"name":"t"}]}"#).is_ok());
     }
 
     #[test]

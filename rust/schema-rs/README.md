@@ -1,7 +1,7 @@
 # schema-rs
 
 Rust port of tbls `schema/` (`schema.go`, `json.go`, `filter.go`, `cardinality.go`,
-`yaml.go`) and `dict/` (`dict.go`). Hand-written crate (ADR-008), proved differentially
+and `dict/` (`dict.go`). Hand-written crate (ADR-008), proved differentially
 against the Go package (ADR-003: byte for byte).
 
 ## Design: the pointer graph
@@ -43,7 +43,6 @@ derived `Clone` copies the arena.
   characters U+10FF00 + byte (a real U+10FF80..U+10FFFF byte by byte); inside a `Scope` opened
   for a schema that holds such text, JSON writes U+FFFD per invalid byte (Go 1.27, unescaped),
   `sort` and the wildcard filters compare Go's bytes. Valid UTF-8 takes the same path as before.
-- YAML: `to_yaml_output`, `table_to_yaml_output`, `unmarshal_yaml` always return `Unsupported`.
 
 ## JSON decoding: Go 1.27.3 `encoding/json` is json/v2 underneath
 
@@ -59,13 +58,21 @@ Schema.viewpoints.0.distance of type int`, `... into .columns.0 of type string` 
 `Table.UnmarshalJSON`, `number 1.5` for a non-integral int). Decoding keeps v1's legacy
 merge semantics for duplicate keys (see `src/json/decode.rs`).
 
-## Unsupported (fall back to Go)
+## Unsupported (after wave 11, P2)
 
-YAML (goccy/go-yaml); `null` elements in slices of pointers (Go keeps a nil pointer, then
-panics or prints `null`); a duplicate key whose array is longer than the slice it merges into
-inside a value decoded before (Go's backing array may hold elements this port dropped); and
-`CollectTablesAndRelations` recursing deeper than 256 (Go overflows its stack on a negative
-distance).
+Closed: `null` elements of the slices Go's `Repair` walks (tables, columns, relations,
+functions, viewpoints, indexes, constraints) are Go's nil-dereference crash (D7, `godiag`)
+once decoding succeeds, as every Go command panics there; `CollectTablesAndRelations` has no
+depth limit (an explicit stack; any distance Go completes completes) and a negative distance
+with a relation is Go's stack-overflow crash (D7); the dead `yaml.rs` stubs (YAML goes through
+`output-yaml-rs` and `goyaml`) are deleted; `gojson` never reports an unsupported syntax text.
+
+Not yet closed: `null` elements of slices `Repair` does not walk (enums, schema/table/column
+labels, triggers, viewpoint groups): Go keeps the nil pointer and its JSON/YAML/config/xlsx
+outputs print it (`null`) while Markdown crashes; the model has no nil elements yet (a model
+and output change across `output-rs`, `output-md-rs`, `output-xlsx-rs`, `output-yaml-rs`); and a
+duplicate key whose array is longer than the slice it merges into inside a value decoded
+before (Go's backing array may hold elements this port dropped).
 
 ## Proof
 

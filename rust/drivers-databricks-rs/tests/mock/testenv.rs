@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use drivers_databricks_rs::env::{Env, HttpRequest, HttpResponse, TransportError};
-use drivers_databricks_rs::transport::plain_round_trip;
+use drivers_databricks_rs::transport::plain_client_do;
 
 pub struct TestEnv {
     pub addr: String,
@@ -39,8 +39,15 @@ impl TestEnv {
 }
 
 impl Env for TestEnv {
+    fn open_browser(&self, url: &str) -> Result<(), String> {
+        self.logs
+            .lock()
+            .expect("lock")
+            .push(format!("BROWSER {url}"));
+        Err("no browser in tests".into())
+    }
     fn round_trip(&self, req: &HttpRequest) -> Result<HttpResponse, TransportError> {
-        plain_round_trip(&self.addr, req)
+        plain_client_do(&self.addr, req)
     }
     fn sleep(&self, d: Duration) {
         self.sleeps.lock().expect("lock").push(d);

@@ -24,6 +24,7 @@ pub mod client;
 pub mod env;
 pub mod goerr;
 pub mod grpc;
+pub mod grpclog;
 pub mod isprint;
 pub mod logging;
 pub mod pb;
@@ -88,9 +89,34 @@ pub fn analyze_spanner(db: &str, env: &[(String, String)]) -> Result<schema_rs::
         http: Arc::new(gcpauth::gohttp_transport::GoHttpTransport::new()),
         env: Arc::new(penv),
         clock: Arc::new(gcpauth::SystemClock),
-        process: gcpauth::ProcessState::global(),
+        process: process_state(),
     };
     analyze_spanner_ctx(db, &ctx)
+}
+
+/// The process state of the auth libraries. Where `time.Local` comes from Go's embedded
+/// tzdata (a `TZ` zone the system does not have) or an invalid `TZ` (Go: UTC), log-line times
+/// are formatted with `tbls_expr::gotime` (Go's `initLocal` with `timetzdata`).
+fn process_state() -> Arc<gcpauth::ProcessState> {
+    if gcpauth::internallog::local_zone_supported() {
+        return gcpauth::ProcessState::global();
+    }
+    static STATE: std::sync::OnceLock<Arc<gcpauth::ProcessState>> = std::sync::OnceLock::new();
+    STATE
+        .get_or_init(|| {
+            let mut p = gcpauth::ProcessState::new();
+            p.log_time = Arc::new(|| {
+                use tbls_expr::gotime;
+                let tz = std::env::var_os("TZ").map(|v| v.to_string_lossy().into_owned());
+                let loc = Arc::new(gotime::local_for_tz(tz.as_deref()));
+                String::from_utf8_lossy(
+                    &gotime::now().in_(loc).format(b"2006-01-02T15:04:05Z07:00"),
+                )
+                .into_owned()
+            });
+            Arc::new(p)
+        })
+        .clone()
 }
 
 /// [`analyze_spanner`] with an explicit gcpauth context.
@@ -116,26 +142,18 @@ pub fn analyze_spanner_ctx(db: &str, ctx: &gcpauth::Ctx) -> Result<schema_rs::Sc
     };
     let endpoint = e.endpoint()?;
     let rand_id = client::rand_id_for_process()?;
-    let mut transport = H2Transport::new(endpoint);
+    let mut transport = H2Transport::with_log(endpoint, e.grpc_log);
     let per_rpc: Option<&dyn PerRpcAuth> = if auth.is_no_auth() { None } else { Some(&auth) };
     // GOOGLE_SDK_GO_LOGGING_LEVEL: grpctransport's dial with credentials warns that
     // DirectPath is off (once per process), then the client logs its RPCs.
     let log = gcpauth::internallog::logger(ctx);
-    if (log.on() || e.log_client_options.is_some()) && !gcpauth::internallog::local_zone_supported()
-    {
-        return Err(Error::Unsupported(
-            "logging with a local time zone the port cannot read".into(),
-        ));
-    }
-    if log.enabled(goslog::Level::Warn) && logging::experimental_logging() {
-        return Err(Error::Unsupported(
-            "GOOGLE_SDK_GO_EXPERIMENTAL_LOGGING: gax's gcp.client.request warnings are not reproduced"
-                .into(),
-        ));
-    }
+    // GOOGLE_SDK_GO_EXPERIMENTAL_LOGGING=true: gax's `gcp.client.request` warning when
+    // CreateSession fails for good (`logging::gax_actionable`).
     if per_rpc.is_some() {
         logging::directpath_warning_once(&log);
     }
+    // grpc-go creates the client's four channels in NewClient.
+    transport.channels.start();
     if let Some(o) = e.log_client_options {
         // After newSessionManager, before the session's CreateSession (started there in a
         // goroutine; the options line comes first).

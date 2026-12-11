@@ -244,7 +244,7 @@
 {"dsn": "{d}/plain.db?vfs=unix-excl", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?vfs=memdb", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?vfs=x", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"error": "no such vfs: x"}, "verdict": "identical"}
-{"dsn": "{d}/plain.db?vfs=unix-dotfile", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"error": "database is locked"}, "verdict": "declined"}
+{"dsn": "{d}/plain.db?vfs=unix-dotfile", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"error": "database is locked"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?cache=shared", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?mode=ro", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?immutable=1", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
@@ -301,8 +301,8 @@
 {"dsn": "file:{d}/plain.db?mode=memory&vfs=unix-none", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:{d}/plain.db?mode=ro&nolock=1", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file:{d}/plain.db?mode=ro&immutable=1", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
-{"dsn": "file:{d}/plain.db?vfs=unix-dotfile", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"error": "database is locked"}, "verdict": "declined"}
-{"dsn": "file:{d}/plain.db?modeof=x", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"error": "disk I/O error: no such file or directory"}, "verdict": "declined"}
+{"dsn": "file:{d}/plain.db?vfs=unix-dotfile", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"error": "database is locked"}, "verdict": "identical"}
+{"dsn": "file:{d}/plain.db?modeof=x", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"error": "disk I/O error: no such file or directory"}, "verdict": "identical"}
 {"dsn": "file://localhost{d}/plain.db?_loc=auto", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file://localhost{d}/plain.db", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file://{d}/plain.db?_loc=auto", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
@@ -362,23 +362,23 @@
 {"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_auto_vacuum=0", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_auto_vacuum=0", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?_loc=auto&_auto_vacuum=1", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
-{"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "declined"}
-{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "declined"}
+{"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
+{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?_loc=auto&_auto_vacuum=2", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
-{"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "declined"}
-{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "declined"}
+{"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
+{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?_loc=auto&_journal_mode=DELETE", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_journal_mode=DELETE", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
-{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "declined"}
-{"dsn": "{d}/plain.db?_loc=auto&_journal_mode=WAL", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "declined"}
+{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
+{"dsn": "{d}/plain.db?_loc=auto&_journal_mode=WAL", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_journal_mode=WAL", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
-{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "declined"}
+{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?_loc=auto&_journal_mode=MEMORY", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_journal_mode=MEMORY", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
-{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "declined"}
+{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?_loc=auto&_journal_mode=OFF", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_journal_mode=OFF", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
-{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "declined"}
+{"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "{d}/plain.db?_loc=auto&_locking_mode=EXCLUSIVE", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file:{d}/plain.db?_loc=auto&mode=ro&_locking_mode=EXCLUSIVE", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
 {"dsn": "file:{d}/plain.db?_loc=auto&immutable=1&_locking_mode=EXCLUSIVE", "files": ["@drivers/testdata_sqlite.db:plain.db"], "go": {"json_fnv": "6137bf8903f1ba32"}, "verdict": "identical"}
@@ -405,27 +405,27 @@
 {"dsn": "{d}/wal_committed.db?_loc=auto&_auto_vacuum=0", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_auto_vacuum=0", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_auto_vacuum=0", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
-{"dsn": "{d}/wal_committed.db?_loc=auto&_auto_vacuum=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
-{"dsn": "{d}/wal_committed.db?_loc=auto&_auto_vacuum=2", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
-{"dsn": "{d}/wal_committed.db?_loc=auto&_journal_mode=DELETE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_journal_mode=DELETE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "disk I/O error: bad file descriptor"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
+{"dsn": "{d}/wal_committed.db?_loc=auto&_auto_vacuum=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
+{"dsn": "{d}/wal_committed.db?_loc=auto&_auto_vacuum=2", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
+{"dsn": "{d}/wal_committed.db?_loc=auto&_journal_mode=DELETE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_journal_mode=DELETE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "disk I/O error: bad file descriptor"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "{d}/wal_committed.db?_loc=auto&_journal_mode=WAL", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_journal_mode=WAL", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
-{"dsn": "{d}/wal_committed.db?_loc=auto&_journal_mode=MEMORY", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_journal_mode=MEMORY", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "disk I/O error: bad file descriptor"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
-{"dsn": "{d}/wal_committed.db?_loc=auto&_journal_mode=OFF", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_journal_mode=OFF", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "disk I/O error: bad file descriptor"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
-{"dsn": "{d}/wal_committed.db?_loc=auto&_locking_mode=EXCLUSIVE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "database is locked"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_locking_mode=EXCLUSIVE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "disk I/O error: bad file descriptor"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_locking_mode=EXCLUSIVE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
+{"dsn": "{d}/wal_committed.db?_loc=auto&_journal_mode=MEMORY", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_journal_mode=MEMORY", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "disk I/O error: bad file descriptor"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
+{"dsn": "{d}/wal_committed.db?_loc=auto&_journal_mode=OFF", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_journal_mode=OFF", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "disk I/O error: bad file descriptor"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
+{"dsn": "{d}/wal_committed.db?_loc=auto&_locking_mode=EXCLUSIVE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "database is locked"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_locking_mode=EXCLUSIVE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "disk I/O error: bad file descriptor"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_locking_mode=EXCLUSIVE", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "{d}/wal_committed.db?_loc=auto&_writable_schema=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro&_writable_schema=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_writable_schema=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
@@ -443,33 +443,33 @@
 {"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1&_auth", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "Missing '_auth_user' while user authentication was requested with '_auth'"}, "verdict": "identical"}
 {"dsn": "file:{d}/wal_committed.db?_loc=auto&mode=ro", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/wal_committed.db?_loc=auto&immutable=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&nolock=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "unable to open database file: no such file or directory"}, "verdict": "declined"}
-{"dsn": "file:{d}/wal_committed.db?_loc=auto&vfs=unix-none", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "unable to open database file: no such file or directory"}, "verdict": "declined"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&nolock=1", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "unable to open database file: no such file or directory"}, "verdict": "identical"}
+{"dsn": "file:{d}/wal_committed.db?_loc=auto&vfs=unix-none", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"error": "unable to open database file: no such file or directory"}, "verdict": "identical"}
 {"dsn": "file:{d}/wal_committed.db?_loc=auto&vfs=unix-excl", "files": ["@formats/wal_committed.db", "@formats/wal_committed.db-wal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "{d}/hot_journal.db?_loc=auto&_auto_vacuum=0", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_auto_vacuum=0", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_auto_vacuum=0", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
-{"dsn": "{d}/hot_journal.db?_loc=auto&_auto_vacuum=1", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
-{"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
-{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "declined"}
-{"dsn": "{d}/hot_journal.db?_loc=auto&_auto_vacuum=2", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
-{"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
-{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "declined"}
-{"dsn": "{d}/hot_journal.db?_loc=auto&_journal_mode=DELETE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
+{"dsn": "{d}/hot_journal.db?_loc=auto&_auto_vacuum=1", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
+{"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
+{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
+{"dsn": "{d}/hot_journal.db?_loc=auto&_auto_vacuum=2", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
+{"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
+{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
+{"dsn": "{d}/hot_journal.db?_loc=auto&_journal_mode=DELETE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_journal_mode=DELETE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
-{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "declined"}
-{"dsn": "{d}/hot_journal.db?_loc=auto&_journal_mode=WAL", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
+{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
+{"dsn": "{d}/hot_journal.db?_loc=auto&_journal_mode=WAL", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_journal_mode=WAL", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
-{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "declined"}
-{"dsn": "{d}/hot_journal.db?_loc=auto&_journal_mode=MEMORY", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
+{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
+{"dsn": "{d}/hot_journal.db?_loc=auto&_journal_mode=MEMORY", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_journal_mode=MEMORY", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
-{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "declined"}
-{"dsn": "{d}/hot_journal.db?_loc=auto&_journal_mode=OFF", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "declined"}
+{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
+{"dsn": "{d}/hot_journal.db?_loc=auto&_journal_mode=OFF", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_journal_mode=OFF", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
-{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "declined"}
-{"dsn": "{d}/hot_journal.db?_loc=auto&_locking_mode=EXCLUSIVE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "database is locked"}, "verdict": "declined"}
+{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
+{"dsn": "{d}/hot_journal.db?_loc=auto&_locking_mode=EXCLUSIVE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "database is locked"}, "verdict": "identical"}
 {"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_locking_mode=EXCLUSIVE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
-{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_locking_mode=EXCLUSIVE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "declined"}
+{"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_locking_mode=EXCLUSIVE", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
 {"dsn": "{d}/hot_journal.db?_loc=auto&_writable_schema=1", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"json_fnv": "beb602200b8432d6"}, "verdict": "identical"}
 {"dsn": "file:{d}/hot_journal.db?_loc=auto&mode=ro&_writable_schema=1", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/hot_journal.db?_loc=auto&immutable=1&_writable_schema=1", "files": ["@formats/hot_journal.db", "@formats/hot_journal.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
@@ -493,24 +493,24 @@
 {"dsn": "{d}/autovacuum_full.db?_loc=auto&_auto_vacuum=0", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_auto_vacuum=0", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_auto_vacuum=0", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
-{"dsn": "{d}/autovacuum_full.db?_loc=auto&_auto_vacuum=1", "files": ["@formats/autovacuum_full.db"], "go": {"error": "database is locked"}, "verdict": "declined"}
-{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/autovacuum_full.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
-{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/autovacuum_full.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
-{"dsn": "{d}/autovacuum_full.db?_loc=auto&_auto_vacuum=2", "files": ["@formats/autovacuum_full.db"], "go": {"error": "database is locked"}, "verdict": "declined"}
-{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/autovacuum_full.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
-{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/autovacuum_full.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
+{"dsn": "{d}/autovacuum_full.db?_loc=auto&_auto_vacuum=1", "files": ["@formats/autovacuum_full.db"], "go": {"error": "database is locked"}, "verdict": "identical"}
+{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/autovacuum_full.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
+{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/autovacuum_full.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
+{"dsn": "{d}/autovacuum_full.db?_loc=auto&_auto_vacuum=2", "files": ["@formats/autovacuum_full.db"], "go": {"error": "database is locked"}, "verdict": "identical"}
+{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/autovacuum_full.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
+{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/autovacuum_full.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "{d}/autovacuum_full.db?_loc=auto&_journal_mode=DELETE", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_journal_mode=DELETE", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
-{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
-{"dsn": "{d}/autovacuum_full.db?_loc=auto&_journal_mode=WAL", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
+{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
+{"dsn": "{d}/autovacuum_full.db?_loc=auto&_journal_mode=WAL", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_journal_mode=WAL", "files": ["@formats/autovacuum_full.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
-{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
+{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "{d}/autovacuum_full.db?_loc=auto&_journal_mode=MEMORY", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_journal_mode=MEMORY", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
-{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
+{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "{d}/autovacuum_full.db?_loc=auto&_journal_mode=OFF", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_journal_mode=OFF", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
-{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
+{"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "{d}/autovacuum_full.db?_loc=auto&_locking_mode=EXCLUSIVE", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_full.db?_loc=auto&mode=ro&_locking_mode=EXCLUSIVE", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_full.db?_loc=auto&immutable=1&_locking_mode=EXCLUSIVE", "files": ["@formats/autovacuum_full.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
@@ -537,24 +537,24 @@
 {"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_auto_vacuum=0", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_auto_vacuum=0", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_auto_vacuum=0", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
-{"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_auto_vacuum=1", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "database is locked"}, "verdict": "declined"}
-{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
-{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
-{"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_auto_vacuum=2", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "database is locked"}, "verdict": "declined"}
-{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
-{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
+{"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_auto_vacuum=1", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "database is locked"}, "verdict": "identical"}
+{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
+{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
+{"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_auto_vacuum=2", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "database is locked"}, "verdict": "identical"}
+{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
+{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_journal_mode=DELETE", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_journal_mode=DELETE", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
-{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
-{"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_journal_mode=WAL", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
+{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
+{"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_journal_mode=WAL", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_journal_mode=WAL", "files": ["@formats/autovacuum_incremental.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
-{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
+{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_journal_mode=MEMORY", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_journal_mode=MEMORY", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
-{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
+{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_journal_mode=OFF", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_journal_mode=OFF", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
-{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "declined"}
+{"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "{d}/autovacuum_incremental.db?_loc=auto&_locking_mode=EXCLUSIVE", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&mode=ro&_locking_mode=EXCLUSIVE", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
 {"dsn": "file:{d}/autovacuum_incremental.db?_loc=auto&immutable=1&_locking_mode=EXCLUSIVE", "files": ["@formats/autovacuum_incremental.db"], "go": {"json_fnv": "e3472e323b9e14af"}, "verdict": "identical"}
@@ -582,23 +582,23 @@
 {"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_auto_vacuum=0", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_auto_vacuum=0", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "{d}/header_only.db?_loc=auto&_auto_vacuum=1", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
-{"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
-{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
+{"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_auto_vacuum=1", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
+{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_auto_vacuum=1", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "{d}/header_only.db?_loc=auto&_auto_vacuum=2", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
-{"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
-{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
+{"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_auto_vacuum=2", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
+{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_auto_vacuum=2", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "{d}/header_only.db?_loc=auto&_journal_mode=DELETE", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_journal_mode=DELETE", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
-{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
-{"dsn": "{d}/header_only.db?_loc=auto&_journal_mode=WAL", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
+{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_journal_mode=DELETE", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
+{"dsn": "{d}/header_only.db?_loc=auto&_journal_mode=WAL", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_journal_mode=WAL", "files": ["@formats/header_only.db"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
-{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
+{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_journal_mode=WAL", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "{d}/header_only.db?_loc=auto&_journal_mode=MEMORY", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_journal_mode=MEMORY", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
-{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
+{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_journal_mode=MEMORY", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "{d}/header_only.db?_loc=auto&_journal_mode=OFF", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_journal_mode=OFF", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
-{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "declined"}
+{"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_journal_mode=OFF", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "{d}/header_only.db?_loc=auto&_locking_mode=EXCLUSIVE", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:{d}/header_only.db?_loc=auto&mode=ro&_locking_mode=EXCLUSIVE", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:{d}/header_only.db?_loc=auto&immutable=1&_locking_mode=EXCLUSIVE", "files": ["@formats/header_only.db"], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
@@ -625,7 +625,7 @@
 {"dsn": ":memory:?_loc=auto&_auto_vacuum=1", "files": [], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:x?mode=memory&_loc=auto&_auto_vacuum=1", "files": [], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:/x?vfs=memdb&_loc=auto&_auto_vacuum=1", "files": [], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
-{"dsn": "file::memory:?mode=ro&_loc=auto&_auto_vacuum=1", "files": [], "go": {"error": "attempt to write a readonly database"}, "verdict": "declined"}
+{"dsn": "file::memory:?mode=ro&_loc=auto&_auto_vacuum=1", "files": [], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": ":memory:?_loc=auto&_journal_mode=WAL", "files": [], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:x?mode=memory&_loc=auto&_journal_mode=WAL", "files": [], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
 {"dsn": "file:/x?vfs=memdb&_loc=auto&_journal_mode=WAL", "files": [], "go": {"json_fnv": "0785506d54de8ac8"}, "verdict": "identical"}
@@ -1218,10 +1218,10 @@
 {"dsn": "file:{d}/alter_pgno_big_1.db?_loc=auto&mode=ro", "files": ["@journals/alter_pgno_big_1.db", "@journals/alter_pgno_big_1.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_pgno_big_1.db?_loc=auto&immutable=1", "files": ["@journals/alter_pgno_big_1.db", "@journals/alter_pgno_big_1.db-journal"], "go": {"json_fnv": "261d56a9e3f1a41c"}, "verdict": "identical"}
 {"dsn": "{d}/alter_pgno_big_1.db?_loc=auto&_writable_schema=1", "files": ["@journals/alter_pgno_big_1.db", "@journals/alter_pgno_big_1.db-journal"], "go": {"json_fnv": "f00c2557c670baff"}, "verdict": "identical"}
-{"dsn": "{d}/alter_rnd00.db?_fk=1&_loc=auto", "files": ["@journals/alter_rnd00.db", "@journals/alter_rnd00.db-journal"], "go": {"error": "not found column 'i�' on table 't0000'"}, "verdict": "declined"}
+{"dsn": "{d}/alter_rnd00.db?_fk=1&_loc=auto", "files": ["@journals/alter_rnd00.db", "@journals/alter_rnd00.db-journal"], "go": {"error": "not found column 'i�' on table 't0000'"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_rnd00.db?_loc=auto&mode=ro", "files": ["@journals/alter_rnd00.db", "@journals/alter_rnd00.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_rnd00.db?_loc=auto&immutable=1", "files": ["@journals/alter_rnd00.db", "@journals/alter_rnd00.db-journal"], "go": {"json_fnv": "261d56a9e3f1a41c"}, "verdict": "identical"}
-{"dsn": "{d}/alter_rnd00.db?_loc=auto&_writable_schema=1", "files": ["@journals/alter_rnd00.db", "@journals/alter_rnd00.db-journal"], "go": {"error": "not found column 'i�' on table 't0000'"}, "verdict": "declined"}
+{"dsn": "{d}/alter_rnd00.db?_loc=auto&_writable_schema=1", "files": ["@journals/alter_rnd00.db", "@journals/alter_rnd00.db-journal"], "go": {"error": "not found column 'i�' on table 't0000'"}, "verdict": "identical"}
 {"dsn": "{d}/alter_rnd01.db?_fk=1&_loc=auto", "files": ["@journals/alter_rnd01.db", "@journals/alter_rnd01.db-journal"], "go": {"json_fnv": "f00c2557c670baff"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_rnd01.db?_loc=auto&mode=ro", "files": ["@journals/alter_rnd01.db", "@journals/alter_rnd01.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_rnd01.db?_loc=auto&immutable=1", "files": ["@journals/alter_rnd01.db", "@journals/alter_rnd01.db-journal"], "go": {"json_fnv": "261d56a9e3f1a41c"}, "verdict": "identical"}
@@ -1270,10 +1270,10 @@
 {"dsn": "file:{d}/alter_rnd12.db?_loc=auto&mode=ro", "files": ["@journals/alter_rnd12.db", "@journals/alter_rnd12.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_rnd12.db?_loc=auto&immutable=1", "files": ["@journals/alter_rnd12.db", "@journals/alter_rnd12.db-journal"], "go": {"json_fnv": "261d56a9e3f1a41c"}, "verdict": "identical"}
 {"dsn": "{d}/alter_rnd12.db?_loc=auto&_writable_schema=1", "files": ["@journals/alter_rnd12.db", "@journals/alter_rnd12.db-journal"], "go": {"error": "malformed database schema (posts_title)"}, "verdict": "identical"}
-{"dsn": "{d}/alter_rnd13.db?_fk=1&_loc=auto", "files": ["@journals/alter_rnd13.db", "@journals/alter_rnd13.db-journal"], "go": {"error": "malformed database schema (t0000) - near \"K�Y\": syntax error"}, "verdict": "declined"}
+{"dsn": "{d}/alter_rnd13.db?_fk=1&_loc=auto", "files": ["@journals/alter_rnd13.db", "@journals/alter_rnd13.db-journal"], "go": {"error": "malformed database schema (t0000) - near \"K�Y\": syntax error"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_rnd13.db?_loc=auto&mode=ro", "files": ["@journals/alter_rnd13.db", "@journals/alter_rnd13.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_rnd13.db?_loc=auto&immutable=1", "files": ["@journals/alter_rnd13.db", "@journals/alter_rnd13.db-journal"], "go": {"json_fnv": "261d56a9e3f1a41c"}, "verdict": "identical"}
-{"dsn": "{d}/alter_rnd13.db?_loc=auto&_writable_schema=1", "files": ["@journals/alter_rnd13.db", "@journals/alter_rnd13.db-journal"], "go": {"error": "malformed database schema (t0000) - near \"K�Y\": syntax error"}, "verdict": "declined"}
+{"dsn": "{d}/alter_rnd13.db?_loc=auto&_writable_schema=1", "files": ["@journals/alter_rnd13.db", "@journals/alter_rnd13.db-journal"], "go": {"error": "malformed database schema (t0000) - near \"K�Y\": syntax error"}, "verdict": "identical"}
 {"dsn": "{d}/alter_rnd14.db?_fk=1&_loc=auto", "files": ["@journals/alter_rnd14.db", "@journals/alter_rnd14.db-journal"], "go": {"error": "malformed database schema (posts) - no such column: user_id"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_rnd14.db?_loc=auto&mode=ro", "files": ["@journals/alter_rnd14.db", "@journals/alter_rnd14.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/alter_rnd14.db?_loc=auto&immutable=1", "files": ["@journals/alter_rnd14.db", "@journals/alter_rnd14.db-journal"], "go": {"json_fnv": "261d56a9e3f1a41c"}, "verdict": "identical"}
@@ -1390,10 +1390,10 @@
 {"dsn": "file:{d}/grow_rnd00.db?_loc=auto&mode=ro", "files": ["@journals/grow_rnd00.db", "@journals/grow_rnd00.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_rnd00.db?_loc=auto&immutable=1", "files": ["@journals/grow_rnd00.db", "@journals/grow_rnd00.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
 {"dsn": "{d}/grow_rnd00.db?_loc=auto&_writable_schema=1", "files": ["@journals/grow_rnd00.db", "@journals/grow_rnd00.db-journal"], "go": {"json_fnv": "fe348fa784b0f4aa"}, "verdict": "identical"}
-{"dsn": "{d}/grow_rnd01.db?_fk=1&_loc=auto", "files": ["@journals/grow_rnd01.db", "@journals/grow_rnd01.db-journal"], "go": {"error": "malformed database schema (users) - near \"AUTOIN�REMENT\": syntax error"}, "verdict": "declined"}
+{"dsn": "{d}/grow_rnd01.db?_fk=1&_loc=auto", "files": ["@journals/grow_rnd01.db", "@journals/grow_rnd01.db-journal"], "go": {"error": "malformed database schema (users) - near \"AUTOIN�REMENT\": syntax error"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_rnd01.db?_loc=auto&mode=ro", "files": ["@journals/grow_rnd01.db", "@journals/grow_rnd01.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_rnd01.db?_loc=auto&immutable=1", "files": ["@journals/grow_rnd01.db", "@journals/grow_rnd01.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
-{"dsn": "{d}/grow_rnd01.db?_loc=auto&_writable_schema=1", "files": ["@journals/grow_rnd01.db", "@journals/grow_rnd01.db-journal"], "go": {"error": "malformed database schema (users) - near \"AUTOIN�REMENT\": syntax error"}, "verdict": "declined"}
+{"dsn": "{d}/grow_rnd01.db?_loc=auto&_writable_schema=1", "files": ["@journals/grow_rnd01.db", "@journals/grow_rnd01.db-journal"], "go": {"error": "malformed database schema (users) - near \"AUTOIN�REMENT\": syntax error"}, "verdict": "identical"}
 {"dsn": "{d}/grow_rnd02.db?_fk=1&_loc=auto", "files": ["@journals/grow_rnd02.db", "@journals/grow_rnd02.db-journal"], "go": {"json_fnv": "fe348fa784b0f4aa"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_rnd02.db?_loc=auto&mode=ro", "files": ["@journals/grow_rnd02.db", "@journals/grow_rnd02.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_rnd02.db?_loc=auto&immutable=1", "files": ["@journals/grow_rnd02.db", "@journals/grow_rnd02.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
@@ -1442,10 +1442,10 @@
 {"dsn": "file:{d}/grow_rnd13.db?_loc=auto&mode=ro", "files": ["@journals/grow_rnd13.db", "@journals/grow_rnd13.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_rnd13.db?_loc=auto&immutable=1", "files": ["@journals/grow_rnd13.db", "@journals/grow_rnd13.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
 {"dsn": "{d}/grow_rnd13.db?_loc=auto&_writable_schema=1", "files": ["@journals/grow_rnd13.db", "@journals/grow_rnd13.db-journal"], "go": {"json_fnv": "fe348fa784b0f4aa"}, "verdict": "identical"}
-{"dsn": "{d}/grow_rnd14.db?_fk=1&_loc=auto", "files": ["@journals/grow_rnd14.db", "@journals/grow_rnd14.db-journal"], "go": {"error": "malformed database schema (t0003_b) - near \"CREATE�INDEX\": syntax error"}, "verdict": "declined"}
+{"dsn": "{d}/grow_rnd14.db?_fk=1&_loc=auto", "files": ["@journals/grow_rnd14.db", "@journals/grow_rnd14.db-journal"], "go": {"error": "malformed database schema (t0003_b) - near \"CREATE�INDEX\": syntax error"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_rnd14.db?_loc=auto&mode=ro", "files": ["@journals/grow_rnd14.db", "@journals/grow_rnd14.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_rnd14.db?_loc=auto&immutable=1", "files": ["@journals/grow_rnd14.db", "@journals/grow_rnd14.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
-{"dsn": "{d}/grow_rnd14.db?_loc=auto&_writable_schema=1", "files": ["@journals/grow_rnd14.db", "@journals/grow_rnd14.db-journal"], "go": {"error": "malformed database schema (t0003_b) - near \"CREATE�INDEX\": syntax error"}, "verdict": "declined"}
+{"dsn": "{d}/grow_rnd14.db?_loc=auto&_writable_schema=1", "files": ["@journals/grow_rnd14.db", "@journals/grow_rnd14.db-journal"], "go": {"error": "malformed database schema (t0003_b) - near \"CREATE�INDEX\": syntax error"}, "verdict": "identical"}
 {"dsn": "{d}/grow_sector_1024.db?_fk=1&_loc=auto", "files": ["@journals/grow_sector_1024.db", "@journals/grow_sector_1024.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_sector_1024.db?_loc=auto&mode=ro", "files": ["@journals/grow_sector_1024.db", "@journals/grow_sector_1024.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/grow_sector_1024.db?_loc=auto&immutable=1", "files": ["@journals/grow_sector_1024.db", "@journals/grow_sector_1024.db-journal"], "go": {"error": "malformed database schema (u0000) - invalid rootpage"}, "verdict": "identical"}
@@ -1546,14 +1546,14 @@
 {"dsn": "file:{d}/shrink_pgno_big_0.db?_loc=auto&mode=ro", "files": ["@journals/shrink_pgno_big_0.db", "@journals/shrink_pgno_big_0.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/shrink_pgno_big_0.db?_loc=auto&immutable=1", "files": ["@journals/shrink_pgno_big_0.db", "@journals/shrink_pgno_big_0.db-journal"], "go": {"error": "malformed database schema (t0005_b) - no such table: main.t0005"}, "verdict": "identical"}
 {"dsn": "{d}/shrink_pgno_big_0.db?_loc=auto&_writable_schema=1", "files": ["@journals/shrink_pgno_big_0.db", "@journals/shrink_pgno_big_0.db-journal"], "go": {"error": "malformed database schema (t0012) - table t0012 already exists"}, "verdict": "identical"}
-{"dsn": "{d}/shrink_rnd00.db?_fk=1&_loc=auto", "files": ["@journals/shrink_rnd00.db", "@journals/shrink_rnd00.db-journal"], "go": {"error": "malformed database schema (t0009_b) - near \"INDE�\": syntax error"}, "verdict": "declined"}
+{"dsn": "{d}/shrink_rnd00.db?_fk=1&_loc=auto", "files": ["@journals/shrink_rnd00.db", "@journals/shrink_rnd00.db-journal"], "go": {"error": "malformed database schema (t0009_b) - near \"INDE�\": syntax error"}, "verdict": "identical"}
 {"dsn": "file:{d}/shrink_rnd00.db?_loc=auto&mode=ro", "files": ["@journals/shrink_rnd00.db", "@journals/shrink_rnd00.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/shrink_rnd00.db?_loc=auto&immutable=1", "files": ["@journals/shrink_rnd00.db", "@journals/shrink_rnd00.db-journal"], "go": {"error": "malformed database schema (t0005_b) - no such table: main.t0005"}, "verdict": "identical"}
-{"dsn": "{d}/shrink_rnd00.db?_loc=auto&_writable_schema=1", "files": ["@journals/shrink_rnd00.db", "@journals/shrink_rnd00.db-journal"], "go": {"error": "malformed database schema (t0009_b) - near \"INDE�\": syntax error"}, "verdict": "declined"}
-{"dsn": "{d}/shrink_rnd01.db?_fk=1&_loc=auto", "files": ["@journals/shrink_rnd01.db", "@journals/shrink_rnd01.db-journal"], "go": {"json_fnv": "00d2441bacb937b7"}, "verdict": "declined"}
+{"dsn": "{d}/shrink_rnd00.db?_loc=auto&_writable_schema=1", "files": ["@journals/shrink_rnd00.db", "@journals/shrink_rnd00.db-journal"], "go": {"error": "malformed database schema (t0009_b) - near \"INDE�\": syntax error"}, "verdict": "identical"}
+{"dsn": "{d}/shrink_rnd01.db?_fk=1&_loc=auto", "files": ["@journals/shrink_rnd01.db", "@journals/shrink_rnd01.db-journal"], "go": {"json_fnv": "00d2441bacb937b7"}, "verdict": "identical"}
 {"dsn": "file:{d}/shrink_rnd01.db?_loc=auto&mode=ro", "files": ["@journals/shrink_rnd01.db", "@journals/shrink_rnd01.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/shrink_rnd01.db?_loc=auto&immutable=1", "files": ["@journals/shrink_rnd01.db", "@journals/shrink_rnd01.db-journal"], "go": {"error": "malformed database schema (t0005_b) - no such table: main.t0005"}, "verdict": "identical"}
-{"dsn": "{d}/shrink_rnd01.db?_loc=auto&_writable_schema=1", "files": ["@journals/shrink_rnd01.db", "@journals/shrink_rnd01.db-journal"], "go": {"json_fnv": "00d2441bacb937b7"}, "verdict": "declined"}
+{"dsn": "{d}/shrink_rnd01.db?_loc=auto&_writable_schema=1", "files": ["@journals/shrink_rnd01.db", "@journals/shrink_rnd01.db-journal"], "go": {"json_fnv": "00d2441bacb937b7"}, "verdict": "identical"}
 {"dsn": "{d}/shrink_rnd02.db?_fk=1&_loc=auto", "files": ["@journals/shrink_rnd02.db", "@journals/shrink_rnd02.db-journal"], "go": {"json_fnv": "0c356e9e6e71b135"}, "verdict": "identical"}
 {"dsn": "file:{d}/shrink_rnd02.db?_loc=auto&mode=ro", "files": ["@journals/shrink_rnd02.db", "@journals/shrink_rnd02.db-journal"], "go": {"error": "attempt to write a readonly database"}, "verdict": "identical"}
 {"dsn": "file:{d}/shrink_rnd02.db?_loc=auto&immutable=1", "files": ["@journals/shrink_rnd02.db", "@journals/shrink_rnd02.db-journal"], "go": {"error": "malformed database schema (t0005_b) - no such table: main.t0005"}, "verdict": "identical"}
@@ -1734,10 +1734,10 @@
 {"dsn": "file:{d}/m021_page1.db?_loc=auto&mode=ro", "files": ["@mutated/m021_page1.db"], "go": {"json_fnv": "d976dc02d1be74bc"}, "verdict": "identical"}
 {"dsn": "file:{d}/m021_page1.db?_loc=auto&immutable=1", "files": ["@mutated/m021_page1.db"], "go": {"json_fnv": "d976dc02d1be74bc"}, "verdict": "identical"}
 {"dsn": "{d}/m021_page1.db?_loc=auto&_writable_schema=1", "files": ["@mutated/m021_page1.db"], "go": {"json_fnv": "d976dc02d1be74bc"}, "verdict": "identical"}
-{"dsn": "{d}/m022_byte.db?_fk=1&_loc=auto", "files": ["@mutated/m022_byte.db"], "go": {"error": "near \"b\": syntax error"}, "verdict": "declined"}
-{"dsn": "file:{d}/m022_byte.db?_loc=auto&mode=ro", "files": ["@mutated/m022_byte.db"], "go": {"error": "near \"b\": syntax error"}, "verdict": "declined"}
-{"dsn": "file:{d}/m022_byte.db?_loc=auto&immutable=1", "files": ["@mutated/m022_byte.db"], "go": {"error": "near \"b\": syntax error"}, "verdict": "declined"}
-{"dsn": "{d}/m022_byte.db?_loc=auto&_writable_schema=1", "files": ["@mutated/m022_byte.db"], "go": {"error": "near \"b\": syntax error"}, "verdict": "declined"}
+{"dsn": "{d}/m022_byte.db?_fk=1&_loc=auto", "files": ["@mutated/m022_byte.db"], "go": {"error": "near \"b\": syntax error"}, "verdict": "identical"}
+{"dsn": "file:{d}/m022_byte.db?_loc=auto&mode=ro", "files": ["@mutated/m022_byte.db"], "go": {"error": "near \"b\": syntax error"}, "verdict": "identical"}
+{"dsn": "file:{d}/m022_byte.db?_loc=auto&immutable=1", "files": ["@mutated/m022_byte.db"], "go": {"error": "near \"b\": syntax error"}, "verdict": "identical"}
+{"dsn": "{d}/m022_byte.db?_loc=auto&_writable_schema=1", "files": ["@mutated/m022_byte.db"], "go": {"error": "near \"b\": syntax error"}, "verdict": "identical"}
 {"dsn": "{d}/m023_header.db?_fk=1&_loc=auto", "files": ["@mutated/m023_header.db"], "go": {"error": "SELECTs to the left and right of UNION do not have the same number of result columns"}, "verdict": "identical"}
 {"dsn": "file:{d}/m023_header.db?_loc=auto&mode=ro", "files": ["@mutated/m023_header.db"], "go": {"error": "SELECTs to the left and right of UNION do not have the same number of result columns"}, "verdict": "identical"}
 {"dsn": "file:{d}/m023_header.db?_loc=auto&immutable=1", "files": ["@mutated/m023_header.db"], "go": {"error": "SELECTs to the left and right of UNION do not have the same number of result columns"}, "verdict": "identical"}
@@ -2178,7 +2178,7 @@
 {"dsn": "{d}/fts4_content_lid.db?_loc=auto", "files": ["schema/fts4_content_lid.db:fts4_content_lid.db"], "go": {"json_fnv": "c332bc5d8ccf52ee"}, "verdict": "identical"}
 {"dsn": "{d}/fts4_content_missing.db?_loc=auto", "files": ["schema/fts4_content_missing.db:fts4_content_missing.db"], "go": {"error": "no such table: main.nodocs"}, "verdict": "identical"}
 {"dsn": "{d}/fts4_content_nocols.db?_loc=auto", "files": ["schema/fts4_content_nocols.db:fts4_content_nocols.db"], "go": {"json_fnv": "7f65561347f282f7"}, "verdict": "identical"}
-{"dsn": "{d}/fts4_content_view.db?_loc=auto", "files": ["schema/fts4_content_view.db:fts4_content_view.db"], "go": {"json_fnv": "4ba6be19759a6e9f"}, "verdict": "declined"}
+{"dsn": "{d}/fts4_content_view.db?_loc=auto", "files": ["schema/fts4_content_view.db:fts4_content_view.db"], "go": {"json_fnv": "4ba6be19759a6e9f"}, "verdict": "identical"}
 {"dsn": "{d}/fts5.db?_loc=auto", "files": ["schema/fts5.db:fts5.db"], "go": {"json_fnv": "e9424c02c8f7b98a"}, "verdict": "identical"}
 {"dsn": "{d}/fts5_detail_bad.db?_loc=auto", "files": ["schema/fts5_detail_bad.db:fts5_detail_bad.db"], "go": {"error": "malformed detail=... directive"}, "verdict": "identical"}
 {"dsn": "{d}/fts5_trigram_bad.db?_loc=auto", "files": ["schema/fts5_trigram_bad.db:fts5_trigram_bad.db"], "go": {"error": "error in tokenizer constructor"}, "verdict": "identical"}

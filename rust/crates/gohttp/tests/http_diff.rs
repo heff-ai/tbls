@@ -24,12 +24,6 @@ use serde_json::Value;
 
 #[test]
 fn http_and_tls_match_go() {
-    // Recorded against Go on the development machine (its resolver, CA files, zoneinfo):
-    // skipped where `TBLS_RUST_CI` is set (the GitHub workflow `rust-port.yml`).
-    if std::env::var_os("TBLS_RUST_CI").is_some() {
-        eprintln!("skipped: machine-recorded differential (TBLS_RUST_CI)");
-        return;
-    }
     let dir = env!("CARGO_MANIFEST_DIR");
     let certs = format!("{dir}/tests/fixtures/certs");
     let servers = support::start(&certs);

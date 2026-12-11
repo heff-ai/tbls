@@ -15,8 +15,14 @@ pub struct Tree {
     pub delims: Delims,
 }
 
-/// Nesting depth beyond which this port declines (Go grows its stack instead).
-const MAX_NESTING: usize = 2000;
+/// Stack reserved for parsing (the OS commits it lazily) on top of [`STACK_PER_LEVEL`] per
+/// possible nesting level (every `(` and every left delimiter may open one). Go grows its
+/// stack instead; the parse runs on a thread with this stack, so no depth is refused.
+const STACK_BASE: usize = 64 << 20;
+const STACK_PER_LEVEL: usize = 64 << 10;
+
+/// Nesting allowed when no thread can be started and the parse runs on the caller's stack.
+const CALLER_STACK_NESTING: usize = 2000;
 
 #[derive(Default)]
 struct TreeState {
@@ -36,6 +42,8 @@ struct Parser<'s, 'f> {
     delims: Delims,
     funcs: &'f BTreeSet<String>,
     tree_set: BTreeMap<String, Tree>,
+    /// Nesting this thread's stack holds (see [`STACK_BASE`]).
+    max_nesting: usize,
 }
 
 type PResult<T> = Result<T, Error>;
@@ -98,13 +106,10 @@ impl<'s> Parser<'s, '_> {
         t
     }
 
+    /// Go `(*Tree).errorf`. Go splices `ParseName` into the format string, so a `%` in the
+    /// name is read as a verb over the message's arguments; this port prints the name as
+    /// written (the parse fails in both, only the garbled name differs).
     fn errorf(&self, msg: String) -> Error {
-        if self.parse_name.contains('%') {
-            return Error::Unsupported(format!(
-                "parse error in a template whose name {:?} holds '%' (Go formats it as a verb)",
-                self.parse_name
-            ));
-        }
         Error::Go(format!(
             "template: {}:{}: {}",
             self.parse_name, self.token[0].line, msg
@@ -231,8 +236,8 @@ impl<'s> Parser<'s, '_> {
 
     fn item_list(&mut self) -> PResult<(List, Node)> {
         self.st.nesting += 1;
-        if self.st.nesting > MAX_NESTING {
-            return Err(Error::Unsupported("template nesting too deep".into()));
+        if self.st.nesting > self.max_nesting {
+            return Err(stack_exhausted());
         }
         let mut list = List {
             pos: self.peek_non_space().pos,
@@ -678,10 +683,8 @@ impl<'s> Parser<'s, '_> {
                 if self.st.stack_depth >= 10000 {
                     return Err(self.errorf("max expression depth exceeded".into()));
                 }
-                if self.st.stack_depth >= MAX_NESTING {
-                    return Err(Error::Unsupported(
-                        "parenthesized pipelines nested too deep".into(),
-                    ));
+                if self.st.stack_depth >= self.max_nesting {
+                    return Err(stack_exhausted());
                 }
                 self.st.stack_depth += 1;
                 let r = self.pipeline("parenthesized pipeline", ItemType::RightParen);
@@ -732,12 +735,23 @@ impl<'s> Parser<'s, '_> {
                 return Ok(n);
             }
             ItemType::Complex => {
-                return Err(Error::Unsupported(format!("complex constant {text}")));
+                // fmt.Sscan(text, &n.Complex128)
+                let (re, im) = sscan_complex(text).map_err(|e| self.errorf(e))?;
+                n.is_complex = true;
+                n.complex = (re, im);
+                simplify_complex(&mut n);
+                return Ok(n);
             }
             _ => {}
         }
-        if text.ends_with('i') {
-            return Err(Error::Unsupported(format!("imaginary constant {text}")));
+        // Imaginary constants can only be complex unless they are zero.
+        if let Some(body) = text.strip_suffix('i')
+            && let Conv::Ok(f) = strconv::parse_float(body)
+        {
+            n.is_complex = true;
+            n.complex = (0.0, f);
+            simplify_complex(&mut n);
+            return Ok(n);
         }
         let u = strconv::parse_uint0(text);
         if let Some(u) = u {
@@ -790,6 +804,132 @@ impl<'s> Parser<'s, '_> {
     }
 }
 
+/// Go `NumberNode.simplifyComplex`.
+fn simplify_complex(n: &mut Number) {
+    n.is_float = n.complex.1 == 0.0;
+    if n.is_float {
+        n.float64 = n.complex.0;
+        if let Some(i) = go_f64_to_i64_exact(n.float64) {
+            n.is_int = true;
+            n.int64 = i;
+        }
+        if let Some(u) = go_f64_to_u64_exact(n.float64) {
+            n.is_uint = true;
+            n.uint64 = u;
+        }
+    }
+}
+
+/// `fmt.Sscan(text, &c)` for a `complex128` (`complexTokens` + `convertFloat`): the real and
+/// imaginary parts, or Sscan's error text.
+fn sscan_complex(text: &str) -> Result<(f64, f64), String> {
+    const ERR_COMPLEX: &str = "syntax error scanning complex number";
+    let b = text.as_bytes();
+    let mut i = 0usize;
+    let accept = |i: &mut usize, set: &[u8]| -> bool {
+        if *i < b.len() && set.contains(&b[*i]) {
+            *i += 1;
+            true
+        } else {
+            false
+        }
+    };
+    // floatToken
+    let float_token = |i: &mut usize| -> String {
+        let start = *i;
+        let save = *i;
+        if accept(i, b"nN") && accept(i, b"aA") && accept(i, b"nN") {
+            return text[start..*i].to_string();
+        }
+        *i = save;
+        accept(i, b"+-");
+        let after_sign = *i;
+        if accept(i, b"iI") && accept(i, b"nN") && accept(i, b"fF") {
+            return text[start..*i].to_string();
+        }
+        *i = after_sign;
+        let mut digits: &[u8] = b"0123456789_";
+        let mut exp: &[u8] = b"eEpP";
+        if accept(i, b"0") && accept(i, b"xX") {
+            digits = b"0123456789aAbBcCdDeEfF_";
+            exp = b"pP";
+        }
+        while accept(i, digits) {}
+        if accept(i, b".") {
+            while accept(i, digits) {}
+        }
+        if accept(i, exp) {
+            accept(i, b"+-");
+            while accept(i, b"0123456789_") {}
+        }
+        text[start..*i].to_string()
+    };
+    let parens = accept(&mut i, b"(");
+    let real = float_token(&mut i);
+    let sign_at = i;
+    if !accept(&mut i, b"+-") {
+        return Err(ERR_COMPLEX.into());
+    }
+    let imag = format!("{}{}", &text[sign_at..i], float_token(&mut i));
+    if !accept(&mut i, b"i") {
+        return Err(ERR_COMPLEX.into());
+    }
+    if parens && !accept(&mut i, b")") {
+        return Err(ERR_COMPLEX.into());
+    }
+    Ok((convert_float(&real)?, convert_float(&imag)?))
+}
+
+/// fmt's `convertFloat` (64-bit): ParseFloat, with fmt's own decimal mantissa + binary
+/// exponent form (`1.5p3`).
+fn convert_float(s: &str) -> Result<f64, String> {
+    let parse = |t: &str, shown: &str| match strconv::parse_float_full(t) {
+        Ok(f) => Ok(f),
+        Err(true) => Err(format!(
+            "strconv.ParseFloat: parsing {}: value out of range",
+            crate::lex::go_quote(shown)
+        )),
+        Err(false) => Err(format!(
+            "strconv.ParseFloat: parsing {}: invalid syntax",
+            crate::lex::go_quote(shown)
+        )),
+    };
+    let has_x = s.contains(['x', 'X']);
+    if let Some(p) = s.find('p')
+        && !has_x
+    {
+        let f = parse(&s[..p], s)?;
+        let m: i64 = s[p + 1..].parse().map_err(|_| {
+            format!(
+                "strconv.Atoi: parsing {}: invalid syntax",
+                crate::lex::go_quote(&s[p + 1..])
+            )
+        })?;
+        return Ok(ldexp(f, m));
+    }
+    parse(s, s)
+}
+
+/// Go `math.Ldexp(frac, exp)`.
+fn ldexp(frac: f64, exp: i64) -> f64 {
+    if frac == 0.0 || frac.is_infinite() || frac.is_nan() {
+        return frac;
+    }
+    let e = exp.clamp(-2200, 2200) as i32;
+    // Scale in steps that stay exact (powers of two).
+    let mut f = frac;
+    let mut e = e;
+    while e > 1000 {
+        f *= 2f64.powi(1000);
+        e -= 1000;
+    }
+    while e < -1000 {
+        f *= 2f64.powi(-1000);
+        e += 1000;
+    }
+    f * 2f64.powi(e)
+}
+
 /// `float64(int64(f)) == f` (Go's conversion of an out-of-range float is
 /// implementation-defined; on amd64 it yields 0x8000000000000000, which never round-trips
 /// except for -2^63 itself).
@@ -832,12 +972,51 @@ fn new_variable(pos: usize, ident: &str) -> VarNode {
 }
 
 /// Go `parse.Parse(name, text, "", "", funcs, builtins)`: the trees by name.
+/// Only when no parsing thread could be started (see [`STACK_BASE`]).
+fn stack_exhausted() -> Error {
+    Error::Go(
+        "template: internal error: no thread with a large enough stack for this nesting".into(),
+    )
+}
+
 pub fn parse(
     name: &str,
     text: &str,
     left: &str,
     right: &str,
     funcs: &BTreeSet<String>,
+) -> Result<BTreeMap<String, Tree>, Error> {
+    let opener = if left.is_empty() { "{{" } else { left };
+    let levels = text.matches('(').count() + text.matches(opener).count();
+    let stack = STACK_BASE.saturating_add(levels.saturating_mul(STACK_PER_LEVEL));
+    std::thread::scope(|scope| {
+        for size in [stack, STACK_BASE] {
+            let worker = std::thread::Builder::new()
+                .name("gotemplate-parse".into())
+                .stack_size(size)
+                .spawn_scoped(scope, move || {
+                    let nesting = if size == stack {
+                        usize::MAX
+                    } else {
+                        CALLER_STACK_NESTING
+                    };
+                    parse_on_stack(name, text, left, right, funcs, nesting)
+                });
+            if let Ok(h) = worker {
+                return h.join().unwrap_or_else(|p| std::panic::resume_unwind(p));
+            }
+        }
+        parse_on_stack(name, text, left, right, funcs, CALLER_STACK_NESTING)
+    })
+}
+
+fn parse_on_stack(
+    name: &str,
+    text: &str,
+    left: &str,
+    right: &str,
+    funcs: &BTreeSet<String>,
+    max_nesting: usize,
 ) -> Result<BTreeMap<String, Tree>, Error> {
     let delims = Delims {
         left: if left.is_empty() {
@@ -864,6 +1043,7 @@ pub fn parse(
         delims,
         funcs,
         tree_set: BTreeMap::new(),
+        max_nesting,
     };
     let root = p.parse()?;
     p.add(name, root)?;

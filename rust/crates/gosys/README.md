@@ -38,13 +38,15 @@ the caller declines.
 - `cargo clippy --all-targets --target {x86_64-unknown-linux-gnu,x86_64-apple-darwin,
   aarch64-apple-darwin,x86_64-pc-windows-gnu} -- -D warnings` is clean.
 
-## Native CI (D11)
+## Live runs (D11, amended: no CI)
 
-`.github/workflows/rust-port.yml` runs this crate's whole test suite on ubuntu, macOS arm64,
-macOS x86_64 and windows runners, including the native tests of `osfile` (`read_file` texts
-for a missing file, a directory and a NUL byte; long-path prefixes) and `user`
-(`getpwuid_r` on darwin, `GetUserNameExW` on windows). Their results on the macOS and windows
-runners are the first live run of those paths.
+CI is out of scope (the user's amendment to D11): the runs here stand in for it, namely the
+native Linux tests and `cargo check`/`clippy` for the darwin and windows targets. The native
+tests of `osfile` (`read_file` texts for a missing file, a directory and a NUL byte;
+long-path prefixes) and `user` (`getpwuid_r` on darwin, `GetUserNameExW` on windows) have
+not run on macOS or windows: the `wine` 9.0 installed here aborts at start-up
+(`free(): invalid pointer`), so there is no emulated windows run either. They are on the
+list below.
 
 ## Needs a real machine (not verifiable here)
 
@@ -60,3 +62,12 @@ runners are the first live run of those paths.
   (a cache file held open by another process, a read-only target).
 - `Localize` on windows asks `RtlIsDosDeviceName_U` for names like `NUL.txt`; this crate
   assumes Windows' answer (a device) for every such name.
+- Wave 9 B2 (ADR-022 update), none of it run yet: `osfile::read_file` on windows (a directory
+  as `read <path>: Incorrect function.`), long-path renames (`\\?\` + `GetFullPathNameW`),
+  `user` (`getpwuid_r` on darwin, `GetUserNameExW` and `GetUserProfileDirectoryW` on
+  windows); gonet's windows resolver (hosts file, `GetAdaptersAddresses` DNS servers),
+  Winsock dialer texts and `AF_UNIX`; gohttp's CryptoAPI verifier (`winverify.rs`: trusted,
+  expired, wrong-name and unknown-root chains); goexec's `CreateProcessW` runner (exit codes,
+  deadline kill, and the command line a `.bat`/`.cmd` driver receives: Rust's `std` wraps
+  batch files in `cmd.exe /c` where Go hands `CreateProcessW` the file itself); lib/pq's
+  `%APPDATA%\postgresql` files and windows user name.

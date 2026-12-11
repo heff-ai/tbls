@@ -24,12 +24,23 @@ goslog = { path = "../crates/goslog" }
 gosys = { path = "../crates/gosys" }
 # The databricks / az CLIs of the SDK default credential chain, run as os/exec runs them (ADR-020).
 goexec = { path = "../crates/goexec" }
+# Go's os.Stderr writes (log lines; SIGPIPE/EPIPE as Go).
+gostdio = { path = "../crates/gostdio" }
+# Go's time.LoadLocation (the `timezone` DSN parameter).
+tbls-expr = { path = "../crates/tbls-expr" }
+# golang.org/x/oauth2/google and google.golang.org/api impersonation (the Google strategies
+# of the SDK's credential chain); pure Rust (RustCrypto rsa).
+gcpauth = { path = "../crates/gcpauth", features = ["gohttp"] }
 # Go encoding/json syntax error texts (CLI responses).
 gojsonc = { package = "gojson", path = "../crates/gojson" }
 # gzip response bodies of the plain-HTTP test transport (pure Rust).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 # LZ4_FRAME-compressed Arrow IPC buffers (arrow-go's ipc reader decompresses them; pure Rust).
 lz4_flex = { version = "0.11", default-features = false, features = ["std", "frame", "safe-decode", "checked-decode"] }
+# ZSTD-compressed Arrow IPC buffers (arrow-go's ipc reader decompresses them; pure Rust).
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
+# PKCE code challenges of the U2M browser sign-in (RustCrypto, pure Rust).
+sha2 = { version = "0.10", default-features = false }
 # traceparent ids and retry jitter (OS random source through std/libc syscalls; no C build).
 getrandom = { version = "0.2", default-features = false }
 
@@ -42,6 +53,7 @@ unused_lifetimes = "warn"
 trivial_numeric_casts = "warn"
 
 [dev-dependencies]
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 lz4_flex = { version = "0.11", default-features = false, features = ["std", "frame", "safe-encode", "safe-decode"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = { version = "0.10", default-features = false }

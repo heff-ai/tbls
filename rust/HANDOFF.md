@@ -44,16 +44,17 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   lossily), numeric unknown SSO-token fields decline before the refresh request, two
   `ZONEINFO` error texts.
 - Platforms, wave 9 B2 (2026-12-11, D11/ADR-022 update): the front door checks and lints for
-  linux, darwin x86_64/aarch64 and windows-gnu with 0 errors; `.github/workflows/rust-port.yml`
-  builds and tests natively on ubuntu, macos-latest, macos-15-intel (macos-13 is retired) and
-  windows (fmt/clippy on Linux; `TBLS_RUST_CI=1` skips gohttp's machine-recorded
-  differentials). Windows now dials and resolves like Go's netgo build (`gonet/src/windows.rs`),
+  linux, darwin x86_64/aarch64 and windows-gnu with 0 errors. No CI (amended D11): the draft
+  `.github/workflows/rust-port.yml` is git-excluded and not part of the port, and its
+  `TBLS_RUST_CI` test skip was removed (verifier). Windows now dials and resolves like Go's netgo build (`gonet/src/windows.rs`),
   verifies TLS with CryptoAPI like Go (`gohttp/src/winverify.rs`), runs lib/pq's per-OS code
   (`GetUserNameExW`, `%APPDATA%\postgresql`), unix sockets (`gonet::unix`), long-path renames
   and external drivers/subcommands (`goexec`; `datasource-rs`/`cobra-rs` still decline there).
   Driver file reads use `gosys::osfile::read_file` (no raw errno numbers). Open: macOS TLS
-  trust through Security.framework needs the user's approval (ADR-022 point 4); the first
-  workflow run is the first live macOS/windows run.
+  trust through Security.framework needs the user's approval (ADR-022 point 4); nothing has
+  run on macOS/windows yet (live-check list in `crates/gosys/README.md`; `wine` here aborts).
+  Verifier (ADR-022 point 7): 62 new differential cases vs `./tbls`, one decline fixed
+  (unix-socket path with a NUL byte, `gonet::unix`).
 - Open (found 2026-12-11, not in a crate of the platform package): Go `./tbls` creates
   `$SF_TEMPORARY_CREDENTIAL_CACHE_DIR`, `$XDG_CACHE_HOME/snowflake` or `$HOME/.cache/snowflake`
   (0700, parents 0755) at start-up for every command (gosnowflake's package-level
@@ -249,12 +250,81 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   `drivers-mssql-rs/src/tls.rs` `skip_verify_config` ignores `fips140` (SQL Server's default
   login TLS and `TrustServerCertificate` connect with a non-FIPS offer): add the
   `gohttp::fips140_enabled()` decline there; `fips140=only` non-TLS crypto (ADR-027).
+- Wave 9 package A3 (2026-12-11; D15; ADR-028): `output-xlsx-rs` writes the same bytes on
+  every run: relationship ids numbered `rId3`, `rId4`, ... (Go: clock + random); everything
+  else was already fixed (zero zip times, excl's member order, no docProps, miniz_oxide).
+  Proof: ADR-015 comparison 7,530 workbooks / 76,345 parts vs Go, 0 mismatches, 0
+  unsupported (was 17); `tests/deterministic.rs` (two runs identical, pinned digest). All 8
+  declines of the crate closed except two narrow error-text ones: Go's NFKC algorithm for
+  sheet keys (`src/gonorm.rs`; stream-safe CGJ, Go's Unicode 17 unassigned runes inert;
+  `tests/fold.rs` 0 differences over every rune, Go's properties/pairs, 86,240 names),
+  Zip64 exactly as Go 1.27 `archive/zip` (`tests/zip64.rs`, 7 Go archives up to 5 GiB),
+  temp-directory errors as Go's texts (`stat`/`mkdir`, fixed `excl_<n>` name), the nil-file
+  crash via ADR-024, a failed temp-copy write fails the command (exit 1; Go fails earlier,
+  staging). Adversarial verification (same day): 92 front-door cases vs Go, 200,000 random
+  sheet keys vs Go, disk-full and fd-limit runs; new deviations for the user's review in
+  ADR-028 (Go's workbook breaks with an unclean `TMPDIR` such as `./tmp`, a nearly full
+  `TMPDIR` or few file descriptors; the port's never depends on the directory). Proposed inputs `obl-out-xlsx-file` / `obl-out-xlsx-stdout`: at re-recording
+  their bytes come from the front door and differ from Go's on every Go run, so step 6 below
+  fails on them too; they are approved deviations (D15) once `cargo run --example
+  xlsx_compare -- <go.xlsx> <rust.xlsx>` (in `rust/output-xlsx-rs`) prints `same`. Still for
+  the user: removing the leaked `$TMPDIR/tbls.xlsx<random>` copy (ADR-015/028).
 - Remaining before `app lift`: fallback closures, and the obligation registry (189 items, user
   review).
 - Old note, done: output formats (`output/yaml`, `output/config`, `output/dot`, `output/mermaid`,
   `output/plantuml`, `output/md`), then `lint` (config/lint.go), then the other drivers.
   Debug a decline with `cargo run --example why -- <command> <args>` in `rust/cmd-rs`, from a
   copy of `rust/app-cases/files`.
+
+- Wave 11 package P2 (2026-12-11; tbls-expr, gotemplate, goyaml, gojson, schema-rs; ledger
+  `research/feature-parity-ledger.md`): tbls-expr never declines (address placeholders
+  `0x4f8300`/`0xc000010000`, Go's type-descriptor key order, compiler-panic errors with a fixed
+  stack, bytes end to end through `gobytes` and the new `is_allowed_to_execute_bytes`, non-UTF-8
+  `ZONEINFO`/zone names, no parenthesis depth limit, amd64 Exp/Log everywhere); gojson never
+  returns `UNSUPPORTED_SYNTAX`; goyaml closes hex-float boundaries, pointer aliases, D8 merge
+  keys and `!!timestamp` with offsets (via `tbls_expr::gotime`; config-rs corpus 42,833
+  identical); gotemplate closes complex/imaginary/hex-float constants, float32 parameters and
+  address printing; schema-rs `null` elements Repair walks are Go's crash, collect has no depth
+  limit. Still open (ledger): deep nesting in goyaml/gotemplate (needs the command on a 1 GiB
+  stack: front door), `%` in template names, byte strings in gotemplate, schema nil elements
+  Go keeps (model + output crates), cobra-rs must call `is_allowed_to_execute_bytes`.
+- Wave 11 P2 verifier (2026-12-11): gotemplate now prints float32/complex64 and `[]byte` like Go,
+  sorts any map key kind, reports `eq` on uncomparable interfaces with Go's runtime error, formats
+  `%.999999f`, builds struct zero values from `TypeInfo::field_types`, parses on its own sized
+  thread (no nesting limit) and checks the real stack when executing; goyaml's comment-in-
+  parseToken site is an internal error (unreachable). **P1 action:** run commands on a large-stack
+  thread and call `gotemplate::set_stack_budget(bytes)` and `goyaml::set_stack_budget(bytes)` at
+  its top; that closes `{{template}}` recursion (Go's 100,000) and goyaml/gotemplate deep nesting
+  (adversarial corpus on 1 GiB: 2,840/2,840 identical). Still open: byte strings in gotemplate,
+  goyaml scanner `bad(...)` invariants, output-rs data gaps (P3; `user_templates.rs` must count
+  `o=None` address cases and decide how `dict.Dict` prints: Go shows `sync.Map` internals with a
+  random seed).
+- Wave 11 package P4 (2026-12-11; sqlite-catalog, drivers-sqlite-rs; ledger section P4):
+  no Go fallback left except the approval items. Locks (busy handler with `_busy_timeout`,
+  RESERVED = journal not hot, live WAL readers), `unix-dotfile`, `modeof=`/`readonly_shm=`,
+  `_auto_vacuum`/`_journal_mode`/`_locking_mode` and tbls' second connection (`open::Wait`,
+  `database is locked` after the timeout), WAL side-file errors, FIFOs/devices, overlong
+  paths/links, native Windows open; catalog: CREATE TABLE AS/TEMP rows, trigger and NULLS
+  texts, CHECK/generated resolution through the view resolver (`self_reference`), DEFAULT
+  constness, REAL `%!.17g`, UTF-16 BLOB rows, SQLite's expression height (also across inlined
+  views), fts3tokenize/eponymous/fts5 config/fts4 content views/rtree shadow texts, read-only
+  PRAGMAs through spliced names. Tests `drivers-sqlite-rs/tests/w11.rs` (155 Go-recorded
+  databases), `w11_open.rs`, strict `open.rs` (2,361, 0 declined). Needs approval: SQL other
+  than PRAGMA via spliced names, PRAGMA setters, an fts5 config view, and the files Go writes
+  (journal_mode/auto_vacuum conversions, WAL checkpoint, empty-file page 1).
+- Wave 11 package P11 (2026-12-11; drivers-databricks-rs; ledger section P11): no Go fallback
+  left (`Error::Unsupported` only for recorded Go panics). DSN driver options (incl. the
+  user's `userAgentEntry`), session parameters in key order (D8), Reyden/`useKernel` as Go's
+  default build (kernel not compiled in), redirects, IPv6 endpoints, ZSTD Arrow bodies,
+  Arrow schemas from the Thrift schema, Go's `unhandled type` errors, values in the session
+  `timezone`, non-UTF-8 text as ADR-018 escapes, SDK `skip_verify`/SPOG hosts/interpolated
+  default profile/ARM errors/`Retry-After` dates, `google-credentials` and `google-id`
+  (`src/google.rs` on crates/gcpauth), OAuth U2M (`src/u2m.rs`). `DATABRICKS_LOG_LEVEL`: Go
+  writes nothing after the init line (tbls' databricks driver disables zerolog globally), the
+  port neither; `zlog::init_lines_for` gives cmd-rs the ConsoleWriter form (P1). Deviation:
+  SDK unmarshal errors end before Go's request dump (random traceparent). Open (shared
+  crates): Go's `doc`/`diff`/`out -t xlsx` panic on an FK to a table that is not analyzed
+  (schema-rs + outputs). Tests `tests/closures.rs`, `tests/u2m.rs`, replay fixtures updated.
 
 ## User-configurable logging (ADR-019), 2026-12-10
 
@@ -335,7 +405,8 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
    going on.
 5. Update ADR-005's reference build line to the command of step 3.
 6. The new `./tbls` is the oracle and the front door's fallback: `rust-anything app replay .
-   --build ./tbls` must fail only on the ADR-013 ER image files (28 cases on 2026-12-11).
+   --build ./tbls` must fail only on the ADR-013 ER image files (28 cases on 2026-12-11) and,
+   once recorded, the D15 xlsx cases (ADR-028; check each with `xlsx_compare`).
 7. Re-record (`rust-anything app record .` with the saved settings and the proposed inputs of
    `research/obligations-proposed-inputs.jsonl`, D14). The recorded `run` is the front door
    (ADR-013): build it first (`cd rust/app && cargo build`). Acceptance check of ADR-013:

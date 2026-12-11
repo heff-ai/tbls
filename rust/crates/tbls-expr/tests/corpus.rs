@@ -12,9 +12,6 @@ use tbls_expr::{Outcome, is_allowed_to_execute};
 
 const ENV: &str = r#"{"A": "a", "N": "10", "E": "", "CI": "true", "BR": "main", "M": "Hello World", "F": "1.5", "U": "é日本", "SP": " x ", "NEG": "-3", "env": "should not replace $env", "MY-VAR": "dash", "1": "one", "A$B": "dollar", "É": "e-acute", "TEST_ENV1": "a", "TEST_ENV2": "$TEST_ENV1", "TAB": "a\tb", "NL": "l1\nl2", "BIG": "99999999999999999999", "HEX": "0x10", "PLUS": "+7", "INF": "inf", "NAN": "NaN", "Z": "0", "T": "true", "FALSE": "false", "CSV": "a,b,,c", "RE": "^a+$", "BADRE": "(", "Q": "it's"}"#;
 
-/// Upper bound on tolerated `Unsupported` results (regression guard).
-const MAX_UNSUPPORTED: usize = 0;
-
 #[derive(Deserialize)]
 struct Case {
     tag: String,
@@ -83,10 +80,7 @@ fn corpus_matches_go() -> TestResult {
     }
     assert!(gate >= 211, "gate cases missing from the corpus");
     assert!(mismatches.is_empty(), "{} mismatches", mismatches.len());
-    assert!(
-        unsup_total <= MAX_UNSUPPORTED,
-        "too many unsupported: {unsup_total}"
-    );
+    assert_eq!(unsup_total, 0, "a Go crash answer where Go does not crash");
     Ok(())
 }
 

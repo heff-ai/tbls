@@ -16,12 +16,6 @@ use sha2::Digest;
 
 #[test]
 fn roots_loading_matches_go() {
-    // Recorded against Go on the development machine (its resolver, CA files, zoneinfo):
-    // skipped where `TBLS_RUST_CI` is set (the GitHub workflow `rust-port.yml`).
-    if std::env::var_os("TBLS_RUST_CI").is_some() {
-        eprintln!("skipped: machine-recorded differential (TBLS_RUST_CI)");
-        return;
-    }
     let dir = env!("CARGO_MANIFEST_DIR");
     let roots = format!("{dir}/tests/fixtures/roots");
     let table: serde_json::Value = serde_json::from_str(

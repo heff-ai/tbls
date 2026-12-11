@@ -35,22 +35,40 @@ the config; wired in `output-rs` (`src/tmpl.rs`) and `output-md-rs`). No depende
   lazy struct and pointer data (so a cyclic object graph is walked on demand), method
   implementations by the data itself (`StructData::call_method`).
 
-## What returns `Unsupported`
+## What returns `Unsupported` (after wave 11, P2)
 
-Parse: complex and imaginary constants (`1i`, `1+2i`), hexadecimal float constants
-(`0x1p4`), string constants that unquote to invalid UTF-8 (`"\xff"`), nesting deeper than
-2,000 levels, a parse error in a template whose name holds `%` (Go formats the name as a
-verb).
+Closed in wave 11: complex and imaginary constants (`1i`, `1+2i`, `fmt.Sscan` rules, printing
+`(0+1i)`, `eq`, complex parameters), hexadecimal float constants (`0x1p4`, Go's `atofHex`
+rounding), float32 parameters (rounded as `SetFloat` does), printing an address (a non-nil
+pointer below the top level, a func, `%p`/`%d`/`%x` of a pointer, map or slice: fixed
+placeholders `0xc000010000` for data and `0x4f8300` for funcs, Go's differ between runs),
+range over a func that is not an iterator (Go's `range can't iterate over` error), and
+`{{break}}`/`{{continue}}` reaching the top at run time (rejected by the parser: an internal
+error, never a fallback).
 
-Execution: `{{template}}` recursion deeper than 300 (Go allows 100,000 on a growable
-stack), range over a func iterator, complex or float32 arguments and values, printing an
-address (a non-nil pointer below the top level, a func, `%p` of a non-nil value), `%s`/`%q`
-/`%x`/`%#v` of byte slices, map keys that are not bool/int/uint/float/string, comparing
-interfaces holding uncomparable values, slicing a string inside a UTF-8 sequence, slicing
-past the length of a slice whose capacity the data does not record, `eq`/`ne` against nil
-or `%#v` of an empty slice whose nil-ness the data does not record, a method or function
-the data declares but does not implement, an execution error in a template whose name holds
-`%`.
+Closed by the P2 verifier: float32/complex64 printing (Go's 32-bit shortest digits, `%b`/`%x`
+with 23 mantissa bits), `[]byte` formatting (`fmtBytes`: `%s %q %x %X %v %d %#v`, `[]byte(nil)`,
+`[]uint8{...}` inside composites), `printf` precisions up to fmt's 1e6 limit (`%.999999f`),
+comparing interfaces that hold the same uncomparable type (Go's `runtime error: comparing
+uncomparable type T` through `error calling eq`), map keys of any kind (`fmtsort.compare`:
+structs, complex; pointers keep the map's order and interfaces of different dynamic types sort
+by type name, deterministically, where Go uses addresses), `catchPanic` of a `String`/`Error`
+method (`%!v(PANIC=String method: ...)`), the zero value of a struct (when the type lists
+`field_types`), a parse or execution error in a template whose name holds `%` (Go splices
+the name into its format string and garbles it; both fail, this port prints the name as
+written), Go's `exceeded maximum template depth (100000)`, and nesting: parsing runs on its
+own thread sized by the text (no depth limit), execution checks the real stack position.
+
+Still declined: `{{template}}` recursion past 300 and nesting past 7 MiB of stack unless the
+caller runs on a large-stack thread and calls `gotemplate::set_stack_budget(bytes)` (then
+Go's limits apply: the adversarial corpus on a 1 GiB thread is 2,840/2,840 identical,
+`tests/corpus.rs::adversarial_large_stack`; the front door must do this, P1); string constants
+that unquote to invalid UTF-8 and slicing a string inside a UTF-8 sequence (the value model
+holds Rust strings; needs byte strings and writers that turn escapes back into bytes);
+caller data gaps: slices whose nil-ness or capacity the data does not record, a struct type
+without `field_types` whose zero value is needed (no tbls map has struct elements and no tbls
+function or method takes a struct), and a method the data declares but does not implement
+(`output-rs`, P3).
 
 Not modeled (no tbls value has them): channels, arrays, unsafe pointers, embedded struct
 fields (promoted fields/methods), `fmt.Formatter`/`GoStringer`, `html/template`.

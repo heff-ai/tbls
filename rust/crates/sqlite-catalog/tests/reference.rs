@@ -196,6 +196,13 @@ fn run_corpus(corpus: &str) -> Stats {
                 Ok(db) => db.query(&sql, &params),
                 Err(e) => Err(e.clone()),
             };
+            // SQLite's own message of an OS error is the prefix (go-sqlite3 appends the errno);
+            // an internal error never equals an answer of SQLite.
+            let got = got.map_err(|e| match e {
+                Error::Os { prefix, .. } => Error::Sqlite(prefix),
+                Error::Internal(m) => Error::Sqlite(format!("internal error: {m}")),
+                e => e,
+            });
             let want_err = q.get("e").and_then(J::as_str);
             let at_next = q.get("at").is_some();
             let ctx = format!("{corpus}/{name}: {} {:?}", kind, args);
@@ -220,7 +227,7 @@ fn run_corpus(corpus: &str) -> Stats {
                         ));
                     }
                 }
-                Err(Error::Sqlite(m)) => {
+                Err(Error::Os { prefix: m, .. } | Error::Internal(m) | Error::Sqlite(m)) => {
                     if want_err == Some(go_json_text(&m).as_str()) && !at_next {
                         st.identical += 1;
                     } else {

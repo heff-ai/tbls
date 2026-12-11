@@ -510,8 +510,12 @@ pub fn parse(urlstr: &str) -> Result<Parsed> {
 }
 
 fn parse_depth(urlstr: &str, depth: u32) -> Result<Parsed> {
-    if depth > 8 {
-        return Err(Error::unsupported("dburl.Parse recursion"));
+    // Parse recurses for scheme-less, `file:` and opaque URLs; every chain ends within three
+    // steps (scheme-less -> typ:, file: -> typ://, opaque -> scheme://; `SchemeType` never
+    // answers `file`), so this guard is unreachable. Were it reached, Go would recurse to
+    // its goroutine stack limit (`fatal error: stack overflow`, exit 2; D7).
+    if depth > 64 {
+        return Err(Error::Unsupported(godiag::crash::stack_overflow()));
     }
     let v = neturl::parse(urlstr)?;
     if v.scheme.is_empty() {
@@ -1000,6 +1004,10 @@ pub fn scheme_type(name: &str) -> Result<&'static str> {
     Err(Error::go("unknown file extension"))
 }
 
+/// The address printed for a `*url.Userinfo` in [`DbUrl::go_syntax`] (Go prints a heap
+/// address such as `0xc000012345`, different on every run).
+pub const USERINFO_ADDR: &str = "0xc000010000";
+
 impl DbUrl {
     fn opaque_or_path(&self) -> &str {
         if self.url.opaque.is_empty() {
@@ -1086,14 +1094,10 @@ impl DbUrl {
         s
     }
 
-    /// Go `fmt.Sprintf("%#v", u)` for a `*dburl.URL`. A URL with userinfo prints a heap
-    /// pointer in Go, so it is `Unsupported`.
+    /// Go `fmt.Sprintf("%#v", u)` for a `*dburl.URL`. With userinfo Go prints the
+    /// `*url.Userinfo`'s heap address, which differs between runs; the port prints the
+    /// fixed placeholder [`USERINFO_ADDR`] there (deterministic, documented; G).
     pub fn go_syntax(&self) -> Result<String> {
-        if self.url.user.is_some() {
-            return Err(Error::unsupported(
-                "%#v of a dburl.URL with userinfo prints a heap pointer",
-            ));
-        }
         let u = &self.url;
         let q = go_quote;
         let hp = match &self.host_port_db {
@@ -1104,9 +1108,14 @@ impl DbUrl {
             }
         };
         Ok(format!(
-            "&dburl.URL{{URL:url.URL{{Scheme:{}, Opaque:{}, User:(*url.Userinfo)(nil), Host:{}, Path:{}, Fragment:{}, RawQuery:{}, RawPath:{}, RawFragment:{}, ForceQuery:{}, OmitHost:{}}}, OriginalScheme:{}, Transport:{}, SchemeName:{}, Driver:{}, Dialect:{}, DSN:{}, hostPortDB:{}}}",
+            "&dburl.URL{{URL:url.URL{{Scheme:{}, Opaque:{}, User:{}, Host:{}, Path:{}, Fragment:{}, RawQuery:{}, RawPath:{}, RawFragment:{}, ForceQuery:{}, OmitHost:{}}}, OriginalScheme:{}, Transport:{}, SchemeName:{}, Driver:{}, Dialect:{}, DSN:{}, hostPortDB:{}}}",
             q(&u.scheme)?,
             q(&u.opaque)?,
+            if self.url.user.is_some() {
+                format!("(*url.Userinfo)({USERINFO_ADDR})")
+            } else {
+                "(*url.Userinfo)(nil)".to_string()
+            },
             q(&u.host)?,
             q(&u.path)?,
             q(&u.fragment)?,

@@ -2,9 +2,7 @@
 
 use std::collections::HashMap;
 
-use schema_rs::{
-    Column, Constraint, Driver, DriverMeta, Error, Relation, Result, Schema, Table, TableId,
-};
+use schema_rs::{Column, Constraint, Driver, DriverMeta, Relation, Result, Schema, Table, TableId};
 
 use crate::gojson::{self, JValue};
 use crate::queries::*;
@@ -390,14 +388,18 @@ impl Databricks<'_> {
                 if !map.contains_key(&cname) {
                     let table = table_map.get(&tname).copied();
                     let parent = table_map.get(&rtname).copied();
-                    let id = match (table, parent) {
-                        (Some(t), Some(p)) => {
-                            let mut rel = Relation::new(t, p);
-                            rel.def = format!("FOREIGN KEY REFERENCES {rtname}");
-                            Some(s.alloc_relation(rel))
+                    // A relation with one table not analyzed: Go keeps it with a nil Table or
+                    // ParentTable on the other table's columns (never in the schema's
+                    // relations). Here the missing side is a placeholder (the other table);
+                    // the relation is allocated but not listed, as in Go.
+                    let id = table.or(parent).map(|t| {
+                        let mut rel = Relation::new(t, parent.unwrap_or(t));
+                        if let Some(own) = table {
+                            rel.table = own;
                         }
-                        _ => None,
-                    };
+                        rel.def = format!("FOREIGN KEY REFERENCES {rtname}");
+                        s.alloc_relation(rel)
+                    });
                     order.push(cname.clone());
                     map.insert(
                         cname.clone(),
@@ -417,9 +419,7 @@ impl Databricks<'_> {
                     && let Ok(col) = s.find_column_by_name(t, &colname)
                 {
                     let Some(id) = rel.id else {
-                        return Err(Error::Unsupported(
-                            "a foreign key whose referenced table is not analyzed (Go keeps a relation with a nil parent table on the column)".into(),
-                        ));
+                        continue;
                     };
                     s.relation_mut(id).columns.push(col);
                     s.column_mut(col).parent_relations.push(id);
@@ -429,9 +429,7 @@ impl Databricks<'_> {
                     && let Ok(col) = s.find_column_by_name(p, &rcolname)
                 {
                     let Some(id) = rel.id else {
-                        return Err(Error::Unsupported(
-                            "a foreign key whose table is not analyzed (Go keeps a relation with a nil table on the column)".into(),
-                        ));
+                        continue;
                     };
                     s.relation_mut(id).parent_columns.push(col);
                     s.column_mut(col).child_relations.push(id);
@@ -454,6 +452,8 @@ impl Databricks<'_> {
         for name in &order {
             if let Some(rel) = map.get(name)
                 && let Some(id) = rel.id
+                && rel.table.is_some()
+                && rel.parent.is_some()
                 && rel.ncols > 0
                 && rel.npcols > 0
             {

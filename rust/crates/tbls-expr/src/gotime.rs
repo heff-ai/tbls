@@ -3248,6 +3248,14 @@ fn load_location(name: &str, sources: &[&str]) -> Result<Location, String> {
 
 /// `time.LoadLocation`
 pub fn load_location_named(name: &[u8]) -> Result<Arc<Location>, String> {
+    load_location_with(name, std::env::var_os("ZONEINFO").as_deref())
+}
+
+/// `time.LoadLocation` with the given `ZONEINFO` value (Go reads it at each call).
+fn load_location_with(
+    name: &[u8],
+    zoneinfo: Option<&std::ffi::OsStr>,
+) -> Result<Arc<Location>, String> {
     if name.is_empty() || name == b"UTC" {
         return Ok(utc_loc());
     }
@@ -3261,8 +3269,8 @@ pub fn load_location_named(name: &[u8]) -> Result<Arc<Location>, String> {
     let name = crate::gobytes::esc(name);
     let name = name.as_str();
     let mut first_err: Option<String> = None;
-    if let Some(zi) = std::env::var_os("ZONEINFO") {
-        let zi = env_text(&zi);
+    if let Some(zi) = zoneinfo {
+        let zi = env_text(zi);
         if !zi.is_empty() {
             match load_tzinfo_from_dir_or_zip(&zi, name) {
                 // A parse error is dropped: Go's `firstErr = err` here assigns the outer
@@ -3557,5 +3565,37 @@ mod tests {
             Err(LoadErr::NotFound)
         ));
         std::fs::remove_dir_all(&d).ok();
+    }
+
+    /// Go passes the bytes of `ZONEINFO` and of the zone name to the system call: a zone
+    /// file under a directory whose name is not UTF-8, itself named with bytes that are not
+    /// UTF-8, loads; the location's name is those bytes.
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_zoneinfo_and_name() {
+        use std::os::unix::ffi::OsStrExt;
+        let base = std::env::temp_dir().join(format!("tbls-expr-zi-{}", std::process::id()));
+        let dir = base.join(std::ffi::OsStr::from_bytes(b"zone\xffinfo"));
+        std::fs::create_dir_all(&dir).ok();
+        let tokyo = zip_lookup(EMBEDDED_ZIP, b"Asia/Tokyo", "")
+            .ok()
+            .unwrap_or_default();
+        assert!(!tokyo.is_empty());
+        std::fs::write(dir.join(std::ffi::OsStr::from_bytes(b"T\xffk")), &tokyo).ok();
+        let zi = dir.as_os_str();
+        let l = load_location_with(b"T\xffk", Some(zi));
+        assert_eq!(
+            l.as_ref().map(|l| crate::gobytes::unesc(l.name())).ok(),
+            Some(b"T\xffk".to_vec())
+        );
+        // A miss reports the name's bytes.
+        let e = load_location_with(b"N\xffo", Some(zi))
+            .err()
+            .unwrap_or_default();
+        assert_eq!(
+            crate::gobytes::unesc(&e),
+            b"unknown time zone N\xffo".to_vec()
+        );
+        std::fs::remove_dir_all(&base).ok();
     }
 }

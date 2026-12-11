@@ -242,6 +242,8 @@ deflated with miniz_oxide (pure Rust), so compressed bytes, sizes and offsets di
 Go's temp-file leak (`$TMPDIR/tbls.xlsx<random>` left behind on every run) is reproduced, as a
 known Go bug kept by the faithful translation; removing it is a change for the user to approve.
 Consequences: no recorded case holds xlsx bytes; `out -t xlsx` is answered in Rust.
+Superseded in part by ADR-028 (D15): the Rust workbook's relationship ids are numbered, so its
+bytes are the same on every run and an `out -t xlsx` case can be recorded.
 
 ## ADR-016: Pure-Rust SQLite reader replaces C SQLite; no C left in the build
 Status: accepted (2026-12-10); supersedes ADR-010 and closes ADR-011 exception 1 without one
@@ -830,15 +832,15 @@ Points for the user:
    `crates/gosys/README.md` and the gonet crate docs for the list.
 
 Update 2026-12-11 (wave 9 package B2, D11 qualification): the Windows/macOS declines become
-Go's behaviour, and CI verifies natively.
+Go's behaviour. No CI (the user's amendment to D11): the runs here stand in for it.
 - Build: the front door type-checks and lints for `x86_64-unknown-linux-gnu`,
   `x86_64-apple-darwin`, `aarch64-apple-darwin`, `x86_64-pc-windows-gnu` with 0 errors
   (lib/pq's Unix-only code in `drivers-postgres-rs` was the last blocker).
-- Native CI: `.github/workflows/rust-port.yml` builds and tests on ubuntu-latest,
-  macos-latest (arm64), macos-15-intel (x86_64; the requested macos-13 image was retired by
-  GitHub in December 2025) and windows-latest; fmt and clippy on Linux. Crates whose tests
-  need a database, Docker or the Go binary are not run there; `TBLS_RUST_CI=1` skips the three
-  gohttp differentials recorded against the development machine.
+- CI: none. A draft `.github/workflows/rust-port.yml` was written during the package but is
+  not part of the port (git-excluded; RULES: no GitHub Actions workflows); the
+  `TBLS_RUST_CI` test skip it used was removed again, so gohttp's machine-recorded
+  differentials always run. No emulated windows run either: `wine` 9.0 is installed here but
+  aborts at start-up. What needs a live Mac/windows run is listed in `crates/gosys/README.md`.
 - Errno conditions: driver file reads use `gosys::osfile::read_file` (`open`/`read` texts of
   the running OS, windows directories as Go's `read <path>: Incorrect function.`) and
   `gosys::osfile::is_not_exist`/`is_enoent_or_enotdir`; socket deadlines use
@@ -881,8 +883,17 @@ Points for the user (B2):
    `select` (same error codes; Go binds first, so does this); `IPv6 zone` names map through
    `dtoi` (Go asks `GetAdaptersAddresses`); Go's windows `findExecutable` via `std::fs::metadata`.
 6. Still to run live: everything above is type-checked and linted for all four targets and
-   has native unit tests that the workflow runs on macOS and windows; none of it has run on a
-   Mac or windows machine yet (the first workflow run is that verification).
+   has native unit tests for macOS and windows; none of it has run on a Mac or windows machine
+   yet (list in `crates/gosys/README.md`, "Needs a real machine").
+7. Adversarial verification (2026-12-11): 62 differential cases against `./tbls` on Linux
+   (pq unix-socket dials: missing, refused, `ENOTDIR`, 106-109-byte paths, full backlog
+   `EAGAIN`, NUL bytes; service, `.pgpass`, root/client certificate and key reads; MySQL and
+   SQL Server `dsn.tls`, MongoDB `tlsCAFile`/`tlsCertificateKeyFile`, SQL Server
+   `certificate`): 61 identical, 1 declined, now fixed (62/62 identical after the fix): a unix-socket path with a NUL byte
+   (`postgres+unix:/%00x/db`) declined, where Go hands the kernel the bytes and the kernel
+   stops at the NUL (`dial unix /\x00x/db/.s.PGSQL.5432: connect: connection refused`);
+   `gonet::unix` now connects to the path up to the NUL on linux and darwin. Windows
+   `AF_UNIX`: a 108-byte name starting with NUL is `EINVAL` as in Go.
 
 ## ADR-023: stdout/stderr write failures as Go's runtime handles them
 Status: amended 2026-12-11 by the user's general direction (do not keep Go fallbacks merely to reproduce Go runtime behavior): user-visible exit codes and error texts stay; the `RLIMIT_FSIZE` decline goes (Rust handles `EFBIG` as an ordinary write error).
@@ -1118,3 +1129,114 @@ fresh copies of the case tree, databases up: 145 runs of `out -t json`/`version`
 commands under 30 `GODEBUG` values, glibc-only resolver variables, named ports and host forms
 for SQLite, PostgreSQL 9.5/17, MySQL 5.6/8, SQL Server, MongoDB and ClickHouse; 2026-12-11:
 102 identical, 43 approved deviations (the classes above), 0 declined, 0 different).
+
+## ADR-028: deterministic xlsx workbooks (approved by the user, 2026-12-11; D15)
+Status: accepted (2026-12-11). Decision D15 ("Make the Rust ids deterministic (a cosmetic
+deviation, new ADR) and record an `out -t xlsx -o` case; contents stay proven per ADR-015"),
+approved as written.
+Context: Go's workbooks differ between two runs: excl makes every relationship id from the
+clock and a random number (`"rId" + time.Now().Format("060102030405.000") + base36(rand)`).
+Everything else in the container was already fixed: zero DOS times (`zip.Writer.Create`
+leaves `Modified` zero), no docProps part, members in excl's `getFiles` order, deflate by
+miniz_oxide (deterministic).
+Decision (`rust/output-xlsx-rs`):
+- Relationship ids are numbered: `rId3` for sharedStrings, then `rId4`, `rId5`, ... for the
+  sheets in the order excl adds them, after excl's fixed `rId1` (styles) and `rId2` (theme).
+  They appear only in `xl/_rels/workbook.xml.rels` and `xl/workbook.xml`. This is the
+  approved cosmetic deviation: two runs (and two machines) write the same bytes; Excel and
+  every reader resolve ids by value.
+- Every other byte of every part is Go's. Proof: the ADR-015 comparison (`tests/differential.rs`,
+  `tests/common/mod.rs`) now numbers the Rust ids into the placeholders it gives Go's ids, and
+  checks that the Rust rels hold exactly `rId1`..`rIdN` in order: 7,530 workbooks / 76,345
+  parts against Go, 0 mismatches. `tests/deterministic.rs`: two runs (5 ms apart) identical,
+  ids and zero header times checked, and the bytes of one workbook pinned
+  (`c53bf8a371c3a5a3-23762`, FNV-1a 64), so any change shows.
+- Comparing a recorded Go workbook with a Rust one: `cargo run --example xlsx_compare --
+  <go.xlsx> <rust.xlsx>` (same comparison, prints `same`).
+Declines closed with it (the crate had 8, G107 in `research/fallback-audit.md`), each proved
+against Go:
+- Sheet-name keys (`strings.ToLower(NFKC(name))`, which decides when excl reopens a sheet):
+  the port runs Go's own NFKC algorithm (`src/gonorm.rs`, x/text v0.44.0 `Form.Bytes`:
+  quick span, reorder buffer, stream-safe U+034F insertion after 30 non-starters, Hangul)
+  on properties derived from `unicode-normalization` (Unicode 18) with every rune Go's
+  Unicode 17 tables leave unassigned treated as inert (`fold::GO_UNASSIGNED`, 735 ranges
+  dumped from Go). Before, 102 characters were refused and names with more than 30
+  non-starters (reachable in 31 runes through U+0344/U+0F73/U+0F75/U+0F81) could get a
+  different key. Proof (`tests/fold.rs`): every scalar value's key and class, Go's NFKC
+  properties of every rune (6,959 + the Hangul syllables), Go's 961 composition pairs both
+  ways, and 5,620 names (fixture) plus 80,620 more (one-off) against Go's keys: 0 differences.
+- Zip64: Go switches to Zip64 records at 65,535 entries or 4 GiB - 1; the port writes the same
+  records (24-byte data descriptors and version 4.5 past 4 GiB - 1, the Zip64 extra field,
+  the Zip64 end record and locator). Proof (`tests/zip64.rs`): 7 archives written by Go's
+  `archive/zip` with a stand-in compressor (65,534/65,535/65,536 entries, sizes exactly
+  4 GiB - 1, 5 GiB, an offset past 4 GiB) compared byte for byte outside the data runs.
+- The temporary directory (`go_temp_files`): a missing `os.TempDir()` gives Go's exact
+  `stat <dir>: no such file or directory` (exit 1); another mkdir failure gives Go's
+  `mkdir <dir>/excl_<n>: <errno text>` where Go's `excl_<clock><random>` name becomes the
+  first free `excl_1`, `excl_2`, ... (deterministic message; the directory is removed again
+  at once). A temp copy that cannot be created is Go's nil `*os.File` dereference: the D7
+  crash path (ADR-024: `panic: runtime error: invalid memory address or nil pointer
+  dereference`, exit 2). A failed write of the copy fails the command: `write
+  <dir>/tbls.xlsx<random>: <errno text>`, exit 1, and the partial copy is removed (see the
+  verification below; the first version ignored the failure). An errno without a Go text
+  gives Rust's text instead of declining (both fail on the same call). The probe directory
+  is made with mode 0700 like `os.MkdirTemp`. Tests: `lib.rs` `temp_files_like_go` (missing
+  directory, a file as directory, injected create and write failures, an unknown errno, a
+  directory named in unclean form).
+Kept as in ADR-015: the leaked copy `$TMPDIR/tbls.xlsx<random>` (0600, random name because the
+directory is shared). Removing it, a privacy improvement, still needs the user's approval.
+Deviations where Go's workbook depends on its temporary directory (excl stages every part
+uncompressed in `$TMPDIR/excl_<clock><random>` and zips the directory; the port stages
+nothing and its workbook never depends on the directory). Found by the adversarial
+verification; they follow the user's 2026-12-11 direction (no reproduction of Go runtime
+behaviour, nondeterminism or data-loss bugs; deterministic output and privacy first) and are
+listed for the user's review:
+- `os.TempDir()` not in clean form (`TMPDIR` = `./tmp`, `.`, `rel//`, `/tmp//`, `/tmp/.`,
+  `//tmp`, `/a/../tmp`; a single trailing slash is fine): excl lists the staged files with
+  `path.Join` (which cleans) and strips the unclean prefix, so every member of Go's workbook is
+  named `<cleaned TMPDIR>/excl_<clock><random>/[Content_Types].xml` and so on: a workbook no
+  reader opens, holding the temporary path and a clock value. The port writes the normal
+  workbook. Proof: front door vs Go `./tbls` over 10 such forms: Go's members carry the
+  prefix, the port's workbook equals Go's normal one (`xlsx_compare` on a clean-TMPDIR run).
+- The temporary directory filling up: Go fails while staging (exit 1; the text is wherever
+  it ran out: `EOF`, `xml: (*excl.Styles).MarshalXML wrote invalid XML: <cellXfs> not
+  closed`, `write <dir>/excl_.../xl/worksheets/sheetN.xml.tmp: no space left on device`);
+  only in a narrow band after staging (testdb: 290-310 KiB free) does it print `write
+  <copy>: no space left on device` lines on stdout and write a truncated workbook with exit
+  0. The port needs room only for its copy: with less room than the workbook it fails (exit
+  1, `write <dir>/tbls.xlsx<random>: no space left on device`), a subset of Go's failures;
+  with more it writes the whole workbook (exit 0). Proof: a tmpfs `TMPDIR` with go-graphviz's
+  cache primed and 0-320 KiB free, Go and the front door side by side (testdb: Go exit 1 up
+  to 284 KiB, truncated exit 0 at 292-300 KiB; the port exit 1 up to 20 KiB, whole workbook
+  from 24 KiB).
+- Too few file descriptors (`ulimit -n` 10 to ~40 for testdb): Go's createZip keeps every
+  staged file open (deferred closes), prints `open <dir>/excl_.../xl/...: too many open
+  files` on stdout for each part it cannot open and writes a workbook without those parts,
+  exit 0. The port opens one file and writes the whole workbook.
+Remaining declines in the crate: a temporary-directory error message when the directory name
+is not UTF-8 (the message needs Go's bytes, which `schema_rs::Error` cannot carry; `cmd-rs`
+would have to pass them as `Fail::GoBytes`). In `cmd-rs` (not this crate): `xlsx with
+RLIMIT_FSIZE set` and a failed write of `-o` for xlsx.
+Adversarial verification (2026-12-11, package xlsx-ids): re-ran every proof (ADR-015
+comparison 7,025 cases / 7,530 workbooks / 76,345 parts, 0 mismatches; `tests/fold.rs`,
+`tests/zip64.rs`, `tests/deterministic.rs`) and added: 200,000 random names (non-starter runs,
+compatibility characters, Hangul, Go-unassigned runes, cased letters) keyed by Go's
+`strings.ToLower(norm.NFKC.Bytes(...))`: 0 differences; 92 front-door cases vs Go `./tbls`
+(testdb and 15 adversarial JSON schemas: NFKC/case duplicates, 31-rune truncation collisions,
+`Tables` sheet collisions, XML-special and control characters, 250 tables, 40,000-character
+cells, non-starter runs, dict translations; `--table/--include/--exclude/--sort/--label`,
+viewpoints, `--when`, `-t XLSX`, `-o` errors; 29 TMPDIR forms incl. missing, file, symlinks,
+read-only, too long, `/dev/null`; `DEBUG=1`): identical but for the approved deviations
+(numbered ids, `excl_1` in mkdir errors, ADR-025 `DEBUG`) and the unclean-TMPDIR one above;
+determinism: the same bytes for 24 inputs under three TZ/locale settings, and the leaked copy
+equals the output. Fixed: the ignored copy-write failure (Go exit 1 there), the unknown-errno
+decline, mkdir mode; `fold::key` no longer lowercases a rune Go's tables leave unassigned
+(Rust's tables may be newer); the comparison (`tests/common`, `xlsx_compare`) renumbered any
+quoted `"rIdN"`, so a table named `rId3` made it report a difference against Go: it now
+renumbers only the ` Id="..."`/` r:id="..."` attributes (`tests/deterministic.rs`
+`canon_keeps_id_shaped_names`).
+Consequences: an `out -t xlsx -o out.xlsx` case and an `out -t xlsx` (stdout) case are proposed
+in `research/obligations-proposed-inputs.jsonl`. Their recorded Go bytes cannot match any
+other run (Go's ids), so at re-recording their expected stdout/file come from the Rust build,
+after `xlsx_compare` reports `same` against the Go workbook of the same run: they are listed
+as approved deviations (D15), like the ER images of ADR-013.

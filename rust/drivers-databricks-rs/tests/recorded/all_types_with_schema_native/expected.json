@@ -53,7 +53,7 @@
   }
  ],
  "go_rows": 1,
- "unsupported_cells": 1,
+ "unsupported_cells": 0,
  "rows": [
   [
    "true",
@@ -65,7 +65,7 @@
    "2.2",
    "stringval",
    "2021-07-01T05:43:28Z",
-   "<UNSUPPORTED>",
+   "\u001a􏾿",
    "[1,2,3]",
    "{\"key1\":1}",
    "{\"Field1\":77,\"Field2\":\"2020-12-31 00:00:00 +0000 UTC\"}",

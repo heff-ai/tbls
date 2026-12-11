@@ -169,10 +169,16 @@ fn go_equal(a: &Val<'_>, b: &Val<'_>) -> Result<bool, CallErr> {
         (Data::Iface(x), Data::Iface(y)) => match (x, y) {
             (None, None) => Ok(true),
             (Some(x), Some(y)) => {
+                // runtime.efaceeq: different dynamic types are unequal; the same uncomparable
+                // dynamic type panics (recovered by safeCall into the call's error).
+                if !same_type(&x.ty, &y.ty) {
+                    return Ok(false);
+                }
                 if !x.ty.comparable {
-                    return Err(CallErr::Unsupported(
-                        "comparing interfaces holding uncomparable values".into(),
-                    ));
+                    return Err(CallErr::Go(format!(
+                        "runtime error: comparing uncomparable type {}",
+                        x.ty.name
+                    )));
                 }
                 go_equal(x, y)
             }
@@ -186,8 +192,10 @@ fn go_equal(a: &Val<'_>, b: &Val<'_>) -> Result<bool, CallErr> {
             }
             Ok(true)
         }
-        _ => Err(CallErr::Unsupported(format!(
-            "comparing values of type {}",
+        // Callers reach here only for comparable kinds (the checks before go_equal reject
+        // slices, maps and funcs), whose data always matches one arm above.
+        _ => Err(CallErr::Go(format!(
+            "internal error: comparing values of type {}",
             a.ty.name
         ))),
     }
@@ -676,7 +684,11 @@ pub(crate) fn call_builtin<'a>(name: &str, argv: &[V<'a>]) -> CallResult<'a> {
         "le" => Ok(Some(Val::bool_(le(&argv[0], &argv[1])?))),
         "gt" => Ok(Some(Val::bool_(!le(&argv[0], &argv[1])?))),
         "ge" => Ok(Some(Val::bool_(!lt(&argv[0], &argv[1])?))),
-        _ => Err(CallErr::Unsupported(format!("builtin {name}"))),
+        // Only the names of Go's builtin FuncMap reach here (the parser resolves functions
+        // against that table): an internal error, never a fallback.
+        _ => Err(CallErr::Go(format!(
+            "internal error: unknown builtin {name}"
+        ))),
     }
 }
 

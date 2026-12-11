@@ -1295,6 +1295,13 @@ Path relative to `rust/`. Reason is the decline text (format placeholders kept).
 
 ### output-xlsx-rs (8 sites)
 
+Closed 2026-12-11 (wave 9 package A3, ADR-028): sheet-name keys (Go's NFKC algorithm), Zip64,
+the temporary-directory errors (Go texts) and the nil-file crash (ADR-024). Verifier pass
+(2026-12-11): an errno without a Go text now gives the Rust text (both fail on the same call)
+and a failed write of the copy fails the command (exit 1) instead of being ignored. Remaining:
+a temporary-directory error message when its name is not UTF-8 (the bytes need `cmd-rs` to
+carry a Go-bytes message, `Fail::GoBytes`).
+
 | Site | Reason | Cat | Likelihood | Group |
 |---|---|---|---|---|
 | `output-xlsx-rs/src/excl.rs:229` | sheet name {name:?} holds a character whose NFKC/lowercase key differs between Go and Rust | E | exotic | G107 |

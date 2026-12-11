@@ -33,12 +33,6 @@ fn tz_child() {
 
 #[test]
 fn tz_matches_go() {
-    // Recorded against Go on the development machine (its resolver, CA files, zoneinfo):
-    // skipped where `TBLS_RUST_CI` is set (the GitHub workflow `rust-port.yml`).
-    if std::env::var_os("TBLS_RUST_CI").is_some() {
-        eprintln!("skipped: machine-recorded differential (TBLS_RUST_CI)");
-        return;
-    }
     let dir = env!("CARGO_MANIFEST_DIR");
     let table: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(format!("{dir}/tests/fixtures/tz_table.json")).unwrap(),

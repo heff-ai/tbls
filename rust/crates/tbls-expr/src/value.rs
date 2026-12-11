@@ -393,16 +393,26 @@ fn write_v(out: &mut Vec<u8>, v: &V, env: &Env, depth: usize) -> VResult<()> {
     Ok(())
 }
 
+/// The environment's entries as Go's bytes, sorted by key bytes (fmt and encoding/json order
+/// map[string]string keys that way). The map holds gobytes-escaped texts.
+pub fn env_sorted(env: &Env) -> Vec<(Vec<u8>, Vec<u8>)> {
+    let mut v: Vec<(Vec<u8>, Vec<u8>)> = env
+        .iter()
+        .map(|(k, x)| (crate::gobytes::unesc(k), crate::gobytes::unesc(x)))
+        .collect();
+    v.sort();
+    v
+}
+
 fn write_env(out: &mut Vec<u8>, env: &Env) {
     push(out, "map[");
-    // BTreeMap<String,..> orders by bytes, like fmt's sorted map printing.
-    for (i, (k, v)) in env.iter().enumerate() {
+    for (i, (k, v)) in env_sorted(env).iter().enumerate() {
         if i > 0 {
             out.push(b' ');
         }
-        push(out, k);
+        out.extend_from_slice(k);
         out.push(b':');
-        push(out, v);
+        out.extend_from_slice(v);
     }
     out.push(b']');
 }

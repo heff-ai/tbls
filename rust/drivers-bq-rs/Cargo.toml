@@ -18,6 +18,10 @@ schema-rs = { path = "../schema-rs" }
 gcpauth = { path = "../crates/gcpauth", features = ["gohttp"] }
 gohttp = { path = "../crates/gohttp" }
 goslog = { path = "../crates/goslog" }
+# Go's time.Local with the embedded tzdata (timetzdata) for log-line times.
+tbls-expr = { path = "../crates/tbls-expr" }
+# strconv.Quote with Go's IsPrint tables.
+gojson = { path = "../crates/gojson" }
 
 [dev-dependencies]
 datasource-rs = { path = "../datasource-rs" }

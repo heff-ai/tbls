@@ -168,8 +168,8 @@ pub fn parse_int(s: &str, base: u32) -> Result<i64, NumErr> {
 }
 
 /// Go `strconv.ParseFloat(s, 64)` acceptance: `Ok(())` for a valid in-range number,
-/// `Err(Range)` on overflow, `Err(Syntax)` otherwise. `Err(None)`-like ambiguity (a hex
-/// float right at the overflow boundary) is reported as `None`.
+/// `Err(Range)` on overflow, `Err(Syntax)` otherwise. Always `Some` (the `Option` is kept for
+/// the callers).
 pub fn parse_float_check(s: &str) -> Option<Result<(), NumErr>> {
     let b = s.as_bytes();
     // special(): inf/infinity/nan (case-insensitive, optional sign), whole string.
@@ -312,15 +312,16 @@ pub fn parse_float_check(s: &str) -> Option<Result<(), NumErr>> {
         if bits <= 53 && !trunc {
             return Some(Ok(()));
         }
-        // Right at the boundary: rounding decides; not reproduced.
-        return None;
+        // Right at the boundary: rounding decides (Go's atofHex, ported in parse_hex_float).
+        return Some(parse_hex_float(s).map(|_| ()));
     }
     // Decimal: Rust's correctly rounded parser agrees with Go on overflow.
     let txt = s.replace('_', "");
+    // The text passed the grammar above, which Rust's parser accepts.
     match txt.parse::<f64>() {
         Ok(f) if f.is_infinite() => Some(Err(NumErr::Range)),
         Ok(_) => Some(Ok(())),
-        Err(_) => None,
+        Err(_) => Some(Err(NumErr::Syntax)),
     }
 }
 
@@ -588,8 +589,8 @@ fn parse_hex_float(s: &str) -> Result<f64, NumErr> {
 }
 
 /// Go `strconv.ParseFloat(s, 64)`: `Ok(f)`, `Err(Syntax)` (Go returns 0) or `Err(Range)`
-/// (Go returns ±Inf). `None` where this port does not compute the value.
-pub fn go_parse_float(s: &str) -> Option<Result<f64, NumErr>> {
+/// (Go returns ±Inf).
+pub fn go_parse_float(s: &str) -> Result<f64, NumErr> {
     // special(): inf/infinity/nan (no underscores).
     {
         let t = s.strip_prefix('+').unwrap_or(s);
@@ -600,37 +601,38 @@ pub fn go_parse_float(s: &str) -> Option<Result<f64, NumErr>> {
         let signed = s.starts_with(['+', '-']);
         let lb = body.to_ascii_lowercase();
         if lb == "inf" || lb == "infinity" {
-            return Some(Ok(if neg {
+            return Ok(if neg {
                 f64::NEG_INFINITY
             } else {
                 f64::INFINITY
-            }));
+            });
         }
         if lb == "nan" && !signed {
-            return Some(Ok(f64::NAN));
+            return Ok(f64::NAN);
         }
     }
     let body = s.strip_prefix(['+', '-']).unwrap_or(s);
     if body.len() > 2 && body.as_bytes()[0] == b'0' && (body.as_bytes()[1] | 0x20) == b'x' {
         let r = parse_hex_float(s);
         if s.contains('_') && r.is_ok() && !underscore_ok(s) {
-            return Some(Err(NumErr::Syntax));
+            return Err(NumErr::Syntax);
         }
-        return Some(r);
+        return r;
     }
     let owned;
     let t = if s.contains('_') {
         if !underscore_ok(s) {
-            return Some(Err(NumErr::Syntax));
+            return Err(NumErr::Syntax);
         }
         owned = s.replace('_', "");
         owned.as_str()
     } else {
         s
     };
-    match parse_float_check(t)? {
-        Err(e) => Some(Err(e)),
-        Ok(()) => t.parse::<f64>().ok().map(Ok),
+    match parse_float_check(t) {
+        Some(Err(e)) => Err(e),
+        // A valid decimal (the check's grammar), which Rust parses with Go's rounding.
+        _ => Ok(t.parse::<f64>().unwrap_or(0.0)),
     }
 }
 

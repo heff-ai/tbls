@@ -194,6 +194,9 @@ pub struct TypeInfo {
     pub key: Option<Type>,
     /// Struct fields in declaration order.
     pub fields: Vec<FieldInfo>,
+    /// Struct field types, parallel to `fields` (needed only for the struct's zero value;
+    /// empty when the caller does not describe them).
+    pub field_types: Vec<Type>,
     /// Declared methods (value and pointer receivers).
     pub methods: Vec<MethodInfo>,
     /// Function types: the signature.
@@ -221,6 +224,7 @@ impl TypeInfo {
             elem: None,
             key: None,
             fields: Vec::new(),
+            field_types: Vec::new(),
             methods: Vec::new(),
             sig: None,
             iface: Vec::new(),
@@ -577,6 +581,15 @@ impl<'a> Val<'a> {
             Kind::Ptr => Data::Ptr(None),
             Kind::Interface => Data::Iface(None),
             Kind::Func => Data::Func(None),
+            // A zero struct: every field's zero value (needs the field types).
+            Kind::Struct if ty.field_types.len() == ty.fields.len() => {
+                let fields = ty
+                    .field_types
+                    .iter()
+                    .map(Val::zero)
+                    .collect::<Option<Vec<_>>>()?;
+                return Some(Val::struct_(ty.clone(), fields));
+            }
             _ => return None,
         };
         Some(Val::new(ty.clone(), data))

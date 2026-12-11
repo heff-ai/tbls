@@ -2,7 +2,7 @@
 //! bytes, text encoding, database size), committed frames of a `-wal` file (the recovery
 //! `walIndexRecover` does), table and index B-trees with overflow chains, and records.
 //!
-//! Every inconsistency is reported as `Error::Unsupported` ("database disk image is
+//! Every inconsistency is reported as `Error::Sqlite` ("database disk image is
 //! malformed" in SQLite), never as a panic: all offsets are checked, page cycles and depth are
 //! bounded, and arithmetic is checked.
 
@@ -39,7 +39,9 @@ pub struct MasterRow {
 }
 
 fn malformed(what: impl std::fmt::Display) -> Error {
-    Error::Unsupported(format!("database disk image is malformed: {what}"))
+    // SQLITE_CORRUPT: SQLite's message carries no detail.
+    let _ = what.to_string();
+    Error::Sqlite("database disk image is malformed".into())
 }
 
 fn be16(b: &[u8], at: usize) -> Option<u32> {
@@ -176,7 +178,7 @@ fn read_base(base: &mut Base, off: u64, buf: &mut [u8]) -> Result<(), Error> {
         }
         Base::File(f) => {
             f.seek(SeekFrom::Start(off))
-                .map_err(|e| Error::Unsupported(format!("disk I/O error: {e}")))?;
+                .map_err(|e| Error::os("disk I/O error", &e))?;
             let mut got = 0;
             while got < buf.len() {
                 let Some(rest) = buf.get_mut(got..) else {
@@ -186,7 +188,7 @@ fn read_base(base: &mut Base, off: u64, buf: &mut [u8]) -> Result<(), Error> {
                     Ok(0) => break,
                     Ok(n) => got += n,
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                    Err(e) => return Err(Error::Unsupported(format!("disk I/O error: {e}"))),
+                    Err(e) => return Err(Error::os("disk I/O error", &e)),
                 }
             }
             Ok(())
@@ -421,9 +423,14 @@ fn wal_recover(data: Vec<u8>) -> Result<Option<Wal>, Error> {
         return Ok(None);
     }
     if version != 3_007_000 {
-        return Err(Error::Unsupported(
-            "unable to open database file: unknown WAL version".into(),
-        ));
+        // walIndexRecover: SQLITE_CANTOPEN; go-sqlite3 appends the thread's errno, which is
+        // the ENOENT of SQLite's earlier probe for the journal (observed with the Go build:
+        // `unable to open database file: no such file or directory`).
+        return Err(Error::Os {
+            prefix: "unable to open database file".into(),
+            code: Some(2),
+            detail: "no such file or directory".into(),
+        });
     }
     let salt = h.get(16..24).map(<[u8]>::to_vec).unwrap_or_default();
     let ps = sz_page as usize;
@@ -493,8 +500,7 @@ impl Pager {
     /// temporary database and reads it alone, without its `-wal` or `-journal`.
     /// `opts.read_only`: a hot journal cannot be rolled back (`SQLITE_READONLY_ROLLBACK`).
     pub fn open(path: &Path, opts: crate::OpenOptions) -> Result<Pager, Error> {
-        let f = File::open(path)
-            .map_err(|e| Error::Unsupported(format!("unable to open database file: {e}")))?;
+        let f = File::open(path).map_err(|e| Error::os("unable to open database file", &e))?;
         if opts.immutable {
             return Pager::new(Source::new(Base::File(f)), Vec::new(), None, false);
         }
@@ -503,33 +509,35 @@ impl Pager {
             p.push(suffix);
             std::path::PathBuf::from(p)
         };
-        let journal = match std::fs::symlink_metadata(side("-journal")) {
-            Ok(m) if m.is_file() => std::fs::read(side("-journal")).ok(),
-            Ok(_) => {
-                return Err(Error::Unsupported(
-                    "the -journal is not a regular file".into(),
-                ));
-            }
-            Err(_) => None,
+        // The caller decided whether the -journal is hot (another process's RESERVED lock
+        // makes it not hot: `opts.journal_not_hot`); one that is not a regular file is not
+        // played back (the caller reports what SQLite does with it).
+        let journal = match std::fs::metadata(side("-journal")) {
+            Ok(m) if m.is_file() && !opts.journal_not_hot => std::fs::read(side("-journal")).ok(),
+            _ => None,
         };
         let mut wal_data = Vec::new();
         if let Ok(mut w) = File::open(side("-wal")) {
             w.read_to_end(&mut wal_data)
-                .map_err(|e| Error::Unsupported(format!("disk I/O error: {e}")))?;
+                .map_err(|e| Error::os("disk I/O error", &e))?;
         }
-        Pager::new(
+        let mut p = Pager::new(
             Source::new(Base::File(f)),
             wal_data,
             journal,
             opts.read_only,
-        )
+        )?;
+        // The journal's size as `current_fingerprint` sees it (also when it cannot be read).
+        p.fingerprint.2 = std::fs::metadata(side("-journal")).ok().map(|m| m.len());
+        Ok(p)
     }
 
     /// The database file as this reader sees it after a hot journal's in-memory rollback
     /// (before the WAL): the bytes SQLite's `pager_playback` leaves in the file.
     pub fn file_image(&mut self) -> Result<Vec<u8>, Error> {
         let n = usize::try_from(self.src.len())
-            .map_err(|_| Error::Unsupported("database file too large".into()))?;
+            // The image of a file that does not fit in memory (only on 32-bit hosts).
+            .map_err(|_| Error::Sqlite("out of memory".into()))?;
         let mut v = vec![0u8; n];
         self.src.read_at(0, &mut v)?;
         Ok(v)
@@ -658,9 +666,8 @@ impl Pager {
         if let Some(w) = &p.wal
             && p.page_size != w.data.get(8..12).and_then(|b| be32(b, 0)).unwrap_or(0) as usize
         {
-            return Err(Error::Unsupported(
-                "WAL page size differs from the database page size".into(),
-            ));
+            // Valid frames of another page size than page 1 declares: corrupt.
+            return Err(Error::Sqlite("database disk image is malformed".into()));
         }
         // sqlite3InitOne: schema format and text encoding.
         let file_format = be32(&h, 44).unwrap_or(0);

@@ -19,6 +19,18 @@ goexec = { path = "../crates/goexec" }
 # Go's net/http client, crypto/tls and x509 (system roots, SSL_CERT_FILE), pure Rust
 # (rustls on the RustCrypto provider; ADR-011).
 gohttp = { path = "../crates/gohttp" }
+# Where Go panics (null tree/blob responses, symlink cycles): first line, exit 2 (D7).
+godiag = { path = "../crates/godiag" }
+# Go's time package (time.Local zones and Time.String for the rate-limit message,
+# time.Parse for github.Timestamp and the installation token's expires_at).
+tbls-expr = { path = "../crates/tbls-expr" }
+# GitHub App JWTs: PEM decoding, RSA key parsing as Go's x509, RS256 (RustCrypto).
+gcpauth = { path = "../crates/gcpauth" }
+# filepath.Join of the running OS (go-gh config paths).
+gosys = { path = "../crates/gosys" }
+# go-gh config.yml / hosts.yml: yaml.v3 is a Go port of libyaml; this is a pure-Rust
+# port of it (no dependencies, no C).
+libyaml-safer = { path = "vendor/libyaml-safer" }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

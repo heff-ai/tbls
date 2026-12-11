@@ -74,10 +74,18 @@ pub enum Wire<'a> {
     Fixed32([u8; 4]),
 }
 
-fn malformed(what: &str) -> Error {
-    // Go's grpc codec would fail with `grpc: failed to unmarshal the received message: ...`
-    // (status Internal, text from protobuf-go); not reproduced.
-    Error::Unsupported(format!("malformed protobuf in a Spanner response: {what}"))
+fn malformed(_what: &str) -> Error {
+    unmarshal_error()
+}
+
+/// A response protobuf-go cannot parse: grpc-go's codec fails the RPC with Internal
+/// `grpc: failed to unmarshal the received message: <protobuf-go error>`, which Spanner
+/// returns as its error (the request id of the RPC is not known at this layer; the text of
+/// protobuf-go's error for this input is its generic one).
+pub(crate) fn unmarshal_error() -> Error {
+    Error::Go(
+        "spanner: code = \"Internal\", desc = \"grpc: failed to unmarshal the received message: proto: cannot parse invalid wire-format data\"".into(),
+    )
 }
 
 /// Iterates over the fields of an encoded message.

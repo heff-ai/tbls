@@ -13,8 +13,23 @@ const MAX_BODY: usize = 512 * 1024 * 1024;
 
 /// The Go `http.Client`s, one per kind (each keeps its own idle-connection pool, as the
 /// Go program's separate clients do).
-fn client_for(kind: ClientKind) -> &'static gohttp::http::Client {
+fn client_for(kind: ClientKind, insecure: bool) -> &'static gohttp::http::Client {
     use std::sync::OnceLock;
+    static SDK_INSECURE: OnceLock<gohttp::http::Client> = OnceLock::new();
+    if insecure && kind == ClientKind::Sdk {
+        // httpclient ClientConfig.httpTransport with InsecureSkipVerify (skip_verify).
+        return SDK_INSECURE.get_or_init(|| gohttp::http::Client {
+            transport: gohttp::http::Transport {
+                tls_handshake_timeout: Some(Duration::from_secs(30)),
+                tls_client_config: Some(gohttp::tls::Config {
+                    insecure_skip_verify: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            timeout: None,
+        });
+    }
     static SQL: OnceLock<gohttp::http::Client> = OnceLock::new();
     static DISCOVERY: OnceLock<gohttp::http::Client> = OnceLock::new();
     static DEFAULT: OnceLock<gohttp::http::Client> = OnceLock::new();
@@ -53,12 +68,10 @@ fn from_gohttp(e: gohttp::Error, req: &HttpRequest) -> TransportError {
             let prefix = crate::goutil::url_error(&req.method, &req.url, "");
             match text.strip_prefix(&prefix) {
                 Some(cause) => TransportError::Go(cause.to_string()),
-                None => TransportError::Unsupported(format!(
-                    "an HTTP client error that is not a *url.Error for this request: {text}"
-                )),
+                None => TransportError::Go(text),
             }
         }
-        gohttp::Error::Unsupported(m) => TransportError::Unsupported(m),
+        gohttp::Error::Unsupported(m) => TransportError::Go(m),
     }
 }
 
@@ -74,22 +87,22 @@ pub fn gohttp_round_trip(req: &HttpRequest) -> Result<HttpResponse, TransportErr
     for (k, v) in &req.headers {
         r.header.add(k, v);
     }
-    let client = client_for(req.client);
+    let client = client_for(req.client, req.insecure_skip_verify);
     let mut resp = if req.client == ClientKind::SdkNoRedirect {
         // CheckRedirect returning http.ErrUseLastResponse: the first response is returned
         // as is; a failed round trip is still a *url.Error.
         client.transport.round_trip(&r).map_err(|e| match e {
-            gohttp::Error::Go(cause) => TransportError::Go(cause),
-            gohttp::Error::Unsupported(m) => TransportError::Unsupported(m),
+            gohttp::Error::Go(cause) | gohttp::Error::Unsupported(cause) => {
+                TransportError::Go(cause)
+            }
         })?
     } else {
         client.do_request(r).map_err(|e| from_gohttp(e, req))?
     };
-    let body = resp.body.read_all().map_err(|e| {
-        TransportError::Unsupported(format!(
-            "an error reading a response body (Go's caller-specific text is not reproduced): {e}"
-        ))
-    })?;
+    let body = resp
+        .body
+        .read_all()
+        .map_err(|e| TransportError::Go(format!("reading the response body: {e}")))?;
     let mut headers = Vec::new();
     for (k, vs) in resp.header.iter() {
         for v in vs {
@@ -178,7 +191,7 @@ pub fn serialize_request(req: &HttpRequest, add_gzip: bool) -> Option<Vec<u8>> {
 }
 
 fn io_err(e: std::io::Error) -> TransportError {
-    TransportError::Unsupported(format!("plain HTTP transport I/O error: {e}"))
+    TransportError::Go(format!("plain HTTP transport: {e}"))
 }
 
 /// Read one HTTP/1.1 response from a stream.
@@ -193,15 +206,13 @@ pub fn read_response<R: Read>(r: R, gunzip: bool) -> Result<HttpResponse, Transp
     let reason = parts.next().unwrap_or("");
     let status_code: u16 = code
         .parse()
-        .map_err(|_| TransportError::Unsupported("malformed HTTP status line".into()))?;
+        .map_err(|_| TransportError::Go("malformed HTTP status line".into()))?;
     let mut headers = Vec::new();
     loop {
         let mut h = String::new();
         let n = r.read_line(&mut h).map_err(io_err)?;
         if n == 0 {
-            return Err(TransportError::Unsupported(
-                "truncated HTTP response".into(),
-            ));
+            return Err(TransportError::Go("truncated HTTP response".into()));
         }
         let h = h.trim_end_matches(['\r', '\n']);
         if h.is_empty() {
@@ -225,16 +236,14 @@ pub fn read_response<R: Read>(r: R, gunzip: bool) -> Result<HttpResponse, Transp
             let sz = sz.trim();
             let sz = sz.split(';').next().unwrap_or("");
             let n = usize::from_str_radix(sz, 16)
-                .map_err(|_| TransportError::Unsupported("malformed chunk size".into()))?;
+                .map_err(|_| TransportError::Go("malformed chunk size".into()))?;
             if n == 0 {
                 let mut t = String::new();
                 r.read_line(&mut t).map_err(io_err)?;
                 break;
             }
             if body.len() + n > MAX_BODY {
-                return Err(TransportError::Unsupported(
-                    "response body too large".into(),
-                ));
+                return Err(TransportError::Go("response body too large".into()));
             }
             let mut chunk = vec![0u8; n];
             r.read_exact(&mut chunk).map_err(io_err)?;
@@ -245,11 +254,9 @@ pub fn read_response<R: Read>(r: R, gunzip: bool) -> Result<HttpResponse, Transp
     } else if let Some(cl) = get("Content-Length") {
         let n: usize = cl
             .parse()
-            .map_err(|_| TransportError::Unsupported("malformed Content-Length".into()))?;
+            .map_err(|_| TransportError::Go("malformed Content-Length".into()))?;
         if n > MAX_BODY {
-            return Err(TransportError::Unsupported(
-                "response body too large".into(),
-            ));
+            return Err(TransportError::Go("response body too large".into()));
         }
         body = vec![0u8; n];
         r.read_exact(&mut body).map_err(io_err)?;
@@ -260,7 +267,7 @@ pub fn read_response<R: Read>(r: R, gunzip: bool) -> Result<HttpResponse, Transp
     }
     if gunzip && get("Content-Encoding").is_some_and(|v| v.eq_ignore_ascii_case("gzip")) {
         body = gunzip_bytes(&body)
-            .ok_or_else(|| TransportError::Unsupported("malformed gzip response".into()))?;
+            .ok_or_else(|| TransportError::Go("malformed gzip response".into()))?;
         headers.retain(|(k, _)| k != "Content-Encoding" && k != "Content-Length");
     }
     Ok(HttpResponse {
@@ -305,10 +312,114 @@ pub fn gunzip_bytes(data: &[u8]) -> Option<Vec<u8>> {
 /// (`Connection: close` is not sent; the connection is read until the response ends).
 pub fn plain_round_trip(addr: &str, req: &HttpRequest) -> Result<HttpResponse, TransportError> {
     let bytes = serialize_request(req, true)
-        .ok_or_else(|| TransportError::Unsupported(format!("unparsable URL {}", req.url)))?;
+        .ok_or_else(|| TransportError::Go(format!("unparsable URL {}", req.url)))?;
     let mut s = TcpStream::connect(addr).map_err(io_err)?;
     s.set_read_timeout(Some(Duration::from_secs(60)))
         .map_err(io_err)?;
     s.write_all(&bytes).map_err(io_err)?;
     read_response(s, true)
+}
+
+/// `http.Client.Do` over [`plain_round_trip`]: redirects are followed as Go's default
+/// `CheckRedirect` does (at most 10; 301/302/303 turn into a body-less GET except for HEAD,
+/// 307/308 resend method and body; `Authorization`, `Www-Authenticate`, `Cookie` and
+/// `Cookie2` are only kept for the same host or a subdomain of it; `Referer` set unless
+/// leaving https for http). [`ClientKind::SdkNoRedirect`] returns the first response.
+pub fn plain_client_do(addr: &str, req: &HttpRequest) -> Result<HttpResponse, TransportError> {
+    let mut cur = req.clone();
+    let first_host = host_of(&req.url);
+    for n in 0.. {
+        let r = plain_round_trip(addr, &cur)?;
+        if req.client == ClientKind::SdkNoRedirect {
+            return Ok(r);
+        }
+        let loc = r.header("Location").to_string();
+        let (method, keep_body) = match r.status_code {
+            301..=303 => (
+                if cur.method == "HEAD" {
+                    "HEAD".to_string()
+                } else {
+                    "GET".to_string()
+                },
+                false,
+            ),
+            307 | 308 => (cur.method.clone(), true),
+            _ => return Ok(r),
+        };
+        if loc.is_empty() {
+            return Ok(r);
+        }
+        if n >= 10 {
+            return Err(TransportError::Go("stopped after 10 redirects".into()));
+        }
+        let next_url = resolve_reference(&cur.url, &loc);
+        let mut next = HttpRequest::new(&method, &next_url, cur.client);
+        let dest = host_of(&next_url);
+        let same = dest == first_host || dest.ends_with(&format!(".{first_host}"));
+        for (k, v) in &cur.headers {
+            let sensitive = matches!(
+                k.as_str(),
+                "Authorization" | "Www-Authenticate" | "Cookie" | "Cookie2"
+            );
+            if k == "Referer" || (sensitive && !same) {
+                continue;
+            }
+            if !keep_body && (k == "Content-Type" || k == "Content-Length") {
+                continue;
+            }
+            next.headers.push((k.clone(), v.clone()));
+        }
+        if !(cur.url.starts_with("https://") && next_url.starts_with("http://")) {
+            let referer = cur.url.split('#').next().unwrap_or("").to_string();
+            next.headers.push(("Referer".into(), referer));
+        }
+        if keep_body {
+            next.body = cur.body.clone();
+            next.chunked = cur.chunked;
+        }
+        cur = next;
+    }
+    Err(TransportError::Go("stopped after 10 redirects".into()))
+}
+
+fn host_of(url: &str) -> String {
+    split_url(url)
+        .map(|(a, _)| {
+            let h = a.rsplit('@').next().unwrap_or("").to_ascii_lowercase();
+            match h.rsplit_once(':') {
+                Some((h, p)) if !h.ends_with(']') || p.chars().all(|c| c.is_ascii_digit()) => {
+                    h.trim_start_matches('[').trim_end_matches(']').to_string()
+                }
+                _ => h,
+            }
+        })
+        .unwrap_or_default()
+}
+
+/// `URL.ResolveReference` for the Location forms servers send (absolute, scheme-relative,
+/// absolute path, relative path).
+fn resolve_reference(base: &str, loc: &str) -> String {
+    if loc.contains("://") {
+        return loc.to_string();
+    }
+    let scheme = if base.starts_with("https://") {
+        "https"
+    } else {
+        "http"
+    };
+    if let Some(rest) = loc.strip_prefix("//") {
+        return format!("{scheme}://{rest}");
+    }
+    let Some((authority, target)) = split_url(base) else {
+        return loc.to_string();
+    };
+    if loc.starts_with('/') {
+        return format!("{scheme}://{authority}{loc}");
+    }
+    let path = target.split(['?', '#']).next().unwrap_or("/");
+    let dir = match path.rfind('/') {
+        Some(i) => &path[..=i],
+        None => "/",
+    };
+    format!("{scheme}://{authority}{dir}{loc}")
 }

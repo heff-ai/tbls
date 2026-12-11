@@ -3,8 +3,8 @@
 //! `googleapi.CheckResponseWithBody` error texts, against the Go oracle
 //! (`tests/probes/jsoncheck.go.txt`, Go 1.27.3, cloud.google.com/go/bigquery v1.86.2) over a
 //! random mutation corpus of realistic bodies (`tests/fixtures/json/corpus.jsonl`, generated
-//! by `tests/probes/gen_corpus.py`). A Go panic must be a Rust `Unsupported`; any other
-//! Rust decline is counted and must stay within the documented list.
+//! by `tests/probes/gen_corpus.py`). A Go panic must be a Rust `Unsupported` carrying the
+//! recorded crash (first line, exit 2); nothing else may decline.
 
 #![allow(
     clippy::unwrap_used,
@@ -83,7 +83,6 @@ fn run(root: &str, doc: &[u8], status: u16) -> Out {
     let v = match testing::unmarshal(doc, ty) {
         Ok(v) => v,
         Err(DecodeError::Go(t)) => return Out::Value(json!({"err": t})),
-        Err(DecodeError::Unsupported(u)) => return Out::Unsupported(u),
     };
     let conv = |e: Error| match e {
         Error::Go(t) => Out::Value(json!({"convErr": t})),
@@ -163,12 +162,6 @@ fn json_corpus_matches_go() {
         bad.len()
     );
     assert!(bad.is_empty(), "{} mismatches", bad.len());
-    // Other declines: error bodies with invalid UTF-8 (Go prints the raw bytes) and gensupport
-    // float errors after another decoding error (precedence in json/v2's legacy mode).
-    assert!(
-        declined.iter().all(|(_, u, _)| u.contains("gensupport")
-            || u.contains("custom UnmarshalJSON")
-            || u.contains("not valid UTF-8")),
-        "unexpected declines"
-    );
+    // Nothing declines any more (wave 11): every case is identical or Go's panic.
+    assert!(declined.is_empty(), "unexpected declines");
 }

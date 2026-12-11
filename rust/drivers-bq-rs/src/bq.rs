@@ -67,8 +67,88 @@ pub fn process_ctx(env: &[(String, String)]) -> gcpauth::Ctx {
             overlay: env.to_vec(),
         }),
         clock: Arc::new(gcpauth::SystemClock),
-        process: gcpauth::ProcessState::global(),
+        process: process_state(),
     }
+}
+
+/// The process state of the auth libraries. Where `time.Local` comes from Go's embedded
+/// tzdata (a `TZ` zone the system does not have) or an invalid `TZ` (Go: UTC), the log-line
+/// time is formatted with `tbls_expr::gotime` (Go's `initLocal` with the `timetzdata` build
+/// tag) instead of the system zone files.
+fn process_state() -> Arc<gcpauth::ProcessState> {
+    if gcpauth::internallog::local_zone_supported() {
+        return gcpauth::ProcessState::global();
+    }
+    static STATE: std::sync::OnceLock<Arc<gcpauth::ProcessState>> = std::sync::OnceLock::new();
+    STATE
+        .get_or_init(|| {
+            let mut p = gcpauth::ProcessState::new();
+            p.log_time = Arc::new(local_rfc3339_now);
+            Arc::new(p)
+        })
+        .clone()
+}
+
+/// `time.Now().Format(time.RFC3339)` in Go's `time.Local`.
+pub fn local_rfc3339_now() -> String {
+    use tbls_expr::gotime;
+    let tz = std::env::var_os("TZ").map(|v| v.to_string_lossy().into_owned());
+    let loc = Arc::new(gotime::local_for_tz(tz.as_deref()));
+    let t = gotime::now().in_(loc);
+    String::from_utf8_lossy(&t.format(b"2006-01-02T15:04:05Z07:00")).into_owned()
+}
+
+/// `bigquery.DetectProjectID`.
+pub const DETECT_PROJECT_ID: &str = "*detect-project-id*";
+
+/// `cloud.google.com/go/internal/detect.ProjectID(ctx, DetectProjectID, "", opts...)` with
+/// tbls' options: `GOOGLE_CLOUD_PROJECT`, else the project of the credentials
+/// `transport.Creds` returns for them: `GOOGLE_APPLICATION_CREDENTIALS_JSON`'s
+/// `project_id` (`option.WithCredentials`), none for an impersonated token source
+/// (`option.WithTokenSource`), else `google.FindDefaultCredentials` (the credentials file's
+/// `project_id`, a client-secrets file has none, or the metadata server's project on GCE).
+fn detect_project_id(ctx: &gcpauth::Ctx) -> Result<String> {
+    let env_project = ctx.env.get("GOOGLE_CLOUD_PROJECT");
+    if !env_project.is_empty() {
+        return Ok(env_project);
+    }
+    let json_project = |json: &[u8]| -> String {
+        // ConfigFromJSON first: a "web" / "installed" client-secrets file has no project.
+        if let Ok(node) = gcpauth::gojson::parse(json)
+            && let gcpauth::gojson::Kind::Object(m) = &node.kind
+            && m.iter().any(|(k, v)| {
+                (k.eq_ignore_ascii_case("web") || k.eq_ignore_ascii_case("installed"))
+                    && matches!(v.kind, gcpauth::gojson::Kind::Object(_))
+            })
+        {
+            return String::new();
+        }
+        gcpauth::gojson::unmarshal_struct(json, &gcpauth::structs::OAUTH2_CREDENTIALS_FILE)
+            .map(|r| r.str("project_id"))
+            .unwrap_or_default()
+    };
+    let project = if ctx.env.get("GOOGLE_APPLICATION_CREDENTIALS").is_empty()
+        && !ctx.env.get("GOOGLE_APPLICATION_CREDENTIALS_JSON").is_empty()
+    {
+        json_project(ctx.env.get("GOOGLE_APPLICATION_CREDENTIALS_JSON").as_bytes())
+    } else if !ctx.env.get("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT").is_empty() {
+        String::new()
+    } else {
+        let scopes = vec![gcpauth::BIGQUERY_SCOPE.to_string()];
+        match gcpauth::oauth2lib::find_default_credentials(ctx, &scopes) {
+            Ok(c) if !c.json.is_empty() => json_project(&c.json),
+            // Metadata credentials: `metadata.ProjectID()` (an error leaves it empty).
+            Ok(_) => gcpauth::metadata::project_id(ctx).unwrap_or_default(),
+            Err(Error::Go(m)) => return Err(Error::Go(format!("fetching creds: {m}"))),
+            Err(e) => return Err(e),
+        }
+    };
+    if project.is_empty() {
+        return Err(Error::Go(
+            "unable to detect projectID, please refer to docs for DetectProjectID".into(),
+        ));
+    }
+    Ok(project)
 }
 
 impl Bigquery {
@@ -83,27 +163,27 @@ impl Bigquery {
         // GOOGLE_SDK_GO_LOGGING_LEVEL: the client's and the auth library's internallog
         // loggers (BigQuery's reachable paths log at debug level only).
         let log = gcpauth::internallog::logger(&ctx);
-        if log.on() && !gcpauth::internallog::local_zone_supported() {
-            return Err(Error::Unsupported(
-                "GOOGLE_SDK_GO_LOGGING_LEVEL with a local time zone the port cannot read".into(),
-            ));
-        }
-        if ctx.env.non_utf8("GOOGLE_CLOUD_UNIVERSE_DOMAIN") {
-            return Err(Error::Unsupported(
-                "GOOGLE_CLOUD_UNIVERSE_DOMAIN is not valid UTF-8".into(),
-            ));
-        }
+        // A GOOGLE_CLOUD_UNIVERSE_DOMAIN that is not UTF-8 is read with its invalid bytes as
+        // U+FFFD (Go keeps the bytes; the endpoint then fails to resolve in both, with that
+        // host in the message).
+        let universe = if ctx.env.non_utf8("GOOGLE_CLOUD_UNIVERSE_DOMAIN") {
+            std::env::var_os("GOOGLE_CLOUD_UNIVERSE_DOMAIN")
+                .map(|v| v.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        } else {
+            ctx.env.get("GOOGLE_CLOUD_UNIVERSE_DOMAIN")
+        };
         let base = match &opts.endpoint {
             Some(e) => e.clone(),
-            None => api::default_endpoint(&ctx.env.get("GOOGLE_CLOUD_UNIVERSE_DOMAIN"))?,
+            None => api::default_endpoint(&universe)?,
         };
         let auth = gcpauth::client_auth(gcpauth::Service::Bigquery, &ctx)?;
         // detect.ProjectID: only the sentinel triggers detection.
-        if project_id == "*detect-project-id*" {
-            return Err(Error::Unsupported(
-                "project *detect-project-id* (credential-based project detection)".into(),
-            ));
-        }
+        let project_id = if project_id == DETECT_PROJECT_ID {
+            detect_project_id(&ctx)?
+        } else {
+            project_id.to_string()
+        };
         let sleeper = opts
             .sleeper
             .clone()
@@ -112,7 +192,7 @@ impl Bigquery {
         api.log = log;
         Ok(Bigquery {
             api,
-            project_id: project_id.to_string(),
+            project_id,
             dataset_id: dataset_id.to_string(),
         })
     }
@@ -168,9 +248,8 @@ impl Bigquery {
                 break;
             };
             let Some(r) = r else {
-                return Err(Error::Unsupported(
-                    "Go panics (nil pointer dereference): a table without tableReference".into(),
-                ));
+                // A table without tableReference: Go panics (nil pointer dereference, D7).
+                return Err(Error::Unsupported(godiag::crash::nil_dereference()));
             };
             // t.Metadata(ctx): bigquery.tables.get
             let v = self.api.get(
@@ -217,8 +296,9 @@ impl Bigquery {
             .filter(|&t| s.table(t).r#type == "VIEW")
             .collect();
         for t in views {
+            // ddl.ParseReferencedTables never fails (X); its error would be Go's text.
             let names = crate::ddl::parse_referenced_tables(s.table(t).def.clone())
-                .map_err(|e| Error::Unsupported(format!("ddl.ParseReferencedTables: {e}")))?;
+                .map_err(|e| Error::Go(e.to_string()))?;
             for rts in names {
                 let last = rts.rsplit('.').next().unwrap_or("").to_string();
                 let rt = match s.find_table_by_name(&last) {

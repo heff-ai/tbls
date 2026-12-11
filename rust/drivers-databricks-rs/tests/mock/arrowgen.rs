@@ -147,6 +147,8 @@ pub fn finish(root: &Obj) -> Vec<u8> {
 /// Column types the generator writes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ty {
+    /// An unsigned 32-bit integer (arrow-go's scanner does not handle it).
+    U32,
     Utf8,
     I32,
     I64,
@@ -166,6 +168,7 @@ pub enum Cell {
 fn type_obj(t: Ty) -> (u8, Obj) {
     match t {
         Ty::Utf8 => (5, Obj::Table(vec![])),
+        Ty::U32 => (2, Obj::Table(vec![(0, Fv::I32(32)), (1, Fv::Bool(false))])),
         Ty::I32 => (2, Obj::Table(vec![(0, Fv::I32(32)), (1, Fv::Bool(true))])),
         Ty::I64 => (2, Obj::Table(vec![(0, Fv::I32(64)), (1, Fv::Bool(true))])),
         Ty::Bool => (6, Obj::Table(vec![])),
@@ -214,6 +217,11 @@ pub fn schema_message(cols: &[(String, Ty)]) -> Vec<u8> {
     )
 }
 
+thread_local! {
+    /// Compress with ZSTD instead of LZ4_FRAME (`batch_message_with(.., Some(true))`).
+    pub static ZSTD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 struct Body {
     bytes: Vec<u8>,
     buffers: Vec<u8>,
@@ -229,6 +237,15 @@ impl Body {
         let enc;
         let data: &[u8] = match self.lz4 {
             Some(_) if data.is_empty() => data,
+            Some(true) if ZSTD.with(std::cell::Cell::get) => {
+                let mut v = (data.len() as i64).to_le_bytes().to_vec();
+                v.extend(ruzstd::encoding::compress_to_vec(
+                    data,
+                    ruzstd::encoding::CompressionLevel::Fastest,
+                ));
+                enc = v;
+                &enc
+            }
             Some(true) => {
                 let mut e = lz4_flex::frame::FrameEncoder::new(Vec::new());
                 std::io::Write::write_all(&mut e, data).expect("lz4");
@@ -317,7 +334,7 @@ pub fn batch_message_with(cols: &[(String, Ty)], rows: &[Vec<Cell>], lz4: Option
                     .collect();
                 utf8_buffers(&mut body, &vals);
             }
-            Ty::I32 | Ty::I64 | Ty::Bool => {
+            Ty::I32 | Ty::I64 | Ty::Bool | Ty::U32 => {
                 let valid: Vec<bool> = cells.iter().map(|c| !matches!(c, Cell::Null)).collect();
                 let nulls = valid.iter().filter(|v| !**v).count();
                 body.node(cells.len(), nulls);
@@ -327,7 +344,7 @@ pub fn batch_message_with(cols: &[(String, Ty)], rows: &[Vec<Cell>], lz4: Option
                     body.buffer(&bitmap(&valid));
                 }
                 let data: Vec<u8> = match t {
-                    Ty::I32 => cells
+                    Ty::I32 | Ty::U32 => cells
                         .iter()
                         .flat_map(|c| match c {
                             Cell::Int(i) => (*i as i32).to_le_bytes(),
@@ -382,8 +399,13 @@ pub fn batch_message_with(cols: &[(String, Ty)], rows: &[Vec<Cell>], lz4: Option
         (2, Fv::Ref(Obj::Structs(body.buffers.clone(), 16))),
     ];
     if lz4.is_some() {
-        // BodyCompression{codec: LZ4_FRAME, method: BUFFER} (both defaults).
-        fields.push((3, Fv::Ref(Obj::Table(vec![]))));
+        if ZSTD.with(std::cell::Cell::get) {
+            // BodyCompression{codec: ZSTD, method: BUFFER}.
+            fields.push((3, Fv::Ref(Obj::Table(vec![(0, Fv::U8(1))]))));
+        } else {
+            // BodyCompression{codec: LZ4_FRAME, method: BUFFER} (both defaults).
+            fields.push((3, Fv::Ref(Obj::Table(vec![]))));
+        }
     }
     let header = Obj::Table(fields);
     let mut out = message(3, header, body.bytes.len() as i64);

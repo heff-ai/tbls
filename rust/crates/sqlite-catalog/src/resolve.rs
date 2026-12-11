@@ -39,8 +39,10 @@ const AFF_DEFER: u8 = 0x58;
 type VtabCols = HashMap<String, crate::Result<Vec<Column>>>;
 
 /// Bound on the resolver's recursion (views, selects and expressions together). SQLite's own
-/// limits (expression height 1000, parser stack 2500, VIEW/subquery nesting 1000) keep every
-/// schema it accepts far below it; it only guards the reader's stack (see `DEEP_STACK`).
+/// limits, reproduced here (expression height 1000 across nested subqueries and views,
+/// `Expression tree is too large`; VIEW/subquery nesting 1000, `VIEWs and/or subqueries nested
+/// too deep`; parser stack, `Recursion limit`), stop every statement long before it: reaching
+/// it is an internal error.
 const MAX_RECURSION: u32 = 60_000;
 
 /// `SQLITE_DETERMINISTIC` (`SQLITE_FUNC_CONSTANT`) in the function list's flags.
@@ -48,13 +50,13 @@ const SQLITE_DETERMINISTIC: u32 = 0x800;
 
 /// `sqlite3ResolveSelfReference` while the schema loads (`db->init.busy`): resolve the CHECK
 /// constraints (`checks`, one expression list: the first expression with an error stops it)
-/// or the generated column expressions (`gen`, each resolved; the last error message wins) of
+/// or the generated column expressions (`gens`, each resolved; the last error message wins) of
 /// `table`, as `sqlite3EndTable` does. The error message SQLite leaves, if any.
 pub fn self_reference(
     schema: &Schema,
     table: &Table,
     checks: &[Expr],
-    gen: &[Expr],
+    gens: &[Expr],
 ) -> Result<Option<String>, Error> {
     let vtabs = VtabCols::new();
     let mut cx = Ctx {
@@ -75,6 +77,8 @@ pub fn self_reference(
         n_nest_sel: 0,
         cursor_base: 0,
         init_busy: true,
+        n_height: 0,
+        inline_heights: HashMap::new(),
     };
     let tid = cx.new_tab(table.clone());
     let nc = |flags: u32| Nc {
@@ -100,7 +104,7 @@ pub fn self_reference(
             break;
         }
     }
-    for e in gen {
+    for e in gens {
         let mut e = e.clone();
         let mut ncs = vec![nc(NC_GEN_COL)];
         cx.n_err = 0;
@@ -108,7 +112,11 @@ pub fn self_reference(
             any = true;
         }
     }
-    Ok(if any { Some(cx.msg.unwrap_or_default()) } else { None })
+    Ok(if any {
+        Some(cx.msg.unwrap_or_default())
+    } else {
+        None
+    })
 }
 
 /// Walker return codes.
@@ -180,8 +188,9 @@ fn match_ename(
     true
 }
 
-fn unsup<T>(why: impl Into<String>) -> Result<T, Error> {
-    Err(Error::Unsupported(why.into()))
+/// A broken invariant of the resolver (the parser never builds such an expression).
+fn internal<T>(why: impl Into<String>) -> Result<T, Error> {
+    Err(Error::Internal(why.into()))
 }
 
 /// `sqlite3FixSelect` for a view in the main schema: a FROM term may only name the main
@@ -365,6 +374,10 @@ pub struct Ctx<'a> {
     cursor_base: i32,
     /// `db->init.busy`: the schema is being loaded (unknown functions are tolerated).
     init_busy: bool,
+    /// `pParse->nHeight`.
+    n_height: u32,
+    /// [`Ctx::view_inline_height`] per view (lower-case name).
+    inline_heights: HashMap<String, u32>,
 }
 
 /// The column names and declared types of a view (or the error SQLite reports), using and
@@ -393,6 +406,8 @@ pub fn view_columns(
         n_nest_sel: 0,
         cursor_base: cache.next_cursor,
         init_busy: false,
+        n_height: 0,
+        inline_heights: HashMap::new(),
     };
     let id = cx.view_table(view);
     // Keep what this statement computed; tables it allocated but did not cache are dropped
@@ -415,9 +430,13 @@ pub fn view_columns(
                 })
                 .unwrap_or_default();
             if cols.iter().any(|(n, _)| has_random_suffix(n)) {
-                return unsup(
-                    "a column name with SQLite's random suffix (more than five result columns of one name)",
-                );
+                // Only with deterministic suffixes switched off, the model of SQLite's random
+                // draw used by the differential tests against C SQLite; the driver never
+                // switches them off (ADR-017).
+                return Err(Error::Unsupported(
+                    "a column name with SQLite's random suffix (more than five result columns of one name)"
+                        .into(),
+                ));
             }
             Ok(cols)
         }
@@ -516,11 +535,8 @@ impl Ctx<'_> {
         if let Some((id, _)) = self.views.get(&key) {
             return Ok(Some(*id));
         }
-        if let Some((_, why)) = self.schema.opaque_views.iter().find(|(n, _)| n == &key) {
-            return unsup(format!("view {}: {why}", view.name));
-        }
         let TabKind::View { select, cols } = &view.kind else {
-            return unsup("not a view");
+            return internal(format!("{} is not a view", view.name));
         };
         if self.busy.iter().any(|b| b == &key) {
             self.error(format!("view {} is circularly defined", view.name));
@@ -528,7 +544,9 @@ impl Ctx<'_> {
         }
         self.depth += 1;
         if self.depth > MAX_RECURSION {
-            return unsup("views nested too deeply for this port");
+            return internal(
+                "nesting beyond SQLite's limits (VIEW/subquery nesting and expression height are capped at 1000 before this)",
+            );
         }
         self.busy.push(key.clone());
         let saved_with = std::mem::take(&mut self.with);
@@ -608,7 +626,9 @@ impl Ctx<'_> {
         }
         self.depth += 1;
         if self.depth > MAX_RECURSION {
-            return unsup("subqueries nested too deeply for this port");
+            return internal(
+                "nesting beyond SQLite's limits (VIEW/subquery nesting and expression height are capped at 1000 before this)",
+            );
         }
         let r = self.select_prep_inner(sel, outer);
         self.depth -= 1;
@@ -704,7 +724,9 @@ impl Ctx<'_> {
     fn expand_expr(&mut self, e: &mut Expr) -> Result<u8, Error> {
         self.depth += 1;
         if self.depth > MAX_RECURSION {
-            return unsup("expression nested too deeply for this port");
+            return internal(
+                "nesting beyond SQLite's limits (VIEW/subquery nesting and expression height are capped at 1000 before this)",
+            );
         }
         let r = self.expand_expr_inner(e);
         self.depth -= 1;
@@ -839,7 +861,7 @@ impl Ctx<'_> {
     /// `sqlite3ExpandSubquery`.
     fn expand_subquery(&mut self, it: &mut SrcItem) -> Result<(), Error> {
         let Some(sub) = it.subquery.as_deref() else {
-            return unsup("missing subquery");
+            return internal("a subquery FROM term without its SELECT");
         };
         let cols = self.columns_from_expr_list(&leftmost(sub).elist)?;
         it.cursor = self.cursor();
@@ -860,7 +882,7 @@ impl Ctx<'_> {
     /// virtual table handling of `selectExpander`.
     fn locate_table_item(&mut self, it: &mut SrcItem) -> Result<u8, Error> {
         let Some(name) = it.name.clone() else {
-            return unsup("FROM term without a name");
+            return internal("a FROM term without a name");
         };
         it.cursor = self.cursor();
         let lower = name.to_ascii_lowercase();
@@ -912,7 +934,7 @@ impl Ctx<'_> {
                         return Ok(ABORT);
                     }
                     Some(Err(e)) => return Err(e.clone()),
-                    None => return unsup("virtual table not connected"),
+                    None => return internal("virtual table not connected"),
                 };
                 let key = t.name.to_ascii_lowercase();
                 let id = self.schema_tab_id(&key, || {
@@ -934,7 +956,7 @@ impl Ctx<'_> {
                     .views
                     .get(&t.name.to_ascii_lowercase())
                     .map(|(_, s)| s.clone())
-                    .ok_or_else(|| Error::Unsupported("view not computed".into()))?;
+                    .ok_or_else(|| Error::Internal("view not computed".into()))?;
                 it.tab = Some(vid);
                 it.subquery = Some(Box::new(sel));
                 it.is_view = true;
@@ -1052,10 +1074,12 @@ impl Ctx<'_> {
             }
         }
         let recursive = rec_terms > 0;
-        // checkSubqueryNestingDepth (the cursor-count variant of SQLite's check is not
-        // modelled: more than 1000 cursors is Unsupported).
-        if self.next_cursor - self.cursor_base >= 1000 {
-            return unsup("a CTE expansion with 1000 or more cursors");
+        // checkSubqueryNestingDepth: nested CTEs that allocated 1000 or more cursors
+        // (pParse->nTab) count as nested that deep (SQLite's guard against exponential
+        // expansion).
+        let n_tab = u32::try_from(self.next_cursor - self.cursor_base).unwrap_or(u32::MAX);
+        if n_tab >= 1000 {
+            self.n_nest_sel = n_tab;
         }
         self.n_nest_sel += 1;
         if self.n_nest_sel >= 1000 {
@@ -1069,7 +1093,9 @@ impl Ctx<'_> {
             // Only the non-recursive terms are expanded before the columns are known.
             let own_with = sel.with.clone();
             let Some(node) = nth_prior(&mut sel, rec_terms) else {
-                return unsup("recursive CTE without a non-recursive term");
+                return internal(
+                    "recursive CTE without a non-recursive term (the leftmost SELECT always is one)",
+                );
             };
             node.with = own_with;
             let rc = self.expand(node)?;
@@ -1479,7 +1505,25 @@ impl Ctx<'_> {
             }
             // FROM subqueries
             for it in p.src.iter_mut() {
-                if it.is_view || it.is_recursive {
+                if it.is_view {
+                    // SQLite resolves a fresh copy of the view's SELECT here (inlined by
+                    // selectExpander); its expressions count toward pParse->nHeight on top of
+                    // the expressions being resolved around it.
+                    let h = it
+                        .name
+                        .as_deref()
+                        .map(|n| self.view_inline_height(n, 0))
+                        .unwrap_or(0);
+                    if self.n_height.saturating_add(h) > crate::ast::MAX_EXPR_DEPTH {
+                        self.error(format!(
+                            "Expression tree is too large (maximum depth {})",
+                            crate::ast::MAX_EXPR_DEPTH
+                        ));
+                        return Ok(ABORT);
+                    }
+                    continue;
+                }
+                if it.is_recursive {
                     continue;
                 }
                 if let Some(sub) = it.subquery.as_deref_mut()
@@ -1814,6 +1858,24 @@ impl Ctx<'_> {
 
     /// `sqlite3ResolveExprNames`; true on error.
     fn resolve_expr_names(&mut self, ncs: &mut Vec<Nc>, e: &mut Expr) -> Result<bool, Error> {
+        // pParse->nHeight: the heights of the expressions being resolved, nested through
+        // subqueries and views, must stay within SQLITE_MAX_EXPR_DEPTH.
+        let h = crate::ast::expr_height(e);
+        self.n_height = self.n_height.saturating_add(h);
+        if self.n_height > crate::ast::MAX_EXPR_DEPTH {
+            self.error(format!(
+                "Expression tree is too large (maximum depth {})",
+                crate::ast::MAX_EXPR_DEPTH
+            ));
+            self.n_height -= h;
+            return Ok(true);
+        }
+        let r = self.resolve_expr_names_inner(ncs, e);
+        self.n_height -= h;
+        r
+    }
+
+    fn resolve_expr_names_inner(&mut self, ncs: &mut Vec<Nc>, e: &mut Expr) -> Result<bool, Error> {
         let saved = ncs
             .last()
             .map(|n| n.flags & (NC_HAS_AGG | NC_HAS_WIN))
@@ -1885,7 +1947,9 @@ impl Ctx<'_> {
     fn walk_expr(&mut self, ncs: &mut Vec<Nc>, e: &mut Expr) -> Result<u8, Error> {
         self.depth += 1;
         if self.depth > MAX_RECURSION {
-            return unsup("expression nested too deeply for this port");
+            return internal(
+                "nesting beyond SQLite's limits (VIEW/subquery nesting and expression height are capped at 1000 before this)",
+            );
         }
         let r = self.walk_expr_inner(ncs, e);
         self.depth -= 1;
@@ -1962,7 +2026,7 @@ impl Ctx<'_> {
                                 .unwrap_or_default(),
                             r.right.as_ref().map(|x| x.flags).unwrap_or(0),
                         ),
-                        _ => return unsup("malformed column reference"),
+                        _ => return internal("malformed column reference"),
                     }
                 };
                 return self.lookup_name(ncs, db.as_deref(), tab.as_deref(), &col, rq, e);
@@ -2001,7 +2065,7 @@ impl Ctx<'_> {
                     {
                         let depth = collate_depth(r);
                         let Some(target) = descend(r, depth) else {
-                            return unsup("malformed IS operand");
+                            return internal("malformed IS operand");
                         };
                         if self.resolve_expr_step(ncs, target)? == ABORT {
                             return Ok(ABORT);
@@ -2021,6 +2085,89 @@ impl Ctx<'_> {
             _ => {}
         }
         Ok(if self.n_err > 0 { ABORT } else { CONTINUE })
+    }
+
+    /// The largest `pParse->nHeight` increase while SQLite resolves an inlined copy of view
+    /// `name` (memoized per view).
+    fn view_inline_height(&mut self, name: &str, depth: u32) -> u32 {
+        let key = name.to_ascii_lowercase();
+        if let Some(&h) = self.inline_heights.get(&key) {
+            return h;
+        }
+        let Some(t) = self.schema.find_table(name) else {
+            return 0;
+        };
+        let TabKind::View { select, .. } = &t.kind else {
+            return 0;
+        };
+        let select = select.clone();
+        // A circular view is reported elsewhere; stop the walk.
+        self.inline_heights.insert(key.clone(), 0);
+        let h = if depth > 4000 {
+            0
+        } else {
+            self.select_inline_height(&select, depth + 1)
+        };
+        self.inline_heights.insert(key, h);
+        h
+    }
+
+    /// `select_inline_height` of a SELECT (and its compound priors): its FROM terms resolved
+    /// at the current height, each expression adding its own height while the subqueries in
+    /// it are resolved.
+    fn select_inline_height(&mut self, sel: &Select, depth: u32) -> u32 {
+        let mut best = 0u32;
+        let mut p = Some(sel);
+        while let Some(s) = p {
+            for it in &s.src {
+                let h = match (&it.subquery, &it.name) {
+                    (Some(sub), _) => self.select_inline_height(sub, depth + 1),
+                    (None, Some(n))
+                        if it
+                            .db
+                            .as_deref()
+                            .is_none_or(|d| d.eq_ignore_ascii_case("main")) =>
+                    {
+                        self.view_inline_height(n, depth + 1)
+                    }
+                    _ => 0,
+                };
+                best = best.max(h);
+            }
+            let mut exprs: Vec<&Expr> = Vec::new();
+            exprs.extend(s.elist.iter().map(|i| &i.expr));
+            exprs.extend(s.group_by.iter().flatten().map(|i| &i.expr));
+            exprs.extend(s.order_by.iter().flatten().map(|i| &i.expr));
+            exprs.extend(
+                [s.where_.as_ref(), s.having.as_ref(), s.limit.as_ref()]
+                    .into_iter()
+                    .flatten(),
+            );
+            for e in exprs {
+                let h = crate::ast::expr_height(e).saturating_add(self.expr_sub_height(e, depth));
+                best = best.max(h);
+            }
+            p = s.prior.as_deref();
+        }
+        best
+    }
+
+    /// The largest height reached by the subqueries inside `e` while `e` is resolved.
+    fn expr_sub_height(&mut self, e: &Expr, depth: u32) -> u32 {
+        let mut best = 0u32;
+        if let Some(s) = e.select.as_deref() {
+            best = best.max(self.select_inline_height(s, depth + 1));
+        }
+        for x in [e.left.as_deref(), e.right.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            best = best.max(self.expr_sub_height(x, depth));
+        }
+        for x in e.list.iter().flatten() {
+            best = best.max(self.expr_sub_height(x, depth));
+        }
+        best
     }
 
     /// `sqlite3ResolveNotValid` for what CHECK constraints and generated columns may not use.
@@ -2272,7 +2419,7 @@ impl Ctx<'_> {
             return Ok(ABORT);
         }
         let Some((cursor, icol, table)) = matched else {
-            return unsup("lookup without a match");
+            return internal("lookup without a match");
         };
         e.op = tk::COLUMN;
         e.left = None;
@@ -2665,10 +2812,10 @@ impl Ctx<'_> {
             if x.op == tk::COLUMN {
                 let c = x
                     .col
-                    .ok_or_else(|| Error::Unsupported("column without table".into()))?;
+                    .ok_or_else(|| Error::Internal("column without table".into()))?;
                 let t = self
                     .tab(c.table)
-                    .ok_or_else(|| Error::Unsupported("column table".into()))?;
+                    .ok_or_else(|| Error::Internal("column table".into()))?;
                 let icol = if c.icol < 0 { t.ipkey } else { c.icol };
                 Some(
                     match usize::try_from(icol).ok().and_then(|k| t.cols.get(k)) {

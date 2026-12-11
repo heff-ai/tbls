@@ -108,23 +108,33 @@ pub fn is_allowed_to_execute_with(
     env: &BTreeMap<String, String>,
     opts: &Options,
 ) -> Outcome {
-    match run(when, env, opts) {
+    let env: BTreeMap<String, String> = env
+        .iter()
+        .map(|(k, v)| (gobytes::esc(k.as_bytes()), gobytes::esc(v.as_bytes())))
+        .collect();
+    match run(&gobytes::esc(when.as_bytes()), &env, opts) {
         BytesOutcome::Bool(b) => Outcome::Bool(b),
         BytesOutcome::Error(e) => Outcome::Error(String::from_utf8_lossy(&e).into_owned()),
         BytesOutcome::Crash(r) => Outcome::Unsupported(r),
     }
 }
 
-/// [`is_allowed_to_execute_with`] with Go's exact error bytes (an error text can hold bytes
-/// that are not UTF-8, e.g. from a `"\xff"` literal).
+/// [`is_allowed_to_execute_with`] on Go's bytes: the expression and the environment may hold
+/// bytes that are not UTF-8 (Unix argv and environment values are bytes in Go), and the
+/// error is Go's exact bytes (it can hold such bytes, e.g. from a `"\xff"` literal).
 pub fn is_allowed_to_execute_bytes(
-    when: &str,
-    env: &BTreeMap<String, String>,
+    when: &[u8],
+    env: &BTreeMap<Vec<u8>, Vec<u8>>,
     opts: &Options,
 ) -> BytesOutcome {
-    run(when, env, opts)
+    let env: BTreeMap<String, String> = env
+        .iter()
+        .map(|(k, v)| (gobytes::esc(k), gobytes::esc(v)))
+        .collect();
+    run(&gobytes::esc(when), &env, opts)
 }
 
+/// `when` and `env` carry invalid bytes as [`gobytes`] escapes.
 fn run(when: &str, env: &BTreeMap<String, String>, opts: &Options) -> BytesOutcome {
     match run_text(when, env, opts) {
         Outcome::Bool(b) => BytesOutcome::Bool(b),
@@ -143,8 +153,6 @@ fn run_text(when: &str, env: &BTreeMap<String, String>, opts: &Options) -> Outco
         Some(tz) => Arc::new(gotime::local_for_tz(tz.as_deref())),
     };
     let clock = opts.clock;
-    // The pipeline recurses over the syntax tree (up to 10000 nodes deep, as
-    // in Go), so it runs on a thread with a generous stack.
     // The pipeline recurses over the syntax tree (at most 10000 nodes, as in Go) and the
     // parser over parentheses, which nest without a limit (Go has none either): the stack
     // grows with the input length. The memory is reserved lazily by the OS.
@@ -249,20 +257,25 @@ fn env_patch(node: &mut ast::Node) {
 
 /// `file.Error.Bind` followed by `Error()`.
 fn bind(src: &str, from: usize, message: &str) -> String {
+    // `src` carries invalid bytes as gobytes escapes; runes are counted as Go counts them.
     let mut line = 1usize;
     let mut column = 0usize;
     let mut line_start = 0usize;
-    for (rune_count, (i, r)) in src.char_indices().enumerate() {
+    let mut rune_count = 0usize;
+    let mut i = 0usize;
+    while let Some((r, n)) = gobytes::rune_at(src, i) {
         if rune_count == from {
             break;
         }
         if r == '\n' {
-            line_start = i + 1;
+            line_start = i + n;
             line += 1;
             column = 0;
         } else {
             column += 1;
         }
+        rune_count += 1;
+        i += n;
     }
     let rest = &src[line_start..];
     let line_end = match rest.find('\n') {
@@ -272,9 +285,7 @@ fn bind(src: &str, from: usize, message: &str) -> String {
     if line_start == line_end {
         return message.to_string();
     }
-    // The source line is text, not escapes: escape it so that a real U+10FF80..U+10FFFF
-    // character survives the conversion back to bytes.
-    let text = gobytes::esc(src[line_start..line_end].replace('\t', " ").as_bytes());
+    let text = src[line_start..line_end].replace('\t', " ");
     format!(
         "{message} ({line}:{})\n | {text}\n | {}^",
         column + 1,

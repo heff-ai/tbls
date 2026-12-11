@@ -66,6 +66,7 @@ version = "0.1.0"
 dependencies = [
  "godiag",
  "schema-rs",
+ "tbls-expr",
 ]
 
 [[package]]
@@ -116,6 +117,8 @@ name = "output-xlsx-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
+ "gosys",
  "miniz_oxide",
  "schema-rs",
  "serde_json",
@@ -230,6 +233,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tbls-expr"
+version = "0.1.0"
+dependencies = [
+ "gosys",
 ]
 
 [[package]]

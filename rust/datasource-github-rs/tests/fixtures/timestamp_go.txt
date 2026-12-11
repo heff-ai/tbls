@@ -1,0 +1,34 @@
+"2020-01-01T00:00:00Z"	ok
+"2020-02-29T23:59:59.123456789+09:00"	ok
+"2021-02-29T00:00:00Z"	err:parsing time "\"2021-02-29T00:00:00Z\"": day out of range
+"2020-01-01T24:00:00Z"	err:parsing time "\"2020-01-01T24:00:00Z\"": hour out of range
+"2020-01-01T00:00:00"	err:parsing time "\"2020-01-01T00:00:00\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "\"" as "Z07:00"
+"2020-01-01T00:00:00.Z"	err:parsing time "\"2020-01-01T00:00:00.Z\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse ".Z\"" as "Z07:00"
+"2020-01-01 00:00:00Z"	err:parsing time "\"2020-01-01 00:00:00Z\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse " 00:00:00Z\"" as "T"
+"2020-01-01T00:00:00+24:00"	ok
+"x"	err:parsing time "\"x\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "x\"" as "2006"
+""	err:parsing time "\"\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "\"" as "2006"
+"2020-1-1T00:00:00Z"	err:parsing time "\"2020-1-1T00:00:00Z\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "1-1T00:00:00Z\"" as "01"
+"2020-01-01T00:00:00z"	err:parsing time "\"2020-01-01T00:00:00z\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "z\"" as "Z07:00"
+"2020-01-01t00:00:00Z"	err:parsing time "\"2020-01-01t00:00:00Z\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "t00:00:00Z\"" as "T"
+"2020-01-01T00:00:00.1234567890Z"	ok
+"+2020-01-01T00:00:00Z"	err:parsing time "\"+2020-01-01T00:00:00Z\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "+2020-01-01T00:00:00Z\"" as "2006"
+"2020-01-01T00:00:60Z"	err:parsing time "\"2020-01-01T00:00:60Z\"": second out of range
+"2020-01-01T00:00:00+0900"	err:parsing time "\"2020-01-01T00:00:00+0900\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "+0900\"" as "Z07:00"
+"2020-01-01T00:00:00 Z"	err:parsing time "\"2020-01-01T00:00:00 Z\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse " Z\"" as "Z07:00"
+"\u0032020-01-01T00:00:00Z"	err:parsing time "\"\\u0032020-01-01T00:00:00Z\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "\\u0032020-01-01T00:00:00Z\"" as "2006"
+true	err:parsing time "true" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "true" as "\""
+false	err:parsing time "false" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "false" as "\""
+{}	err:parsing time "{}" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "{}" as "\""
+[]	err:parsing time "[]" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "[]" as "\""
+1.5	err:parsing time "1.5" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "1.5" as "\""
+1e3	err:parsing time "1e3" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "1e3" as "\""
+-0	ok
+99999999999999999999	err:parsing time "99999999999999999999" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "99999999999999999999" as "\""
+"5"	err:parsing time "\"5\"" as "\"2006-01-02T15:04:05Z07:00\"": cannot parse "5\"" as "2006"
+"2020-13-01T00:00:00Z"	err:parsing time "\"2020-13-01T00:00:00Z\"": month out of range
+"0000-01-01T00:00:00Z"	ok
+"9999-12-31T23:59:59Z"	ok
+"2020-01-01T00:00:00-00:00"	ok
+"2020-01-01T00:00:00+00:60"	ok
+"2020-01-01T00:00:00.5+01:00"	ok

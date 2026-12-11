@@ -153,7 +153,8 @@ impl Db {
 }
 
 impl DbRows {
-    /// `rows.Next()`. `Err` only for `Unsupported`; Go errors are kept for [`DbRows::err`].
+    /// `rows.Next()`. `Err` only for a recorded Go panic; Go errors are kept for
+    /// [`DbRows::err`].
     pub fn next(&mut self, db: &mut Db) -> Result<bool> {
         if self.closed {
             return Ok(false);
@@ -172,7 +173,18 @@ impl DbRows {
                 Err(_) => self.ncols = Some(0),
             }
         }
-        match self.rows.next(&db.connector, conn) {
+        // ScanRow fails on a value error: rows.Next returns false with that error.
+        let next = match self.rows.next(&db.connector, conn) {
+            Ok(Some(v)) => match v.iter().find_map(|x| match x {
+                Value::Error(e) => Some(e.clone()),
+                _ => None,
+            }) {
+                Some(e) => Err(Error::Go(e)),
+                None => Ok(Some(v)),
+            },
+            r => r,
+        };
+        match next {
             Ok(Some(mut v)) => {
                 v.resize(self.ncols.unwrap_or(0), Value::Nil);
                 self.last = Some(v);
@@ -285,27 +297,26 @@ fn go_type(v: &Value) -> &'static str {
         Value::Float64(_) => "float64",
         Value::Float32(_) => "float32",
         Value::Time(_) => "time.Time",
-        Value::Unsupported(_) => "?",
+        Value::Error(_) => "<nil>",
     }
 }
 
 /// `convertAssign` for the destinations used.
 fn convert_assign(d: &mut Dest<'_>, v: &Value) -> Result<()> {
-    if let Value::Unsupported(m) = v {
-        return Err(Error::Unsupported(format!("scanning {m}")));
+    if let Value::Error(m) = v {
+        return Err(Error::Go(m.clone()));
     }
     let as_string = |v: &Value| -> Result<String> {
         Ok(match v {
             Value::Str(s) => s.clone(),
-            Value::Bytes(b) => String::from_utf8(b.clone())
-                .map_err(|_| Error::Unsupported("bytes that are not UTF-8".into()))?,
+            Value::Bytes(b) => crate::arrow::go_string(b),
             Value::Int(i) => i.to_string(),
             Value::Bool(b) => b.to_string(),
             Value::Float64(f) => crate::govalue::format_float_g(*f, false),
             Value::Float32(f) => crate::govalue::format_float_g(f64::from(*f), true),
             // A time.Time into a string: RFC3339Nano (asString's %v is used only for
             // other destinations, rejected below).
-            Value::Time(t) => crate::govalue::format_rfc3339_nano_utc(*t),
+            Value::Time(t) => t.rfc3339_nano(),
             _ => String::new(),
         })
     };
@@ -327,12 +338,11 @@ fn convert_assign(d: &mut Dest<'_>, v: &Value) -> Result<()> {
             if *v == Value::Nil {
                 return Err(Error::Go("converting NULL to int is unsupported".into()));
             }
-            if matches!(v, Value::Time(_)) {
-                return Err(Error::Unsupported(
-                    "a time.Time scanned into an int (Go formats it with %v)".into(),
-                ));
-            }
-            let s = as_string(v)?;
+            // asString: a time.Time is formatted with %v (t.String()).
+            let s = match v {
+                Value::Time(t) => t.string(),
+                _ => as_string(v)?,
+            };
             match crate::goutil::atoi(&s) {
                 Ok(x) => **i = x,
                 Err(e) => {

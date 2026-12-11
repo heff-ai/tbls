@@ -70,8 +70,8 @@
 //!   own resolver with windows' inputs (the hosts file under `GetSystemDirectory()`, DNS
 //!   servers from `GetAdaptersAddresses`, `files,dns`), and the dialer is Go's Winsock one
 //!   (`WSASocketW`, `bind` + `ConnectEx` texts `connectex: ...`, UDP `SIO_UDP_CONNRESET` off,
-//!   `wsarecv`/`wsasend` in I/O errors) with `FormatMessageW` texts. Checked natively by the
-//!   tests in `windows.rs` on the CI's windows runner (`.github/workflows/rust-port.yml`).
+//!   `wsarecv`/`wsasend` in I/O errors) with `FormatMessageW` texts. Type-checked only; the
+//!   tests in `windows.rs` still need a run on a windows machine (no CI, amended D11).
 //! - [`unix`]: `net.Dial("unix", name)` on all three (abstract names on linux and windows).
 
 // Off Linux most of the crate (glibc's resolver, the pure-Go resolver's DNS client) is

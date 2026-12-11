@@ -63,10 +63,125 @@ pub fn experimental_logging() -> bool {
     })
 }
 
-/// `GRPC_GO_LOG_SEVERITY_LEVEL` values that make grpc-go print its WARNING (and INFO)
-/// diagnostics.
-pub fn grpc_severity_declined(v: &str) -> bool {
-    matches!(v, "WARNING" | "warning" | "INFO" | "info")
+/// grpc-go `codes.Code` as gax's telemetry names it (`grpcCodeToStatusString`).
+pub fn status_type(code: u32) -> String {
+    match code {
+        0 => "OK",
+        1 => "CANCELLED",
+        2 => "UNKNOWN",
+        3 => "INVALID_ARGUMENT",
+        4 => "DEADLINE_EXCEEDED",
+        5 => "NOT_FOUND",
+        6 => "ALREADY_EXISTS",
+        7 => "PERMISSION_DENIED",
+        8 => "RESOURCE_EXHAUSTED",
+        9 => "FAILED_PRECONDITION",
+        10 => "ABORTED",
+        11 => "OUT_OF_RANGE",
+        12 => "UNIMPLEMENTED",
+        13 => "INTERNAL",
+        14 => "UNAVAILABLE",
+        15 => "DATA_LOSS",
+        16 => "UNAUTHENTICATED",
+        _ => "UNKNOWN",
+    }
+    .to_string()
+}
+
+/// `google.rpc.ErrorInfo` from a status's details (apierror's view).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ErrorInfo {
+    pub reason: String,
+    pub domain: String,
+    /// Sorted by key (Go ranges over a map: one of its orders, D8).
+    pub metadata: Vec<(String, String)>,
+}
+
+/// The first `google.rpc.ErrorInfo` in an encoded `google.rpc.Status`'s details.
+pub fn error_info(details: &[u8]) -> Option<ErrorInfo> {
+    let str_of = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+    let mut r = Reader::new(details);
+    while let Ok(Some((f, w))) = r.next_field() {
+        if f != 3 {
+            continue;
+        }
+        let any = as_bytes(w).ok()?;
+        let (mut type_url, mut value) = (String::new(), Vec::new());
+        let mut a = Reader::new(any);
+        while let Ok(Some((g, w))) = a.next_field() {
+            match g {
+                1 => type_url = str_of(as_bytes(w).ok()?),
+                2 => value = as_bytes(w).ok()?.to_vec(),
+                _ => {}
+            }
+        }
+        if type_url != "type.googleapis.com/google.rpc.ErrorInfo" {
+            continue;
+        }
+        let mut info = ErrorInfo::default();
+        let mut e = Reader::new(&value);
+        while let Ok(Some((g, w))) = e.next_field() {
+            match g {
+                1 => info.reason = str_of(as_bytes(w).ok()?),
+                2 => info.domain = str_of(as_bytes(w).ok()?),
+                3 => {
+                    let (mut k, mut v) = (String::new(), String::new());
+                    let mut m = Reader::new(as_bytes(w).ok()?);
+                    while let Ok(Some((h, w))) = m.next_field() {
+                        match h {
+                            1 => k = str_of(as_bytes(w).ok()?),
+                            2 => v = str_of(as_bytes(w).ok()?),
+                            _ => {}
+                        }
+                    }
+                    info.metadata.retain(|(x, _)| *x != k);
+                    info.metadata.push((k, v));
+                }
+                _ => {}
+            }
+        }
+        info.metadata.sort();
+        return Some(info);
+    }
+    None
+}
+
+/// gax-go `recordActionableLog`: with `GOOGLE_SDK_GO_EXPERIMENTAL_LOGGING` (or
+/// `GOOGLE_SDK_GO_LOGGING`) `=true` and the logger at warn or below, a call that fails for
+/// good logs `gcp.client.request` with the client's attributes, the method, the error's type
+/// and status, its text and the number of retries.
+pub fn gax_actionable(
+    log: &Logger,
+    error_type: &str,
+    status: &str,
+    message: &str,
+    resends: u32,
+    info: Option<&ErrorInfo>,
+) {
+    if !experimental_logging() || !log.enabled(Level::Warn) {
+        return;
+    }
+    let mut attrs = vec![
+        Attr::str("gcp.client.artifact", "cloud.google.com/go/spanner/apiv1"),
+        Attr::str("gcp.client.service", "spanner"),
+        Attr::str("gcp.client.version", crate::client::SPANNER_VERSION),
+        Attr::str("rpc.system.name", "grpc"),
+        Attr::str("url.domain", SERVICE_NAME),
+        Attr::str("rpc.method", "google.spanner.v1.Spanner/CreateSession"),
+        Attr::str("error.type", error_type),
+        Attr::str("rpc.response.status_code", status),
+        Attr::str("error.message", message),
+        Attr::int("resend_count", i64::from(resends)),
+    ];
+    if let Some(i) = info {
+        if !i.domain.is_empty() {
+            attrs.push(Attr::str("gcp.errors.domain", i.domain.as_str()));
+        }
+        for (k, v) in &i.metadata {
+            attrs.push(Attr::str(&format!("gcp.errors.metadata.{k}"), v.as_str()));
+        }
+    }
+    log.log(Level::Warn, "gcp.client.request", &attrs);
 }
 
 /// `logRateLimiter.Do(...)`: the first dial with credentials in the process warns.
@@ -218,12 +333,10 @@ fn ts_json(t: Ts) -> Option<String> {
     Some(s)
 }
 
-/// protobuf-go rejects invalid UTF-8 in a proto3 string while decoding (the RPC fails with
-/// a grpc-go error not reproduced here).
+/// protobuf-go rejects invalid UTF-8 in a proto3 string while decoding: the RPC fails and
+/// Go logs no `api response`; no payload here.
 fn utf8(b: &[u8]) -> Result<Option<String>> {
-    String::from_utf8(b.to_vec())
-        .map(Some)
-        .map_err(|_| crate::Error::Unsupported("invalid UTF-8 in a Session string field".into()))
+    Ok(String::from_utf8(b.to_vec()).ok())
 }
 
 /// `Session` as protojson (`UseEnumNumbers`, `AllowPartial`) read back into

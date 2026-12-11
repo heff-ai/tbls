@@ -262,15 +262,12 @@ pub fn number_value(value: &str) -> Result<Option<NumValue>> {
     } else {
         normalized
     };
-    let undecided = || {
-        Error::Unsupported(format!(
-            "goccy/go-yaml number value of {value:?} is not reproduced"
-        ))
-    };
+    // `number_type` accepted `value` with the same parsers, so these cannot fail.
+    let undecided = || internal(&format!("number value of {value:?}"));
     if float {
         return match crate::gostr::go_parse_float(&text) {
-            Some(Ok(f)) => Ok(Some(NumValue::F64(f))),
-            _ => Err(undecided()),
+            Ok(f) => Ok(Some(NumValue::F64(f))),
+            Err(_) => Err(undecided()),
         };
     }
     if is_negative {
@@ -293,10 +290,14 @@ pub fn number_type(value: &str) -> Result<Option<NumberType>> {
     }
 }
 
+/// `parse_float_check` always decides now (the hex boundary is rounded as Go's atofHex).
 fn undecided(value: &str) -> Error {
-    Error::Unsupported(format!(
-        "goccy/go-yaml number detection for {value:?} is not reproduced (hex float at the overflow boundary)"
-    ))
+    internal(&format!("number detection for {value:?}"))
+}
+
+/// An internal invariant of this port failed (a bug, never a Go behaviour): a plain error.
+pub(crate) fn internal(what: &str) -> Error {
+    Error::Go(format!("goyaml: internal error: {what}"))
 }
 
 /// Go `isNumber` (true also for out-of-range numbers).

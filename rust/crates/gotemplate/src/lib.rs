@@ -24,6 +24,8 @@ mod unicode;
 mod unicode_tables;
 pub mod value;
 
+pub use exec::set_stack_budget;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use value::{FuncSig, V};

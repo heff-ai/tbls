@@ -14,6 +14,8 @@ use crate::{Error, Result};
 
 /// `spanner-go/v` + `internal.Version`.
 pub const USER_AGENT: &str = "spanner-go/v1.96.1";
+/// `cloud.google.com/go/spanner/internal.Version`.
+pub const SPANNER_VERSION: &str = "1.96.1";
 /// grpc-go's version in the user agent.
 pub const GRPC_VERSION: &str = "1.84.0";
 
@@ -37,7 +39,14 @@ pub fn rand_id_for_process() -> Result<String> {
         }
     })
     .clone()
-    .map_err(|e| Error::Unsupported(format!("crypto/rand: {e}")))
+    // Go 1.24+'s crypto/rand.Read cannot fail: the runtime dies (`fatal error: crypto/rand:
+    // failed to read random data`, exit 2). The port reports the same text with exit 1 (the
+    // OS refused randomness; godiag has no fatal-error form).
+    .map_err(|e| {
+        Error::Go(format!(
+            "crypto/rand: failed to read random data (see https://go.dev/issue/66821): {e}"
+        ))
+    })
 }
 
 /// `cidGen.nextClientIDAndOrdinal(database)`: process-wide per-database client ordinals.
@@ -287,20 +296,17 @@ impl<'a> Client<'a> {
 
     fn call_error(&self, e: CallError) -> Result<Attempt> {
         match e {
-            CallError::Connect(t) => {
-                if t.contains("x509: certificate signed by unknown authority") {
-                    // gax does not retry it; grpc-go's `connection error: desc = ...`
-                    // wrapping of the TLS text is not reproduced.
-                    return Err(Error::Unsupported(format!(
-                        "TLS certificate not trusted ({t}): grpc-go's error text not reproduced"
-                    )));
-                }
-                Ok(Attempt::Status(Status {
-                    code: grpc::UNAVAILABLE,
-                    message: format!("connection error: {t}").into_bytes(),
-                    details: Vec::new(),
-                }))
-            }
+            // grpc-go's `ConnectionError`: `connection error: desc = "<desc>"` (Unavailable;
+            // gax does not retry a certificate signed by an unknown authority).
+            CallError::Connect(t) => Ok(Attempt::Status(Status {
+                code: grpc::UNAVAILABLE,
+                message: format!(
+                    "connection error: desc = {}",
+                    crate::goerr::quote(grpc::connection_desc(&t).as_bytes())?
+                )
+                .into_bytes(),
+                details: Vec::new(),
+            })),
             CallError::Deadline => Ok(Attempt::Status(Status {
                 code: grpc::DEADLINE_EXCEEDED,
                 message: b"context deadline exceeded".to_vec(),
@@ -333,10 +339,12 @@ impl<'a> Client<'a> {
             let status = match self.attempt(channel, call)? {
                 Attempt::Reply(r) if r.status.code == grpc::OK => {
                     let Some(m) = r.messages.first() else {
-                        return Err(Error::Unsupported(
-                            "CreateSession returned no message: grpc-go's error not reproduced"
-                                .into(),
-                        ));
+                        // A unary RPC that ends OK without a message: grpc-go returns
+                        // io.ErrUnexpectedEOF, which toSpannerError makes Unknown.
+                        let mut e = SpannerError::new(grpc::UNKNOWN, "unexpected EOF");
+                        e.request_id = self.request_id(channel, nth, attempt);
+                        self.actionable_log(&e, "*spanner.Error", attempt - 1);
+                        return Ok(Err(e));
                     };
                     let name = pb::session_name(m)?;
                     crate::logging::create_session_response(&self.log, m)?;
@@ -349,21 +357,67 @@ impl<'a> Client<'a> {
                 && !String::from_utf8_lossy(&status.message)
                     .contains("x509: certificate signed by unknown authority");
             if !retry {
-                return Ok(Err(self.status_error(&status, channel, nth, attempt)?));
+                let e = self.status_error(&status, channel, nth, attempt)?;
+                let ty = if matches!(status.code, grpc::UNKNOWN | grpc::INTERNAL) {
+                    "*spanner.Error".to_string()
+                } else {
+                    crate::logging::status_type(status.code)
+                };
+                self.actionable_log_with(&e, &ty, attempt - 1, &status);
+                return Ok(Err(e));
             }
             let pause = backoff.pause();
             let now = self.clock.now();
             if now + pause >= deadline {
                 self.clock.sleep(deadline.saturating_duration_since(now));
                 // gax.Sleep returns ctx.Err(): `toSpannerError` of context.DeadlineExceeded.
-                return Ok(Err(SpannerError::new(
-                    grpc::DEADLINE_EXCEEDED,
+                let e = SpannerError::new(grpc::DEADLINE_EXCEEDED, "context deadline exceeded");
+                crate::logging::gax_actionable(
+                    &self.log,
+                    "CLIENT_TIMEOUT",
+                    "DEADLINE_EXCEEDED",
                     "context deadline exceeded",
-                )));
+                    attempt - 1,
+                    None,
+                );
+                return Ok(Err(e));
             }
             self.clock.sleep(pause);
             attempt += 1;
         }
+    }
+
+    /// gax's `gcp.client.request` warning for a terminal CreateSession failure.
+    fn actionable_log(&self, e: &SpannerError, error_type: &str, resends: u32) {
+        let text = e.text().unwrap_or_default();
+        crate::logging::gax_actionable(
+            &self.log,
+            error_type,
+            &crate::logging::status_type(e.code),
+            &text,
+            resends,
+            None,
+        );
+    }
+
+    /// [`Self::actionable_log`] with the status's `google.rpc.ErrorInfo` (reason, domain,
+    /// metadata), as apierror parses it.
+    fn actionable_log_with(&self, e: &SpannerError, error_type: &str, resends: u32, s: &Status) {
+        let text = e.text().unwrap_or_default();
+        let info = crate::logging::error_info(&s.details);
+        let ty = info
+            .as_ref()
+            .map(|i| i.reason.clone())
+            .filter(|r| !r.is_empty())
+            .unwrap_or_else(|| error_type.to_string());
+        crate::logging::gax_actionable(
+            &self.log,
+            &ty,
+            &crate::logging::status_type(e.code),
+            &text,
+            resends,
+            info.as_ref(),
+        );
     }
 
     /// A status error through `requestIDHeaderInjector` (`augmentErrorWithRequestID`).
@@ -374,9 +428,7 @@ impl<'a> Client<'a> {
         nth: u32,
         attempt: u32,
     ) -> Result<SpannerError> {
-        if s.code == grpc::OK {
-            return Err(Error::Unsupported("OK status treated as an error".into()));
-        }
+        // Never called with OK (X): every caller checks the code first.
         let mut e = if s.code == grpc::UNKNOWN {
             // `&Error{codes.Unknown, .., err.Error(), ..}`: desc is the whole status text.
             let mut d = b"rpc error: code = Unknown desc = ".to_vec();
@@ -406,7 +458,8 @@ impl<'a> Client<'a> {
         match &self.session {
             SessionState::Ready(n) => Ok(n.clone()),
             SessionState::Failed(e) => Err(e.clone()),
-            SessionState::Pending => Err(Error::Unsupported("session not created".into())),
+            // Set just above (X): no session name.
+            SessionState::Pending => Ok(String::new()),
         }
     }
 

@@ -322,3 +322,61 @@ pub fn marshal_string(s: &str) -> String {
     out.push('"');
     out
 }
+
+/// Go's `json.Unmarshal` syntax error for bytes that are not one JSON value (Go's text when
+/// `crates/gojson` reproduces it; a generic one for the rare forms it does not).
+pub fn syntax_error(input: &[u8]) -> String {
+    match gojsonc::check_valid(input) {
+        Ok(()) => "unexpected end of JSON input".into(),
+        Err(t) if t == gojsonc::UNSUPPORTED_SYNTAX => "invalid character in JSON input".into(),
+        Err(t) => t,
+    }
+}
+
+/// encoding/json's name of a JSON value's kind in type errors.
+pub fn kind_name(v: &JValue) -> &'static str {
+    match v {
+        JValue::Null => "null",
+        JValue::Bool(_) => "bool",
+        JValue::Num(_) => "number",
+        JValue::Str(_) => "string",
+        JValue::Arr(_) => "array",
+        JValue::Obj(_) => "object",
+    }
+}
+
+/// `json: cannot unmarshal <kind> into Go struct field <struct>.<field> of type <type>`.
+pub fn field_type_error(v: Option<&JValue>, st: &str, field: &str, ty: &str) -> String {
+    let kind = v.map(kind_name).unwrap_or("value");
+    format!("json: cannot unmarshal {kind} into Go struct field {st}.{field} of type {ty}")
+}
+
+/// `json: cannot unmarshal <kind> into Go value of type <type>`.
+pub fn value_type_error(v: &JValue, ty: &str) -> String {
+    format!(
+        "json: cannot unmarshal {} into Go value of type {ty}",
+        kind_name(v)
+    )
+}
+
+/// `json.Marshal` of a decoded value (`json.RawMessage` re-encoded compactly; numbers as
+/// written).
+pub fn marshal_value(v: &JValue) -> String {
+    match v {
+        JValue::Null => "null".into(),
+        JValue::Bool(b) => b.to_string(),
+        JValue::Num(n) => n.clone(),
+        JValue::Str(s) => marshal_string(s),
+        JValue::Arr(a) => format!(
+            "[{}]",
+            a.iter().map(marshal_value).collect::<Vec<_>>().join(",")
+        ),
+        JValue::Obj(m) => format!(
+            "{{{}}}",
+            m.iter()
+                .map(|(k, x)| format!("{}:{}", marshal_string(k), marshal_value(x)))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+    }
+}

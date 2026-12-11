@@ -464,11 +464,9 @@ fn replay_matches_go() {
         let mut why = Vec::new();
         let go_code = go["code"].as_i64().unwrap();
         if go_code == -999 {
-            // Go never stopped retrying (the recording timed out): Rust must still be retrying.
-            if !r
-                .unsupported
-                .as_deref()
-                .is_some_and(|u| u.starts_with("still retrying"))
+            // Go never stopped retrying (the recording timed out): Rust must still have been
+            // retrying when the test knob (`max_attempts: 30`) stopped it with the last error.
+            if r.unsupported.is_some() || r.code != 1 || r.api_reqs.len() + r.token_reqs.len() < 30
             {
                 why.push(format!(
                     "expected endless retries, got {:?} {}",
@@ -618,4 +616,89 @@ fn sample_docs_reproduced() {
     );
     assert!(diff.is_empty());
     assert_eq!(same, 14);
+}
+
+/// Wave 11 (formerly declined to Go): a redirect from the API is followed with the auth
+/// transport's `Authorization` on every hop (`http.Client` + `authTransport`), and
+/// `bq://*detect-project-id*/...` detects the project (`GOOGLE_CLOUD_PROJECT`, else the
+/// credentials' `project_id`, else Go's error).
+#[test]
+fn redirects_and_project_detection() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
+    let base: Value =
+        serde_json::from_str(&std::fs::read_to_string(format!("{dir}/cases/basic.json")).unwrap())
+            .unwrap();
+
+    // 1. The dataset GET is answered with a 307 to another path.
+    let mut c = base.clone();
+    c["name"] = json!("w11_redirect");
+    let routes = c["scenario"]["routes"].as_array_mut().unwrap();
+    let first = routes[0].clone();
+    routes[0] = json!({
+        "uri": first["uri"],
+        "status": 307,
+        "headers": {"Location": "/bigquery/v2/moved/ds?alt=json&prettyPrint=false"},
+        "body": ""
+    });
+    routes.push(json!({
+        "uri": "/bigquery/v2/moved/ds?alt=json&prettyPrint=false",
+        "body": first["body"]
+    }));
+    let r = run_case(&c);
+    assert_eq!(r.code, 0, "{}", r.stdout);
+    assert!(r.stdout.contains("\"t1\""), "{}", r.stdout);
+    let hops: Vec<&Value> = r
+        .api_reqs
+        .iter()
+        .filter(|q| {
+            let u = q["uri"].as_str().unwrap_or("");
+            u.contains("/datasets/ds?") || u.contains("/moved/ds?")
+        })
+        .collect();
+    assert_eq!(hops.len(), 2, "{:?}", r.api_reqs);
+    for h in &hops {
+        assert!(
+            h["headers"]["Authorization"][0]
+                .as_str()
+                .is_some_and(|a| a.starts_with("Bearer ")),
+            "{h}"
+        );
+    }
+    assert!(
+        hops[1]["headers"]["Referer"][0]
+            .as_str()
+            .is_some_and(|r| r.ends_with("/bigquery/v2/projects/proj/datasets/ds?alt=json&prettyPrint=false")),
+        "{}",
+        hops[1]
+    );
+
+    // 2. Project detection from GOOGLE_CLOUD_PROJECT.
+    let mut c = base.clone();
+    c["name"] = json!("w11_detect_env");
+    c["args"][1] = json!("bq://*detect-project-id*/ds?creds={{W}}/home/creds.json");
+    c["env"] = json!({"GOOGLE_CLOUD_PROJECT": "proj"});
+    let r = run_case(&c);
+    assert_eq!(r.code, 0, "{}", r.stdout);
+    assert!(r.stdout.contains("\"t1\""), "{}", r.stdout);
+
+    // 3. From the credentials file's project_id.
+    let mut c = base.clone();
+    c["name"] = json!("w11_detect_creds");
+    c["args"][1] = json!("bq://*detect-project-id*/ds?creds={{W}}/home/creds.json");
+    c["files"]["home/creds.json"] = json!(
+        "{\"type\":\"authorized_user\",\"client_id\":\"cid\",\"client_secret\":\"csec\",\"refresh_token\":\"rtok\",\"project_id\":\"proj\"}"
+    );
+    let r = run_case(&c);
+    assert_eq!(r.code, 0, "{}", r.stdout);
+
+    // 4. Nothing to detect it from: Go's error, exit status 1.
+    let mut c = base;
+    c["name"] = json!("w11_detect_none");
+    c["args"][1] = json!("bq://*detect-project-id*/ds?creds={{W}}/home/creds.json");
+    let r = run_case(&c);
+    assert_eq!(r.code, 1);
+    assert_eq!(
+        r.stdout,
+        "unable to detect projectID, please refer to docs for DetectProjectID\n"
+    );
 }

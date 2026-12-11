@@ -97,18 +97,73 @@ pub(crate) fn query(db: &Database, sql: &str, args: &[&str]) -> Result<GoRows> {
     })
 }
 
-/// Go `strconv.Quote` for the ASCII column names SQLite's pragmas and our queries return.
+/// Go `strconv.Quote` of a column name (`%q` in database/sql's Scan errors).
 fn quote_column(name: &str) -> Result<String> {
-    if name
-        .bytes()
-        .all(|b| (0x20..0x7f).contains(&b) && b != b'"' && b != b'\\')
-    {
-        Ok(format!("\"{name}\""))
-    } else {
-        Err(Error::Unsupported(format!(
-            "column name {name:?} needs strconv.Quote escaping"
-        )))
+    Ok(gojson::quote::quote_str(name))
+}
+
+/// Go `strconv.FormatFloat(f, 'g', -1, 64)` (database/sql's `asString` of a float64): the
+/// shortest digits that read back as `f`, `%e` form when the exponent is below -4 or at
+/// least 6 (`eprec = 6` for the shortest form).
+pub(crate) fn go_format_float_g(f: f64) -> String {
+    if f.is_nan() {
+        return "NaN".into();
     }
+    if f.is_infinite() {
+        return if f < 0.0 {
+            "-Inf".into()
+        } else {
+            "+Inf".into()
+        };
+    }
+    if f == 0.0 {
+        return if f.is_sign_negative() {
+            "-0".into()
+        } else {
+            "0".into()
+        };
+    }
+    let e = format!("{:e}", f.abs());
+    let (m, x) = e.split_once('e').unwrap_or((&e, "0"));
+    let digits: String = m.chars().filter(char::is_ascii_digit).collect();
+    let exp: i32 = x.parse().unwrap_or(0);
+    let nd = i32::try_from(digits.len()).unwrap_or(1);
+    let mut out = String::new();
+    if f < 0.0 {
+        out.push('-');
+    }
+    if !(-4..6).contains(&exp) {
+        // %e with the shortest digits.
+        let (first, rest) = digits.split_at(1);
+        out.push_str(first);
+        if !rest.is_empty() {
+            out.push('.');
+            out.push_str(rest);
+        }
+        out.push('e');
+        out.push(if exp < 0 { '-' } else { '+' });
+        out.push_str(&format!("{:02}", exp.unsigned_abs()));
+        return out;
+    }
+    let dp = exp + 1;
+    if dp <= 0 {
+        out.push_str("0.");
+        for _ in 0..-dp {
+            out.push('0');
+        }
+        out.push_str(&digits);
+    } else if dp >= nd {
+        out.push_str(&digits);
+        for _ in 0..(dp - nd) {
+            out.push('0');
+        }
+    } else {
+        let k = usize::try_from(dp).unwrap_or(0);
+        out.push_str(digits.get(..k).unwrap_or_default());
+        out.push('.');
+        out.push_str(digits.get(k..).unwrap_or_default());
+    }
+    out
 }
 
 /// One row being scanned (Go `rows.Scan(&a, &b, ...)`).
@@ -142,9 +197,12 @@ impl<'a> Scan<'a> {
     }
 
     fn value(&self, i: usize) -> Result<&GoValue> {
-        self.row
-            .get(i)
-            .ok_or_else(|| Error::Unsupported(format!("scan of missing column {i}")))
+        // `Scan::new` checked the destination count against the row.
+        self.row.get(i).ok_or_else(|| {
+            Error::Go(format!(
+                "sqlite: internal error: scan of missing column {i}"
+            ))
+        })
     }
 
     /// Scan into a Go `string`.
@@ -168,9 +226,26 @@ impl<'a> Scan<'a> {
         match self.value(i)? {
             GoValue::Int(n) => Ok(*n),
             GoValue::Null => Err(self.err(i, "converting NULL to int is unsupported")?),
-            other => Err(Error::Unsupported(format!(
-                "scan of {other:?} into a Go int"
-            ))),
+            // convertAssign: strconv.ParseInt of the value's text.
+            other => {
+                let (ty, text) = match other {
+                    GoValue::Text(t) => ("string", t.clone()),
+                    GoValue::Blob(b) => ("[]uint8", b.clone()),
+                    GoValue::Real(f) => ("float64", go_format_float_g(*f)),
+                    GoValue::Int(_) | GoValue::Null => ("int64", String::new()),
+                };
+                parse_go_int(&text).map_err(|why| {
+                    match self.err(
+                        i,
+                        &format!(
+                            "converting driver.Value type {ty} ({}) to a int: {why}",
+                            gojson::quote::quote_str(&text)
+                        ),
+                    ) {
+                        Ok(e) | Err(e) => e,
+                    }
+                })
+            }
         }
     }
 }
@@ -179,9 +254,76 @@ fn non_null_string(v: &GoValue) -> Result<String> {
     match v {
         GoValue::Int(n) => Ok(n.to_string()),
         GoValue::Text(s) | GoValue::Blob(s) => Ok(s.clone()),
-        GoValue::Real(f) => Err(Error::Unsupported(format!(
-            "scan of the float {f} into a Go string (strconv.FormatFloat)"
-        ))),
-        GoValue::Null => Err(Error::Unsupported("NULL into a string".into())),
+        GoValue::Real(f) => Ok(go_format_float_g(*f)),
+        // The callers handle NULL before.
+        GoValue::Null => Err(Error::Go(
+            "sqlite: internal error: NULL scanned as a non-NULL string".into(),
+        )),
+    }
+}
+
+/// `strconv.ParseInt(s, 10, 64)`'s error word (`invalid syntax`, `value out of range`).
+fn parse_go_int(s: &str) -> std::result::Result<i64, &'static str> {
+    let (neg, digits) = match s.as_bytes().first() {
+        Some(b'+') => (false, s.get(1..).unwrap_or_default()),
+        Some(b'-') => (true, s.get(1..).unwrap_or_default()),
+        _ => (false, s),
+    };
+    if digits.is_empty() {
+        return Err("invalid syntax");
+    }
+    let mut v: u64 = 0;
+    for c in digits.bytes() {
+        if !c.is_ascii_digit() {
+            return Err("invalid syntax");
+        }
+        v = v
+            .checked_mul(10)
+            .and_then(|v| v.checked_add(u64::from(c - b'0')))
+            .ok_or("value out of range")?;
+    }
+    if neg {
+        if v > 1u64 << 63 {
+            return Err("value out of range");
+        }
+        Ok(0i64.wrapping_sub_unsigned(v))
+    } else {
+        i64::try_from(v).map_err(|_| "value out of range")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Go 1.27 `strconv.FormatFloat(f, 'g', -1, 64)`.
+    #[test]
+    fn format_float_g() {
+        for (f, want) in [
+            (1234567.0, "1.234567e+06"),
+            (100000.0, "100000"),
+            (1e21, "1e+21"),
+            (1e20, "1e+20"),
+            (0.0001, "0.0001"),
+            (0.00001, "1e-05"),
+            (1.5, "1.5"),
+            (-2.25e-7, "-2.25e-07"),
+            (123456.7, "123456.7"),
+            (1e6, "1e+06"),
+        ] {
+            assert_eq!(go_format_float_g(f), want);
+        }
+    }
+
+    #[test]
+    fn parse_int_words() {
+        assert_eq!(parse_go_int("12"), Ok(12));
+        assert_eq!(parse_go_int("-9223372036854775808"), Ok(i64::MIN));
+        assert_eq!(
+            parse_go_int("9223372036854775808"),
+            Err("value out of range")
+        );
+        assert_eq!(parse_go_int("1.5"), Err("invalid syntax"));
+        assert_eq!(parse_go_int(""), Err("invalid syntax"));
     }
 }

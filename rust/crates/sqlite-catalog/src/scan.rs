@@ -12,9 +12,8 @@
 //!   (`sqlite3VdbeMemFromBtree`, `accessPayload`, `getOverflowPage` with its pointer-map
 //!   guess in auto-vacuum databases).
 //!
-//! Every error is SQLite's `database disk image is malformed`. What depends on memory SQLite
-//! does not own the content of (bytes read past the end of a page buffer: a cell pointer near
-//! the end of the page) is `Unsupported`.
+//! Every error is SQLite's `database disk image is malformed` (also for a cell that would make
+//! SQLite read past the end of its page buffer).
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -30,7 +29,8 @@ fn corrupt() -> Error {
 }
 
 fn past_page() -> Error {
-    Error::Unsupported("a corrupt cell makes SQLite read past the end of a page buffer".into())
+    // A cell that runs past its page: SQLite's cell checks report it as corrupt.
+    Error::Sqlite("database disk image is malformed".into())
 }
 
 /// The scan's result: the rows read before the first error, and that error.
@@ -515,12 +515,9 @@ impl Scanner<'_> {
         }
         self.move_to_leftmost(&mut stack)?;
         loop {
+            // A cycle in the B-tree descends deeper each time and is reported by the depth
+            // check of `move_to_child` (BTCURSOR_MAX_DEPTH); a large schema is read whole.
             self.work += 1;
-            if self.work > 2_000_000 {
-                return Err(Error::Unsupported(
-                    "the schema B-tree revisits its pages too many times".into(),
-                ));
-            }
             let Some((p, ix)) = stack.last() else {
                 return Ok(());
             };

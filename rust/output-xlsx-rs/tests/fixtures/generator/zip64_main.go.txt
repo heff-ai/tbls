@@ -1,0 +1,179 @@
+// Zip64 layout probe for output-xlsx-rs tests/zip64.rs: writes archives with Go's
+// archive/zip (w.Create per entry, w.Close) where the Deflate compressor is replaced by a
+// stand-in (passthrough, or two bytes), so only the record layout matters, and prints per case the CRC-32s and sizes of
+// the entries and the FNV-1a 64 of the "skeleton": every byte Go writes, except that each
+// run of bytes the compressor writes is replaced by its length (8 bytes, little endian).
+// Archives of several GiB are streamed, never stored.
+package main
+
+import (
+	"archive/zip"
+	"encoding/binary"
+	"fmt"
+	"hash"
+	"hash/crc32"
+	"hash/fnv"
+	"io"
+)
+
+var inData bool
+
+type skeleton struct {
+	h       hash.Hash64
+	run     uint64
+	written uint64
+}
+
+func (s *skeleton) flush() {
+	if s.run > 0 {
+		var b [8]byte
+		binary.LittleEndian.PutUint64(b[:], s.run)
+		s.h.Write(b[:])
+		s.run = 0
+	}
+}
+
+func (s *skeleton) Write(p []byte) (int, error) {
+	s.written += uint64(len(p))
+	if inData {
+		s.run += uint64(len(p))
+		return len(p), nil
+	}
+	s.flush()
+	return s.h.Write(p)
+}
+
+type pass struct{ w io.Writer }
+
+func (p pass) Write(b []byte) (int, error) { return p.w.Write(b) }
+func (p pass) Close() error                { return nil }
+
+// tiny discards its input and writes an empty final deflate block on the first Write.
+type tiny struct {
+	w    io.Writer
+	done *bool
+}
+
+func (t tiny) Write(b []byte) (int, error) {
+	if !*t.done {
+		*t.done = true
+		if _, err := t.w.Write([]byte{3, 0}); err != nil {
+			return 0, err
+		}
+	}
+	return len(b), nil
+}
+func (t tiny) Close() error { return nil }
+
+type entry struct {
+	name string
+	size uint64 // zero bytes unless content is set
+	data []byte
+	tiny bool
+}
+
+type zeros struct{ n uint64 }
+
+func (z *zeros) Read(p []byte) (int, error) {
+	if z.n == 0 {
+		return 0, io.EOF
+	}
+	k := uint64(len(p))
+	if k > z.n {
+		k = z.n
+	}
+	clear(p[:k])
+	z.n -= k
+	return int(k), nil
+}
+
+func run(name string, entries []entry) {
+	s := &skeleton{h: fnv.New64a()}
+	w := zip.NewWriter(s)
+	useTiny := false
+	w.RegisterCompressor(zip.Deflate, func(out io.Writer) (io.WriteCloser, error) {
+		if useTiny {
+			return tiny{out, new(bool)}, nil
+		}
+		return pass{out}, nil
+	})
+	fmt.Printf("%s", name)
+	buf := make([]byte, 1<<20)
+	for _, e := range entries {
+		useTiny = e.tiny
+		f, err := w.Create(e.name)
+		if err != nil {
+			panic(err)
+		}
+		c := crc32.NewIEEE()
+		var r io.Reader
+		if e.data != nil {
+			r = &onceReader{b: e.data}
+		} else {
+			r = &zeros{n: e.size}
+		}
+		mw := io.MultiWriter(f, c)
+		// zip.Writer buffers: flush around the data so the skeleton sees exactly the
+		// compressor's bytes as data.
+		if err := w.Flush(); err != nil {
+			panic(err)
+		}
+		inData = true
+		if _, err := io.CopyBuffer(mw, r, buf); err != nil {
+			panic(err)
+		}
+		if err := w.Flush(); err != nil {
+			panic(err)
+		}
+		inData = false
+		if len(entries) < 10 {
+			csize := size(e)
+			if e.tiny {
+				csize = 2
+			}
+			fmt.Printf("\t%s:%d:%d:%d", e.name, c.Sum32(), size(e), csize)
+		}
+	}
+	if err := w.Close(); err != nil {
+		panic(err)
+	}
+	s.flush()
+	fmt.Printf("\t%016x-%d\n", s.h.Sum64(), s.written)
+}
+
+type onceReader struct{ b []byte }
+
+func (o *onceReader) Read(p []byte) (int, error) {
+	if len(o.b) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(p, o.b)
+	o.b = o.b[n:]
+	return n, nil
+}
+
+func size(e entry) uint64 {
+	if e.data != nil {
+		return uint64(len(e.data))
+	}
+	return e.size
+}
+
+func many(n int) []entry {
+	es := make([]entry, n)
+	for i := range es {
+		es[i] = entry{name: fmt.Sprintf("f/%05d", i), data: []byte("x")}
+	}
+	return es
+}
+
+func main() {
+	const u32 = 1<<32 - 1
+	run("records-65534", many(65534))
+	run("records-65535", many(65535))
+	run("records-65536", many(65536))
+	run("uncompressed-u32max", []entry{{name: "a", size: u32, tiny: true}, {name: "b", data: []byte("y")}})
+	run("uncompressed-5gib", []entry{{name: "big", size: 5 << 30, tiny: true}, {name: "small", data: []byte("y")}})
+	run("compressed-u32max", []entry{{name: "c", size: u32}, {name: "d", data: []byte("z")}})
+	run("offset-past-4gib", []entry{{name: "huge", size: 1<<32 + 16}, {name: "after", data: []byte("z")}, {name: "é~", data: []byte("w")}})
+}

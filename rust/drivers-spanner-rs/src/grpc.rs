@@ -18,6 +18,8 @@ pub const RESOURCE_EXHAUSTED: Code = 8;
 pub const INTERNAL: Code = 13;
 pub const UNAVAILABLE: Code = 14;
 pub const UNAUTHENTICATED: Code = 16;
+pub const PERMISSION_DENIED: Code = 7;
+pub const UNIMPLEMENTED: Code = 12;
 
 /// grpc-go `codes.Code.String()`.
 pub fn code_string(c: Code) -> String {
@@ -187,27 +189,47 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Splits a gRPC body into messages, inflating gzip-compressed ones.
-pub fn unframe(mut body: &[u8], encoding: Option<&str>) -> Result<Vec<Vec<u8>>> {
+/// Splits a gRPC body into messages, inflating gzip-compressed ones. A malformed body is
+/// the status grpc-go's `recvMsg` fails the RPC with.
+pub fn unframe(mut body: &[u8], encoding: Option<&str>) -> std::result::Result<Vec<Vec<u8>>, Status> {
+    let status = |code: Code, m: String| Status {
+        code,
+        message: m.into_bytes(),
+        details: Vec::new(),
+    };
     let mut out = Vec::new();
     while !body.is_empty() {
-        let (h, rest) = body
-            .split_first_chunk::<5>()
-            .ok_or_else(|| Error::Unsupported("grpc: truncated message header".into()))?;
+        // A message cut short: io.ErrUnexpectedEOF (codes.Internal).
+        let Some((h, rest)) = body.split_first_chunk::<5>() else {
+            return Err(status(INTERNAL, "unexpected EOF".into()));
+        };
         let [flag, a, b, c, d] = *h;
         let n = u32::from_be_bytes([a, b, c, d]) as usize;
-        let (m, rest) = rest
-            .split_at_checked(n)
-            .ok_or_else(|| Error::Unsupported("grpc: truncated message".into()))?;
+        let Some((m, rest)) = rest.split_at_checked(n) else {
+            return Err(status(INTERNAL, "unexpected EOF".into()));
+        };
         match (flag, encoding) {
             (0, _) => out.push(m.to_vec()),
-            (1, Some("gzip")) => out.push(
-                gohttp::http::gunzip_bytes(m)
-                    .map_err(|e| Error::Unsupported(format!("grpc: bad gzip message: {e}")))?,
-            ),
-            _ => {
-                return Err(Error::Unsupported(
-                    "grpc: compressed message with an unsupported encoding".into(),
+            (1, Some("gzip")) => match gohttp::http::gunzip_bytes(m) {
+                Ok(b) => out.push(b),
+                Err(e) => {
+                    let t = match e {
+                        gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+                    };
+                    return Err(status(
+                        INTERNAL,
+                        format!("grpc: failed to decompress the received message: {t}"),
+                    ));
+                }
+            },
+            (_, enc) => {
+                return Err(status(
+                    UNIMPLEMENTED,
+                    format!(
+                        "grpc: Decompressor is not installed for grpc-encoding {}",
+                        gohttp::url::goquote::go_quote(enc.unwrap_or(""))
+                            .unwrap_or_default()
+                    ),
                 ));
             }
         }
@@ -216,19 +238,59 @@ pub fn unframe(mut body: &[u8], encoding: Option<&str>) -> Result<Vec<Vec<u8>>> 
     Ok(out)
 }
 
-/// Turns an HTTP/2 response into a gRPC reply (grpc-go `http2Client.operateHeaders`).
-pub fn reply_of(resp: &h2::Response) -> Result<Reply> {
-    if resp.status != 200 {
-        return Err(Error::Unsupported(format!(
-            "gRPC response with HTTP status {} (grpc-go maps it to a status; not reproduced)",
-            resp.status
-        )));
+/// grpc-go `HTTPStatusConvTab`.
+fn http_status_code(status: u16) -> Code {
+    match status {
+        400 => INTERNAL,
+        401 => UNAUTHENTICATED,
+        403 => PERMISSION_DENIED,
+        404 => UNIMPLEMENTED,
+        429 | 502 | 503 | 504 => UNAVAILABLE,
+        _ => UNKNOWN,
     }
-    let ct = resp.headers.iter().find(|(k, _)| k == "content-type");
-    if !ct.is_some_and(|(_, v)| v.starts_with("application/grpc")) {
-        return Err(Error::Unsupported(
-            "gRPC response without an application/grpc content-type".into(),
-        ));
+}
+
+/// Turns an HTTP/2 response into a gRPC reply (grpc-go `http2Client.operateHeaders`); a
+/// response that is not gRPC becomes the status grpc-go closes the stream with.
+pub fn reply_of(resp: &h2::Response) -> Result<Reply> {
+    let fail = |code: Code, m: String| Reply {
+        messages: Vec::new(),
+        status: Status {
+            code,
+            message: m.into_bytes(),
+            details: Vec::new(),
+        },
+    };
+    let ct = resp
+        .headers
+        .iter()
+        .find(|(k, _)| k == "content-type")
+        .map(|(_, v)| v.as_str());
+    let is_grpc = ct.is_some_and(|v| v.starts_with("application/grpc"));
+    if resp.status != 200 || !is_grpc {
+        let mut errs = Vec::new();
+        if resp.status != 200 {
+            errs.push(format!(
+                "unexpected HTTP status code received from server: {} ({})",
+                resp.status,
+                gohttp::http::status_text(resp.status)
+            ));
+        }
+        if !is_grpc {
+            errs.push(match ct {
+                None => "malformed header: missing HTTP content-type".to_string(),
+                Some(v) => format!(
+                    "transport: received unexpected content-type {}",
+                    gohttp::url::goquote::go_quote(v).unwrap_or_default()
+                ),
+            });
+        }
+        let code = if resp.status != 200 {
+            http_status_code(resp.status)
+        } else {
+            INTERNAL
+        };
+        return Ok(fail(code, errs.join("; ")));
     }
     // A trailers-only response carries grpc-status in the headers.
     let fields = if resp.trailers.is_empty() {
@@ -237,16 +299,25 @@ pub fn reply_of(resp: &h2::Response) -> Result<Reply> {
         &resp.trailers
     };
     let get = |n: &str| fields.iter().find(|(k, _)| k == n).map(|(_, v)| v.as_str());
-    let code: Code = get("grpc-status")
-        .and_then(|s| s.parse::<u32>().ok())
-        .ok_or_else(|| Error::Unsupported("gRPC response without a valid grpc-status".into()))?;
+    let Some(code) = get("grpc-status").and_then(|s| s.parse::<u32>().ok()) else {
+        return Ok(fail(
+            INTERNAL,
+            "server closed the stream without sending trailers".into(),
+        ));
+    };
     let message = get("grpc-message")
         .map(decode_grpc_message)
         .unwrap_or_default();
     let details = match get("grpc-status-details-bin") {
-        Some(v) => base64_decode(v).ok_or_else(|| {
-            Error::Unsupported("gRPC response with a malformed grpc-status-details-bin".into())
-        })?,
+        Some(v) => match base64_decode(v) {
+            Some(d) => d,
+            None => {
+                return Ok(fail(
+                    INTERNAL,
+                    "transport: malformed grpc-status-details-bin: illegal base64 data".into(),
+                ));
+            }
+        },
         None => Vec::new(),
     };
     let encoding = resp
@@ -254,14 +325,38 @@ pub fn reply_of(resp: &h2::Response) -> Result<Reply> {
         .iter()
         .find(|(k, _)| k == "grpc-encoding")
         .map(|(_, v)| v.as_str());
-    Ok(Reply {
-        messages: unframe(&resp.body, encoding)?,
-        status: Status {
-            code,
-            message,
-            details,
-        },
-    })
+    match unframe(&resp.body, encoding) {
+        Ok(messages) => Ok(Reply {
+            messages,
+            status: Status {
+                code,
+                message,
+                details,
+            },
+        }),
+        Err(st) => Ok(Reply {
+            messages: Vec::new(),
+            status: st,
+        }),
+    }
+}
+
+/// grpc-go's `ConnectionError.Desc` for a failed connection attempt with Go's error text
+/// `t`: the dial (`transport: Error while dialing: ...`), the TLS handshake
+/// (`transport: authentication handshake failed: ...`) or the server preface.
+pub fn connection_desc(t: &str) -> String {
+    if t.starts_with("error reading server preface") || t.starts_with("delegating_resolver:") {
+        return t.to_string();
+    }
+    let tls = t.starts_with("tls: ")
+        || t.starts_with("x509: ")
+        || t.starts_with("remote error: tls")
+        || t.starts_with("credentials: ");
+    if tls {
+        format!("transport: authentication handshake failed: {t}")
+    } else {
+        format!("transport: Error while dialing: {t}")
+    }
 }
 
 /// Where the channels connect.
@@ -284,6 +379,9 @@ pub struct Proxy {
     pub addr: String,
     /// `Proxy-Authorization` value (`Basic ...`) when the proxy URL has user info.
     pub authorization: Option<String>,
+    /// The proxy configuration could not be evaluated (grpc-go's delegating resolver fails;
+    /// every connection attempt fails with this text).
+    pub error: Option<String>,
 }
 
 /// Standard base64 with padding.
@@ -367,7 +465,7 @@ fn connect_tunnel(
     .dial("tcp", &proxy.addr)
     .map_err(|e| match e {
         gonet::Error::Go(t) => CallError::Connect(t),
-        other => CallError::Other(Error::Unsupported(format!("{other:?}"))),
+        other => CallError::Connect(format!("{other:?}")),
     })?;
     let _ = s.set_read_timeout(timeout);
     let mut req = format!(
@@ -409,17 +507,46 @@ enum Conn {
     Tls(Box<h2::Conn<tls::Conn<tls::TcpConn>>>),
 }
 
+/// grpc-go's handshake error when the server picks no ALPN protocol (1.67+).
+const ALPN_MISSING: &str = "credentials: cannot check peer: missing selected ALPN property. If you upgraded from a grpc-go version earlier than 1.67, your TLS connections may have stopped working due to ALPN enforcement. For more details, see: https://github.com/grpc/grpc-go/issues/434";
+
 /// The real network: one HTTP/2 connection per pool channel.
 pub struct H2Transport {
     endpoint: Endpoint,
     conns: HashMap<u64, Conn>,
+    /// grpc-go's logger lines for the channels (`GRPC_GO_LOG_SEVERITY_LEVEL`).
+    pub channels: crate::grpclog::Channels,
+}
+
+impl Drop for H2Transport {
+    fn drop(&mut self) {
+        self.channels.close();
+    }
 }
 
 impl H2Transport {
     pub fn new(endpoint: Endpoint) -> Self {
+        Self::with_log(endpoint, crate::grpclog::GrpcLog::default())
+    }
+
+    /// With grpc-go's logger configured (`GRPC_GO_LOG_*`).
+    pub fn with_log(endpoint: Endpoint, log: crate::grpclog::GrpcLog) -> Self {
+        let (target, authority, pick) = match &endpoint {
+            Endpoint::Plain { addr, proxy } => (
+                format!("passthrough:///{addr}"),
+                addr.clone(),
+                proxy.as_ref().map_or(addr.clone(), |p| p.addr.clone()),
+            ),
+            Endpoint::Tls { addr, proxy, .. } => (
+                addr.clone(),
+                addr.clone(),
+                proxy.as_ref().map_or(addr.clone(), |p| p.addr.clone()),
+            ),
+        };
         H2Transport {
             endpoint,
             conns: HashMap::new(),
+            channels: crate::grpclog::Channels::new(log, target, authority, pick),
         }
     }
 
@@ -445,6 +572,17 @@ impl H2Transport {
             gohttp::Error::Go(t) => CallError::Connect(t),
             gohttp::Error::Unsupported(u) => CallError::Other(Error::Unsupported(u)),
         };
+        if let Endpoint::Plain {
+            proxy: Some(Proxy { error: Some(e), .. }),
+            ..
+        }
+        | Endpoint::Tls {
+            proxy: Some(Proxy { error: Some(e), .. }),
+            ..
+        } = &self.endpoint
+        {
+            return Err(CallError::Connect(e.clone()));
+        }
         match &self.endpoint {
             Endpoint::Plain { addr, proxy } => {
                 let c = match proxy {
@@ -473,10 +611,8 @@ impl H2Transport {
                         let sock = connect_tunnel(p, addr, timeout)?;
                         let t = tls::client(sock, &cfg).map_err(conn_err)?;
                         if t.negotiated_protocol().as_deref() != Some("h2") {
-                            return Err(CallError::Other(Error::Unsupported(
-                                "server did not negotiate h2 (grpc-go's ALPN error not reproduced)"
-                                    .into(),
-                            )));
+                            // grpc-go 1.67+ enforces ALPN.
+                            return Err(CallError::Connect(ALPN_MISSING.into()));
                         }
                         h2::Conn::handshake(t).map_err(conn_err)?
                     }
@@ -494,8 +630,19 @@ impl Transport for H2Transport {
         deadline: Option<Instant>,
     ) -> std::result::Result<(), CallError> {
         if !self.conns.contains_key(&channel) {
-            let c = self.dial(deadline)?;
-            self.conns.insert(channel, c);
+            self.channels.start();
+            self.channels.attempt(channel);
+            match self.dial(deadline) {
+                Ok(c) => {
+                    self.channels.ready(channel);
+                    self.conns.insert(channel, c);
+                }
+                Err(CallError::Connect(t)) => {
+                    self.channels.failed(channel, &connection_desc(&t));
+                    return Err(CallError::Connect(t));
+                }
+                Err(e) => return Err(e),
+            }
         }
         Ok(())
     }
@@ -548,7 +695,8 @@ impl Transport for H2Transport {
                 let _ = c.get_ref().get_ref().get_ref().set_read_timeout(timeout);
                 c.request(&req)
             }
-            None => return Err(CallError::Other(Error::Unsupported("no connection".into()))),
+            // connect() above inserted the connection (X); reconnect otherwise.
+            None => return Err(CallError::Connect("connection closed".into())),
         };
         match resp {
             Ok(r) => reply_of(&r).map_err(CallError::Other),
@@ -557,12 +705,21 @@ impl Transport for H2Transport {
                 Err(CallError::Deadline)
             }
             Err(e) => {
-                // A broken connection: grpc-go reports transport errors with texts that are
-                // not reproduced (and the stream decoder may retry them).
+                // A broken connection mid-RPC: grpc-go fails the stream with Unavailable
+                // (`error reading from server: ...`), which CreateSession and the stream
+                // decoder retry on a new connection.
                 self.conns.remove(&channel);
-                Err(CallError::Other(Error::Unsupported(format!(
-                    "gRPC transport failure: {e}"
-                ))))
+                let t = match e {
+                    gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+                };
+                Ok(Reply {
+                    messages: Vec::new(),
+                    status: Status {
+                        code: UNAVAILABLE,
+                        message: format!("error reading from server: {t}").into_bytes(),
+                        details: Vec::new(),
+                    },
+                })
             }
         }
     }

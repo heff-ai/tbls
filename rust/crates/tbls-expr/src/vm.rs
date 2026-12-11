@@ -674,7 +674,7 @@ impl Vm<'_> {
             V::Map(m) => Ok(map_index_opt(m, needle)?.is_some()),
             V::EnvMap => match needle {
                 V::Nil => Ok(self.env.contains_key("")),
-                V::Str(k) => Ok(std::str::from_utf8(k).is_ok_and(|k| self.env.contains_key(k))),
+                V::Str(k) => Ok(self.env.contains_key(&crate::gobytes::esc(k))),
                 other => Err(mapindex_panic(other, "string")),
             },
             V::EnvStruct | V::EnvPtr | V::Time(_) | V::LocStruct(_) | V::Loc(_) => {
@@ -964,10 +964,9 @@ pub fn fetch(from: &V, i: &V, env: &Env) -> VResult<V> {
                 V::Str(k) => k,
                 other => return Err(mapindex_panic(other, "string")),
             };
-            match std::str::from_utf8(key) {
-                Ok(k) => Ok(env.get(k).map_or(V::s(""), |v| V::s(v))),
-                Err(_) => Ok(V::s("")),
-            }
+            Ok(env
+                .get(&crate::gobytes::esc(key))
+                .map_or(V::s(""), |v| V::m(v)))
         }
         V::EnvStruct => match i {
             // FieldByNameFunc matches the untagged field when the name is

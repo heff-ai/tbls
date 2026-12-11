@@ -17,6 +17,8 @@ schema-rs = { path = "../schema-rs" }
 gosys = { path = "../crates/gosys" }
 # os/exec findExecutable for the external-driver lookup.
 goexec = { path = "../crates/goexec" }
+# strconv.Quote with Go's IsPrint tables; json.Decoder's incremental first-value read.
+gojson = { path = "../crates/gojson" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

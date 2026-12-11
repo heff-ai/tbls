@@ -29,11 +29,8 @@ fn run(dir: &Path) -> Result<(), String> {
     let m = mock::Mock::start(scenario, 0);
     let env = Arc::new(testenv::TestEnv::new(&m.addr, BTreeMap::new()));
     let cfg = sqlgo::parse_dsn(DSN).unwrap();
-    let mut db = sqldb::Db::new(sqlgo::Connector::new(
-        cfg,
-        env,
-        sqlgo::TelemetryPolicy::Skip,
-    ));
+    let mut db =
+        sqldb::Db::new(sqlgo::Connector::new(cfg, env, sqlgo::TelemetryPolicy::Skip).unwrap());
     let mut rows_out: Vec<J> = Vec::new();
     let mut unsupported = 0u64;
     let err: Option<String> = match db.query("SELECT * FROM t", &[]) {
@@ -67,6 +64,9 @@ fn run(dir: &Path) -> Result<(), String> {
             rows_out.len(),
             exp["go_rows"]
         ));
+    }
+    if std::env::var("DBX_DUMP").is_ok() {
+        eprintln!("{name}: {}", J::Array(rows_out.clone()));
     }
     if unsupported != exp["unsupported_cells"].as_u64().unwrap() {
         return Err(format!(

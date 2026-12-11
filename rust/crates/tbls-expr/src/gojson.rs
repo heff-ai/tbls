@@ -255,13 +255,13 @@ fn encode(out: &mut Vec<u8>, v: &V, env: &Env, path: &mut Vec<Vec<u8>>) -> Resul
 
 fn encode_env(out: &mut Vec<u8>, env: &Env) {
     out.push(b'{');
-    for (i, (k, val)) in env.iter().enumerate() {
+    for (i, (k, val)) in crate::value::env_sorted(env).iter().enumerate() {
         if i > 0 {
             out.push(b',');
         }
-        append_string(out, k.as_bytes());
+        append_string(out, k);
         out.push(b':');
-        append_string(out, val.as_bytes());
+        append_string(out, val);
     }
     out.push(b'}');
 }

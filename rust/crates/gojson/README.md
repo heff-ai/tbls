@@ -50,3 +50,11 @@ GOEXPERIMENT). In that toolchain `internal/buildcfg` turns `JSONv2` on by defaul
 - `tests/depth.rs`: 10,000 levels accepted, 10,001 `exceeded max depth`, no stack overflow.
 - Through `schema-rs/tests/json_errors.rs` (12,455 `json://` mutations) and
   `drivers-bq-rs/tests/json_corpus.rs` (4,000 BigQuery bodies): 0 mismatches.
+
+## No unsupported syntax errors (wave 11)
+
+Every rune of a syntax error is quoted with Go's own `strconv.IsPrint` tables, so
+`check_valid`/`decoder_first_value` always give Go's text. `UNSUPPORTED_SYNTAX` is kept only
+so that callers comparing against it still compile; nothing returns it
+(`tests/syntax.rs::never_unsupported_beyond_latin1`).
+

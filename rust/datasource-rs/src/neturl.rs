@@ -431,14 +431,12 @@ fn parse_host(scheme: &str, host: &str) -> Result<String> {
         } else {
             unescape(hostname, Mode::Host)?
         };
-        match netip_kind(&unescaped_hostname) {
-            AddrKind::V4 => return Err(Error::go("invalid IP-literal")),
-            AddrKind::V6 => {}
-            AddrKind::Invalid => {
-                return Err(Error::unsupported(
-                    "netip.ParseAddr error message for an invalid IP literal",
-                ));
-            }
+        // netip.ParseAddr: `invalid host: <parseAddrError>`; an IPv4 address is refused.
+        match crate::netip::parse_addr(&unescaped_hostname) {
+            Ok(Ok(crate::netip::Addr::V4(_))) => return Err(Error::go("invalid IP-literal")),
+            Ok(Ok(crate::netip::Addr::V6(..))) => {}
+            Ok(Err(e)) => return Err(Error::go(format!("invalid host: {e}"))),
+            Err(never) => match never {},
         }
         return Ok(format!("[{unescaped_hostname}]{unescaped_colon_port}"));
     } else if let Some(mut i) = host.find(':') {
@@ -460,127 +458,6 @@ fn parse_host(scheme: &str, host: &str) -> Result<String> {
     unescape(host, Mode::Host)
 }
 
-enum AddrKind {
-    V4,
-    V6,
-    Invalid,
-}
-
-/// Classify like `netip.ParseAddr`: a valid IPv4, a valid IPv6 (with optional zone), or
-/// an error.
-fn netip_kind(s: &str) -> AddrKind {
-    for c in s.bytes() {
-        match c {
-            b'.' => {
-                return if parse_ipv4(s) {
-                    AddrKind::V4
-                } else {
-                    AddrKind::Invalid
-                };
-            }
-            b':' => {
-                return if parse_ipv6(s) {
-                    AddrKind::V6
-                } else {
-                    AddrKind::Invalid
-                };
-            }
-            b'%' => return AddrKind::Invalid,
-            _ => {}
-        }
-    }
-    AddrKind::Invalid
-}
-
-fn parse_ipv4(s: &str) -> bool {
-    let parts: Vec<&str> = s.split('.').collect();
-    if parts.len() != 4 {
-        return false;
-    }
-    parts.iter().all(|p| {
-        !p.is_empty()
-            && p.len() <= 3
-            && p.bytes().all(|c| c.is_ascii_digit())
-            && !(p.len() > 1 && p.starts_with('0'))
-            && p.parse::<u32>().map(|v| v <= 255).unwrap_or(false)
-    })
-}
-
-fn parse_ipv6(input: &str) -> bool {
-    let mut s = input;
-    if let Some(i) = s.find('%') {
-        if s[i + 1..].is_empty() {
-            return false;
-        }
-        s = &s[..i];
-    }
-    let mut ellipsis: i32 = -1;
-    let mut i: i32 = 0;
-    if s.len() >= 2 && s.starts_with("::") {
-        ellipsis = 0;
-        s = &s[2..];
-        if s.is_empty() {
-            return true;
-        }
-    }
-    while i < 16 {
-        let b = s.as_bytes();
-        let mut off = 0usize;
-        let mut acc: u32 = 0;
-        while off < b.len() {
-            let c = b[off];
-            if c.is_ascii_hexdigit() {
-                acc = (acc << 4) + u32::from(unhex(c));
-            } else {
-                break;
-            }
-            if off > 3 || acc > 0xffff {
-                return false;
-            }
-            off += 1;
-        }
-        if off == 0 {
-            return false;
-        }
-        if off < b.len() && b[off] == b'.' {
-            if ellipsis < 0 && i != 12 {
-                return false;
-            }
-            if i + 4 > 16 {
-                return false;
-            }
-            if !parse_ipv4(s) {
-                return false;
-            }
-            s = "";
-            i += 4;
-            break;
-        }
-        i += 2;
-        s = &s[off..];
-        if s.is_empty() {
-            break;
-        }
-        if !s.starts_with(':') || s.len() == 1 {
-            return false;
-        }
-        s = &s[1..];
-        if s.starts_with(':') {
-            if ellipsis >= 0 {
-                return false;
-            }
-            ellipsis = i;
-            s = &s[1..];
-            if s.is_empty() {
-                break;
-            }
-        }
-    }
-    if !s.is_empty() {
-        return false;
-    }
-    if i < 16 { ellipsis >= 0 } else { ellipsis < 0 }
-}
 
 fn parse_authority(scheme: &str, authority: &str) -> Result<(Option<Userinfo>, String)> {
     let at = authority.rfind('@');
@@ -845,9 +722,19 @@ mod tests {
             parse("pg://u@h:abc/d").unwrap_err(),
             Error::go(r#"parse "pg://u@h:abc/d": invalid port ":abc" after host"#)
         );
-        assert!(parse_ipv6("::1"));
-        assert!(parse_ipv6("fe80::1%en0"));
-        assert!(parse_ipv6("::ffff:1.2.3.4"));
-        assert!(!parse_ipv6("1::2::3"));
+        // Bracketed hosts are checked with netip.ParseAddr (Go 1.27.3 texts).
+        assert!(parse("pg://[::1]/d").is_ok());
+        assert!(parse("pg://[fe80::1%25en0]/d").is_ok());
+        assert!(parse("pg://[::ffff:1.2.3.4]/d").is_ok());
+        assert_eq!(
+            parse("pg://[1::2::3]/d").unwrap_err(),
+            Error::go(
+                r#"parse "pg://[1::2::3]/d": invalid host: ParseAddr("1::2::3"): multiple :: in address (at ":3")"#
+            )
+        );
+        assert_eq!(
+            parse("pg://[]/d").unwrap_err(),
+            Error::go(r#"parse "pg://[]/d": invalid host: ParseAddr(""): unable to parse IP"#)
+        );
     }
 }

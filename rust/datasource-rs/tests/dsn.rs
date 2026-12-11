@@ -148,6 +148,8 @@ fn dry_of(a: &Analysis) -> Value {
             }
             "databricks"
         }
+        Analysis::HttpResource { .. } => "http",
+        Analysis::GitHubContent { .. } => "github",
         Analysis::ExtDriver { bin, url } => {
             let scheme = neturl::parse(url).map(|u| u.scheme).unwrap_or_default();
             params.insert("bin".into(), json!(bin));
@@ -311,6 +313,12 @@ fn dsn_corpus_matches_go() {
         match analysis {
             Err(Error::Unsupported(_)) => t.unsupported("analyze", input, tls_v),
             Err(Error::Go(m)) => {
+                // %#v of a *url.Userinfo: Go prints a heap address (the probe recorded it as
+                // PTR), the port a fixed placeholder.
+                let m = m.replace(
+                    &format!("(*url.Userinfo)({})", datasource_rs::dburl::USERINFO_ADDR),
+                    "(*url.Userinfo)(PTR)",
+                );
                 let want = if panics {
                     None
                 } else if !dry["err"].is_null() {

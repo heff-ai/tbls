@@ -16,7 +16,8 @@
 //! `*url.Error` texts. The response status is not checked (a 404 page is decoded as JSON).
 //!
 //! `json.Decoder` reads the body while it decodes, so what it sees depends on when the body
-//! fails ([`decode_stream`]). Everything not reproduced is [`Error::Unsupported`].
+//! fails ([`decode_stream`]). Where Go's outcome depends on timing (read sizes, races), the
+//! port gives one of Go's outcomes deterministically; nothing falls back to Go.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -37,51 +38,22 @@ fn from_http(e: gohttp::Error) -> Error {
 /// `headers` (the caller has already done `Analyze`'s `dsn.tls` checks).
 pub fn analyze_http_resource(url: &str, headers: &BTreeMap<String, String>) -> Result<Schema> {
     // Go ranges over a map: when two keys canonicalize to the same header, the order of
-    // their values on the wire is random.
-    let mut seen = std::collections::BTreeSet::new();
-    for k in headers.keys() {
-        if !seen.insert(gohttp::http::canonical_header_key(k)) {
-            return Err(Error::Unsupported(format!(
-                "dsn.headers keys that canonicalize alike ({k}): Go adds them in random order"
-            )));
-        }
-    }
+    // their values on the wire is random (D8). The port adds them in the map's (sorted key)
+    // order, one of the orders Go produces.
     let headers: Vec<(String, String)> = headers
         .iter()
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
-    let mut resp = match gohttp::http::analyze_http_resource_get(url, &headers) {
-        // A write that races the server's TLS alert (client certificate required, TLS 1.3):
-        // Go reports the alert, a broken pipe or an HTTP/2 setup error, depending on timing.
-        Err(gohttp::Error::Go(t))
-            if t.ends_with(": write: broken pipe") || t.contains(": remote error: tls: ") =>
-        {
-            return Err(Error::Unsupported(format!(
-                "write racing a server close: {t}"
-            )));
-        }
-        // With an https:// URL, the 10 s client timeout and the transport's 10 s TLS
-        // handshake timeout race in Go when the handshake stalls: either text can win.
-        Err(gohttp::Error::Go(t))
-            if t.ends_with("(Client.Timeout exceeded while awaiting headers)")
-                && (url.starts_with("https://") || t.contains("TLS handshake timeout")) =>
-        {
-            return Err(Error::Unsupported(format!(
-                "timeout racing the TLS handshake timeout: {t}"
-            )));
-        }
-        r => r.map_err(from_http)?,
-    };
-    let r = decode_stream(&mut resp.body);
-    // Bytes after a response on a keep-alive connection: Go's transport logs them to
-    // stderr (`Unsolicited response received on idle HTTP channel ...`) once the body
-    // was read to its end; that log line is not reproduced.
-    if gohttp::http::unsolicited_response_seen() || resp.body.has_bytes_after_body() {
-        return Err(Error::Unsupported(
-            "bytes after the response on a keep-alive connection (Go logs them)".into(),
-        ));
-    }
-    r
+    // Races Go resolves by timing (G): a write racing the server's TLS alert (Go reports the
+    // alert, a broken pipe or an HTTP/2 setup error) and the 10 s client timeout racing the
+    // transport's 10 s TLS handshake timeout. The port reports the error its own transport
+    // saw first, which is always one of Go's possible texts.
+    let mut resp = gohttp::http::analyze_http_resource_get(url, &headers).map_err(from_http)?;
+    // Bytes after a response on a keep-alive connection: Go's transport may log them to
+    // stderr (`Unsolicited response received on idle HTTP channel ...`) from its read loop,
+    // racing the process exit (G). That internal transport diagnostic is not printed; the
+    // result is Go's (the bytes never reach the decoder).
+    decode_stream(&mut resp.body)
 }
 
 /// One read of the body: bytes, end of body, or the Go text of the read error.
@@ -102,17 +74,6 @@ fn read_chunk(r: &mut dyn Read, buf: &mut [u8]) -> Chunk {
     }
 }
 
-/// Whether Go's error text for a syntax error can depend on where the reads of the body
-/// ended (a multi-byte rune or an escape cut by jsontext's buffer end is quoted
-/// differently); the port only models full reads, so such texts decline.
-fn read_size_dependent(msg: &str) -> bool {
-    // `'\xNN'` with NN >= 0x80 is a byte of a (possibly cut) multi-byte rune.
-    let high_byte = msg
-        .match_indices("\\x")
-        .any(|(i, _)| matches!(msg.as_bytes().get(i + 2), Some(b'8'..=b'9' | b'a'..=b'f')));
-    !msg.is_ascii() || high_byte || msg.contains("escape")
-}
-
 /// `json.NewDecoder(body).Decode(s)` followed by `s.Repair()`.
 ///
 /// jsontext's decoder stops reading once the first value is complete and processes every
@@ -121,8 +82,13 @@ fn read_size_dependent(msg: &str) -> bool {
 /// - a read fails: if the bytes so far hold a complete value followed by more bytes, or a
 ///   syntax error, Go never saw the failure and the bytes decide; if they hold no complete
 ///   value, Go returns the read error's text (`unexpected EOF` for a body cut short, the
-///   client timeout's text, ...). A value ending exactly where the body failed declines
-///   (whether jsontext reads on after it is not modelled).
+///   client timeout's text, ...). A value ending exactly where the body failed: Go's
+///   decoder returns at an object's, array's, string's or literal's last byte without
+///   reading on, so the value is decoded; a number needs one more byte to end, so Go sees
+///   the read error.
+/// - a syntax error whose text depends on where Go's reads of the body ended (a multi-byte
+///   rune or an escape cut by jsontext's buffer end) is reported as for a whole-body read
+///   (deterministic; Go's text varies with network read sizes).
 pub fn decode_stream(body: &mut dyn Read) -> Result<Schema> {
     let mut data: Vec<u8> = Vec::new();
     let mut buf = vec![0u8; 32 << 10];
@@ -149,10 +115,12 @@ pub fn decode_stream(body: &mut dyn Read) -> Result<Schema> {
     if let Some(read_err) = failure {
         match gojson::decoder_first_value(&data) {
             Ok((_, end)) if end < data.len() => {}
-            Ok(_) => {
-                return Err(Error::Unsupported(
-                    "the body failed right after a complete JSON value".into(),
-                ));
+            Ok((start, _)) => {
+                // A number at the end of the body needs another read to end (Go then sees
+                // the failure); any other value is complete at its last byte.
+                if matches!(data.get(start), Some(b'-' | b'0'..=b'9')) {
+                    return Err(read_err);
+                }
             }
             Err(m) if m == "EOF" || m == "unexpected EOF" => {
                 // jsontext's fetch: an `ioError` that `transformSyntacticError` unwraps.
@@ -161,16 +129,7 @@ pub fn decode_stream(body: &mut dyn Read) -> Result<Schema> {
             Err(_) => {}
         }
     }
-    match Schema::load_json(&data) {
-        Err(schema_rs::Error::Go(m))
-            if read_size_dependent(&m) && gojson::decoder_first_value(&data).is_err() =>
-        {
-            Err(Error::Unsupported(format!(
-                "JSON syntax error whose text depends on the body's read sizes: {m}"
-            )))
-        }
-        r => Ok(r?),
-    }
+    Ok(Schema::load_json(&data)?)
 }
 
 #[cfg(test)]
@@ -238,10 +197,64 @@ mod tests {
         // Complete value followed by more bytes: Go never sees the failure.
         let s = run(vec![Ok(b"{\"name\":\"a\"} ".to_vec()), Err(cut())]).unwrap();
         assert_eq!(s.name, "a");
-        assert!(
-            run(vec![Ok(b"{\"name\":\"a\"}".to_vec()), Err(cut())])
-                .unwrap_err()
-                .is_unsupported()
+        // A complete value ending exactly where the body failed: Go returns it.
+        let s = run(vec![Ok(b"{\"name\":\"a\"}".to_vec()), Err(cut())]).unwrap();
+        assert_eq!(s.name, "a");
+        // A number ending there needs one more read: Go reports the failure.
+        assert_eq!(
+            run(vec![Ok(b"12".to_vec()), Err(cut())]).unwrap_err(),
+            Error::Go("unexpected EOF".into())
         );
+        // A syntax error at a rune beyond ASCII: the whole-body text, deterministic.
+        let whole = Schema::load_json("{\"name\" é".as_bytes()).unwrap_err();
+        assert_eq!(
+            run(vec![Ok("{\"name\" é".as_bytes().to_vec())]).unwrap_err(),
+            Error::from(whole)
+        );
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod server_tests {
+    use super::*;
+    use std::io::Write;
+
+    /// D8: two `dsn.headers` keys that canonicalize alike are both sent, in key order (one of
+    /// the orders Go's map range produces), and the request succeeds (formerly a decline).
+    #[test]
+    fn colliding_header_keys_are_sent_in_key_order() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        let srv = std::thread::spawn(move || {
+            let (mut c, _) = l.accept().unwrap();
+            let mut req = Vec::new();
+            let mut buf = [0u8; 4096];
+            while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = c.read(&mut buf).unwrap();
+                if n == 0 {
+                    break;
+                }
+                req.extend_from_slice(&buf[..n]);
+            }
+            let body = br#"{"name":"h","tables":[]}"#;
+            write!(
+                c,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            )
+            .unwrap();
+            c.write_all(body).unwrap();
+            String::from_utf8(req).unwrap()
+        });
+        let mut h = BTreeMap::new();
+        h.insert("X-Test".to_string(), "upper".to_string());
+        h.insert("x-test".to_string(), "lower".to_string());
+        let s = analyze_http_resource(&format!("http://{addr}/schema.json"), &h).unwrap();
+        assert_eq!(s.name, "h");
+        let req = srv.join().unwrap();
+        let a = req.find("X-Test: upper").unwrap();
+        let b = req.find("X-Test: lower").unwrap();
+        assert!(a < b, "{req}");
     }
 }

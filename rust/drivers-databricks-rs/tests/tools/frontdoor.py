@@ -72,9 +72,14 @@ def adr019_go(r):
     return r
 
 
+# databricks-sdk-go's unmarshal errors end with a request/response dump (random
+# traceparent); the port ends the text before it (README, "Deviations").
+REQUEST_LOG = re.compile(r'\. Request log:\n```\n.*?\n```', re.S)
+
+
 def norm(s):
     # Go's log.Printf time stamps (databricks-sdk-go's [WARN] lines)
-    return STAMP.sub('<stamp> ', s)
+    return REQUEST_LOG.sub('', STAMP.sub('<stamp> ', s))
 
 
 def telemetry_norm(s):
@@ -129,6 +134,14 @@ def hook_for(scenario, unordered):
             TELEMETRY[s] += len(tele)
             if s != 'fallback':
                 TELEMETRY[s + '_flags'] += len(flags)
+            # D8: Go sends the session-parameter map of OpenSession in random order.
+            for r in log:
+                b = r.get('body')
+                if isinstance(b, str) and ' 4:map(' in b:
+                    i = b.index(' 4:map(') + 7
+                    j = b.index(') ', i)
+                    ents = re.split(r',(?=")', b[i:j])
+                    r['body'] = b[:i] + ','.join(sorted(ents)) + b[j:]
             if unordered:
                 log = sorted(log, key=lambda r: json.dumps(r, sort_keys=True))
             cf = os.path.join(d, 'connects')

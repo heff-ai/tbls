@@ -33,7 +33,7 @@ let target = Target::from_analysis(&a).expect("Analysis::Databricks");
 let s: schema_rs::Schema = analyze_databricks(&target)?;          // real network (gohttp), env, clock
 
 // Same with an injected environment / options:
-let s = analyze_databricks_with(&target, Arc::new(SystemEnv), Options { telemetry: TelemetryPolicy::Unsupported })?;
+let s = analyze_databricks_with(&target, Arc::new(SystemEnv), Options { telemetry: TelemetryPolicy::Off })?;
 ```
 
 - `Target { workspace_url, dsn, catalog, schema, token, client_id, client_secret, schema_name }`
@@ -41,8 +41,11 @@ let s = analyze_databricks_with(&target, Arc::new(SystemEnv), Options { telemetr
 - `analyze_databricks*` = Go `AnalyzeDatabricks`: `s.Name` preset, `NewWorkspaceClient`, `sql.Open`
   (`ParseDSN`), `driversDatabricks.New(...).Analyze(s)`, `db.Close()`; returns the schema before
   any config is applied (like the other driver crates).
-- Errors: `schema_rs::Error::Go(text)` is exactly Go's `err.Error()`;
-  `Error::Unsupported(reason)` means the behavior is not reproduced (decline).
+- Errors: `schema_rs::Error::Go(text)` is Go's `err.Error()` (exact for every common error;
+  a meaningful text with Go's exit code where Go's is an internal diagnostic, e.g. malformed
+  Thrift or Arrow from a server). `Error::Unsupported` is only returned where Go panics: the
+  panic is recorded with `godiag::crash` and the front door prints Go's `panic:` line (exit 2).
+  Nothing is left to the Go original (wave 11, P11).
 - `Env` (`src/env.rs`) is the outside world (HTTP round trip, sleep, env vars, clock, random
   bytes). `SystemEnv` uses `crates/gohttp`. Tests inject a recording plain-HTTP `Env`.
 - Lower layers are public for reuse: `sqlgo::{parse_dsn, Connector}`, `sqldb::Db`,
@@ -53,7 +56,7 @@ let s = analyze_databricks_with(&target, Arc::new(SystemEnv), Options { telemetr
 ```rust
 datasource_rs::Analysis::Databricks { .. } => {
     let t = drivers_databricks_rs::Target::from_analysis(&analysis).unwrap();
-    let s = drivers_databricks_rs::analyze_databricks(&t)?;   // Go(text) -> print as Go does; Unsupported -> decline
+    let s = drivers_databricks_rs::analyze_databricks(&t)?;   // Go(text) -> print as Go does; Unsupported -> recorded Go panic
     // then the same post-analysis steps as every other driver (config filters, cardinality, ...)
 }
 ```
@@ -250,8 +253,10 @@ databricks-sdk-go's default logger (`SimpleLogger`, level Info, Go's `log.Printf
 the reachable paths print: `Failed to resolve host metadata: fetching host metadata from "...":
 <err>. Falling back to user config.` (every workspace whose `/.well-known/databricks-config`
 fails, e.g. 404), `Host metadata missing oidc_endpoint; skipping discovery URL resolution`
-and the `{account_id}` placeholder warning. A metadata document Go cannot decode is
-`Unsupported` (Go logs an httpclient request/response dump with a random traceparent).
+and the `{account_id}` placeholder warning. A metadata document Go cannot decode is logged
+the same way with Go's unmarshal error; Go appends `. Request log:` and a request/response
+dump with the request's random `traceparent`, which the port leaves out (deterministic; the
+front-door harness strips the dump from Go's stderr before comparing).
 When sql-go's retrying client gives up with an HTTP response (an error status after the
 retries, or one it does not retry), its error handler returns the response and the error,
 and Go's `net/http` client logs `RoundTripper returned a response & error; ignoring
@@ -263,56 +268,87 @@ command, so an unknown value prints `{"level":"error","time":"<RFC 3339>","messa
 level <v> not recognized"}` and a level at or below `info` (names in any case, or `int8`
 numbers) prints `{"level":"info",...,"message":"setting log level to <level>"}` first on
 stderr: reproduced for every command the front door answers (`cmd_rs::golog`,
-`goslog::prelude`; stdout on a terminal, where zerolog's colour `ConsoleWriter` is used,
-falls back). A Databricks run at `trace`/`debug`/`info` declines (the driver's info and
-debug events are not ported); higher levels only silence lines the port does not write.
+`goslog::prelude`). With stdout on a terminal zerolog's `ConsoleWriter` writes them
+(`3:04PM INF setting log level to info`, ANSI colours unless `NO_COLOR`):
+`zlog::init_lines_for(value, secs, console)` produces both forms for `cmd_rs::golog`.
+Nothing else is ever logged by the driver in tbls, at any level: tbls' own
+`drivers/databricks` package `init` calls `zerolog.SetGlobalLevel(zerolog.Disabled)` right
+after databricks-sql-go's logger `init` (checked against `./tbls` with
+`DATABRICKS_LOG_LEVEL=debug`: only the init line). The driver's events are kept at their Go
+call sites (`zlog::log`, `zlog::log_ctx`: connection errors, Reyden fallback, CloudFetch
+speed, date/time parse errors, unhandled Arrow types, ...) behind `zlog::GLOBAL_DISABLED`;
+tests capture them (`zlog::capture`).
 Proof: 27 values (names, cases, numbers and bounds, empty, escapes, invalid UTF-8) × 9
 commands (`version`, `--help`, `out`, `ls`, a flag error, a json:// error, `completion`,
 `__complete`, `diff`): 243 identical to Go `./tbls`, 0 declined, 0 mismatches.
 
-## Unsupported (declined, never silently different)
+## Formerly declined, now answered in Rust (wave 11, P11, 2026-12-11)
 
-- **Usage telemetry** (ADR-019): when the server's feature flag
-  `enableTelemetryForGoDriver` is true, Go uploads usage metrics (timings, OS, process name) to
-  `/telemetry-ext` (and Go's `net/http` logs `RoundTripper returned a response & error;
-  ignoring response` for each failed upload). Never reproduced: `TelemetryPolicy::Off` (no
-  upload and no feature-flag GET `/api/2.0/connector-service/feature-flags/GOLANG/<version>`,
-  whose only use in v1.19.0 is deciding the upload; same output and all other requests, except
-  that a failing (5xx) flag GET's retries and Go's `RoundTripper returned ...` lines are gone
-  too; what the front door uses), `TelemetryPolicy::Skip` (no upload, the feature-flag GET still sent)
-  or the library default `TelemetryPolicy::Unsupported`.
-- A `/.well-known/databricks-config` document Go fails to decode (see stderr).
-- `authType=OauthU2M` (databricks-sql-go's browser login): unreachable from tbls, which always
-  builds the SQL DSN with a token (user `token`) or `authType=OauthM2M` first; the branch in
-  `src/sqlgo.rs` stays a decline.
-- SDK `google-credentials` / `google-id` when configured on a GCP workspace
-  (google.golang.org/api `idtoken` and `impersonate` ID tokens are not ported; detection and
-  the "not configured" paths are). `skip_verify` in a profile. Config values Go reads with
-  `%(name)s` interpolation (`[__settings__] default_profile`), non-UTF-8 config files.
-- SDK: a negative `rate_limit` (Go: `failed in rate limiter: rate: Wait(n=1) exceeds limiter's
-  burst -1`), a Unity Catalog table name with `#` or a URL scheme (Go's `url.Parse` turns it
-  into a fragment or an absolute URL).
-- Value conversions (cells Go scans, all declined, never guessed): TIMESTAMP strings with more
-  than 9 fraction digits or a `,` separator, a negative (`-`/U+2212) year, two spaces before the
-  time; decimal scales outside [-38, 38] (as float64).
-- SDK: a JSON response Go fails to unmarshal into its struct (Go appends a request/response
-  dump; HTML bodies are reproduced: `received HTML response instead of JSON`), HTTP redirects
-  in the plain test transport, Azure Resource Manager errors (only reached by resource-ID host
-  resolution, which tbls never needs), `Retry-After` dates.
-- sql-go: DSN driver options and more than one session parameter (Go sends the map in random
-  order) - tbls only builds such DSNs when a catalog/schema value contains `&`; Reyden/real-time
-  warehouses that reject Thrift (KP001: Go tries the kernel backend, not compiled into tbls);
-  staging operations; malformed Thrift or Arrow responses (Go's protocol error texts);
-  dictionary-encoded Arrow fields (Go: `arrow row scanner unhandled type dictionary<...>`, text
-  not reproduced) and ZSTD-compressed bodies; HTTP redirects in the plain test transport.
-- Driver values whose `database/sql` string conversion is not ported: map values keyed by
-  complex values, invalid UTF-8, a TIMESTAMP/DATE string Go cannot parse (it logs and returns a
-  zero time), time values with a session `timezone` other than UTC (none of them appear in the
-  columns tbls scans).
-- A foreign key whose table or referenced table is not among the analyzed tables while a column
-  matches (Go keeps a relation with a nil table on the column; `out -t json` works in Go, but
-  `doc`, ER and filters dereference it and panic). Reproducing it needs a relation without a
-  table in `schema-rs`'s model; it stays declined (fixture `sdk_bad_session_fetch` reaches it).
+- **DSN driver options** (`config.ParseDSN`; tbls builds them into the DSN when a
+  catalog/schema/path value carries `&`/`?`): `maxRows`, `timeout` (seconds, Go's int64
+  wrap), `userAgentEntry` (the user's own `User-Agent` suffix, `name/version (entry)`, kept),
+  `useCloudFetch`, `maxDownloadThreads`, `enableMetricViewMetadata` (session conf
+  `spark.sql.thriftserver.metadata.metricview.enabled=true`), `useArrowNativeDecimal`
+  (`TSparkArrowTypes.decimalAsArrow`, exact decimal strings for top-level DECIMAL columns),
+  `useKernel`/`tokenCache=true`/`enableGeoSpatialSupport` (Go's default build has no kernel
+  backend: `databricks: the SEA-via-kernel backend is not compiled into this binary; ...` /
+  `databricks: a WithKernel* option requires the SEA-via-kernel backend; ...`), `warehouseId`,
+  telemetry options (accepted; no telemetry is sent, ADR-019), `timezone` (any case;
+  `time.LoadLocation` through `tbls_expr::gotime`, its error text; also a session parameter;
+  DATE/TIMESTAMP values are read in that location), int/bool parse errors with Go's texts.
+  Several session parameters are sent in key order (D8: Go's random map order).
+- **Reyden / Real-Time warehouses** (OpenSession `KP001`): Go re-opens on the kernel backend,
+  which tbls' build lacks: `errors.Join` of the kernel error and the Thrift rejection, the
+  warehouse marked in the process-wide Reyden cache (later connects: `... is cached as Reyden
+  so Thrift was skipped, but the kernel backend could not be created: ...`).
+- **IPv6 / unusual hosts** in the Thrift endpoint: built and parsed as Go does.
+- **HTTP redirects**: every client follows them as Go's default `CheckRedirect` (gohttp; the
+  plain test transport through `transport::plain_client_do`: 301/302/303 to GET, 307/308 keep
+  method and body, sensitive headers only to the same host or a subdomain, `Referer`, at most
+  10). The SDK's `/aad/auth` client keeps the first response.
+- **Arrow**: ZSTD-compressed bodies (pure-Rust `ruzstd`), Arrow schemas Go derives from the
+  Thrift schema (`tTableSchemaToArrowSchema`) when the server sends none, every type Go's
+  scanner does not handle (unsigned integers, float16, decimal256, date64, dictionary-encoded
+  fields, time, interval, ...) with Go's `arrow row scanner unhandled type <type>` error before
+  any value is read, nesting up to 100,000 levels on a 1 GiB-stack thread (deeper: Go's stack
+  overflow), malformed or truncated LZ4/ZSTD buffers as arrow-go's panics (D7).
+- **Values**: text that is not UTF-8 is carried as Go's bytes (ADR-018 escapes); TIMESTAMP and
+  DATE strings parsed with Go's `time.ParseInLocation` (negative years, Go's parse errors: the
+  Arrow scanner logs and returns the zero time, the column scanner fails the row with Go's
+  text), decimals of any scale (`math.Pow10` outside [-38, 38]), map keys that are complex or
+  null as Go renders them, NaN/Inf inside complex values as Go's `json: unsupported value`.
+- **Thrift wire problems** (bad message, wrong name or sequence id, application exceptions,
+  missing results or required fields): `databricks: request error: <call> request error:
+  <thrift text>` (Go's wrapper, thrift's own texts where known); impossible handle states that
+  Go dereferences as nil are recorded Go panics.
+- **CloudFetch**: Go's errors (`link expired`, `HTTP error <n>`, `(after <n> retries)`), retry
+  logging, download-speed logging.
+- **SDK** (databricks-sdk-go): `skip_verify` (`InsecureSkipVerify` on the SDK's transport),
+  SPOG `?o=`/`?w=`/`?a=` hosts and `no host configured`, `%(name)s` interpolation of
+  `[__settings__] default_profile`, config files that are not UTF-8, a negative `rate_limit`
+  (`failed in rate limiter: rate: Wait(n=1) exceeds limiter's burst <n>`), `#` in a table name
+  (a fragment that is not sent), API error bodies of the wrong shape (the next parser, `%v` of
+  a non-string `error_code`), Azure Resource Manager errors (`mapAzureResourceManagerError`),
+  `Retry-After` HTTP dates, unmarshal errors (text without Go's request dump, above).
+- **Google strategies** (`src/google.rs`): `google-credentials` (service-account keys: a
+  self-signed JWT-bearer ID token for the workspace and a cloud-platform/compute access token
+  in `X-Databricks-GCP-SA-Access-Token`; impersonated and external accounts through
+  `generateIdToken`; other types: Go's `idtoken: unsupported credentials type`) and
+  `google-id` (application default credentials impersonating `google_service_account`:
+  `generateIdToken` and `generateAccessToken`; a failing access-token client is Go's warning).
+  golang.org/x/oauth2/google and the impersonation client come from `crates/gcpauth`.
+- **OAuth U2M** (`authType=OauthU2M`, reachable through a crafted path): `src/u2m.rs` (local
+  callback on `localhost:8030`, PKCE, `Open URL in Browser to Continue: <url>` on stdout, the
+  platform opener as `github.com/pkg/browser` runs it, 2-minute wait, code exchange, refresh).
+- **Foreign keys to tables that are not analyzed**: the relation is kept on the other table's
+  columns and never listed, as in Go (the missing side is a placeholder table): `out` json/
+  yaml/md/dot/plantuml/mermaid/config are identical to Go. `doc`, `diff` and `out -t xlsx`
+  panic in Go on its nil table (`CollectTablesAndRelations`, xlsx `createTableSheet`); the
+  Rust outputs render the placeholder instead - reproducing the panic needs `schema-rs` to mark
+  such relations and the output crates to raise the D7 crash (reported to the orchestrator).
+- **Usage telemetry** (ADR-019): never sent; `TelemetryPolicy::Off` (no feature-flag GET
+  either, the default and what the front door uses) or `Skip` (the GET still sent: tests).
+- `env.rs` writes Go's standard-logger lines through `gostdio::print` (EPIPE/SIGPIPE as Go).
 
 ## Deviations to approve
 
@@ -340,7 +376,7 @@ recorded server responses; the following could only be checked against a real wo
    returns, e.g. `ordinal_position` INT vs BIGINT, `COLLECT_LIST` as Arrow list, NULL comments),
    real Arrow schema metadata, and whether metadata queries come back inline, paged or via
    CloudFetch (presigned cloud-storage URLs: TLS to the storage host).
-2. Whether the workspace enables Go-driver telemetry (then the default is Unsupported).
+2. Whether the workspace enables Go-driver telemetry (never sent by the port, ADR-019).
 3. Real `/.well-known/databricks-config`, OIDC discovery and token responses (M2M on AWS,
    Azure, GCP), and the Unity Catalog `tables` response for nested types.
 4. TLS to `*.cloud.databricks.com` / `*.azuredatabricks.net` / `*.gcp.databricks.com` through
@@ -362,13 +398,16 @@ recorded server responses; the following could only be checked against a real wo
 no `ring`/`aws-lc-rs`/`openssl`/`native-tls`, no WASM. Direct dependencies: `schema-rs`,
 `datasource-rs`, `gohttp` (rustls + RustCrypto), `gosys` (Go's `os.PathError` texts and
 `path/filepath`), `miniz_oxide`, `lz4_flex` (pure-Rust LZ4 frames, decode only), `getrandom`
-(OS randomness through libc). Dev: `serde_json`, `sha2`, `lz4_flex` (frame encoder for the
-mock).
+(OS randomness through libc); wave 11: `ruzstd` (pure-Rust ZSTD), `sha2` (PKCE), `gostdio`,
+`tbls-expr` (Go's `time` package), `gcpauth` (Google credentials; RustCrypto `rsa`). Dev:
+`serde_json`, `sha2`, `lz4_flex` (frame encoder for the mock), `ruzstd` (encoder for the mock).
 
 ## Wave 9 (2026-12-11): Go panics (ADR-024)
 
 Recorded crashes: `TypeDesc.Types[0]` of an empty type list (`index out of range [0] with
 length 0`), a non-primitive entry (nil dereference), the user-agent guard (`invalid
-alphanumeric or semver string: ...`). Still declined: `FetchResults` without results and the
-Arrow LZ4 buffer panics (Go's panic site and text there are not established; a replay fixture
-against the Go driver is needed). Foreign-key relations of one table keep query order (D8).
+alphanumeric or semver string: ...`). Wave 11: `FetchResults` without results, nil
+operation/session handles and result-set metadata without a schema (nil dereferences), short
+Thrift columns (index out of range), compressed Arrow buffers without their length prefix
+(slice bounds) and malformed LZ4/ZSTD frames (`panic(err)` in arrow-go's `ipcSource.buffer`)
+are recorded panics too. Foreign-key relations of one table keep query order (D8).

@@ -5,7 +5,7 @@
 //! the generated `Read` methods (a field whose wire type differs from the IDL type is
 //! skipped, a repeated field id keeps the last value).
 
-use schema_rs::{Error, Result};
+use schema_rs::Result;
 
 /// Thrift wire type ids.
 pub mod ttype {
@@ -172,14 +172,11 @@ impl TStruct {
     }
 
     /// A string field. Go keeps the bytes as they are (a Go string may hold invalid
-    /// UTF-8); invalid UTF-8 is not reproduced here.
+    /// UTF-8): such bytes are carried as ADR-018 escapes.
     pub fn get_string(&self, id: i16) -> Result<Option<String>> {
-        match self.get_binary(id) {
-            None => Ok(None),
-            Some(b) => String::from_utf8(b.to_vec())
-                .map(Some)
-                .map_err(|_| Error::Unsupported("a Thrift string that is not valid UTF-8".into())),
-        }
+        Ok(self
+            .get_binary(id)
+            .map(|b| schema_rs::gostr::from_go_bytes(b).into_owned()))
     }
 
     /// A `list<...>` field, with its element type.
@@ -275,12 +272,21 @@ pub fn encode_reply(method: &str, seq_id: i32, resp: TStruct) -> Vec<u8> {
 // ---------------------------------------------------------------------------------------
 // Decoding
 
-/// A decoding failure. The Go texts of Thrift protocol errors are not reproduced: the
-/// callers map these to `Unsupported`.
+/// A decoding failure (Go's Thrift protocol error texts are internal; these are their
+/// meaning).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecodeError {
     Eof,
     Invalid(&'static str),
+}
+
+impl std::fmt::Display for DecodeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DecodeError::Eof => f.write_str("EOF"),
+            DecodeError::Invalid(m) => f.write_str(m),
+        }
+    }
 }
 
 pub struct Reader<'a> {

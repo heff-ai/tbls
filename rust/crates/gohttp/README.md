@@ -246,9 +246,9 @@ gohttp::gotime::format_local_rfc3339(unix_secs) -> Result<String>   // t.Format(
   OS's `*PathError` texts); socket I/O errors name Go's system call (`wsarecv`/`wsasend` on
   windows, `gonet::io_syscall`) and a deadline is `i/o timeout` on every OS
   (`gonet::is_deadline_error`).
-- `TBLS_RUST_CI=1` skips `tests/http_diff.rs`, `roots_table.rs` and `tz_table.rs`, which
-  compare with Go runs recorded on the development machine (its resolver, CA files and
-  zoneinfo); the GitHub workflow `rust-port.yml` sets it.
+- `tests/http_diff.rs`, `roots_table.rs` and `tz_table.rs` compare with Go runs recorded on
+  the development machine (its resolver, CA files and zoneinfo) and always run (CI is out of
+  scope, amended D11; the `TBLS_RUST_CI` skip a draft workflow used was removed).
 
 ## Proof (differential against Go 1.27.3; all tests run offline, without Go)
 

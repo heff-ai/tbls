@@ -161,6 +161,10 @@ impl DecErr {
     /// As the crate-wide [`Error`] (`Go(err.Error())` or `Unsupported`).
     pub fn into_error(self) -> Error {
         match self {
+            // An internal invariant (a bug of this port, never a Go behaviour): a plain error.
+            DecErr::Unsupported(m) if m.starts_with("internal: ") => {
+                crate::token::internal(m.trim_start_matches("internal: "))
+            }
             DecErr::Unsupported(m) => Error::Unsupported(m),
             e => Error::Go(e.message()),
         }
@@ -253,11 +257,8 @@ impl Any {
                 format!("[{}]", parts.join(" "))
             }
             Any::Time(Some(t)) => t.clone(),
-            Any::Time(None) => {
-                return unsup(
-                    "fmt.Sprint of a YAML timestamp with a zone offset (depends on time.Local)",
-                );
-            }
+            // parse_yaml_time always computes the time (with time.Local from TZ).
+            Any::Time(None) => return unsup("internal: timestamp without a value"),
         })
     }
 }
@@ -569,190 +570,29 @@ fn base64_std(s: &str) -> Vec<u8> {
 /// `time.Time{}.String()`.
 const ZERO_TIME: &str = "0001-01-01 00:00:00 +0000 UTC";
 
-/// go-yaml `castToTime` of a string: the first of `allowedTimestampFormats` that
-/// `time.Parse` accepts, as `t.String()` (the zero time when none does). `None` for a
-/// numeric zone offset, whose zone name depends on `time.Local`.
+/// Go `castToTime` of a string: `time.Parse` with each of go-yaml's
+/// `allowedTimestampFormats` (in `time.UTC`, or the parsed offset: a numeric offset that
+/// matches `time.Local` at that instant takes Local's zone name, as Go's `time.Parse` does),
+/// then `fmt.Sprint` of the time; the zero time when no layout matches.
 fn parse_yaml_time(s: &str) -> Option<String> {
-    for layout in 0..4 {
-        match parse_time_layout(s, layout) {
-            TimeParse::Ok(t) => return Some(t),
-            TimeParse::Undecided => return None,
-            TimeParse::Fail => {}
+    const LAYOUTS: [&str; 4] = [
+        "2006-1-2T15:4:5.999999999Z07:00",
+        "2006-1-2t15:4:5.999999999Z07:00",
+        "2006-1-2 15:4:5.999999999",
+        "2006-1-2",
+    ];
+    for layout in LAYOUTS {
+        if let Ok(t) = tbls_expr::gotime::parse(layout.as_bytes(), s.as_bytes()) {
+            return Some(t.string());
         }
     }
     Some(ZERO_TIME.into())
 }
 
-enum TimeParse {
-    Ok(String),
-    Fail,
-    Undecided,
-}
-
-/// Go `getnum(value, false)`: one or two digits.
-fn getnum12(v: &[u8]) -> Option<(i64, &[u8])> {
-    let d0 = *v.first()?;
-    if !d0.is_ascii_digit() {
-        return None;
-    }
-    match v.get(1) {
-        Some(d1) if d1.is_ascii_digit() => {
-            Some((i64::from(d0 - b'0') * 10 + i64::from(d1 - b'0'), &v[2..]))
-        }
-        _ => Some((i64::from(d0 - b'0'), &v[1..])),
-    }
-}
-
-fn days_in(month: i64, year: i64) -> i64 {
-    match month {
-        2 => {
-            if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) {
-                29
-            } else {
-                28
-            }
-        }
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
-}
-
-/// `time.Parse` with layout 0 "2006-1-2T15:4:5.999999999Z07:00", 1 (lower-case `t`),
-/// 2 "2006-1-2 15:4:5.999999999" or 3 "2006-1-2", in UTC.
-fn parse_time_layout(s: &str, layout: u8) -> TimeParse {
-    use TimeParse::*;
-    let mut v = s.as_bytes();
-    // 2006 (time's atoi also takes a sign: "+123" is year 123; not reproduced)
-    if v.len() >= 4 && matches!(v[0], b'+' | b'-') {
-        return Undecided;
-    }
-    if v.len() < 4 || !v[..4].iter().all(u8::is_ascii_digit) {
-        return Fail;
-    }
-    let year: i64 = v[..4].iter().fold(0, |a, &c| a * 10 + i64::from(c - b'0'));
-    v = &v[4..];
-    let lit = |v: &mut &[u8], c: u8| -> bool {
-        if v.first() == Some(&c) {
-            *v = &v[1..];
-            true
-        } else {
-            false
-        }
-    };
-    if !lit(&mut v, b'-') {
-        return Fail;
-    }
-    let Some((month, r)) = getnum12(v) else {
-        return Fail;
-    };
-    v = r;
-    if !(1..=12).contains(&month) {
-        return Fail;
-    }
-    if !lit(&mut v, b'-') {
-        return Fail;
-    }
-    let Some((day, r)) = getnum12(v) else {
-        return Fail;
-    };
-    v = r;
-    let (mut hour, mut min, mut sec, mut nsec) = (0i64, 0i64, 0i64, 0i64);
-    let mut frac = String::new();
-    if layout != 3 {
-        let sep = match layout {
-            0 => b'T',
-            1 => b't',
-            _ => b' ',
-        };
-        if sep == b' ' {
-            // time's skip: a layout space matches one or more spaces.
-            if v.first() != Some(&b' ') {
-                return Fail;
-            }
-            while v.first() == Some(&b' ') {
-                v = &v[1..];
-            }
-        } else if !lit(&mut v, sep) {
-            return Fail;
-        }
-        let Some((h, r)) = getnum12(v) else {
-            return Fail;
-        };
-        v = r;
-        if !(0..24).contains(&h) {
-            return Fail;
-        }
-        if !lit(&mut v, b':') {
-            return Fail;
-        }
-        let Some((m, r)) = getnum12(v) else {
-            return Fail;
-        };
-        v = r;
-        if !(0..60).contains(&m) {
-            return Fail;
-        }
-        if !lit(&mut v, b':') {
-            return Fail;
-        }
-        let Some((sc, r)) = getnum12(v) else {
-            return Fail;
-        };
-        v = r;
-        if !(0..60).contains(&sc) {
-            return Fail;
-        }
-        (hour, min, sec) = (h, m, sc);
-        // .999999999: optional; '.' or ',' then digits.
-        if v.len() >= 2 && (v[0] == b'.' || v[0] == b',') && v[1].is_ascii_digit() {
-            let mut i = 1;
-            while i < v.len() && v[i].is_ascii_digit() {
-                i += 1;
-            }
-            let digits = &v[1..i];
-            let take = digits.len().min(9);
-            let mut n: i64 = 0;
-            for &d in &digits[..take] {
-                n = n * 10 + i64::from(d - b'0');
-            }
-            for _ in take..9 {
-                n *= 10;
-            }
-            nsec = n;
-            v = &v[i..];
-        }
-        if layout < 2 {
-            // Z07:00
-            if v.first() == Some(&b'Z') {
-                v = &v[1..];
-            } else {
-                return if v.len() >= 6 && matches!(v[0], b'+' | b'-') && v[3] == b':' {
-                    Undecided
-                } else {
-                    Fail
-                };
-            }
-        }
-    }
-    if !v.is_empty() {
-        return Fail;
-    }
-    if day < 1 || day > days_in(month, year) {
-        return Fail;
-    }
-    if nsec != 0 {
-        let f = format!("{nsec:09}");
-        frac = format!(".{}", f.trim_end_matches('0'));
-    }
-    Ok(format!(
-        "{year:04}-{month:02}-{day:02} {hour:02}:{min:02}:{sec:02}{frac} +0000 UTC"
-    ))
-}
-
 impl<'n> Decoder<'n> {
     fn step_in(&mut self) -> DResult<()> {
         self.depth += 1;
-        if self.depth > MAX_DEPTH {
+        if crate::stack::too_deep(self.depth, MAX_DEPTH) {
             return unsup("goccy/go-yaml decoding nests deeper than this port recurses");
         }
         Ok(())
@@ -809,7 +649,10 @@ impl<'n> Decoder<'n> {
             Node::Integer(t) => match number_value(self.tok_value(*t))? {
                 Some(NumValue::I64(i)) => Any::I64(i),
                 Some(NumValue::U64(u)) => Any::U64(u),
-                Some(NumValue::F64(_)) => return unsup("integer token with a float value"),
+                // The scanner types a token as an integer only when ToNumber does.
+                Some(NumValue::F64(_)) => {
+                    return unsup("internal: integer token with a float value");
+                }
                 None => Any::Nil,
             },
             Node::Float(t) => match number_value(self.tok_value(*t))? {
@@ -940,9 +783,9 @@ impl<'n> Decoder<'n> {
                     Any::U64(u) => Any::F64(u as f64),
                     Any::F64(f) => Any::F64(f),
                     Any::Str(s) => match go_parse_float(&s) {
-                        Some(Ok(f)) => Any::F64(f),
-                        Some(Err(NumErr::Syntax)) => Any::F64(0.0),
-                        Some(Err(NumErr::Range)) => {
+                        Ok(f) => Any::F64(f),
+                        Err(NumErr::Syntax) => Any::F64(0.0),
+                        Err(NumErr::Range) => {
                             let neg = s.starts_with('-');
                             Any::F64(if neg {
                                 f64::NEG_INFINITY
@@ -950,7 +793,6 @@ impl<'n> Decoder<'n> {
                                 f64::INFINITY
                             })
                         }
-                        None => return unsup("strconv.ParseFloat of a hex float"),
                     },
                     // `return 0`: an untyped constant, i.e. Go int.
                     _ => Any::Int(0),
@@ -1177,14 +1019,13 @@ impl<'n> Decoder<'n> {
                         }
                     }
                     Any::Str(s) => match go_parse_float(s) {
-                        Some(Ok(f)) => {
+                        Ok(f) => {
                             if (0.0..=18_446_744_073_709_551_615.0).contains(&f) {
                                 *dst = Val::Int(f64_to_i64_amd64(f));
                                 return Ok(());
                             }
                         }
-                        Some(Err(_)) => return self.type_err("int", "string", src),
-                        None => return unsup("strconv.ParseFloat of a hex float"),
+                        Err(_) => return self.type_err("int", "string", src),
                     },
                     other => return self.type_err("int", other.type_name(), src),
                 }
@@ -1242,10 +1083,13 @@ impl<'n> Decoder<'n> {
                 if t.same(target) {
                     return Ok(Some(v.clone()));
                 }
+                // castToAssignableValue: Go takes the address of the anchored (addressable)
+                // value; the pointer field then shares the anchor's storage. Nothing decodes
+                // into that storage again here, so a pointer to a copy reads the same.
                 if let Ty::Ptr(inner) = target
                     && inner.same(t)
                 {
-                    return unsup("an alias makes a pointer to an anchored value (aliasing)");
+                    return Ok(Some(Val::Ptr(Some(Box::new(v.clone())))));
                 }
                 if let Ty::Iface = target {
                     return Ok(Some(Val::Iface(typed_to_any(t, v)?)));
@@ -1334,12 +1178,10 @@ impl<'n> Decoder<'n> {
                     .iter()
                     .filter(|(k, _)| key_map.contains(*k))
                     .collect();
-                if dups.len() > 1 {
-                    return unsup(
-                        "duplicate keys from a merge key (Go reports one in random map order)",
-                    );
-                }
-                if let Some((k, v)) = dups.first() {
+                // Go reports the first duplicate its map iteration meets (random order);
+                // this port reports the smallest key, one of Go's possible answers (D8).
+                let first = dups.iter().min_by(|a, b| a.0.cmp(b.0));
+                if let Some((k, v)) = first {
                     return Err(DecErr::Duplicate {
                         msg: format!("duplicate key \"{k}\""),
                         at: self.loc(v.token()),
@@ -1582,8 +1424,12 @@ fn typed_to_any(t: &Ty, v: &Val) -> DResult<Any> {
         (Ty::Bool, Val::Bool(b)) => Ok(Any::Bool(*b)),
         (Ty::Int, Val::Int(i)) => Ok(Any::Int(*i)),
         (Ty::Iface, Val::Iface(a)) => Ok(a.clone()),
+        // A struct, slice, map or pointer anchored in a typed field and aliased into an
+        // `interface{}`: tbls' only `interface{}` field (Format's hideColumnsWithoutValues)
+        // is decoded in an anonymous struct whose other fields are bools, and DSN/dict text is
+        // decoded untyped, so no such anchor exists.
         _ => unsup(format!(
-            "an alias to an anchored {} value used as interface{{}}",
+            "internal: an alias to an anchored {} value used as interface{{}}",
             t.ident()
         )),
     }
@@ -1679,6 +1525,58 @@ mod tests {
         assert_eq!(
             e.message(),
             "[2:4] cannot unmarshal string into Go struct field T.B of type int\n   1 | a: 1\n>  2 | b: x\n          ^\n"
+        );
+    }
+
+    /// Wave 11 (P2): sites that used to decline, against Go's answers (tbls 1.27.3 probe).
+    #[test]
+    fn closed_declines() {
+        let f = |go_name, render, ty| FieldTy {
+            go_name,
+            render,
+            ty,
+        };
+        // An alias of an int anchor into a *int field: Go takes the anchor's address.
+        let ty = s(vec![
+            f("A", "a", Ty::Int),
+            f("P", "p", Ty::Ptr(Rc::new(Ty::Int))),
+        ]);
+        let mut v = ty.zero();
+        unmarshal("a: &d 2\np: *d\n", &ty, &mut v).unwrap();
+        match &v {
+            Val::Struct(fs) => {
+                assert!(matches!(&fs[1], Val::Ptr(Some(b)) if matches!(**b, Val::Int(2))))
+            }
+            _ => panic!("struct expected"),
+        }
+        // Hex floats at the float64 overflow boundary round as Go's atofHex.
+        assert_eq!(
+            crate::gostr::go_parse_float("0x1.fffffffffffff7p1023"),
+            Ok(f64::MAX)
+        );
+        assert_eq!(
+            crate::gostr::go_parse_float("0x1.fffffffffffff8p1023"),
+            Err(NumErr::Range)
+        );
+        // A timestamp with a numeric offset (no Local zone matches it): Go prints the
+        // offset twice; in UTC it is UTC.
+        let t = parse_yaml_time("2001-12-14T21:59:43.1-05:00").unwrap_or_default();
+        assert!(
+            t == "2001-12-14 21:59:43.1 -0500 -0500" || t == "2001-12-14 21:59:43.1 -0500 EST",
+            "{t}"
+        );
+        assert_eq!(
+            parse_yaml_time("2001-12-14").as_deref(),
+            Some("2001-12-14 00:00:00 +0000 UTC")
+        );
+        // Two keys of a merge map already present: the smallest is reported (D8).
+        let ty = s(vec![f("A", "a", Ty::Str), f("B", "b", Ty::Str)]);
+        let mut v = ty.zero();
+        let e = unmarshal("a: x\nb: y\n<<: {b: 1, a: 2}\n", &ty, &mut v).unwrap_err();
+        assert!(
+            e.message().contains("duplicate key \"a\""),
+            "{}",
+            e.message()
         );
     }
 }

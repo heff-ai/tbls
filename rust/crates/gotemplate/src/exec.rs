@@ -8,8 +8,38 @@ use crate::value::{
 use crate::{Error, Func, MissingKey, Template};
 use std::rc::Rc;
 
-/// Template depth beyond which this port declines (Go allows 100000 with a growable stack).
-const MAX_DEPTH: usize = 300;
+/// Go `maxExecDepth`.
+const GO_MAX_EXEC_DEPTH: usize = 100_000;
+/// Stack kept free below the deepest frame checked by `enter` (one nesting level takes at
+/// most 6.2 KiB in a debug build, measured).
+const STACK_MARGIN: usize = 64 << 10;
+/// The stack execution may use unless the caller says more ([`set_stack_budget`]): an 8 MiB
+/// thread (Linux and macOS main threads) less 1 MiB for the caller's own frames.
+const DEFAULT_STACK_BUDGET: usize = 7 << 20;
+
+/// The address of a local of this frame: how deep the stack is (it grows down on every
+/// supported target).
+#[inline(never)]
+fn stack_position() -> usize {
+    let marker = 0u8;
+    std::hint::black_box(std::ptr::addr_of!(marker)) as usize
+}
+
+/// Without [`set_stack_budget`], `{{template}}` invocations nest at most this deep (about
+/// 1.9 MiB of stack in a debug build, so a 2 MiB thread, as Rust's test threads, holds it).
+const DEFAULT_TEMPLATE_DEPTH: usize = 300;
+
+thread_local! {
+    static STACK_BUDGET: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tell this thread's executions how much stack they may use (Go grows its stack up to
+/// 1 GB, so `{{template}}` recursion reaches `maxExecDepth` = 100,000). A caller running
+/// templates on a thread with a large stack sets it; nesting beyond the budget is not
+/// executed (it would overflow the stack).
+pub fn set_stack_budget(bytes: usize) {
+    STACK_BUDGET.with(|b| b.set(Some(bytes)));
+}
 
 enum Ctl {
     Err(Error),
@@ -87,6 +117,11 @@ struct State<'t, 'a> {
     node: NodeRef<'t>,
     vars: Vec<(String, V<'a>)>,
     depth: usize,
+    /// [`stack_position`] when execution started.
+    stack_base: usize,
+    budget: Option<usize>,
+    /// Template invocation depth this thread's stack holds.
+    max_depth: usize,
     out: String,
 }
 
@@ -110,14 +145,22 @@ pub(crate) fn execute<'a>(t: &Template<'a>, data: V<'a>) -> (String, Option<Erro
         node: NodeRef::None,
         vars: vec![("$".into(), data.clone())],
         depth: 0,
+        stack_base: stack_position(),
+        budget: STACK_BUDGET.with(std::cell::Cell::get),
+        max_depth: match STACK_BUDGET.with(std::cell::Cell::get) {
+            Some(_) => GO_MAX_EXEC_DEPTH,
+            None => DEFAULT_TEMPLATE_DEPTH,
+        },
         out: String::new(),
     };
     let r = s.walk_list(data, &tree.root);
     let err = match r {
         Ok(()) => None,
         Err(Ctl::Err(e)) => Some(e),
-        Err(Ctl::Break | Ctl::Continue) => Some(Error::Unsupported(
-            "break/continue outside range at run time".into(),
+        // The parser rejects {{break}}/{{continue}} outside {{range}} (in every template
+        // definition), so they cannot reach the top: an internal error, never a Go answer.
+        Err(Ctl::Break | Ctl::Continue) => Some(Error::Go(
+            "template: internal error: break/continue outside range at run time".into(),
         )),
     };
     (s.out, err)
@@ -139,12 +182,10 @@ impl<'t, 'a> State<'t, 'a> {
         if matches!(self.node, NodeRef::None) {
             return Ctl::Err(Error::Go(format!("template: {name}: {msg}")));
         }
+        // Go splices the location (holding `ParseName`) into the format string, so a `%` in
+        // the parse name is read as a verb over the message's arguments; this port prints the
+        // name as written (execution fails in both, only the garbled name differs).
         let parse_name = &self.tmpl.name;
-        if parse_name.contains('%') {
-            return Ctl::Err(Error::Unsupported(format!(
-                "execution error in a template whose name {parse_name:?} holds '%' (Go formats it as a verb)"
-            )));
-        }
         let pos = self.node.pos();
         let text = &self.tmpl.text[..pos.min(self.tmpl.text.len())];
         let byte_num = match text.rfind('\n') {
@@ -199,7 +240,19 @@ impl<'t, 'a> State<'t, 'a> {
         self.out.push_str(s);
     }
 
+    /// Whether one more nesting level fits the stack budget.
+    fn enter(&self) -> R<()> {
+        let used = self.stack_base.saturating_sub(stack_position());
+        if used.saturating_add(STACK_MARGIN) > self.budget.unwrap_or(DEFAULT_STACK_BUDGET) {
+            return Err(Ctl::Err(Error::Unsupported(
+                "template nesting deeper than this thread's stack budget (gotemplate::set_stack_budget)".into(),
+            )));
+        }
+        Ok(())
+    }
+
     fn walk_list(&mut self, dot: V<'a>, list: &'t List) -> R<()> {
+        self.enter()?;
         for n in &list.nodes {
             self.walk(dot.clone(), n)?;
         }
@@ -359,17 +412,19 @@ impl<'t, 'a> State<'t, 'a> {
                 if v.is_empty() {
                     false
                 } else {
-                    let sorted = crate::fmt::sort_map(&v.map_entries())
-                        .map_err(|e| Ctl::Err(Error::Unsupported(e)))?;
+                    let sorted = crate::fmt::sort_map(&v.map_entries());
                     for (k, e) in sorted {
                         self.one_iteration(r, mark, Some(k), Some(e))?;
                     }
                     true
                 }
             }
-            Some(v) if v.kind() == Kind::Func => {
-                return Err(Ctl::Err(Error::Unsupported(format!(
-                    "range over a func value of type {}",
+            // Go 1.23 iterators (`CanSeq`/`CanSeq2`: one `yield` parameter, no results); no
+            // value tbls hands to a template is one. Any other func falls through to the
+            // default case, as in Go.
+            Some(v) if v.kind() == Kind::Func && is_iterator(v) => {
+                return Err(Ctl::Err(Error::Go(format!(
+                    "template: internal error: range over the iterator func {}",
                     v.ty.name
                 ))));
             }
@@ -401,9 +456,14 @@ impl<'t, 'a> State<'t, 'a> {
                 crate::lex::go_quote(name)
             )));
         };
-        if self.depth >= MAX_DEPTH {
+        if self.depth == GO_MAX_EXEC_DEPTH {
+            return Err(self.errorf(format!(
+                "exceeded maximum template depth ({GO_MAX_EXEC_DEPTH})"
+            )));
+        }
+        if self.depth >= self.max_depth {
             return Err(Ctl::Err(Error::Unsupported(
-                "template invocations nested too deep".into(),
+                "template invocations deeper than this thread's stack holds (gotemplate::set_stack_budget)".into(),
             )));
         }
         let dot = self.eval_pipeline(dot, pipe)?;
@@ -425,6 +485,11 @@ impl<'t, 'a> State<'t, 'a> {
         let Some(pipe) = pipe else {
             return Ok(None);
         };
+        self.enter()?;
+        self.eval_pipeline_inner(dot, pipe)
+    }
+
+    fn eval_pipeline_inner(&mut self, dot: V<'a>, pipe: &'t Pipe) -> R<V<'a>> {
         self.at(NodeRef::Pipe(pipe));
         let mut value: Option<V<'a>> = None; // None = missingVal
         for cmd in &pipe.cmds {
@@ -506,7 +571,11 @@ impl<'t, 'a> State<'t, 'a> {
             && !t.contains(['p', 'P']);
         let is_rune_int = t.starts_with('\'');
         if c.is_complex {
-            return Err(Ctl::Err(Error::Unsupported("complex constant".into())));
+            // reflect.ValueOf(constant.Complex128)
+            return Ok(Some(Val::new(
+                crate::value::types::complex128(),
+                Data::Complex(c.complex.0, c.complex.1),
+            )));
         }
         if c.is_float && !is_hex_int && !is_rune_int && t.contains(['.', 'e', 'E', 'p', 'P']) {
             return Ok(Some(Val::float64(c.float64)));
@@ -988,16 +1057,33 @@ impl<'t, 'a> State<'t, 'a> {
             return Err(self.errorf(format!("expected bool; found {}", n.string(self.delims))));
         }
         if k.is_complex() {
-            return Err(Ctl::Err(Error::Unsupported("complex argument".into())));
+            if let Arg::Number(num) = n
+                && num.is_complex
+            {
+                // value.SetComplex(n.Complex128): complex64 rounds each part to float32.
+                let (re, im) = if k == Kind::Complex64 {
+                    (
+                        f64::from(num.complex.0 as f32),
+                        f64::from(num.complex.1 as f32),
+                    )
+                } else {
+                    num.complex
+                };
+                return Ok(Some(Val::new(t.clone(), Data::Complex(re, im))));
+            }
+            return Err(self.errorf(format!("expected complex; found {}", n.string(self.delims))));
         }
         if k.is_float() {
             if let Arg::Number(num) = n
                 && num.is_float
             {
-                if k == Kind::Float32 {
-                    return Err(Ctl::Err(Error::Unsupported("float32 argument".into())));
-                }
-                return Ok(Some(Val::new(t.clone(), Data::Float(num.float64))));
+                // value.SetFloat: a float32 parameter rounds the constant to float32.
+                let f = if k == Kind::Float32 {
+                    f64::from(num.float64 as f32)
+                } else {
+                    num.float64
+                };
+                return Ok(Some(Val::new(t.clone(), Data::Float(f))));
             }
             return Err(self.errorf(format!("expected float; found {}", n.string(self.delims))));
         }
@@ -1100,4 +1186,18 @@ fn fmt_v(v: &V<'_>) -> Result<String, CallErr> {
         None => Ok("<invalid reflect.Value>".into()),
         Some(v) => crate::fmt::sprintf("%v", &[Some(v.clone())]),
     }
+}
+
+/// `reflect.Type.CanSeq() || CanSeq2()`: `func(yield func(...) bool)` with no results.
+fn is_iterator(v: &Val<'_>) -> bool {
+    v.ty.sig.as_ref().is_some_and(|sig| {
+        sig.outs.is_empty()
+            && !sig.variadic
+            && sig.ins.len() == 1
+            && sig.ins[0].kind == Kind::Func
+            && sig.ins[0]
+                .sig
+                .as_ref()
+                .is_some_and(|y| y.outs == ["bool"] && (1..=2).contains(&y.ins.len()))
+    })
 }

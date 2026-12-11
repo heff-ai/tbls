@@ -79,6 +79,28 @@ fn adr019_normalization() {
     );
 }
 
+/// The entries of the first `4:map(...)` of a logged Thrift body, sorted.
+fn sort_thrift_map(body: &str) -> String {
+    let Some(i) = body.find("4:map(") else {
+        return body.to_string();
+    };
+    let start = i + "4:map(".len();
+    let Some(len) = body[start..].find(") ") else {
+        return body.to_string();
+    };
+    let mut entries: Vec<&str> = body[start..start + len].split(",\"").collect();
+    let first = entries.remove(0).to_string();
+    let mut all: Vec<String> = vec![first];
+    all.extend(entries.iter().map(|e| format!("\"{e}")));
+    all.sort();
+    format!(
+        "{}{}{}",
+        &body[..start],
+        all.join(","),
+        &body[start + len..]
+    )
+}
+
 fn run_case(dir: &Path) -> Result<(), String> {
     let name = dir.file_name().unwrap().to_string_lossy().to_string();
     let read = |f: &str| -> J {
@@ -112,7 +134,13 @@ fn run_case(dir: &Path) -> Result<(), String> {
         Err(datasource_rs::Error::Unsupported(e)) => Err(Error::Unsupported(e)),
         Ok(a) => {
             let t = Target::from_analysis(&a).ok_or("not databricks")?;
-            drivers_databricks_rs::analyze_databricks_with(&t, env, Options::default())
+            drivers_databricks_rs::analyze_databricks_with(
+                &t,
+                env,
+                Options {
+                    telemetry: TelemetryPolicy::Skip,
+                },
+            )
         }
     };
     if case["expect_unsupported"].as_bool().unwrap_or(false) {
@@ -155,9 +183,15 @@ fn run_case(dir: &Path) -> Result<(), String> {
     // Requests.
     std::thread::sleep(std::time::Duration::from_millis(50));
     let mut got: Vec<J> = m.log().iter().map(mock::Logged::to_json).collect();
+    // ADR-019: the port never uploads usage telemetry (Go's /telemetry-ext POSTs).
     let mut want: Vec<J> = go_requests
         .as_array()
-        .map(|a| a.iter().map(adr019_go_request).collect())
+        .map(|a| {
+            a.iter()
+                .filter(|r| !r.to_string().contains("/telemetry-ext"))
+                .map(adr019_go_request)
+                .collect()
+        })
         .unwrap_or_default();
     for r in &got {
         if let Some(ua) = r["headers"]["User-Agent"].as_str() {
@@ -201,6 +235,14 @@ fn run_case(dir: &Path) -> Result<(), String> {
     if case["unordered"].as_bool().unwrap_or(false) {
         got.sort_by_key(J::to_string);
         want.sort_by_key(J::to_string);
+    }
+    if case["session_param_order"].as_bool().unwrap_or(false) {
+        // D8: Go writes the session-parameter map in random order; the port in key order.
+        for r in got.iter_mut().chain(want.iter_mut()) {
+            if let Some(J::String(b)) = r.get_mut("body") {
+                *b = sort_thrift_map(b);
+            }
+        }
     }
     if got.len() != want.len() {
         return Err(format!(

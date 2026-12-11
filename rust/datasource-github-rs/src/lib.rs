@@ -17,16 +17,19 @@
 //!   `GET /repos/{o}/{r}/branches/{default}` (any failure: an empty file system), `GET
 //!   /repos/{o}/{r}/git/trees/{sha}?recursive=1`, `GET /repos/{o}/{r}/git/blobs/{sha}`.
 //!
-//! Everything not reproduced is [`Error::Unsupported`] (the caller falls back to Go).
+//! Where Go panics (a `null` tree or blob response), the crash is recorded with `godiag`
+//! (first line, exit 2) and returned as `Error::Unsupported`; nothing falls back to Go.
 
 use std::collections::HashMap;
 
 pub use datasource_rs::Error;
 use schema_rs::Schema;
 
+mod app;
 pub mod auth;
 mod b64;
 pub mod client;
+mod ghyaml;
 mod godecode;
 mod gotime;
 mod gotypes;
@@ -76,12 +79,27 @@ pub fn analyze_github_content_env(url: &str, env: &dyn Env) -> Result<Schema> {
     };
     // factory.NewGithubClient
     let d = auth::detect(env)?;
+    // No token: newHTTPClientUsingGitHubApp (any error: "no credentials found").
+    let auth = match &d.app {
+        None => client::Auth::Token(d.token.clone()),
+        Some(a) => match app::new_app_auth(
+            &a.app_id,
+            &a.installation_id,
+            &a.private_key,
+            &d.v3ep,
+            owner,
+            repo,
+        ) {
+            Some(x) => client::Auth::App(std::sync::Arc::new(std::sync::Mutex::new(x))),
+            None => return Err(Error::Go("no credentials found".into())),
+        },
+    };
     let base = parse_with_slash(&d.v3ep)?.string();
     let upload = parse_with_slash(&d.v3upload)?.string();
     let base = with_urls_parse(&base, "base")?;
     with_urls_parse(&upload, "upload")?;
-    let local_utc = gotime::local_is_utc(env.is_set("TZ").then(|| env.get("TZ")).as_deref());
-    let mut c = Client::new(d.token, base, local_utc)?;
+    let tz = env.is_set("TZ").then(|| env.get("TZ"));
+    let mut c = Client::new(auth, base, tz)?;
     let files = ghfs_new(&mut c, owner, repo)?;
     let data = read_file(&mut c, &files, owner, repo, path)?;
     Ok(Schema::load_json(&data)?)
@@ -90,9 +108,20 @@ pub fn analyze_github_content_env(url: &str, env: &dyn Env) -> Result<Schema> {
 /// The accept header of `Repositories.Get` (the four preview media types).
 const ACCEPT_REPOSITORY: &str = "application/vnd.github.scarlet-witch-preview+json, application/vnd.github.mercy-preview+json, application/vnd.github.baptiste-preview+json, application/vnd.github.nebula-preview+json";
 
-/// ghfs `New(owner, repo, Client(c))`: the blob paths of the default branch's tree and their
-/// SHAs (an empty map when the branch could not be read).
-fn ghfs_new(c: &mut Client, owner: &str, repo: &str) -> Result<HashMap<String, String>> {
+/// A `fstest.MapFile` ghfs stores per blob: `Data` (the SHA) and `Mode`.
+pub(crate) struct MapFile {
+    sha: String,
+    mode: u64,
+}
+
+/// `fs.ModeDir`, `fs.ModeSymlink` and `fs.ModeType`.
+const MODE_DIR: u64 = 1 << 31;
+const MODE_SYMLINK: u64 = 1 << 27;
+const MODE_TYPE: u64 = (1 << 31) | (1 << 27) | (1 << 26) | (1 << 25) | (1 << 24) | (1 << 21) | (1 << 19);
+
+/// ghfs `New(owner, repo, Client(c))`: the blob paths of the default branch's tree as a
+/// `fstest.MapFS` (an empty map when the branch could not be read).
+fn ghfs_new(c: &mut Client, owner: &str, repo: &str) -> Result<HashMap<String, MapFile>> {
     // Repositories.Get
     let req = c.new_request(&format!("repos/{owner}/{repo}"), ACCEPT_REPOSITORY)?;
     let r = c.do_decode(req, gotypes::ROOT_REPOSITORY)?;
@@ -112,9 +141,8 @@ fn ghfs_new(c: &mut Client, owner: &str, repo: &str) -> Result<HashMap<String, S
         Client::accept_v3(),
     )?;
     let Some(t) = c.do_decode(req, gotypes::ROOT_TREE)? else {
-        return Err(Error::Unsupported(
-            "a nil tree (ghfs dereferences it: Go panics)".into(),
-        ));
+        // `t.Entries` on a nil *Tree: Go panics (D7).
+        return Err(Error::Unsupported(godiag::crash::nil_dereference()));
     };
     let tty = godecode::elem(gotypes::ROOT_TREE);
     let (entries, ety) = t.field(tty, "tree");
@@ -124,19 +152,61 @@ fn ghfs_new(c: &mut Client, owner: &str, repo: &str) -> Result<HashMap<String, S
         if e.field(ety, "type").0.str() != "blob" {
             continue;
         }
-        let mode = e.field(ety, "mode").0.str();
-        let m = parse_uint_octal32(mode)?;
-        if m & ((1 << 31) | (1 << 27)) != 0 {
-            return Err(Error::Unsupported(format!(
-                "tree entry mode {mode} sets fs.ModeDir or fs.ModeSymlink"
-            )));
-        }
+        let mode = parse_uint_octal32(e.field(ety, "mode").0.str())?;
         files.insert(
             e.field(ety, "path").0.str().to_string(),
-            e.field(ety, "sha").0.str().to_string(),
+            MapFile {
+                sha: e.field(ety, "sha").0.str().to_string(),
+                mode,
+            },
         );
     }
     Ok(files)
+}
+
+/// `fstest.MapFS.resolveSymlinks(name)` (Go 1.27.3): a symlink's target is its `Data` (here
+/// the blob SHA), relative to the link's directory; an absolute target fails. A cycle makes
+/// Go recurse until its stack limit (D7: `fatal error: stack overflow`, exit 2).
+fn resolve_symlinks(
+    files: &HashMap<String, MapFile>,
+    name: &str,
+    depth: usize,
+) -> Result<Option<String>> {
+    use datasource_rs::gopath;
+    if depth > 100_000 {
+        return Err(Error::Unsupported(godiag::crash::stack_overflow()));
+    }
+    let is_link = |f: &MapFile| f.mode & MODE_TYPE == MODE_SYMLINK;
+    if let Some(f) = files.get(name).filter(|f| is_link(f)) {
+        if f.sha.starts_with('/') {
+            return Ok(None);
+        }
+        let next = gopath::join(&[&gopath::dir(name), &f.sha]);
+        return resolve_symlinks(files, &next, depth + 1);
+    }
+    let mut i = 0;
+    while i < name.len() {
+        let rest = name.get(i..).unwrap_or_default();
+        let dir_end = match rest.find('/') {
+            None => name.len(),
+            Some(j) => i + j,
+        };
+        let dir = name.get(..dir_end).unwrap_or_default();
+        i = dir_end;
+        if let Some(f) = files.get(dir).filter(|f| is_link(f)) {
+            if f.sha.starts_with('/') {
+                return Ok(None);
+            }
+            let next = format!(
+                "{}{}",
+                gopath::join(&[&gopath::dir(dir), &f.sha]),
+                name.get(i..).unwrap_or_default()
+            );
+            return resolve_symlinks(files, &next, depth + 1);
+        }
+        i += 1;
+    }
+    Ok(valid_path(name).then(|| name.to_string()))
 }
 
 /// `GetBranch` and `b.GetCommit().GetSHA()`; `None` when it failed.
@@ -215,18 +285,26 @@ fn valid_path(name: &str) -> bool {
         .all(|e| !e.is_empty() && e != "." && e != "..")
 }
 
-/// ghfs `FS.ReadFile(name)` (fstest.MapFS lookup, then `readDataFromSHA`).
+/// ghfs `FS.ReadFile(name)`: `fstest.MapFS.Open` (symlinks followed; a directory, explicit
+/// with `fs.ModeDir` or synthesized, and a missing file both end as `open <name>: file does
+/// not exist`), the SHA read from the file's data, then `readDataFromSHA`.
 fn read_file(
     c: &mut Client,
-    files: &HashMap<String, String>,
+    files: &HashMap<String, MapFile>,
     owner: &str,
     repo: &str,
     name: &str,
 ) -> Result<Vec<u8>> {
-    let sha = match files.get(name) {
-        Some(sha) if valid_path(name) => sha,
-        // Invalid, missing, or a (synthesized) directory.
-        _ => return Err(Error::Go(format!("open {name}: file does not exist"))),
+    let not_exist = || Error::Go(format!("open {name}: file does not exist"));
+    if !valid_path(name) {
+        return Err(not_exist());
+    }
+    let Some(real) = resolve_symlinks(files, name, 0)? else {
+        return Err(not_exist());
+    };
+    let sha = match files.get(&real) {
+        Some(f) if f.mode & MODE_DIR == 0 => &f.sha,
+        _ => return Err(not_exist()),
     };
     // Git.GetBlob
     let req = c.new_request(
@@ -234,9 +312,9 @@ fn read_file(
         Client::accept_v3(),
     )?;
     let Some(blob) = c.do_decode(req, gotypes::ROOT_BLOB)? else {
-        return Err(Error::Unsupported(
-            "a nil blob (ghfs dereferences it: Go panics)".into(),
-        ));
+        // readDataFromSHA: `blob.GetEncoding()` is nil-safe ("") but `blob.Content` in the
+        // `""` case dereferences the nil *Blob: Go panics (D7).
+        return Err(Error::Unsupported(godiag::crash::nil_dereference()));
     };
     let bty = godecode::elem(gotypes::ROOT_BLOB);
     let encoding = blob.field(bty, "encoding").0.str().to_string();

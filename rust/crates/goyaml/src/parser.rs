@@ -866,7 +866,7 @@ impl Parser<'_> {
 
     fn enter(&mut self) -> Result<()> {
         self.depth += 1;
-        if self.depth > MAX_DEPTH {
+        if crate::stack::too_deep(self.depth, MAX_DEPTH) {
             return Err(Error::Unsupported(
                 "goccy/go-yaml re-parse nests deeper than this port recurses".into(),
             ));
@@ -936,10 +936,11 @@ impl Parser<'_> {
             _ => {}
         }
         match typ(self.a, Some(&t)) {
+            // Every entry point parses with mode 0 (`ParseBytes(src, 0)`: Go's decoder sets
+            // ParseComments only for the CommentToMap option, which tbls never passes), so
+            // comment tokens are filtered before grouping and never reach parseToken.
             TT::Comment => {
-                return Err(Error::Unsupported(
-                    "goccy/go-yaml re-parse with a comment is not reproduced".into(),
-                ));
+                return Err(crate::token::internal("comment token reached parseToken"));
             }
             TT::Tag => return self.parse_tag(ctx),
             TT::MappingStart => {
@@ -1921,7 +1922,7 @@ pub fn parse_tokens(a: &mut Arena, ids: &[TokId]) -> Result<Vec<Option<Node>>> {
         .iter()
         .filter(|&&id| matches!(a.get(id).typ, TT::DocumentHeader | TT::DocumentEnd))
         .count();
-    if doc_markers > MAX_DEPTH {
+    if crate::stack::too_many_documents(doc_markers, MAX_DEPTH) {
         return Err(Error::Unsupported(
             "goccy/go-yaml input with more document markers than this port recurses".into(),
         ));
@@ -1991,6 +1992,28 @@ mod tests {
         assert!(matches!(parse(&docs), Err(Error::Unsupported(_))));
         let shallow = format!("{}{}", "[".repeat(150), "]".repeat(150));
         assert!(parse(&shallow).is_ok());
+    }
+
+    /// With a stack budget (a large-stack thread, as Go's growable stack) nesting and
+    /// document counts are limited only by that stack, so they parse and decode like Go.
+    #[test]
+    fn deep_nesting_with_a_stack_budget() {
+        std::thread::Builder::new()
+            .stack_size(1 << 30)
+            .spawn(|| {
+                crate::set_stack_budget((1 << 30) - (8 << 20));
+                let deep = format!("{}{}", "[".repeat(5_000), "]".repeat(5_000));
+                assert!(parse(&deep).is_ok());
+                let docs = "---\na\n".repeat(5_000);
+                assert!(parse(&docs).is_ok());
+                let ty = crate::decode::Ty::Iface;
+                let mut v = ty.zero();
+                let deep = format!("{}{}", "[".repeat(5_000), "]".repeat(5_000));
+                assert!(crate::decode::unmarshal(&deep, &ty, &mut v).is_ok());
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 
     /// Go's document groups share one array: the implicit nulls that `a:` and `b:` get

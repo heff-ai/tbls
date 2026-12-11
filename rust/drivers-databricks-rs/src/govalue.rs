@@ -135,9 +135,6 @@ fn format_float(v: f64, bits32: bool, fmt: u8) -> String {
 
 /// arrow-go v12 `decimal128.Num.ToFloat64(scale)`; None outside the literal power table.
 pub fn decimal_to_f64(v: i128, scale: i32) -> Option<f64> {
-    if !(-38..=38).contains(&scale) {
-        return None;
-    }
     let pos = |n: i128| -> f64 {
         let u = n as u128;
         let hi = (u >> 64) as u64 as i64;
@@ -145,7 +142,11 @@ pub fn decimal_to_f64(v: i128, scale: i32) -> Option<f64> {
         let two64 = 1.844_674_407_370_955_2e19_f64;
         let mut x = hi as f64 * two64;
         x += lo as f64;
-        let p: f64 = format!("1e{}", -scale).parse().unwrap_or(1.0);
+        let p: f64 = if (-38..=38).contains(&scale) {
+            format!("1e{}", -scale).parse().unwrap_or(1.0)
+        } else {
+            go_pow10(-i64::from(scale))
+        };
         x * p
     };
     Some(if v < 0 {
@@ -382,5 +383,91 @@ mod tests {
         assert_eq!(format_rfc3339_nano_utc(t), "2024-02-29T07:05:09.12Z");
         assert!(parse_datetime_utc("2023-02-29", false).is_none());
         assert_eq!(decimal_to_f64(1999, 2), Some(19.990000000000002));
+    }
+}
+
+/// Go's `math.Pow10`.
+pub fn go_pow10(n: i64) -> f64 {
+    let tab = |k: i64| -> f64 { format!("1e{k}").parse().unwrap_or(1.0) };
+    if (0..=308).contains(&n) {
+        return tab(n / 32 * 32) * tab(n % 32);
+    }
+    if (-323..=0).contains(&n) {
+        let m = -n;
+        return tab(-(m / 32 * 32)) / tab(m % 32);
+    }
+    if n > 0 { f64::INFINITY } else { 0.0 }
+}
+
+/// A Go `*time.Location`.
+pub type Loc = std::sync::Arc<tbls_expr::gotime::Location>;
+
+/// `time.UTC`.
+pub fn utc() -> Loc {
+    tbls_expr::gotime::utc_loc()
+}
+
+/// A Go `time.Time` (instant and location), compared by instant.
+#[derive(Clone, Debug)]
+pub struct GoTime(pub tbls_expr::gotime::Time);
+
+impl PartialEq for GoTime {
+    fn eq(&self, o: &GoTime) -> bool {
+        self.0.unix() == o.0.unix() && self.0.unix_nano() == o.0.unix_nano()
+    }
+}
+
+impl GoTime {
+    /// `time.Unix(0, n).In(loc)`.
+    pub fn from_unix_nanos(n: i128, loc: &Loc) -> GoTime {
+        let sec = i64::try_from(n.div_euclid(NANOS)).unwrap_or(0);
+        let nsec = i64::try_from(n.rem_euclid(NANOS)).unwrap_or(0);
+        GoTime(tbls_expr::gotime::date(1970, 1, 1, 0, 0, sec, nsec, &utc()).in_(loc.clone()))
+    }
+
+    /// The zero `time.Time` (`0001-01-01 00:00:00 +0000 UTC`).
+    pub fn zero() -> GoTime {
+        GoTime(tbls_expr::gotime::date(1, 1, 1, 0, 0, 0, 0, &utc()))
+    }
+
+    /// `t.Format(time.RFC3339Nano)` (`database/sql` converting it to a string).
+    pub fn rfc3339_nano(&self) -> String {
+        String::from_utf8_lossy(&self.0.format(b"2006-01-02T15:04:05.999999999Z07:00")).into_owned()
+    }
+
+    /// `t.String()`.
+    pub fn string(&self) -> String {
+        String::from_utf8_lossy(&self.0.format(b"2006-01-02 15:04:05.999999999 -0700 MST"))
+            .into_owned()
+    }
+}
+
+/// `rowscanner.HandleDateTime` for a TIMESTAMP (`with_time`) or DATE string in `loc`
+/// (`parseInLocation`: a leading `-` or U+2212 is a negative year). The error is Go's
+/// (`databricks: unable to parse TIMESTAMP value '<s>' from column <c>: <time error>`).
+pub fn parse_datetime(s: &str, with_time: bool, column: &str, loc: &Loc) -> Result<GoTime, String> {
+    let layout: &[u8] = if with_time {
+        b"2006-01-02 15:04:05.999999999"
+    } else {
+        b"2006-01-02"
+    };
+    let (rest, neg) = match s.strip_prefix('-').or_else(|| s.strip_prefix('\u{2212}')) {
+        Some(r) if !r.is_empty() => (r, true),
+        _ => (s, false),
+    };
+    match tbls_expr::gotime::parse_in_location(layout, rest.as_bytes(), loc) {
+        Ok(t) => {
+            let t = if neg {
+                let y = t.date().0;
+                t.add_date(-2 * y, 0, 0)
+            } else {
+                t
+            };
+            Ok(GoTime(t))
+        }
+        Err(e) => Err(format!(
+            "databricks: unable to parse {} value '{s}' from column {column}: {e}",
+            if with_time { "TIMESTAMP" } else { "DATE" }
+        )),
     }
 }

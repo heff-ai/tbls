@@ -9,10 +9,9 @@
 //! type error is saved and decoding goes on; an `UnmarshalJSON` error stops it).
 //!
 //! The two types with their own `UnmarshalJSON`:
-//! - `github.Timestamp`: an integer literal, or an RFC 3339 string with nothing unusual in it,
-//!   decodes; a literal that is certainly not a time (`true`, `{}`, `1.5`) is an error whose
-//!   text is not reproduced ([`DecodeError::Custom`]); anything else (a string Go's lenient
-//!   `time.Parse` might accept) is [`DecodeError::Unsupported`].
+//! - `github.Timestamp`: an integer literal decodes; anything else goes through Go's
+//!   `time.Parse` with the quoted RFC 3339 layout (`tbls_expr::gotime`, Go's parser and error
+//!   texts), whose error is returned as is.
 //! - `github.Error`: an object decodes into its four string fields (else the fallback into the
 //!   `Message` string fails too: an error), a string becomes `Message`, `null` is a no-op.
 
@@ -136,11 +135,6 @@ impl Val {
 pub enum DecodeError {
     /// Go's error text.
     Go(String),
-    /// Go certainly returns an error here (a `github.Timestamp` that is no time), but its
-    /// text is not reproduced.
-    Custom(String),
-    /// Behavior not reproduced.
-    Unsupported(String),
 }
 
 struct Ctx<'a> {
@@ -195,7 +189,7 @@ fn value_name(n: &Node) -> &'static str {
 
 /// Go's `foldName` for member matching (ASCII upper-casing plus the two non-ASCII runes whose
 /// case orbit contains an ASCII letter).
-fn fold_name(s: &str) -> String {
+pub(crate) fn fold_name(s: &str) -> String {
     s.chars()
         .map(|c| match c {
             'a'..='z' => c.to_ascii_uppercase(),
@@ -261,95 +255,17 @@ fn check_iface(ctx: &mut Ctx<'_>, n: &Node, path: &mut Vec<String>) {
     }
 }
 
-fn days_in(month: u32, year: u32) -> u32 {
-    match month {
-        2 if year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400)) => {
-            29
-        }
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
-}
-
-/// Whether `raw` (the JSON text, quotes included) is a plain RFC 3339 time
-/// `"YYYY-MM-DDTHH:MM:SS[.f{1,9}](Z|±hh:mm)"` with every field in range: such a text certainly
-/// parses with `time.Parse("\"2006-01-02T15:04:05Z07:00\"", raw)`.
-pub(crate) fn plain_rfc3339(raw: &[u8]) -> bool {
-    let num = |a: usize, b: usize| -> Option<u32> {
-        let s = raw.get(a..b)?;
-        if !s.iter().all(u8::is_ascii_digit) {
-            return None;
-        }
-        std::str::from_utf8(s).ok()?.parse().ok()
-    };
-    let at = |i: usize, c: u8| raw.get(i) == Some(&c);
-    if !(at(0, b'"') && at(5, b'-') && at(8, b'-') && at(11, b'T') && at(14, b':') && at(17, b':'))
-    {
-        return false;
-    }
-    let (Some(year), Some(month), Some(day), Some(hour), Some(min), Some(sec)) = (
-        num(1, 5),
-        num(6, 8),
-        num(9, 11),
-        num(12, 14),
-        num(15, 17),
-        num(18, 20),
-    ) else {
-        return false;
-    };
-    if !(1..=12).contains(&month)
-        || day < 1
-        || day > days_in(month, year)
-        || hour > 23
-        || min > 59
-        || sec > 59
-    {
-        return false;
-    }
-    let mut i = 20;
-    if at(i, b'.') {
-        let start = i + 1;
-        let mut j = start;
-        while raw.get(j).is_some_and(u8::is_ascii_digit) {
-            j += 1;
-        }
-        if j == start || j - start > 9 {
-            return false;
-        }
-        i = j;
-    }
-    let rest = raw.get(i..).unwrap_or_default();
-    match rest {
-        b"Z\"" => true,
-        [b'+' | b'-', h1, h2, b':', m1, m2, b'"'] => {
-            let d = |a: &u8, b: &u8| {
-                a.is_ascii_digit() && b.is_ascii_digit() && {
-                    u32::from(a - b'0') * 10 + u32::from(b - b'0') <= 59
-                }
-            };
-            d(h1, h2) && d(m1, m2) && u32::from(h1 - b'0') * 10 + u32::from(h2 - b'0') <= 23
-        }
-        _ => false,
-    }
-}
-
-/// `(*github.Timestamp).UnmarshalJSON(raw)`.
+/// `(*github.Timestamp).UnmarshalJSON(raw)`: `strconv.ParseInt(str, 10, 64)`, else
+/// `time.Parse(`"` + time.RFC3339 + `"`, str)` (Go's own parser and error texts, ported in
+/// `tbls_expr::gotime`); its error is returned as is.
 fn timestamp(ctx: &mut Ctx<'_>, n: &Node) {
     let raw = ctx.data.get(n.start..n.end).unwrap_or_default();
     let text = String::from_utf8_lossy(raw);
     if parse_int(&text).is_some() {
         return;
     }
-    match &n.kind {
-        JKind::String(_) if plain_rfc3339(raw) => {}
-        JKind::String(_) => ctx.custom_error(DecodeError::Unsupported(format!(
-            "github.Timestamp {text}: Go's lenient time.Parse is not reproduced"
-        ))),
-        // ParseInt failed and the text does not start with `"`: time.Parse fails.
-        _ => ctx.custom_error(DecodeError::Custom(format!(
-            "github.Timestamp {text} is no time"
-        ))),
+    if let Err(e) = tbls_expr::gotime::parse(b"\"2006-01-02T15:04:05Z07:00\"", raw) {
+        ctx.custom_error(DecodeError::Go(e));
     }
 }
 
@@ -379,7 +295,6 @@ fn gh_error(ctx: &mut Ctx<'_>, n: &Node, fields: &'static [Field], cur: &mut Val
             decode_struct(&mut sub, n, fields, "github.aliasError", cur, &mut path);
             match sub.saved {
                 None => {}
-                Some(DecodeError::Unsupported(r)) => ctx.custom_error(DecodeError::Unsupported(r)),
                 // json.Unmarshal(object, &e.Message) fails as well.
                 Some(_) => ctx.custom_error(DecodeError::Go(
                     "json: cannot unmarshal object into Go value of type string".into(),
@@ -437,8 +352,8 @@ fn decode(ctx: &mut Ctx<'_>, n: &Node, ty: usize, cur: &mut Val, path: &mut Vec<
     if ctx.stopped {
         return;
     }
+    // Every index comes from the generated table itself (X: never out of range).
     let Some(td) = ty_def(ty) else {
-        ctx.save(DecodeError::Unsupported("unknown Go type index".into()));
         return;
     };
     match &td.kind {
@@ -530,9 +445,9 @@ fn decode(ctx: &mut Ctx<'_>, n: &Node, ty: usize, cur: &mut Val, path: &mut Vec<
                 match td.string {
                     "github.Timestamp" => timestamp(ctx, n),
                     "github.Error" => gh_error(ctx, n, fields, cur),
-                    other => ctx.custom_error(DecodeError::Unsupported(format!(
-                        "UnmarshalJSON of {other} is not reproduced"
-                    ))),
+                    // The only other unmarshaler in the table, `time.Time`, is reached only
+                    // embedded in `github.Timestamp` (X); decode like a plain struct.
+                    _ => decode_struct(ctx, n, fields, td.string, cur, path),
                 }
                 return;
             }
@@ -584,26 +499,28 @@ pub fn slice_elem(ty: usize) -> usize {
 mod tests {
     use super::*;
 
+    /// `(*github.Timestamp).UnmarshalJSON` (formerly declined for strings): Go 1.27.3's
+    /// results (tests/probes: `github.Timestamp.UnmarshalJSON`).
     #[test]
-    fn rfc3339() {
-        for ok in [
-            "\"2020-01-01T00:00:00Z\"",
-            "\"2020-02-29T23:59:59.123456789+09:00\"",
-            "\"0000-12-31T00:00:00-23:59\"",
-        ] {
-            assert!(plain_rfc3339(ok.as_bytes()), "{ok}");
-        }
-        for bad in [
-            "\"2021-02-29T00:00:00Z\"",
-            "\"2020-01-01T24:00:00Z\"",
-            "\"2020-01-01T00:00:00\"",
-            "\"2020-01-01T00:00:00.Z\"",
-            "\"2020-01-01T00:00:00.1234567890Z\"",
-            "\"2020-01-01 00:00:00Z\"",
-            "\"2020-01-01T00:00:00+24:00\"",
-            "2020-01-01T00:00:00Z",
-        ] {
-            assert!(!plain_rfc3339(bad.as_bytes()), "{bad}");
+    fn timestamps() {
+        let ts = |raw: &str| {
+            let node = ::gojson::parse(raw.as_bytes()).unwrap();
+            let mut ctx = Ctx {
+                data: raw.as_bytes(),
+                saved: None,
+                stopped: false,
+            };
+            timestamp(&mut ctx, &node);
+            match ctx.saved {
+                None => "ok".to_string(),
+                Some(DecodeError::Go(m)) => format!("err:{m}"),
+            }
+        };
+        for (raw, want) in include_str!("../tests/fixtures/timestamp_go.txt")
+            .lines()
+            .filter_map(|l| l.split_once('\t'))
+        {
+            assert_eq!(ts(raw), want, "{raw}");
         }
     }
 

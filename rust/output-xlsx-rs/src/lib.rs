@@ -11,7 +11,8 @@
 //! `xl/worksheets/sheetN.xml`) are byte for byte what Go writes, in the same zip order and
 //! with the same zip header fields, except:
 //! - the relationship ids, which Go makes from the clock and a random number (they differ
-//!   between two Go runs too); the port makes them the same way;
+//!   between two Go runs too); the port numbers them, so every run writes the same bytes
+//!   (ADR-028, D15);
 //! - the deflate streams (miniz_oxide instead of Go `compress/flate`), and so the compressed
 //!   sizes and offsets in the zip records.
 //!
@@ -19,6 +20,7 @@
 
 pub mod excl;
 pub mod fold;
+pub mod gonorm;
 pub mod goxml;
 pub mod zip;
 
@@ -297,74 +299,176 @@ fn string_with_border(
     r
 }
 
-/// What Go does in the temporary directory (`os.TempDir()`: `$TMPDIR`, else `/tmp`) while
-/// writing an xlsx, after `-o` was opened and before the bytes reach it or stdout:
-/// - `excl.Create` makes `excl_<local time>...` with `os.MkdirTemp` and removes it again.
-///   When that fails Go prints an error naming the random directory: `Unsupported` here.
+/// What Go does in the temporary directory (`os.TempDir()`) while writing an xlsx, after
+/// `-o` was opened and before the bytes reach it or stdout:
+/// - `excl.Create` makes a directory with `os.MkdirTemp` and removes it again. Where that
+///   fails Go's error ends the command (exit 1): `stat <dir>: ...` when the directory is
+///   missing, else `mkdir <dir>/excl_<clock><random>: ...`. The port makes `excl_1`,
+///   `excl_2`, ... (the first free name), so its message names a fixed path (ADR-028).
 /// - `OutputSchema` creates `tbls.xlsx<random>` with `os.CreateTemp`, has excl write the
-///   workbook into it, reads it back and never removes it: the copy stays behind.
-///   (When it cannot be created Go dereferences a nil file and panics: `Unsupported`.)
+///   workbook into it, reads it back and never removes it: the copy stays behind (ADR-015).
+///   When it cannot be created Go dereferences a nil `*os.File`: the port records that
+///   crash (`panic: runtime error: invalid memory address or nil pointer dereference`,
+///   exit 2; ADR-024) and returns `Unsupported` with the reason. When writing the copy fails
+///   (the directory is full) Go has already failed staging the parts there (exit 1): the
+///   port returns `write <dir>/tbls.xlsx<random>: <errno text>` and removes the partial copy
+///   (ADR-028).
+/// - Go's workbook depends on the temporary directory in ways the port does not reproduce
+///   (ADR-028): with `os.TempDir()` not in clean form (`./tmp`, `/tmp//`, `/a/../tmp`, `.`)
+///   excl names every zip member with the staging path; when createZip cannot open or write
+///   a staged part (too many open files, a full disk after staging) it prints the error on
+///   stdout and writes a workbook without it. The port's workbook never depends on it.
 ///
 /// Call it once per `OutputSchema` with the bytes, between opening `-o` and writing.
 pub fn go_temp_files(bytes: &[u8]) -> Result<()> {
-    let dir = match std::env::var_os("TMPDIR") {
+    go_temp_files_in(&go_temp_dir(), bytes)
+}
+
+/// Go's `os.TempDir()`: `$TMPDIR`, else `/tmp` (on Windows `GetTempPath2`, without a
+/// trailing separator unless it is a drive root).
+pub fn go_temp_dir() -> std::path::PathBuf {
+    #[cfg(windows)]
+    {
+        let d = std::env::temp_dir();
+        let s = d.to_string_lossy().to_string();
+        if s.len() > 3 && s.ends_with('\\') && !s.ends_with(":\\") {
+            return std::path::PathBuf::from(&s[..s.len() - 1]);
+        }
+        d
+    }
+    #[cfg(not(windows))]
+    match std::env::var_os("TMPDIR") {
         Some(d) if !d.is_empty() => std::path::PathBuf::from(d),
         _ => std::path::PathBuf::from("/tmp"),
-    };
-    go_temp_files_in(&dir, bytes)
+    }
 }
 
 /// [`go_temp_files`] with `os.TempDir()` given.
 pub fn go_temp_files_in(dir: &std::path::Path, bytes: &[u8]) -> Result<()> {
-    use std::io::Write;
-    let unsupported = |what: &str, e: std::io::Error| {
-        Error::Unsupported(format!(
-            "xlsx: Go fails to {what} in {}: {e}",
-            dir.display()
-        ))
+    temp_files(dir, bytes, &mut |p| {
+        create_temp(p).map(|f| Box::new(f) as Box<dyn std::io::Write>)
+    })
+}
+
+/// `os.MkdirTemp`'s `Mkdir(name, 0700)`.
+fn make_dir(p: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new().mode(0o700).create(p)
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::DirBuilder::new().create(p)
+    }
+}
+
+/// `os.CreateTemp`'s open: `O_RDWR|O_CREATE|O_EXCL`, mode 0600.
+fn create_temp(p: &std::path::Path) -> std::io::Result<std::fs::File> {
+    let mut opts = std::fs::OpenOptions::new();
+    opts.read(true).write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    opts.open(p)
+}
+
+/// Go's `joinPath(dir, name)` as text, for error messages.
+fn join_text(dir: &str, name: &str) -> String {
+    let sep = std::path::MAIN_SEPARATOR;
+    if dir.ends_with(sep) || (cfg!(windows) && dir.ends_with('/')) {
+        format!("{dir}{name}")
+    } else {
+        format!("{dir}{sep}{name}")
+    }
+}
+
+/// The temp-file sequence with the copy's create function given (tests inject failures).
+fn temp_files(
+    dir: &std::path::Path,
+    bytes: &[u8],
+    create: &mut dyn FnMut(&std::path::Path) -> std::io::Result<Box<dyn std::io::Write>>,
+) -> Result<()> {
+    // Error texts name the directory as Go prints it; a name that is not UTF-8 is not
+    // reproduced.
+    let dir_text = || {
+        dir.to_str()
+            .map(str::to_string)
+            .ok_or_else(|| Error::Unsupported("xlsx: temporary directory name is not UTF-8".into()))
     };
-    let mut ids = TempNames::new();
-    // os.MkdirTemp(dir, "excl_"+...) then os.RemoveAll at Save.
+    // An errno without a Go text (none on the platforms tbls ships for) gets the Rust text:
+    // both fail on the same call, so the meaning and the exit code are kept.
+    let go_error = |op: &str, path: &str, e: &std::io::Error| {
+        Error::Go(gosys::oserror::path_error_any(op, path, e).unwrap_or_else(|text| text))
+    };
+    // excl.Create: os.MkdirTemp(dir, "excl_"+...), removed again by Save.
     let mut made = None;
-    for _ in 0..10_000 {
-        let p = dir.join(format!("excl_{}", ids.next()));
-        match std::fs::create_dir(&p) {
+    for n in 1..=10_000u32 {
+        let name = format!("excl_{n}");
+        let p = dir.join(&name);
+        match make_dir(&p) {
             Ok(()) => {
                 made = Some(p);
                 break;
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(unsupported("create excl's directory", e)),
+            Err(e) => {
+                let d = dir_text()?;
+                if e.kind() == std::io::ErrorKind::NotFound
+                    && let Err(se) = std::fs::metadata(dir)
+                    && se.kind() == std::io::ErrorKind::NotFound
+                {
+                    return Err(go_error("stat", &d, &se));
+                }
+                return Err(go_error("mkdir", &join_text(&d, &name), &e));
+            }
         }
     }
     let Some(made) = made else {
-        return Err(Error::Unsupported("xlsx: no free temporary name".into()));
+        // MkdirTemp gives up after 10,000 names that exist.
+        let d = dir_text()?;
+        return Err(Error::Go(gosys::oserror::path_error_text(
+            "mkdirtemp",
+            &join_text(&d, "excl_*"),
+            "file already exists",
+        )));
     };
     let _ = std::fs::remove_dir(&made);
-    // os.CreateTemp("", "tbls.xlsx"): O_RDWR|O_CREATE|O_EXCL, 0600.
+    // os.CreateTemp("", "tbls.xlsx").
+    let mut ids = TempNames::new();
     for _ in 0..10_000 {
-        let p = dir.join(format!("tbls.xlsx{}", ids.next()));
-        let mut opts = std::fs::OpenOptions::new();
-        opts.read(true).write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600);
-        }
-        match opts.open(&p) {
+        let name = format!("tbls.xlsx{}", ids.next());
+        let p = dir.join(&name);
+        match create(&p) {
             Ok(mut f) => {
-                return f
-                    .write_all(bytes)
-                    .map_err(|e| unsupported("write the workbook copy", e));
+                use std::io::Write as _;
+                let written = f.write_all(bytes);
+                drop(f);
+                // The copy could not be written (the temporary directory is full, ...). Go
+                // stages every part uncompressed in the temporary directory before it writes
+                // the copy, so it has already failed there (exit 1, e.g. `write
+                // <dir>/excl_.../xl/worksheets/sheet1.xml.tmp: no space left on device`);
+                // the port fails too, naming the file it could not write, and removes the
+                // partial copy (ADR-028).
+                if let Err(e) = written {
+                    let _ = std::fs::remove_file(&p);
+                    let d = dir_text()?;
+                    return Err(go_error("write", &join_text(&d, &name), &e));
+                }
+                return Ok(());
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(unsupported("create the workbook copy", e)),
+            Err(_) => break,
         }
     }
-    Err(Error::Unsupported("xlsx: no free temporary name".into()))
+    // tf is nil: tf.Name() dereferences it.
+    Err(Error::Unsupported(godiag::crash::nil_dereference()))
 }
 
-/// Random decimal suffixes, like `os.CreateTemp`'s `strconv.FormatUint(uint64(rand.Uint32()), 10)`.
+/// Random decimal suffixes, like `os.CreateTemp`'s `strconv.FormatUint(uint64(rand.Uint32()), 10)`
+/// (the copy is a file in a shared directory: its name stays unpredictable).
 struct TempNames {
     state: std::collections::hash_map::RandomState,
     n: u64,
@@ -429,11 +533,114 @@ mod tests {
                 assert_eq!(m & 0o777, 0o600);
             }
         }
+        // Go: `stat <dir>: no such file or directory` (exit 1).
         let missing = base.join("missing");
-        assert!(matches!(
-            go_temp_files_in(&missing, b"PK"),
-            Err(Error::Unsupported(_))
-        ));
+        match go_temp_files_in(&missing, b"PK") {
+            Err(Error::Go(m)) => assert_eq!(
+                m,
+                format!("stat {}: no such file or directory", missing.display())
+            ),
+            other => panic!("{other:?}"),
+        }
+        // Go: `mkdir <dir>/excl_<clock><random>: not a directory`; the port's name is fixed.
+        #[cfg(unix)]
+        {
+            let file = base.join("afile");
+            std::fs::write(&file, b"").expect("file");
+            match go_temp_files_in(&file, b"PK") {
+                Err(Error::Go(m)) => assert_eq!(
+                    m,
+                    format!("mkdir {}/excl_1: not a directory", file.display())
+                ),
+                other => panic!("{other:?}"),
+            }
+        }
+        // A copy that cannot be created: Go's nil *os.File dereference (ADR-024).
+        let failing = |_: &std::path::Path| -> std::io::Result<Box<dyn std::io::Write>> {
+            Err(std::io::Error::other("no space"))
+        };
+        let r = temp_files(&base, b"PK", &mut { failing });
+        assert!(matches!(r, Err(Error::Unsupported(_))), "{r:?}");
+        let crash = godiag::crash::take().expect("crash recorded");
+        assert_eq!(
+            crash.first_line(),
+            "panic: runtime error: invalid memory address or nil pointer dereference"
+        );
+        // Writing the copy fails (the directory is full): Go failed staging the parts there
+        // already (exit 1); the port names the copy, exit 1, and removes the partial copy.
+        #[cfg(unix)]
+        {
+            struct Full;
+            impl std::io::Write for Full {
+                fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                    Err(std::io::Error::from_raw_os_error(28)) // ENOSPC (Linux and macOS)
+                }
+                fn flush(&mut self) -> std::io::Result<()> {
+                    Ok(())
+                }
+            }
+            let mut tried = None;
+            let mut full = |p: &std::path::Path| -> std::io::Result<Box<dyn std::io::Write>> {
+                std::fs::write(p, b"P").expect("partial copy");
+                tried = Some(p.to_path_buf());
+                Ok(Box::new(Full))
+            };
+            match temp_files(&base, b"PK", &mut full) {
+                Err(Error::Go(m)) => {
+                    let p = tried.expect("copy created");
+                    assert_eq!(m, format!("write {}: no space left on device", p.display()));
+                    assert!(!p.exists(), "partial copy left behind");
+                }
+                other => panic!("{other:?}"),
+            }
+            assert!(godiag::crash::take().is_none());
+            // An errno without a Go text keeps the Rust text instead of declining.
+            let odd = |_: &std::path::Path| -> std::io::Result<Box<dyn std::io::Write>> {
+                struct Odd;
+                impl std::io::Write for Odd {
+                    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                        Err(std::io::Error::other("odd failure"))
+                    }
+                    fn flush(&mut self) -> std::io::Result<()> {
+                        Ok(())
+                    }
+                }
+                Ok(Box::new(Odd))
+            };
+            match temp_files(&base, b"PK", &mut { odd }) {
+                Err(Error::Go(m)) => assert!(
+                    m.starts_with("write ") && m.ends_with(": odd failure"),
+                    "{m}"
+                ),
+                other => panic!("{other:?}"),
+            }
+        }
+        // A temporary directory named in a form that is not clean (`./x`, `x//`, `a/../x`):
+        // Go's members then carry the staging path (a broken workbook); the port's copy is
+        // the workbook itself (ADR-028).
+        #[cfg(unix)]
+        {
+            let unclean = base.join(".").join("sub").join("..").join("");
+            std::fs::create_dir_all(base.join("sub")).expect("sub");
+            let before: Vec<_> = std::fs::read_dir(&base)
+                .expect("ls")
+                .flatten()
+                .map(|e| e.file_name())
+                .collect();
+            go_temp_files_in(&unclean, b"PK-unclean").expect("temp files");
+            let copies: Vec<_> = std::fs::read_dir(&base)
+                .expect("ls")
+                .flatten()
+                .filter(|e| !before.contains(&e.file_name()))
+                .collect();
+            assert_eq!(copies.len(), 1);
+            assert_eq!(
+                std::fs::read(copies[0].path()).expect("copy"),
+                b"PK-unclean"
+            );
+        }
+        // The excl_ directories are gone again.
+        assert!(!base.join("excl_1").exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

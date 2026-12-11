@@ -112,7 +112,9 @@ fn dial_unix(name: &str) -> Result<std::result::Result<std::os::unix::net::UnixS
         // empty name (unreachable: callers pass absolute paths).
         let path = until_nul(b);
         if path.is_empty() {
-            return Err(crate::unsupported("a unix socket name that starts with NUL"));
+            return Err(crate::unsupported(
+                "a unix socket name that starts with NUL",
+            ));
         }
         UnixAddr::new(path).map_err(|e| crate::unsupported(format!("unix address: {e}")))?
     };

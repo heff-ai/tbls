@@ -15,9 +15,9 @@
 //! # Ok::<(), schema_rs::Error>(())
 //! ```
 //!
-//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`, and
-//! `Unsupported(reason)` means the behavior is not reproduced (the caller must not print
-//! a different result).
+//! Errors are [`schema_rs::Error`]: `Go(msg)` is the Go `err.Error()`. `Unsupported` is
+//! only returned where Go panics (the panic is recorded with `godiag::crash`, the front door
+//! prints Go's `panic:` line and exits 2); nothing is left to the Go original.
 
 #![forbid(unsafe_code)]
 
@@ -26,6 +26,7 @@ pub mod clitoken;
 pub mod driver;
 pub mod env;
 pub mod gojson;
+pub mod google;
 pub mod goutil;
 pub mod govalue;
 pub mod queries;
@@ -36,6 +37,8 @@ pub mod sqldb;
 pub mod sqlgo;
 pub mod thrift;
 pub mod transport;
+pub mod u2m;
+mod u2m_html;
 pub mod zlog;
 
 use std::sync::Arc;
@@ -105,7 +108,13 @@ pub fn from_datasource(e: datasource_rs::Error) -> Error {
 pub(crate) fn ds_err(e: datasource_rs::Error) -> Error {
     match e {
         datasource_rs::Error::Go(m) => Error::Go(m),
-        datasource_rs::Error::Unsupported(m) => Error::Unsupported(m),
+        datasource_rs::Error::Unsupported(m) => {
+            if godiag::crash::raised() {
+                Error::Unsupported(m)
+            } else {
+                Error::Go(m)
+            }
+        }
     }
 }
 
@@ -131,16 +140,15 @@ impl TablesApi for SdkTables {
 
 /// `datasource.AnalyzeDatabricks` in a given environment.
 pub fn analyze_databricks_with(t: &Target, env: Arc<dyn Env>, opts: Options) -> Result<Schema> {
-    if zlog::verbose(
-        env.getenv("DATABRICKS_LOG_LEVEL")
-            .as_deref()
-            .map(str::as_bytes),
-    ) {
-        return Err(Error::Unsupported(
-            "DATABRICKS_LOG_LEVEL at trace/debug/info: databricks-sql-go's info and debug events are not reproduced"
-                .into(),
-        ));
+    // logger.Logger's level (the package init read DATABRICKS_LOG_LEVEL).
+    if !zlog::is_captured() {
+        zlog::configure(
+            env.getenv("DATABRICKS_LOG_LEVEL")
+                .as_deref()
+                .map(str::as_bytes),
+        );
     }
+    zlog::set_ctx("", "");
     let mut s = Schema::new();
     s.name = t.schema_name.clone();
     let creds = if !t.token.is_empty() {
@@ -162,7 +170,7 @@ pub fn analyze_databricks_with(t: &Target, env: Arc<dyn Env>, opts: Options) -> 
     };
     // sql.Open("databricks", dsn): OpenConnector parses the DSN.
     let cfg = sqlgo::parse_dsn(&t.dsn)?;
-    let connector = sqlgo::Connector::new(cfg, env, opts.telemetry);
+    let connector = sqlgo::Connector::new(cfg, env, opts.telemetry)?;
     let mut api = SdkTables { client };
     let mut d = Databricks {
         db: sqldb::Db::new(connector),

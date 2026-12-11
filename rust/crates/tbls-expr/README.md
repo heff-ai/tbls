@@ -25,29 +25,41 @@ The whole pipeline, ported module by module from the Go sources:
 `time.Now()`; `Options::clock` injects a fixed clock and `Options::tz` a
 `TZ` value (Go's `initLocal`), see `tests/clock.rs`.
 
-## Where `Unsupported` remains, and why
+## No fallback to Go (wave 11, P2)
 
-Only where Go's own answer is not reproducible:
+No path returns a "let Go do it" answer any more. `Outcome::Unsupported` only carries a Go
+process crash recorded with `godiag::crash` (D7); none of the current paths raises one. What
+used to decline:
 
-- printing a func value or a pointer inside a container with `%v`
-  (`string(now().Year)`, `string(timezone("Europe/Berlin"))`): Go prints a
-  memory address;
-- `%v` of a map whose keys have different dynamic types: Go's `fmtsort`
-  orders them by the addresses of their type descriptors in the binary;
-- a Go panic during compile or optimization that crashes the process or
-  ends in a stack trace instead of an `error` (marked `go_compile_panic` in
-  the corpora);
-- `repeat` results above 8 GiB (Go may run out of memory);
-- error messages that would contain invalid UTF-8 (`Outcome::Error` holds a
-  `String`).
-
-Platform-dependent behaviour follows the platform Rust runs on, like Go:
-out-of-range float-to-int conversions (amd64: `math.MinInt64`, arm64:
-saturating, NaN to 0) and `**` with a fractional exponent, which uses Go's
-amd64 assembly `Exp`/`Log` (FMA or not, by CPU feature, as Go decides); on
-other architectures Go's `Exp`/`Log` differ, so that case is `Unsupported`
-there. Map iteration order (`keys`, `values`, `toPairs`) is random in Go;
-Rust returns one of the orders Go can produce.
+- printing addresses with `%v` (G): a func value (every one is a method value) prints
+  `0x4f8300`, the address of `reflect.methodValueCall` in the reference build; a pointer
+  inside a container and `Location.cacheZone` print the fixed heap placeholder
+  `0xc000010000` (Go's differs between runs);
+- `%v` of maps whose keys have different dynamic types: ordered by the type-descriptor order
+  of the reference binary (`*time.Location`, `[2]interface {}`, `string`, `uint8`, `int64`,
+  `int`, `float64`, `bool`, `time.Month`, `time.Weekday`, `time.Duration`, `time.Time`),
+  identical in the probe build; `time.Time` keys by `wall`/`ext` then zone name;
+- `matches` with a pattern the optimizer folds to an invalid constant: Go's compiler panic is
+  recovered by `expr.Compile` into an error ending in `debug.Stack()`; the error's first
+  line is Go's, the stack is a fixed placeholder (`goroutine 1 [running]:` + one line);
+- texts and values that are not UTF-8 (`"\xff"`, `$ENV` values, zone names): carried
+  internally as escapes (`gobytes.rs`) and given back as Go's bytes by
+  `is_allowed_to_execute_bytes` (`is_allowed_to_execute` replaces them with U+FFFD);
+  non-UTF-8 expressions and environments are accepted by `is_allowed_to_execute_bytes`
+  (Go's lexer: an invalid byte is `RuneError`; raw strings keep the bytes);
+- `ZONEINFO` and `timezone(...)`/`date(..., tz)` names that are not UTF-8: opened with
+  Go's bytes (Unix), lossily converted on Windows as Go's UTF-16 conversion does;
+- `get(time, "")` (nil, as Go's FieldByNameFunc ambiguity), unexported time fields
+  (`reflect.Value.Interface` error), `%s` of composite values in `fromPairs` errors,
+  regexp error texts used as a format string (Go's `Sprintf` with no arguments, all verbs);
+- `**` with a fractional exponent on non-amd64 (G): the amd64 `Exp`/`Log` algorithm on every
+  architecture (deterministic; Go arm64 may differ in the last bit);
+- `repeat` beyond the memory budget: always `memory budget exceeded` (Go may die of
+  out-of-memory on small machines first: G);
+- parentheses nested without limit (Go has none): the evaluation thread's stack grows with
+  the input (`STACK_PER_BYTE`);
+- internal invariants of the port (unknown opcodes, constants of the wrong kind, ...): a
+  plain error `tbls-expr: internal error: ...` (exit 1), never a fallback.
 
 ## Tests
 
@@ -57,6 +69,9 @@ Rust returns one of the orders Go can produce.
   5,406, pipes 3,441, misc 1,102), every expected value produced by Go
   (see `tests/corpus2/README.md`). 0 mismatches.
 - `tests/clock.rs`: injected clock, real clock, `TZ` handling.
+- `tests/bytes.rs` (wave 11): 34 expressions and environments that are not UTF-8 through
+  `is_allowed_to_execute_bytes`, against Go (`tests/fixtures/bytes_cases.json`); `gotime`
+  unit test `non_utf8_zoneinfo_and_name`.
 - `examples/eval_lines.rs` evaluates JSON lines for differential runs
   (`--tz`, `--now SEC.NANOS`).
 - `probes/zoneinfo_probe.py <scratch>` (2026-12-11): `tbls coverage --when` with `timezone`,
@@ -66,5 +81,4 @@ Rust returns one of the orders Go can produce.
   0 declined, 0 different. It found two differences now fixed in `gotime.rs`: a malformed zone
   file under `ZONEINFO` reports `unknown time zone X` as Go (whose `firstErr = err` there
   assigns the outer nil error), and a `*.zip` that opens but cannot be read (a directory) is
-  `corrupt zip file X`, not the errno. A non-UTF-8 `ZONEINFO` is still read lossily (open
-  point: Go uses the bytes).
+  `corrupt zip file X`, not the errno. A non-UTF-8 `ZONEINFO` is read with Go's bytes (wave 11).

@@ -17,8 +17,7 @@ fn syntax_error(text: String) -> Error {
 /// `unquote`; should this reader ever reject what Go's check accepted, the tree is taken from
 /// `gojson`'s own reader of validated input, so a valid document is always read.
 fn parse_validated(input: &[u8]) -> Result<parse::Value> {
-    Ok(parse::parse_unmarshal(input)
-        .unwrap_or_else(|_| from_gojson(&gojson::parse_valid(input))))
+    Ok(parse::parse_unmarshal(input).unwrap_or_else(|_| from_gojson(&gojson::parse_valid(input))))
 }
 
 /// `gojson`'s tree as this crate's [`parse::Value`].

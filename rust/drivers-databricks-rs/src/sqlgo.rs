@@ -31,8 +31,10 @@ const V8: i32 = 42248;
 fn go(msg: impl Into<String>) -> Error {
     Error::Go(msg.into())
 }
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
+/// A malformed server response (Go's Thrift decoder or row scanner fails too; their exact
+/// texts are internal diagnostics).
+fn malformed(msg: impl Into<String>) -> Error {
+    Error::Go(driver_error("invalid server response", Some(&msg.into())))
 }
 
 /// `dbsqlerrint.NewRequestError(ctx, msg, err)` text.
@@ -65,6 +67,8 @@ pub enum SqlAuth {
         client_id: String,
         client_secret: String,
     },
+    /// `u2m.NewAuthenticator`: browser sign-in (ADR-020), set up when the connector is made.
+    U2m,
 }
 
 /// `config.Config` (the fields the Thrift path reads).
@@ -77,7 +81,7 @@ pub struct SqlConfig {
     pub catalog: String,
     pub schema: String,
     pub auth: SqlAuth,
-    /// `SessionParams` (at most one, see `parse_dsn`).
+    /// `EffectiveSessionParams`, in key order.
     pub session_params: Vec<(String, String)>,
     pub max_rows: i64,
     pub query_timeout_secs: i64,
@@ -86,6 +90,20 @@ pub struct SqlConfig {
     pub retry_max: i64,
     pub retry_wait_min: Duration,
     pub retry_wait_max: Duration,
+    /// `userAgentEntry`: the user's own `User-Agent` suffix.
+    pub user_agent_entry: String,
+    /// `useArrowNativeDecimal`: decimals as Arrow `Decimal128` (`TSparkArrowTypes.decimalAsArrow`).
+    pub use_arrow_native_decimal: bool,
+    /// `useKernel`: the SEA-via-kernel backend (not compiled into tbls' Go build).
+    pub use_kernel: bool,
+    /// `warehouseId` (kernel backend only).
+    pub warehouse_id: String,
+    /// `tokenCache=true` (a kernel-only option on the Thrift path).
+    pub token_cache: bool,
+    /// `enableGeoSpatialSupport` (a kernel-only option when set).
+    pub geo_spatial: Option<bool>,
+    /// `timezone` (also a session parameter).
+    pub timezone: Option<String>,
 }
 
 /// `config.ParseDSN` + `NewConnector(withUserConfig(...))`.
@@ -100,7 +118,9 @@ pub fn parse_dsn(dsn: &str) -> Result<SqlConfig> {
         Err(datasource_rs::Error::Go(e)) => {
             return Err(go(request_error("invalid DSN: invalid format", Some(&e))));
         }
-        Err(datasource_rs::Error::Unsupported(e)) => return Err(unsupported(e)),
+        Err(datasource_rs::Error::Unsupported(e)) => {
+            return Err(go(request_error("invalid DSN: invalid format", Some(&e))));
+        }
     };
     let protocol = u.scheme.clone();
     let host = u.hostname().to_string();
@@ -172,11 +192,7 @@ pub fn parse_dsn(dsn: &str) -> Result<SqlConfig> {
         auth = match auth_type.to_lowercase().as_str() {
             "pat" => pat(access_token)?,
             "oauthm2m" => m2m(client_id, client_secret)?,
-            "oauthu2m" => {
-                return Err(unsupported(
-                    "OAuth U2M (browser login) authentication: launching a browser needs the user's approval",
-                ));
-            }
+            "oauthu2m" => SqlAuth::U2m,
             _ => {
                 if has_access_token {
                     pat(access_token)?
@@ -188,42 +204,114 @@ pub fn parse_dsn(dsn: &str) -> Result<SqlConfig> {
             }
         };
     }
+    // The remaining parameters, in ParseDSN's order.
+    let int_param = |p: &mut BTreeMap<String, Vec<String>>, key: &str| -> Result<Option<i64>> {
+        let (v, ok) = extract(p, key);
+        if !ok {
+            return Ok(None);
+        }
+        match atoi(&v) {
+            Ok(i) => Ok(Some(i)),
+            Err(e) => Err(go(request_error(
+                &format!("invalid DSN: param {key} with value {v} is not of type int"),
+                Some(&e),
+            ))),
+        }
+    };
+    let bool_param = |p: &mut BTreeMap<String, Vec<String>>, key: &str| -> Result<Option<bool>> {
+        let (v, ok) = extract(p, key);
+        if !ok {
+            return Ok(None);
+        }
+        match crate::goutil::parse_bool(&v) {
+            Some(b) => Ok(Some(b)),
+            None => Err(go(request_error(
+                &format!("invalid DSN: param {key} with value {v} is not of type bool"),
+                Some(&format!(
+                    "strconv.ParseBool: parsing {}: invalid syntax",
+                    go_quote(&v)
+                )),
+            ))),
+        }
+    };
+    let mut max_rows = 100_000;
+    if let Some(m) = int_param(&mut params, "maxRows")?
+        && m > 0
+    {
+        max_rows = m;
+    }
+    let mut query_timeout_secs = 0;
+    if let Some(t) = int_param(&mut params, "timeout")? {
+        // time.Duration(t) * time.Second, then int64(d / time.Second): Go's int64 wraps.
+        query_timeout_secs = t.wrapping_mul(1_000_000_000) / 1_000_000_000;
+    }
     let (catalog, _) = extract(&mut params, "catalog");
+    let (user_agent_entry, _) = extract(&mut params, "userAgentEntry");
     let (schema, _) = extract(&mut params, "schema");
-    const OPTIONS: &[&str] = &[
-        "maxRows",
-        "timeout",
-        "userAgentEntry",
-        "useCloudFetch",
-        "maxDownloadThreads",
-        "enableMetricViewMetadata",
-        "useArrowNativeDecimal",
-        "useKernel",
-        "warehouseId",
-        "tokenCache",
-        "enableGeoSpatialSupport",
-        "enableTelemetry",
-        "telemetry_batch_size",
-        "telemetry_flush_interval",
-        "telemetry_retry_count",
-        "telemetry_retry_delay",
-    ];
-    if let Some(k) = params.keys().find(|k| OPTIONS.contains(&k.as_str())) {
-        return Err(unsupported(format!(
-            "databricks-sql-go DSN option {k:?} (driver options are not ported)"
-        )));
+    let mut use_cloud_fetch = true;
+    if let Some(b) = bool_param(&mut params, "useCloudFetch")? {
+        use_cloud_fetch = b;
     }
-    // Any other parameter is a session parameter (TOpenSessionReq.configuration). Go
-    // writes that map in its random iteration order: more than one is not reproduced.
-    if params.len() > 1 {
-        return Err(unsupported(
-            "several databricks-sql-go session parameters (Go sends them in random map order)",
-        ));
+    let mut max_download_threads = 10;
+    if let Some(n) = int_param(&mut params, "maxDownloadThreads")? {
+        max_download_threads = n;
     }
-    let session_params: Vec<(String, String)> = params
+    let enable_metric_view_metadata =
+        bool_param(&mut params, "enableMetricViewMetadata")?.unwrap_or(false);
+    let use_arrow_native_decimal =
+        bool_param(&mut params, "useArrowNativeDecimal")?.unwrap_or(false);
+    let use_kernel = bool_param(&mut params, "useKernel")?.unwrap_or(false);
+    let (warehouse_id, _) = extract(&mut params, "warehouseId");
+    let token_cache = bool_param(&mut params, "tokenCache")?.unwrap_or(false);
+    let geo_spatial = bool_param(&mut params, "enableGeoSpatialSupport")?;
+    // Telemetry options are accepted and ignored: the port sends no usage telemetry
+    // (ADR-019). Their parse errors are Go's.
+    let _ = bool_param(&mut params, "enableTelemetry")?;
+    let _ = int_param(&mut params, "telemetry_batch_size")?;
+    let _ = extract(&mut params, "telemetry_flush_interval");
+    for key in ["telemetry_retry_count", "telemetry_retry_delay"] {
+        let (v, ok) = extract(&mut params, key);
+        if ok {
+            warn_once(
+                key,
+                &format!(
+                    "DSN param {key}={} is deprecated and ignored; telemetry retries are now managed by the HTTP client and circuit breaker",
+                    go_quote(&v)
+                ),
+            );
+        }
+    }
+    // `timezone` (any case) is also sent as a session parameter. With several spellings Go
+    // picks one in map order: the first in byte order here (D8).
+    let mut timezone = None;
+    let mut tz_err = None;
+    if let Some(tz) = params
+        .iter()
+        .find(|(k, _)| k.to_lowercase() == "timezone")
+        .and_then(|(_, v)| v.first().cloned())
+        .filter(|v| !v.is_empty())
+    {
+        if let Err(e) = tbls_expr::gotime::load_location_named(tz.as_bytes()) {
+            tz_err = Some(e);
+        }
+        timezone = Some(tz);
+    }
+    // Any other parameter is a session parameter (TOpenSessionReq.configuration), sent in
+    // key order (Go writes the map in its random iteration order: one of its orders, D8).
+    let mut session_params: Vec<(String, String)> = params
         .into_iter()
         .map(|(k, v)| (k, v.into_iter().next().unwrap_or_default()))
         .collect();
+    if enable_metric_view_metadata {
+        // config.EffectiveSessionParams.
+        let key = "spark.sql.thriftserver.metadata.metricview.enabled";
+        session_params.retain(|(k, _)| k != key);
+        session_params.push((key.to_string(), "true".to_string()));
+        session_params.sort();
+    }
+    if let Some(e) = tz_err {
+        return Err(go(e));
+    }
     Ok(SqlConfig {
         protocol,
         host,
@@ -233,31 +321,108 @@ pub fn parse_dsn(dsn: &str) -> Result<SqlConfig> {
         schema,
         auth,
         session_params,
-        max_rows: 100_000,
-        query_timeout_secs: 0,
-        use_cloud_fetch: true,
-        max_download_threads: 10,
+        max_rows,
+        query_timeout_secs,
+        use_cloud_fetch,
+        max_download_threads,
         retry_max: 4,
         retry_wait_min: Duration::from_secs(1),
         retry_wait_max: Duration::from_secs(30),
+        user_agent_entry,
+        use_arrow_native_decimal,
+        use_kernel,
+        warehouse_id,
+        token_cache,
+        geo_spatial,
+        timezone,
     })
 }
 
-/// How to treat a server that enables the Go driver's usage telemetry (feature flag
-/// `enableTelemetryForGoDriver`): the Go driver then posts usage metrics to
-/// `/telemetry-ext`. That upload is not ported.
+/// `sync.Once` warnings of the driver (one per process).
+fn warn_once(key: &str, msg: &str) {
+    static DONE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let mut d = match DONE.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    if d.iter().any(|k| k == key) {
+        return;
+    }
+    d.push(key.to_string());
+    drop(d);
+    crate::zlog::log(crate::zlog::WARN, &[], msg);
+}
+
+/// `newKernelBackend` of databricks-sql-go's default build (tbls is built without the
+/// `databricks_kernel` tag and its C library).
+const KERNEL_NOT_COMPILED: &str = "databricks: the SEA-via-kernel backend is not compiled into this binary; rebuild with -tags databricks_kernel and CGO_ENABLED=1, or unset WithUseKernel";
+
+/// `warehouse_cache.ExtractWarehouseID`: `(?:/|^)(?:warehouses|endpoints)/([^?&/]+)`.
+pub fn extract_warehouse_id(path: &str) -> String {
+    for (i, _) in path.char_indices() {
+        if i != 0 && path.as_bytes().get(i - 1) != Some(&b'/') {
+            continue;
+        }
+        let rest = &path[i..];
+        for pre in ["warehouses/", "endpoints/"] {
+            if let Some(r) = rest.strip_prefix(pre) {
+                let id: String = r
+                    .chars()
+                    .take_while(|c| !matches!(c, '?' | '&' | '/'))
+                    .collect();
+                if !id.is_empty() {
+                    return id;
+                }
+            }
+        }
+    }
+    String::new()
+}
+
+/// `warehouse_cache` (process-wide, 6 hours).
+static REYDEN: Mutex<Vec<(String, String, std::time::Instant)>> = Mutex::new(Vec::new());
+
+fn mark_reyden(host: &str, id: &str) {
+    if id.is_empty() {
+        return;
+    }
+    let mut c = match REYDEN.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    let now = std::time::Instant::now();
+    c.retain(|(_, _, d)| *d >= now);
+    let host = host.to_lowercase();
+    c.retain(|(h, w, _)| !(*h == host && w == id));
+    c.push((host, id.to_string(), now + Duration::from_secs(6 * 3600)));
+}
+
+fn reyden_known(host: &str, id: &str) -> bool {
+    if id.is_empty() {
+        return false;
+    }
+    let c = match REYDEN.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    let now = std::time::Instant::now();
+    let host = host.to_lowercase();
+    c.iter().any(|(h, w, d)| *h == host && w == id && *d >= now)
+}
+
+/// How to treat databricks-sql-go's usage telemetry (feature flag
+/// `enableTelemetryForGoDriver`, DSN `enableTelemetry`): the Go driver then posts usage
+/// metrics to `/telemetry-ext`. That upload is incidental telemetry and never sent
+/// (ADR-019); it never changes tbls' output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TelemetryPolicy {
-    /// Answer `Unsupported` (the default: nothing differs silently).
-    #[default]
-    Unsupported,
-    /// Go on without sending telemetry (needs the user's approval as a deliberate
-    /// difference; it never changes tbls' output). The feature-flag GET that decides it is
-    /// still sent.
+    /// The feature-flag GET that decides the upload is still sent (tests compare it with
+    /// Go's requests); no upload.
     Skip,
     /// No telemetry at all: neither the upload nor the feature-flag GET
     /// (`/api/2.0/connector-service/feature-flags/GOLANG/<version>`) whose only use in
     /// databricks-sql-go v1.19.0 is deciding the upload (ADR-019; the tbls front door).
+    #[default]
     Off,
 }
 
@@ -267,10 +432,13 @@ pub enum TelemetryPolicy {
 /// `client.BuildUserAgent` (ADR-019): the driver's static name and version. Go also appends
 /// `agent/<AI coding agent>` when exactly one agent's environment variable is set
 /// (`agent.Detect`), usage analytics the SQL warehouse does not need; not sent.
-/// (`userAgentEntry`, the user's own `(<entry>)` suffix, is a driver option the DSN layer
-/// declines.)
-pub fn build_user_agent(_env: &dyn Env) -> String {
-    format!("{DRIVER_NAME}/{DRIVER_VERSION}")
+/// `userAgentEntry`, the user's own suffix, is kept: `<name>/<version> (<entry>)`.
+pub fn build_user_agent(_env: &dyn Env, entry: &str) -> String {
+    if entry.is_empty() {
+        format!("{DRIVER_NAME}/{DRIVER_VERSION}")
+    } else {
+        format!("{DRIVER_NAME}/{DRIVER_VERSION} ({entry})")
+    }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -440,6 +608,11 @@ impl ClientCredentials {
 /// golang.org/x/oauth2 `internal.doTokenRoundTrip`'s response handling: (access token,
 /// token type, `expires_in`).
 pub(crate) fn parse_token_response(r: &HttpResponse) -> Result<(String, String, i64)> {
+    parse_token_response_full(r).map(|(a, t, e, _)| (a, t, e))
+}
+
+/// [`parse_token_response`] with the refresh token.
+pub(crate) fn parse_token_response_full(r: &HttpResponse) -> Result<(String, String, i64, String)> {
     let mut body = r.body.clone();
     body.truncate(1 << 20);
     let failure = !(200..=299).contains(&r.status_code);
@@ -454,30 +627,28 @@ pub(crate) fn parse_token_response(r: &HttpResponse) -> Result<(String, String, 
             }
             go(s)
         } else {
-            match String::from_utf8(body.clone()) {
-                Ok(b) => go(format!(
-                    "oauth2: cannot fetch token: {}\nResponse: {b}",
-                    r.status
-                )),
-                Err(_) => unsupported("token response body that is not UTF-8"),
-            }
+            go(format!(
+                "oauth2: cannot fetch token: {}\nResponse: {}",
+                r.status,
+                arrow::go_string(&body)
+            ))
         }
     };
     let content = media_type(r.header("Content-Type")).unwrap_or_default();
-    let (access, ttype, expires, code, desc, uri);
+    let (access, ttype, expires, code, desc, uri, refresh);
     if content == "application/x-www-form-urlencoded" || content == "text/plain" {
-        let text = String::from_utf8(body.clone())
-            .map_err(|_| unsupported("token response body that is not UTF-8"))?;
+        let text = arrow::go_string(&body);
         let (vals, err) = neturl::parse_query(&text).map_err(crate::ds_err)?;
         if err.is_some() {
             if failure {
                 return Err(retrieve_error("", "", ""));
             }
-            return Err(unsupported("unparsable form-encoded token response"));
+            return Err(go(err.unwrap_or_default()));
         }
         let get = |k: &str| neturl::values_get(&vals, k).to_string();
         access = get("access_token");
         ttype = get("token_type");
+        refresh = get("refresh_token");
         expires = atoi(&get("expires_in")).unwrap_or(0);
         code = get("error");
         desc = get("error_description");
@@ -487,31 +658,60 @@ pub(crate) fn parse_token_response(r: &HttpResponse) -> Result<(String, String, 
             if failure {
                 return Err(retrieve_error("", "", ""));
             }
-            return Err(unsupported(
-                "oauth2: cannot parse json (Go's json error text is not reproduced)",
-            ));
+            return Err(go(format!(
+                "oauth2: cannot parse json: {}",
+                gojson::syntax_error(&body)
+            )));
         };
+        if !matches!(j, JValue::Obj(_) | JValue::Null) {
+            if failure {
+                return Err(retrieve_error("", "", ""));
+            }
+            return Err(go(format!(
+                "oauth2: cannot parse json: {}",
+                gojson::value_type_error(&j, "internal.tokenJSON")
+            )));
+        }
         let s = |k: &str| -> Result<String> {
             gojson::string_field(&j, k)
                 .map(Option::unwrap_or_default)
-                .map_err(|_| unsupported("token JSON field of the wrong type"))
+                .map_err(|_| {
+                    go(format!(
+                        "oauth2: cannot parse json: {}",
+                        gojson::field_type_error(j.field(k), "tokenJSON", k, "string")
+                    ))
+                })
         };
         access = s("access_token")?;
         ttype = s("token_type")?;
+        refresh = s("refresh_token")?;
         code = s("error")?;
         desc = s("error_description")?;
         uri = s("error_uri")?;
         expires = match j.field("expires_in") {
             None | Some(JValue::Null) => 0,
+            // expirationTime.UnmarshalJSON: json.Number.Int64, capped at MaxInt32.
             Some(JValue::Num(n)) => match n.parse::<i64>() {
                 Ok(v) => v.min(i64::from(i32::MAX)),
-                Err(_) => return Err(unsupported("non-integer expires_in")),
+                Err(_) => {
+                    return Err(go(format!(
+                        "oauth2: cannot parse json: strconv.ParseInt: parsing {}: {}",
+                        go_quote(n),
+                        if n.bytes().all(|b| b.is_ascii_digit() || b == b'-') {
+                            "value out of range"
+                        } else {
+                            "invalid syntax"
+                        }
+                    )));
+                }
             },
-            Some(_) => return Err(unsupported("expires_in that is not a number")),
+            Some(v) => {
+                return Err(go(format!(
+                    "oauth2: cannot parse json: {}",
+                    gojson::value_type_error(v, "json.Number")
+                )));
+            }
         };
-        if !matches!(j, JValue::Obj(_)) {
-            return Err(unsupported("token JSON that is not an object"));
-        }
     }
     if failure || !code.is_empty() {
         return Err(retrieve_error(&code, &desc, &uri));
@@ -519,11 +719,11 @@ pub(crate) fn parse_token_response(r: &HttpResponse) -> Result<(String, String, 
     if access.is_empty() {
         return Err(go("oauth2: server response missing access_token"));
     }
-    Ok((access, ttype, expires))
+    Ok((access, ttype, expires, refresh))
 }
 
 /// `oauth.InferCloudFromHost`.
-fn infer_cloud(host: &str) -> &'static str {
+pub(crate) fn infer_cloud(host: &str) -> &'static str {
     for d in [
         ".azuredatabricks.net",
         ".databricks.azure.cn",
@@ -575,20 +775,15 @@ enum AuthState {
         client_secret: String,
         source: Option<Box<ClientCredentials>>,
     },
+    U2m(Box<crate::u2m::U2m>),
 }
 
-/// One plain request through a Go `http.Client` without retries: the error is the
-/// `*url.Error` text.
+/// One plain request through a Go `http.Client` without retries (redirects followed by
+/// the client): the error is the `*url.Error` text.
 fn plain_do(env: &dyn Env, req: HttpRequest) -> std::result::Result<HttpResponse, Error> {
     match env.round_trip(&req) {
-        Ok(r) => {
-            if (300..400).contains(&r.status_code) && !r.header("Location").is_empty() {
-                return Err(unsupported("an HTTP redirect (not followed by this port)"));
-            }
-            Ok(r)
-        }
+        Ok(r) => Ok(r),
         Err(TransportError::Go(c)) => Err(go(url_error(&req.method, &req.url, &c))),
-        Err(TransportError::Unsupported(m)) => Err(unsupported(m)),
     }
 }
 
@@ -611,47 +806,45 @@ impl AuthState {
             } => {
                 let mut send = |r: HttpRequest| match plain_do(env, r) {
                     Ok(r) => Ok(r),
-                    Err(Error::Go(m)) => Err(m),
-                    Err(Error::Unsupported(m)) => Err(format!("\u{0}unsupported:{m}")),
+                    Err(e) => Err(e.to_string()),
                 };
-                if source.is_none() {
-                    let token_url = match m2m_token_url(env, host) {
-                        Ok(u) => u,
-                        Err(Error::Go(e)) => {
-                            return Err(go(format!(
-                                "unable to generate clientCredentials.Config: could not lookup provider details: {e}"
-                            )));
-                        }
-                        Err(e) => return Err(e),
-                    };
-                    *source = Some(Box::new(ClientCredentials::new_autodetect(
-                        token_url,
-                        client_id.clone(),
-                        client_secret.clone(),
-                        vec!["all-apis".into()],
-                        ClientKind::Default,
-                    )));
-                }
-                let Some(src) = source.as_mut() else {
-                    return Err(unsupported("token source"));
-                };
-                match src.authorization(env, &mut send) {
-                    Ok(h) => Ok(Some(h)),
-                    Err(Error::Go(m)) if m.starts_with("\u{0}unsupported:") => {
-                        Err(unsupported(m.trim_start_matches("\u{0}unsupported:")))
+                let src = match source {
+                    Some(s) => s,
+                    None => {
+                        let token_url = match get_endpoint(env, host) {
+                            Ok((_, t)) => t,
+                            Err(e) => {
+                                return Err(go(format!(
+                                    "unable to generate clientCredentials.Config: could not lookup provider details: {e}"
+                                )));
+                            }
+                        };
+                        source.insert(Box::new(ClientCredentials::new_autodetect(
+                            token_url,
+                            client_id.clone(),
+                            client_secret.clone(),
+                            vec!["all-apis".into()],
+                            ClientKind::Default,
+                        )))
                     }
-                    Err(e) => Err(e),
-                }
+                };
+                src.authorization(env, &mut send).map(Some)
             }
+            AuthState::U2m(u) => u.authenticate(env).map(Some),
         }
     }
 }
 
-/// `oauth.GetEndpoint(ctx, host).TokenURL`.
-fn m2m_token_url(env: &dyn Env, host: &str) -> Result<String> {
+/// `oauth.GetEndpoint(ctx, host)`: (auth URL, token URL).
+pub(crate) fn get_endpoint(env: &dyn Env, host: &str) -> Result<(String, String)> {
     match infer_cloud(host) {
         "Unknown" => return Err(go("unsupported cloud type")),
-        "Azure" => return Ok(format!("https://{host}/oidc/oauth2/v2.0/token")),
+        "Azure" => {
+            return Ok((
+                format!("https://{host}/oidc/oauth2/v2.0/authorize"),
+                format!("https://{host}/oidc/oauth2/v2.0/token"),
+            ));
+        }
         _ => {}
     }
     // resolveOIDCIssuer
@@ -659,35 +852,71 @@ fn m2m_token_url(env: &dyn Env, host: &str) -> Result<String> {
     let mut issuer = fallback.clone();
     let cfg_url = format!("https://{host}/.well-known/databricks-config");
     let req = HttpRequest::new("GET", &cfg_url, ClientKind::SqlOAuthDiscovery);
-    match plain_do(env, req) {
-        Err(Error::Unsupported(m)) => return Err(unsupported(m)),
-        Err(_) => {}
-        Ok(r) if r.status_code != 200 => {}
-        Ok(r) => {
-            if let Some(j) = gojson::parse_first(&r.body)
-                && matches!(j, JValue::Obj(_) | JValue::Null)
-                && let (Ok(oidc), Ok(acct)) = (
+    let meta = match plain_do(env, req) {
+        Ok(r) if r.status_code == 200 => gojson::parse_first(&r.body)
+            .filter(|j| matches!(j, JValue::Obj(_) | JValue::Null))
+            .and_then(|j| {
+                match (
                     gojson::string_field(&j, "oidc_endpoint"),
                     gojson::string_field(&j, "account_id"),
-                )
-            {
-                let oidc = oidc.unwrap_or_default();
-                let acct = acct.unwrap_or_default();
-                if !oidc.is_empty() && !(oidc.contains("{account_id}") && acct.is_empty()) {
-                    let cand = oidc.replace("{account_id}", &acct);
-                    let valid = !cand.contains("{account_id}")
-                        && match neturl::parse(&cand) {
-                            Ok(u) => {
-                                u.scheme == "https"
-                                    && !u.hostname().is_empty()
-                                    && is_databricks_host(u.hostname())
-                            }
-                            Err(_) => false,
-                        };
-                    if valid {
-                        issuer = cand;
-                    }
+                ) {
+                    (Ok(o), Ok(a)) => Some((o.unwrap_or_default(), a.unwrap_or_default())),
+                    _ => None,
                 }
+            }),
+        _ => None,
+    };
+    let hq = go_quote(host);
+    match meta {
+        Some((oidc, _)) if oidc.is_empty() => {
+            crate::zlog::log(
+                crate::zlog::DEBUG,
+                &[],
+                &format!(
+                    "oauth: no usable databricks-config for {hq}; using bare-host OIDC issuer"
+                ),
+            );
+        }
+        None => {
+            crate::zlog::log(
+                crate::zlog::DEBUG,
+                &[],
+                &format!(
+                    "oauth: no usable databricks-config for {hq}; using bare-host OIDC issuer"
+                ),
+            );
+        }
+        Some((oidc, acct)) if oidc.contains("{account_id}") && acct.is_empty() => {
+            crate::zlog::log(
+                crate::zlog::WARN,
+                &[],
+                &format!(
+                    "oauth: databricks-config for {hq} has an {{account_id}} placeholder but empty account_id; using bare-host OIDC issuer"
+                ),
+            );
+        }
+        Some((oidc, acct)) => {
+            let cand = oidc.replace("{account_id}", &acct);
+            let valid = !cand.contains("{account_id}")
+                && match neturl::parse(&cand) {
+                    Ok(u) => {
+                        u.scheme == "https"
+                            && !u.hostname().is_empty()
+                            && is_databricks_host(u.hostname())
+                    }
+                    Err(_) => false,
+                };
+            if valid {
+                issuer = cand;
+            } else {
+                crate::zlog::log(
+                    crate::zlog::WARN,
+                    &[],
+                    &format!(
+                        "oauth: databricks-config for {hq} advertised an unusable oidc_endpoint {}; using bare-host OIDC issuer",
+                        go_quote(&cand)
+                    ),
+                );
             }
         }
     }
@@ -699,22 +928,47 @@ fn m2m_token_url(env: &dyn Env, host: &str) -> Result<String> {
     let req = HttpRequest::new("GET", &well_known, ClientKind::SqlOAuthDiscovery);
     let r = plain_do(env, req)?;
     if r.status_code != 200 {
-        let body = String::from_utf8(r.body)
-            .map_err(|_| unsupported("discovery response body that is not UTF-8"))?;
-        return Err(go(format!("{}: {body}", r.status)));
+        return Err(go(format!("{}: {}", r.status, arrow::go_string(&r.body))));
     }
-    let Some(j) = gojson::parse(&r.body) else {
-        return Err(unsupported(
-            "oidc: undecodable discovery document (Go's json error text is not reproduced)",
-        ));
+    // unmarshalResp into providerJSON.
+    let decode_err = |e: String| -> Error {
+        let ct = r.header("Content-Type");
+        let inner = if media_type(ct).as_deref() == Some("application/json") {
+            format!("got Content-Type = application/json, but could not unmarshal as JSON: {e}")
+        } else {
+            format!(
+                "expected Content-Type = application/json, got {}: {e}",
+                go_quote(ct)
+            )
+        };
+        go(format!(
+            "oidc: failed to decode provider discovery object: {inner}"
+        ))
     };
-    if !matches!(j, JValue::Obj(_)) {
-        return Err(unsupported("oidc discovery document that is not an object"));
+    let Some(j) = gojson::parse(&r.body) else {
+        return Err(decode_err(gojson::syntax_error(&r.body)));
+    };
+    if !matches!(j, JValue::Obj(_) | JValue::Null) {
+        return Err(decode_err(gojson::value_type_error(
+            &j,
+            "oidc.providerJSON",
+        )));
     }
-    match gojson::string_field(&j, "token_endpoint") {
-        Ok(t) => Ok(t.unwrap_or_default()),
-        Err(_) => Err(unsupported("oidc discovery field of the wrong type")),
-    }
+    let field = |k: &str| -> Result<String> {
+        gojson::string_field(&j, k)
+            .map(Option::unwrap_or_default)
+            .map_err(|_| {
+                decode_err(gojson::field_type_error(
+                    j.field(k),
+                    "providerJSON",
+                    k,
+                    "string",
+                ))
+            })
+    };
+    let auth = field("authorization_endpoint")?;
+    let token = field("token_endpoint")?;
+    Ok((auth, token))
 }
 
 // ---------------------------------------------------------------------------------------
@@ -775,6 +1029,7 @@ pub struct Connector {
     /// [`Connector::take_bad_conn`] (`handleClientMethodError` wraps it in a
     /// `BadConnectionError`, which is `driver.ErrBadConn` for `database/sql`).
     bad_conn: std::sync::atomic::AtomicBool,
+    scan: ScanCx,
 }
 
 #[derive(Debug, Default)]
@@ -784,8 +1039,13 @@ struct FlagCache {
 }
 
 impl Connector {
-    pub fn new(cfg: SqlConfig, env: Arc<dyn Env>, telemetry: TelemetryPolicy) -> Connector {
+    /// `sql.Open` (`OpenConnector`): the U2M authenticator looks up its OAuth endpoint here.
+    pub fn new(cfg: SqlConfig, env: Arc<dyn Env>, telemetry: TelemetryPolicy) -> Result<Connector> {
         let auth = match &cfg.auth {
+            SqlAuth::U2m => AuthState::U2m(Box::new(crate::u2m::new_authenticator(
+                env.as_ref(),
+                &cfg.host,
+            )?)),
             SqlAuth::None => AuthState::None,
             SqlAuth::Pat(t) => AuthState::Pat(t.clone()),
             SqlAuth::M2m {
@@ -798,8 +1058,17 @@ impl Connector {
                 source: None,
             },
         };
-        let user_agent = build_user_agent(env.as_ref());
-        Connector {
+        let user_agent = build_user_agent(env.as_ref(), &cfg.user_agent_entry);
+        let loc = match &cfg.timezone {
+            Some(tz) => tbls_expr::gotime::load_location_named(tz.as_bytes())
+                .unwrap_or_else(|_| crate::govalue::utc()),
+            None => crate::govalue::utc(),
+        };
+        let scan = ScanCx {
+            loc,
+            native_decimal: cfg.use_arrow_native_decimal,
+        };
+        Ok(Connector {
             cfg,
             env,
             auth: Mutex::new(auth),
@@ -807,7 +1076,8 @@ impl Connector {
             telemetry,
             user_agent,
             bad_conn: std::sync::atomic::AtomicBool::new(false),
-        }
+            scan,
+        })
     }
 
     /// Whether a call failed with a bad-connection error since the last call (and reset).
@@ -838,10 +1108,10 @@ impl Connector {
             do_err = None;
             // Inner http.Client.Do with client.Transport.
             let auth = {
-                let mut a = self
-                    .auth
-                    .lock()
-                    .map_err(|_| unsupported("poisoned authenticator lock"))?;
+                let mut a = match self.auth.lock() {
+                    Ok(g) => g,
+                    Err(p) => p.into_inner(),
+                };
                 a.authenticate(env)
             };
             match auth {
@@ -853,20 +1123,10 @@ impl Connector {
                         r2.set_header("Authorization", &h);
                     }
                     match env.round_trip(&r2) {
-                        Ok(r) => {
-                            if (300..400).contains(&r.status_code)
-                                && !r.header("Location").is_empty()
-                            {
-                                return Err(unsupported(
-                                    "an HTTP redirect (not followed by this port)",
-                                ));
-                            }
-                            resp = Some(r);
-                        }
+                        Ok(r) => resp = Some(r),
                         Err(TransportError::Go(c)) => {
                             do_err = Some(url_error(&req.method, &req.url, &c));
                         }
-                        Err(TransportError::Unsupported(m)) => return Err(unsupported(m)),
                     }
                 }
             }
@@ -916,8 +1176,12 @@ impl Connector {
             env.sleep(wait);
             i += 1;
         }
-        if do_err.is_none() && check_err.is_none() && !should_retry {
-            return resp.ok_or_else(|| unsupported("no response"));
+        if do_err.is_none()
+            && check_err.is_none()
+            && !should_retry
+            && let Some(r) = resp
+        {
+            return Ok(r);
         }
         let err = check_err.or(do_err);
         // errorHandler
@@ -948,20 +1212,20 @@ impl Connector {
     /// `isTelemetryEnabled` reads it (errors mean "disabled").
     fn telemetry_enabled(&self) -> Result<bool> {
         let cached = {
-            let f = self
-                .flags
-                .lock()
-                .map_err(|_| unsupported("poisoned flag cache"))?;
+            let f = match self.flags.lock() {
+                Ok(g) => g,
+                Err(p) => p.into_inner(),
+            };
             f.flags.clone()
         };
         let flags = match cached {
             Some(f) => f,
             None => match self.fetch_flags()? {
                 Some(f) => {
-                    let mut c = self
-                        .flags
-                        .lock()
-                        .map_err(|_| unsupported("poisoned flag cache"))?;
+                    let mut c = match self.flags.lock() {
+                        Ok(g) => g,
+                        Err(p) => p.into_inner(),
+                    };
                     c.flags = Some(f.clone());
                     f
                 }
@@ -1035,10 +1299,10 @@ impl Connector {
     /// `connector.Connect`.
     pub fn connect(&self) -> Result<Conn> {
         {
-            let mut f = self
-                .flags
-                .lock()
-                .map_err(|_| unsupported("poisoned flag cache"))?;
+            let mut f = match self.flags.lock() {
+                Ok(g) => g,
+                Err(p) => p.into_inner(),
+            };
             f.refcount += 1;
         }
         let r = self.connect_inner();
@@ -1077,18 +1341,43 @@ impl Connector {
                 Some("databricks: missing HTTP Path"),
             )));
         }
-        if c.host.contains(':') || c.host.contains('%') {
-            return Err(unsupported("an IPv6 or unusual host in the endpoint URL"));
-        }
         let raw = format!("{}://{}:{}{}", c.protocol, c.host, c.port, c.http_path);
         match neturl::parse(&raw) {
             Ok(u) => Ok(u.string()),
-            Err(datasource_rs::Error::Go(e)) => Err(go(request_error("invalid URL", Some(&e)))),
-            Err(datasource_rs::Error::Unsupported(m)) => Err(unsupported(m)),
+            Err(datasource_rs::Error::Go(e) | datasource_rs::Error::Unsupported(e)) => {
+                Err(go(driver_error(
+                    "error initializing thrift client",
+                    Some(&request_error("invalid URL", Some(&e))),
+                )))
+            }
         }
     }
 
     fn connect_inner(&self) -> Result<Conn> {
+        // openSessionWithReydenFallback
+        if !self.cfg.use_kernel && (self.cfg.token_cache || self.cfg.geo_spatial.is_some()) {
+            return Err(go(
+                "databricks: a WithKernel* option requires the SEA-via-kernel backend; add WithUseKernel(true) or remove it",
+            ));
+        }
+        let warehouse_id = extract_warehouse_id(&self.cfg.http_path);
+        if !self.cfg.use_kernel && reyden_known(&self.cfg.host, &warehouse_id) {
+            crate::zlog::log(
+                crate::zlog::DEBUG,
+                &[],
+                &format!(
+                    "warehouse {warehouse_id} on {} is known to require kernel backend; skipping Thrift",
+                    self.cfg.host
+                ),
+            );
+            return Err(go(format!(
+                "databricks: warehouse {warehouse_id} is cached as Reyden so Thrift was skipped, but the kernel backend could not be created: {KERNEL_NOT_COMPILED}"
+            )));
+        }
+        if self.cfg.use_kernel {
+            // newKernelBackend of the default (pure-Go) build, which tbls is.
+            return Err(go(KERNEL_NOT_COMPILED));
+        }
         let endpoint = self.endpoint()?;
         let mut conn = Conn {
             endpoint,
@@ -1111,50 +1400,54 @@ impl Connector {
             .with(1282, TValue::I64(i64::from(V8)))
             .with(1284, TValue::Struct(ns))
             .with(1285, TValue::Bool(true));
+        let connecting = format!(
+            "error connecting: host={} port={}, httpPath={}",
+            self.cfg.host, self.cfg.port, self.cfg.http_path
+        );
         let resp = match self.call(&mut conn, Method::OpenSession, req) {
             Ok(r) => r,
-            Err(Error::Go(e)) => {
-                return Err(go(request_error(
-                    &format!(
-                        "error connecting: host={} port={}, httpPath={}",
-                        self.cfg.host, self.cfg.port, self.cfg.http_path
-                    ),
-                    Some(&e),
-                )));
-            }
+            Err(Error::Go(e)) => return Err(go(request_error(&connecting, Some(&e)))),
             Err(e) => return Err(e),
         };
         let status = status_of(&resp)?;
         if status.code == 3 && status.sql_state == "KP001" {
-            return Err(unsupported(
-                "a Reyden/Real-Time warehouse that rejects Thrift (the kernel backend is not ported)",
-            ));
-        }
-        if let Some(e) = status.check() {
-            return Err(go(request_error(
-                &format!(
-                    "error connecting: host={} port={}, httpPath={}",
-                    self.cfg.host, self.cfg.port, self.cfg.http_path
-                ),
-                Some(&e),
+            // A Reyden / Real-Time warehouse rejects Thrift: Go re-opens the session on the
+            // kernel backend, which tbls' build does not contain (errors.Join of both).
+            crate::zlog::log(
+                crate::zlog::INFO,
+                &[],
+                "Thrift is not supported for this Reyden/Real-Time warehouse; transparently re-opening the session on the kernel backend",
+            );
+            mark_reyden(&self.cfg.host, &warehouse_id);
+            let msg = if status.error_message.is_empty() {
+                "Reyden warehouse rejects legacy Thrift protocol".to_string()
+            } else {
+                status.error_message.clone()
+            };
+            return Err(go(format!(
+                "{KERNEL_NOT_COMPILED}\n{}",
+                request_error(&connecting, Some(&msg))
             )));
         }
+        if let Some(e) = status.check() {
+            return Err(go(request_error(&connecting, Some(&e))));
+        }
         let Some(proto) = resp.get_i32(2) else {
-            return Err(unsupported(
-                "OpenSession response without serverProtocolVersion",
-            ));
+            return Err(go(request_error(
+                &connecting,
+                Some(&request_error(
+                    Method::OpenSession.request_error_msg(),
+                    Some("Required field ServerProtocolVersion is not set"),
+                )),
+            )));
         };
         conn.server_protocol = proto;
         conn.session_ok = status.code == 0;
         conn.session = resp.get_struct(3).map(session_handle).transpose()?;
-        // telemetry.InitializeForConnection
-        if self.telemetry != TelemetryPolicy::Off
-            && self.telemetry_enabled()?
-            && self.telemetry == TelemetryPolicy::Unsupported
-        {
-            return Err(unsupported(
-                "the server enables databricks-sql-go usage telemetry (uploads to /telemetry-ext are not ported)",
-            ));
+        // telemetry.InitializeForConnection: the flags are fetched (Skip) but nothing is
+        // uploaded (ADR-019).
+        if self.telemetry == TelemetryPolicy::Skip {
+            let _ = self.telemetry_enabled()?;
         }
         Ok(conn)
     }
@@ -1169,46 +1462,59 @@ impl Connector {
         hr.set_header("Content-Type", "application/x-thrift");
         hr.add_header("User-Agent", &self.user_agent);
         hr.body = Some(body);
+        // handleClientMethodError: logged at error level, wrapped in a request error.
+        let fail = |e: String| -> Error {
+            if e.contains("Invalid SessionHandle") {
+                self.bad_conn
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+            crate::zlog::log_ctx(
+                crate::zlog::ERROR,
+                &[("error", crate::zlog::Fv::Str(e.clone()))],
+                "",
+            );
+            go(request_error(method.request_error_msg(), Some(&e)))
+        };
         let r = match self.http_do(hr, method, false) {
             Ok(r) => r,
-            Err(Error::Go(e)) => {
-                if e.contains("Invalid SessionHandle") {
-                    self.bad_conn
-                        .store(true, std::sync::atomic::Ordering::SeqCst);
-                }
-                return Err(go(request_error(method.request_error_msg(), Some(&e))));
-            }
+            Err(Error::Go(e)) => return Err(fail(e)),
             Err(e) => return Err(e),
         };
-        let msg = thrift::decode_message(&r.body).map_err(|_| {
-            unsupported("malformed Thrift response (Go's protocol error text is not reproduced)")
-        })?;
-        if msg.name != method.name() || msg.seq_id != seq {
-            return Err(unsupported(
-                "Thrift response with a wrong method name or sequence id",
-            ));
+        let name = method.name();
+        // TStandardClient.Recv + the generated result reader.
+        let msg =
+            thrift::decode_message(&r.body).map_err(|e| fail(format!("{name} failed: {e}")))?;
+        if msg.name != name {
+            return Err(fail(format!("{name} failed: wrong method name")));
+        }
+        if msg.seq_id != seq {
+            return Err(fail(format!("{name} failed: out of sequence response")));
         }
         if msg.mtype == thrift::EXCEPTION {
-            return Err(unsupported(format!(
-                "Thrift application exception: {}",
-                thrift::application_exception_text(&msg.body)
-            )));
+            return Err(fail(thrift::application_exception_text(&msg.body)));
         }
         if msg.mtype != thrift::REPLY {
-            return Err(unsupported("Thrift response with an invalid message type"));
+            return Err(fail(format!("{name} failed: invalid message type")));
         }
         match msg.body.get_struct(0) {
             Some(s) => {
-                // Required TStatus.
-                if s.get_struct(1).is_none() {
-                    return Err(unsupported("Thrift response without the required status"));
+                // Required TStatus (and its required statusCode).
+                match s.get_struct(1) {
+                    None => {
+                        return Err(fail(format!(
+                            "*cli_service.T{name}Resp error reading struct: Required field Status is not set"
+                        )));
+                    }
+                    Some(st) if st.get_i32(1).is_none() => {
+                        return Err(fail(format!(
+                            "*cli_service.T{name}Resp error reading struct: *cli_service.TStatus error reading struct: Required field StatusCode is not set"
+                        )));
+                    }
+                    Some(_) => {}
                 }
                 Ok(s.clone())
             }
-            None => Err(unsupported(format!(
-                "{} failed: unknown result",
-                method.name()
-            ))),
+            None => Err(fail(format!("{name} failed: unknown result"))),
         }
     }
 
@@ -1216,9 +1522,7 @@ impl Connector {
     /// string parameters.
     pub fn query(&self, conn: &mut Conn, query: &str, args: &[&str]) -> Result<Rows> {
         let Some(session) = conn.session.clone() else {
-            return Err(unsupported(
-                "query on a connection without a session handle",
-            ));
+            return Err(Error::Unsupported(godiag::crash::nil_dereference()));
         };
         let mut req = TStruct::new()
             .with(1, TValue::Struct(session))
@@ -1246,7 +1550,7 @@ impl Connector {
                 TValue::Struct(
                     TStruct::new()
                         .with(1, TValue::Bool(true))
-                        .with(2, TValue::Bool(false))
+                        .with(2, TValue::Bool(self.cfg.use_arrow_native_decimal))
                         .with(3, TValue::Bool(true))
                         .with(4, TValue::Bool(false)),
                 ),
@@ -1327,7 +1631,7 @@ impl Connector {
 
     fn poll(&self, conn: &mut Conn, h: Option<&TStruct>) -> Result<TStruct> {
         let Some(h) = h else {
-            return Err(unsupported("polling an operation without a handle"));
+            return Err(Error::Unsupported(godiag::crash::nil_dereference()));
         };
         loop {
             self.env.sleep(Duration::from_secs(1));
@@ -1446,10 +1750,10 @@ impl Status {
 
 fn status_of(resp: &TStruct) -> Result<Status> {
     let Some(s) = resp.get_struct(1) else {
-        return Err(unsupported("response without status"));
+        return Err(malformed("response without status"));
     };
     let Some(code) = s.get_i32(1) else {
-        return Err(unsupported("status without statusCode"));
+        return Err(malformed("status without statusCode"));
     };
     Ok(Status {
         code,
@@ -1461,7 +1765,7 @@ fn status_of(resp: &TStruct) -> Result<Status> {
 /// Re-encode a `THandleIdentifier` as Go's generated code writes it.
 fn handle_identifier(s: &TStruct) -> Result<TStruct> {
     let (Some(g), Some(sec)) = (s.get_binary(1), s.get_binary(2)) else {
-        return Err(unsupported("handle identifier without guid/secret"));
+        return Err(malformed("handle identifier without guid/secret"));
     };
     Ok(TStruct::new()
         .with(1, TValue::Binary(g.to_vec()))
@@ -1470,14 +1774,14 @@ fn handle_identifier(s: &TStruct) -> Result<TStruct> {
 
 fn session_handle(s: &TStruct) -> Result<TStruct> {
     let Some(id) = s.get_struct(1) else {
-        return Err(unsupported("session handle without sessionId"));
+        return Err(malformed("session handle without sessionId"));
     };
     Ok(TStruct::new().with(1, TValue::Struct(handle_identifier(id)?)))
 }
 
 fn op_handle(s: &TStruct) -> Result<TStruct> {
     let (Some(id), Some(t), Some(has)) = (s.get_struct(1), s.get_i32(2), s.get_bool(3)) else {
-        return Err(unsupported("operation handle missing required fields"));
+        return Err(malformed("operation handle missing required fields"));
     };
     let mut h = TStruct::new()
         .with(1, TValue::Struct(handle_identifier(id)?))
@@ -1516,6 +1820,8 @@ pub struct ColumnDesc {
     pub name: String,
     /// TTypeId of the first type entry.
     pub type_id: i32,
+    /// DECIMAL `typeQualifiers` (scale, precision), when both are set.
+    pub decimal: Option<(i32, i32)>,
 }
 
 fn table_schema(md: &TStruct) -> Result<Option<Vec<ColumnDesc>>> {
@@ -1523,19 +1829,19 @@ fn table_schema(md: &TStruct) -> Result<Option<Vec<ColumnDesc>>> {
         return Ok(None);
     };
     let Some((_, cols)) = s.get_list(1) else {
-        return Err(unsupported("table schema without columns"));
+        return Err(malformed("table schema without columns"));
     };
     let mut out = Vec::new();
     for c in cols {
         let TValue::Struct(c) = c else {
-            return Err(unsupported("column description of the wrong type"));
+            return Err(malformed("column description of the wrong type"));
         };
         let name = c
             .get_string(1)?
-            .ok_or_else(|| unsupported("column without a name"))?;
+            .ok_or_else(|| malformed("column without a name"))?;
         let td = c
             .get_struct(2)
-            .ok_or_else(|| unsupported("column without a type"))?;
+            .ok_or_else(|| malformed("column without a type"))?;
         // `column.TypeDesc.Types[0].PrimitiveEntry` then `entry.Type`: an empty list and a
         // non-primitive entry are Go panics (ADR-024).
         let entry = match td.get_list(1) {
@@ -1543,7 +1849,7 @@ fn table_schema(md: &TStruct) -> Result<Option<Vec<ColumnDesc>>> {
             Some((_, l)) => match l.first() {
                 Some(TValue::Struct(e)) => e,
                 None => return Err(Error::Unsupported(godiag::crash::index_out_of_range(0, 0))),
-                Some(_) => return Err(unsupported("type entry of the wrong type")),
+                Some(_) => return Err(malformed("type entry of the wrong type")),
             },
         };
         let prim = entry
@@ -1551,8 +1857,26 @@ fn table_schema(md: &TStruct) -> Result<Option<Vec<ColumnDesc>>> {
             .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))?;
         let t = prim
             .get_i32(1)
-            .ok_or_else(|| unsupported("primitive type entry without a type"))?;
-        out.push(ColumnDesc { name, type_id: t });
+            .ok_or_else(|| malformed("primitive type entry without a type"))?;
+        // typeQualifiers.qualifiers["scale"/"precision"].i32Value
+        let q = |name: &str| -> Option<i32> {
+            let (_, _, m) = prim.get_struct(2)?.get_map(1)?;
+            m.iter().find_map(|(k, v)| match (k, v) {
+                (TValue::Binary(k), TValue::Struct(v)) if k.as_slice() == name.as_bytes() => {
+                    v.get_i32(1)
+                }
+                _ => None,
+            })
+        };
+        let decimal = match (q("scale"), q("precision")) {
+            (Some(s), Some(p)) => Some((s, p)),
+            _ => None,
+        };
+        out.push(ColumnDesc {
+            name,
+            type_id: t,
+            decimal,
+        });
     }
     Ok(Some(out))
 }
@@ -1641,9 +1965,7 @@ impl Rows {
             return Ok(());
         }
         let Some(h) = self.op_handle.clone() else {
-            return Err(unsupported(
-                "result set metadata of an operation without a handle",
-            ));
+            return Err(Error::Unsupported(godiag::crash::nil_dereference()));
         };
         let req = TStruct::new().with(1, TValue::Struct(h));
         let resp = match c.call(conn, Method::GetResultSetMetadata, req) {
@@ -1665,9 +1987,7 @@ impl Rows {
         self.schema = table_schema(&resp)?;
         self.metadata = Some(resp);
         if self.schema.is_none() {
-            return Err(unsupported(
-                "result set metadata without a schema (Go panics)",
-            ));
+            return Err(Error::Unsupported(godiag::crash::nil_dereference()));
         }
         Ok(())
     }
@@ -1688,23 +2008,23 @@ impl Rows {
         let schema = self.schema.clone().unwrap_or_default();
         let start = rs
             .get_i64(1)
-            .ok_or_else(|| unsupported("row set without startRowOffset"))?;
+            .ok_or_else(|| malformed("row set without startRowOffset"))?;
         if rs.get_list(2).is_none() {
-            return Err(unsupported("row set without the required rows list"));
+            return Err(malformed("row set without the required rows list"));
         }
         let rows = if let Some((_, cols)) = rs.get_list(3) {
-            column_rows(&schema, cols)?
+            column_rows(&schema, cols, &c.scan)?
         } else if let Some((_, batches)) = rs.get_list(1281) {
             let md = self.metadata.clone().unwrap_or_default();
             let mut out = Vec::new();
             for b in batches {
                 let TValue::Struct(b) = b else {
-                    return Err(unsupported("arrow batch of the wrong type"));
+                    return Err(malformed("arrow batch of the wrong type"));
                 };
                 let (Some(bytes), Some(n)) = (b.get_binary(1), b.get_i64(2)) else {
-                    return Err(unsupported("arrow batch missing required fields"));
+                    return Err(malformed("arrow batch missing required fields"));
                 };
-                out.extend(arrow_rows(&schema, &md, bytes, n)?);
+                out.extend(arrow_rows(&schema, &md, bytes, n, &c.scan)?);
             }
             out
         } else if let Some((_, links)) = rs.get_list(1282) {
@@ -1734,12 +2054,16 @@ impl Rows {
             self.eof = true;
             return Ok(None);
         }
-        let Some(p) = &self.page else {
-            return Err(unsupported("no page"));
-        };
-        let idx = usize::try_from(self.next_row - p.start).unwrap_or(usize::MAX);
-        let Some(row) = p.rows.get(idx) else {
-            return Err(unsupported("row outside its page"));
+        // fetch_page checked that the page holds next_row.
+        let row = self.page.as_ref().and_then(|p| {
+            let idx = usize::try_from(self.next_row - p.start).ok()?;
+            p.rows.get(idx)
+        });
+        let Some(row) = row else {
+            return Err(go(driver_error(
+                "databricks: row number is in an invalid state",
+                None,
+            )));
         };
         let ncols = self.schema.as_ref().map(Vec::len).unwrap_or(0);
         let mut out = row.clone();
@@ -1784,7 +2108,7 @@ impl Rows {
             let _ = md;
         }
         let Some(rs) = p.get_struct(3) else {
-            return Err(unsupported("FetchResults without results (Go panics)"));
+            return Err(Error::Unsupported(godiag::crash::nil_dereference()));
         };
         self.make_scanner(c, conn, rs)?;
         if !self
@@ -1815,22 +2139,13 @@ impl Rows {
                 break;
             }
             // direction
-            if next < self.delim_start {
-                if self.delim_start == 0 {
-                    return Err(go(driver_error(
-                        "databricks: unable to fetch row page prior to start of results",
-                        None,
-                    )));
-                }
-                return Err(unsupported("fetching backwards"));
-            }
+            // next = start + count is never before the page start (count >= 0): Go's
+            // FETCH_PRIOR branch is unreachable here.
             if self.is_finished {
                 return Ok(None);
             }
             let Some(h) = self.op_handle.clone() else {
-                return Err(unsupported(
-                    "fetching results of an operation without a handle",
-                ));
+                return Err(Error::Unsupported(godiag::crash::nil_dereference()));
             };
             let p = match c.fetch(conn, &h) {
                 Ok(p) => p,
@@ -1843,11 +2158,11 @@ impl Rows {
                 Err(e) => return Err(e),
             };
             let Some(rs) = p.get_struct(3) else {
-                return Err(unsupported("FetchResults without results (Go panics)"));
+                return Err(Error::Unsupported(godiag::crash::nil_dereference()));
             };
             self.delim_start = rs
                 .get_i64(1)
-                .ok_or_else(|| unsupported("row set without startRowOffset"))?;
+                .ok_or_else(|| malformed("row set without startRowOffset"))?;
             self.delim_count = count_rows(rs);
             self.is_finished = !p.get_bool(2).unwrap_or(false);
             result = Some(p);
@@ -1921,7 +2236,11 @@ fn is_null(nulls: &[u8], pos: usize) -> bool {
 }
 
 /// `columnRowScanner.ScanRow` for every row of a column-based row set.
-fn column_rows(schema: &[ColumnDesc], cols: &[TValue]) -> Result<Vec<Vec<arrow::Value>>> {
+fn column_rows(
+    schema: &[ColumnDesc],
+    cols: &[TValue],
+    cx: &ScanCx,
+) -> Result<Vec<Vec<arrow::Value>>> {
     let mut n = 0usize;
     for c in cols {
         if let TValue::Struct(c) = c {
@@ -1937,60 +2256,71 @@ fn column_rows(schema: &[ColumnDesc], cols: &[TValue]) -> Result<Vec<Vec<arrow::
         }
     }
     if cols.len() < schema.len() {
-        return Err(unsupported(
-            "fewer result columns than schema columns (Go panics)",
-        ));
+        // tColumns[i] past the end.
+        return Err(Error::Unsupported(godiag::crash::index_out_of_range(
+            cols.len(),
+            cols.len(),
+        )));
     }
     let mut rows = Vec::with_capacity(n);
     for r in 0..n {
         let mut row = Vec::with_capacity(schema.len());
         for (i, desc) in schema.iter().enumerate() {
             let Some(TValue::Struct(col)) = cols.get(i) else {
-                return Err(unsupported("column of the wrong type"));
+                return Err(malformed("column of the wrong type"));
             };
-            row.push(column_value(col, desc, r)?);
+            row.push(column_value(col, desc, r, &cx.loc)?);
         }
         rows.push(row);
     }
     Ok(rows)
 }
 
-fn column_value(col: &TStruct, desc: &ColumnDesc, r: usize) -> Result<arrow::Value> {
+fn column_value(
+    col: &TStruct,
+    desc: &ColumnDesc,
+    r: usize,
+    loc: &crate::govalue::Loc,
+) -> Result<arrow::Value> {
     use arrow::Value;
     for id in 1..=8i16 {
         let Some(tv) = col.get_struct(id) else {
             continue;
         };
         let (Some((_, vals)), Some(nulls)) = (tv.get_list(1), tv.get_binary(2)) else {
-            return Err(unsupported("typed column missing values/nulls"));
+            return Err(malformed("typed column missing values/nulls"));
         };
         if is_null(nulls, r) {
             continue;
         }
         let Some(v) = vals.get(r) else {
-            return Err(unsupported(
-                "row index beyond the column values (Go panics)",
-            ));
+            return Err(Error::Unsupported(godiag::crash::index_out_of_range(
+                r,
+                vals.len(),
+            )));
         };
         return Ok(match (id, v) {
             (7, TValue::Binary(b)) => {
+                let sv = arrow::go_string(b);
                 // DATE / TIMESTAMP strings are parsed into time.Time by Go
-                // (rowscanner.HandleDateTime in UTC).
+                // (rowscanner.HandleDateTime in the session location).
                 if desc.type_id == 8 || desc.type_id == 17 {
-                    match std::str::from_utf8(b)
-                        .ok()
-                        .and_then(|s| crate::govalue::parse_datetime_utc(s, desc.type_id == 8))
-                    {
-                        Some(t) => Value::Time(t),
-                        None => Value::Unsupported(
-                            "a date/time string Go cannot parse (it returns an error)".into(),
-                        ),
+                    match crate::govalue::parse_datetime(&sv, desc.type_id == 8, &desc.name, loc) {
+                        Ok(t) => Value::Time(t),
+                        Err(e) => {
+                            crate::zlog::log_ctx(
+                                crate::zlog::ERROR,
+                                &[],
+                                "databrics: column row scanner failed to parse date/time",
+                            );
+                            Value::Error(driver_error(
+                                "databricks: column row scanner failed to parse date/time",
+                                Some(&e),
+                            ))
+                        }
                     }
                 } else {
-                    match String::from_utf8(b.clone()) {
-                        Ok(s) => Value::Str(s),
-                        Err(_) => Value::Unsupported("a string that is not valid UTF-8".into()),
-                    }
+                    Value::Str(sv)
                 }
             }
             (2, TValue::Byte(x)) => Value::Int(i64::from(*x)),
@@ -2000,36 +2330,111 @@ fn column_value(col: &TStruct, desc: &ColumnDesc, r: usize) -> Result<arrow::Val
             (1, TValue::Bool(x)) => Value::Bool(*x),
             (6, TValue::Double(x)) => Value::Float64(*x),
             (8, TValue::Binary(b)) => Value::Bytes(b.clone()),
-            _ => return Err(unsupported("column value of an unexpected type")),
+            _ => return Err(malformed("column value of an unexpected type")),
         });
     }
     Ok(arrow::Value::Nil)
 }
 
-/// The Arrow schema bytes the row scanner uses (`tGetResultSetMetadataRespToArrowSchema`).
-fn arrow_schema_bytes(schema: &[ColumnDesc], md: &TStruct) -> Result<Vec<u8>> {
+/// The Arrow schema the row scanner uses (`tGetResultSetMetadataRespToArrowSchema`): the
+/// server's IPC schema bytes, or one Go derives from the Thrift schema
+/// (`tTableSchemaToArrowSchema`).
+enum ArrowSchema {
+    Bytes(Vec<u8>),
+    Fields(Vec<arrow::Field>),
+}
+
+fn arrow_schema_bytes(schema: &[ColumnDesc], md: &TStruct, cx: &ScanCx) -> Result<ArrowSchema> {
     if let Some(b) = md.get_binary(1283) {
-        return Ok(b.to_vec());
+        return Ok(ArrowSchema::Bytes(b.to_vec()));
     }
-    // Go builds an Arrow schema from the Thrift schema; complex types fail.
+    let convert_err = |e: String| -> Error {
+        crate::zlog::log_ctx(
+            crate::zlog::ERROR,
+            &[("error", crate::zlog::Fv::Str(e.clone()))],
+            "databricks: arrow row scanner failed to convert schema",
+        );
+        go(driver_error(
+            "databricks: arrow row scanner failed to convert schema",
+            Some(&e),
+        ))
+    };
+    let mut fields = Vec::with_capacity(schema.len());
     for c in schema {
-        if matches!(c.type_id, 10..=12) {
-            let n = match c.type_id {
-                10 => "ARRAY",
-                11 => "MAP",
-                _ => "STRUCT",
-            };
-            return Err(go(driver_error(
-                "databricks: arrow row scanner failed to convert schema",
-                Some(&format!(
+        use arrow::DataType as D;
+        let dtype = match c.type_id {
+            0 => D::Bool,
+            1 => D::Int {
+                bits: 8,
+                signed: true,
+            },
+            2 => D::Int {
+                bits: 16,
+                signed: true,
+            },
+            3 => D::Int {
+                bits: 32,
+                signed: true,
+            },
+            4 => D::Int {
+                bits: 64,
+                signed: true,
+            },
+            5 => D::Float { precision: 1 },
+            6 => D::Float { precision: 2 },
+            7 | 13 | 14 | 18 | 19 => D::Utf8,
+            9 => D::Binary,
+            16 => D::Null,
+            17 => D::Date { unit: 0 },
+            // UseArrowNativeTimestamp: Timestamp_us in UTC.
+            8 => D::Timestamp { ntz: false },
+            // UseArrowNativeIntervalTypes is false: strings.
+            20 | 21 => D::Utf8,
+            15 if !cx.native_decimal => D::Utf8,
+            15 => match c.decimal {
+                None => {
+                    return Err(convert_err(
+                        "databricks: decimal type with no scale/precision".into(),
+                    ));
+                }
+                Some((scale, precision)) => {
+                    if !(1..=38).contains(&precision) {
+                        return Err(convert_err(format!(
+                            "databricks: unable to create decimal type scale: {scale}, precision: {precision}: precision out of range: {precision}"
+                        )));
+                    }
+                    D::Decimal {
+                        precision,
+                        scale,
+                        bits: 128,
+                    }
+                }
+            },
+            10..=12 => {
+                let n = match c.type_id {
+                    10 => "ARRAY",
+                    11 => "MAP",
+                    _ => "STRUCT",
+                };
+                return Err(convert_err(format!(
                     "databricks: arrow native values for {n} require arrow schema"
-                )),
-            )));
-        }
+                )));
+            }
+            _ => {
+                return Err(convert_err(
+                    "databricks: unknown data type when converting to arrow type".into(),
+                ));
+            }
+        };
+        fields.push(arrow::Field {
+            name: c.name.clone(),
+            nullable: false,
+            dtype,
+            dictionary: false,
+            dict_index: None,
+        });
     }
-    Err(unsupported(
-        "an Arrow result without an Arrow schema (Go serializes one from the Thrift schema)",
-    ))
+    Ok(ArrowSchema::Fields(fields))
 }
 
 fn arrow_rows(
@@ -2037,47 +2442,92 @@ fn arrow_rows(
     md: &TStruct,
     batch: &[u8],
     declared: i64,
+    cx: &ScanCx,
 ) -> Result<Vec<Vec<arrow::Value>>> {
-    let sb = arrow_schema_bytes(schema, md)?;
-    if md.get_bool(1282).unwrap_or(false) {
-        // lz4Compressed: Go only decompresses when it asked for LZ4 (it never does).
+    match arrow_schema_bytes(schema, md, cx)? {
+        ArrowSchema::Bytes(sb) => {
+            let mut stream = sb;
+            stream.extend_from_slice(batch);
+            records_to_rows(schema, &stream, declared, cx)
+        }
+        ArrowSchema::Fields(fields) => {
+            let records = arrow::with_big_stack(|| arrow::read_batches(&fields, batch, 0))?;
+            rows_of(schema, &fields, &records, declared, cx)
+        }
     }
-    let mut stream = sb.clone();
-    stream.extend_from_slice(batch);
-    records_to_rows(schema, &stream, declared)
 }
 
 fn records_to_rows(
     schema: &[ColumnDesc],
     stream: &[u8],
     declared: i64,
+    cx: &ScanCx,
 ) -> Result<Vec<Vec<arrow::Value>>> {
-    let (fields, records) = arrow::read_records(stream)?;
+    let (fields, records) = arrow::with_big_stack(|| arrow::read_records(stream))?;
+    rows_of(schema, &fields, &records, declared, cx)
+}
+
+fn rows_of(
+    schema: &[ColumnDesc],
+    fields: &[arrow::Field],
+    records: &[arrow::Record],
+    declared: i64,
+    cx: &ScanCx,
+) -> Result<Vec<Vec<arrow::Value>>> {
     if fields.len() > schema.len() {
-        return Err(unsupported(
-            "more Arrow fields than Thrift columns (Go panics)",
-        ));
+        // colInfo[i] past the end in makeColumnValuesContainers.
+        return Err(Error::Unsupported(godiag::crash::index_out_of_range(
+            schema.len(),
+            schema.len(),
+        )));
     }
     let total: usize = records.iter().map(|r| r.num_rows).sum();
     if i64::try_from(total).ok() != Some(declared) {
-        return Err(unsupported(
+        return Err(malformed(
             "Arrow batch row count differs from the declared rowCount",
         ));
     }
     let mut rows = Vec::with_capacity(total);
-    for rec in &records {
+    for rec in records {
         for i in 0..rec.num_rows {
             let mut row = Vec::with_capacity(schema.len());
             for (ci, desc) in schema.iter().enumerate() {
                 match rec.columns.get(ci) {
                     None => row.push(arrow::Value::Nil),
-                    Some(col) => row.push(arrow::column_value(col, i, desc.type_id == 8)),
+                    Some(col) => row.push(top_value(col, i, desc, cx)),
                 }
             }
             rows.push(row);
         }
     }
     Ok(rows)
+}
+
+/// What the row scanners read values with (`config.Location`, `UseArrowNativeDecimal`).
+#[derive(Debug, Clone)]
+pub struct ScanCx {
+    pub loc: crate::govalue::Loc,
+    pub native_decimal: bool,
+}
+
+/// `ScanRow` for one top-level value: a value error is Go's `failed getting column value`.
+fn top_value(col: &arrow::Column, i: usize, desc: &ColumnDesc, cx: &ScanCx) -> arrow::Value {
+    let vcx = arrow::ValueCtx {
+        db_type: desc.type_id,
+        native_decimal: cx.native_decimal,
+        loc: &cx.loc,
+        column: &desc.name,
+    };
+    match arrow::column_value(col, i, &vcx) {
+        arrow::Value::Error(e) => arrow::Value::Error(driver_error(
+            &format!(
+                "databricks: arrow row scanner failed getting column value for {}",
+                desc.name
+            ),
+            Some(&e),
+        )),
+        v => v,
+    }
 }
 
 /// CloudFetch: download every result link (Go downloads up to `maxDownloadThreads` in
@@ -2088,31 +2538,66 @@ fn cloud_fetch_rows(
     md: &TStruct,
     links: &[TValue],
 ) -> Result<Vec<Vec<arrow::Value>>> {
-    let sb = arrow_schema_bytes(schema, md).ok();
+    let cx = &c.scan;
+    let sb = arrow_schema_bytes(schema, md, cx).ok();
     let env = c.env();
     let mut rows = Vec::new();
     for l in links {
         let TValue::Struct(l) = l else {
-            return Err(unsupported("result link of the wrong type"));
+            return Err(malformed("result link of the wrong type"));
         };
-        let (Some(url), Some(expiry), Some(_start), Some(count), Some(_bytes)) = (
+        let (Some(url), Some(expiry), Some(start), Some(count), Some(_bytes)) = (
             l.get_string(1)?,
             l.get_i64(2),
             l.get_i64(3),
             l.get_i64(4),
             l.get_i64(5),
         ) else {
-            return Err(unsupported("result link missing required fields"));
+            return Err(malformed("result link missing required fields"));
         };
-        let data = cloud_fetch_download(c, &url, expiry, l)?;
+        crate::zlog::log(
+            crate::zlog::DEBUG,
+            &[],
+            &format!("CloudFetch: start downloading link at offset {start} row count {count}"),
+        );
+        let data = match cloud_fetch_download(c, &url, expiry, l, start) {
+            Ok(d) => {
+                crate::zlog::log(
+                    crate::zlog::DEBUG,
+                    &[],
+                    &format!(
+                        "CloudFetch: downloaded data for link at offset {start} row count {count}"
+                    ),
+                );
+                crate::zlog::log(
+                    crate::zlog::DEBUG,
+                    &[],
+                    &format!(
+                        "CloudFetch: received data for link at offset {start} row count {count}"
+                    ),
+                );
+                d
+            }
+            Err(e) => {
+                crate::zlog::log(
+                    crate::zlog::DEBUG,
+                    &[],
+                    &format!(
+                        "CloudFetch: failed to download link at offset {start} row count {count}, reason: {e}"
+                    ),
+                );
+                return Err(e);
+            }
+        };
         // The downloaded file is a whole IPC stream; Go replaces its schema with the
         // metadata schema when the field counts agree (names only).
         let _ = &sb;
-        let (fields, records) = arrow::read_records(&data)?;
+        let (fields, records) = arrow::with_big_stack(|| arrow::read_records(&data))?;
         if fields.len() > schema.len() {
-            return Err(unsupported(
-                "more Arrow fields than Thrift columns (Go panics)",
-            ));
+            return Err(Error::Unsupported(godiag::crash::index_out_of_range(
+                schema.len(),
+                schema.len(),
+            )));
         }
         let mut n = 0i64;
         for rec in &records {
@@ -2124,7 +2609,7 @@ fn cloud_fetch_rows(
                 for (ci, desc) in schema.iter().enumerate() {
                     match rec.columns.get(ci) {
                         None => row.push(arrow::Value::Nil),
-                        Some(col) => row.push(arrow::column_value(col, i, desc.type_id == 8)),
+                        Some(col) => row.push(top_value(col, i, desc, cx)),
                     }
                 }
                 rows.push(row);
@@ -2132,7 +2617,7 @@ fn cloud_fetch_rows(
             }
         }
         if n != count {
-            return Err(unsupported(
+            return Err(malformed(
                 "CloudFetch file with fewer rows than its link declares",
             ));
         }
@@ -2141,7 +2626,13 @@ fn cloud_fetch_rows(
     Ok(rows)
 }
 
-fn cloud_fetch_download(c: &Connector, url: &str, expiry: i64, link: &TStruct) -> Result<Vec<u8>> {
+fn cloud_fetch_download(
+    c: &Connector,
+    url: &str,
+    expiry: i64,
+    link: &TStruct,
+    start: i64,
+) -> Result<Vec<u8>> {
     let env = c.env();
     let retry_max = c.cfg.retry_max.max(0);
     let mut last_status = 0u16;
@@ -2149,18 +2640,30 @@ fn cloud_fetch_download(c: &Connector, url: &str, expiry: i64, link: &TStruct) -
     let mut last_retry_after = String::new();
     for attempt in 0..=retry_max {
         if attempt > 0 {
-            env.sleep(staging_backoff(
+            let wait = staging_backoff(
                 env,
                 attempt,
                 c.cfg.retry_wait_min,
                 c.cfg.retry_wait_max,
                 &last_retry_after,
-            ));
+            );
+            crate::zlog::log(
+                crate::zlog::DEBUG,
+                &[],
+                &format!(
+                    "CloudFetch: retrying download of link at offset {start} (attempt {attempt}/{retry_max}) in {}; lastStatus={last_status} lastErr={}",
+                    crate::goutil::go_duration(wait),
+                    last_err.as_deref().unwrap_or("<nil>")
+                ),
+            );
+            env.sleep(wait);
         }
         if expiry < env.now_unix() {
-            return Err(unsupported(
-                "an expired CloudFetch link (Go's row error text is not reproduced)",
-            ));
+            // errors.New(ErrLinkExpired), wrapped by loadBatchFor.
+            return Err(go(driver_error(
+                &format!("databricks: row number {start} is not contained in any arrow batch"),
+                Some("link expired"),
+            )));
         }
         let mut req = HttpRequest::new("GET", url, ClientKind::Default);
         if let Some((_, _, hs)) = link.get_map(6) {
@@ -2179,8 +2682,8 @@ fn cloud_fetch_download(c: &Connector, url: &str, expiry: i64, link: &TStruct) -
                 req.set_header(&k, &v);
             }
         }
+        let t0 = std::time::Instant::now();
         match env.round_trip(&req) {
-            Err(TransportError::Unsupported(m)) => return Err(unsupported(m)),
             Err(TransportError::Go(e)) => {
                 last_err = Some(url_error("GET", url, &e));
                 last_status = 0;
@@ -2189,27 +2692,63 @@ fn cloud_fetch_download(c: &Connector, url: &str, expiry: i64, link: &TStruct) -
             }
             Ok(r) => {
                 if r.status_code == 200 {
+                    log_cloud_fetch_speed(url, r.body.len(), t0.elapsed());
                     return Ok(r.body);
-                }
-                if (300..400).contains(&r.status_code) && !r.header("Location").is_empty() {
-                    return Err(unsupported("an HTTP redirect (not followed by this port)"));
                 }
                 last_status = r.status_code;
                 last_err = None;
                 last_retry_after = r.header("Retry-After").to_string();
                 if ![408, 429, 500, 502, 503, 504].contains(&r.status_code) {
-                    return Err(unsupported(format!(
-                        "a CloudFetch download failure (HTTP {}); Go's row error text is not reproduced",
-                        r.status_code
+                    return Err(go(driver_error(
+                        &format!(
+                            "cloud fetch batch loader failed to download results: HTTP error {}",
+                            r.status_code
+                        ),
+                        None,
                     )));
                 }
             }
         }
     }
-    let _ = (last_status, last_err);
-    Err(unsupported(
-        "CloudFetch download failed after retries (Go's error text is not reproduced)",
-    ))
+    if last_status != 0 {
+        return Err(go(driver_error(
+            &format!(
+                "cloud fetch batch loader failed to download results: HTTP error {last_status} (after {retry_max} retries)"
+            ),
+            None,
+        )));
+    }
+    let e = last_err.unwrap_or_default();
+    Err(go(driver_error(
+        &format!(
+            "cloud fetch batch loader failed to download results: {e} (after {retry_max} retries)"
+        ),
+        Some(&e),
+    )))
+}
+
+/// `logCloudFetchSpeed` (threshold 0.1 Mbps, `CloudFetchSpeedThresholdMbps`).
+fn log_cloud_fetch_speed(url: &str, len: usize, d: Duration) {
+    let secs = d.as_secs_f64();
+    if len == 0 || secs <= 0.0 {
+        return;
+    }
+    let base = url.split('?').next().unwrap_or(url);
+    let speed = len as f64 / (1024.0 * 1024.0) / secs;
+    crate::zlog::log(
+        crate::zlog::INFO,
+        &[],
+        &format!(
+            "CloudFetch: Result File Download speed from cloud storage {base} {speed:.4} Mbps"
+        ),
+    );
+    if speed < 0.1 {
+        crate::zlog::log(
+            crate::zlog::WARN,
+            &[],
+            "CloudFetch: Results download is slower than threshold speed of 0.1000 Mbps",
+        );
+    }
 }
 
 /// `retry.Backoff` (jittered).

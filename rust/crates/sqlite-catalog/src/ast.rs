@@ -254,3 +254,52 @@ pub mod sf {
     pub const DISTINCT: u32 = 1 << 9;
     pub const ON_TO_WHERE: u32 = 1 << 10;
 }
+
+/// `SQLITE_MAX_EXPR_DEPTH` of the Go build.
+pub const MAX_EXPR_DEPTH: u32 = 1000;
+
+/// `Expr.nHeight` as SQLite computes it when it builds the tree (`exprSetHeight`): 1 for a
+/// leaf, else one more than the tallest operand, argument or (`heightOfSelect`) expression of a
+/// subquery. A COLLATE node is allocated without `exprSetHeight` (height 1).
+pub fn expr_height(e: &Expr) -> u32 {
+    if e.op == crate::token::tk::COLLATE_E {
+        return 1;
+    }
+    let mut h = 0u32;
+    for x in [e.left.as_deref(), e.right.as_deref()]
+        .into_iter()
+        .flatten()
+    {
+        h = h.max(expr_height(x));
+    }
+    for x in e.list.iter().flatten() {
+        h = h.max(expr_height(x));
+    }
+    if let Some(s) = e.select.as_deref() {
+        h = h.max(select_height(s));
+    }
+    h.saturating_add(1)
+}
+
+/// `heightOfSelect`: the tallest expression of a SELECT and of its compound priors (its WHERE,
+/// HAVING, LIMIT, result, GROUP BY and ORDER BY expressions).
+pub fn select_height(s: &Select) -> u32 {
+    let mut h = 0u32;
+    let mut p = Some(s);
+    while let Some(sel) = p {
+        for x in [sel.where_.as_ref(), sel.having.as_ref(), sel.limit.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            h = h.max(expr_height(x));
+        }
+        for it in sel.elist.iter().chain(sel.group_by.iter().flatten()) {
+            h = h.max(expr_height(&it.expr));
+        }
+        for it in sel.order_by.iter().flatten() {
+            h = h.max(expr_height(&it.expr));
+        }
+        p = sel.prior.as_deref();
+    }
+    h
+}

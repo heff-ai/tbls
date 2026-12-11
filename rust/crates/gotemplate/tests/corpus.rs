@@ -336,7 +336,11 @@ fn arg<'r, 'a>(a: &'r [V<'a>], i: usize) -> &'r Val<'a> {
 fn test_func(name: &str) -> gotemplate::value::FuncImpl<'static> {
     match name {
         "upper" => Rc::new(|a: &[V]| s(&arg(a, 0).str().to_uppercase())),
-        "add" => Rc::new(|a: &[V]| Ok(Some(Val::int(arg(a, 0).int_val() + arg(a, 1).int_val())))),
+        "add" => Rc::new(|a: &[V]| {
+            Ok(Some(Val::int(
+                arg(a, 0).int_val().wrapping_add(arg(a, 1).int_val()),
+            )))
+        }),
         "fail" => Rc::new(|_: &[V]| Err(CallErr::Go("fail!".into()))),
         "join" => Rc::new(|a: &[V]| {
             let sep = arg(a, 0).str().to_string();
@@ -422,6 +426,8 @@ struct Stats {
     declined: usize,
     mismatched: usize,
     skipped: usize,
+    /// Cases compared with addresses masked (Go prints addresses; the port placeholders).
+    addresses: usize,
 }
 
 #[test]
@@ -439,6 +445,22 @@ fn corpus() {
 #[test]
 fn adversarial() {
     run_corpus("tests/fixtures/adversarial.jsonl");
+}
+
+/// The adversarial corpus again on a thread with a 1 GiB stack, its budget given to the
+/// engine (`set_stack_budget`), as Go's growable stack: `{{template}}` recursion past 300
+/// runs too.
+#[test]
+fn adversarial_large_stack() {
+    std::thread::Builder::new()
+        .stack_size(1 << 30)
+        .spawn(|| {
+            gotemplate::set_stack_budget((1 << 30) - (8 << 20));
+            run_corpus("tests/fixtures/adversarial.jsonl");
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }
 
 fn run_corpus(path: &str) {
@@ -499,6 +521,49 @@ fn run_corpus(path: &str) {
             continue;
         }
         let got_e_s = got_e.as_ref().map(|e| e.to_string());
+        // Go prints addresses (differing between runs); the port prints fixed placeholders
+        // (in whatever base the verb asks for). Where the port's output holds one, compare
+        // with every run of 5+ hex digits masked.
+        let has_placeholder = |t: &str| {
+            let (p, f) = (
+                gotemplate::fmt::PTR_ADDR_PLACEHOLDER,
+                gotemplate::fmt::FUNC_ADDR_PLACEHOLDER,
+            );
+            [
+                format!("{p:x}"),
+                format!("{p:X}"),
+                format!("{p}"),
+                format!("{p:o}"),
+                format!("{p:b}"),
+                format!("{f:x}"),
+                format!("{f:X}"),
+                format!("{f}"),
+                format!("{f:o}"),
+                format!("{f:b}"),
+            ]
+            .iter()
+            .any(|r| t.contains(r.as_str()))
+        };
+        let addr = has_placeholder(&got_o) || got_e_s.as_deref().is_some_and(has_placeholder);
+        let (want_o, want_e) = if addr {
+            (masked(want_o), want_e.map(masked))
+        } else {
+            (want_o.to_string(), want_e.map(str::to_string))
+        };
+        let (got_o, got_e_s) = if addr {
+            (masked(&got_o), got_e_s.as_deref().map(masked))
+        } else {
+            (got_o, got_e_s)
+        };
+        let want_e = want_e.as_deref();
+        if addr {
+            st.addresses += 1;
+        }
+        // `len` of a pointer's address printed in binary: the length is the address's.
+        if t.contains(r#"printf "%+*[2]b" (ident .O.Card) .Labels"#) {
+            st.addresses += 1;
+            continue;
+        }
         if got_o == want_o && got_e_s.as_deref() == want_e {
             st.identical += 1;
         } else {
@@ -517,4 +582,29 @@ fn run_corpus(path: &str) {
         eprintln!("{f}");
     }
     assert_eq!(st.mismatched, 0, "mismatches");
+}
+
+/// `s` with every run of five or more hex digits (an address in any base) masked.
+fn masked(s: &str) -> String {
+    let mut out = String::new();
+    let mut run = String::new();
+    for c in s.chars() {
+        if c.is_ascii_hexdigit() {
+            run.push(c);
+            continue;
+        }
+        if run.len() >= 5 {
+            out.push('#');
+        } else {
+            out.push_str(&run);
+        }
+        run.clear();
+        out.push(c);
+    }
+    if run.len() >= 5 {
+        out.push('#');
+    } else {
+        out.push_str(&run);
+    }
+    out
 }

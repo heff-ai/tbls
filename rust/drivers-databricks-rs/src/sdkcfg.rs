@@ -511,11 +511,11 @@ impl Config {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             // os.Open succeeds on a directory; ini's BOM check fails reading it.
             Err(e) if e.raw_os_error() == Some(21) && cfg!(unix) => {
-                let t = gosys::oserror::path_error_any("read", &path, &e).map_err(Err)?;
+                let t = gosys::oserror::path_error_any("read", &path, &e).unwrap_or_else(|t| t);
                 return Err(Ok(format!("cannot parse config file: BOM: {t}")));
             }
             Err(e) => {
-                let t = gosys::oserror::path_error_any("open", &path, &e).map_err(Err)?;
+                let t = gosys::oserror::path_error_any("open", &path, &e).unwrap_or_else(|t| t);
                 return Err(Ok(format!("cannot parse config file: {t}")));
             }
         };
@@ -533,13 +533,9 @@ impl Config {
             let d = file
                 .section("__settings__")
                 .and_then(|s| s.iter().find(|(k, _)| k == "default_profile"))
-                .map(|(_, v)| v.trim().to_string())
+                .map(|(_, v)| ini_transform_value(&file, "__settings__", "default_profile", v))
+                .map(|v| v.trim().to_string())
                 .unwrap_or_default();
-            if d.contains("%(") {
-                return Err(Err(
-                    "an ini value with %(name)s interpolation in [__settings__]".into(),
-                ));
-            }
             if d == "__settings__" {
                 return Err(Ok(format!(
                     "{path}: __settings__ is a reserved section name and cannot be used as a profile"
@@ -839,12 +835,57 @@ fn is_space(c: char) -> bool {
     c.is_whitespace()
 }
 
-/// gopkg.in/ini.v1 `File.parse` with `LoadOptions{SpaceBeforeInlineComment: true}`.
-/// `Err(Ok(text))` is the Go error, `Err(Err(reason))` a decline.
-pub fn ini_parse(data: &[u8]) -> Result<IniFile, Result<String, String>> {
-    if std::str::from_utf8(data).is_err() {
-        return Err(Err("a config file that is not valid UTF-8".into()));
+/// gopkg.in/ini.v1 `Key.transformValue` (`Key.String()`): `%(name)s` replaced by the key
+/// `name` of the same section (or of DEFAULT when absent there or naming the key itself),
+/// at most 99 times; an unknown name stops the replacement.
+fn ini_transform_value(file: &IniFile, section: &str, key: &str, val: &str) -> String {
+    let mut val = val.to_string();
+    if !val.contains('%') {
+        return val;
     }
+    for _ in 0..99 {
+        // varPattern `%\(([^)]+)\)s`, leftmost.
+        let Some(vr) = find_var(&val) else {
+            break;
+        };
+        let name = &vr[2..vr.len() - 2];
+        let own = file
+            .section(section)
+            .and_then(|s| s.iter().find(|(k, _)| k == name))
+            .filter(|_| name != key);
+        let found = own.or_else(|| {
+            file.section("DEFAULT")
+                .and_then(|s| s.iter().find(|(k, _)| k == name))
+        });
+        let Some((_, v)) = found else {
+            break;
+        };
+        val = val.replace(&vr, v);
+    }
+    val
+}
+
+fn find_var(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i + 1 < b.len() {
+        if b[i] == b'%' && b[i + 1] == b'(' {
+            let mut j = i + 2;
+            while j < b.len() && b[j] != b')' {
+                j += 1;
+            }
+            if j > i + 2 && j + 1 < b.len() && b[j] == b')' && b[j + 1] == b's' {
+                return Some(s[i..j + 2].to_string());
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+/// gopkg.in/ini.v1 `File.parse` with `LoadOptions{SpaceBeforeInlineComment: true}`.
+/// `Err(Ok(text))` is the Go error (`Err(Err(_))` is not returned).
+pub fn ini_parse(data: &[u8]) -> Result<IniFile, Result<String, String>> {
     let mut data = data;
     // BOM
     if data.len() >= 2 && ((data[0] == 254 && data[1] == 255) || (data[0] == 255 && data[1] == 254))
@@ -852,6 +893,14 @@ pub fn ini_parse(data: &[u8]) -> Result<IniFile, Result<String, String>> {
         data = &data[2..];
     } else if data.len() >= 3 && data[0] == 239 && data[1] == 187 && data[2] == 191 {
         data = &data[3..];
+    }
+    // Go reads the bytes as they are; invalid UTF-8 is carried as ADR-018 escapes.
+    let owned;
+    if std::str::from_utf8(data).is_err() {
+        owned = schema_rs::gostr::from_go_bytes(data)
+            .into_owned()
+            .into_bytes();
+        data = &owned;
     }
     let mut f = IniFile::default();
     f.section_mut("DEFAULT");

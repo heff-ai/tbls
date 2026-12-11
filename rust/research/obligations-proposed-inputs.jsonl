@@ -84,3 +84,8 @@
 {"name": "obl-diff-docs-readfile-error", "args": ["diff", "sq://testdata/testdb.sqlite3", "case/doc"], "files": {"case/doc/extra.md/keep": ""}}
 {"name": "obl-ext-subcommand-nodsn", "args": ["echo", "x"], "env": {"PATH": "testdata/bin:/usr/bin:/bin"}}
 {"name": "obl-custom-templates-md", "args": ["out", "sq://testdata/testdb.sqlite3", "-c", "case/tbls.yml", "-t", "md"], "files": {"case/tbls.yml": "templates:\n  md:\n    index: testdata/templates/index.md.tmpl\n"}}
+{"name": "obl-pg-unix-nul-in-path", "args": ["out", "postgres+unix:/%00x/db?sslmode=disable"]}
+{"name": "obl-pg-unix-missing-dir", "args": ["out", "postgres+unix:/nonexistent-tbls-dir/db?sslmode=disable"]}
+{"name": "obl-pg-unix-path-too-long", "args": ["out", "postgres+unix:/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/db?sslmode=disable"]}
+{"name": "obl-out-xlsx-file", "args": ["out", "sq://testdata/testdb.sqlite3", "-t", "xlsx", "-o", "out.xlsx"]}
+{"name": "obl-out-xlsx-stdout", "args": ["out", "sq://testdata/testdb.sqlite3", "-t", "xlsx"]}

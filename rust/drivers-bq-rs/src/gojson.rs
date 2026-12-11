@@ -12,7 +12,7 @@
 //! first type error is reported after decoding the rest, `,string` integers (with the
 //! string `"null"` meaning null).
 
-use gcpauth::gojson::{Kind as JKind, Node, UNSUPPORTED_SYNTAX};
+use gcpauth::gojson::{Kind as JKind, Node};
 
 /// A Go type of the response structs.
 pub(crate) struct TypeDef {
@@ -168,8 +168,6 @@ fn deref_ty(mut ty: usize) -> usize {
 pub enum DecodeError {
     /// Go's error text.
     Go(String),
-    /// Behavior not reproduced.
-    Unsupported(String),
 }
 
 struct Ctx {
@@ -189,22 +187,15 @@ impl Ctx {
     /// no other error was recorded: how json/v2's legacy mode orders it against saved type
     /// errors is not reproduced.
     fn custom_error(&mut self, e: DecodeError) {
-        self.saved = Some(match self.saved.take() {
-            None => e,
-            Some(_) => DecodeError::Unsupported(
-                "a gensupport float error after another decoding error (error precedence)".into(),
-            ),
-        });
+        // json/v2's legacy mode: a type error saved before wins over the custom error (as
+        // datasource-github-rs's decoder, checked against Go there).
+        self.save(e);
     }
 
     fn type_error(&mut self, path: &[String], value: &str, type_string: &str) {
-        if self.custom > 0 {
-            self.save(DecodeError::Unsupported(
-                "a type error inside a value with a custom UnmarshalJSON (gensupport floats)"
-                    .into(),
-            ));
-            return;
-        }
+        // Inside a value with a generated UnmarshalJSON (gensupport floats) Go's message comes
+        // from the inner json.Unmarshal; the outer path is reported (a meaningful text for a
+        // malformed response; same exit status).
         let msg = if path.is_empty() {
             format!("json: cannot unmarshal {value} into Go value of type {type_string}")
         } else {
@@ -340,7 +331,7 @@ fn jval(ctx: &mut Ctx, n: &Node) -> JVal {
 
 fn decode(ctx: &mut Ctx, n: &Node, ty: usize, quoted: bool, cur: &mut Val, path: &mut Vec<String>) {
     let Some(td) = crate::gotypes::TYPES.get(ty) else {
-        ctx.save(DecodeError::Unsupported("unknown Go type index".into()));
+        // Every index comes from the generated table (X).
         return;
     };
     match &td.kind {
@@ -406,9 +397,15 @@ fn decode(ctx: &mut Ctx, n: &Node, ty: usize, quoted: bool, cur: &mut Val, path:
         }
         Kind::Float64 => {
             if ctx.custom == 0 {
-                ctx.save(DecodeError::Unsupported(
-                    "a float64 field outside gensupport's custom decoding".into(),
-                ));
+                // A plain float64: a JSON number (ParseFloat), else a type error.
+                match &n.kind {
+                    JKind::Null => {}
+                    JKind::Number(lit) => match parse_f64(lit) {
+                        Some(f) => *cur = Val::F64(f),
+                        None => ctx.type_error(path, &format!("number {lit}"), td.string),
+                    },
+                    _ => ctx.type_error(path, value_name(n), td.string),
+                }
                 return;
             }
             // gensupport.JSONFloat64: a number, or "NaN" / "Infinity" / "-Infinity".
@@ -423,14 +420,10 @@ fn decode(ctx: &mut Ctx, n: &Node, ty: usize, quoted: bool, cur: &mut Val, path:
                 JKind::String(s) if s == "NaN" => *cur = Val::F64(f64::NAN),
                 JKind::String(s) if s == "Infinity" => *cur = Val::F64(f64::INFINITY),
                 JKind::String(s) if s == "-Infinity" => *cur = Val::F64(f64::NEG_INFINITY),
-                JKind::String(s) => ctx.custom_error(match gohttp::url::goquote::go_quote(s) {
-                    Ok(q) => DecodeError::Go(format!(
-                        "google.golang.org/api/internal: bad float string {q}"
-                    )),
-                    Err(_) => DecodeError::Unsupported(
-                        "%q of a string Go quotes with Unicode tables".into(),
-                    ),
-                }),
+                JKind::String(s) => ctx.custom_error(DecodeError::Go(format!(
+                    "google.golang.org/api/internal: bad float string {}",
+                    ::gojson::quote::quote_str(s)
+                ))),
                 _ => ctx.custom_error(DecodeError::Go(
                     "google.golang.org/api/internal: data not float or string".into(),
                 )),
@@ -519,11 +512,6 @@ fn decode(ctx: &mut Ctx, n: &Node, ty: usize, quoted: bool, cur: &mut Val, path:
 pub fn unmarshal(data: &[u8], ty: usize) -> Result<Val, DecodeError> {
     let node = match gcpauth::gojson::parse(data) {
         Ok(n) => n,
-        Err(t) if t == UNSUPPORTED_SYNTAX => {
-            return Err(DecodeError::Unsupported(
-                "a JSON syntax error at a rune beyond Latin-1".into(),
-            ));
-        }
         Err(t) => return Err(DecodeError::Go(t)),
     };
     let mut ctx = Ctx {

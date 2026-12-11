@@ -654,7 +654,7 @@ pub fn func(name: &str, args: Vec<V>, env: &Env) -> VResult<V> {
             let v = arg(&args, 0);
             let entries: Vec<(V, V)> = match v {
                 V::Map(m) => map_entries(m),
-                V::EnvMap => env.iter().map(|(k, x)| (V::s(k), V::s(x))).collect(),
+                V::EnvMap => env.iter().map(|(k, x)| (V::m(k), V::m(x))).collect(),
                 other => {
                     return err(match name {
                         "keys" => format!("cannot get keys from {}", kind_name(other)),
@@ -815,11 +815,8 @@ fn get(args: &[V], env: &Env) -> VResult<V> {
         }
         V::Map(m) => Ok(map_index_opt(m, i)?.unwrap_or(V::Nil)),
         V::EnvMap => match i {
-            V::Nil => Ok(env.get("").map_or(V::Nil, |v| V::s(v))),
-            V::Str(k) => Ok(std::str::from_utf8(k)
-                .ok()
-                .and_then(|k| env.get(k))
-                .map_or(V::Nil, |v| V::s(v))),
+            V::Nil => Ok(env.get("").map_or(V::Nil, |v| V::m(v))),
+            V::Str(k) => Ok(env.get(&crate::gobytes::esc(k)).map_or(V::Nil, |v| V::m(v))),
             other => err(format!(
                 "reflect.Value.MapIndex: value of type {} is not assignable to type string",
                 other.type_name()

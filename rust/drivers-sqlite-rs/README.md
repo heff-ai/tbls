@@ -52,15 +52,39 @@ driver.analyze(&mut s)?;
     unreadable non-empty journal gives that error, or `unable to open database file:
     permission denied` on a read/write connection; a hot journal the process
     may only read fails with `unable to open database file: permission denied`.
-  - Another process holding SQLite's locks (`F_GETLK` on the lock bytes and the `-shm`):
-    `Unsupported` (Go waits for the busy timeout and then prints `database is locked`, or
-    reads another state of the files).
+  - Another process holding SQLite's locks (`F_GETLK` on the lock bytes): SQLite's busy
+    handler (`_busy_timeout`, default 5000 ms, `sqliteDefaultBusyCallback`'s delays) waits for
+    a PENDING/EXCLUSIVE lock (any lock for `unix-excl`) to go, then `database is locked`; a
+    RESERVED lock elsewhere makes the `-journal` not hot (the file is read as it is); the
+    `-shm` locks of a live WAL connection do not block (the WAL is read as recovery reads
+    it). `vfs=unix-dotfile` takes the `<db>.lock` directory lock (another holder: wait, then
+    `database is locked`).
+  - What tbls' second database/sql connection runs into (`open::Wait`): with the dot-file
+    lock, with `_locking_mode=EXCLUSIVE` on a WAL database or after a write / hot-journal
+    rollback, or with `_auto_vacuum=1|2` on an auto-vacuum rollback database, the first
+    nested query waits the busy timeout and fails with `database is locked`, as in Go.
+  - `_journal_mode` / `_auto_vacuum` / `_locking_mode` as go-sqlite3 runs them at open:
+    conversions and auto-vacuum writes are answered as Go answers them (see "Files Go
+    writes"); a read-only connection gets `attempt to write a readonly database` or, leaving
+    WAL or taking WAL's exclusive lock, `disk I/O error: bad file descriptor`.
+  - `modeof=` (stat'ed first, `disk I/O error: <errno>`; the mode of a new or empty file),
+    `readonly_shm=`, WAL side files SQLite cannot open (`unable to open database file:
+    <errno>`, `attempt to write a readonly database` for a WAL it may not create), WAL
+    without locking (`unable to open database file: no such file or directory`), memdb
+    names over 1016 bytes, paths over 504 bytes and symbolic-link chains past 200
+    (`unable to open database file: invalid argument`), FIFOs (`disk I/O error: illegal
+    seek`), devices (empty), a `-journal` directory (`disk I/O error: is a directory`), a
+    `-wal` directory (`unable to open database file: is a directory`), NUL in the DSN (the
+    name ends there, `C.CString`), hot journals SQLite cannot delete (`disk I/O error:
+    permission denied` / `operation not permitted`).
 - `Sqlite::analyze(&mut Schema)` (Go `Analyze`, with the process-wide shadow-table list),
   `Sqlite::analyze_with_shadow_tables(&mut Schema, &mut Vec<String>)` (same with an explicit
   list), `Sqlite::info()` (Go `Info`), `shadow_tables()` (snapshot of the process-wide list).
 - `GO_SQLITE_VERSION` (`3.54.1`).
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
-  `err.Error()`; `Error::Unsupported(reason)` means: fall back to the Go original.
+  `err.Error()`; `Error::Unsupported(reason)` remains only for the items listed under
+  "Needs the user's approval" below (there is no Go original to fall back to after the app
+  lift).
 
 Each `analyze`/`info` call reads the file afresh (one consistent snapshot per call, like
 one go-sqlite3 connection). The files are never written: see "Files Go writes" below.
@@ -113,39 +137,33 @@ The answers are identical, but go-sqlite3 changes the files and this port only r
 - A hot rollback journal: Go rolls it back into the database file and deletes it; a
   journal SQLite finds not hot (bad header, empty database) is deleted too. This port plays
   it back in memory.
+- `_journal_mode=WAL` on a rollback database (header bytes 18/19, change counter), another
+  mode on a WAL database (checkpoint, `-wal`/`-shm` removed), `_auto_vacuum=1|2` on an
+  auto-vacuum database (incremental-vacuum flag, page 1 rewritten; incremental to full
+  truncates) or on an empty file (page 1 written, 4096 bytes), `PRAGMA journal_mode=WAL` on
+  an empty file (page 1), the `-wal`/`-shm` files SQLite creates, the dot-file lock
+  directory, a file created for `modeof=` (this one is created, with the mode, as before for
+  missing files).
 
-## Unsupported
+## Needs the user's approval (wave 11, feature-parity ledger P4)
 
-- Everything that would make go-sqlite3 write to the database or wait: `_journal_mode`
-  that changes the file's journal mode (`WAL` on a rollback database or an empty file,
-  another mode on a WAL database) or meets a journal, `_auto_vacuum=1|2` on a read-only,
-  empty, auto-vacuum, WAL or journaled database, `_locking_mode=EXCLUSIVE` on a WAL
-  database or with a journal (tbls' second connection waits: `database is locked` after
-  5 s), `vfs=unix-dotfile` (same), another process holding a lock on the database or its
-  `-shm`.
-- A hot journal SQLite would play back but could not delete afterwards (its directory not
-  writable, or a sticky directory owned by someone else): Go writes the rolled-back pages,
-  then fails with `disk I/O error: permission denied` / `operation not permitted`.
-- `nolock=1` with a `-journal` while another process holds the RESERVED lock
-  (`unixCheckReservedLock` still runs: the journal is not hot).
-- Open paths whose errno SQLite does not set (a stale `errno` ends up in Go's message):
-  the root directory, more than 200 symbolic links (`SQLITE_MAX_SYMLINK`, loops), paths
-  longer than 504 bytes (`nPathname + 8 > 512`), a WAL database
-  without locking (`nolock=1`, `vfs=unix-none`), a WAL database whose `-wal`/`-shm` SQLite
-  could not create or use (read-only directory, unwritable `-shm`, unreadable `-wal`).
-- `modeof=` and `readonly_shm=` URI parameters,
-  FIFOs and devices, a `-wal` or `-journal` that is not a regular file, NUL in the DSN.
-- Text that is not valid UTF-8 (names, SQL, defaults, errors) when the command has not called
-  `schema_rs::gostr::allow_go_bytes(true)`: since ADR-018 (approved, wave 9) such text is carried
-  as escapes (U+10FF00 + byte, `schema_rs::gostr`) and the schema is marked
-  (`Schema::holds_go_bytes`); `out`, `doc` and `diff` print Go's bytes per format once `cmd-rs`
-  opts in (`rust/research/adr018-cmd-rs.patch`); `ls`, `lint`, `coverage`, ER images and user
-  templates still decline on such a schema.
-- Scans Go would do differently from this port: a REAL into a Go `string`
-  (`strconv.FormatFloat`), a non-integer into `int`.
-- Non-unix platforms: only a plain path to an existing file without parameters that need
-  the VFS (`winOpen`, `winFullPathname` and Windows locking are not ported).
-- What `sqlite-catalog` answers `Unsupported` (see its crate documentation).
+Everything else that used to be handed to the Go original is now answered as the Go build
+answers it (wave 11). What remains `Unsupported`:
+
+- A table or index name spliced into the driver's PRAGMA that turns it into a statement other
+  than PRAGMA (SELECT, BEGIN, INSERT, ...), a PRAGMA setter or a pragma that writes or reads
+  every row: go-sqlite3 runs it (writes included); this crate has no SQL engine.
+- An fts5 `%_config` table that is a view or virtual table (its rows need an SQL engine).
+- Text that is not valid UTF-8 when the calling command has not called
+  `schema_rs::gostr::allow_go_bytes(true)` (ADR-018; the command's crates decide).
+  DSN query pairs that decode to bytes that are not UTF-8 (`?foo=%ff`, `_loc=x%ff`) are answered
+  by the driver itself (Go's ParseQuery bytes, `Invalid ...` texts); the front door still stops
+  earlier, in `datasource_rs::dburl` (cross-package).
+- The files Go writes (below): the answers are identical, the files are not written.
+
+Windows: the win32 VFS is reproduced natively (full path, read/write then read-only open,
+FormatMessage texts, the same pragma and second-connection model); other processes' locks
+are not probed with LockFileEx (listed for a live Windows check).
 
 Table and index names containing a backtick or NUL are answered: Go splices them into
 ``PRAGMA ...(`name`)`` and go-sqlite3 runs whatever text that makes (cut at the NUL, one
@@ -187,6 +205,17 @@ locks (`holder.py.txt`) or keep a WAL database open (`walconn.py.txt`) in anothe
 | `adv_fuzz_gen.py.txt`: 480 mutated `-wal` files (4 WAL fixtures, read/write and `mode=ro`), 200 mutated hot journals | 680 | 0 | 680 | 0 | 0 |
 | `vtab_diff.py.txt` on `adv_vtab_fts34.json.txt` / `adv_vtab_more.json.txt`: fts3/fts4 tokenizer and option variants, fts5 tokenizers and options, rtree / rtree_i32 column lists | 341 | 337 | 0 | 4 | 0 |
 | front door, `adv_frontdoor.json.txt` (`frontdoor.py.txt`): `sq:`/`sqlite:`/`sqlite3:`/`file:` URL forms, the cases above through `out`/`ls`/`doc`/`lint`/`diff` | 62 | 60 | (2 of the 60) | 2 | 0 |
+
+Wave 11 (2026-12-11, no Go fallback): the main corpus 2,312 cases: 2,004 identical, 290
+identical answer with Go writing files, 0 mismatched, 17 needing `allow_go_bytes` (the probe
+does not set it; `tests/open.rs` does and matches); lock cases 9/9; adversarial locks 14 +
+2 (Go wrote files), nolock 4 + 3; adversarial permissions as `nobody` 108 + 36; nosetup 154
++ 18; schema 15/15; vtab 188/188 and 153/153; front door 62/62; `tests/w11.rs` 155
+databases (CREATE TABLE AS / TEMP / REAL / UTF-16 BLOB schema rows, triggers, CHECK and
+generated column resolution, DEFAULT constness, NULLS, fts3tokenize, eponymous modules,
+fts5 config, fts4 content views, rtree shadow tables, spliced PRAGMAs, expression height
+across views) identical but 3 needing approval. `tests/open.rs` no longer allows a declined
+case (the 98 recorded as declined now match Go).
 
 The "Go wrote files" column is the WAL checkpoint / `-shm` / hot-journal group above. The
 declined cases are the "Unsupported" list (124 in the main corpus: `_auto_vacuum` 39,

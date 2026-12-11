@@ -13,6 +13,10 @@ crate-type = ["rlib"]
 [dependencies]
 schema-rs = { path = "../schema-rs" }
 config-rs = { path = "../config-rs" }
+# Go's error texts for the temporary directory (os.PathError, errno texts) and the
+# recorded Go crash where excl's temp file cannot be created (ADR-024).
+gosys = { path = "../crates/gosys" }
+godiag = { path = "../crates/godiag" }
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 unicode-normalization = "0.1"
 

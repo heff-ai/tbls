@@ -64,3 +64,38 @@ fn pinned_digest() {
 }
 
 const PINNED: &str = "c53bf8a371c3a5a3-23762";
+
+/// The comparison renumbers only the id attributes: a sheet named like a numbered id keeps
+/// its name in the canonical form (a table named `rId3` made `xlsx_compare` report a
+/// difference against Go before; adversarial verification, 2026-12-11).
+#[test]
+fn canon_keeps_id_shaped_names() {
+    let json = r#"{"name":"x","tables":[
+        {"name":"rId3","type":"TABLE","comment":"rId4","columns":[{"name":"rId5","type":"int","nullable":false}]},
+        {"name":"\"rId4\"","type":"TABLE","columns":[]}],"relations":[],"driver":{"name":"sqlite"}}"#;
+    let s = Schema::load_json(json.as_bytes()).expect("load");
+    let c = Config::new().expect("config");
+    let bytes = output_xlsx_rs::output_schema(&c, &s).expect("workbook");
+    let (_, parts) = common::read_zip(&bytes);
+    let canon = common::canon(&parts);
+    let wb = parts
+        .iter()
+        .find(|p| p.name == "xl/workbook.xml")
+        .expect("workbook.xml");
+    let text = String::from_utf8_lossy(&wb.body);
+    assert!(
+        text.contains(r#"<sheet name="rId3" sheetId="2" r:id="rId5">"#),
+        "{text}"
+    );
+    // The canonical workbook.xml is the part with every id attribute renumbered and the
+    // sheet names untouched.
+    let want = text
+        .replace(r#"r:id="rId4""#, r#"r:id="rId@1""#)
+        .replace(r#"r:id="rId5""#, r#"r:id="rId@2""#)
+        .replace(r#"r:id="rId6""#, r#"r:id="rId@3""#);
+    let entry = canon
+        .as_array()
+        .and_then(|a| a.iter().find(|e| e[0] == "xl/workbook.xml"))
+        .expect("canonical workbook.xml");
+    assert_eq!(entry[1], common::fnv(want.as_bytes()));
+}

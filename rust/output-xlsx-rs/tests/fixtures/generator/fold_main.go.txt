@@ -1,17 +1,116 @@
-// Dumps, for every scalar value c, excl's OpenSheet key strings.ToLower(NFKC(c)) when it
-// is not c itself, and the NFKC canonical combining class when it is not 0.
+// The Go side of tests/fold.rs (golang.org/x/text v0.44.0 unicode/norm, Go 1.27 unicode):
+//
+//	fold            for every scalar value c, excl's OpenSheet key strings.ToLower(NFKC(c))
+//	                when it is not c itself, and the NFKC combining class when it is not 0
+//	                (go_fold.tsv)
+//	fold unassigned code point ranges Go's unicode tables assign to no category
+//	fold props      NFKC Properties of every rune that has any (go_nfkc_props.tsv; drop
+//	                the Hangul syllables AC00..D7A3)
+//	fold pairs      the composition map (go_nfkc_pairs.tsv)
+//	fold keys       stdin: JSON strings, one per line; stdout: their keys as JSON strings
+//
+// props and pairs read unexported state: copy x/text's unicode/norm directory (without
+// tests, maketables.go, triegen.go and tables15.0.0.go) to gonorm/ in this module and add
+// gonorm_export.go.txt there as probe_export.go.
 package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
+	"unicode"
 
 	"golang.org/x/text/unicode/norm"
+
+	gonorm "foldprobe/gonorm"
 )
 
 func main() {
+	if len(os.Args) == 1 {
+		perChar()
+		return
+	}
+	if os.Args[1] == "unassigned" {
+		var cats []*unicode.RangeTable
+		for name, t := range unicode.Categories {
+			if len(name) != 2 || name == "Cn" {
+				continue
+			}
+			cats = append(cats, t)
+		}
+		start := -1
+		for r := rune(0); r <= 0x110000; r++ {
+			un := r < 0x110000 && !unicode.IsOneOf(cats, r)
+			if un && start < 0 {
+				start = int(r)
+			}
+			if !un && start >= 0 {
+				fmt.Printf("%X\t%X\n", start, int(r)-1)
+				start = -1
+			}
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "props" {
+		w := bufio.NewWriter(os.Stdout)
+		defer w.Flush()
+		for r := rune(0); r <= 0x10FFFF; r++ {
+			if r >= 0xD800 && r <= 0xDFFF {
+				continue
+			}
+			flags, ccc, tccc, nLead, d := gonorm.Props(r)
+			if flags&0x1f == 0 && ccc == 0 && tccc == 0 && nLead == 0 && d == nil {
+				continue
+			}
+			fmt.Fprintf(w, "%X\t%02X\t%d\t%d\t%d\t", r, flags&0x1f, ccc, tccc, nLead)
+			if d == nil {
+				fmt.Fprint(w, "-")
+			} else {
+				for i, x := range []rune(string(d)) {
+					if i > 0 {
+						fmt.Fprint(w, " ")
+					}
+					fmt.Fprintf(w, "%X", x)
+				}
+			}
+			fmt.Fprintln(w)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "pairs" {
+		w := bufio.NewWriter(os.Stdout)
+		defer w.Flush()
+		m := gonorm.Pairs()
+		keys := make([]uint64, 0, len(m))
+		for k := range m {
+			keys = append(keys, k)
+		}
+		sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
+		for _, k := range keys {
+			fmt.Fprintf(w, "%X\t%X\t%X\n", k>>gonorm.RecompShift, k&(1<<gonorm.RecompShift-1), m[k])
+		}
+		return
+	}
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<24)
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for sc.Scan() {
+		var s string
+		if err := json.Unmarshal(sc.Bytes(), &s); err != nil {
+			panic(err)
+		}
+		k := strings.ToLower(string(norm.NFKC.Bytes([]byte(s))))
+		b, _ := json.Marshal(k)
+		w.Write(b)
+		w.WriteString("\n")
+	}
+}
+
+func perChar() {
 	w := bufio.NewWriter(os.Stdout)
 	defer w.Flush()
 	for c := rune(0); c <= 0x10FFFF; c++ {

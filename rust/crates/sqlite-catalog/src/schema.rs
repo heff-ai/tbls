@@ -350,7 +350,7 @@ impl Builder {
         if self.in_vtab_decl && idx_type != IDX_PK {
             return Ok(());
         }
-        if let Some(m) = list.and_then(|l| nulls_error(l)) {
+        if let Some(m) = list.and_then(nulls_error) {
             return Err(m);
         }
         let n = self.tab.indexes.len() + 1;
@@ -488,7 +488,7 @@ impl Builder {
             .and_then(|j| self.tab.cols.get(j))
             .filter(|c| c.ectype == COLTYPE_INTEGER);
         if n_term == 1 && ipk_col.is_some() && !desc {
-            if let Some(m) = list.and_then(|l| nulls_error(l)) {
+            if let Some(m) = list.and_then(nulls_error) {
                 return Err(m);
             }
             self.tab.ipkey = icol.and_then(|j| i32::try_from(j).ok()).unwrap_or(-1);
@@ -770,8 +770,6 @@ pub struct Schema {
     /// Tables, views and virtual tables in load order.
     pub tables: Vec<Arc<Table>>,
     pub triggers: Vec<Trigger>,
-    /// Views whose SELECT uses a construct this port does not model (name -> reason).
-    pub opaque_views: Vec<(String, String)>,
 }
 
 impl Schema {
@@ -795,10 +793,6 @@ impl Schema {
             .iter_mut()
             .find(|t| stricmp(&t.name, name))
             .map(Arc::make_mut)
-    }
-
-    fn name_taken(&self, name: &str) -> bool {
-        self.find_table(name).is_some()
     }
 }
 
@@ -826,24 +820,22 @@ fn malformed(name: Option<&str>, extra: &str) -> Error {
 /// `sqlite3_column_text` of a schema column as `sqlite3InitCallback` gets it: a C string (cut
 /// at the first NUL), or NULL. A REAL (`%!.15g`) and a BLOB in a UTF-16 database are not
 /// ported.
-fn argv(v: &Value, utf16: bool) -> Result<Option<String>, Error> {
+fn argv(v: &Value, utf16: Option<bool>) -> Result<Option<String>, Error> {
     let cut = |s: &str| s.split('\0').next().unwrap_or_default().to_string();
     Ok(match v {
         Value::Null => None,
         Value::Integer(i) => Some(i.to_string()),
         Value::Text(s) => Some(cut(s)),
         // The blob's bytes as text in the database encoding.
-        Value::Blob(_) if utf16 => {
-            return Err(Error::Unsupported(
-                "a schema column holds a BLOB in a UTF-16 database".into(),
-            ));
+        // sqlite3_value_text of a BLOB: its bytes as text in the database encoding,
+        // translated to UTF-8 (an odd trailing byte of UTF-16 is dropped).
+        Value::Blob(b) if utf16.is_some() => {
+            let u8s = crate::text::utf16_to_utf8(b, utf16 == Some(true));
+            Some(cut(&crate::text::from_go_bytes(&u8s)))
         }
         Value::Blob(b) => Some(cut(&crate::text::from_go_bytes(b))),
-        Value::Real(_) => {
-            return Err(Error::Unsupported(
-                "a schema column holds a REAL (%!.15g text not ported)".into(),
-            ));
-        }
+        // sqlite3_value_text of a REAL: `%!.15g`.
+        Value::Real(f) => Some(crate::text::real_text(*f)),
     })
 }
 
@@ -869,14 +861,16 @@ fn get_uint32(z: &str) -> Option<u32> {
 /// `sqlite3InitCallback` do. `mx_page` is the database size in pages. The first row SQLite
 /// reports as a malformed schema decides the error (`corruptSchema` keeps its first message);
 /// what this port cannot reproduce is `Unsupported`.
-pub fn load(rows: &[MasterRow], mx_page: u32) -> Result<Schema, Error> {
+pub fn load(rows: &[MasterRow], mx_page: u32, encoding: u32) -> Result<Schema, Error> {
     let mut schema = Schema::default();
+    // UTF-16 database: big-endian (3) or little-endian (2).
+    let utf16 = matches!(encoding, 2 | 3).then_some(encoding == 3);
     for row in rows {
-        let ty = argv(&row.typ, row.utf16.is_some())?;
-        let name = argv(&row.name, row.utf16.is_some())?;
-        let tbl = argv(&row.tbl_name, row.utf16.is_some())?;
-        let root = argv(&row.rootpage, row.utf16.is_some())?;
-        let sql = argv(&row.sql, row.utf16.is_some())?;
+        let ty = argv(&row.typ, utf16)?;
+        let name = argv(&row.name, utf16)?;
+        let tbl = argv(&row.tbl_name, utf16)?;
+        let root = argv(&row.rootpage, utf16)?;
+        let sql = argv(&row.sql, utf16)?;
         let nm = name.as_deref();
         let Some(root) = root else {
             return Err(malformed(nm, ""));
@@ -949,11 +943,6 @@ pub fn load(rows: &[MasterRow], mx_page: u32) -> Result<Schema, Error> {
     Ok(schema)
 }
 
-/// Parse errors that mean "valid SQL this port does not model" rather than a syntax error.
-fn not_ported(e: &str) -> bool {
-    e.contains("not ported")
-}
-
 /// Build errors of build.c whose text this port reproduces exactly (the others, if any are
 /// produced, answer `Unsupported`).
 fn exact_build_error(m: &str) -> bool {
@@ -984,12 +973,6 @@ fn exact_build_error(m: &str) -> bool {
     EXACT.iter().any(|p| m.starts_with(p))
 }
 
-/// Whether a schema statement is CREATE TEMP/TEMPORARY ... (it loads into the temp schema).
-fn is_temp(sql: &str) -> bool {
-    let t = crate::token::tokenize(sql).unwrap_or_default();
-    t.get(1).is_some_and(|x| x.t == crate::token::tk::TEMP)
-}
-
 /// `sqlite3Prepare` of one schema statement during the load (`db->init.busy`): Ok, or the
 /// error `sqlite3_errmsg` gives (`Error::Sqlite`, "" when corruptSchema adds no detail), or
 /// `Unsupported`.
@@ -1004,11 +987,6 @@ fn load_stmt(
     // sqlite3_stricmp with NULL arguments (NULL equals only NULL).
     let eq = |a: Option<&str>, b: &str| a.is_some_and(|a| stricmp(a, b));
     let name_s = name.unwrap_or_default();
-    if is_temp(sql) {
-        return Err(Error::Unsupported(format!(
-            "a CREATE TEMP statement in sqlite_schema ({name_s})"
-        )));
-    }
     let mut parser = match Parser::new(sql) {
         Ok(p) => p,
         Err(e) => return Err(sql_err(e)),
@@ -1037,10 +1015,16 @@ fn load_stmt(
                 } else {
                     "table"
                 };
-                return Err(sql_err(format!("{what} {} already exists", parser.raw_name())));
+                return Err(sql_err(format!(
+                    "{what} {} already exists",
+                    parser.raw_name()
+                )));
             }
             if schema.find_index(&h.name).is_some() {
-                return Err(sql_err(format!("there is already an index named {}", h.name)));
+                return Err(sql_err(format!(
+                    "there is already an index named {}",
+                    h.name
+                )));
             }
             return Err(sql_err(""));
         }
@@ -1069,12 +1053,18 @@ fn load_stmt(
                     } else {
                         "table"
                     };
-                    return Err(sql_err(format!("{what} {} already exists", parser.raw_name())));
+                    return Err(sql_err(format!(
+                        "{what} {} already exists",
+                        parser.raw_name()
+                    )));
                 }
                 return Err(sql_err(e));
             }
             if schema.find_index(&h.name).is_some() {
-                return Err(sql_err(format!("there is already an index named {}", h.name)));
+                return Err(sql_err(format!(
+                    "there is already an index named {}",
+                    h.name
+                )));
             }
             if !parser.partial_actions.is_empty() {
                 let mut b = Builder::new(h.name.clone(), false);
@@ -1123,6 +1113,8 @@ fn load_stmt(
     let name = name_s;
     match stmt {
         Stmt::Table(def) => {
+            // TEMP in main's sqlite_schema: the table loads into main (db->init.iDb).
+            let _ = def.temp;
             if def.db.is_some() {
                 return Err(sql_err("corrupt database"));
             }

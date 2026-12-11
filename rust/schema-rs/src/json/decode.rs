@@ -77,6 +77,8 @@ const RELATION_ANON: &str = r#"struct { Table string "json:\"table\""; Columns [
 struct Slice<T> {
     back: Vec<T>,
     len: Option<usize>,
+    /// Positions holding a nil pointer (a JSON `null` element of a `[]*T`).
+    nils: std::collections::BTreeSet<usize>,
     /// The slice belongs to a value decoded earlier (a key given twice): Go's backing array
     /// may hold elements beyond `back` that this port no longer has.
     untracked_tail: bool,
@@ -87,6 +89,7 @@ impl<T> Default for Slice<T> {
         Slice {
             back: Vec::new(),
             len: None,
+            nils: std::collections::BTreeSet::new(),
             untracked_tail: false,
         }
     }
@@ -100,6 +103,7 @@ impl<T> Slice<T> {
         Slice {
             back: v,
             len,
+            nils: std::collections::BTreeSet::new(),
             untracked_tail: reused,
         }
     }
@@ -114,6 +118,12 @@ impl<T> Slice<T> {
     fn finish_vec(self) -> Vec<T> {
         self.finish().unwrap_or_default()
     }
+
+    /// Whether the Go slice holds a nil pointer.
+    fn has_nil(&self) -> bool {
+        let len = self.len.unwrap_or(0);
+        self.nils.iter().any(|&i| i < len)
+    }
 }
 
 pub(crate) struct Decoder<'s> {
@@ -127,6 +137,8 @@ pub(crate) struct Decoder<'s> {
     /// Depth of values being decoded into values Go decoded before (a key given twice, or a
     /// slice element reused from the backing array).
     reused: usize,
+    /// A nil element that Go's `Repair` dereferences (see [`Decoder::nil_walked`]).
+    nil_crash: bool,
 }
 
 /// Iterate over an object's members matched to `fields`: calls `f(field_index, value)` with
@@ -174,10 +186,14 @@ impl<'s> Decoder<'s> {
             root: "Schema",
             path: Vec::new(),
             reused: 0,
+            nil_crash: false,
         }
     }
 
     pub(crate) fn finish(self) -> Option<Error> {
+        if self.first_err.is_none() && self.nil_crash {
+            return Some(Error::unsupported(godiag::crash::nil_dereference()));
+        }
         self.first_err
     }
 
@@ -276,10 +292,16 @@ impl<'s> Decoder<'s> {
                 }
                 if items.is_empty() {
                     st.back.clear();
+                    st.nils.clear();
                     st.len = Some(0);
                     return;
                 }
                 for (i, it) in items.iter().enumerate() {
+                    if matches!(it, Value::Null) {
+                        st.nils.insert(i);
+                    } else {
+                        st.nils.remove(&i);
+                    }
                     self.path.push(i.to_string());
                     if i < st.back.len() {
                         let old = st.back.remove(i);
@@ -297,9 +319,31 @@ impl<'s> Decoder<'s> {
             }
             Value::Null => {
                 st.back.clear();
+                st.nils.clear();
                 st.len = None;
             }
             other => self.type_error(other, ty),
+        }
+    }
+
+    /// A `[]*T` that held a nil pointer: Go's `Repair` (run on every decoded schema)
+    /// dereferences every element of the slices it walks (tables, columns, relations,
+    /// functions, viewpoints, indexes, constraints), so the process crashes once decoding
+    /// succeeded (D7); recorded here, raised by [`Decoder::finish`].
+    fn nil_walked<T>(&mut self, st: &Slice<T>) {
+        if st.has_nil() {
+            self.nil_crash = true;
+        }
+    }
+
+    /// A `[]*T` that held a nil pointer which `Repair` does not walk (enums, labels,
+    /// triggers, viewpoint groups): Go keeps the nil, and its outputs print `null` for it or
+    /// crash on it depending on the format; the schema model has no nil elements yet.
+    fn nil_kept<T>(&mut self, st: &Slice<T>, elem_ty: &str) {
+        if st.has_nil() {
+            self.fail(Error::unsupported(format!(
+                "null element in []*{elem_ty} (Go keeps a nil pointer)"
+            )));
         }
     }
 
@@ -324,9 +368,8 @@ impl<'s> Decoder<'s> {
         self.slice(v, ty, st, |d, it, old| {
             let mut x = old.unwrap_or_default();
             match it {
-                Value::Null => d.fail(Error::unsupported(format!(
-                    "null element in []*{elem_ty} (Go keeps a nil pointer)"
-                ))),
+                // A nil pointer: tracked by `slice` (Slice::nils).
+                Value::Null => {}
                 Value::Object(_) => f(d, it, &mut x),
                 other => d.type_error(other, elem_ty),
             }
@@ -395,6 +438,12 @@ impl<'s> Decoder<'s> {
                 }
             }
         );
+        self.nil_walked(&tables);
+        self.nil_walked(&relations);
+        self.nil_walked(&functions);
+        self.nil_walked(&viewpoints);
+        self.nil_kept(&enums, "schema.Enum");
+        self.nil_kept(&labels, "schema.Label");
         let s = &mut *self.schema;
         s.name = name;
         s.desc = desc;
@@ -411,9 +460,7 @@ impl<'s> Decoder<'s> {
     /// pointer from the backing array).
     fn table(&mut self, v: &Value, old: Option<TableId>) -> TableId {
         if let Value::Null = v {
-            self.fail(Error::unsupported(
-                "null element in []*schema.Table (Go keeps a nil pointer)",
-            ));
+            // A nil pointer (Slice::nils): Repair dereferences it (crash, D7).
             return old.unwrap_or_else(|| self.schema.alloc_table(Table::default()));
         }
         let mut name = String::new();
@@ -483,6 +530,11 @@ impl<'s> Decoder<'s> {
                 }
             );
         });
+        self.nil_walked(&columns);
+        self.nil_walked(&indexes);
+        self.nil_walked(&constraints);
+        self.nil_kept(&triggers, "schema.Trigger");
+        self.nil_kept(&labels, "schema.Label");
         let columns: Vec<ColumnId> = columns.finish_vec().into_iter().flatten().collect();
         let referenced = referenced.finish_vec();
         let stubs: Vec<TableId> = referenced
@@ -513,9 +565,7 @@ impl<'s> Decoder<'s> {
     /// A `[]*schema.Column` element: `Column.UnmarshalJSON` (assigns every field).
     fn column(&mut self, v: &Value, old: Option<ColumnId>) -> ColumnId {
         if let Value::Null = v {
-            self.fail(Error::unsupported(
-                "null element in []*schema.Column (Go keeps a nil pointer)",
-            ));
+            // A nil pointer (Slice::nils): Repair dereferences it (crash, D7).
             return old.unwrap_or_else(|| self.schema.alloc_column(Column::default()));
         }
         let mut name = String::new();
@@ -552,6 +602,7 @@ impl<'s> Decoder<'s> {
                 }
             );
         });
+        self.nil_kept(&labels, "schema.Label");
         let id = old.unwrap_or_else(|| self.schema.alloc_column(Column::default()));
         let c = self.schema.column_mut(id);
         c.name = name;
@@ -574,11 +625,7 @@ impl<'s> Decoder<'s> {
         let mut parent_cardinality = String::new();
         let mut def = String::new();
         let mut is_virtual = false;
-        if let Value::Null = v {
-            self.fail(Error::unsupported(
-                "null element in []*schema.Relation (Go keeps a nil pointer)",
-            ));
-        }
+        // A null element is a nil pointer (Slice::nils): Repair dereferences it (D7).
         self.method(|d| {
             fields!(
                 d,
@@ -888,6 +935,7 @@ impl<'s> Decoder<'s> {
                 }
             }
         );
+        self.nil_kept(&groups, "schema.ViewpointGroup");
         x.labels = labels.finish_vec();
         x.tables = tables.finish_vec();
         x.groups = groups.finish_vec();

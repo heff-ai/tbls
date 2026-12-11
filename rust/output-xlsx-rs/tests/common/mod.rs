@@ -174,6 +174,31 @@ fn replace_rids(b: &[u8], ids: &mut Vec<Vec<u8>>, add: bool) -> Vec<u8> {
     out
 }
 
+/// `[[name, fnv(canonical), crc or null]]` for a workbook Go wrote: run.py's `canon` (Go's
+/// clock-and-random ids numbered by first appearance in `xl/_rels/workbook.xml.rels`).
+pub fn canon_go(parts: &[Part]) -> Value {
+    let mut ids = Vec::new();
+    if let Some(r) = parts
+        .iter()
+        .find(|p| p.name == "xl/_rels/workbook.xml.rels")
+    {
+        replace_rids(&r.body, &mut ids, true);
+    }
+    let v: Vec<Value> = parts
+        .iter()
+        .map(|p| {
+            let c = replace_rids(&p.body, &mut ids, false);
+            let crc = if c == p.body {
+                Value::from(p.crc)
+            } else {
+                Value::Null
+            };
+            Value::Array(vec![Value::from(p.name.clone()), Value::from(fnv(&c)), crc])
+        })
+        .collect();
+    Value::Array(v)
+}
+
 /// The relationship ids of a Rust workbook (ADR-028, D15): `xl/_rels/workbook.xml.rels`
 /// must hold `rId1` (styles), `rId2` (theme), then `rId3`, `rId4`, ... in order. Returns how
 /// many numbered ids follow the fixed two.
@@ -193,23 +218,30 @@ pub fn rust_ids(parts: &[Part]) -> usize {
     ids.len() - 2
 }
 
-/// A Rust workbook's numbered ids (`"rId3"` ...) as the placeholders `canon` gives Go's
-/// clock-and-random ids (`"rId@0"` ...): ids only stand in quoted attribute values (text
-/// escapes `"`), so a quoted match is exact.
+/// A Rust workbook's numbered ids (`rId3` ...) as the placeholders `canon` gives Go's
+/// clock-and-random ids (`rId@0` ...). Only the id attributes are renumbered (` Id="..."` in
+/// `xl/_rels/workbook.xml.rels`, ` r:id="..."` in `xl/workbook.xml`, the only places ids
+/// stand): attribute values escape `"`, so these patterns cannot come from user text, and a
+/// sheet or cell that says `"rId3"` keeps its text, as in Go's canonical form.
 fn number_rust_ids(b: &[u8], n: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        if b[i..].starts_with(b"\"rId") {
-            let digits = b[i + 4..].iter().take_while(|c| c.is_ascii_digit()).count();
-            let end = i + 4 + digits;
+        let attr = [&b" Id=\"rId"[..], &b" r:id=\"rId"[..]]
+            .into_iter()
+            .find(|a| b[i..].starts_with(a));
+        if let Some(a) = attr {
+            let at = i + a.len();
+            let digits = b[at..].iter().take_while(|c| c.is_ascii_digit()).count();
+            let end = at + digits;
             if digits > 0 && b.get(end) == Some(&b'"') {
-                let k: usize = std::str::from_utf8(&b[i + 4..end])
+                let k: usize = std::str::from_utf8(&b[at..end])
                     .ok()
                     .and_then(|d| d.parse().ok())
                     .unwrap_or(0);
                 if (3..n + 3).contains(&k) {
-                    out.extend_from_slice(format!("\"rId@{}\"", k - 3).as_bytes());
+                    out.extend_from_slice(&a[..a.len() - 3]);
+                    out.extend_from_slice(format!("rId@{}\"", k - 3).as_bytes());
                     i = end + 1;
                     continue;
                 }

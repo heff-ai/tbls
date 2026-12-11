@@ -18,10 +18,6 @@ use crate::gotypes;
 /// `cloud.google.com/go/bigquery/internal.Version`.
 pub const BIGQUERY_VERSION: &str = "1.86.2";
 
-fn unsupported(m: impl Into<String>) -> Error {
-    Error::Unsupported(m.into())
-}
-
 /// Sleeps between retries (`gax.Sleep`). Tests replace it.
 pub type Sleeper = Arc<dyn Fn(Duration) + Send + Sync>;
 
@@ -30,6 +26,19 @@ pub type Sleeper = Arc<dyn Fn(Duration) + Send + Sync>;
 pub(crate) enum CallError {
     Go { text: String, retryable: bool },
     Unsupported(String),
+}
+
+impl CallError {
+    /// A non-retryable call error from an `Error`.
+    fn from_error(e: Error) -> CallError {
+        match e {
+            Error::Go(text) => CallError::Go {
+                text,
+                retryable: false,
+            },
+            Error::Unsupported(u) => CallError::Unsupported(u),
+        }
+    }
 }
 
 impl From<CallError> for Error {
@@ -57,22 +66,145 @@ pub struct Api {
 }
 
 /// `resolvedDefaultEndpoint` with `basePathTemplate` and the universe domain
-/// (`GOOGLE_CLOUD_UNIVERSE_DOMAIN`, default `googleapis.com`).
+/// (`GOOGLE_CLOUD_UNIVERSE_DOMAIN`, default `googleapis.com`), whatever its characters.
 pub fn default_endpoint(universe_domain: &str) -> Result<String> {
     let ud = if universe_domain.is_empty() {
         "googleapis.com"
     } else {
         universe_domain
     };
-    if !ud
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
-    {
-        return Err(unsupported(
-            "a GOOGLE_CLOUD_UNIVERSE_DOMAIN with characters other than letters, digits, '.' and '-' (url.Parse and ResolveRelative behavior not reproduced)",
-        ));
-    }
     Ok(format!("https://bigquery.{ud}/bigquery/v2/"))
+}
+
+/// Go `resolvePath` (net/url; same port as datasource-github-rs).
+fn resolve_path(base: &str, r: &str) -> String {
+    let full = if r.is_empty() {
+        base.to_string()
+    } else if !r.starts_with('/') {
+        let i = base.rfind('/').map_or(0, |i| i + 1);
+        format!("{}{r}", base.get(..i).unwrap_or_default())
+    } else {
+        r.to_string()
+    };
+    if full.is_empty() {
+        return String::new();
+    }
+    let mut dst: Vec<u8> = vec![b'/'];
+    let mut elem = "";
+    let mut first = true;
+    for e in full.split('/') {
+        elem = e;
+        match e {
+            "." => first = false,
+            ".." => {
+                match dst
+                    .get(1..)
+                    .and_then(|d| d.iter().rposition(|&c| c == b'/'))
+                {
+                    Some(i) => dst.truncate(i + 1),
+                    None => dst.truncate(1),
+                }
+                first = dst.len() == 1;
+            }
+            _ => {
+                if !first {
+                    dst.push(b'/');
+                }
+                dst.extend_from_slice(e.as_bytes());
+                first = false;
+            }
+        }
+    }
+    if elem == "." || elem == ".." {
+        dst.push(b'/');
+    }
+    let s = String::from_utf8_lossy(&dst).into_owned();
+    if s.len() > 1 && s.as_bytes().get(1) == Some(&b'/') {
+        return s.get(1..).unwrap_or_default().to_string();
+    }
+    s
+}
+
+fn set_path(u: &mut gohttp::url::Url, p: &str) -> gohttp::Result<()> {
+    let path = gohttp::url::unescape(p, gohttp::url::Mode::Path)?;
+    u.raw_path = if gohttp::url::escape(&path, gohttp::url::Mode::Path) == p {
+        String::new()
+    } else {
+        p.to_string()
+    };
+    u.path = path;
+    Ok(())
+}
+
+/// `URL.ResolveReference` (net/url; same port as datasource-github-rs).
+fn resolve_ref(base: &gohttp::url::Url, r: &gohttp::url::Url) -> gohttp::Result<gohttp::url::Url> {
+    let mut u = r.clone();
+    if r.scheme.is_empty() {
+        u.scheme = base.scheme.clone();
+    }
+    if !r.scheme.is_empty() || !r.host.is_empty() || r.user.is_some() {
+        set_path(&mut u, &resolve_path(&r.escaped_path(), ""))?;
+        return Ok(u);
+    }
+    if !r.opaque.is_empty() {
+        u.user = None;
+        u.host.clear();
+        u.path.clear();
+        return Ok(u);
+    }
+    if r.path.is_empty() && !r.force_query && r.raw_query.is_empty() {
+        u.raw_query = base.raw_query.clone();
+        if r.fragment.is_empty() {
+            u.fragment = base.fragment.clone();
+            u.raw_fragment = base.raw_fragment.clone();
+        }
+    }
+    if r.path.is_empty() && !base.opaque.is_empty() {
+        u.opaque = base.opaque.clone();
+        u.user = None;
+        u.host.clear();
+        u.path.clear();
+        return Ok(u);
+    }
+    u.host = base.host.clone();
+    u.user = base.user.clone();
+    set_path(
+        &mut u,
+        &resolve_path(&base.escaped_path(), &r.escaped_path()),
+    )?;
+    Ok(u)
+}
+
+/// `googleapi.ResolveRelative(basePath, rel)`: `rel` (a relative path template) resolved
+/// against the base URL, `%7B`, `%7D` and `%2A` turned back into `{`, `}` and `*`. A base Go
+/// cannot parse makes it panic (`failed to parse "<base>"`, D7).
+pub fn resolve_relative(base: &str, rel: &str) -> Result<String> {
+    let Ok(mut u) = gohttp::url::parse(base) else {
+        let q = go_quote(base).map_err(gohttp_err)?;
+        return Err(Error::Unsupported(godiag::crash::panic(format!(
+            "failed to parse {q}"
+        ))));
+    };
+    // ref has a path only: scheme, user and host come from the base; query and fragment
+    // are the reference's (empty).
+    let rel_escaped = gohttp::url::escape(rel, gohttp::url::Mode::Path);
+    let p = resolve_path(&u.escaped_path(), &rel_escaped);
+    let unescaped = gohttp::url::unescape(&p, gohttp::url::Mode::Path).map_err(gohttp_err)?;
+    u.raw_path = if gohttp::url::escape(&unescaped, gohttp::url::Mode::Path) == p {
+        String::new()
+    } else {
+        p
+    };
+    u.path = unescaped;
+    u.opaque.clear();
+    u.raw_query.clear();
+    u.force_query = false;
+    u.fragment.clear();
+    u.raw_fragment.clear();
+    Ok(u.string()
+        .replace("%7B", "{")
+        .replace("%7D", "}")
+        .replace("%2A", "*"))
 }
 
 /// `uritemplates` escaping: `{+var}` (reserved expansion) keeps
@@ -172,12 +304,8 @@ pub fn check_response_with_body(status: u16, body: &[u8]) -> Result<GoogleApiErr
         errors: Vec::new(),
     };
     // Any decoding error (its text is not used) gives the generic error.
+    // A body that is not UTF-8 is shown with U+FFFD where Go prints the raw bytes.
     if gcpauth::gojson::check_valid(body).is_err() {
-        if std::str::from_utf8(body).is_err() {
-            return Err(unsupported(
-                "an error response body that is not valid UTF-8 (Go prints the raw bytes)",
-            ));
-        }
         return Ok(generic);
     }
     let decoded = if body.first() == Some(&b'[') {
@@ -187,15 +315,7 @@ pub fn check_response_with_body(status: u16, body: &[u8]) -> Result<GoogleApiErr
     };
     let reply = match decoded {
         Ok(v) => v,
-        Err(DecodeError::Go(_)) => {
-            if std::str::from_utf8(body).is_err() {
-                return Err(unsupported(
-                    "an error response body that is not valid UTF-8 (Go prints the raw bytes)",
-                ));
-            }
-            return Ok(generic);
-        }
-        Err(DecodeError::Unsupported(u)) => return Err(Error::Unsupported(u)),
+        Err(DecodeError::Go(_)) => return Ok(generic),
     };
     let ty = gotypes::ROOT_ERRORREPLY;
     let e = reply.field(ty, "error");
@@ -318,7 +438,11 @@ impl Api {
                 )
             })
             .collect();
-        let urls = format!("{}{}?{}", self.base, template, query.join("&"));
+        let urls = format!(
+            "{}?{}",
+            resolve_relative(&self.base, template)?,
+            query.join("&")
+        );
         let mut u = gohttp::url::parse(&urls).map_err(gohttp_err)?;
         let (mut path, mut raw) = (String::new(), String::new());
         let mut rest = u.path.as_str();
@@ -326,13 +450,12 @@ impl Api {
             let (lit, after) = rest.split_at(i);
             path.push_str(lit);
             raw.push_str(lit);
+            // The templates are this crate's constants: always `{+name}` (X).
             let Some(j) = after.find('}') else {
-                return Err(unsupported("a malformed URI template"));
+                break;
             };
             let name = after.get(1..j).unwrap_or("");
-            let Some(name) = name.strip_prefix('+') else {
-                return Err(unsupported("a non-reserved URI template expression"));
-            };
+            let name = name.strip_prefix('+').unwrap_or(name);
             if let Some((_, v)) = vars.iter().find(|(k, _)| *k == name) {
                 path.push_str(v);
                 raw.push_str(&escape_reserved(v));
@@ -346,16 +469,11 @@ impl Api {
         Ok(u)
     }
 
-    /// One `call.Do()`.
-    fn attempt(
-        &self,
-        u: &gohttp::url::Url,
-        root: usize,
-        rpc: &str,
-    ) -> std::result::Result<Val, CallError> {
+    /// One round trip of `call.Do()` through the client's transports (the auth transport
+    /// sets `Authorization` on every request, redirect hops included).
+    fn round_trip(&self, u: &gohttp::url::Url, referer: Option<&str>) -> std::result::Result<gohttp::http::Response, CallError> {
         let url_s = u.string();
-        let quoted = go_quote(&url_s).map_err(|e| CallError::Unsupported(format!("{e:?}")))?;
-        // doRequest: http.NewRequest, then the `api request` debug line.
+        let quoted = go_quote(&url_s).map_err(|e| CallError::from_error(gohttp_err(e)))?;
         let mut req = Request::new("GET", &url_s, None).map_err(|e| match e {
             gohttp::Error::Go(t) => CallError::Go {
                 text: t,
@@ -363,10 +481,6 @@ impl Api {
             },
             gohttp::Error::Unsupported(u) => CallError::Unsupported(u),
         })?;
-        // ADR-019: Go also sets `X-Goog-Api-Client: gl-go/<go version> gccl/<version>`
-        // (client usage metrics the BigQuery API does not need); the port does not send it.
-        // The static `User-Agent` below is kept.
-        crate::logging::api_request(&self.log, rpc, &url_s);
         // authTransport: token (cached / refreshed) and the universe-domain check first.
         let authz = match self.auth.authorization_ex() {
             Ok(a) => a,
@@ -395,22 +509,77 @@ impl Api {
         if let Some(a) = authz {
             req.header.set("Authorization", &a);
         }
-        let mut resp = match self.transport.round_trip(&req) {
-            Ok(r) => r,
+        if let Some(r) = referer {
+            req.header.set("Referer", r);
+        }
+        match self.transport.round_trip(&req) {
+            Ok(r) => Ok(r),
             Err(gohttp::Error::Go(inner)) => {
                 let text = format!("Get {quoted}: {inner}");
                 let retryable = url_error_retryable(&text, &inner);
-                return Err(CallError::Go { text, retryable });
+                Err(CallError::Go { text, retryable })
             }
-            Err(gohttp::Error::Unsupported(u)) => return Err(CallError::Unsupported(u)),
+            Err(gohttp::Error::Unsupported(u)) => Err(CallError::Unsupported(u)),
+        }
+    }
+
+    /// One `call.Do()`: `http.Client.Do` (following redirects as Go's default
+    /// `CheckRedirect` does: at most 10, GET, the headers of the first request, `Referer`
+    /// unless https -> http), then `CheckResponse` and the decoding.
+    fn attempt(
+        &self,
+        u: &gohttp::url::Url,
+        root: usize,
+        rpc: &str,
+    ) -> std::result::Result<Val, CallError> {
+        // doRequest: http.NewRequest, then the `api request` debug line.
+        crate::logging::api_request(&self.log, rpc, &u.string());
+        // ADR-019: Go also sets `X-Goog-Api-Client: gl-go/<go version> gccl/<version>`
+        // (client usage metrics the BigQuery API does not need); the port does not send it.
+        // The static `User-Agent` is kept.
+        let mut cur = u.clone();
+        let mut hops = 0usize;
+        let mut referer: Option<String> = None;
+        let mut resp = loop {
+            let resp = self.round_trip(&cur, referer.as_deref())?;
+            let loc = resp.header.get("Location").to_string();
+            if !matches!(resp.status_code, 301 | 302 | 303 | 307 | 308) || loc.is_empty() {
+                break resp;
+            }
+            let next = match gohttp::url::parse(&loc).and_then(|r| resolve_ref(&cur, &r)) {
+                Ok(n) => n,
+                Err(gohttp::Error::Go(inner)) => {
+                    let text = format!(
+                        "Get {}: failed to parse Location header {}: {inner}",
+                        go_quote(&cur.string()).map_err(|e| CallError::from_error(gohttp_err(e)))?,
+                        go_quote(&loc).map_err(|e| CallError::from_error(gohttp_err(e)))?
+                    );
+                    return Err(CallError::Go {
+                        text,
+                        retryable: false,
+                    });
+                }
+                Err(e) => return Err(CallError::from_error(gohttp_err(e))),
+            };
+            hops += 1;
+            if hops >= 11 {
+                let text = format!(
+                    "Get {}: stopped after 10 redirects",
+                    go_quote(&loc).map_err(|e| CallError::from_error(gohttp_err(e)))?
+                );
+                return Err(CallError::Go {
+                    text,
+                    retryable: false,
+                });
+            }
+            referer = if cur.scheme == "https" && next.scheme == "http" {
+                None
+            } else {
+                Some(cur.string())
+            };
+            cur = next;
         };
         let status = resp.status_code;
-        if matches!(status, 301 | 302 | 303 | 307 | 308) && !resp.header.get("Location").is_empty()
-        {
-            return Err(CallError::Unsupported(
-                "a redirect from the BigQuery API (Go's client re-authenticates each hop)".into(),
-            ));
-        }
         if status == 304 {
             let e = GoogleApiError {
                 code: 304,
@@ -431,12 +600,8 @@ impl Api {
                 gohttp::Error::Unsupported(u) => return Err(CallError::Unsupported(u)),
             };
             if !(200..=299).contains(&status) {
-                // CheckResponse: &Error{Code: status, Body: string(partial)}.
-                if std::str::from_utf8(&body).is_err() {
-                    return Err(CallError::Unsupported(
-                        "a partial error body that is not valid UTF-8".into(),
-                    ));
-                }
+                // CheckResponse: &Error{Code: status, Body: string(partial)} (a body that is
+                // not UTF-8 is shown with U+FFFD where Go prints the raw bytes).
                 let e = GoogleApiError {
                     code: i64::from(status),
                     message: String::new(),
@@ -470,17 +635,12 @@ impl Api {
             crate::logging::api_response(&self.log, rpc, status, &resp.header, None);
             return Ok(Val::Ptr(Box::new(Val::Zero)));
         }
-        if std::str::from_utf8(&body).is_err() {
-            return Err(CallError::Unsupported(
-                "a response body that is not valid UTF-8".into(),
-            ));
-        }
+        // Strings that are not valid UTF-8 decode with U+FFFD, as encoding/json does.
         let v = gojson::unmarshal(&body, root).map_err(|e| match e {
             DecodeError::Go(text) => CallError::Go {
                 text,
                 retryable: false,
             },
-            DecodeError::Unsupported(u) => CallError::Unsupported(u),
         })?;
         crate::logging::api_response(&self.log, rpc, status, &resp.header, Some(&body));
         Ok(v)
@@ -506,10 +666,10 @@ impl Api {
                     text,
                     retryable: true,
                 }) => {
+                    // Go retries until the context ends (tbls': never); `max_attempts` is
+                    // a test knob that stops with the last error.
                     if self.max_attempts.is_some_and(|m| attempts >= m) {
-                        return Err(unsupported(format!(
-                            "still retrying after {attempts} attempts (Go retries forever): {text}"
-                        )));
+                        return Err(Error::Go(text));
                     }
                     let d = 1 + self.rand_below(cur);
                     cur = (cur * 2).min(32_000_000_000);
@@ -549,5 +709,35 @@ mod tests {
     #[test]
     fn reserved_escaping() {
         assert_eq!(escape_reserved("a b/c?d%é"), "a%20b/c?d%25%C3%A9");
+    }
+}
+
+#[cfg(test)]
+mod wave11_tests {
+    use super::*;
+
+    #[test]
+    fn resolve_relative_as_go() {
+        assert_eq!(
+            resolve_relative(
+                "https://bigquery.googleapis.com/bigquery/v2/",
+                "projects/{+projectId}/datasets/{+datasetId}"
+            )
+            .unwrap(),
+            "https://bigquery.googleapis.com/bigquery/v2/projects/{+projectId}/datasets/{+datasetId}"
+        );
+        // A universe domain with '?' moves the path into the query: Go resolves against
+        // the base's (empty) path.
+        assert_eq!(
+            resolve_relative("https://bigquery.a?b/bigquery/v2/", "projects/{+p}").unwrap(),
+            "https://bigquery.a/projects/{+p}"
+        );
+        // A base Go cannot parse: ResolveRelative panics (D7, first line, exit 2).
+        let _ = godiag::crash::take();
+        assert!(resolve_relative("https://bigquery.a b/bigquery/v2/", "x").is_err());
+        assert_eq!(
+            godiag::crash::take().unwrap().first_line(),
+            "panic: failed to parse \"https://bigquery.a b/bigquery/v2/\""
+        );
     }
 }

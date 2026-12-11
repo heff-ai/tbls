@@ -5,6 +5,13 @@
 
 use crate::value::{CallErr, Data, Kind, Val, same_type};
 
+/// The address `%v`/`%p` print for a non-nil pointer, map or slice (Go: a heap address that
+/// differs between runs): a fixed placeholder.
+pub const PTR_ADDR_PLACEHOLDER: u64 = 0xc000010000;
+
+/// The address printed for a non-nil func value (Go: its code address in the binary).
+pub const FUNC_ADDR_PLACEHOLDER: u64 = 0x4f8300;
+
 const LDIGITS: &[u8] = b"0123456789abcdefx";
 const UDIGITS: &[u8] = b"0123456789ABCDEFX";
 
@@ -97,6 +104,54 @@ pub fn quote(s: &str) -> String {
     quote_with(s, '"', false)
 }
 
+/// A Go string's bytes as this crate's text: bytes that are not UTF-8 become U+10FF00 + byte
+/// (the escape `schema_rs::gostr` and `tbls_expr::gobytes` use; writers turn them back).
+fn bytes_text(b: &[u8]) -> String {
+    let mut out = String::with_capacity(b.len());
+    for chunk in b.utf8_chunks() {
+        out.push_str(chunk.valid());
+        for &x in chunk.invalid() {
+            out.extend(char::from_u32(0x10FF00 + u32::from(x)));
+        }
+    }
+    out
+}
+
+/// Go `strconv.Quote(string(b))` (`QuoteToASCII` with `ascii_only`): bytes that are not
+/// UTF-8 are written as `\xNN`.
+fn quote_bytes(b: &[u8], ascii_only: bool) -> String {
+    let mut out = String::with_capacity(b.len() + 2);
+    out.push('"');
+    for chunk in b.utf8_chunks() {
+        for c in chunk.valid().chars() {
+            escaped_rune(&mut out, c, '"', ascii_only);
+        }
+        for &x in chunk.invalid() {
+            out.push_str(&format!("\\x{x:02x}"));
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// The first `n` runes of `b` (Go `truncate` over `string(b)`: an invalid byte is a rune).
+fn truncate_bytes(b: &[u8], n: i64) -> &[u8] {
+    let mut n = n;
+    let mut i = 0;
+    while i < b.len() {
+        n -= 1;
+        if n < 0 {
+            return &b[..i];
+        }
+        let w = match b[i..].utf8_chunks().next() {
+            Some(c) if !c.valid().is_empty() => c.valid().chars().next().map_or(1, char::len_utf8),
+            _ => 1,
+        };
+        i += w;
+    }
+    b
+}
+
 fn can_backquote(s: &str) -> bool {
     for c in s.chars() {
         if c.len_utf8() > 1 {
@@ -161,11 +216,38 @@ fn parse_fixed(s: &str) -> Digits {
 
 /// Go `strconv.AppendFloat(f, fmt, prec, 64)`.
 pub fn format_float(f: f64, fmt: u8, prec: i64) -> Result<String, String> {
+    format_float_bits(f, fmt, prec, 64)
+}
+
+/// Go `strconv.AppendFloat(f, fmt, prec, bits)` for `bits` 32 or 64 (`f` holds the
+/// float32 value exactly when `bits` is 32).
+pub fn format_float_bits(f: f64, fmt: u8, prec: i64, bits: u32) -> Result<String, String> {
     if f.is_nan() {
         return Ok("NaN".into());
     }
     if f.is_infinite() {
         return Ok(if f < 0.0 { "-Inf" } else { "+Inf" }.into());
+    }
+    if bits == 32 && matches!(fmt, b'b' | b'x' | b'X') {
+        let b32 = (f as f32).to_bits();
+        let neg = b32 >> 31 != 0;
+        let mut exp = i64::from((b32 >> 23) & 0xFF);
+        let mut mant = u64::from(b32 & ((1u32 << 23) - 1));
+        if exp == 0 {
+            exp += 1;
+        } else {
+            mant |= 1u64 << 23;
+        }
+        exp += -127;
+        if fmt == b'b' {
+            let e = exp - 23;
+            return Ok(format!(
+                "{}{mant}p{}{e}",
+                if neg { "-" } else { "" },
+                if e >= 0 { "+" } else { "" }
+            ));
+        }
+        return Ok(fmt_x(prec, fmt, neg, mant, exp, 23));
     }
     if matches!(fmt, b'b' | b'x' | b'X') {
         let bits = f.to_bits();
@@ -195,7 +277,13 @@ pub fn format_float(f: f64, fmt: u8, prec: i64) -> Result<String, String> {
     }
     let mut prec = prec;
     if prec < 0 {
-        let dg = parse_sci(&format!("{a:e}"));
+        // Shortest digits that round-trip at the value's own size (Rust's `{:e}` of an
+        // f32 is the shortest float32 representation, as Go's bitSize 32).
+        let dg = if bits == 32 {
+            parse_sci(&format!("{:e}", a as f32))
+        } else {
+            parse_sci(&format!("{a:e}"))
+        };
         let nd = dg.d.len() as i64;
         match fmt {
             b'e' | b'E' => prec = (nd - 1).max(0),
@@ -205,17 +293,18 @@ pub fn format_float(f: f64, fmt: u8, prec: i64) -> Result<String, String> {
         }
         return Ok(fmt_efg(neg, &dg.d, dg.dp, nd, prec, fmt, true));
     }
-    if prec > 100_000 {
-        return Err("float precision too large".into());
-    }
+    // Every float64 has an exact decimal expansion of at most 767 significant digits and
+    // 1074 fractional digits, so a larger precision only adds zeros (padded by fmt_efg);
+    // Rust's formatter takes at most 65,535.
+    let exact = |p: i64| p.min(1100) as usize;
     let dg = match fmt {
-        b'e' | b'E' => parse_sci(&format!("{:.*e}", prec as usize, a)),
-        b'f' => parse_fixed(&format!("{:.*}", prec as usize, a)),
+        b'e' | b'E' => parse_sci(&format!("{:.*e}", exact(prec), a)),
+        b'f' => parse_fixed(&format!("{:.*}", exact(prec), a)),
         b'g' | b'G' => {
             if prec == 0 {
                 prec = 1;
             }
-            parse_sci(&format!("{:.*e}", (prec - 1) as usize, a))
+            parse_sci(&format!("{:.*e}", exact(prec - 1), a))
         }
         _ => return Ok("%".into()),
     };
@@ -622,6 +711,80 @@ impl Printer {
         self.pad(&q);
     }
 
+    /// Go `fmtBytes`: `[]byte` (and byte slices of other types for `%s %q %x %X`).
+    fn fmt_bytes(&mut self, value: &Val<'_>, verb: char, type_string: &str) {
+        let is_nil = matches!(value.data, Data::Slice(None));
+        let b: Vec<u8> = (0..value.len())
+            .map(|i| match value.index(i).data {
+                Data::Uint(u) => u as u8,
+                Data::Int(i) => i as u8,
+                _ => 0,
+            })
+            .collect();
+        match verb {
+            'v' | 'd' => {
+                if self.f.sharp_v {
+                    if let Data::Slice(Some(s)) = &value.data
+                        && s.maybe_nil
+                    {
+                        self.unsupported("%#v of an empty slice whose nil-ness is not known");
+                        return;
+                    }
+                    self.buf.push_str(type_string);
+                    if is_nil {
+                        self.buf.push_str("(nil)");
+                        return;
+                    }
+                    self.buf.push('{');
+                    for (i, &c) in b.iter().enumerate() {
+                        if i > 0 {
+                            self.buf.push_str(", ");
+                        }
+                        self.fmt0x64(u64::from(c), true);
+                    }
+                    self.buf.push('}');
+                } else {
+                    self.buf.push('[');
+                    for (i, &c) in b.iter().enumerate() {
+                        if i > 0 {
+                            self.buf.push(' ');
+                        }
+                        self.fmt_integer(u64::from(c), 10, false, verb, LDIGITS);
+                    }
+                    self.buf.push(']');
+                }
+            }
+            's' => {
+                let t = if self.f.prec_present {
+                    truncate_bytes(&b, self.prec)
+                } else {
+                    &b[..]
+                };
+                let s = bytes_text(t);
+                self.pad(&s);
+            }
+            'x' => self.fmt_sbx(&b, LDIGITS),
+            'X' => self.fmt_sbx(&b, UDIGITS),
+            'q' => {
+                let t = if self.f.prec_present {
+                    truncate_bytes(&b, self.prec)
+                } else {
+                    &b[..]
+                };
+                if let Ok(s) = std::str::from_utf8(t)
+                    && self.f.sharp
+                    && can_backquote(s)
+                {
+                    self.pad(&format!("`{s}`"));
+                    return;
+                }
+                let q = quote_bytes(t, self.f.plus);
+                self.pad(&q);
+            }
+            _ => self.print_value(value, verb, 0),
+        }
+    }
+
     fn fmt_c(&mut self, c: u64) {
         let r = rune_of(c);
         self.pad(&r.to_string());
@@ -635,9 +798,9 @@ impl Printer {
         self.pad(&out);
     }
 
-    fn fmt_float_f(&mut self, v: f64, verb: u8, prec: i64) {
+    fn fmt_float_f(&mut self, v: f64, size: u32, verb: u8, prec: i64) {
         let prec = if self.f.prec_present { self.prec } else { prec };
-        let s = match format_float(v, verb, prec) {
+        let s = match format_float_bits(v, verb, prec, size) {
             Ok(s) => s,
             Err(e) => {
                 self.unsupported(e);
@@ -782,15 +945,11 @@ impl Printer {
     }
 
     fn fmt_flt(&mut self, arg: &Val<'_>, v: f64, size: u32, verb: char) {
-        if size == 32 {
-            self.unsupported("float32 formatting");
-            return;
-        }
         match verb {
-            'v' => self.fmt_float_f(v, b'g', -1),
-            'b' | 'g' | 'G' | 'x' | 'X' => self.fmt_float_f(v, verb as u8, -1),
-            'f' | 'e' | 'E' => self.fmt_float_f(v, verb as u8, 6),
-            'F' => self.fmt_float_f(v, b'f', 6),
+            'v' => self.fmt_float_f(v, size, b'g', -1),
+            'b' | 'g' | 'G' | 'x' | 'X' => self.fmt_float_f(v, size, verb as u8, -1),
+            'f' | 'e' | 'E' => self.fmt_float_f(v, size, verb as u8, 6),
+            'F' => self.fmt_float_f(v, size, b'f', 6),
             _ => self.bad_verb(Some(arg), verb),
         }
     }
@@ -836,22 +995,36 @@ impl Printer {
             self.bad_verb(Some(value), verb);
             return;
         }
-        if !value.is_nil() {
-            self.unsupported(format!("printing the address of a {}", value.ty.name));
-            return;
-        }
+        // Go prints the value's address (heap data, or a func's code address), which differs
+        // between runs and builds: a fixed, documented placeholder is printed instead
+        // (class G of the decline inventory).
+        let u: u64 = if value.is_nil() {
+            0
+        } else if value.kind() == Kind::Func {
+            FUNC_ADDR_PLACEHOLDER
+        } else {
+            PTR_ADDR_PLACEHOLDER
+        };
         match verb {
             'v' => {
                 if self.f.sharp_v {
                     self.buf.push('(');
                     self.buf.push_str(&value.ty.name.clone());
-                    self.buf.push_str(")(nil)");
-                } else {
+                    self.buf.push_str(")(");
+                    if u == 0 {
+                        self.buf.push_str("nil");
+                    } else {
+                        self.fmt0x64(u, true);
+                    }
+                    self.buf.push(')');
+                } else if u == 0 {
                     self.pad("<nil>");
+                } else {
+                    self.fmt0x64(u, !self.f.sharp);
                 }
             }
-            'p' => self.fmt0x64(0, !self.f.sharp),
-            'b' | 'o' | 'd' | 'x' | 'X' => self.fmt_int(value, 0, false, verb),
+            'p' => self.fmt0x64(u, !self.f.sharp),
+            'b' | 'o' | 'd' | 'x' | 'X' => self.fmt_int(value, u, false, verb),
             _ => self.bad_verb(Some(value), verb),
         }
     }
@@ -885,7 +1058,16 @@ impl Printer {
                     self.fmt_string(Some(arg), &s, verb);
                 }
                 Ok(None) => self.unsupported(format!("{name} method returned an invalid value")),
-                Err(CallErr::Go(e)) => self.unsupported(format!("{name} method panicked: {e}")),
+                // Go `catchPanic`: `%!v(PANIC=String method: msg)`.
+                Err(CallErr::Go(e)) => {
+                    self.buf.push_str("%!");
+                    self.buf.push(verb);
+                    self.buf.push_str("(PANIC=");
+                    self.buf.push_str(name);
+                    self.buf.push_str(" method: ");
+                    self.buf.push_str(&e);
+                    self.buf.push(')');
+                }
                 Err(CallErr::Unsupported(u)) => self.unsupported(u),
             }
             return true;
@@ -915,6 +1097,17 @@ impl Printer {
         }
         if is_basic_unnamed(v) {
             self.print_value(v, verb, 0);
+            return;
+        }
+        // printArg's `case []byte` (the unnamed type only).
+        if v.kind() == Kind::Slice
+            && !v.ty.named
+            && v.ty
+                .elem
+                .as_ref()
+                .is_some_and(|e| e.kind == Kind::Uint8 && !e.named)
+        {
+            self.fmt_bytes(v, verb, "[]byte");
             return;
         }
         if !self.handle_methods(v, verb) {
@@ -964,13 +1157,7 @@ impl Printer {
                 } else {
                     self.buf.push_str("map[");
                 }
-                let sorted = match sort_map(&value.map_entries()) {
-                    Ok(s) => s,
-                    Err(e) => {
-                        self.unsupported(e);
-                        return;
-                    }
-                };
+                let sorted = sort_map(&value.map_entries());
                 for (i, (k, v)) in sorted.iter().enumerate() {
                     if i > 0 {
                         if self.f.sharp_v {
@@ -1043,14 +1230,15 @@ impl Printer {
                 }
             },
             Data::Slice(s) => {
-                if (matches!(verb, 's' | 'q' | 'x' | 'X') || self.f.sharp_v)
+                if matches!(verb, 's' | 'q' | 'x' | 'X')
                     && value
                         .ty
                         .elem
                         .as_ref()
                         .is_some_and(|e| e.kind == Kind::Uint8)
                 {
-                    self.unsupported("byte slice formatting");
+                    let name = value.ty.name.clone();
+                    self.fmt_bytes(value, verb, &name);
                     return;
                 }
                 if self.f.sharp_v {
@@ -1414,39 +1602,63 @@ fn int_from_arg(a: &[Option<Val<'_>>], arg_num: usize) -> (i64, bool, usize) {
     (num, is_int, new_arg_num)
 }
 
-/// Go `internal/fmtsort.Sort` for the key types modeled here.
-pub(crate) fn sort_map<'a>(
-    entries: &[(Val<'a>, Val<'a>)],
-) -> Result<Vec<(Val<'a>, Val<'a>)>, String> {
-    let mut v = entries.to_vec();
-    for (k, _) in &v {
-        if !matches!(
-            k.data,
-            Data::Bool(_) | Data::Int(_) | Data::Uint(_) | Data::Float(_) | Data::Str(_)
-        ) {
-            return Err(format!("sorting map keys of type {}", k.ty.name));
-        }
-        if !same_type(&k.ty, &v[0].0.ty) {
-            return Err("map keys of different types".into());
-        }
-    }
-    v.sort_by(|(a, _), (b, _)| match (&a.data, &b.data) {
+/// Go `internal/fmtsort.compare`. Go orders pointers by address and interface values of
+/// different dynamic types by the address of their type descriptors (both vary between
+/// builds and runs); this port keeps such keys in the map's own order (pointers) or orders
+/// them by type name (interfaces), deterministically.
+fn fmtsort_compare(a: &Val<'_>, b: &Val<'_>) -> std::cmp::Ordering {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    let fcmp = |x: f64, y: f64| match (x.is_nan(), y.is_nan()) {
+        // cmp.Compare: NaN sorts before everything, -0 == +0.
+        (true, true) => Equal,
+        (true, false) => Less,
+        (false, true) => Greater,
+        _ => x.partial_cmp(&y).unwrap_or(Equal),
+    };
+    match (&a.data, &b.data) {
         (Data::Bool(x), Data::Bool(y)) => x.cmp(y),
         (Data::Int(x), Data::Int(y)) => x.cmp(y),
         (Data::Uint(x), Data::Uint(y)) => x.cmp(y),
-        (Data::Float(x), Data::Float(y)) => {
-            // cmp.Compare: NaN sorts before everything, -0 == +0.
-            match (x.is_nan(), y.is_nan()) {
-                (true, true) => std::cmp::Ordering::Equal,
-                (true, false) => std::cmp::Ordering::Less,
-                (false, true) => std::cmp::Ordering::Greater,
-                _ => x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal),
-            }
+        (Data::Float(x), Data::Float(y)) => fcmp(*x, *y),
+        (Data::Complex(r1, i1), Data::Complex(r2, i2)) => {
+            fcmp(*r1, *r2).then_with(|| fcmp(*i1, *i2))
         }
         (Data::Str(x), Data::Str(y)) => x.as_bytes().cmp(y.as_bytes()),
-        _ => std::cmp::Ordering::Equal,
-    });
-    Ok(v)
+        (Data::Ptr(x), Data::Ptr(y)) => match (x, y) {
+            (None, None) => Equal,
+            (None, Some(_)) => Less,
+            (Some(_), None) => Greater,
+            (Some(_), Some(_)) => Equal,
+        },
+        (Data::Struct(_), Data::Struct(_)) => {
+            for i in 0..a.ty.fields.len().min(b.ty.fields.len()) {
+                let c = fmtsort_compare(&a.field(i), &b.field(i));
+                if c != Equal {
+                    return c;
+                }
+            }
+            Equal
+        }
+        (Data::Iface(x), Data::Iface(y)) => match (x, y) {
+            (None, None) => Equal,
+            (None, Some(_)) => Less,
+            (Some(_), None) => Greater,
+            (Some(x), Some(y)) => {
+                if !same_type(&x.ty, &y.ty) {
+                    return x.ty.name.cmp(&y.ty.name);
+                }
+                fmtsort_compare(x, y)
+            }
+        },
+        _ => Equal,
+    }
+}
+
+/// Go `internal/fmtsort.Sort` (a stable sort of the entries by key).
+pub(crate) fn sort_map<'a>(entries: &[(Val<'a>, Val<'a>)]) -> Vec<(Val<'a>, Val<'a>)> {
+    let mut v = entries.to_vec();
+    v.sort_by(|(a, _), (b, _)| fmtsort_compare(a, b));
+    v
 }
 
 /// Go `fmt.Sprint(a...)`.

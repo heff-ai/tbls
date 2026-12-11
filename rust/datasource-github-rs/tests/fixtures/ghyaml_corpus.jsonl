@@ -1,0 +1,1561 @@
+{"data": "", "go": {"k": "m", "v": ""}}
+{"data": "\n", "go": {"k": "m", "v": ""}}
+{"data": "# c\n", "go": {"k": "m", "v": ""}}
+{"data": "---\n", "go": {"err": "invalid format"}}
+{"data": "---\na: 1\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "1"}]}}
+{"data": "a: 1\n---\nb: 2\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "1"}]}}
+{"data": "a: 1\n...\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "1"}]}}
+{"data": "- a\n- b\n", "go": {"err": "invalid format"}}
+{"data": "[]\n", "go": {"err": "invalid format"}}
+{"data": "{}\n", "go": {"k": "m", "v": ""}}
+{"data": "{a: 1, b: [x, y]}\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "1"}, {"k": "s", "v": "b"}, {"k": "q", "v": "", "c": [{"k": "s", "v": "x"}, {"k": "s", "v": "y"}]}]}}
+{"data": "github.com:\n    oauth_token: gho_x\n    user: u\n    git_protocol: https\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "gho_x"}, {"k": "s", "v": "user"}, {"k": "s", "v": "u"}, {"k": "s", "v": "git_protocol"}, {"k": "s", "v": "https"}]}]}}
+{"data": "github.com:\n  users:\n    - a\n    - b\n  oauth_token: t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "users"}, {"k": "q", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "b"}]}, {"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}]}}
+{"data": "base: &b\n  oauth_token: tok\ngithub.com: *b\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "base"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "tok"}]}, {"k": "s", "v": "github.com"}, {"k": "a", "v": "b"}]}}
+{"data": "github.com:\n  <<: *missing\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n  oauth_token: *a\n", "go": {"err": "invalid yaml"}}
+{"data": "x: &a v\ngithub.com:\n  oauth_token: *a\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "x"}, {"k": "s", "v": "v"}, {"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "a", "v": "a"}]}]}}
+{"data": "github.com:\n  oauth_token: ~\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "~"}]}]}}
+{"data": "github.com:\n  oauth_token: null\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "null"}]}]}}
+{"data": "github.com:\n  oauth_token:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": ""}]}]}}
+{"data": "github.com:\n  oauth_token: !!str 123\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "123"}]}]}}
+{"data": "github.com:\n  oauth_token: !custom v\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "v"}]}]}}
+{"data": "github.com:\n  oauth_token: |\n    line1\n    line2\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "line1\nline2\n"}]}]}}
+{"data": "github.com:\n  oauth_token: >-\n    a\n    b\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "a b"}]}]}}
+{"data": "github.com:\n  oauth_token: \"a\\tb\\u00e9\"\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "a\tbé"}]}]}}
+{"data": "github.com:\n  oauth_token: 'it''s'\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "it's"}]}]}}
+{"data": "github.com:\n  oauth_token: a\n  oauth_token: b\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "a"}, {"k": "s", "v": "oauth_token"}, {"k": "s", "v": "b"}]}]}}
+{"data": "github.com: {oauth_token: f}\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "f"}]}]}}
+{"data": "github.com:\n\toauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n  oauth_token: t\r\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}]}}
+{"data": "﻿github.com:\n  oauth_token: t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}]}}
+{"data": "github.com:\n  oauth_token: [a, b]\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "q", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "b"}]}]}]}}
+{"data": "github.com:\n  oauth_token: {k: v}\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "k"}, {"k": "s", "v": "v"}]}]}]}}
+{"data": "? [a]\n: b\n", "go": {"k": "m", "v": "", "c": [{"k": "q", "v": "", "c": [{"k": "s", "v": "a"}]}, {"k": "s", "v": "b"}]}}
+{"data": "? complex\n: v\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "complex"}, {"k": "s", "v": "v"}]}}
+{"data": "a: b: c\n", "go": {"err": "invalid yaml"}}
+{"data": "a: 'x\n", "go": {"err": "invalid yaml"}}
+{"data": "a:\n    b: 1\n  c: 2\n", "go": {"err": "invalid yaml"}}
+{"data": "  a: 1\nb: 2\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "1"}]}}
+{"data": "%YAML 1.1\n---\na: 1\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "1"}]}}
+{"data": "%YAML 2.0\n---\na: 1\n", "go": {"err": "invalid yaml"}}
+{"data": "%TAG !e! tag:example.com,2000:\n---\na: !e!x 1\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "1"}]}}
+{"data": "a: *b\nb: &b 1\n", "go": {"err": "invalid yaml"}}
+{"data": "a: &x [1, *x]\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "q", "v": "", "c": [{"k": "s", "v": "1"}, {"k": "a", "v": "x"}]}]}}
+{"data": "&r\nself: *r\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "self"}, {"k": "a", "v": "r"}]}}
+{"data": "h:\n- 1\n- 2\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "h"}, {"k": "q", "v": "", "c": [{"k": "s", "v": "1"}, {"k": "s", "v": "2"}]}]}}
+{"data": "h:\n  - oauth_token: x\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "h"}, {"k": "q", "v": "", "c": [{"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "x"}]}]}]}}
+{"data": "hosts:\n  github.com:\n    oauth_token: t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "hosts"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}]}]}}
+{"data": "a: 1\n--- \nb: [\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "1"}]}}
+{"data": "a: 1\n---\n- : :\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "1"}]}}
+{"data": "é: 1\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "é"}, {"k": "s", "v": "1"}]}}
+{"data": "a: é\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "é"}]}}
+{"data": "\"quoted key\": 1\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "quoted key"}, {"k": "s", "v": "1"}]}}
+{"data": "a: \"x\n  y\"\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "x y"}]}}
+{"data": "a: !!binary aGVsbG8=\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "aGVsbG8="}]}}
+{"data": "a: 0x1F\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "s", "v": "0x1F"}]}}
+{"data": "<<: {x: 1}\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "<<"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "x"}, {"k": "s", "v": "1"}]}]}}
+{"data": "a: @x\n", "go": {"err": "invalid yaml"}}
+{"data": "a: `x\n", "go": {"err": "invalid yaml"}}
+{"data": "- a\nb: 1\n", "go": {"err": "invalid yaml"}}
+{"data": "a:\n- b\n- c\nd: e\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "a"}, {"k": "q", "v": "", "c": [{"k": "s", "v": "b"}, {"k": "s", "v": "c"}]}, {"k": "s", "v": "d"}, {"k": "s", "v": "e"}]}}
+{"data": "ghe.io:  user: u|\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\nghe.io: ghe.io:\n|\n]- x\\\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "s", "v": ""}]}}
+{"data": "'q' ... github.com:\n\"d\" { [\n? k\n>", "go": {"err": "invalid yaml"}}
+{"data": "- x&a:\n- x...  \n}%'q'\n? k*a>\n", "go": {"err": "invalid yaml"}}
+{"data": "null   oauth_token: t {\n#c\n\t[\n...\t  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n... github.com:\n--- null\n#c:&a\ngithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "} \t null\n% | ? k\n...github.com:#c\n  - y}ghe.io:\n  oauth_token: t { null\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'\n'q'\t\n,\n, github.com:     oauth_token: e\n[\n", "go": {"err": "invalid format"}}
+{"data": "~%|\n", "go": {"err": "invalid format"}}
+{"data": "github.com:\nghe.io: |\n    oauth_token: e\n>   user: u &a\n&a\n--- > \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "> #c\n*a |\n...\n,'q'~", "go": {"err": "invalid format"}}
+{"data": "  oauth_token: t\n\"d\"---}\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": ":\n!!str}:\n]\n'q'  oauth_token: t\n*a \\   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": ">...\n", "go": {"err": "invalid yaml"}}
+{"data": "[ \\\n*a\n~ null null\n  oauth_token: t#c*a\n] ? k", "go": {"err": "invalid yaml"}}
+{"data": "? k\n{ github.com:\n#c\\\n*a null\n]    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "- x\n\t%\nghe.io:[!!str\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:    ,\n\t    \n", "go": {"err": "invalid yaml"}}
+{"data": "---\\{\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "null     oauth_token: e\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "null     oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "]     oauth_token: e\n[ !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "][\n|\n~\n", "go": {"err": "invalid yaml"}}
+{"data": "'q' - x ~\n    oauth_token: e\n- x \"d\" &a\n... null - x\n#c    oauth_token: e", "go": {"err": "invalid yaml"}}
+{"data": "{    - x\n  oauth_token: t\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "   #c\n  \n- x|*a\n\\[null\n\t | &a\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\nghe.io: \"d\"\n:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "  oauth_token: t  \nnull\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "[\n,  user: u!!str\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "...  user: ugithub.com:\nghe.io:     oauth_token: e \t\nnull   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "? k\n  - y\n  \n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "k - y"}, {"k": "s", "v": ""}]}}
+{"data": ",>  - y\n%\n   ~ \\\n%[~\n*a&a>\n  oauth_token: t---", "go": {"err": "invalid yaml"}}
+{"data": "? k\"d\"\n[\"d\"", "go": {"err": "invalid yaml"}}
+{"data": "  \ngithub.com:\n]github.com:  oauth_token: t\n  - y ]   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "&a,\ngithub.com:\n}", "go": {"err": "invalid format"}}
+{"data": "!!str!!str  \n!!str---\n, %\n|:!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "\t&a}\n", "go": {"err": "invalid yaml"}}
+{"data": "> null\n--- --- ...\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n    oauth_token: e  oauth_token: t{\n", "go": {"err": "invalid yaml"}}
+{"data": "} null &a\n  oauth_token: t}  user: u\n|...\n  - y\n? k? k---\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "%   \n% {\n,\n- x ? k >\n", "go": {"err": "invalid yaml"}}
+{"data": "*a}\"d\"\n: , !!str\n>   - y\n> ] ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: enull\n{\nghe.io:*a\n*a>    oauth_token: e\ngithub.com:\ngithub.com:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "enull"}]}}
+{"data": "  - y  user: u}\n>'q'\nghe.io:}  \n---\n[ #c\n? k]\n", "go": {"err": "invalid yaml"}}
+{"data": "[ github.com:\n...\\\n}*a%\n}'q'\n>---&a\n}*a\n", "go": {"err": "invalid yaml"}}
+{"data": "'q' #c   ", "go": {"err": "invalid format"}}
+{"data": "...  user: u{\n: > :\n:\n%\nnull&a\n", "go": {"err": "invalid yaml"}}
+{"data": "|\n? k [ >\n|\n}   oauth_token: t\n...]\n", "go": {"err": "invalid format"}}
+{"data": "github.com:\n&a\n: --- |\n", "go": {"err": "invalid yaml"}}
+{"data": "\\    |\n~", "go": {"err": "invalid format"}}
+{"data": "[ ...\n:\n~[|\n!!str#c\n{     oauth_token: e |\n!!str | ,\n", "go": {"err": "invalid yaml"}}
+{"data": "null\n% 'q' %\n*a\n&a\n% % ...\n|\n", "go": {"err": "invalid format"}}
+{"data": "\\\n> ghe.io: #c\n", "go": {"err": "invalid yaml"}}
+{"data": ">\n#c\n- x &a\n,\n*a\n--- } ~\n", "go": {"err": "invalid format"}}
+{"data": "~ |\n&a\n!!str\nghe.io: &a\n>\n", "go": {"err": "invalid yaml"}}
+{"data": "--- |\n- x %\n  oauth_token: t\nnull\n#c null\n", "go": {"err": "invalid format"}}
+{"data": "~ ghe.io:\n% github.com: github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "#c |   - y\n~\n  oauth_token: t[\n  - y\nghe.io:\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "? k\n#c\n|:\n  oauth_token: t ] %\n'q' , ---\n  oauth_token: t\\\t\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n  user: u---\n...ghe.io:\n- x\n*a", "go": {"err": "invalid yaml"}}
+{"data": "%", "go": {"err": "invalid yaml"}}
+{"data": "     oauth_token: t   - y\n? k   - y \\\n\\\\\n} |\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t   - y"}]}}
+{"data": "null\n|   \n    oauth_token: e #c     oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "~ !!str\n  %  \n\\]{\n~\n[...\n[github.com:\\", "go": {"err": "invalid format"}}
+{"data": "\t #c }\n\t   - y\n> ~     oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "\t |\n}}\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "]  user: u\n{\"d\"\n#c~\n    oauth_token: e\n}\n|    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e : \t\n,   \ngithub.com:  - y|\n  - y % - x\n...\n", "go": {"err": "invalid yaml"}}
+{"data": "---- x*a\n", "go": {"err": "invalid format"}}
+{"data": "  user: unull  user: u\n&a\ngithub.com:]\t\n>!!str\nnull\n? k\n", "go": {"err": "invalid yaml"}}
+{"data": "~~\ngithub.com: ...\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u#c,\n]'q'  oauth_token: t\n\"d\"github.com:\n---\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u#c,"}]}}
+{"data": "> } \\", "go": {"err": "invalid yaml"}}
+{"data": "[>}\n~%\n: ] >\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y [ ghe.io:\ngithub.com:", "go": {"err": "invalid format"}}
+{"data": "\t'q'#c\n\\ghe.io:\n  user: u %   user: u\n\"d\"\n\t:\nghe.io:  #c\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y ]\n'q'|", "go": {"err": "invalid format"}}
+{"data": "| 'q'   \n~ {\n  user: u  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "- x\nghe.io: - x\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n  oauth_token: t[\n\t\n%\n? k\n...- x", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e     oauth_token: e\n    oauth_token: e*a? k\n#c - x ? k\n} {\nnull {\n,", "go": {"err": "invalid yaml"}}
+{"data": "'q'\n[>null\n", "go": {"err": "invalid yaml"}}
+{"data": ",\n- xgithub.com:\n%\\---\n: \"d\"\n~- x\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'  - y\n'q'\n\\  oauth_token: t[", "go": {"err": "invalid yaml"}}
+{"data": "|\n> |\n\t ,\n&a ,\n]\n", "go": {"err": "invalid yaml"}}
+{"data": "  \n:ghe.io:    oauth_token: e\n{\n  - y \\\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "&a ? k - x\n}\n>'q'  \n~\n!!str  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "null  |\n#cgithub.com:- x\n- x |", "go": {"err": "invalid format"}}
+{"data": "\t  user: u  user: u\n>  !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y %\n", "go": {"err": "invalid format"}}
+{"data": "- x? k  \n\\   \n    oauth_token: e\n  - y,%\n? k ]\n{]'q'\n", "go": {"err": "invalid yaml"}}
+{"data": ":>\n, } - x\n\\\ngithub.com: |\n", "go": {"err": "invalid yaml"}}
+{"data": "#c ---\n  user: u\n\t[[\n]github.com:,\n  - y   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "~\n    oauth_token: e\n> &a\n#c\n,   - y\n", "go": {"err": "invalid yaml"}}
+{"data": ",github.com:[\n:\n[\nghe.io:\n'q'|\n, \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "---\n~\n}\n[|    oauth_token: e", "go": {"err": "invalid yaml"}}
+{"data": "~---\n,\n\t\n  oauth_token: t\n\\ ... \t\n\\ghe.io:", "go": {"err": "invalid yaml"}}
+{"data": "\t >\n--- !!str\n  - y  oauth_token: t  \n} &a [\n\\  ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n&a#c\n!!str      \n? k \"d\" ...\n: ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "[ - x\n| ~   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: :\n\"d\"\n    oauth_token: e~\n  - y}", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\n    oauth_token: e%!!str\ngithub.com:[    oauth_token: e\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}, {"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e%!!str"}]}}
+{"data": "  \nghe.io: [ %\n&a#c]\n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "---}---\n", "go": {"err": "invalid format"}}
+{"data": "ghe.io:\n:   oauth_token: t\n- x :\n} !!str\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": ",   - y [\nghe.io:[:\n    oauth_token: e'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e*a\n\t%\n|\n,\n  \n|\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y   - y |\n    oauth_token: e\n*a['q'\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" #c ---\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "#c\n  - y ]\n[ [   user: u\n  - y\n... #c\n&a!!str\n", "go": {"err": "invalid format"}}
+{"data": ">   user: u\n*a---\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "\t ghe.io: \"d\"\n  oauth_token: t~\n  - y %\n- xnull'q'\n...*a}\n", "go": {"err": "invalid yaml"}}
+{"data": "#c ? k %\n", "go": {"k": "m", "v": ""}}
+{"data": "github.com: --- - x\n]\n[,\n:\n%\nnull'q'|\n", "go": {"err": "invalid yaml"}}
+{"data": "- x ? k\ngithub.com:\n{*a\n[~", "go": {"err": "invalid yaml"}}
+{"data": "...\n~\n", "go": {"err": "invalid yaml"}}
+{"data": "null}#c\n!!str \t ? k", "go": {"err": "invalid format"}}
+{"data": "\"d\"  oauth_token: t", "go": {"err": "invalid yaml"}}
+{"data": ">\n}   user: u", "go": {"err": "invalid yaml"}}
+{"data": "#c     oauth_token: e\n:>#c\n{%\n%\n> ]\n", "go": {"err": "invalid format"}}
+{"data": "null|  user: u\nghe.io:\t'q'\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "null|  user"}, {"k": "s", "v": "u"}, {"k": "s", "v": "ghe.io"}, {"k": "s", "v": "q"}]}}
+{"data": "- x\ngithub.com:\n  \n  oauth_token: t:\n{\\\n", "go": {"err": "invalid yaml"}}
+{"data": "%     oauth_token: e\n&a %   \n\\ ]\n#c\n'q'~\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t---\n!!str\n#c[\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t---"}]}}
+{"data": "&a\n  - y >\n|!!str*a\n{\n>\n", "go": {"err": "invalid yaml"}}
+{"data": "      %\n  - y  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "   'q' ...\n  oauth_token: t\n? k:null\n", "go": {"err": "invalid yaml"}}
+{"data": "]\n}\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t \t\n, ...\n% :\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\n!!str ghe.io: \\\n&a\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n:   user: u\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "{ \t github.com:\n- x ? k\n,null'q'", "go": {"err": "invalid yaml"}}
+{"data": ": 'q'\n    oauth_token: e\n~,\n}null{\n]\\null\n", "go": {"err": "invalid yaml"}}
+{"data": "| ? k\nghe.io:     oauth_token: e #c\n|>github.com:\n    oauth_token: e\"d\"\"d\"\n\"d\" *a\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y#cnull\n- x \t\n[\n", "go": {"err": "invalid format"}}
+{"data": "   >\n~null  oauth_token: t\n  \n", "go": {"err": "invalid format"}}
+{"data": "---\n,  \n:\nghe.io:ghe.io:ghe.io:\n:\t>\n% }", "go": {"err": "invalid yaml"}}
+{"data": "!!str\n", "go": {"err": "invalid format"}}
+{"data": "!!str\n*a ,   - y\n......\\\n--- ? k\n&a ? k\n", "go": {"err": "invalid format"}}
+{"data": "null    oauth_token: e\n, - x ]\n[ ? k |\n", "go": {"err": "invalid yaml"}}
+{"data": "- x\n, ... :\n%|'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n  - y>%\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "github.com:\n  \n[\n|\n}|\n#c", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t    \n] &a\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "&a\n", "go": {"err": "invalid format"}}
+{"data": "\\\n", "go": {"err": "invalid format"}}
+{"data": "  oauth_token: t ...\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t ..."}]}}
+{"data": "\"d\"\n? k\n*a\n", "go": {"err": "invalid format"}}
+{"data": "    oauth_token: e\n> --- |\n!!str ...   oauth_token: t\n*a    \t\nnull %\n#cnull? k\n", "go": {"err": "invalid yaml"}}
+{"data": "{\n,:\nghe.io:\n[>", "go": {"err": "invalid yaml"}}
+{"data": "\t \t\n{ }\n>\n", "go": {"err": "invalid yaml"}}
+{"data": "---\n\"d\" : :\n  user: u\n\t :   \n{\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\nnull  - y\n? k &a {\n  oauth_token: t ... *a\n", "go": {"err": "invalid yaml"}}
+{"data": "null\t\n? k\t  \n#c   oauth_token: t |\n    oauth_token: e*a  oauth_token: t\n>\n!!str\t\n", "go": {"err": "invalid format"}}
+{"data": "github.com:*a\n!!str\n", "go": {"err": "invalid format"}}
+{"data": "  user: u\n}\\\nnull[    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "&a}null\n    oauth_token: e   user: u\nghe.io:   - y\ngithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n? k\n  user: u\"d\":\n", "go": {"err": "invalid yaml"}}
+{"data": "--- ~\n%github.com:*a\n[  oauth_token: t\n{\n{   user: u }\n", "go": {"err": "invalid yaml"}}
+{"data": ">,  \n   'q' null\n? k\ngithub.com:&a%\n| ~\n{'q'", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n%\n\t ghe.io: :\n", "go": {"err": "invalid yaml"}}
+{"data": "| ? k &a\n- x #c\n]---\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "... : !!str\n  oauth_token: t\n]{---\n    oauth_token: e&a\n", "go": {"err": "invalid yaml"}}
+{"data": "[ ...\n\"d\"&a]\n~ ... \t\n--- :\n", "go": {"err": "invalid yaml"}}
+{"data": "null\n  - y \"d\"\n]\n", "go": {"err": "invalid format"}}
+{"data": "github.com: ] !!str\n: &a }\n", "go": {"err": "invalid yaml"}}
+{"data": "|   - y\n&a\n>!!str[\n\"d\" } [\n", "go": {"err": "invalid yaml"}}
+{"data": ">]~\n  - y\n   - x 'q'\n}...\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "*a   oauth_token: t\n- x\n\"d\" #c &a\nnull ]\n]\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:ghe.io:\n|\ngithub.com:\n? k   user: u %\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "ghe.io:ghe.io"}, {"k": "s", "v": ""}, {"k": "s", "v": "github.com"}, {"k": "s", "v": ""}, {"k": "m", "v": "", "c": [{"k": "s", "v": "k   user"}, {"k": "s", "v": "u %"}]}, {"k": "s", "v": ""}]}}
+{"data": "\\ ...\n...\n'q' \"d\"\n&a#c\n", "go": {"err": "invalid format"}}
+{"data": "{}  - y\n  - y ,\n    oauth_token: e\n:", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t \"d\"   - y", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t \"d\"   - y"}]}}
+{"data": "#cgithub.com:\n\"d\" >\n:]#c\n>&a\n\"d\"\n", "go": {"err": "invalid format"}}
+{"data": "      ~\n", "go": {"err": "invalid format"}}
+{"data": "  ...]\n    oauth_token: e\"d\"\n#c ~\n&a!!str[\n%\n  ", "go": {"err": "invalid yaml"}}
+{"data": "github.com: \t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "s", "v": ""}]}}
+{"data": "null'q'*a\n  #c\nghe.io: &a github.com:\n\t,\n!!str!!str  user: u", "go": {"err": "invalid format"}}
+{"data": "null >\n    oauth_token: e\n'q'   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y\n[ null\n}|*a\n[\n  - y\n}\n", "go": {"err": "invalid format"}}
+{"data": "...---\n  - y github.com: \t\n", "go": {"err": "invalid yaml"}}
+{"data": "]\n:   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\t---\n...\n#c{\n\\\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\n>\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "- x\n  \n%\n:{? k\n\t :\n", "go": {"err": "invalid yaml"}}
+{"data": "[ %\n  - y\n!!str\n    oauth_token: e , \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "~\n", "go": {"err": "invalid format"}}
+{"data": "|'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\\'q'\n  oauth_token: t}\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t \t - x\n- x\n    oauth_token: egithub.com:\n> github.com:\n{  user: u\n{ [ ,\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t \t - x"}]}}
+{"data": "---#c:\n'q'!!str%", "go": {"err": "invalid yaml"}}
+{"data": "  \"d\"\n]\n\t- x- x\n% *a\n", "go": {"err": "invalid yaml"}}
+{"data": "} 'q' %\n{\n'q' [ >\n? k,\n,\n| %", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t |\n--- \"d\" \"d\"\n&a  \n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t |"}]}}
+{"data": "? k---\n[,\n: !!str\n  - y {\n|\n[\\\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"null  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "[\t  - y\n[*aghe.io:\n  user: u    oauth_token: e\n: |\n---github.com:]\n? k   \n", "go": {"err": "invalid yaml"}}
+{"data": "%\\\"d\"\n}\n? k  oauth_token: t\n,\n- x\nghe.io:    oauth_token: e*a\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n--- ~ ]\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "    oauth_token: e\n,\ngithub.com: 'q'\n~{'q'\n  user: u&a\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "~\n'q'\t\n  - y&a\n  oauth_token: t\n\"d\"   \n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "{ ? k ...\n> | ghe.io:\n\\ *a     oauth_token: e\n#c\nghe.io: #c \"d\"\n  - y!!strnull\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'*a\n", "go": {"err": "invalid format"}}
+{"data": "]\n", "go": {"err": "invalid yaml"}}
+{"data": ",:\n[ 'q' ~\nnull\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "*a,\n'q' |\n- x      oauth_token: e\n[\n\\? k\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\t\"d\"\n>  - y\n#c\n...\n[\n~ ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "'q',\n", "go": {"err": "invalid format"}}
+{"data": "  user: u\n\tghe.io:\n~\n\t\n{ ,\nnullghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str  \n!!str : ghe.io:\n> ~ [\n]github.com:\nnull ? k     oauth_token: e\n!!str", "go": {"err": "invalid yaml"}}
+{"data": "  - y &a", "go": {"err": "invalid format"}}
+{"data": "%\n  oauth_token: t \"d\" *a\n---\\\n...:\n    oauth_token: e:\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str\n", "go": {"err": "invalid format"}}
+{"data": "\"d\"github.com:,\n[\n!!str\n, >", "go": {"err": "invalid format"}}
+{"data": "  oauth_token: t github.com:\nnull\n  user: u   \n", "go": {"err": "invalid yaml"}}
+{"data": "null\n*a\n,,? k", "go": {"err": "invalid format"}}
+{"data": "github.com:[\n", "go": {"err": "invalid format"}}
+{"data": "%\n  user: u\n  \n[ | *a\n", "go": {"err": "invalid yaml"}}
+{"data": "[ #c\n[\"d\"\nghe.io: {\n\\ , *a\n  oauth_token: t null   \n", "go": {"err": "invalid yaml"}}
+{"data": "'q' ...\n} \\     oauth_token: e\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "| ]   oauth_token: t\n---\n%}\n|\n", "go": {"err": "invalid yaml"}}
+{"data": "&a!!str  user: u\n  oauth_token: t\n\\>github.com:\n~\n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\nnull? k#c", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "{\n", "go": {"err": "invalid yaml"}}
+{"data": "null ]\n\"d\"\n\t#c\n\\ , null\nnull\n\t  user: ugithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io: \"d\"\nghe.io:\n}\n? k\n]\n", "go": {"err": "invalid yaml"}}
+{"data": "&a 'q'\n\"d\" ... !!str\ngithub.com:}\n| github.com:\n: } ? k\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" \t #c\n\"d\"null    oauth_token: e\n? k null ~\n", "go": {"err": "invalid format"}}
+{"data": "? k   oauth_token: t   oauth_token: t\n|\n{ ,\ngithub.com:\"d\"null\n", "go": {"err": "invalid yaml"}}
+{"data": "%---\n}\n", "go": {"err": "invalid yaml"}}
+{"data": "#c\ngithub.com:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "s", "v": ""}]}}
+{"data": "~ 'q' !!str\n\"d\"*a\n---\n} 'q'\n] %\n", "go": {"err": "invalid format"}}
+{"data": "&a\\'q'\n}\n,&a|\n>\t", "go": {"err": "invalid yaml"}}
+{"data": ">!!str\n    oauth_token: e\\\n!!str|github.com:\n--- \\ #c\n", "go": {"err": "invalid yaml"}}
+{"data": "&a ~\n  - y - x\n  user: u - x\n:\"d\"\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": ", \"d\" - x\nnull#c\n  user: u !!str ~\n\t 'q' 'q'\n...'q']\nnull   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "]     oauth_token: e\n&a  - y\n:- x[\n", "go": {"err": "invalid yaml"}}
+{"data": "}\nghe.io:*a>\n  - y\n{ \t ---\ngithub.com:\n*a %\n", "go": {"err": "invalid yaml"}}
+{"data": ", null   \n  user: u]\n  - y % null\n&a  user: ugithub.com:\n|\n", "go": {"err": "invalid yaml"}}
+{"data": "}|\n%? k|\n- x --- #c\n... ...\n", "go": {"err": "invalid yaml"}}
+{"data": "--- #c :\nghe.io:\n\\github.com:---\n] github.com: ghe.io:\n\\ ...     oauth_token: e\nghe.io:...\n", "go": {"err": "invalid yaml"}}
+{"data": "---:\n...\n\\\n%\nghe.io:\t&a\n  - y%", "go": {"err": "invalid yaml"}}
+{"data": "'q'~:\n{\n    oauth_token: e , |\n", "go": {"err": "invalid yaml"}}
+{"data": "]'q'", "go": {"err": "invalid yaml"}}
+{"data": "]\n? k  - y}\n] , #c\n", "go": {"err": "invalid yaml"}}
+{"data": ": ... >\n%\n- x |\n~\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"!!str\n", "go": {"err": "invalid format"}}
+{"data": "~", "go": {"err": "invalid format"}}
+{"data": "- x\n  - y\n~     oauth_token: e\n,,\n]\nnull&a\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e    oauth_token: e\n  }null\n    oauth_token: e\n    oauth_token: e\n\"d\"   user: u github.com:", "go": {"err": "invalid yaml"}}
+{"data": "> ] %\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e :\n? k\n\\\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"- x", "go": {"err": "invalid yaml"}}
+{"data": "\t\n*a  \n!!str , github.com:\n{\n'q'? k\n, \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "}    *a", "go": {"err": "invalid yaml"}}
+{"data": "\t | null\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e ~\n- x 'q'\n? k \"d\"\n    oauth_token: e*a&a\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e ~"}]}}
+{"data": "... | ]\n|\n,[\n", "go": {"err": "invalid yaml"}}
+{"data": "|\n", "go": {"err": "invalid format"}}
+{"data": "\t\nghe.io:~ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "   ? k\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "k"}, {"k": "s", "v": ""}]}}
+{"data": "|#cghe.io:\n\t ,   user: u\n{ \\\n", "go": {"err": "invalid yaml"}}
+{"data": ", }   oauth_token: t\n!!str\n> 'q' #c\n", "go": {"err": "invalid yaml"}}
+{"data": "] *a", "go": {"err": "invalid yaml"}}
+{"data": "{- x'q'\n\\---? k\n> [\n>\n", "go": {"err": "invalid yaml"}}
+{"data": "{  - y'q'\n*a|\n%", "go": {"err": "invalid yaml"}}
+{"data": "&a >\n    - y\n? k \"d\"", "go": {"err": "invalid format"}}
+{"data": "\\ #c   oauth_token: t\n%\n... >\n- x", "go": {"err": "invalid yaml"}}
+{"data": "% github.com: \t\n}\n!!str}\ngithub.com:\n&a \\     oauth_token: e\n? k , ~\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t  oauth_token: t\n[ ? k\n> 'q' %\n  \n", "go": {"err": "invalid yaml"}}
+{"data": "]}\n    oauth_token: e : #c\n!!str } ~\n    oauth_token: e:\n*a|\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\nghe.io:\n>- x\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "| [\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: ] }\n", "go": {"err": "invalid yaml"}}
+{"data": "| &a\n  user: u&aghe.io:\n:#c}\n!!str%#c\ngithub.com: } 'q'\nghe.io:~&a\n", "go": {"err": "invalid yaml"}}
+{"data": "&a !!str   user: u\n[    null\n*a},\n!!str? k\n", "go": {"err": "invalid yaml"}}
+{"data": ": | \t\n}:!!str\ngithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str\n  oauth_token: t\n| | *a\n", "go": {"err": "invalid yaml"}}
+{"data": "null\n'q'\n\t#c\n>%\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e]\n  oauth_token: t   user: u\n{ *a\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e]"}]}}
+{"data": "~\n? k\n'q' ~ null", "go": {"err": "invalid format"}}
+{"data": "...{\nnull\n- x   user: u\n   % \t\n", "go": {"err": "invalid yaml"}}
+{"data": "null #c\n*a\nnull\n&a ? k   - y\n---\n\"d\"     oauth_token: e\n", "go": {"err": "invalid format"}}
+{"data": "{]\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n>", "go": {"err": "invalid yaml"}}
+{"data": "? k\n  user: u --- &a\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n*a\n{&a\n", "go": {"err": "invalid yaml"}}
+{"data": "? k\n*a\n  - y[|\nghe.io:", "go": {"err": "invalid yaml"}}
+{"data": "|\n{\n%]\n", "go": {"err": "invalid yaml"}}
+{"data": "- x\n\t!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "] &a\n  oauth_token: t\n\"d\"&a\n]\t\t\n[\n", "go": {"err": "invalid yaml"}}
+{"data": ", !!str >\n  user: u\n'q' } *a\n", "go": {"err": "invalid yaml"}}
+{"data": "#c*a\n>...>\ngithub.com: ghe.io: \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "}   oauth_token: t ...\n%~\n", "go": {"err": "invalid yaml"}}
+{"data": "null 'q'\n,\n!!str } github.com:\n~:\\\n", "go": {"err": "invalid yaml"}}
+{"data": "%\n---\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "}- x\n#c\n  oauth_token: t }\n{ *a\n}", "go": {"err": "invalid yaml"}}
+{"data": "%{~\n}!!strghe.io:\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "  user: u\n~[\n---\n? k\n... *a \\\n    oauth_token: e   user: u", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "]\n: github.com:\n~\n", "go": {"err": "invalid yaml"}}
+{"data": "... : !!str\n   *a   oauth_token: t\n---\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t|\n\\|  user: u\n\\%null\nghe.io:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t|"}]}}
+{"data": "- x >\n!!str !!str }\n| github.com: github.com:", "go": {"err": "invalid yaml"}}
+{"data": "  - y%\\\n, %\nnull\n  - y #c   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y ,\n  - yghe.io:  oauth_token: t\n| \t github.com:\ngithub.com:\n---\n>? k\n", "go": {"err": "invalid yaml"}}
+{"data": "\t>\n| github.com:\nnull   oauth_token: t\ngithub.com:   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": ":\n#c\n#c!!str]\n... *a &a\n", "go": {"err": "invalid yaml"}}
+{"data": "%     oauth_token: e\n       oauth_token: e [\nghe.io: ---   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "- x\n? knull\n\"d\"'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "  #c~\n", "go": {"k": "m", "v": ""}}
+{"data": ",:\n'q'\n{\t\n", "go": {"err": "invalid yaml"}}
+{"data": "> 'q'\n  - y*a|\n  oauth_token: t&a~\n? k - x |\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y {\n...#c", "go": {"err": "invalid format"}}
+{"data": "--- }\n  user: u\nnull\t[\n--- *a *a\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "'q' &a     oauth_token: e\n}\n:  - ynull\ngithub.com:   - y [\n   ...\n", "go": {"err": "invalid yaml"}}
+{"data": "null   oauth_token: t\n? k \"d\"   oauth_token: t\n>%>\n", "go": {"err": "invalid yaml"}}
+{"data": "#c {\n]? k\n- x 'q'   user: u\ngithub.com:\n  user: u\n*a", "go": {"err": "invalid yaml"}}
+{"data": "[ ]\n---\"d\"#c\n  user: u", "go": {"err": "invalid yaml"}}
+{"data": "... > ~\n:,\nnull null ...\n% {\n{\nnull\t\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:- x*a\n*a 'q'   oauth_token: t\nghe.io:---? k\n}   - y\n---\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n% > >\n--- \"d\"\n? k]\n\t null\n", "go": {"err": "invalid yaml"}}
+{"data": "]\n? k,\nnull \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "? k\\\n~\\\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\ngithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n...\n%!!str\n|github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": ">\n---'q'[\n", "go": {"err": "invalid format"}}
+{"data": "\\ ghe.io: &a\n'q' - x %\n  \n>     oauth_token: e\n> [\n... | &a", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\\\n  - y #c   \n{&a\n| github.com:\n]github.com:'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "}\nnull ]\n#c   user: u {\n  oauth_token: t", "go": {"err": "invalid yaml"}}
+{"data": "github.com:   - y {\n: }\n[\n  user: u   oauth_token: t \\", "go": {"err": "invalid yaml"}}
+{"data": "\\~\n\t\n", "go": {"err": "invalid format"}}
+{"data": "- xnull\n&a\n  user: u\n>\n  user: u{]\n", "go": {"err": "invalid yaml"}}
+{"data": "} ghe.io:\n{    oauth_token: e&a\n  - ygithub.com:&a\n:   - y\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "{\n#c,:\n: } ? k\n| {   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "% |\n\"d\"*a  - y", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\t---\n>\n]\\ghe.io:\n  - y    oauth_token: e\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t\t---"}]}}
+{"data": ",\n~  user: u\ngithub.com:\n  user: u \\ null\n  oauth_token: t\n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "*a~? k\n\t\n~\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "  user: u null ? k\n\\\n---     oauth_token: e ,\n    oauth_token: e  - y\n> &a\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u null ? k"}]}}
+{"data": "null   - y |\n", "go": {"err": "invalid format"}}
+{"data": "null]{\n  user: u   - y\n:~\n", "go": {"err": "invalid yaml"}}
+{"data": ",\ngithub.com:%\n:\n~ - x   user: u\n~     oauth_token: e\n%>\n", "go": {"err": "invalid yaml"}}
+{"data": "- x\n:\n    oauth_token: e\n: github.com:\n{\t\n", "go": {"err": "invalid yaml"}}
+{"data": "*a}...\n  - y'q'---\n\t { !!str\n- x", "go": {"err": "invalid yaml"}}
+{"data": "'q'    ...\n", "go": {"err": "invalid format"}}
+{"data": ",...\n\"d\"\t  oauth_token: t\n? k\n% }\n", "go": {"err": "invalid yaml"}}
+{"data": "  - x", "go": {"err": "invalid format"}}
+{"data": "---     oauth_token: e ~\n~ >\n%!!strgithub.com:\n!!str,|\n? k ---\n\t\n", "go": {"err": "invalid yaml"}}
+{"data": "#c~{\n? k\\\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "k\\"}, {"k": "s", "v": ""}]}}
+{"data": "  user: u !!str &a\n...\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u !!str &a"}]}}
+{"data": "  user: u  oauth_token: t\nnull ~ ]\n\t ...\n\t\\\n- x\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\n  oauth_token: t {   \n\"d\" ] \\\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n   *a\n&a 'q' 'q'\n...   - y   user: u\n| ]", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t *a"}]}}
+{"data": "> }\n  oauth_token: t\n...{\n  oauth_token: t#c- x\n", "go": {"err": "invalid yaml"}}
+{"data": "- x :\nnull 'q' github.com:\n>|\ngithub.com:  - y\n   ... - x\n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "{\n\t % :", "go": {"err": "invalid yaml"}}
+{"data": "? k>\n  user: u}\n  user: u\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": "null &a %\nghe.io:   oauth_token: t   user: u\n---    oauth_token: e\n...\t\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" \t\n,---\n  - y ---\n", "go": {"err": "invalid format"}}
+{"data": "] { ,\n    oauth_token: e\n  - y \"d\"\n---\n  - y\\\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "&a    oauth_token: e'q'\n| !!str ,\n{\n| {\n~   oauth_token: t 'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n- x     oauth_token: e \\\n: }\n}  - y\nnull  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "|{\n  user: u *a\n  \n!!str>", "go": {"err": "invalid yaml"}}
+{"data": "~? k\n? k \t   oauth_token: t\n... ]\n", "go": {"err": "invalid yaml"}}
+{"data": "   - x\n>[\n{   oauth_token: t\n\"d\"\n\\%\n  - y  \n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n---\n,  oauth_token: t,\n? k? k\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u !!str\n  - x\n--- --- {\n*a   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" [\n|\n:- x---\n  - y\\'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "% ...\n  - y github.com: [\n", "go": {"err": "invalid yaml"}}
+{"data": "  \n", "go": {"k": "m", "v": ""}}
+{"data": "'q'? k#c\n~\n... ghe.io: 'q'\n[ ,\n{\n", "go": {"err": "invalid yaml"}}
+{"data": "~   - y\n", "go": {"err": "invalid format"}}
+{"data": "&a\ngithub.com:\\  \n'q' \"d\"\n'q'[]\n? k #c\n!!str", "go": {"err": "invalid format"}}
+{"data": "    - y\n]]\nghe.io:\n...\n~", "go": {"err": "invalid format"}}
+{"data": "    oauth_token: e\t{\ngithub.com: 'q' \\\n~\ngithub.com:ghe.io:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e\t{"}]}}
+{"data": "null\n  - y\nnull ghe.io: [\n", "go": {"err": "invalid yaml"}}
+{"data": "...%%\n", "go": {"err": "invalid format"}}
+{"data": "'q' %\n{#c[\n~\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n---\n  - y \"d\"", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "ghe.io"}, {"k": "s", "v": ""}]}}
+{"data": "  oauth_token: t >\n[ \\ \"d\"\n!!str github.com: >\n*a &a\n&a #c\nghe.io:]    oauth_token: e", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t >"}]}}
+{"data": "%\n\\~\n!!strgithub.com:\n&a\"d\",\n%\n    \n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n", "go": {"err": "invalid yaml"}}
+{"data": ":\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io: %\n  user: u ,   - y\n\\\n&a\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n]  - y\n\\,}\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str}\n", "go": {"err": "invalid yaml"}}
+{"data": "~   - y |\n", "go": {"err": "invalid format"}}
+{"data": "github.com:\n  oauth_token: t  \ngithub.com:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}, {"k": "s", "v": "github.com"}, {"k": "s", "v": ""}]}}
+{"data": "... ... ,", "go": {"err": "invalid yaml"}}
+{"data": "*a&a\n  user: u    oauth_token: e\n*a %\n\t ,\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str\n", "go": {"err": "invalid format"}}
+{"data": "- x ] ~\n!!str [ >\n% - x \\\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y\n'q'\n]\n|\n", "go": {"err": "invalid format"}}
+{"data": "null#c- x\n\t\n\\ #c\n  - y\n: *a \\\n? k #c |\n", "go": {"err": "invalid format"}}
+{"data": "% \t {\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n}\nnull\n  - y >\n!!str\n", "go": {"err": "invalid format"}}
+{"data": "*a\n}~\n", "go": {"err": "invalid yaml"}}
+{"data": "#c\n}#c\n? k   user: u ghe.io:\nghe.io:*a{\n", "go": {"err": "invalid yaml"}}
+{"data": "null github.com:\n~---...\n#c ... }\n, |\n---\n  oauth_token: t {\n", "go": {"err": "invalid yaml"}}
+{"data": "  \n? k~\n---? k\n'q'   - y\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "]\n&a\nghe.io:\n%\n[ ghe.io: ---\n--- 'q'", "go": {"err": "invalid yaml"}}
+{"data": "% null\n: \t\n    oauth_token: e", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" ? k\n---\n}\n!!str null\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io: github.com:\nghe.io:\n- x\n!!str", "go": {"err": "invalid yaml"}}
+{"data": "~ ---\n&a\n", "go": {"err": "invalid format"}}
+{"data": "null[\n} | \"d\"\n[\n", "go": {"err": "invalid format"}}
+{"data": "]\n  user: u\n} null\n", "go": {"err": "invalid yaml"}}
+{"data": "~~\n---\n}\n]ghe.io:\n  user: u    !!str", "go": {"err": "invalid format"}}
+{"data": "\"d\"\n", "go": {"err": "invalid format"}}
+{"data": "\\   oauth_token: t\n---\n> github.com:\n: - x ,\n[\n,\t  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "nullgithub.com:ghe.io:\n   ? k\n~  user: u\n>  *a\n  user: u#c", "go": {"err": "invalid yaml"}}
+{"data": ":\n~\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\nnull\nnull > }\n{\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "| [     oauth_token: e\n? k\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n\"d\"]", "go": {"err": "invalid format"}}
+{"data": "ghe.io:? k,\n*a [ !!str\n\t", "go": {"err": "invalid format"}}
+{"data": "ghe.io:\n  \n*a\n  user: u } &a\n|\n", "go": {"err": "invalid yaml"}}
+{"data": "\\ \t 'q'\ngithub.com:,\n  - y &a #c\n|\nghe.io:*a\n    oauth_token: e!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "] #c   oauth_token: t\ngithub.com:\n  oauth_token: t >   - y\n\t &a %\n&a&a\\\n  - y{null\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\n\"d\" !!str\n...!!str:\nnull", "go": {"err": "invalid yaml"}}
+{"data": "---\n\\...\n% !!str \t", "go": {"err": "invalid format"}}
+{"data": "\"d\"}\n    oauth_token: t!!str\n'q'\nghe.io:\n", "go": {"err": "invalid format"}}
+{"data": "\"d\" - x     oauth_token: e\n*a\n'q'}~\n,null}\n", "go": {"err": "invalid yaml"}}
+{"data": "#c:? k\n\t  \n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n? k\n{:\n%#c\n\"d\" 'q'\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "%\n? knull\n? k>,", "go": {"err": "invalid yaml"}}
+{"data": "\t...\n\"d\" #c\n] ghe.io: *a\n:   - y !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"ghe.io:#c\n'q'  ", "go": {"err": "invalid format"}}
+{"data": "#c\n}\n: \"d\" *a\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n    oauth_token: enullnull\n{\nghe.io: github.com: %\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io: { #c\n", "go": {"err": "invalid yaml"}}
+{"data": "  \n...\n}\n'q'%  oauth_token: t\n~\n  user: u &a\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y>\n>\n    oauth_token: e ? k >\n}*a\n", "go": {"err": "invalid format"}}
+{"data": "\t ? k #c\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "&a  oauth_token: t\n\t \t \t", "go": {"err": "invalid yaml"}}
+{"data": "*aghe.io:[\n    oauth_token: e\n!!str | >\n\\  :\n{---\n", "go": {"err": "invalid yaml"}}
+{"data": "&a\n#c*a", "go": {"err": "invalid format"}}
+{"data": "---github.com:\n\\\n>   user: u\n  \n\t\n\\ ,", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n~\"d\"\n&a - x\n!!str\n'q'\n{ ghe.io: |\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y\n> ~\n    oauth_token: t>\n", "go": {"err": "invalid yaml"}}
+{"data": "~}!!str\n\"d\"\n\t\n--- ---\n", "go": {"err": "invalid format"}}
+{"data": "#c%\n  oauth_token: t\n&a,\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "[\n\\ ghe.io:\nnull\n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "[ --- [\n[  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "? k ]\n\t [\n]  oauth_token: t\n{\n| ... ...\n", "go": {"err": "invalid yaml"}}
+{"data": "> } ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "null&a\n}\n] ] }\n[ ,\n", "go": {"err": "invalid format"}}
+{"data": "...\n  :\nghe.io: \"d\" ? k\nghe.io:\n  user: u\n\\'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n#c\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": ",  - ynull\n- x...\ngithub.com: \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "null , ]\n} >\n#c\n  oauth_token: t 'q'\n", "go": {"err": "invalid format"}}
+{"data": "  \n%\nghe.io: github.com:\n\t ...\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n     oauth_token: t   user: u\n  \n\"d\"\n  - y\n&a\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "- x  oauth_token: t...\n>\n", "go": {"err": "invalid yaml"}}
+{"data": ",\n[%%\n", "go": {"err": "invalid yaml"}}
+{"data": "[\"d\"\n,\\\n- x\n  oauth_token: t !!str\n&a\nghe.io:~\\\n", "go": {"err": "invalid yaml"}}
+{"data": ": *a {\n:  - y? k", "go": {"err": "invalid yaml"}}
+{"data": "\t\n,     oauth_token: e {\n  oauth_token: t !!str ,\n, {\n  \n|\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y[\n  user: u   - y }\n? k ghe.io: github.com:\n  oauth_token: t  user: ughe.io:\n{   oauth_token: t ? k", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\"d\"]\n\t \"d\"   user: u\n&a ghe.io:\n#c *a ]\n  - y { - x\n? k%", "go": {"err": "invalid yaml"}}
+{"data": ",\n}%>\n  user: u\n   [ \"d\"\n>\"d\">\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y > ]\n  user: u~\n  oauth_token: t]null\n{]", "go": {"err": "invalid yaml"}}
+{"data": "| - x ]\n!!str #c\n#c? k  - y\n| ghe.io:\n%\n  - y !!str", "go": {"err": "invalid yaml"}}
+{"data": "  user: u }\n  oauth_token: t 'q' *a\n? kghe.io:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u }"}, {"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t 'q' *a"}]}}
+{"data": "null\ngithub.com::\ngithub.com:\n\"d\"  \n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "%\n--- \"d\"\n> ? k\n,\n, { ]\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n- x---:\n", "go": {"err": "invalid format"}}
+{"data": "}- x\n~ ghe.io:\n|\n>~github.com:\n? k    oauth_token: e\n  - y }\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'...", "go": {"err": "invalid format"}}
+{"data": "---- x%\n~|\n  user: u[\n? k {\n::\n", "go": {"err": "invalid yaml"}}
+{"data": "#c #c\n", "go": {"k": "m", "v": ""}}
+{"data": "  - y   user: u {\n~ ghe.io:\n---\"d\"*a\n'q'github.com:\n  oauth_token: t {\nghe.io: , &a\n", "go": {"err": "invalid format"}}
+{"data": "\\%\n'q'\n&a >   oauth_token: t\n>   oauth_token: t ,\n  oauth_token: t {   user: u", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:,#c\n|~\"d\"\n>\n  \n  user: u\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": ",{github.com:\n#c!!str\n[ghe.io:%\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "~\n  'q'    oauth_token: e\nnull%\n  - y'q'~\n- x\n", "go": {"err": "invalid yaml"}}
+{"data": "{\n}&a\n:---!!str\n", "go": {"k": "m", "v": ""}}
+{"data": ":     oauth_token: e ,\nghe.io: % &a\n  oauth_token: t\"d\"\t\n,\n  oauth_token: t\nnull ...\n", "go": {"err": "invalid yaml"}}
+{"data": "? k\\\n  >\n? k null\n\t~  user: u\n---\t\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n? k? k>\n\t", "go": {"err": "invalid yaml"}}
+{"data": "- x\n]\n*a\n  - y #c\n,\n", "go": {"err": "invalid yaml"}}
+{"data": "&a \t ? k\n:\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "~\n,\n", "go": {"err": "invalid format"}}
+{"data": "    oauth_token: e % :\n,#c\n   \t\n\\     oauth_token: e ,\ngithub.com: 'q' \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n  user: u\n", "go": {"err": "invalid format"}}
+{"data": "!!str     oauth_token: e !!str\n\t}}\n*a\n- x &a\n? k     oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "&a\n'q'~[\n", "go": {"err": "invalid format"}}
+{"data": "[*a>\n[   oauth_token: t   \n...  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "%github.com:\ngithub.com:  {\n- x\n    oauth_token: e%\n[ *a\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n| , ---\n    oauth_token: e null\ngithub.com:    oauth_token: e*a\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:{[\n#c\n  oauth_token: t :   oauth_token: t\n", "go": {"err": "invalid format"}}
+{"data": "[ { {\n[\n", "go": {"err": "invalid yaml"}}
+{"data": "% 'q' ...\n...\n|\n", "go": {"err": "invalid yaml"}}
+{"data": "\t- x? k\n} 'q' \"d\"\n&a }\n% \"d\"   oauth_token: t\nnull\n*a:\n", "go": {"err": "invalid yaml"}}
+{"data": "\t,#c\n- x]github.com:\n|\n  user: u&a#c\n*a", "go": {"err": "invalid yaml"}}
+{"data": ">\n~ \\ :\n", "go": {"err": "invalid format"}}
+{"data": "~ ]\n[\n? k\n, ---\n", "go": {"err": "invalid format"}}
+{"data": "   ? k }\n:\n] ]\ngithub.com: ghe.io: :\n\\}>\n#c  user: u\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "k }"}, {"k": "s", "v": ""}]}}
+{"data": ",\"d\"\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "[&a\n", "go": {"err": "invalid yaml"}}
+{"data": "...    oauth_token: e\n: ---\n~\n", "go": {"err": "invalid yaml"}}
+{"data": "- x~    oauth_token: e\nghe.io: [\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y? k\\\n    oauth_token: e    oauth_token: t\n|null:\n? k\\  oauth_token: t\n  oauth_token: t...\t\n&a\n", "go": {"err": "invalid yaml"}}
+{"data": ", null ,\n\\github.com:? k\n:   oauth_token: t\n}%!!str\n   'q' &a\n}\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"   \n{ \t\n'q'  oauth_token: t? k\n", "go": {"err": "invalid format"}}
+{"data": "github.com:#c\n#c\n\"d\"&a!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "...\n...github.com:*a\n#c\n}\n  - y     oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": ": #c\n  user: u *a\n\t---\n]", "go": {"err": "invalid yaml"}}
+{"data": "&a...\n}\n~ --- github.com:\n*a     oauth_token: e !!str", "go": {"err": "invalid yaml"}}
+{"data": "[\n", "go": {"err": "invalid yaml"}}
+{"data": "~? k\n]\n    oauth_token: e ---\n: - x\n  oauth_token: t     oauth_token: e [\n\\   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "...\n> \"d\"\n[", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n  user: u 'q'\n]&a\n{---:\n}%ghe.io:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}, {"k": "s", "v": "user"}, {"k": "s", "v": "u 'q'"}]}}
+{"data": "*a ]\n  oauth_token: t | ...\n\"d\"", "go": {"err": "invalid yaml"}}
+{"data": "[\n% ~\n", "go": {"err": "invalid yaml"}}
+{"data": "'q' &a null\n", "go": {"err": "invalid format"}}
+{"data": "? k   - y\n'q'    ...\n...\n: >   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "] github.com: }\n    oauth_token: e\n[ \"d\" ...\n:   - y \t\nghe.io:? k\n", "go": {"err": "invalid yaml"}}
+{"data": "- x}...\n: }\n  user: u\n? k }\n---   oauth_token: t\n|\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\nghe.io:   user: u\n{\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "!!str \"d\"\n...}#c\n\\ ,\n  - y\n\tnull", "go": {"err": "invalid format"}}
+{"data": "!!str\ngithub.com:\\\n\"d\" | :\n---  user: u\n|%'q'\n!!str~,", "go": {"err": "invalid yaml"}}
+{"data": "github.com: !!str [\n!!str? k- x\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "...\n? k github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": ",\n- x\n  user: u\n*a? k\n>&a\n", "go": {"err": "invalid yaml"}}
+{"data": "\t!!str\n#c\n>\n", "go": {"err": "invalid yaml"}}
+{"data": "\\  oauth_token: t}\n'q'\n\t[\n}\n[   \n", "go": {"err": "invalid yaml"}}
+{"data": ",\n---\n% \\\nnull,\n%>\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "] - x >\n:  user: u- x\n\t\n  - y|~\n", "go": {"err": "invalid yaml"}}
+{"data": "? k { null", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "k { null"}, {"k": "s", "v": ""}]}}
+{"data": "  oauth_token: t\n\"d\"\n#c  oauth_token: t]\n> github.com: :\n!!str ,     oauth_token: e", "go": {"err": "invalid yaml"}}
+{"data": "[\n] null ---\n", "go": {"err": "invalid format"}}
+{"data": "null  oauth_token: t\t\n? k\n  user: u   oauth_token: t ---\n", "go": {"err": "invalid yaml"}}
+{"data": "|ghe.io:\n}\n", "go": {"err": "invalid yaml"}}
+{"data": "}- xghe.io:\n  oauth_token: t ] - x\n", "go": {"err": "invalid yaml"}}
+{"data": "~\n  - y\n]\n", "go": {"err": "invalid format"}}
+{"data": "---? kgithub.com:\n...|]\ngithub.com:...[\n", "go": {"err": "invalid yaml"}}
+{"data": "&a : github.com:\n\\\t\nnullnull\t\n", "go": {"err": "invalid yaml"}}
+{"data": "{ %\n- x? k\n~\n*a\n,", "go": {"err": "invalid yaml"}}
+{"data": "\t\nghe.io:\n#c\\  oauth_token: t\nghe.io:     oauth_token: e \\\nghe.io:\\|\n]\t---\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n'q'\n~ % *a\n", "go": {"err": "invalid format"}}
+{"data": "? k\n  user: u , ...\n,github.com:  user: u\n|\n%\n%...", "go": {"err": "invalid yaml"}}
+{"data": "*a\n'q'\n\"d\"  &a\n  user: u #c ---\n", "go": {"err": "invalid yaml"}}
+{"data": "}? k[\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: *a\n\t", "go": {"err": "invalid yaml"}}
+{"data": "--- ...\n... [ ghe.io:\n*a\n| ---\n  oauth_token: t>- x", "go": {"err": "invalid format"}}
+{"data": "\t\n>   user: u \"d\"\n] github.com:\n    oauth_token: e *a   \n#c 'q' }", "go": {"err": "invalid yaml"}}
+{"data": "  #c\n\t ~\n[\nnull ~ - x\n\t #c ---\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "]\n&a}  user: u\n*a } #c\n'q'&a\n|!!str\nnull,}\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io: ~\n  - y*a\nghe.io: |\n  user: u\n  user: u\n\"d\" ,\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n  oauth_token: t  - y\n:*a*a\n*a  - ygithub.com:\nghe.io:#c\n   null   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t    \"d\"\ngithub.com:\n? k % ~\n,\n~ , - x\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t    \"d\""}]}}
+{"data": "\"d\"\ngithub.com:\n>'q'  user: u\n\\ %\n", "go": {"err": "invalid format"}}
+{"data": "|  - ynull\n", "go": {"err": "invalid yaml"}}
+{"data": ",]\n[null\n", "go": {"err": "invalid yaml"}}
+{"data": "? k:\"d\"\n[\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n]? k~\n", "go": {"err": "invalid yaml"}}
+{"data": "- x { \t\n? k *a\n\\\n>\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\n!!str  - y\n!!str\n} [\nghe.io:\n|github.com:[\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e - x\nnull}\n,ghe.io:? k\n] >", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e - x"}]}}
+{"data": "}:\n  oauth_token: t   user: u null\n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "---  - y\n...\"d\"}\nnull     oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "&a  oauth_token: t\n- x\n{ ghe.io:\n\t|- x", "go": {"err": "invalid yaml"}}
+{"data": "...\n    oauth_token: e } null\n]\n- x\n", "go": {"err": "invalid yaml"}}
+{"data": "{\n~ null\n'q'\n[ , ...\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\nghe.io:\n? k | *a\nghe.io:\n!!str ~ \"d\"\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "? k %   \n>!!strnull\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'\n---\n", "go": {"err": "invalid format"}}
+{"data": "&a [\n...  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "} >\n... , {\n% \"d\" :\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\nghe.io:\n%\n  oauth_token: t !!str\nghe.io: &a\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n--- null - x\n    oauth_token: e :\n? k{\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\t'q'\n- x\n? k    oauth_token: e", "go": {"err": "invalid yaml"}}
+{"data": "github.com: } \"d\"\n,\n", "go": {"err": "invalid yaml"}}
+{"data": "{   oauth_token: t\ngithub.com: { ,\n- x ...\n", "go": {"err": "invalid yaml"}}
+{"data": "\\ > github.com:\nnull\n|:\t\n*a,\\\n... \"d\" }\n", "go": {"err": "invalid yaml"}}
+{"data": ":  oauth_token: t%\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "--- {\n- x [\n%   \n&a---\n|\\\n", "go": {"err": "invalid yaml"}}
+{"data": "> }\n- x\n- x >     oauth_token: e", "go": {"err": "invalid yaml"}}
+{"data": "!!str&a\n", "go": {"err": "invalid format"}}
+{"data": "  \n\"d\"]'q'\n- x\n", "go": {"err": "invalid format"}}
+{"data": "{ #c\n       oauth_token: e\n  user: u&a~\ngithub.com:   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: tnullghe.io:\ngithub.com:\nnull}\n---\n... ,\n{\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:]\n:[- x\n[\n|\n  - y\n[:", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e{github.com:\n? k [\n", "go": {"err": "invalid yaml"}}
+{"data": "null | \t\n&a }\nnull,,\n,&a|\n", "go": {"err": "invalid format"}}
+{"data": "}ghe.io::", "go": {"err": "invalid yaml"}}
+{"data": "? k\"d\"...\n- x[[\n'q'\n  oauth_token: t  ---\nghe.io:\n\t ~ null\n", "go": {"err": "invalid yaml"}}
+{"data": "\\---    oauth_token: e\n'q'null\\\n] *a :\n|\n}---]\n!!strghe.io:\\", "go": {"err": "invalid yaml"}}
+{"data": "] !!str \"d\"\ngithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "% ~ [", "go": {"err": "invalid yaml"}}
+{"data": "...github.com:\n| ...\n~   user: u\n#cnull\n!!str}", "go": {"err": "invalid yaml"}}
+{"data": "---...>\n", "go": {"err": "invalid format"}}
+{"data": "  - y!!str\n", "go": {"err": "invalid format"}}
+{"data": "- x- x...\n~\n", "go": {"err": "invalid yaml"}}
+{"data": "...#c\n", "go": {"err": "invalid format"}}
+{"data": "ghe.io:\"d\"\"d\"\n  ? k\n}   user: u   - y\n~\nghe.io:", "go": {"err": "invalid yaml"}}
+{"data": "'q'>:\n#c\n,*a  user: u\n*a\n!!str | \t\n  oauth_token: t~\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y\n     \n#c\ngithub.com:\"d\"\t\n\\{  \n? k\n", "go": {"err": "invalid format"}}
+{"data": "--- ? k >\n!!str\n>\n*a | &a\n#c null github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": ": %\n    oauth_token: e[|\nghe.io:\n[ ---\n---\n", "go": {"err": "invalid yaml"}}
+{"data": "{ ,\n    oauth_token: e | ,\n", "go": {"err": "invalid yaml"}}
+{"data": "nullnull\n'q' , \"d\"\n#c\n*a", "go": {"err": "invalid format"}}
+{"data": "\\\n  oauth_token: t? k\n", "go": {"err": "invalid yaml"}}
+{"data": "|*a*a", "go": {"err": "invalid yaml"}}
+{"data": "|\n  - y\n~\n*a\n  - y null &a\n", "go": {"err": "invalid format"}}
+{"data": "~\n%:\n  user: u\n  user: u \\ \\\n}", "go": {"err": "invalid yaml"}}
+{"data": ">]\n", "go": {"err": "invalid yaml"}}
+{"data": "...\n--- > *a\n", "go": {"err": "invalid yaml"}}
+{"data": "*a", "go": {"err": "invalid yaml"}}
+{"data": "null{  \n{...", "go": {"err": "invalid format"}}
+{"data": "| {\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: !!str\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "s", "v": ""}]}}
+{"data": "  oauth_token: t >\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t >"}]}}
+{"data": "...", "go": {"err": "invalid yaml"}}
+{"data": "  - y{  oauth_token: t\ngithub.com: github.com:\n", "go": {"err": "invalid format"}}
+{"data": "... \"d\"\ngithub.com: &a\n  user: u   - y\n#c[[\n", "go": {"err": "invalid yaml"}}
+{"data": "\t    oauth_token: e{\n'q'\n  user: u", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\"d\"}", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u\"d\"}"}]}}
+{"data": "    oauth_token: e\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "'q'\ngithub.com:\n", "go": {"err": "invalid format"}}
+{"data": "  - y ]\n!!str #c\n    oauth_token: e \\\n[- x>\n? k %\n  oauth_token: t %\n", "go": {"err": "invalid format"}}
+{"data": "[*a\n\t\n\\~\n*a ghe.io:\n~   - y     oauth_token: e\n*a{", "go": {"err": "invalid yaml"}}
+{"data": "- x\n? k 'q'\n| ghe.io:\n!!str#c'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "#c    ghe.io:\n--- #c\n'q'\n\tnull\n}'q'  oauth_token: t\n    oauth_token: t", "go": {"err": "invalid yaml"}}
+{"data": "&a[ghe.io:\n~>{\n\t null ~\ngithub.com:&a\n    oauth_token: e\n:\"d\"? k\n", "go": {"err": "invalid yaml"}}
+{"data": "%...\n", "go": {"err": "invalid yaml"}}
+{"data": "|   user: u\n- x :   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "]\n,\n*a*a\nghe.io:\n---- x\n'q'", "go": {"err": "invalid yaml"}}
+{"data": ">   user: u \"d\"\n]\n> ghe.io: ]\n", "go": {"err": "invalid yaml"}}
+{"data": "- x[\n\\&a&a\n&a'q'---\n#c!!str", "go": {"err": "invalid yaml"}}
+{"data": "~\n% *a ghe.io:\n? k\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:   - y #c\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n\\\n{ !!str\n,|}\n]]\n: ? k }", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "[\n}\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n,&a\n\\\n*a ? k &a\n... !!str   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "#c\"d\"\n--- &a - x\n>\n: >\n% \t !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "null\n\t%  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "*a,\n#c", "go": {"err": "invalid yaml"}}
+{"data": "~,\n| ...   user: u\n  oauth_token: t%#c\n    oauth_token: e---\n: *a\n> github.com: 'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n    oauth_token: e|~\n...\n? k\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str : |\n> github.com:\n'q' github.com: - x\n!!str\n~", "go": {"err": "invalid yaml"}}
+{"data": "*a\n'q'\n]---\t\n    oauth_token: e !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "|\t---\n'q'|'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str\ngithub.com: null }\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "s", "v": "null }"}]}}
+{"data": "%\n>\t\n\t    \\\n", "go": {"err": "invalid yaml"}}
+{"data": "*a ...\n~*a\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "#c   user: u\n", "go": {"k": "m", "v": ""}}
+{"data": "\\\n: ? k\n| !!str !!str\n\t,\n  oauth_token: t>\"d\"\n", "go": {"err": "invalid format"}}
+{"data": "github.com:  - y\n~ github.com:\n:\n...\\~\n? k\n\t'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n&a- x...\n!!str&a\n]\t\n", "go": {"err": "invalid yaml"}}
+{"data": "&a\n!!str\nnull~  user: u", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "null~  user"}, {"k": "s", "v": "u"}]}}
+{"data": "{\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u 'q'", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u 'q'"}]}}
+{"data": "{\n...\n*a    oauth_token: e>\n", "go": {"err": "invalid yaml"}}
+{"data": "? kgithub.com:- x\n    oauth_token: e- x\n*a\\\"d\"\ngithub.com: 'q' ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "[ :\n#c\n  user: u]\\\n", "go": {"err": "invalid yaml"}}
+{"data": "null\n{ {\n~\n- x\n", "go": {"err": "invalid format"}}
+{"data": "---null%\n", "go": {"err": "invalid format"}}
+{"data": "  user: u~\n,\n? k | ---\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u~"}]}}
+{"data": "'q'  \n  - y}\"d\"\n   *a [\n\\ [   - y\n~~", "go": {"err": "invalid format"}}
+{"data": "~\nnull\n}\"d\"\n", "go": {"err": "invalid format"}}
+{"data": ">[\nghe.io:   \ngithub.com:     oauth_token: e\n:\n: #c\n  - y'q'", "go": {"err": "invalid yaml"}}
+{"data": "*a |\n{#c\n\"d\"ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "} 'q'\n*a,\t\n&a ? k ]\n,}\n", "go": {"err": "invalid yaml"}}
+{"data": "...   oauth_token: t :\n   : - x\n", "go": {"err": "invalid yaml"}}
+{"data": "  \n!!str\n#c ]\n", "go": {"err": "invalid format"}}
+{"data": "- x { ? k\n~   oauth_token: t\n[ ,\n", "go": {"err": "invalid yaml"}}
+{"data": "] ghe.io: :\n~ \"d\"\n... %\n#c ~\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n  - y!!str\n  ? k---\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "#c   - y\n\\ ,\n|\n~ ...\n", "go": {"err": "invalid format"}}
+{"data": "\"d\"   user: u }\n*a } ghe.io:\n\"d\"- x\n    oauth_token: e\n%\n- x>:\n", "go": {"err": "invalid yaml"}}
+{"data": "~[,\n% &a ~\n*a\n%\n", "go": {"err": "invalid format"}}
+{"data": "--- ? k\n, &a *a\n!!str\n!!str\n}\n  oauth_token: t~\n", "go": {"err": "invalid yaml"}}
+{"data": "---\t\nnull ? k \"d\"\n\\ ~\n", "go": {"err": "invalid format"}}
+{"data": "github.com: *a\nnull   \nnull ---", "go": {"err": "invalid yaml"}}
+{"data": "!!str\"d\"\nghe.io: &a ]", "go": {"err": "invalid yaml"}}
+{"data": "~{...\n%>[\n}}\n}~\n>\n", "go": {"err": "invalid format"}}
+{"data": "!!str , ,\n&a\n? k]\n", "go": {"err": "invalid format"}}
+{"data": "{\n    user: u~\n!!str? k%\n\t  [\n&a\\\\\n", "go": {"err": "invalid yaml"}}
+{"data": "[   oauth_token: t ]\n\"d\" 'q'   \n", "go": {"err": "invalid format"}}
+{"data": "  - y!!str", "go": {"err": "invalid format"}}
+{"data": "- x - x\n, \"d\" &a\n  - y\n'q'     oauth_token: e ~\n~ \\\n", "go": {"err": "invalid yaml"}}
+{"data": ",{\n]|\n  user: u\n\\#c\n  user: u >\n? k\n", "go": {"err": "invalid yaml"}}
+{"data": "null\n#c\n", "go": {"err": "invalid format"}}
+{"data": "  - y#c\n#c\n- x *a\n", "go": {"err": "invalid format"}}
+{"data": "\t\n  - y ,\n\"d\"\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:- x\n  \n", "go": {"err": "invalid format"}}
+{"data": "~ :\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "~"}, {"k": "s", "v": ""}]}}
+{"data": "[  \n>...\n\tnull\n,     oauth_token: e\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "{ >\n- x &a \\\n  - y } \\\n  oauth_token: t *a &a\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str---...\n} , 'q'\n]\n? k\nghe.io:  - y%\n", "go": {"err": "invalid format"}}
+{"data": "%? k\n  - y\n\\ &a {\n  ", "go": {"err": "invalid yaml"}}
+{"data": "}\n#c - x %\n*a\n|,#c\n", "go": {"err": "invalid yaml"}}
+{"data": ":   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n| ... github.com:\nnull\n]\n", "go": {"err": "invalid yaml"}}
+{"data": "|\t#c\n    oauth_token: eghe.io:#c\n", "go": {"err": "invalid format"}}
+{"data": "github.com: > - x\n\t\n\\ , null\n:\n  oauth_token: t &a\n", "go": {"err": "invalid yaml"}}
+{"data": "|\n...#c\n...\n|,\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "*a---\n  oauth_token: t   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n- x    'q'", "go": {"err": "invalid yaml"}}
+{"data": "--- *a 'q'\n  \n>   user: u\n    oauth_token: e]\n  oauth_token: t\n  \n", "go": {"err": "invalid yaml"}}
+{"data": "\\...\n", "go": {"err": "invalid format"}}
+{"data": "!!str ...\n--- - x\n", "go": {"err": "invalid yaml"}}
+{"data": ": ...\n? k!!str  oauth_token: t\n  oauth_token: t\n*a [ ,\n  oauth_token: t   user: u >\n", "go": {"err": "invalid yaml"}}
+{"data": "? k     oauth_token: e github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": ": null\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str 'q' !!str\n  oauth_token: t } [\n", "go": {"err": "invalid format"}}
+{"data": "!!str{\n", "go": {"err": "invalid yaml"}}
+{"data": "&a % null\n\\- x\n", "go": {"err": "invalid yaml"}}
+{"data": "[#c,\n:null- x\n|\n  oauth_token: tghe.io:    oauth_token: e\n: null\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t  - y\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t  - y"}]}}
+{"data": "&a\n&a\n", "go": {"err": "invalid format"}}
+{"data": "- x \t |\n&a\n\\\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n&a", "go": {"err": "invalid yaml"}}
+{"data": "&a   user: u\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": ", \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "- x\\\n[    oauth_token: e,\nghe.io:\ngithub.com: > ghe.io:\n\"d\"*a...\n  - y % &a", "go": {"err": "invalid yaml"}}
+{"data": "{---\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: egithub.com:\\\n? k !!str     oauth_token: e\n}\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "egithub.com:\\"}]}}
+{"data": "'q' ~\n#c\t\n|*a\n, ? k\n]   - y |\n}\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n? k|:", "go": {"err": "invalid yaml"}}
+{"data": "\t>\n}\n'q' > ---\n\\  - y\n", "go": {"err": "invalid yaml"}}
+{"data": ",\n", "go": {"err": "invalid yaml"}}
+{"data": "~", "go": {"err": "invalid format"}}
+{"data": "ghe.io: [\n~ :", "go": {"err": "invalid yaml"}}
+{"data": "? k---\t\n#c  user: u\n:- x\n- x 'q'\n{'q'\n    oauth_token: e ~", "go": {"err": "invalid yaml"}}
+{"data": "  - y }   \n- x\n---\n{\nnull null\n", "go": {"err": "invalid format"}}
+{"data": "~  oauth_token: t\n  user: ugithub.com:\n? k\n,      \n  - y >     oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "#c null   \n&a]\n    oauth_token: e 'q'\n,\n? k\n[\n", "go": {"err": "invalid format"}}
+{"data": "\t 'q'\n'q'#c  oauth_token: t\nnullnull[\n", "go": {"err": "invalid yaml"}}
+{"data": "---", "go": {"err": "invalid format"}}
+{"data": "#c\"d\"\n  user: u     oauth_token: e\n{>{\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "}#cghe.io:\nghe.io:\n%\ngithub.com:!!str\n}~\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str :\n&a\n*a]\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t >   \n\"d\"\n\"d\" {\n% *a\n  - y  user: u%\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t >"}]}}
+{"data": "| ? k\n|- x#c\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n>   user: u ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"*a\n| github.com:\nghe.io:>\n>*a>\n", "go": {"err": "invalid yaml"}}
+{"data": "\\>\\\n\"d\" : *a\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "\t#c\t\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t !!str :\n...\t    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": ">  oauth_token: t\n: #c\nghe.io:  oauth_token: t[", "go": {"err": "invalid yaml"}}
+{"data": "}ghe.io:\n\\   oauth_token: t ...\n  ~\nghe.io:     oauth_token: e\n% [\nghe.io:*a    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io: 'q'\n&a      oauth_token: t\nghe.io:\n{ [\n  user: ughe.io:\t\n", "go": {"err": "invalid yaml"}}
+{"data": "? k\\\t\n  \n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "k\\"}, {"k": "s", "v": ""}]}}
+{"data": "*a\n", "go": {"err": "invalid yaml"}}
+{"data": ">\n\"d\"\n[\n? k\\\n~ #c \\", "go": {"err": "invalid format"}}
+{"data": "\t\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\t\n\t\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "...#c\n  oauth_token: t  - y  oauth_token: t\n---\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": ",\t\n- x\n    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\n~\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "[}%\n\"d\"\n#cgithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str\n| ]\nghe.io:---\t\n", "go": {"err": "invalid yaml"}}
+{"data": "&a\n] !!str #c\n  user: u\n: ] - x\n{   user: u \\\n", "go": {"err": "invalid format"}}
+{"data": "---|]\n--- ? k\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "| #c", "go": {"err": "invalid format"}}
+{"data": "|[\nnull\n~[*a\n    oauth_token: e\n...\n", "go": {"err": "invalid yaml"}}
+{"data": "null   - y :\n\"d\"", "go": {"err": "invalid yaml"}}
+{"data": "*a { \"d\"\n  oauth_token: t\n*a\nnull  - y*a\n\\  - y,\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n#c\n\t }\n> { {\n", "go": {"err": "invalid yaml"}}
+{"data": "*a 'q'\nghe.io:\nghe.io:...\n%- x\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n{\n\t ---\n  user: u\n'q'", "go": {"err": "invalid yaml"}}
+{"data": "]\n% &a   \n: \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": ":ghe.io:  oauth_token: t\n'q' :\n}    oauth_token: e- x\n#c'q'null\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "? k...\n#c...[\nnull &a\n? k\n", "go": {"err": "invalid yaml"}}
+{"data": "&a\n", "go": {"err": "invalid format"}}
+{"data": "\\]---\n    oauth_token: e\n] ...\n|---&a\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "&a\n  oauth_token: tnull    oauth_token: e\n}\n", "go": {"err": "invalid yaml"}}
+{"data": "#c!!str#c\n\"d\"\n", "go": {"err": "invalid format"}}
+{"data": "    oauth_token: e\\\n% --- %\n  oauth_token: t    oauth_token: e  oauth_token: t\nnull:\n  oauth_token: t ]\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'? k\n    oauth_token: e &a ]\n%    %\n#c !!str \\\n", "go": {"err": "invalid yaml"}}
+{"data": "*a \\ \t\n*a}\n|\n", "go": {"err": "invalid yaml"}}
+{"data": "%!!str  - y\n!!str %\n    oauth_token: e\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\n\"d\",  \n, \\ !!str\nnull>\n&a", "go": {"err": "invalid format"}}
+{"data": "!!str\n{%\ngithub.com:]\n", "go": {"err": "invalid yaml"}}
+{"data": "  ghe.io:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "ghe.io"}, {"k": "s", "v": ""}]}}
+{"data": "  user: unull\n\"d\"\n    oauth_token: e\n| }\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "unull"}]}}
+{"data": "null &a\n[~\n| ] #c\n", "go": {"err": "invalid format"}}
+{"data": "\t\n", "go": {"err": "invalid yaml"}}
+{"data": ",\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\ngithub.com: } ghe.io:\n&a\n!!str %\n:\n*a      - y", "go": {"err": "invalid yaml"}}
+{"data": "...\n  user: u\n|\n[ --- [\n&a\n~   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "}{\n!!str\n!!str\n---  - x\n,   - y }\n\t ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n     oauth_token: t\n:    oauth_token: e\t\n!!str...\n", "go": {"err": "invalid yaml"}}
+{"data": "? k *a :\n- x \t\n- x\\\n*a ~ \t\n!!str null\n- x \"d\" !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n{\n  oauth_token: t\ngithub.com:,\n&a", "go": {"err": "invalid yaml"}}
+{"data": "]&a\n   ,   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": ",#c  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "'q''q'\n  oauth_token: t null ]\n", "go": {"err": "invalid format"}}
+{"data": "  oauth_token: t...\n> *a", "go": {"err": "invalid yaml"}}
+{"data": "null null\n  oauth_token: t\n\tnull\n", "go": {"err": "invalid yaml"}}
+{"data": "\\ 'q'\n  oauth_token: t#c:\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "~\n", "go": {"err": "invalid format"}}
+{"data": "]{\nghe.io:", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e , ]\n\\\n\t ? k ghe.io:", "go": {"err": "invalid yaml"}}
+{"data": "- x |\ngithub.com: *a ]", "go": {"err": "invalid yaml"}}
+{"data": "  'q'\n---\n- x  - y\n  user: u\n", "go": {"err": "invalid format"}}
+{"data": "--- [\n%\n>\n  oauth_token: t ] ...\n\t\n", "go": {"err": "invalid yaml"}}
+{"data": "]\n~\t}\n}\nghe.io:\n'q' }\n", "go": {"err": "invalid yaml"}}
+{"data": "~\n", "go": {"err": "invalid format"}}
+{"data": "---!!str\n:\n}\nnull   oauth_token: t   user: u\n", "go": {"err": "invalid format"}}
+{"data": "~\n  user: u   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "nullgithub.com:&a\n", "go": {"err": "invalid format"}}
+{"data": "- x\\>\n> ...\n>   \n#cghe.io:,\n} > :", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\n    oauth_token: e &a\n{ {\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}, {"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e &a"}]}}
+{"data": "\"d\"\n- x\n'q''q'\n\t|? k\n[\n", "go": {"err": "invalid format"}}
+{"data": "github.com:]{\n:\n> github.com: ---\n  user: u'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u...\n  user: u\n}\n>      user: u\n---|    oauth_token: e", "go": {"err": "invalid yaml"}}
+{"data": "&a|[\n", "go": {"err": "invalid yaml"}}
+{"data": "\\[  \n", "go": {"err": "invalid format"}}
+{"data": "'q'\n#cnull\n", "go": {"err": "invalid format"}}
+{"data": "&a\n]\n:\n!!str\\null\n]}\n", "go": {"err": "invalid format"}}
+{"data": "\"d\"\n\t\n  user: u ]\n? k \\\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y   \n    oauth_token: e - x\n  user: u\n&a ~ \\\n!!str---{\n", "go": {"err": "invalid yaml"}}
+{"data": "- x  user: u\n? k \t\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\t\n  oauth_token: t &a &a\n>\n!!str? k:", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}, {"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t &a &a"}]}}
+{"data": "   ~\n  user: u   user: u \t\n}\t{\n\tghe.io:\n\"d\" : ...\n", "go": {"err": "invalid yaml"}}
+{"data": "[ >\n", "go": {"err": "invalid yaml"}}
+{"data": "null github.com: null\n> \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "|  user: u\n!!str\n  user: u >\n\\ &a github.com:\n... }   oauth_token: t\n- x|\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:!!str\n*a,\"d\"\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y - x\n- x>\n  - y\n", "go": {"err": "invalid format"}}
+{"data": "'q'\n!!str  user: u*a\n~ {\n>\n|", "go": {"err": "invalid format"}}
+{"data": ">\\\n&a\t~\ngithub.com:\nghe.io:\n[:\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n: *a", "go": {"err": "invalid yaml"}}
+{"data": "}  user: u\n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "~ \\ {\n- x*a>\n\t\ngithub.com: *a\n*a \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "'q' 'q'     oauth_token: e\n:\n  oauth_token: t ---\n#c---\t\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" !!str\n['q'\n", "go": {"err": "invalid format"}}
+{"data": "[#c#c\n*a\n\t\n\\\n  oauth_token: t\n}\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n    oauth_token: e   user: u >\nnull\n    oauth_token: e~\n  - y|  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\t\n*a~\ngithub.com:\\\"d\"\n!!str    oauth_token: e\n#c\"d\"&a\n[  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e:\n[---  oauth_token: t\n*a   user: u github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n!!str github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "*a|\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y \\ [\n#c ]\n,\n%null|\n&a &a\n...\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\n? k:github.com:\n|:\n...\n|   oauth_token: t &a", "go": {"err": "invalid yaml"}}
+{"data": "  user: u :\ngithub.com:\n'q'\t\n\\&a  oauth_token: t\n]\n  user: u  oauth_token: t- x\n", "go": {"err": "invalid yaml"}}
+{"data": "... ]", "go": {"err": "invalid yaml"}}
+{"data": "\t\n} *a |\n...'q'    oauth_token: e\n- x\n? k !!str\n\t    oauth_token: e", "go": {"err": "invalid yaml"}}
+{"data": ">\n", "go": {"err": "invalid format"}}
+{"data": "ghe.io:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "ghe.io"}, {"k": "s", "v": ""}]}}
+{"data": "| ghe.io:\n#c\n*a   user: u >\n!!str~\nnull|  \n", "go": {"err": "invalid yaml"}}
+{"data": "  \n} - x\ngithub.com: #c\n[\nnull - x \\\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": ">  user: u\ngithub.com:\n>\n'q' --- {\n|[\n", "go": {"err": "invalid yaml"}}
+{"data": "--- [\n#c \t\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\n!!str\n}]? k\n, null\n&a\n% } %\n", "go": {"err": "invalid format"}}
+{"data": "...,!!str\n~%\n,...\n'q'", "go": {"err": "invalid format"}}
+{"data": ">\n", "go": {"err": "invalid format"}}
+{"data": "    oauth_token: e ,\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e ,"}]}}
+{"data": "...", "go": {"err": "invalid yaml"}}
+{"data": "\t}\n{\n    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "---\n  oauth_token: t\n\t\n    oauth_token: e...\n    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: 'q'   \n  - y  ? k\n~- x\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e,\n---\n--- ] \t\nnull \"d\" >\n{\n- x  %\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e,"}]}}
+{"data": "  - y ]\n...", "go": {"err": "invalid format"}}
+{"data": ", *a\nghe.io:......\n\\ ... null\n|---\n  oauth_token: t", "go": {"err": "invalid yaml"}}
+{"data": ">  ,\nghe.io: \\ 'q'\n", "go": {"err": "invalid yaml"}}
+{"data": ", %\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n[\n", "go": {"err": "invalid yaml"}}
+{"data": ", *a\n    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: ? k\n\"d\" ] 'q'\n~ \\\n{", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e #c", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "[\n'q'   - y ghe.io:\n!!str    'q'\n*a\n[&a\n- x !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "#c,\n~*a\n  user: u \\\n\\ 'q' %", "go": {"err": "invalid yaml"}}
+{"data": "- xgithub.com::\n{? k\n>null#c\n[ ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "[  oauth_token: t---\n? k- x[", "go": {"err": "invalid yaml"}}
+{"data": "&a\n", "go": {"err": "invalid format"}}
+{"data": "\\\n\"d\"\n*a\n%\n", "go": {"err": "invalid format"}}
+{"data": "github.com:!!str  oauth_token: t\n    oauth_token: e % ~\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u ? k \t\n*a     oauth_token: e\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u ? k"}]}}
+{"data": "  user: u { *a\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u { *a"}]}}
+{"data": "  oauth_token: t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "[\n- x\n&a ghe.io: \t\n  \n", "go": {"err": "invalid yaml"}}
+{"data": "[ | [\n\"d\" - x - x\n\\\n  - y\n>\n", "go": {"err": "invalid yaml"}}
+{"data": ":   user: u }\n}\nghe.io:{\n'q' !!str ~\n...\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y}---\n,\n'q'\n    oauth_token: e {\ngithub.com:...github.com:\n  - y", "go": {"err": "invalid format"}}
+{"data": "*a - x   user: u\n~ ...\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n...\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\nnull\n", "go": {"err": "invalid format"}}
+{"data": "*a...\n\t null\n:,\n...&a\n]? k? k\n", "go": {"err": "invalid yaml"}}
+{"data": "#c &a ]\n> 'q' 'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "[ ,\n  user: u :\n}]\n--- ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "#c github.com:", "go": {"k": "m", "v": ""}}
+{"data": "#c|\n!!str\n> \"d\"\n| null 'q'\n\t    !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "}\nghe.io:\n%>  oauth_token: t\n#c\n\\   user: u\ngithub.com:  ", "go": {"err": "invalid yaml"}}
+{"data": "#c \"d\" ? k\n| { *a\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'\n  {github.com:\n\"d\"\n", "go": {"err": "invalid format"}}
+{"data": "}- x|\n? k\n...\"d\"[\n  - y\n? k\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "'q' github.com: *a\nghe.io:\n*a\n{\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n*a % #c\n}:\n%&a\n| \\\n", "go": {"err": "invalid yaml"}}
+{"data": "&a \\\n%   user: u     oauth_token: e\n:\n*a|  - y\n\\,\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io: github.com: }\ngithub.com:  user: u\\\n#c - x\n#c ] \t\n   \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e    oauth_token: e\nnull- x'q'\n  user: u\n#c\n>}\n   &a ]\n", "go": {"err": "invalid yaml"}}
+{"data": "\\ ,\n!!str\n...", "go": {"err": "invalid format"}}
+{"data": "null ~ #c\n--- ~ ? k\nghe.io: ? k\n   | %\ngithub.com:}  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "] [   oauth_token: t\n!!str !!str }\n     oauth_token: t\n~[:\n% ...   \n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t >\n>   - y %\n", "go": {"err": "invalid yaml"}}
+{"data": "{ ,\n--- - x   \nghe.io:   user: u   \n  user: u *a\n    oauth_token: e - x     oauth_token: e\n[  - y}\n", "go": {"err": "invalid yaml"}}
+{"data": ", !!str\n]!!str~\n   \t !!str\n~  \n", "go": {"err": "invalid yaml"}}
+{"data": "---\n&a\n[", "go": {"err": "invalid yaml"}}
+{"data": "  {\n", "go": {"err": "invalid yaml"}}
+{"data": "...!!str\n\"d\" null\n- x", "go": {"err": "invalid format"}}
+{"data": "]\n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "*a github.com:\n{*a\n\"d\":  user: u\n>   oauth_token: t #c\n", "go": {"err": "invalid yaml"}}
+{"data": "&a&a\n? k>\n>\n    user: u\n[\n'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "---   - y\ngithub.com: null\n[ ... ---\n\t ... \\\n\\ #c\n---   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "{ ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "   #c }\n%\n\\github.com:'q'\n#c ? k :\n", "go": {"err": "invalid yaml"}}
+{"data": ":\n&a   user: u &a", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t ? k\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t ? k"}]}}
+{"data": "? k\n,\n", "go": {"err": "invalid yaml"}}
+{"data": ">? kghe.io:\n\\!!strnull\ngithub.com:\n!!str \"d\"\n&a", "go": {"err": "invalid yaml"}}
+{"data": "~\nnull\n'q''q'\n\\#c\n|\n", "go": {"err": "invalid format"}}
+{"data": "'q'    oauth_token: e\n]:\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "? k}\n\\&a  user: u", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "k}"}, {"k": "s", "v": ""}, {"k": "s", "v": "\\&a  user"}, {"k": "s", "v": "u"}]}}
+{"data": "~ - x\n:{ghe.io:\n\t>\nghe.io: ...\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str   \n}\n>~- x\n", "go": {"err": "invalid yaml"}}
+{"data": "? k{\n- x\n#c   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n~- x\nnull*a\n{ % - x\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'\n  oauth_token: t\n", "go": {"err": "invalid format"}}
+{"data": "\\ - x     oauth_token: e\n,}\n>,%\n\"d\"\n...\n*a*a    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "? k  user: u  user: u\n% \t |\n\\\n}[}\n", "go": {"err": "invalid yaml"}}
+{"data": "---'q'  - y\n!!strgithub.com:>\n", "go": {"err": "invalid format"}}
+{"data": "#c \"d\"   - y\n", "go": {"k": "m", "v": ""}}
+{"data": "[ null \"d\"\n[\n>\n? k\n   ? k ...\n", "go": {"err": "invalid yaml"}}
+{"data": "   github.com: github.com:\n? k ,\n] github.com: ...\n  - y\n  oauth_token: t\t\n", "go": {"err": "invalid yaml"}}
+{"data": "&a&a\n~~&a\n", "go": {"err": "invalid yaml"}}
+{"data": ":\n|\n:\n    oauth_token: e\n'q'null\n~ ghe.io: :\n", "go": {"err": "invalid yaml"}}
+{"data": "}%\n]:~\n\\\"d\"\n: [\n  oauth_token: t- x\n    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "&a  - y\n  oauth_token: t !!str :\n\t]\n  \n", "go": {"err": "invalid yaml"}}
+{"data": "[]!!str\n", "go": {"err": "invalid format"}}
+{"data": "*anull\n} *a\n, } ,\n'q' [ github.com:\n- x   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n\"d\" \t\n  \n", "go": {"err": "invalid yaml"}}
+{"data": "{---\n}\n[    oauth_token: e\n\"d\"\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "---"}, {"k": "s", "v": ""}]}}
+{"data": "]\n- xghe.io:  \n  - y\n|\n~ 'q' >\n'q'   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": ">   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "~\n*a\n!!str\n\"d\"\n] {\n  - yghe.io:\t\n", "go": {"err": "invalid yaml"}}
+{"data": "- x!!str|\nnull  user: ughe.io:\n\"d\" &a - x", "go": {"err": "invalid yaml"}}
+{"data": "&a --- \"d\"\ngithub.com:null  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": ">---\n---  user: u\n  oauth_token: t github.com: |\n", "go": {"err": "invalid yaml"}}
+{"data": "} |\n[\n[\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e #c [\n... \t - x\n- x { 'q'\n[\t\n? k | 'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "\\    oauth_token: e    oauth_token: e\n---\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u- xghe.io:\n#c %\n}:\n\t %\n- x\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n  user: u...*a\n  - y\n[[  \n", "go": {"err": "invalid yaml"}}
+{"data": "  - y%\n!!str\n|\n&a\n} \"d\" \\", "go": {"err": "invalid format"}}
+{"data": "  ~*a\n", "go": {"err": "invalid format"}}
+{"data": ", 'q'\n:\n%\n~|\n\t\n", "go": {"err": "invalid yaml"}}
+{"data": "{\n,\\  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "nullghe.io:\n#c[}\n| > \\\n*agithub.com:*a\n&anull{\n,     oauth_token: e ...\n", "go": {"err": "invalid yaml"}}
+{"data": "]null[\n} ]\n  \n", "go": {"err": "invalid yaml"}}
+{"data": "null\n>\n&anullnull\n", "go": {"err": "invalid format"}}
+{"data": "],\"d\"\n&a *a >\n  \n\"d\"   user: u \t\n&a  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "   *a\n*aghe.io:~\n", "go": {"err": "invalid yaml"}}
+{"data": "}- x\n#c ghe.io:\n? k\"d\"\n    oauth_token: e\\null\n  - y%", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t  \n'q' \\\n---\n: ---     oauth_token: e\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "!!str\n\tgithub.com:\\\n\"d\"\"d\"\n{[...", "go": {"err": "invalid yaml"}}
+{"data": "{ github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u#c\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u#c"}]}}
+{"data": "%  - y  oauth_token: t\n!!str&agithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n  user: ugithub.com:>\n  \n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "ugithub.com:>"}]}]}}
+{"data": "? k > %\n- x \t\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e {", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e {"}]}}
+{"data": "  \nghe.io:  \n? k\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": "#c ...   oauth_token: t\n&a\n", "go": {"err": "invalid format"}}
+{"data": "  oauth_token: t!!str  oauth_token: t\n  oauth_token: t? k,\n\t,null\n? k...~\n>\n", "go": {"err": "invalid yaml"}}
+{"data": "\\ \\\n", "go": {"err": "invalid format"}}
+{"data": "\t\n|     oauth_token: e }\nnull\\\n>github.com:null\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "  ,\n}\n]? k\n\"d\"\"d\"\t\n", "go": {"err": "invalid yaml"}}
+{"data": "|,\ngithub.com:\t#c\n&a\ngithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "%~ghe.io:\n: &a |\n  oauth_token: t ]\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "\\   oauth_token: t\n!!str - x\n\\   - y #c\n{  oauth_token: t|", "go": {"err": "invalid yaml"}}
+{"data": "~\n}\n", "go": {"err": "invalid format"}}
+{"data": "ghe.io:\n[    oauth_token: e[\n] :\n", "go": {"err": "invalid yaml"}}
+{"data": "...\n    oauth_token: e ...\n] ---\n", "go": {"err": "invalid yaml"}}
+{"data": "} , |\n\t    ...\n] github.com: &a\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e   \n\\\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "!!str --- #c\n  oauth_token: t\n- x*a\n#c\n,~\n", "go": {"err": "invalid format"}}
+{"data": "}\t\n% &a\n", "go": {"err": "invalid yaml"}}
+{"data": "  :\n  user: u \t\n\t>", "go": {"err": "invalid yaml"}}
+{"data": "github.com:'q'\n]\n", "go": {"err": "invalid format"}}
+{"data": "\"d\"\\}\n", "go": {"err": "invalid format"}}
+{"data": "|\nghe.io: } \"d\"\n{\n&a [ !!str\n", "go": {"err": "invalid format"}}
+{"data": "}\n:\n'q'", "go": {"err": "invalid yaml"}}
+{"data": "~\n*a\n", "go": {"err": "invalid format"}}
+{"data": "  user: u]...\n  user: u\n>...,", "go": {"err": "invalid yaml"}}
+{"data": "[ :\n~ \\\n", "go": {"err": "invalid yaml"}}
+{"data": "~ ? k github.com:\n|*a\n#c'q'\n  user: u\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "% null\n'q' github.com: ,\n", "go": {"err": "invalid yaml"}}
+{"data": ",\n\"d\" ... github.com:\n}\n    oauth_token: e }   \n...\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\n,[!!str\n\"d\" #c\n", "go": {"err": "invalid yaml"}}
+{"data": "  >[\n\"d\"  - yghe.io:\n%}null\n", "go": {"err": "invalid yaml"}}
+{"data": "[ |\n!!str\n\\\n~>\n{\n{}\n", "go": {"err": "invalid yaml"}}
+{"data": ":\n    oauth_token: e\nnull \\\n  user: u\n#cghe.io:'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:*a\n  \t\n&a\ngithub.com: ...   \n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u*a}\n\"d\":{\n% ... :", "go": {"err": "invalid yaml"}}
+{"data": ": *a :\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t*a\n&a , >\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t*a"}]}}
+{"data": "? k  oauth_token: t!!str\n  user: u\n", "go": {"k": "m", "v": "", "c": [{"k": "m", "v": "", "c": [{"k": "s", "v": "k  oauth_token"}, {"k": "s", "v": "t!!str"}, {"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}, {"k": "s", "v": ""}]}}
+{"data": "\"d\"  - y...\n- xnull\n:\n", "go": {"err": "invalid yaml"}}
+{"data": ", ~\n%:\n    oauth_token: e\n---   \n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "#c]\n    oauth_token: e }\nghe.io: %\n]\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e }"}]}}
+{"data": "*a>,\n!!str\n#c'q'  - y\n\"d\"\n,[\n", "go": {"err": "invalid yaml"}}
+{"data": ", :\n}\n\t\n? kgithub.com:#c\n  - y!!str,\n", "go": {"err": "invalid yaml"}}
+{"data": "null,github.com:\nghe.io:#c,\n~\t#c", "go": {"err": "invalid yaml"}}
+{"data": "---   user: u null\n%\n   }\n\\\n%&a? k\n", "go": {"err": "invalid yaml"}}
+{"data": "~\ngithub.com: ... ghe.io:\n...\ngithub.com: \t\n   !!str   user: u", "go": {"err": "invalid yaml"}}
+{"data": "*a 'q'\nghe.io: 'q'\n!!str\n  oauth_token: t null \\\n", "go": {"err": "invalid yaml"}}
+{"data": "---*a!!str\n&a\n...}\n  user: u---\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n...\n!!str#cgithub.com:\n{\nnullghe.io:  ", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e &a\n  user: u\n>\n---*a*a\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e &a"}]}}
+{"data": "  ? k\n] % :\n  - y  - y\n!!str%  \n} #c \t\n", "go": {"err": "invalid yaml"}}
+{"data": "&a\n!!str\n{\n&a\n] ---\n>  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str - x\n? k...  - y\nnull", "go": {"err": "invalid yaml"}}
+{"data": ">|...\n'q' \"d\"\n...\n", "go": {"err": "invalid yaml"}}
+{"data": "} > ---\n{\n- x { - x\n'q' \"d\" >", "go": {"err": "invalid yaml"}}
+{"data": ", ~ |\n  - y > ~\n> ---\n'q' > ---\n|*a\\\n- x\n", "go": {"err": "invalid yaml"}}
+{"data": ":#c", "go": {"err": "invalid format"}}
+{"data": "&a [\n  - y [\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e [\n%  \n    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str ~\n~github.com:\n>\n,%  - y\n    oauth_token: e ? k\n", "go": {"err": "invalid yaml"}}
+{"data": "null *a \\\n", "go": {"err": "invalid format"}}
+{"data": "- x  user: u  user: u\n{ ] ...\nnull'q'\n#c {\n{\nghe.io:github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": ":\n%- x\n*a#c\n>\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y]  user: u\nnull\n- x---\n  oauth_token: t\n&a|}\n", "go": {"err": "invalid yaml"}}
+{"data": "&a#c:\n    oauth_token: e    oauth_token: enull\n\\\n\"d\"\n&a\n", "go": {"err": "invalid yaml"}}
+{"data": "......\n{ ,\n>\n", "go": {"err": "invalid format"}}
+{"data": "\"d\" ...\n#c >\n]\\\n!!str \"d\"\n\t\n!!str --- ? k\n", "go": {"err": "invalid format"}}
+{"data": "~    oauth_token: e\n[  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "> ~ }\n~%'q'\n  \n>---\n>,}\n", "go": {"err": "invalid yaml"}}
+{"data": ",", "go": {"err": "invalid yaml"}}
+{"data": "  \n&a \t   - y\n} ---   - y\n  - y\n  - y\\- x\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\n[[  oauth_token: t\n...\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "    oauth_token: e   - y   \n]\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e   - y"}]}}
+{"data": "%\n  \n}- xghe.io:\n   \t \\\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "&a |\n", "go": {"err": "invalid format"}}
+{"data": "%'q'  - y\n\\ { ---\n&a\n- x %\nghe.io:\ngithub.com:? k*a\n", "go": {"err": "invalid yaml"}}
+{"data": "*a :\n[#c\\\n\"d\"ghe.io:  oauth_token: t\nghe.io:]#c\n\"d\"   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "? k ---\n...", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "k ---"}, {"k": "s", "v": ""}]}}
+{"data": "\\ : \\\n{\n~- x!!str\ngithub.com: ... &a\n|\n...- x\n", "go": {"err": "invalid yaml"}}
+{"data": "[ | ? k\n&a\n---? k\n\t\n---", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n{ ? k\n&a\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "\"d\" %\n'q'|*a\n\"d\" ] >\n", "go": {"err": "invalid yaml"}}
+{"data": "*a  oauth_token: t\n%\n%\n*a\n}\n>},\n", "go": {"err": "invalid yaml"}}
+{"data": ":\n&a     oauth_token: e ---", "go": {"err": "invalid yaml"}}
+{"data": "null\n>\n}\n:|    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\t\n[ ---\n", "go": {"err": "invalid yaml"}}
+{"data": "#c#c\n|     oauth_token: e \"d\"\n---     oauth_token: e\n,\n    oauth_token: e\n? k > *a", "go": {"err": "invalid yaml"}}
+{"data": "github.com: #c   oauth_token: t\n\"d\"  - y\n- xghe.io:\n&a \\   user: u\n- x---- x\n\\", "go": {"err": "invalid yaml"}}
+{"data": "- x---\n", "go": {"err": "invalid format"}}
+{"data": "github.com: } github.com:\n] &a\n? k \\ - x", "go": {"err": "invalid yaml"}}
+{"data": "~\t\ngithub.com:", "go": {"err": "invalid yaml"}}
+{"data": "null,\n] [ |", "go": {"err": "invalid format"}}
+{"data": "| \\\n,\n,#c#c\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u:\ngithub.com:\"d\"\n[ #c |\n*a\"d\"\"d\"\n~\n% >\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t*a\n% ? k\nnull 'q'\ngithub.com:|\n? k\n&a\n", "go": {"err": "invalid yaml"}}
+{"data": "| #c ,\n] :\n\t\n%\n,  ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t*a!!str\n%  user: u\n!!str\n|\n:~\n", "go": {"err": "invalid yaml"}}
+{"data": "*a---ghe.io:\n&a\n    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "? k\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "k"}, {"k": "s", "v": ""}]}}
+{"data": "|? k\n!!str > github.com:\n...%  \n&a\n:\n  - y \"d\" ~\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t :\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": "     \n  oauth_token: t | null\n|\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t | null"}]}}
+{"data": "!!str\n", "go": {"err": "invalid format"}}
+{"data": "ghe.io:[  user: u\n\\\n--- !!str \\\n]\n", "go": {"err": "invalid yaml"}}
+{"data": "- xgithub.com:github.com:\n- x \t\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": ",  - y---\n    oauth_token: e\n:\n\t\t- x\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\\\ngithub.com:   oauth_token: t\n  oauth_token: t~[\n!!str&a...\n  oauth_token: t'q'[\n---\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:---#c\n? k %     oauth_token: e\n    oauth_token: e , ? k\n'q'\t]\n\"d\"", "go": {"err": "invalid yaml"}}
+{"data": "{ #c - x\n\\ *a\n", "go": {"err": "invalid yaml"}}
+{"data": "[ ~\n", "go": {"err": "invalid yaml"}}
+{"data": "#c ghe.io: :\n, > !!str\n> ---\n~!!strnull", "go": {"err": "invalid yaml"}}
+{"data": "{\n'q' !!str\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": ",{\n  - y\n[\tgithub.com:\n  oauth_token: t\n:\n~ \"d\" ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "%github.com:\n]\n{ ]\n}   oauth_token: t - x\ngithub.com: *a", "go": {"err": "invalid yaml"}}
+{"data": "'q'- x:\n", "go": {"err": "invalid yaml"}}
+{"data": "] ---", "go": {"err": "invalid yaml"}}
+{"data": "~\n", "go": {"err": "invalid format"}}
+{"data": "---\n,\n, \\ |\ngithub.com:\n~ ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "~\n... ? k\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" ---\n:---\n? k\n  {\n\"d\"\n", "go": {"err": "invalid format"}}
+{"data": "  null\n~\n", "go": {"err": "invalid format"}}
+{"data": "~ ghe.io:\n- x\n&a\n% |   oauth_token: t\n  oauth_token: t&a\\", "go": {"err": "invalid yaml"}}
+{"data": "}? k\nghe.io:\n? k   oauth_token: t\n? k % \t\n> \"d\" *a\n,\n", "go": {"err": "invalid yaml"}}
+{"data": "%~\n  oauth_token: t}- x\n  - y\n| null ]\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y ---\n  oauth_token: t ...\n  oauth_token: t ? k\n", "go": {"err": "invalid yaml"}}
+{"data": "[ ---\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\n- x\n  oauth_token: t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "ghe.io:github.com:}\n,\n#c", "go": {"err": "invalid format"}}
+{"data": "'q' }   - y\n", "go": {"err": "invalid yaml"}}
+{"data": ",\n}github.com:\n*a- x  oauth_token: t\n{     oauth_token: e {\n{,\n--- ,\n", "go": {"err": "invalid yaml"}}
+{"data": "]#c\t\n    oauth_token: e }\n--- ---\n#c\n    oauth_token: e #c\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "&a ]\n\"d\"\n? k\n>   user: u\n  oauth_token: t\n|\n", "go": {"err": "invalid format"}}
+{"data": "  \t  user: u\n\t|}\n  oauth_token: t \\ !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "null\n] 'q'\n]\n!!str\"d\"~\n]\n", "go": {"err": "invalid format"}}
+{"data": ",\n--- ghe.io:\n] ? k ...\ngithub.com:\n,]\t\n---ghe.io:github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'\n#c\n% ,   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "~ ,\n--- ...   - y\n  user: u\n#c |\n", "go": {"err": "invalid yaml"}}
+{"data": "&a ]\n---\n", "go": {"err": "invalid format"}}
+{"data": "github.com:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "s", "v": ""}]}}
+{"data": "#c>\n---   oauth_token: t\n{ github.com: [\n? k\n&a {\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "'q' ~\n&a \\\n\\ null !!str\n#c \\ %\n&a\n", "go": {"err": "invalid format"}}
+{"data": "~*a...\n>    oauth_token: e\"d\"\n&a}*a\nghe.io:&a\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\n", "go": {"err": "invalid format"}}
+{"data": "ghe.io:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "ghe.io"}, {"k": "s", "v": ""}]}}
+{"data": "\t  oauth_token: t\\\n'q'- x\"d\"\n... \t :\n? k:\n", "go": {"err": "invalid yaml"}}
+{"data": ">!!str---\n}\n, ... ghe.io:\n? k\n{\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\nnull >\n\"d\":\n---[", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n*a - x\n, - x\n*a...\n...\n#c &a", "go": {"err": "invalid yaml"}}
+{"data": "}\n  - yghe.io:  - y\n---{\n\t~\n#c ~\n}:\n", "go": {"err": "invalid yaml"}}
+{"data": ">\n\"d\"\n]\nnull % {\nghe.io:\ngithub.com:", "go": {"err": "invalid format"}}
+{"data": "\"d\" }\n\\   \n~   oauth_token: t\n--- { }", "go": {"err": "invalid yaml"}}
+{"data": "%   \n[ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y\t  user: u\n[  oauth_token: t'q'\n\"d\"~\n[:  user: u\ngithub.com:github.com:!!str\n", "go": {"err": "invalid format"}}
+{"data": ": ~\n", "go": {"err": "invalid yaml"}}
+{"data": "...\t\n%\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "*a &a\n\\\n~ github.com:\n#c'q'\n\"d\"'q''q'\n", "go": {"err": "invalid yaml"}}
+{"data": "]\n%   oauth_token: t 'q'\nnull\n{|'q'\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "    - y- x\n", "go": {"err": "invalid format"}}
+{"data": "  - y\n  user: u\\\n  - y ... - x\n", "go": {"err": "invalid yaml"}}
+{"data": "--- *a null\nnull github.com: null\n  \n#c \t #c\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\",#c\n!!str   oauth_token: t\n? k null :\n", "go": {"err": "invalid format"}}
+{"data": "!!str\t...\n|{    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "--- github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y null\n... ---\n,- x\n#c\t    oauth_token: e\n\t % :\n", "go": {"err": "invalid yaml"}}
+{"data": "\\ ,\n*a\n!!str? knull\n&a\n", "go": {"err": "invalid format"}}
+{"data": "    oauth_token: e   - y \"d\"\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e   - y \"d\""}]}}
+{"data": "|\n", "go": {"err": "invalid format"}}
+{"data": "'q' --- [\n!!str\n  user: u\n  oauth_token: t\n? k     oauth_token: e ...\n{\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\"d\"\n\"d\",  - y\n> ghe.io:   - y\n", "go": {"err": "invalid format"}}
+{"data": "---? k>\n'q'? k#c\n", "go": {"err": "invalid format"}}
+{"data": "  oauth_token: t ghe.io:\n'q'\n:\n    oauth_token: e ? k *a\n]\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str { %\n\"d\" %   \n", "go": {"err": "invalid yaml"}}
+{"data": "&a\n- x 'q'   \n{\n\t\n{ {\n", "go": {"err": "invalid yaml"}}
+{"data": "*a {\n\\ - x &a\n|  user: u\n  \n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "*a - x ~\n{ - x\n", "go": {"err": "invalid yaml"}}
+{"data": "*a null\n]#c    oauth_token: e\n&a\n&a\n*a | github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "  \t{\n% &a\n  user: u---\n'q'[#c\n:\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n[  user: u\n] \\\n  user: u\n}ghe.io:- x\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e~|\nghe.io:&a    oauth_token: e\n|\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e~|"}]}}
+{"data": "  user: u\nnull\"d\"\n  oauth_token: t %   oauth_token: t\n%\n...", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n\\---\n:{\n  - y\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "...\nnull !!str\n  oauth_token: t [", "go": {"err": "invalid yaml"}}
+{"data": "  - y \t\n", "go": {"err": "invalid format"}}
+{"data": "ghe.io: null\n\\\n\\ github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e | \"d\"\n%\n]\n&a\t", "go": {"err": "invalid yaml"}}
+{"data": "   {\n- x ~\n---\t'q'\n]\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str\n--- 'q' [\n'q'\t%\n", "go": {"err": "invalid format"}}
+{"data": "  oauth_token: t\n  oauth_token: t :\n  \n? knull\n&a\n...github.com:", "go": {"err": "invalid yaml"}}
+{"data": "null\n  oauth_token: t &a\n\"d\"   - y\n  oauth_token: t\t\n~  \n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e \"d\"\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e \"d\""}]}}
+{"data": "- x\n{\n}---\n[ }   \n#c\n:null\n", "go": {"err": "invalid yaml"}}
+{"data": "|...- x", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t ] - x\n{ |\n&a{%", "go": {"err": "invalid yaml"}}
+{"data": "&a\n: % {", "go": {"err": "invalid yaml"}}
+{"data": "  - y &a github.com:", "go": {"err": "invalid format"}}
+{"data": "\t\ngithub.com:\n[|]\n] [   oauth_token: t\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "---\ngithub.com:\n> :\nghe.io:   \n", "go": {"err": "invalid yaml"}}
+{"data": "~\n\\\n'q'\n", "go": {"err": "invalid format"}}
+{"data": "&a{%\n: null\n...", "go": {"err": "invalid yaml"}}
+{"data": ">]\n#c|\n!!str #c\n:   user: u ,\n", "go": {"err": "invalid yaml"}}
+{"data": "[     oauth_token: e\nnull? k\n    oauth_token: e\n  oauth_token: t   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\",- x\nghe.io: %\n[ ? k ghe.io:\n- x? k>\n? k!!str\n", "go": {"err": "invalid format"}}
+{"data": ": >", "go": {"err": "invalid yaml"}}
+{"data": "\t\n{\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u'q'  oauth_token: t\n  - y...{\n\t\n#c ---\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y|\n#c  oauth_token: t>\n&a\n#c", "go": {"err": "invalid format"}}
+{"data": "}%&a\n", "go": {"err": "invalid yaml"}}
+{"data": "&a\"d\"}\n", "go": {"err": "invalid yaml"}}
+{"data": ",  user: u\n  user: u \"d\" \t\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "}   user: u\n!!str'q'  user: u\n~ \\ *a\n*a *a\n}  \n...", "go": {"err": "invalid yaml"}}
+{"data": ">    oauth_token: e\"d\"\n*a    oauth_token: e  \n>github.com:%\n    oauth_token: e ---\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n#c {\n]\n{ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'\n", "go": {"err": "invalid format"}}
+{"data": "  - y\t'q'\n", "go": {"err": "invalid format"}}
+{"data": "    oauth_token: e!!strgithub.com:\n... &a\n*a\n[%...\n  - y\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" :\n#c\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "d"}, {"k": "s", "v": ""}]}}
+{"data": "? k\n,? k\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n  user: unull  - y\n]github.com:  user: u\n] github.com: }\n", "go": {"err": "invalid format"}}
+{"data": "[   oauth_token: t ,\n? k\n!!str \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": ", \t\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:}#c\n  - y \t\n  oauth_token: t\n\\\n- x \t\n}github.com:", "go": {"err": "invalid yaml"}}
+{"data": "|\n>\n|\n&a\n%*a...\n", "go": {"err": "invalid format"}}
+{"data": "!!str github.com:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "s", "v": ""}]}}
+{"data": "   ]\n,null  oauth_token: t\n!!str[ghe.io:\nghe.io:|\n...~\t\n\t", "go": {"err": "invalid yaml"}}
+{"data": ",'q'*a\n\\     oauth_token: e\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e!!str&a\ngithub.com:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e!!str&a"}]}}
+{"data": "'q'\n", "go": {"err": "invalid format"}}
+{"data": "    oauth_token: e ~\n\t    user: u\ngithub.com:\n, \t ---\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n}  - y*a\n'q'>\n", "go": {"err": "invalid yaml"}}
+{"data": "]\n&a[\n\\\n", "go": {"err": "invalid yaml"}}
+{"data": "null #c   oauth_token: t\n] --- - x\n#c? k\n>'q'[\n", "go": {"err": "invalid yaml"}}
+{"data": ":null\n    oauth_token: e\n\t\n*a - x\n", "go": {"err": "invalid yaml"}}
+{"data": ":\nghe.io:\n&a>!!str\n&a#c  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y\n!!str:*a\n\\\n}\"d\"\n", "go": {"err": "invalid format"}}
+{"data": "'q'\n#c\n\\   - y !!str\n", "go": {"err": "invalid format"}}
+{"data": "> ... ---\n*a>&a\n  user: u#c}\n", "go": {"err": "invalid yaml"}}
+{"data": ", %\n...\\\n? k \"d\" >\n!!str - x 'q'\nnull\n? k\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'...\n{ ...\n%\"d\"    oauth_token: e\nnull>&a\n...|\n{|]\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\ngithub.com:ghe.io::\n|#cnull\nnull     oauth_token: e #c\n    oauth_token: e\nnull---\n", "go": {"err": "invalid yaml"}}
+{"data": ">\n>\nghe.io:*a\n'q'  \n%\t  \n", "go": {"err": "invalid format"}}
+{"data": "}  - y\n{\n~ :\n---\n", "go": {"err": "invalid yaml"}}
+{"data": "--- { :\n...\n%\n  - y null\n- x !!str }\n", "go": {"err": "invalid yaml"}}
+{"data": ">\n>  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n\t---\n    oauth_token: e\n'q'~\n    oauth_token: e   - y\n{   - y \\\n", "go": {"err": "invalid yaml"}}
+{"data": "? k  - y\n~--->\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n&a\n,:!!str\n] ---     oauth_token: e\n] }\n", "go": {"err": "invalid yaml"}}
+{"data": "]\nghe.io:\n#c  null\n>%\n] 'q'\n&a}|\n", "go": {"err": "invalid yaml"}}
+{"data": "...,\n} [ ~\n", "go": {"err": "invalid format"}}
+{"data": "!!str { &a\n: %\n{\n,\n%\n}#c}\n", "go": {"err": "invalid yaml"}}
+{"data": "[ {\n", "go": {"err": "invalid yaml"}}
+{"data": "%\n: { ,\n!!str , [\n", "go": {"err": "invalid yaml"}}
+{"data": "\\ ~ !!str\n'q'\n~   - y\n:\n'q' \\ ]\n", "go": {"err": "invalid format"}}
+{"data": "&a? k*a\n---   \n[\n   , 'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "- x*a#c\n,github.com:\nghe.io:\n~\n%\n\t", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" { :\n  - y  - y\nghe.io: \t\n]  oauth_token: t\n#c  - y\nnull\\null\n", "go": {"err": "invalid format"}}
+{"data": "  - y&a---\n&a~\n", "go": {"err": "invalid yaml"}}
+{"data": "\\? k? k\n\t - x   oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "}|\n  user: u\nnull   oauth_token: t \"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "#c", "go": {"k": "m", "v": ""}}
+{"data": "- x\n", "go": {"err": "invalid format"}}
+{"data": "|!!str:\n% ~ }\n{ github.com:\n'q''q'", "go": {"err": "invalid yaml"}}
+{"data": "%{\n\\github.com:\n  oauth_token: t &a\n? kgithub.com:~\n*a&a|\n", "go": {"err": "invalid yaml"}}
+{"data": "]github.com:{\n[%\ngithub.com:\n}\\~\n'q']    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "- x\tghe.io:\n- x \\\n, > *a\n? k ghe.io: |\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "\\'q'\n%[\n", "go": {"err": "invalid format"}}
+{"data": "}\n[ 'q' *a\n    oauth_token: e github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "null   \n> ]\ngithub.com:'q'\n...\\!!str\n- x    oauth_token: e\n!!str \t\n", "go": {"err": "invalid yaml"}}
+{"data": "[ \"d\" :\n", "go": {"err": "invalid yaml"}}
+{"data": "|\n:\n|}\n{ ...   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "...\n*a }\n%\n...\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "~\"d\"|\n", "go": {"err": "invalid format"}}
+{"data": "- x~? k\n!!str\n---  user: u\n  oauth_token: t #c\n\t\n'q'   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\n% ghe.io: null\n--- #c\n>...\t", "go": {"err": "invalid yaml"}}
+{"data": ":*a,\n", "go": {"err": "invalid format"}}
+{"data": "[ 'q'\n:]\n~    oauth_token: e\n, %\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "ghe.io"}, {"k": "s", "v": ""}]}}
+{"data": ": github.com:\n] #c   \n  user: u *a %\n\t*a\n  user: u\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "- xgithub.com:...\n%\n> *a \t\n  \n: ...\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str   user: u }\nnull\\\n\t   oauth_token: t\n---\n>   oauth_token: t", "go": {"err": "invalid yaml"}}
+{"data": "|    oauth_token: e\n|'q',\ngithub.com:\n>\n!!str [", "go": {"err": "invalid yaml"}}
+{"data": "%,\n  user: u ---   user: u\n&a\n'q'{\n, &a ---\n#c[null\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:>\n", "go": {"err": "invalid format"}}
+{"data": "   [\n  - y , ]\n\"d\"\n|  oauth_token: t\ngithub.com:\n} !!str", "go": {"err": "invalid yaml"}}
+{"data": "\tnull\n> , 'q'\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "]|\n  \n#c     oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "\t > - x\nnull\n  user: u\n|\n{ \\\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n\"d\"- x- x\n%,\n*a   - y\n~ ? k ---\n&a\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n   'q' |\n  user: u\n&a ...\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t 'q' |"}, {"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "  - y - x   oauth_token: t\n", "go": {"err": "invalid format"}}
+{"data": "github.com: ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": ":\n\\ \"d\" \t\n[ \t", "go": {"err": "invalid yaml"}}
+{"data": "--- ? k\n  - y\n    oauth_token: e{- x\n: github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "}~:\n[---\"d\"\n:ghe.io:~\n", "go": {"err": "invalid yaml"}}
+{"data": "\\   oauth_token: t\nnull - x\n? k\nghe.io: } null\n&a\t\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "  \n, [ ,\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:github.com:\ngithub.com:github.com:%\n~ \t - x\n", "go": {"err": "invalid yaml"}}
+{"data": "%github.com:\ngithub.com:[  user: u\n&a  - y\n...!!str\n&a- x\n? k\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:  user: u\n>\n  oauth_token: t ]\n- x\"d\"&a\nnull   oauth_token: t   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "] > ---\n~\n*a #c github.com:\n[ ,   - y\n|'q'\n|{\n", "go": {"err": "invalid yaml"}}
+{"data": "&a  user: u*a\ngithub.com:\n    oauth_token: e\n%#c\n", "go": {"err": "invalid yaml"}}
+{"data": "#c\n*a   \nnull\n!!strnull{\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y [   user: u", "go": {"err": "invalid format"}}
+{"data": "    oauth_token: e ? k\n\t :\n? k\n\\ github.com:\n, - x   \nnull  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "...    oauth_token: e  oauth_token: t\n|\n\\  oauth_token: t\n,  - y\n#c!!str\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": ":github.com:*a\n{---|\n&a\n!!str \"d\"\n", "go": {"err": "invalid format"}}
+{"data": "!!str  oauth_token: t\\\n\"d\"\n    oauth_token: e\n,\n- x - x\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n  - y|\"d\"\n|  - y[\n'q',\n&a\n   *a :\n", "go": {"err": "invalid yaml"}}
+{"data": "\t   - y   - y\n}\n? k  oauth_token: tghe.io:\n} #c   oauth_token: t\n\"d\"\n'q'[\n", "go": {"err": "invalid yaml"}}
+{"data": ">\n    oauth_token: t\n...\n- x\n", "go": {"err": "invalid format"}}
+{"data": "&a'q'", "go": {"err": "invalid yaml"}}
+{"data": "}%\n", "go": {"err": "invalid yaml"}}
+{"data": "---\n", "go": {"err": "invalid format"}}
+{"data": "%  - y\n#c\n---|\n", "go": {"err": "invalid yaml"}}
+{"data": "% , |\n]  oauth_token: t\n~ ~ \\\n   'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "*a github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u null\n? k >\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u null"}]}}
+{"data": "    oauth_token: e\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "#c ~\n:\n> ghe.io:   - y\n,>{\n  - y!!str\n%\t!!str", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "- x~\t", "go": {"err": "invalid format"}}
+{"data": "ghe.io:\nghe.io:\n!!str\n}\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "- x --- *a\n- x\n| null   - y\n!!str\n  user: u \\ %", "go": {"err": "invalid yaml"}}
+{"data": "  - y,- x\n&a null\n]- x,\n{\n   ? k \t\n}}  ", "go": {"err": "invalid format"}}
+{"data": ">\n", "go": {"err": "invalid format"}}
+{"data": "- x\n    oauth_token: e|\n,\n*a~", "go": {"err": "invalid yaml"}}
+{"data": "--- {\n  - y ,   \n|  oauth_token: t\\\n#c  user: u---\n%\n\\:\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n!!str >\n---    oauth_token: e]\n::\n- x\\\n| \t   - y", "go": {"err": "invalid yaml"}}
+{"data": "  user: u>? k\n!!str 'q' |\n%\n!!str >\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u>? k"}]}}
+{"data": ":\n  user: u{\n|\tnull\n'q'#c\"d\"\n    oauth_token: e[    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "- x ...\n|\n[- x\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u'q'  user: u\n  oauth_token: t- x", "go": {"err": "invalid yaml"}}
+{"data": "   } %\n\"d\" ...\n", "go": {"err": "invalid yaml"}}
+{"data": ":\n:\nnull\n| - x\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n", "go": {"err": "invalid format"}}
+{"data": "*a\t\n#c\n>'q'\n:  \n---", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"  user: u~\n:    !!str\n}\n~ }\n--- &a\n{   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "--- ]\n- x ] \t\n>|\n...~\n", "go": {"err": "invalid yaml"}}
+{"data": "---\n{\"d\"*a\n#c  user: u|\nnull  - y\n", "go": {"err": "invalid yaml"}}
+{"data": ">\n]     oauth_token: e\n*a\ngithub.com:null\n|:\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e*a- x\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e*a- x"}]}}
+{"data": "...\n[ - x   - y\n,  user: u!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "\\>\nghe.io:\n%? k\nnull:\n{ \t\n", "go": {"err": "invalid yaml"}}
+{"data": ": {\n> 'q' - x", "go": {"err": "invalid yaml"}}
+{"data": "*a *a", "go": {"err": "invalid yaml"}}
+{"data": "}&a\n\"d\"  oauth_token: t%\n... *a ]\n", "go": {"err": "invalid yaml"}}
+{"data": "   , \\\n---  #c\n#c!!str&a\ngithub.com: ] \t\n\\ % null\n\"d\"", "go": {"err": "invalid yaml"}}
+{"data": "...  oauth_token: t\n\"d\"---\nghe.io:\n#c? k\n    oauth_token: e\n&a\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" >   - y\n{#c\n", "go": {"err": "invalid yaml"}}
+{"data": "> --- %\n{\n*a!!str  - y\n  oauth_token: t }\n", "go": {"err": "invalid yaml"}}
+{"data": ">   user: u\n&a---\n  user: u   oauth_token: t |\n,\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t   user: u !!str\n? k github.com:\n*a- x\nnull \"d\"   \n  oauth_token: t|\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: github.com:\n#c\n\\ghe.io:\n- x \\ ---\n\t\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: }\n  - y- x[\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y...\nghe.io:\n", "go": {"err": "invalid format"}}
+{"data": "ghe.io:#c\n: \t !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "[\nnull    }\n:\n  user: u |\n", "go": {"err": "invalid yaml"}}
+{"data": "  \n  - y\n{ ---\n    oauth_token: e\n  {\n", "go": {"err": "invalid format"}}
+{"data": "...\n", "go": {"err": "invalid yaml"}}
+{"data": "}\t\t\n  - y\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\" ~\n  - y\n%\n  oauth_token: t\n!!str   oauth_token: t", "go": {"err": "invalid yaml"}}
+{"data": "---'q'\n  user: u \\   - y", "go": {"err": "invalid yaml"}}
+{"data": ": , null\n  oauth_token: t &a }\n!!str\n%[\n", "go": {"err": "invalid yaml"}}
+{"data": "null\n  user: unull\n!!str\n>? k\n", "go": {"err": "invalid yaml"}}
+{"data": "? k } >\n---    - y\n", "go": {"err": "invalid yaml"}}
+{"data": "|\n#c \"d\"\n  - y%&a\n&a 'q'\n!!str ---\n  ]github.com:\n", "go": {"err": "invalid format"}}
+{"data": ",---,\nghe.io: ]\n} ghe.io: github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "] , \"d\"\n\t ,\n", "go": {"err": "invalid yaml"}}
+{"data": "...]ghe.io:\n\t *a \\\nnull ]   \n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:#c\n", "go": {"err": "invalid format"}}
+{"data": "? k\n*a >\n| github.com:\nghe.io:}\n\\\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'\n#c\n\t,", "go": {"err": "invalid yaml"}}
+{"data": "---\n", "go": {"err": "invalid format"}}
+{"data": "...,\n'q' {\n%  user: u]\n%!!str\n...{\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "...\n\t  user: u%", "go": {"err": "invalid yaml"}}
+{"data": "  - y    oauth_token: e\t\n:~]\n~\n? k , ---\n|{\n*a ] {\n", "go": {"err": "invalid format"}}
+{"data": "}\n> [\n", "go": {"err": "invalid yaml"}}
+{"data": "!!str ~\n[ghe.io:\n}", "go": {"err": "invalid yaml"}}
+{"data": "#c- x\n{>\n\t? k    oauth_token: e\n{'q'\n  user: u  oauth_token: t}\n", "go": {"err": "invalid yaml"}}
+{"data": "#c\n? k [\n    oauth_token: e|\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"\n#c   oauth_token: t\n:null\ngithub.com:\n,\n>\n", "go": {"err": "invalid yaml"}}
+{"data": "- x\n\"d\" \\ {\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n:   oauth_token: t |\n[ %\n  user: u >\n!!str 'q' ~\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "  user: u\ngithub.com:\n% % :\n  - y {\n? k\n--- : [", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "*a *a\n!!str%\n    oauth_token: enull\n} >\n>  \n{\"d\"---\n", "go": {"err": "invalid yaml"}}
+{"data": "... ~\nnull\n*a\n    oauth_token: e     oauth_token: e\ngithub.com:'q'>\n:\n", "go": {"err": "invalid yaml"}}
+{"data": ">}&a\n\t { \\\n...     oauth_token: e |\n|...\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "---\t!!str\n!!str\n", "go": {"err": "invalid format"}}
+{"data": "  user: u\n,\"d\"\t\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "ghe.io: ghe.io:\n{ \t\nnull\n*a  null\n", "go": {"err": "invalid yaml"}}
+{"data": "|\n&a&a\n\"d\"github.com:\n\\'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t  - y\n}  \n!!str :\nghe.io: ... :\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t  - y"}]}}
+{"data": "[\\  oauth_token: t\n#c\n  oauth_token: t---\n]\n!!str \\   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "*a : *a\n*a>  \n- x  oauth_token: t}\n[ 'q' ...\n#c {   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "'q'\n  user: u[\n&aghe.io:%", "go": {"err": "invalid format"}}
+{"data": "|]\n}", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n- x null }\n:,\\\n", "go": {"err": "invalid yaml"}}
+{"data": "[\n%\n[#c- x\n}\n]null\n*a>github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io: ,\n...\n...  - y\n'q'\n\"d\"\n", "go": {"err": "invalid yaml"}}
+{"data": "...\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:  oauth_token: t#c\n? k  - y\n? k\n{{\\\n  oauth_token: t!!str  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "~ ? k\n:}*a", "go": {"err": "invalid format"}}
+{"data": "- x---,\nnull]github.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "\\ --- [\nnull *a\n  user: u}\"d\"\n    oauth_token: e &a   user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "~\nghe.io:null\n}  ? k\n", "go": {"err": "invalid format"}}
+{"data": ">   oauth_token: t \\\nnull \\", "go": {"err": "invalid yaml"}}
+{"data": "% [\ngithub.com:*a\n---\n? k{}\n\t \\ !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n{ { |\n]~...\n", "go": {"err": "invalid yaml"}}
+{"data": "*a\n*agithub.com:---\n", "go": {"err": "invalid yaml"}}
+{"data": "[ github.com:\n!!str --- *a\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:\n---\n!!str\n\\  \\\n    user: u,\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "github.com"}, {"k": "s", "v": ""}]}}
+{"data": "{ \\\n~\n  - y\nnull~...\n", "go": {"err": "invalid yaml"}}
+{"data": "|\n  \n&a #c ~\n? k %   \n*a\\- x\n  user: u\n", "go": {"err": "invalid format"}}
+{"data": "{    oauth_token: eghe.io:\n~null\n", "go": {"err": "invalid yaml"}}
+{"data": "  \n\\---~\n\"d\"\n", "go": {"err": "invalid format"}}
+{"data": "  oauth_token: t,\n  oauth_token: t\n, ---\n- x     oauth_token: e   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "'q' > [\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\n&a\n\"d\"ghe.io:\n   >\n\t\n&a ~ :\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "|\n  oauth_token: t\n,\n&a#c\t\n}>\n]\n", "go": {"err": "invalid yaml"}}
+{"data": "]     oauth_token: e\n[&a\n,\n", "go": {"err": "invalid yaml"}}
+{"data": "[[---\n!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t : ...\n---- x\n: !!str\nghe.io:~&a\n", "go": {"err": "invalid yaml"}}
+{"data": "}\t\n|- x'q'\n] | ,\n&a !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:? k\n- x*a\nnull ghe.io:   oauth_token: t\n%   - y\n? k\nghe.io:  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "\"d\"github.com:\\\n#c", "go": {"err": "invalid format"}}
+{"data": "%{  - y\n[:  oauth_token: t\n{   user: u\n&a\n\\{\n:  oauth_token: t", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\ngithub.com:\"d\"ghe.io:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "? k\n- x\n", "go": {"err": "invalid yaml"}}
+{"data": "~ ... [\n", "go": {"err": "invalid format"}}
+{"data": "|]\n:~\n}>\\\n'q'}\n}#c\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u\n*a  oauth_token: t,\n:\n... [\n\\#c---\n   ]\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "~&a\n", "go": {"err": "invalid format"}}
+{"data": "#c\n", "go": {"k": "m", "v": ""}}
+{"data": "- x\n| ? k\n{!!str\n&a\n  oauth_token: t\"d\"!!str\n}", "go": {"err": "invalid yaml"}}
+{"data": "  :\n&a\n\\ >\n", "go": {"err": "invalid yaml"}}
+{"data": "&a? k\n  oauth_token: t\n> - x\n,", "go": {"err": "invalid yaml"}}
+{"data": "!!str !!str\n\t\t\n#c*a\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\"d\"github.com:\n>&a'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\n\"d\" null :\n\\>\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n~? k\ngithub.com:\n", "go": {"err": "invalid yaml"}}
+{"data": "- x   \n*a- x\n>---\n!!str\n  oauth_token: t\n} , ghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y ]\n", "go": {"err": "invalid format"}}
+{"data": "   - x ...\n", "go": {"err": "invalid format"}}
+{"data": "- x ghe.io: \t\n  - y 'q'\n&a   user: u\n  user: u   oauth_token: t\n&a\n|#c", "go": {"err": "invalid yaml"}}
+{"data": "*a}? k\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y\n,  user: u\n|   oauth_token: t ? k\n%\\---\n", "go": {"err": "invalid format"}}
+{"data": "#c   - y\n: %   - y\n  user: u,", "go": {"err": "invalid yaml"}}
+{"data": "!!str&a\n% &a\n&a     oauth_token: e %\n> ]\n", "go": {"err": "invalid yaml"}}
+{"data": "--- [ &a\n*a \\\n~ [\n  user: u\n{ !!str\n> ]\n", "go": {"err": "invalid yaml"}}
+{"data": "}\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: | ---\n'q':\n", "go": {"err": "invalid yaml"}}
+{"data": "? k]\n~ null\n|\n", "go": {"err": "invalid yaml"}}
+{"data": "~ #c\n>     oauth_token: e ? k\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y\n...\ngithub.com:   user: u   oauth_token: t\nghe.io:\n  user: u", "go": {"err": "invalid format"}}
+{"data": "{}]\n%~\ngithub.com:ghe.io:{\n,\ngithub.com: \"d\" }\n  - x\n", "go": {"err": "invalid yaml"}}
+{"data": ",github.com:|\n  user: u}\n", "go": {"err": "invalid yaml"}}
+{"data": "? k%[\n\\ \t %\n#c \\ - x\n,  \n#c}[\n...%---", "go": {"err": "invalid yaml"}}
+{"data": "*a\t\n:\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e ,\n\\ %     oauth_token: e\n- x'q'\n- x[[\n    oauth_token: e   - y     oauth_token: e\n,{\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e ,"}]}}
+{"data": "\t  user: u\n!!str\n*a'q'\n|", "go": {"err": "invalid yaml"}}
+{"data": "&a\n? k  - y\n  oauth_token: t ,\n'q'...,\n\\:github.com:\n&a null\n", "go": {"err": "invalid yaml"}}
+{"data": "#c\"d\"\n  oauth_token: t|\n  \n*a\"d\"!!str\n- x'q':\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: unull  user: u\n? k[%\n]\n> !!str\n- x &a\n", "go": {"err": "invalid yaml"}}
+{"data": "}- x\"d\"\n:ghe.io:\n[\n>\n#c\n", "go": {"err": "invalid yaml"}}
+{"data": ",  {\ngithub.com:github.com:!!str\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u  ---\n\"d\" [ :\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u  ---"}]}}
+{"data": "!!str{\ngithub.com:\n- x\n&a}github.com:", "go": {"err": "invalid yaml"}}
+{"data": "}{!!str\nghe.io: null ~\n'q'", "go": {"err": "invalid yaml"}}
+{"data": "---\n~\n\t \"d\"\n][\t\n| 'q' ---\n", "go": {"err": "invalid format"}}
+{"data": "[#c~\nnull? k[\n{\nnull...\n]  ~\n", "go": {"err": "invalid yaml"}}
+{"data": "---github.com:  \n\\\n", "go": {"err": "invalid yaml"}}
+{"data": "---\nghe.io:~---\nghe.io:\n", "go": {"err": "invalid yaml"}}
+{"data": "\\\n[ null\n  oauth_token: t\n:\n", "go": {"err": "invalid yaml"}}
+{"data": ",\n...#c}\n\\  oauth_token: t\n~\\---\n? k ? k\n", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t :   - y\n", "go": {"err": "invalid yaml"}}
+{"data": "...\n\t\n}\n  \n>:  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com: ~\n    oauth_token: e *a\n] ? k 'q'\n  user: u\n~", "go": {"err": "invalid yaml"}}
+{"data": "\\    oauth_token: e{\n    oauth_token: e github.com: \\\n~ github.com: ~\n  ~\n", "go": {"err": "invalid yaml"}}
+{"data": ",,!!str", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io: *a\n:\n", "go": {"err": "invalid yaml"}}
+{"data": "---}", "go": {"err": "invalid format"}}
+{"data": "     oauth_token: t\n\t>null", "go": {"err": "invalid yaml"}}
+{"data": "  - y\n|  oauth_token: t\n'q'   \n!!str ghe.io: {\n|\n  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "%\n  user: u&a\n{\n\\    oauth_token: e&a", "go": {"err": "invalid yaml"}}
+{"data": ", | *a\n&a >\nnull\n", "go": {"err": "invalid yaml"}}
+{"data": "*a*agithub.com:\n>\n~\n", "go": {"err": "invalid yaml"}}
+{"data": "github.com:  oauth_token: t\n", "go": {"err": "invalid yaml"}}
+{"data": "[ ~ *a\n...|", "go": {"err": "invalid yaml"}}
+{"data": "github.com:   user: u #c\nghe.io:\n,\n, ghe.io:\n- x|\n", "go": {"err": "invalid yaml"}}
+{"data": "- x !!str {\n[~\n", "go": {"err": "invalid yaml"}}
+{"data": "&a{\n]\n,~\n*a\n", "go": {"err": "invalid yaml"}}
+{"data": "{github.com:\n&a*a~\n", "go": {"err": "invalid yaml"}}
+{"data": "    oauth_token: e\n\\\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "|  - y    oauth_token: e\n", "go": {"err": "invalid yaml"}}
+{"data": "  \t\n- x    oauth_token: e,\n  - y[~\n\\\n", "go": {"err": "invalid yaml"}}
+{"data": "%\n\"d\"\n[    'q'\n!!str\n]\n? k\n", "go": {"err": "invalid yaml"}}
+{"data": ">,  \n  oauth_token: t  \n\\\"d\"null\n*a{", "go": {"err": "invalid yaml"}}
+{"data": "- x github.com:\n  \\\n- x  user: u:\n:\n  oauth_token: t\n'q' !!str\n", "go": {"err": "invalid yaml"}}
+{"data": "null'q'\\\n|\ngithub.com:\n\"d\"\n]}\n[    oauth_token: e", "go": {"err": "invalid yaml"}}
+{"data": "github.com: - x 'q'\n", "go": {"err": "invalid yaml"}}
+{"data": "  - y\n", "go": {"err": "invalid format"}}
+{"data": "} [ [\n} \\\n>\n| %\n  user: u \"d\" {\n:\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:[\n    oauth_token: e - x\n- x&a\n&a --- |\n", "go": {"err": "invalid yaml"}}
+{"data": "  user: u}[\n&a *a   oauth_token: t\n!!str |\n*a ,\n]   oauth_token: t     oauth_token: e\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u}["}]}}
+{"data": "][\n*a", "go": {"err": "invalid yaml"}}
+{"data": "? k\n\\%\n--- &a :\n{    oauth_token: e  \n", "go": {"err": "invalid yaml"}}
+{"data": "!!str\n#c#c*a\n- x > }\n\"d\"|ghe.io:\n---*a\n", "go": {"err": "invalid yaml"}}
+{"data": ": github.com: }", "go": {"err": "invalid yaml"}}
+{"data": "%{\n'q' !!str ~\n~\n'q':|\n\t\n} \"d\"   user: u", "go": {"err": "invalid yaml"}}
+{"data": "{{\n:\n[ , null", "go": {"err": "invalid yaml"}}
+{"data": "&a   \n#c>\t\n  user: u\n- x\n~ #c\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "user"}, {"k": "s", "v": "u"}]}}
+{"data": "\"d\"\ngithub.com: \\ ---\n", "go": {"err": "invalid format"}}
+{"data": "]\n#c\n... ghe.io:\n  ---...\n   |\n%\n", "go": {"err": "invalid yaml"}}
+{"data": "]   user: u\n#c\n... *a\n&a\n- xgithub.com:...\n[ }", "go": {"err": "invalid yaml"}}
+{"data": "\t---\n\"d\" > [\n---*a#c\n|", "go": {"err": "invalid yaml"}}
+{"data": "   ,\n\\]\n  ,  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:\n  user: u\n\t? k{\n]\n", "go": {"err": "invalid yaml"}}
+{"data": "null 'q' github.com:\n*a\"d\"    oauth_token: e\n,\\\n  oauth_token: t\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "\t\n|   user: u\nghe.io:[\n  user: u\n", "go": {"err": "invalid yaml"}}
+{"data": "{[\n", "go": {"err": "invalid yaml"}}
+{"data": "---\n", "go": {"err": "invalid format"}}
+{"data": "&a\n&a   oauth_token: t [\n#c%ghe.io:\n...\n] \"d\"\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t ["}]}}
+{"data": "    oauth_token: e \t \t\n---  \n  - y{ghe.io:\n? knull", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "e"}]}}
+{"data": "}\n#c ...", "go": {"err": "invalid yaml"}}
+{"data": "~\nghe.io: ---", "go": {"err": "invalid yaml"}}
+{"data": "ghe.io:github.com:\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "ghe.io:github.com"}, {"k": "s", "v": ""}]}}
+{"data": "]---null\n\t? k\n{...null\n%!!str? k\n{? k  - y\n|%", "go": {"err": "invalid yaml"}}
+{"data": "  oauth_token: t\n: #c >\n", "go": {"k": "m", "v": "", "c": [{"k": "s", "v": "oauth_token"}, {"k": "s", "v": "t"}]}}
+{"data": "#c...\n%>\n", "go": {"err": "invalid yaml"}}

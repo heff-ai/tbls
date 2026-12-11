@@ -21,8 +21,10 @@
 //! go-sqlite3 runs the driver's spliced ``PRAGMA ...(`name`)`` (a name with a backtick or NUL
 //! changes the SQL: syntax errors, several statements, other pragmas; see `gostmt.rs`). Every
 //! answer is either the rows SQLite returns, the error message SQLite reports
-//! ([`Error::Sqlite`]), or [`Error::Unsupported`] when this crate cannot be sure to answer like
-//! SQLite. Callers fall back to real SQLite (for tbls: the Go original) on `Unsupported`.
+//! ([`Error::Sqlite`]), an OS error with its errno ([`Error::Os`]: go-sqlite3 appends the
+//! errno text), [`Error::Internal`] for a broken invariant of this crate, or
+//! [`Error::Unsupported`] for the few statements this crate cannot run (see below). There is
+//! no SQLite to fall back to.
 //!
 //! Text that is not valid UTF-8 (in a UTF-8 database, or after SQLite's own UTF-16 to UTF-8
 //! translation) is answered as the bytes SQLite hands go-sqlite3, carried in Rust strings as
@@ -30,13 +32,15 @@
 //! of one name are named with a counter instead of SQLite's random number (ADR-017, see
 //! [`Database::set_deterministic_suffixes`]).
 //!
-//! What is still `Unsupported`: view columns whose name carries SQLite's random suffix (only
-//! with [`Database::set_deterministic_suffixes`] off), a BLOB in a UTF-16 database's schema
-//! table, a corrupt cell
-//! that makes SQLite read past the end of a page buffer, schema statements whose build errors
-//! are not known to be SQLite's text (CREATE TEMP, a CHECK constraint or generated column that
-//! does not resolve to plain columns and known functions, a trigger body that does not parse),
-//! statements a spliced name turns into other than PRAGMA (EXPLAIN, SELECT ...).
+//! What is still `Unsupported` (wave 11, reported to the user): statements a spliced name
+//! turns into other than PRAGMA (SELECT, BEGIN, ...), PRAGMA setters and the pragmas that
+//! write or read every row through a spliced name, an fts5 `%_config` that is a view or
+//! virtual table (their rows need an SQL engine), and view columns with SQLite's random suffix
+//! when [`Database::set_deterministic_suffixes`] is off (the model the tests against C SQLite
+//! use). SQLite's limits are reproduced (expression height 1000 across subqueries and inlined
+//! views, VIEW/subquery nesting 1000, the parser's `Recursion limit`), and the schema load's
+//! build errors are SQLite's (CREATE TABLE AS, TEMP rows, triggers, CHECK and generated column
+//! resolution, non-constant DEFAULT, NULLS FIRST/LAST, REAL and BLOB schema values).
 //!
 //! # Compatibility target
 //!
@@ -59,9 +63,9 @@
 //! cell and record checks (`scan.rs`) and `sqlite3InitCallback`'s `malformed database schema
 //! (...)` messages; when the schema cannot be loaded every statement fails with that message,
 //! as with SQLite. The reader takes no file locks; it re-reads the header change counter and
-//! the WAL and journal sizes after loading and answers `Unsupported` if a writer changed them
-//! meanwhile (whether another process holds SQLite's locks is the caller's check; the tbls
-//! driver makes it). [`Database::open_with`] reads the file as a connection opened with
+//! the WAL and journal sizes after loading and reads again if a writer changed them meanwhile
+//! (three times, then `database is locked`); whether another process holds SQLite's locks is
+//! the caller's check (the tbls driver makes it, [`OpenOptions::journal_not_hot`]). [`Database::open_with`] reads the file as a connection opened with
 //! [`OpenOptions`]: read-only (a hot journal is then `attempt to write a readonly
 //! database`) or `immutable=1` (the database file alone, without `-wal` or `-journal`). Parsing and view resolution run on a thread with a large stack (nesting as deep
 //! as SQLite accepts never depends on the caller's stack).
@@ -87,7 +91,7 @@ use std::path::Path;
 pub use file::{MasterRow, Value, super_journal_name};
 
 use file::Pager;
-use schema::{Column, IDX_APPDEF, IDX_PK, IDX_UNIQUE, Schema, TabKind, Table, stricmp};
+use schema::{Column, IDX_APPDEF, IDX_PK, IDX_UNIQUE, Schema, TabKind, Table};
 
 /// Stack size of the thread that parses schemas and resolves view columns: both recurse once
 /// per nesting level of the SQL (SQLite allows expressions 1000 deep and parser stacks of
@@ -125,6 +129,19 @@ fn param_eq(stored: &Value, units: Option<&Vec<u16>>, param: &str) -> bool {
         (Value::Text(_), Some(u)) => *u == text::utf8_to_utf16(&text::to_go_bytes(param)),
         (Value::Text(s), None) => s == param,
         _ => false,
+    }
+}
+
+/// The bytes of a path (as the OS holds them).
+fn path_bytes(p: &Path) -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        p.as_os_str().as_bytes().to_vec()
+    }
+    #[cfg(not(unix))]
+    {
+        p.to_string_lossy().into_owned().into_bytes()
     }
 }
 
@@ -190,6 +207,9 @@ pub struct OpenOptions {
     /// The `immutable=1` URI parameter: SQLite reads the database file like a temporary file,
     /// ignoring its `-wal` and `-journal` files (and takes no locks).
     pub immutable: bool,
+    /// Another process holds the RESERVED lock (`hasHotJournal`): the `-journal` belongs to a
+    /// live writer and is not played back; the database file is read as it is.
+    pub journal_not_hot: bool,
 }
 
 /// The answer to one statement: column names (as SQLite names them) and rows.
@@ -227,25 +247,93 @@ pub struct Database {
     /// xConnect result of every virtual table (lower-case name).
     vtabs: HashMap<String, Result<Vec<Column>>>,
     views: std::sync::Mutex<resolve::ViewCache>,
+    /// The first 100 bytes of page 1 as the reader sees it (zeros for an empty database).
+    header: Vec<u8>,
+    n_pages: u32,
+    /// `PRAGMA database_list`'s file of main (the full path; empty in memory).
+    file: String,
 }
 
-struct PagerRows<'a>(std::cell::RefCell<&'a mut Pager>);
+/// What module constructors read while the schema loads: rows of ordinary tables, and the
+/// columns of views and of the virtual tables connected so far (or connected on demand).
+struct PagerRows<'a> {
+    pager: std::cell::RefCell<&'a mut Pager>,
+    schema: &'a Schema,
+    vtabs: std::cell::RefCell<HashMap<String, Result<Vec<Column>>>>,
+    /// Virtual tables being connected (a module reading its own content table).
+    busy: std::cell::RefCell<Vec<String>>,
+}
+
+impl PagerRows<'_> {
+    /// `sqlite3VtabCallConnect` of `t` (once per table).
+    fn connect(&self, t: &Table) -> Result<Vec<Column>> {
+        let key = t.name.to_ascii_lowercase();
+        if let Some(r) = self.vtabs.borrow().get(&key) {
+            return r.clone();
+        }
+        let TabKind::Virtual { module, args } = &t.kind else {
+            return Err(Error::Internal(format!(
+                "{} is not a virtual table",
+                t.name
+            )));
+        };
+        if self.busy.borrow().contains(&key) {
+            // A constructor reading its own table: SQLite reports the table as not usable
+            // yet (`vtable constructor failed`).
+            return Err(Error::Sqlite(format!(
+                "vtable constructor failed: {}",
+                t.name
+            )));
+        }
+        self.busy.borrow_mut().push(key.clone());
+        let r = vtab::connect(self.schema, t, module, args, self);
+        self.busy.borrow_mut().retain(|k| k != &key);
+        self.vtabs.borrow_mut().insert(key, r.clone());
+        r
+    }
+}
 
 impl vtab::RowReader for PagerRows<'_> {
+    fn select_star(&self, table: &Table) -> Result<Vec<String>> {
+        match &table.kind {
+            TabKind::Ordinary => Ok(table.cols.iter().map(|c| c.name.clone()).collect()),
+            TabKind::Virtual { .. } => Ok(self
+                .connect(table)?
+                .into_iter()
+                .filter(|c| !c.hidden)
+                .map(|c| c.name)
+                .collect()),
+            TabKind::View { .. } | TabKind::Ephemeral => {
+                let vtabs = self.vtabs.borrow().clone();
+                let mut cache = resolve::ViewCache::new(true);
+                Ok(
+                    resolve::view_columns(self.schema, &vtabs, &mut cache, table)?
+                        .into_iter()
+                        .map(|(n, _)| n)
+                        .collect(),
+                )
+            }
+        }
+    }
+
     fn rows(&self, table: &Table) -> Result<Vec<(i64, Vec<Value>)>> {
-        let mut pager = self.0.borrow_mut();
+        let mut pager = self.pager.borrow_mut();
         let pager: &mut Pager = &mut pager;
         let mut out = Vec::new();
         if table.without_rowid {
-            // Records hold the PRIMARY KEY columns, then the other non-VIRTUAL columns.
+            // Records hold the PRIMARY KEY columns, then the other non-VIRTUAL columns. A
+            // WITHOUT ROWID table always has one (the load reports `PRIMARY KEY missing`).
             let Some(pk) = table.pk_index() else {
-                return Err(Error::Unsupported(
-                    "WITHOUT ROWID table without PRIMARY KEY".into(),
-                ));
+                return Err(Error::Internal(format!(
+                    "WITHOUT ROWID table {} without PRIMARY KEY",
+                    table.name
+                )));
             };
             let mut order: Vec<usize> = Vec::new();
             for &c in &pk.cols {
-                let c = usize::try_from(c).map_err(|_| Error::Unsupported("PK column".into()))?;
+                let c = usize::try_from(c).map_err(|_| {
+                    Error::Internal(format!("PRIMARY KEY of {} on an expression", table.name))
+                })?;
                 order.push(c);
             }
             for (i, c) in table.cols.iter().enumerate() {
@@ -302,12 +390,14 @@ impl Database {
                 Ok((db, pager.fingerprint.clone(), pager.n_pages == 0))
             })?;
             if Pager::current_fingerprint(path, opts) == fingerprint || empty {
+                let mut db = db;
+                db.file = text::from_go_bytes(&path_bytes(path)).into_owned();
                 return Ok(db);
             }
         }
-        Err(Error::Unsupported(
-            "the database changed while it was read".into(),
-        ))
+        // A writer changed the files three times while they were read: SQLite's reader would
+        // have waited on the writer's lock and given up (SQLITE_BUSY).
+        Err(Error::Sqlite("database is locked".into()))
     }
 
     /// Load from in-memory images of the database file and its `-wal` file.
@@ -332,28 +422,43 @@ impl Database {
         // sqlite3InitOne: the scan of sqlite_schema feeds sqlite3InitCallback row by row; a
         // malformed-schema message of an earlier row wins over a later read error.
         let scanned = scan::schema_scan(pager);
-        let schema = schema::load(&scanned.rows, pager.n_pages)?;
+        let schema = schema::load(&scanned.rows, pager.n_pages, pager.encoding)?;
         if let Some(e) = scanned.error {
             return Err(e);
         }
         let master = scanned.rows;
-        let mut vtabs = HashMap::new();
-        {
-            let reader = PagerRows(std::cell::RefCell::new(pager));
+        let n_pages = pager.n_pages;
+        let vtabs = {
+            let reader = PagerRows {
+                pager: std::cell::RefCell::new(pager),
+                schema: &schema,
+                vtabs: std::cell::RefCell::new(HashMap::new()),
+                busy: std::cell::RefCell::new(Vec::new()),
+            };
             for t in &schema.tables {
-                if let TabKind::Virtual { module, args } = &t.kind {
-                    vtabs.insert(
-                        t.name.to_ascii_lowercase(),
-                        vtab::connect(&schema, t, module, args, &reader),
-                    );
+                if matches!(t.kind, TabKind::Virtual { .. }) {
+                    let _ = reader.connect(t);
                 }
             }
-        }
+            reader.vtabs.into_inner()
+        };
+        let header = if n_pages > 0 {
+            pager
+                .page(1)?
+                .get(..100)
+                .map(<[u8]>::to_vec)
+                .unwrap_or_default()
+        } else {
+            vec![0; 100]
+        };
         Ok(Database {
             master,
             schema,
             vtabs,
             views: std::sync::Mutex::new(resolve::ViewCache::new(true)),
+            header,
+            n_pages,
+            file: String::new(),
         })
     }
 
@@ -377,6 +482,19 @@ impl Database {
             // Views computed under the other rule are computed again.
             *v = resolve::ViewCache::new(on);
         }
+    }
+
+    /// Whether the database is an auto-vacuum database (the header's largest root page is not
+    /// 0, `pBt->autoVacuum`), as the reader sees page 1 (after the WAL or a hot journal).
+    pub fn is_auto_vacuum(&self) -> bool {
+        self.header
+            .get(52..56)
+            .is_some_and(|b| b.iter().any(|&c| c != 0))
+    }
+
+    /// The database size in pages (0: an empty database).
+    pub fn page_count(&self) -> u32 {
+        self.n_pages
     }
 
     /// The rows of `sqlite_schema` in rowid order.
@@ -477,13 +595,11 @@ impl Database {
                             .cols
                             .iter()
                             .position(|&x| usize::try_from(x).ok() == Some(i));
+                        // `for(k=1; k<=nCol && aiColumn[k-1]!=i; k++)`: past the key, k
+                        // ends at nCol+1.
                         match pos {
                             Some(p) => i64::try_from(p + 1).unwrap_or(0),
-                            None => {
-                                return Err(Error::Unsupported(
-                                    "PRIMARY KEY column outside the key".into(),
-                                ));
-                            }
+                            None => i64::try_from(t.cols.len() + 1).unwrap_or(0),
                         }
                     } else {
                         1
@@ -502,7 +618,8 @@ impl Database {
                     .get(&t.name.to_ascii_lowercase())
                     .cloned()
                     .unwrap_or_else(|| {
-                        Err(Error::Unsupported("virtual table not connected".into()))
+                        // Every virtual table of the schema is connected when it loads.
+                        Err(Error::Internal(format!("{} not connected", t.name)))
                     })?;
                 Ok(cols
                     .into_iter()
@@ -513,18 +630,9 @@ impl Database {
                     .collect())
             }
             TabKind::View { .. } | TabKind::Ephemeral => {
-                if let Some((_, why)) = self
-                    .schema
-                    .opaque_views
-                    .iter()
-                    .find(|(n, _)| stricmp(n, &t.name))
-                {
-                    return Err(Error::Unsupported(format!("view {}: {why}", t.name)));
-                }
-                let mut cache = self
-                    .views
-                    .lock()
-                    .map_err(|_| Error::Unsupported("view cache lock poisoned".into()))?;
+                // The cache is only ever locked by this crate's own calls (a poisoned lock
+                // still holds a consistent cache: each statement replaces it whole).
+                let mut cache = self.views.lock().unwrap_or_else(|e| e.into_inner());
                 let cache = &mut *cache;
                 let cols =
                     on_deep_stack(|| resolve::view_columns(&self.schema, &self.vtabs, cache, t))?;
@@ -612,11 +720,8 @@ impl Database {
         }
         let mut pks: Vec<i64> = keyed.iter().map(|(k, _)| *k).collect();
         pks.sort_unstable();
-        if pks.windows(2).any(|w| w.first() == w.get(1)) {
-            return Err(Error::Unsupported(
-                "PRIMARY KEY positions tie (sorter order)".into(),
-            ));
-        }
+        // Ties (two columns at nCol+1, see `xinfo_cols`) keep table order: SQLite's sorter
+        // is stable for equal keys of one batch.
         keyed.sort_by_key(|(k, _)| *k);
         Ok(Rows::new(
             &["name"],
@@ -720,17 +825,23 @@ impl Database {
     /// `sqlite3Pragma` for the pragmas the driver sends (any other known pragma is
     /// `Unsupported`; an unknown one is a no-op).
     fn pragma(&self, schema: Option<&str>, name: &str, arg: Option<&str>) -> Result<Rows> {
+        let mut temp = false;
         if let Some(db) = schema {
             // sqlite3TwoPartName / sqlite3FindDb.
             let d = token::dequote(db);
-            if d.eq_ignore_ascii_case("temp") {
-                return Err(Error::Unsupported("PRAGMA on the temp schema".into()));
-            }
-            if !d.eq_ignore_ascii_case("main") {
+            temp = d.eq_ignore_ascii_case("temp");
+            if !temp && !d.eq_ignore_ascii_case("main") {
                 return Err(Error::Sqlite(format!("unknown database {db}")));
             }
         }
         let lower = name.to_ascii_lowercase();
+        if !matches!(
+            lower.as_str(),
+            "table_xinfo" | "table_info" | "foreign_key_list" | "index_list" | "index_info"
+        ) && vtab::is_pragma(&lower)
+        {
+            return self.other_pragma(temp, &lower, arg);
+        }
         let cols: &[&str] = match lower.as_str() {
             "table_xinfo" => &[
                 "cid",
@@ -754,9 +865,6 @@ impl Database {
             ],
             "index_list" => &["seq", "name", "unique", "origin", "partial"],
             "index_info" => &["seqno", "cid", "name"],
-            _ if vtab::is_pragma(&lower) => {
-                return Err(Error::Unsupported(format!("PRAGMA {name} is not ported")));
-            }
             // pragmaLocate found nothing: the statement does nothing.
             _ => return Ok(Rows::new(&[], Vec::new())),
         };
@@ -764,12 +872,270 @@ impl Database {
             // The result columns are declared, but without an argument there is no row.
             return Ok(Rows::new(cols, Vec::new()));
         };
+        if temp {
+            // The temp schema holds only its schema table (sqlite_temp_master) until something
+            // is created in it.
+            let l = arg.to_ascii_lowercase();
+            let schema_table = matches!(
+                l.as_str(),
+                "sqlite_master" | "sqlite_schema" | "sqlite_temp_master" | "sqlite_temp_schema"
+            );
+            if schema_table && matches!(lower.as_str(), "table_xinfo" | "table_info") {
+                return self.table_info_rows(arg, lower == "table_xinfo");
+            }
+            return Ok(Rows::new(cols, Vec::new()));
+        }
         match lower.as_str() {
             "table_xinfo" => self.table_xinfo(arg),
             "table_info" => self.table_info(arg),
             "foreign_key_list" => self.foreign_key_list(arg),
             "index_list" => self.index_list(arg),
             _ => self.index_info(arg),
+        }
+    }
+
+    /// A pragma other than the five the driver sends, reached through a name spliced into
+    /// the driver's PRAGMA (its rows matter when it is the last statement: column count and
+    /// values). The read-only queries are answered from the header and the schema; setters,
+    /// pragmas that write or read every row (integrity checks, foreign key checks) are not.
+    fn other_pragma(&self, temp: bool, name: &str, arg: Option<&str>) -> Result<Rows> {
+        let not_here = || {
+            Err(Error::Unsupported(format!(
+                "PRAGMA {name}{} through a spliced name (a setter or a pragma that writes or \
+                 reads every row)",
+                if arg.is_some() {
+                    " with an argument"
+                } else {
+                    ""
+                }
+            )))
+        };
+        let h32 = |at: usize| -> i64 {
+            self.header
+                .get(at..at + 4)
+                .and_then(|b| <[u8; 4]>::try_from(b).ok())
+                .map(|b| i64::from(u32::from_be_bytes(b)))
+                .unwrap_or(0)
+        };
+        let one = |col: &str, v: Value| Ok(Rows::new(&[col], vec![vec![v]]));
+        let int = |col: &str, i: i64| one(col, Value::Integer(i));
+        if name == "index_xinfo" {
+            let cols = ["seqno", "cid", "name", "desc", "coll", "key"];
+            let Some(arg) = arg else {
+                return Ok(Rows::new(&cols, Vec::new()));
+            };
+            if temp {
+                return Ok(Rows::new(&cols, Vec::new()));
+            }
+            let mut rows = Vec::new();
+            if let Some((t, ix)) = self.schema.find_index(arg) {
+                for (k, &c) in ix.cols.iter().enumerate() {
+                    let cname = usize::try_from(c)
+                        .ok()
+                        .and_then(|c| t.cols.get(c))
+                        .map(|c| Value::Text(c.name.clone()))
+                        .unwrap_or(Value::Null);
+                    rows.push(vec![
+                        Value::Integer(i64::try_from(k).unwrap_or(0)),
+                        Value::Integer(i64::from(c)),
+                        cname,
+                        Value::Integer(0),
+                        Value::Text(ix.colls.get(k).cloned().unwrap_or_else(|| "BINARY".into())),
+                        Value::Integer(1),
+                    ]);
+                }
+                if !t.without_rowid {
+                    rows.push(vec![
+                        Value::Integer(i64::try_from(ix.cols.len()).unwrap_or(0)),
+                        Value::Integer(-1),
+                        Value::Null,
+                        Value::Integer(0),
+                        Value::Text("BINARY".into()),
+                        Value::Integer(0),
+                    ]);
+                }
+            }
+            return Ok(Rows::new(&cols, rows));
+        }
+        if arg.is_some() || temp {
+            return not_here();
+        }
+        let enc = match h32(56) {
+            2 => "UTF-16le",
+            3 => "UTF-16be",
+            _ => "UTF-8",
+        };
+        let wal = self.header.get(18) == Some(&2);
+        match name {
+            "application_id" => int(name, h32(68)),
+            "user_version" => int(name, h32(60)),
+            "schema_version" => int(name, h32(40)),
+            "freelist_count" => int(name, h32(36)),
+            "page_count" => int(name, i64::from(self.n_pages)),
+            "page_size" => {
+                let ps = self
+                    .header
+                    .get(16..18)
+                    .and_then(|b| <[u8; 2]>::try_from(b).ok())
+                    .map(|[a, b]| (u32::from(a) << 8) | (u32::from(b) << 16))
+                    .unwrap_or(0);
+                int(name, if ps == 0 { 4096 } else { i64::from(ps) })
+            }
+            "encoding" => one(name, Value::Text(enc.into())),
+            "auto_vacuum" => int(
+                name,
+                if h32(52) == 0 {
+                    0
+                } else if h32(64) != 0 {
+                    2
+                } else {
+                    1
+                },
+            ),
+            "journal_mode" => one(
+                name,
+                Value::Text(if self.file.is_empty() {
+                    "memory".into()
+                } else if wal {
+                    "wal".into()
+                } else {
+                    "delete".into()
+                }),
+            ),
+            "locking_mode" => one(name, Value::Text("normal".into())),
+            "data_version" => int(name, 1),
+            "busy_timeout" => int("timeout", 5000),
+            "cache_size" => int(name, -2000),
+            "synchronous" => int(name, 2),
+            "temp_store"
+            | "secure_delete"
+            | "query_only"
+            | "read_uncommitted"
+            | "recursive_triggers"
+            | "reverse_unordered_selects"
+            | "defer_foreign_keys"
+            | "ignore_check_constraints"
+            | "writable_schema"
+            | "legacy_alter_table"
+            | "foreign_keys"
+            | "count_changes"
+            | "empty_result_callbacks"
+            | "full_column_names"
+            | "cell_size_check"
+            | "checkpoint_fullfsync"
+            | "fullfsync"
+            | "hard_heap_limit"
+            | "soft_heap_limit"
+            | "mmap_size"
+            | "analysis_limit"
+            | "threads" => int(name, 0),
+            "automatic_index" | "cache_spill" | "short_column_names" | "trusted_schema" => {
+                int(name, 1)
+            }
+            "journal_size_limit" => int(name, -1),
+            "wal_autocheckpoint" => int(name, 1000),
+            "max_page_count" => int(name, 4_294_967_294),
+            "database_list" => Ok(Rows::new(
+                &["seq", "name", "file"],
+                vec![vec![
+                    Value::Integer(0),
+                    Value::Text("main".into()),
+                    Value::Text(self.file.clone()),
+                ]],
+            )),
+            "collation_list" => Ok(Rows::new(
+                &["seq", "name"],
+                ["RTRIM", "NOCASE", "BINARY"]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, n)| {
+                        vec![
+                            Value::Integer(i64::try_from(i).unwrap_or(0)),
+                            Value::Text((*n).into()),
+                        ]
+                    })
+                    .collect(),
+            )),
+            "table_list" => {
+                let mut rows = Vec::new();
+                for t in &self.schema.tables {
+                    let ty = match t.kind {
+                        TabKind::Ordinary => "table",
+                        TabKind::Virtual { .. } => "virtual",
+                        _ => "view",
+                    };
+                    rows.push(vec![
+                        Value::Text("main".into()),
+                        Value::Text(t.name.clone()),
+                        Value::Text(ty.into()),
+                        Value::Integer(i64::try_from(t.cols.len()).unwrap_or(0)),
+                        Value::Integer(i64::from(t.without_rowid)),
+                        Value::Integer(0),
+                    ]);
+                }
+                for (db, n) in [("main", "sqlite_schema"), ("temp", "sqlite_temp_schema")] {
+                    rows.push(vec![
+                        Value::Text(db.into()),
+                        Value::Text(n.into()),
+                        Value::Text("table".into()),
+                        Value::Integer(5),
+                        Value::Integer(0),
+                        Value::Integer(0),
+                    ]);
+                }
+                Ok(Rows::new(
+                    &["schema", "name", "type", "ncol", "wr", "strict"],
+                    rows,
+                ))
+            }
+            "compile_options" | "module_list" | "pragma_list" => {
+                let col = match name {
+                    "compile_options" => "compile_options",
+                    _ => "name",
+                };
+                let names: Vec<&str> = match name {
+                    "pragma_list" => vtab::pragma_names(),
+                    "module_list" => vec![
+                        "fts3",
+                        "fts3tokenize",
+                        "fts4",
+                        "fts4aux",
+                        "fts5",
+                        "fts5vocab",
+                        "json_each",
+                        "json_tree",
+                        "jsonb_each",
+                        "jsonb_tree",
+                        "rtree",
+                        "rtree_i32",
+                    ],
+                    _ => vec!["THREADSAFE=1"],
+                };
+                Ok(Rows::new(
+                    &[col],
+                    names
+                        .into_iter()
+                        .map(|n| vec![Value::Text(n.into())])
+                        .collect(),
+                ))
+            }
+            "function_list" => Ok(Rows::new(
+                &["name", "builtin", "type", "enc", "narg", "flags"],
+                functions::FUNCTIONS
+                    .iter()
+                    .map(|&(n, narg, agg, flags)| {
+                        vec![
+                            Value::Text(n.into()),
+                            Value::Integer(1),
+                            Value::Text(if agg { "w" } else { "s" }.into()),
+                            Value::Text("utf8".into()),
+                            Value::Integer(i64::from(narg)),
+                            Value::Integer(i64::from(flags)),
+                        ]
+                    })
+                    .collect(),
+            )),
+            _ => not_here(),
         }
     }
 
@@ -794,7 +1160,8 @@ impl Database {
             return self.pk_columns(p(0).unwrap_or(""));
         }
         if n > 0 {
-            return Err(Error::Unsupported(format!("statement not ported: {sql}")));
+            // The driver binds parameters only to the statements above.
+            return Err(Error::Internal(format!("statement with parameters: {sql}")));
         }
         // Any other text: the driver's spliced ``PRAGMA ...(`name`)``, run as go-sqlite3 runs
         // it (a name with a backtick or NUL can make it several statements, or none).

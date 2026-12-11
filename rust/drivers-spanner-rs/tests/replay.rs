@@ -404,10 +404,9 @@ impl Transport for Script {
 }
 
 /// Scenarios Rust declines (Unsupported), with why.
-const SCRIPTED_DECLINED: &[(&str, &str)] = &[(
-    "q-wrong-kind",
-    "a Value whose kind does not match its type: Go prints the proto with %v (unstable text)",
-)];
+/// Nothing declines any more (wave 11: `q-wrong-kind`'s `%v` of the Value is printed in
+/// protobuf-go's text format and matches Go's recording).
+const SCRIPTED_DECLINED: &[(&str, &str)] = &[];
 
 #[test]
 fn scripted_server() {

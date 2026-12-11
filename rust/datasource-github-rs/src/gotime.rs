@@ -156,47 +156,17 @@ pub fn format_rate_reset(mut d: i64) -> String {
     }
 }
 
-/// Whether Go's `time.Local` is UTC with the zone name `UTC`: `TZ` set to "", ":", "UTC" or
-/// ":UTC". (Other zones decline: their abbreviations come from tzdata.)
-pub fn local_is_utc(tz: Option<&str>) -> bool {
-    match tz {
-        Some(t) => {
-            let t = t.strip_prefix(':').unwrap_or(t);
-            t.is_empty() || t == "UTC"
-        }
-        None => false,
-    }
-}
-
-/// Days since the epoch -> (year, month, day) (proleptic Gregorian).
-fn civil(days: i64) -> (i64, u32, u32) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (if m <= 2 { y + 1 } else { y }, m, d)
-}
-
-/// `time.Unix(sec, 0).String()` in UTC (`2006-01-02 15:04:05 +0000 UTC`); `None` outside
-/// years 1..=9999.
-pub fn unix_string_utc(sec: i64) -> Option<String> {
-    let days = sec.div_euclid(86_400);
-    let rem = sec.rem_euclid(86_400);
-    let (y, m, d) = civil(days);
-    if !(1..=9999).contains(&y) {
-        return None;
-    }
-    Some(format!(
-        "{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02} +0000 UTC",
-        rem / 3600,
-        rem % 3600 / 60,
-        rem % 60
-    ))
+/// `time.Unix(sec, 0).String()` in Go's `time.Local` for the given `TZ` (`None`: unset:
+/// `/etc/localtime`; zone abbreviations and offsets from the TZif data, as Go's
+/// `initLocal`; Go's year formatting outside 0..9999). Uses `tbls_expr::gotime`, the port
+/// of Go's `time` package.
+pub fn unix_string_local(sec: i64, tz: Option<&str>) -> String {
+    use tbls_expr::gotime;
+    let loc = std::sync::Arc::new(gotime::local_for_tz(tz));
+    // time.Date(1970, 1, 1, 0, 0, sec, 0, time.UTC).In(loc) is time.Unix(sec, 0) in loc.
+    gotime::date(1970, 1, 1, 0, 0, sec, 0, &gotime::utc_loc())
+        .in_(loc)
+        .string()
 }
 
 #[cfg(test)]
@@ -237,7 +207,8 @@ mod tests {
 
     #[test]
     fn times() {
-        assert_eq!(unix_string_utc(0).unwrap(), "1970-01-01 00:00:00 +0000 UTC");
+        let utc = |t| unix_string_local(t, Some("UTC"));
+        assert_eq!(utc(0), "1970-01-01 00:00:00 +0000 UTC");
         for (t, want) in [
             (1_798_000_000, "2026-12-23 04:26:40"),
             (951_782_400, "2000-02-29 00:00:00"),
@@ -245,13 +216,18 @@ mod tests {
             (253_402_300_799, "9999-12-31 23:59:59"),
             (1_709_164_800, "2024-02-29 00:00:00"),
         ] {
-            assert_eq!(unix_string_utc(t).unwrap(), format!("{want} +0000 UTC"));
+            assert_eq!(utc(t), format!("{want} +0000 UTC"));
         }
-        assert!(unix_string_utc(253_402_300_800).is_none());
+        // Formerly declined: years outside 1..=9999 and zones other than UTC (Go 1.27.3).
+        assert_eq!(utc(253_402_300_800), "10000-01-01 00:00:00 +0000 UTC");
+        assert_eq!(utc(-62_135_596_801), "0000-12-31 23:59:59 +0000 UTC");
         assert_eq!(
-            unix_string_utc(-62_135_596_800).unwrap(),
-            "0001-01-01 00:00:00 +0000 UTC"
+            unix_string_local(1_798_000_000, Some("Asia/Tokyo")),
+            "2026-12-23 13:26:40 +0900 JST"
         );
-        assert!(unix_string_utc(-62_135_596_801).is_none());
+        assert_eq!(
+            unix_string_local(1_798_000_000, Some("America/New_York")),
+            "2026-12-22 23:26:40 -0500 EST"
+        );
     }
 }

@@ -2,19 +2,50 @@
 //! databricks-sql-go Arrow row scanner uses) and the Go driver-value conversion of
 //! `internal/rows/arrowbased/columnValues.go`. Flatbuffers are read by hand.
 //!
-//! Supported column types: Null, Bool, Int8..64 (signed), Float32/64, Utf8, Binary,
-//! Decimal128, Date32, Timestamp, List, Struct, Map. Values whose Go conversion is not
-//! reproduced (dates, timestamps, floats in string contexts) become [`Value::Unsupported`]
-//! and only fail when a row holding them is scanned. Dictionary-encoded, compressed or
-//! malformed streams are `Unsupported`.
+//! Column types the Go row scanner handles: Null, Bool, Int8..64 (signed), Float32/64,
+//! Utf8, Binary, Decimal128, Date32, Timestamp, List, Struct, Map. Any other type (unsigned
+//! integers, float16, decimal256, date64, dictionary-encoded fields, ...) makes Go's
+//! scanner fail with `arrow row scanner unhandled type <type>` ([`check_handled`]).
+//! LZ4_FRAME and ZSTD compressed bodies are decompressed as arrow-go does. Malformed
+//! streams are errors (`arrow/ipc: ...`); where arrow-go panics the panic is recorded.
 
 use schema_rs::{Error, Result};
 
 use crate::gojson::marshal_string;
 
-fn unsupported<T>(msg: &str) -> Result<T> {
-    Err(Error::Unsupported(format!("Arrow IPC: {msg}")))
+/// Runs `f` on a thread with a 1 GiB stack (reserved, not committed), as deep as Go's
+/// goroutine stacks grow, for the recursive readers of nested types.
+pub fn with_big_stack<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        match std::thread::Builder::new()
+            .stack_size(1 << 30)
+            .spawn_scoped(s, f)
+        {
+            Ok(h) => match h.join() {
+                Ok(v) => v,
+                Err(p) => std::panic::resume_unwind(p),
+            },
+            Err(_) => unreachable_spawn(),
+        }
+    })
 }
+
+fn unreachable_spawn<T>() -> T {
+    // Spawning only fails when the OS refuses a thread: Go would fail to start one too.
+    panic!("runtime: failed to create new OS thread")
+}
+
+/// A malformed IPC stream (Go's arrow/ipc reader fails too; its exact texts are internal).
+fn malformed<T>(msg: &str) -> Result<T> {
+    Err(Error::Go(format!(
+        "databricks: driver error: {}: arrow/ipc: {msg}",
+        "databricks: unable to read arrow batch"
+    )))
+}
+
+/// Deepest type nesting read (Go's own limit is its 1 GB goroutine stack; deeper streams
+/// are a Go stack overflow).
+const MAX_DEPTH: usize = 100_000;
 
 // ---------------------------------------------------------------------------------------
 // Flatbuffers
@@ -151,11 +182,15 @@ pub enum DataType {
     Date {
         unit: i16,
     },
-    Timestamp,
+    /// `ntz`: an empty Arrow time zone (TIMESTAMP_NTZ: a wall clock, not shifted).
+    Timestamp {
+        ntz: bool,
+    },
     List(Box<Field>),
     Struct(Vec<Field>),
     Map(Box<Field>),
-    Other(u8),
+    /// Any other `Type` union member: (type id, first parameter, second parameter).
+    Other(u8, i64, i64),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -164,10 +199,12 @@ pub struct Field {
     pub nullable: bool,
     pub dtype: DataType,
     pub dictionary: bool,
+    /// `DictionaryEncoding`: (index bit width, signed, ordered).
+    pub dict_index: Option<(i32, bool, bool)>,
 }
 
 fn read_field(t: Table<'_>, depth: usize) -> Option<Field> {
-    if depth > 64 {
+    if depth > MAX_DEPTH {
         return None;
     }
     let name = t.string(0).unwrap_or_default();
@@ -175,6 +212,13 @@ fn read_field(t: Table<'_>, depth: usize) -> Option<Field> {
     let nullable = t.bool_or(1, false);
     let tt = t.u8_or(2, 0);
     let dictionary = t.field(4).is_some();
+    let dict_index = t.table(4).map(|d| {
+        let ordered = d.bool_or(2, false);
+        match d.table(1) {
+            Some(it) => (it.i32_or(0, 0), it.bool_or(1, false), ordered),
+            None => (32, true, ordered),
+        }
+    });
     let children: Vec<Field> = t
         .table_vector(5)?
         .into_iter()
@@ -207,17 +251,29 @@ fn read_field(t: Table<'_>, depth: usize) -> Option<Field> {
         8 => DataType::Date {
             unit: ty.map(|t| t.i16_or(0, 1)).unwrap_or(1),
         },
-        10 => DataType::Timestamp,
+        10 => DataType::Timestamp {
+            ntz: ty.and_then(|t| t.string(1)).is_none_or(|z| z.is_empty()),
+        },
+        9 => DataType::Other(
+            9,
+            ty.map(|t| i64::from(t.i16_or(0, 1))).unwrap_or(1),
+            ty.map(|t| i64::from(t.i32_or(1, 32))).unwrap_or(32),
+        ),
+        11 => DataType::Other(11, ty.map(|t| i64::from(t.i16_or(0, 0))).unwrap_or(0), 0),
+        15 => DataType::Other(15, ty.map(|t| i64::from(t.i32_or(0, 0))).unwrap_or(0), 0),
+        16 => DataType::Other(16, ty.map(|t| i64::from(t.i32_or(0, 0))).unwrap_or(0), 0),
+        18 => DataType::Other(18, ty.map(|t| i64::from(t.i16_or(0, 1))).unwrap_or(1), 0),
         12 => DataType::List(Box::new(children.first()?.clone())),
         13 => DataType::Struct(children.clone()),
         17 => DataType::Map(Box::new(children.first()?.clone())),
-        other => DataType::Other(other),
+        other => DataType::Other(other, 0, 0),
     };
     Some(Field {
         name,
         nullable,
         dtype,
         dictionary,
+        dict_index,
     })
 }
 
@@ -236,12 +292,12 @@ fn next_message<'a>(b: &'a [u8], pos: &mut usize) -> Result<Option<Msg<'a>>> {
         return Ok(None);
     }
     let Some(mut len) = rd_u32(b, *pos) else {
-        return unsupported("truncated message length");
+        return malformed("truncated message length");
     };
     *pos += 4;
     if len == 0xFFFF_FFFF {
         let Some(l) = rd_u32(b, *pos) else {
-            return unsupported("truncated message length");
+            return malformed("truncated message length");
         };
         len = l;
         *pos += 4;
@@ -251,25 +307,25 @@ fn next_message<'a>(b: &'a [u8], pos: &mut usize) -> Result<Option<Msg<'a>>> {
     }
     let len = usize::try_from(len).unwrap_or(usize::MAX);
     let Some(meta) = b.get(*pos..pos.saturating_add(len)) else {
-        return unsupported("truncated message metadata");
+        return malformed("truncated message metadata");
     };
     *pos += len;
     let Some(msg) = Table::root(meta) else {
-        return unsupported("bad message flatbuffer");
+        return malformed("bad message flatbuffer");
     };
     let version = msg.i16_or(0, 0);
     if !(3..=4).contains(&version) {
         // MetadataVersion V4 = 3, V5 = 4 (what arrow-go v12 reads).
-        return unsupported("message metadata version");
+        return malformed("message metadata version");
     }
     let header_type = msg.u8_or(1, 0);
     let Some(header) = msg.table(2) else {
-        return unsupported("message without header");
+        return malformed("message without header");
     };
     let body_len = msg.i64_or(3, 0);
     let body_len = usize::try_from(body_len).unwrap_or(usize::MAX);
     let Some(body) = b.get(*pos..pos.saturating_add(body_len)) else {
-        return unsupported("truncated message body");
+        return malformed("truncated message body");
     };
     *pos += body_len;
     Ok(Some(Msg {
@@ -284,22 +340,22 @@ fn next_message<'a>(b: &'a [u8], pos: &mut usize) -> Result<Option<Msg<'a>>> {
 pub fn read_schema(b: &[u8]) -> Result<(Vec<Field>, usize)> {
     let mut pos = 0;
     let Some(m) = next_message(b, &mut pos)? else {
-        return unsupported("stream without schema");
+        return malformed("stream without schema");
     };
     if m.header_type != 1 {
-        return unsupported("first message is not a schema");
+        return malformed("first message is not a schema");
     }
     let t = Table {
         buf: m.meta,
         pos: m.header_pos,
     };
     let Some(fields) = t.table_vector(1) else {
-        return unsupported("bad schema fields");
+        return malformed("bad schema fields");
     };
     let mut out = Vec::new();
     for f in fields {
         let Some(f) = read_field(f, 0) else {
-            return unsupported("bad schema field");
+            return malformed("bad schema field");
         };
         out.push(f);
     }
@@ -334,7 +390,10 @@ pub enum ColData {
     /// Date32 days.
     Date(Vec<i32>),
     /// Timestamp values (databricks-sql-go reads every unit as microseconds).
-    Timestamp(Vec<i64>),
+    Timestamp {
+        values: Vec<i64>,
+        ntz: bool,
+    },
     List {
         offsets: Vec<i32>,
         child: Box<Column>,
@@ -374,26 +433,26 @@ struct BatchCtx<'a> {
 impl<'a> BatchCtx<'a> {
     fn node(&mut self) -> Result<(usize, i64)> {
         let Some(&(len, nulls)) = self.nodes.get(self.inode) else {
-            return unsupported("missing field node");
+            return malformed("missing field node");
         };
         self.inode += 1;
         let Ok(len) = usize::try_from(len) else {
-            return unsupported("negative length");
+            return malformed("negative length");
         };
         Ok((len, nulls))
     }
 
     fn buffer(&mut self) -> Result<&'a [u8]> {
         let Some(&(off, len)) = self.buffers.get(self.ibuf) else {
-            return unsupported("missing buffer");
+            return malformed("missing buffer");
         };
         self.ibuf += 1;
         let (Ok(off), Ok(len)) = (usize::try_from(off), usize::try_from(len)) else {
-            return unsupported("negative buffer");
+            return malformed("negative buffer");
         };
         match self.body.get(off..off.saturating_add(len)) {
             Some(b) => Ok(b),
-            None => unsupported("buffer outside the body"),
+            None => malformed("buffer outside the body"),
         }
     }
 
@@ -405,7 +464,7 @@ impl<'a> BatchCtx<'a> {
         let mut v = Vec::with_capacity(len);
         for i in 0..len {
             let Some(byte) = b.get(i / 8) else {
-                return unsupported("short validity bitmap");
+                return malformed("short validity bitmap");
             };
             v.push(byte & (1 << (i % 8)) != 0);
         }
@@ -420,12 +479,12 @@ impl<'a> BatchCtx<'a> {
         let mut v = Vec::with_capacity(len + 1);
         for i in 0..=len {
             let Some(x) = rd_i32(b, i * 4) else {
-                return unsupported("short offsets buffer");
+                return malformed("short offsets buffer");
             };
             v.push(x);
         }
         if v.windows(2).any(|w| w[0] > w[1]) || v.first().is_some_and(|&x| x < 0) {
-            return unsupported("decreasing offsets");
+            return malformed("decreasing offsets");
         }
         Ok(v)
     }
@@ -435,7 +494,7 @@ impl<'a> BatchCtx<'a> {
         let mut v = Vec::with_capacity(len);
         for i in 0..len {
             let Some(s) = b.get(i * N..i * N + N) else {
-                return unsupported("short values buffer");
+                return malformed("short values buffer");
             };
             let mut a = [0u8; N];
             a.copy_from_slice(s);
@@ -445,11 +504,11 @@ impl<'a> BatchCtx<'a> {
     }
 
     fn column(&mut self, f: &Field, depth: usize) -> Result<Column> {
-        if depth > 64 {
-            return unsupported("nesting too deep");
+        if depth > MAX_DEPTH {
+            return Err(Error::Unsupported(godiag::crash::stack_overflow()));
         }
         if f.dictionary {
-            return unsupported("dictionary-encoded field");
+            return Err(unhandled(f));
         }
         let (len, nulls) = self.node()?;
         let data;
@@ -465,7 +524,7 @@ impl<'a> BatchCtx<'a> {
                 let mut v = Vec::with_capacity(len);
                 for i in 0..len {
                     let Some(byte) = b.get(i / 8) else {
-                        return unsupported("short bool buffer");
+                        return malformed("short bool buffer");
                     };
                     v.push(byte & (1 << (i % 8)) != 0);
                 }
@@ -474,7 +533,7 @@ impl<'a> BatchCtx<'a> {
             DataType::Int { bits, signed } => {
                 validity = self.validity(len, nulls)?;
                 if !signed {
-                    return unsupported("unsigned integer column (Go: unhandled type)");
+                    return Err(unhandled(f));
                 }
                 let v: Vec<i64> = match bits {
                     8 => self
@@ -497,7 +556,7 @@ impl<'a> BatchCtx<'a> {
                         .into_iter()
                         .map(i64::from_le_bytes)
                         .collect(),
-                    _ => return unsupported("integer bit width"),
+                    _ => return malformed("integer bit width"),
                 };
                 data = ColData::Int(v);
             }
@@ -516,7 +575,7 @@ impl<'a> BatchCtx<'a> {
                             .map(f64::from_le_bytes)
                             .collect(),
                     ),
-                    _ => return unsupported("half-precision float (Go: unhandled type)"),
+                    _ => return Err(unhandled(f)),
                 };
             }
             DataType::Utf8 | DataType::Binary => {
@@ -530,7 +589,7 @@ impl<'a> BatchCtx<'a> {
                         usize::try_from(w[1]).unwrap_or(0),
                     );
                     let Some(x) = b.get(s..e) else {
-                        return unsupported("string data outside its buffer");
+                        return malformed("string data outside its buffer");
                     };
                     v.push(x.to_vec());
                 }
@@ -543,7 +602,7 @@ impl<'a> BatchCtx<'a> {
             DataType::Decimal { scale, bits, .. } => {
                 validity = self.validity(len, nulls)?;
                 if *bits != 128 {
-                    return unsupported("decimal bit width (Go: unhandled type)");
+                    return Err(unhandled(f));
                 }
                 let v = self
                     .fixed::<16>(len)?
@@ -558,7 +617,7 @@ impl<'a> BatchCtx<'a> {
             DataType::Date { unit } => {
                 validity = self.validity(len, nulls)?;
                 if *unit != 0 {
-                    return unsupported("Date64 column (Go: unhandled type)");
+                    return Err(unhandled(f));
                 }
                 data = ColData::Date(
                     self.fixed::<4>(len)?
@@ -567,14 +626,16 @@ impl<'a> BatchCtx<'a> {
                         .collect(),
                 );
             }
-            DataType::Timestamp => {
+            DataType::Timestamp { ntz } => {
                 validity = self.validity(len, nulls)?;
-                data = ColData::Timestamp(
-                    self.fixed::<8>(len)?
+                data = ColData::Timestamp {
+                    values: self
+                        .fixed::<8>(len)?
                         .into_iter()
                         .map(i64::from_le_bytes)
                         .collect(),
-                );
+                    ntz: *ntz,
+                };
             }
             DataType::List(child) => {
                 validity = self.validity(len, nulls)?;
@@ -584,7 +645,7 @@ impl<'a> BatchCtx<'a> {
                     .last()
                     .is_some_and(|&e| usize::try_from(e).unwrap_or(usize::MAX) > c.len)
                 {
-                    return unsupported("list offsets beyond the child");
+                    return malformed("list offsets beyond the child");
                 }
                 data = ColData::List {
                     offsets,
@@ -598,7 +659,7 @@ impl<'a> BatchCtx<'a> {
                 for c in children {
                     let col = self.column(c, depth + 1)?;
                     if col.len < len {
-                        return unsupported("struct child shorter than the struct");
+                        return malformed("struct child shorter than the struct");
                     }
                     names.push(c.name.clone());
                     cols.push(col);
@@ -612,10 +673,10 @@ impl<'a> BatchCtx<'a> {
                 validity = self.validity(len, nulls)?;
                 let offsets = self.offsets(len)?;
                 let DataType::Struct(kv) = &entries.dtype else {
-                    return unsupported("map entries are not a struct");
+                    return malformed("map entries are not a struct");
                 };
                 if kv.len() != 2 || entries.dictionary {
-                    return unsupported("map entries shape");
+                    return malformed("map entries shape");
                 }
                 let (n, _enulls) = self.node()?;
                 // The entries struct's own validity buffer.
@@ -628,7 +689,7 @@ impl<'a> BatchCtx<'a> {
                     || keys.len < n
                     || items.len < n
                 {
-                    return unsupported("map offsets beyond the entries");
+                    return malformed("map offsets beyond the entries");
                 }
                 data = ColData::Map {
                     offsets,
@@ -636,14 +697,12 @@ impl<'a> BatchCtx<'a> {
                     items: Box::new(items),
                 };
             }
-            DataType::Other(t) => {
-                return unsupported(&format!("arrow type {t} (Go: unhandled type)"));
-            }
+            DataType::Other(..) => return Err(unhandled(f)),
         }
         if let Some(v) = &validity
             && v.len() < len
         {
-            return unsupported("short validity");
+            return malformed("short validity");
         }
         Ok(Column {
             len,
@@ -662,13 +721,23 @@ pub struct Record {
 
 /// `getArrowRecords`: every record batch of an IPC stream (schema message first).
 pub fn read_records(stream: &[u8]) -> Result<(Vec<Field>, Vec<Record>)> {
-    let (fields, mut pos) = read_schema(stream)?;
+    let (fields, pos) = read_schema(stream)?;
+    // Go's scanner makes its value containers from the schema: a type it does not handle
+    // fails there, before any value is read.
+    check_handled(&fields)?;
+    let out = read_batches(&fields, stream, pos)?;
+    Ok((fields, out))
+}
+
+/// The record batches of an IPC stream whose schema is `fields` (the messages from `pos`).
+pub fn read_batches(fields: &[Field], stream: &[u8], mut pos: usize) -> Result<Vec<Record>> {
     let mut out = Vec::new();
     while let Some(m) = next_message(stream, &mut pos)? {
         match m.header_type {
             3 => {}
-            2 => return unsupported("dictionary batch"),
-            _ => return unsupported("unexpected message type in a stream"),
+            // Dictionary batches only belong to dictionary-encoded fields, refused above.
+            2 => continue,
+            _ => return malformed("unexpected message type in a stream"),
         }
         let t = Table {
             buf: m.meta,
@@ -681,14 +750,15 @@ pub fn read_records(stream: &[u8]) -> Result<(Vec<Field>, Vec<Record>)> {
         let body: &[u8] = match t.table(3) {
             None => m.body,
             Some(c) => {
-                // BodyCompression{codec, method}: LZ4_FRAME (0), per BUFFER (0).
-                if c.u8_or(0, 0) != 0 {
-                    return unsupported("ZSTD-compressed record batch body");
+                // BodyCompression{codec, method}: LZ4_FRAME (0) or ZSTD (1), per BUFFER (0).
+                let codec = c.u8_or(0, 0);
+                if codec > 1 {
+                    return malformed("unknown body compression codec");
                 }
                 if c.u8_or(1, 0) != 0 {
-                    return unsupported("record batch body compression method");
+                    return malformed("record batch body compression method");
                 }
-                let (b, list) = decompress_buffers(m.body, &buffers)?;
+                let (b, list) = decompress_buffers(m.body, &buffers, codec)?;
                 owned = b;
                 buffers = list;
                 &owned
@@ -702,21 +772,21 @@ pub fn read_records(stream: &[u8]) -> Result<(Vec<Field>, Vec<Record>)> {
             ibuf: 0,
         };
         let mut cols = Vec::new();
-        for f in &fields {
+        for f in fields {
             cols.push(ctx.column(f, 0)?);
         }
         let Ok(num_rows) = usize::try_from(length) else {
-            return unsupported("negative record length");
+            return malformed("negative record length");
         };
         if cols.iter().any(|c| c.len < num_rows) {
-            return unsupported("column shorter than its record");
+            return malformed("column shorter than its record");
         }
         out.push(Record {
             num_rows,
             columns: cols,
         });
     }
-    Ok((fields, out))
+    Ok(out)
 }
 
 /// arrow-go v12 `ipcSource.buffer` with a codec: every non-empty buffer is an `int64`
@@ -725,7 +795,7 @@ pub fn read_records(stream: &[u8]) -> Result<(Vec<Field>, Vec<Record>)> {
 /// A decompressed body and its buffer list.
 type PlainBody = (Vec<u8>, Vec<(i64, i64)>);
 
-fn decompress_buffers(body: &[u8], bufs: &[(i64, i64)]) -> Result<PlainBody> {
+fn decompress_buffers(body: &[u8], bufs: &[(i64, i64)], codec: u8) -> Result<PlainBody> {
     let mut out = Vec::new();
     let mut list = Vec::with_capacity(bufs.len());
     for &(off, len) in bufs {
@@ -738,31 +808,205 @@ fn decompress_buffers(body: &[u8], bufs: &[(i64, i64)]) -> Result<PlainBody> {
             continue;
         }
         let (Ok(o), Ok(l)) = (usize::try_from(off), usize::try_from(len)) else {
-            return unsupported("negative buffer");
+            return malformed("negative buffer");
         };
         let Some(raw) = body.get(o..o.saturating_add(l)) else {
-            return unsupported("buffer outside the body");
+            return malformed("buffer outside the body");
         };
         let Some((head, rest)) = raw.split_first_chunk::<8>() else {
-            return unsupported("compressed buffer without its length prefix (Go panics)");
+            // body[:8] of a shorter slice.
+            return Err(Error::Unsupported(godiag::crash::slice_bounds(format!(
+                "[:8] with capacity {}",
+                raw.len()
+            ))));
         };
         let size = i64::from_le_bytes(*head);
         if size == -1 {
             out.extend_from_slice(rest);
         } else {
             let Ok(size) = usize::try_from(size) else {
-                return unsupported("negative uncompressed buffer length");
+                return malformed("negative uncompressed buffer length");
             };
-            let mut dec = lz4_flex::frame::FrameDecoder::new(rest);
             let mut plain = vec![0u8; size];
-            if std::io::Read::read_exact(&mut dec, &mut plain).is_err() {
-                return unsupported("a malformed LZ4 frame (Go panics in arrow/ipc)");
+            // io.ReadFull(codec, raw): an error is a panic in arrow-go's ipcSource.buffer.
+            let r = if codec == 0 {
+                let mut dec = lz4_flex::frame::FrameDecoder::new(rest);
+                std::io::Read::read_exact(&mut dec, &mut plain).map_err(|e| lz4_error_text(&e))
+            } else {
+                zstd_read_exact(rest, &mut plain)
+            };
+            if let Err(t) = r {
+                return Err(Error::Unsupported(godiag::crash::panic(t)));
             }
             out.extend_from_slice(&plain);
         }
         list.push((start, out.len() as i64 - start));
     }
     Ok((out, list))
+}
+
+/// The text of a failed `io.ReadFull` over pierrec/lz4's frame reader.
+fn lz4_error_text(e: &std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::UnexpectedEof {
+        "unexpected EOF".into()
+    } else {
+        format!("lz4: {e}")
+    }
+}
+
+/// `io.ReadFull` over klauspost/compress's zstd decoder.
+fn zstd_read_exact(src: &[u8], out: &mut [u8]) -> std::result::Result<(), String> {
+    let mut dec = ruzstd::decoding::StreamingDecoder::new(src).map_err(|e| format!("zstd: {e}"))?;
+    match std::io::Read::read_exact(&mut dec, out) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => Err("unexpected EOF".into()),
+        Err(e) => Err(format!("zstd: {e}")),
+    }
+}
+
+/// arrow-go's `DataType.String()` of a field's type (dictionary-encoded fields included).
+pub fn type_name(f: &Field) -> String {
+    let base = dtype_name(&f.dtype);
+    match f.dict_index {
+        Some((bits, signed, ordered)) if f.dictionary => format!(
+            "dictionary<values={base}, indices={}{bits}, ordered={ordered}>",
+            if signed { "int" } else { "uint" }
+        ),
+        _ => base,
+    }
+}
+
+fn dtype_name(d: &DataType) -> String {
+    match d {
+        DataType::Null => "null".into(),
+        DataType::Bool => "bool".into(),
+        DataType::Int { bits, signed } => format!("{}{bits}", if *signed { "int" } else { "uint" }),
+        DataType::Float { precision } => match precision {
+            0 => "float16".into(),
+            1 => "float32".into(),
+            _ => "float64".into(),
+        },
+        DataType::Utf8 => "utf8".into(),
+        DataType::Binary => "binary".into(),
+        DataType::Decimal {
+            precision,
+            scale,
+            bits,
+        } => match bits {
+            128 => format!("decimal({precision}, {scale})"),
+            b => format!("decimal{b}({precision}, {scale})"),
+        },
+        DataType::Date { unit } => if *unit == 0 { "date32" } else { "date64" }.into(),
+        DataType::Timestamp { .. } => "timestamp".into(),
+        DataType::List(c) => format!("list<{}: {}>", c.name, type_name(c)),
+        DataType::Struct(cs) => format!(
+            "struct<{}>",
+            cs.iter()
+                .map(|c| format!("{}: {}", c.name, type_name(c)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        DataType::Map(e) => match &e.dtype {
+            DataType::Struct(kv) if kv.len() == 2 => {
+                format!("map<{}, {}>", type_name(&kv[0]), type_name(&kv[1]))
+            }
+            _ => "map".into(),
+        },
+        DataType::Other(t, a, b) => {
+            let unit = |u: i64| match u {
+                0 => "s",
+                1 => "ms",
+                2 => "us",
+                _ => "ns",
+            };
+            match t {
+                9 => format!("time{b}[{}]", unit(*a)),
+                11 => match a {
+                    0 => "month_interval".into(),
+                    1 => "day_time_interval".into(),
+                    _ => "month_day_nano_interval".into(),
+                },
+                14 => "union".into(),
+                15 => format!("fixed_size_binary[{a}]"),
+                16 => format!("fixed_size_list[{a}]"),
+                18 => format!("duration[{}]", unit(*a)),
+                19 => "large_binary".into(),
+                20 => "large_utf8".into(),
+                21 => "large_list".into(),
+                22 => "run_end_encoded".into(),
+                23 => "binary_view".into(),
+                24 => "string_view".into(),
+                25 => "list_view".into(),
+                26 => "large_list_view".into(),
+                n => format!("arrow type {n}"),
+            }
+        }
+    }
+}
+
+/// Go's `errArrowRowsUnhandledArrowType` from `makeColumnValuesContainers`.
+fn unhandled(f: &Field) -> Error {
+    Error::Go(format!(
+        "databricks: driver error: databricks: failed creating column value container: databricks: arrow row scanner unhandled type {}",
+        type_name(f)
+    ))
+}
+
+fn handled(f: &Field) -> bool {
+    if f.dictionary {
+        return false;
+    }
+    match &f.dtype {
+        DataType::Int { bits, signed } => *signed && matches!(bits, 8 | 16 | 32 | 64),
+        DataType::Float { precision } => *precision != 0,
+        DataType::Decimal { bits, .. } => *bits == 128,
+        DataType::Date { unit } => *unit == 0,
+        DataType::List(c) => handled(c),
+        DataType::Struct(cs) => cs.iter().all(handled),
+        DataType::Map(e) => match &e.dtype {
+            DataType::Struct(kv) => kv.iter().all(handled),
+            _ => false,
+        },
+        DataType::Other(..) => false,
+        _ => true,
+    }
+}
+
+/// `makeColumnValuesContainers`: every field's type must be one the scanner handles
+/// (checked depth first, as Go recurses into list, map and struct children).
+pub fn check_handled(fields: &[Field]) -> Result<()> {
+    fn first_unhandled(f: &Field) -> Option<&Field> {
+        if f.dictionary {
+            return Some(f);
+        }
+        match &f.dtype {
+            DataType::List(c) => first_unhandled(c),
+            // Go makes the item container before the key container.
+            DataType::Map(e) => match &e.dtype {
+                DataType::Struct(kv) if kv.len() == 2 => {
+                    first_unhandled(&kv[1]).or_else(|| first_unhandled(&kv[0]))
+                }
+                _ => Some(f),
+            },
+            DataType::Struct(cs) => cs.iter().find_map(first_unhandled),
+            _ if handled(f) => None,
+            _ => Some(f),
+        }
+    }
+    for f in fields {
+        if let Some(u) = first_unhandled(f) {
+            crate::zlog::log(
+                crate::zlog::ERROR,
+                &[],
+                &format!(
+                    "databricks: arrow row scanner unhandled type {}",
+                    type_name(u)
+                ),
+            );
+            return Err(unhandled(u));
+        }
+    }
+    Ok(())
 }
 
 fn struct_vec(t: &Table<'_>, i: usize) -> Result<Vec<(i64, i64)>> {
@@ -775,7 +1019,7 @@ fn struct_vec(t: &Table<'_>, i: usize) -> Result<Vec<(i64, i64)>> {
             rd_i64(t.buf, start + 16 * k),
             rd_i64(t.buf, start + 16 * k + 8),
         ) else {
-            return unsupported("truncated struct vector");
+            return malformed("truncated struct vector");
         };
         v.push((a, b));
     }
@@ -795,15 +1039,25 @@ pub enum Value {
     Bool(bool),
     Float64(f64),
     Float32(f32),
-    /// A `time.Time` in UTC (Unix nanoseconds).
-    Time(i128),
-    /// A value whose conversion by `database/sql` is not reproduced.
-    Unsupported(String),
+    /// A `time.Time`.
+    Time(crate::govalue::GoTime),
+    /// Reading the value fails in Go with this error.
+    Error(String),
 }
 
-/// `makeFieldValueContainer` + `Value(i)` for a top-level column. `is_timestamp_db` is the
-/// Thrift type of the column (TIMESTAMP strings are parsed into times by Go).
-pub fn column_value(c: &Column, i: usize, is_timestamp_db: bool) -> Value {
+/// How a column's values are read: its Thrift type, the native-decimal option and the
+/// session location (`timezone`, UTC by default).
+#[derive(Debug, Clone)]
+pub struct ValueCtx<'a> {
+    pub db_type: i32,
+    pub native_decimal: bool,
+    pub loc: &'a crate::govalue::Loc,
+    pub column: &'a str,
+}
+
+/// `makeFieldValueContainer` + `Value(i)` for a top-level column (`ScanRow`).
+pub fn column_value(c: &Column, i: usize, cx: &ValueCtx<'_>) -> Value {
+    use crate::govalue::GoTime;
     if c.is_null(i) {
         return Value::Nil;
     }
@@ -813,51 +1067,69 @@ pub fn column_value(c: &Column, i: usize, is_timestamp_db: bool) -> Value {
         ColData::Int(v) => v.get(i).map_or(Value::Nil, |x| Value::Int(*x)),
         ColData::F32(v) => v.get(i).map_or(Value::Nil, |x| Value::Float32(*x)),
         ColData::F64(v) => v.get(i).map_or(Value::Nil, |x| Value::Float64(*x)),
-        // UseArrowNativeDecimal is false: the decimal128 holder's float64.
         ColData::Decimal { values, scale } => match values.get(i) {
             None => Value::Nil,
-            Some(x) => match crate::govalue::decimal_to_f64(*x, *scale) {
-                Some(f) => Value::Float64(f),
-                None => Value::Unsupported("a decimal scale outside [-38, 38]".into()),
-            },
+            // A top-level DECIMAL with useArrowNativeDecimal: the exact string.
+            Some(x) if cx.db_type == 15 && cx.native_decimal => {
+                Value::Str(crate::govalue::decimal_exact(*x, *scale))
+            }
+            // Otherwise the decimal128 holder's float64.
+            Some(x) => Value::Float64(crate::govalue::decimal_to_f64(*x, *scale).unwrap_or(0.0)),
         },
         ColData::Utf8(v) => {
-            if is_timestamp_db {
-                // timestampStringValueContainer: HandleDateTime(.., "TIMESTAMP", .., UTC).
-                return match v.get(i).map(|b| std::str::from_utf8(b)) {
-                    None => Value::Nil,
-                    Some(Ok(s)) => match crate::govalue::parse_datetime_utc(s, true) {
-                        Some(t) => Value::Time(t),
-                        None => Value::Unsupported(
-                            "a TIMESTAMP string Go cannot parse (it logs and returns a zero time)"
-                                .into(),
-                        ),
-                    },
-                    Some(Err(_)) => Value::Unsupported("a string that is not valid UTF-8".into()),
+            let Some(b) = v.get(i) else {
+                return Value::Nil;
+            };
+            let s = go_string(b);
+            if cx.db_type == 8 {
+                // timestampStringValueContainer: HandleDateTime(.., "TIMESTAMP", .., location);
+                // a parse error is logged and the zero time.Time is the value.
+                return match crate::govalue::parse_datetime(&s, true, cx.column, cx.loc) {
+                    Ok(t) => Value::Time(t),
+                    Err(e) => {
+                        crate::zlog::log_ctx(
+                            crate::zlog::ERROR,
+                            &[("error", crate::zlog::Fv::Str(e))],
+                            "databrics: arrow row scanner failed to parse date/time",
+                        );
+                        Value::Time(GoTime::zero())
+                    }
                 };
             }
-            match v.get(i) {
-                None => Value::Nil,
-                Some(b) => match String::from_utf8(b.clone()) {
-                    Ok(s) => Value::Str(s),
-                    Err(_) => Value::Unsupported("a string that is not valid UTF-8".into()),
-                },
-            }
+            Value::Str(s)
         }
         ColData::Binary(v) => v.get(i).map_or(Value::Nil, |b| Value::Bytes(b.clone())),
-        // Date32.ToTime().In(UTC); a timestamp through the microsecond toTimestampFn.
+        // Date32.ToTime().In(location); a timestamp through the microsecond toTimestampFn,
+        // shifted into the location unless it is a TIMESTAMP_NTZ wall clock.
         ColData::Date(v) => v.get(i).map_or(Value::Nil, |d| {
-            Value::Time(i128::from(*d) * 86_400 * 1_000_000_000)
+            Value::Time(GoTime::from_unix_nanos(
+                i128::from(*d) * 86_400 * 1_000_000_000,
+                cx.loc,
+            ))
         }),
-        ColData::Timestamp(v) => v
-            .get(i)
-            .map_or(Value::Nil, |t| Value::Time(i128::from(*t) * 1_000)),
+        ColData::Timestamp { values, ntz } => values.get(i).map_or(Value::Nil, |t| {
+            let loc = if *ntz {
+                crate::govalue::utc()
+            } else {
+                cx.loc.clone()
+            };
+            Value::Time(GoTime::from_unix_nanos(i128::from(*t) * 1_000, &loc))
+        }),
         ColData::List { .. } | ColData::Struct { .. } | ColData::Map { .. } => {
-            match complex_value(c, i) {
+            match complex_value(c, i, cx.loc) {
                 Ok(s) => Value::Str(s),
-                Err(e) => Value::Unsupported(e),
+                Err(e) => Value::Error(e),
             }
         }
+    }
+}
+
+/// A Go string of database bytes: text that is not UTF-8 is carried as Go's bytes
+/// (ADR-018 escapes).
+pub fn go_string(b: &[u8]) -> String {
+    match std::str::from_utf8(b) {
+        Ok(s) => s.to_string(),
+        Err(_) => schema_rs::gostr::from_go_bytes(b).into_owned(),
     }
 }
 
@@ -879,7 +1151,11 @@ fn span(offsets: &[i32], i: usize) -> std::result::Result<(usize, usize), String
 }
 
 /// `listValueContainer` / `mapValueContainer` / `structValueContainer` `Value(i)`.
-fn complex_value(c: &Column, i: usize) -> std::result::Result<String, String> {
+fn complex_value(
+    c: &Column,
+    i: usize,
+    loc: &crate::govalue::Loc,
+) -> std::result::Result<String, String> {
     match &c.data {
         ColData::List { offsets, child } => {
             if i >= c.len {
@@ -891,9 +1167,9 @@ fn complex_value(c: &Column, i: usize) -> std::result::Result<String, String> {
                 if child.is_null(k) {
                     r.push_str("null");
                 } else if is_complex(child) {
-                    r.push_str(&complex_value(child, k)?);
+                    r.push_str(&complex_value(child, k, loc)?);
                 } else {
-                    r.push_str(&scalar_json(child, k)?);
+                    r.push_str(&scalar_json(child, k, loc)?);
                 }
                 if k + 1 < e {
                     r.push(',');
@@ -913,16 +1189,19 @@ fn complex_value(c: &Column, i: usize) -> std::result::Result<String, String> {
             let (s, e) = span(offsets, i)?;
             let mut r = String::from("{");
             for k in s..e {
-                if is_complex(keys) || keys.is_null(k) {
-                    return Err("map with a complex or null key".into());
-                }
-                let key = scalar_json(keys, k)?;
+                // keys.Value(k) then marshalScalar: a complex key is its JSON text as a JSON
+                // string; a null key is the slot's zero value (Go does not check it).
+                let key = if is_complex(keys) {
+                    marshal_string(&complex_value(keys, k, loc)?)
+                } else {
+                    scalar_json(keys, k, loc)?
+                };
                 let val = if items.is_null(k) {
                     "null".to_string()
                 } else if is_complex(items) {
-                    complex_value(items, k)?
+                    complex_value(items, k, loc)?
                 } else {
-                    scalar_json(items, k)?
+                    scalar_json(items, k, loc)?
                 };
                 if !key.starts_with('"') {
                     r.push('"');
@@ -951,9 +1230,9 @@ fn complex_value(c: &Column, i: usize) -> std::result::Result<String, String> {
                 if child.is_null(i) {
                     r.push_str("null");
                 } else if is_complex(child) {
-                    r.push_str(&complex_value(child, i)?);
+                    r.push_str(&complex_value(child, i, loc)?);
                 } else {
-                    r.push_str(&scalar_json(child, i)?);
+                    r.push_str(&scalar_json(child, i, loc)?);
                 }
                 if j + 1 < children.len() {
                     r.push(',');
@@ -967,27 +1246,28 @@ fn complex_value(c: &Column, i: usize) -> std::result::Result<String, String> {
 }
 
 /// `marshalScalar` (jsonfmt.Append) for the scalar types reproduced.
-fn scalar_json(c: &Column, i: usize) -> std::result::Result<String, String> {
+fn scalar_json(
+    c: &Column,
+    i: usize,
+    loc: &crate::govalue::Loc,
+) -> std::result::Result<String, String> {
     match &c.data {
         ColData::Null => Ok("null".into()),
         ColData::Bool(v) => Ok(v.get(i).copied().unwrap_or(false).to_string()),
         ColData::Int(v) => Ok(v.get(i).copied().unwrap_or(0).to_string()),
-        ColData::Utf8(v) => {
-            let b = v.get(i).ok_or("index")?;
-            let s = String::from_utf8(b.clone()).map_err(|_| "invalid UTF-8 string in a list")?;
-            Ok(marshal_string(&s))
-        }
+        // json.Marshal of a Go string: each invalid byte becomes U+FFFD.
+        ColData::Utf8(v) => Ok(marshal_string(&go_lossy(v.get(i).ok_or("index")?))),
         ColData::F32(v) => {
             let f = f64::from(*v.get(i).ok_or("index")?);
             if !f.is_finite() {
-                return Err("a non-finite nested float (json.Marshal error)".into());
+                return Err(unsupported_float(f));
             }
             Ok(crate::govalue::format_float_json(f, true))
         }
         ColData::F64(v) => {
             let f = *v.get(i).ok_or("index")?;
             if !f.is_finite() {
-                return Err("a non-finite nested float (json.Marshal error)".into());
+                return Err(unsupported_float(f));
             }
             Ok(crate::govalue::format_float_json(f, false))
         }
@@ -1003,14 +1283,56 @@ fn scalar_json(c: &Column, i: usize) -> std::result::Result<String, String> {
         // marshalScalar: a time.Time as "<t.String()>" (UTC).
         ColData::Date(v) => Ok(format!(
             "\"{}\"",
-            crate::govalue::format_time_string_utc(
-                i128::from(*v.get(i).ok_or("index")?) * 86_400 * 1_000_000_000
+            crate::govalue::GoTime::from_unix_nanos(
+                i128::from(*v.get(i).ok_or("index")?) * 86_400 * 1_000_000_000,
+                loc
             )
+            .string()
         )),
-        ColData::Timestamp(v) => Ok(format!(
-            "\"{}\"",
-            crate::govalue::format_time_string_utc(i128::from(*v.get(i).ok_or("index")?) * 1_000)
-        )),
-        _ => Err("a nested value type whose JSON form is not reproduced".into()),
+        ColData::Timestamp { values, ntz } => {
+            let l = if *ntz {
+                crate::govalue::utc()
+            } else {
+                loc.clone()
+            };
+            Ok(format!(
+                "\"{}\"",
+                crate::govalue::GoTime::from_unix_nanos(
+                    i128::from(*values.get(i).ok_or("index")?) * 1_000,
+                    &l
+                )
+                .string()
+            ))
+        }
+        // Complex values are rendered by complex_value.
+        _ => Err("json: unsupported type".into()),
     }
+}
+
+/// `json.Marshal` of a NaN or infinite float.
+fn unsupported_float(f: f64) -> String {
+    let v = if f.is_nan() {
+        "NaN"
+    } else if f > 0.0 {
+        "+Inf"
+    } else {
+        "-Inf"
+    };
+    format!("json: unsupported value: {v}")
+}
+
+/// A Go string's bytes as `encoding/json` reads them: each byte `utf8.DecodeRune` rejects
+/// is U+FFFD.
+fn go_lossy(b: &[u8]) -> String {
+    if let Ok(s) = std::str::from_utf8(b) {
+        return s.to_string();
+    }
+    let mut out = String::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let (c, n) = gojsonc::decode_rune(&b[i..]);
+        out.push(c);
+        i += n.max(1);
+    }
+    out
 }

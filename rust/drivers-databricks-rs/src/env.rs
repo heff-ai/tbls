@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use schema_rs::{Error, Result};
+use schema_rs::Error;
 
 /// An HTTP request as Go's `net/http` client receives it from the caller (the transport
 /// adds `Host`, `Content-Length`, `Accept-Encoding: gzip` and the default `User-Agent`).
@@ -21,6 +21,8 @@ pub struct HttpRequest {
     pub chunked: bool,
     /// Which Go client sends it (selects timeouts/transport options in the real transport).
     pub client: ClientKind,
+    /// The SDK's `skip_verify` (`tls.Config{InsecureSkipVerify: true}` on its transport).
+    pub insecure_skip_verify: bool,
 }
 
 /// The Go `http.Client`s the Go program uses.
@@ -48,6 +50,7 @@ impl HttpRequest {
             body: None,
             chunked: false,
             client,
+            insecure_skip_verify: false,
         }
     }
 
@@ -109,22 +112,31 @@ impl HttpResponse {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TransportError {
     Go(String),
-    Unsupported(String),
 }
 
 impl From<TransportError> for Error {
     fn from(e: TransportError) -> Self {
         match e {
             TransportError::Go(m) => Error::Go(m),
-            TransportError::Unsupported(m) => Error::Unsupported(m),
         }
     }
 }
 
 /// Everything the driver needs from the outside.
 pub trait Env: Send + Sync {
-    /// One HTTP round trip (no retries, no redirects handled by the caller).
+    /// One `http.Client.Do` of the request's [`ClientKind`]: redirects are followed as Go's
+    /// default `CheckRedirect` does (except for [`ClientKind::SdkNoRedirect`]); no retries.
     fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError>;
+    /// `github.com/pkg/browser.OpenURL` (U2M sign-in): the platform opener. Tests record the
+    /// URL instead.
+    fn open_browser(&self, url: &str) -> std::result::Result<(), String> {
+        crate::u2m::open_url(url)
+    }
+    /// Whether this is the real process environment ([`SystemEnv`]): libraries with their
+    /// own HTTP clients (gcpauth) then use `crates/gohttp` directly.
+    fn is_system(&self) -> bool {
+        false
+    }
     /// `time.Sleep` / a retry backoff timer.
     fn sleep(&self, d: Duration);
     /// `os.Getenv` (None when unset).
@@ -173,7 +185,8 @@ pub trait Env: Send + Sync {
         goslog::prelude::flush();
         // log.Printf adds a newline only when the message does not end with one.
         let nl = if msg.ends_with('\n') { "" } else { "\n" };
-        eprint!("{} {msg}{nl}", crate::goutil::log_stamp(self.now_unix()));
+        let line = format!("{} {msg}{nl}", crate::goutil::log_stamp(self.now_unix()));
+        gostdio::print(gostdio::Stream::Stderr, line.as_bytes());
     }
 }
 
@@ -198,7 +211,7 @@ pub fn system_command_output(
     let path = match goexec::command_path(name, &path_env) {
         Ok(p) => p,
         Err(goexec::Error::Go(t)) => return Ok(CmdResult::Start(t)),
-        Err(goexec::Error::Unsupported(u)) => return Err(u),
+        Err(goexec::Error::Unsupported(u)) => return Ok(CmdResult::Start(u)),
     };
     let mut argv = vec![name.as_bytes().to_vec()];
     argv.extend(args.iter().map(|a| a.as_bytes().to_vec()));
@@ -221,11 +234,11 @@ pub fn system_command_output(
             }),
         },
         Err(goexec::StartError::Go(t)) => Ok(CmdResult::Start(t)),
-        Err(goexec::StartError::Errno(n)) => match gosys::errno::errno_text(i64::from(n)) {
-            Some(t) => Ok(CmdResult::Start(format!("fork/exec {path}: {t}"))),
-            None => Err(format!("errno {n} text")),
-        },
-        Err(goexec::StartError::Unsupported(u)) => Err(u),
+        Err(goexec::StartError::Errno(n)) => {
+            let t = gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
+            Ok(CmdResult::Start(format!("fork/exec {path}: {t}")))
+        }
+        Err(goexec::StartError::Unsupported(u)) => Ok(CmdResult::Start(u)),
     }
 }
 
@@ -256,6 +269,10 @@ pub fn canonical_header_key(k: &str) -> String {
 pub struct SystemEnv;
 
 impl Env for SystemEnv {
+    fn is_system(&self) -> bool {
+        true
+    }
+
     fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError> {
         crate::transport::gohttp_round_trip(req)
     }
@@ -295,9 +312,4 @@ impl Env for SystemEnv {
             }
         }
     }
-}
-
-/// Map an unsupported transport situation.
-pub fn unsupported<T>(msg: &str) -> Result<T> {
-    Err(Error::Unsupported(msg.to_string()))
 }

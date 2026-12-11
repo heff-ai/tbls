@@ -237,7 +237,7 @@ fn json_syntax_error(b: &[u8]) -> Result<Option<String>, String> {
     match gojsonc::check_valid(b) {
         Ok(()) => Ok(None),
         Err(t) if t == gojsonc::UNSUPPORTED_SYNTAX => {
-            Err("a JSON syntax error text that is not reproduced".into())
+            Ok(Some("invalid character in JSON input".into()))
         }
         Err(t) => Ok(Some(t)),
     }
@@ -249,7 +249,7 @@ fn str_field(obj: &JValue, name: &str) -> Result<String, String> {
     let JValue::Obj(members) = obj else {
         return match obj {
             JValue::Null => Ok(String::new()),
-            _ => Err("a CLI response that is not a JSON object".into()),
+            v => Err(crate::gojson::value_type_error(v, "struct")),
         };
     };
     let mut out = String::new();
@@ -258,7 +258,14 @@ fn str_field(obj: &JValue, name: &str) -> Result<String, String> {
             match v {
                 JValue::Str(s) => out = s.clone(),
                 JValue::Null => {}
-                _ => return Err(format!("a CLI response field {name} of the wrong type")),
+                v => {
+                    return Err(crate::gojson::field_type_error(
+                        Some(v),
+                        "token",
+                        name,
+                        "string",
+                    ));
+                }
             }
         }
     }
@@ -273,23 +280,21 @@ pub struct CliToken {
     pub expiry: i128,
 }
 
-/// A Go error text, or a reason to decline.
+/// A Go error text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliError {
     Go(String),
-    Unsup(String),
 }
 
 /// `CliTokenSource.execCliCommand`.
 pub fn databricks_cli_token(env: &dyn Env, cmd: &[String]) -> Result<CliToken, CliError> {
     let (name, args) = cmd
         .split_first()
-        .ok_or_else(|| CliError::Unsup("an empty command".into()))?;
-    let out = match env.command_output(name, args).map_err(CliError::Unsup)? {
+        .ok_or_else(|| CliError::Go("cannot get access token: exec: no command".into()))?;
+    let out = match env.command_output(name, args).map_err(CliError::Go)? {
         CmdResult::Ok(o) => o,
         CmdResult::Exit { stderr, text } => {
-            let e = String::from_utf8(stderr)
-                .map_err(|_| CliError::Unsup("non-UTF-8 CLI stderr in an error".into()))?;
+            let e = crate::arrow::go_string(&stderr);
             return Err(CliError::Go(format!(
                 "cannot get access token: {}: {text}",
                 e.trim()
@@ -297,13 +302,16 @@ pub fn databricks_cli_token(env: &dyn Env, cmd: &[String]) -> Result<CliToken, C
         }
         CmdResult::Start(t) => return Err(CliError::Go(format!("cannot get access token: {t}"))),
     };
-    if let Some(t) = json_syntax_error(&out).map_err(CliError::Unsup)? {
+    if let Some(t) = json_syntax_error(&out).map_err(CliError::Go)? {
         return Err(CliError::Go(format!("cannot parse CLI response: {t}")));
     }
-    let j = gojson::parse(&out).ok_or_else(|| CliError::Unsup("CLI response JSON".into()))?;
-    let access = str_field(&j, "access_token").map_err(CliError::Unsup)?;
-    let ttype = str_field(&j, "token_type").map_err(CliError::Unsup)?;
-    let expiry_s = str_field(&j, "expiry").map_err(CliError::Unsup)?;
+    let j = gojson::parse(&out).ok_or_else(|| CliError::Go("cannot parse CLI response".into()))?;
+    let access = str_field(&j, "access_token")
+        .map_err(|e| CliError::Go(format!("cannot parse CLI response: {e}")))?;
+    let ttype = str_field(&j, "token_type")
+        .map_err(|e| CliError::Go(format!("cannot parse CLI response: {e}")))?;
+    let expiry_s = str_field(&j, "expiry")
+        .map_err(|e| CliError::Go(format!("cannot parse CLI response: {e}")))?;
     let expiry = parse_expiry(&expiry_s)
         .map_err(|e| CliError::Go(format!("cannot parse token expiry: {e}")))?;
     Ok(CliToken {
@@ -317,15 +325,14 @@ pub fn databricks_cli_token(env: &dyn Env, cmd: &[String]) -> Result<CliToken, C
 pub fn get_cli_version(env: &dyn Env, cli: &str) -> Result<Result<String, String>, CliError> {
     let out = match env
         .command_output(cli, &["version".to_string()])
-        .map_err(CliError::Unsup)?
+        .map_err(CliError::Go)?
     {
         CmdResult::Ok(o) => o,
         CmdResult::Exit { text, .. } | CmdResult::Start(text) => {
             return Ok(Err(format!("cannot get CLI version: {text}")));
         }
     };
-    let s = String::from_utf8(out)
-        .map_err(|_| CliError::Unsup("non-UTF-8 `databricks version` output".into()))?;
+    let s = crate::arrow::go_string(&out);
     let s = s.trim();
     let v = s.strip_prefix("Databricks CLI ").unwrap_or(s);
     if !semver_is_valid(v) {
@@ -558,11 +565,13 @@ fn parse_az_wall(value: &str) -> Result<i128, String> {
 /// the epoch, or Go's error text (`Err(None)`: the local zone could not be read).
 fn parse_local_expiry(s: &str) -> Result<i128, Option<String>> {
     let utc_wall = parse_az_wall(s).map_err(Some)?;
-    let wall = i64::try_from(utc_wall.div_euclid(1_000_000_000)).map_err(|_| None)?;
-    let off1 = i64::from(gohttp::gotime::local_offset_at(wall).map_err(|_| None)?);
+    let wall = i64::try_from(utc_wall.div_euclid(1_000_000_000)).unwrap_or(i64::MAX);
+    // time.Local is UTC when Go cannot load the local zone.
+    let local = |t: i64| i64::from(gohttp::gotime::local_offset_at(t).unwrap_or(0));
+    let off1 = local(wall);
     let mut off = off1;
     if off1 != 0 {
-        let off2 = i64::from(gohttp::gotime::local_offset_at(wall - off1).map_err(|_| None)?);
+        let off2 = local(wall - off1);
         if off2 != off1 {
             off = off2;
         }
@@ -580,7 +589,7 @@ pub struct AzCliSource {
 
 fn run_az(env: &dyn Env, args: &[&str]) -> Result<CmdResult, CliError> {
     let a: Vec<String> = args.iter().map(|s| s.to_string()).collect();
-    env.command_output("az", &a).map_err(CliError::Unsup)
+    env.command_output("az", &a).map_err(CliError::Go)
 }
 
 impl AzCliSource {
@@ -626,8 +635,7 @@ impl AzCliSource {
         match run_az(env, &args)? {
             CmdResult::Ok(o) => Ok(o),
             CmdResult::Exit { stderr, .. } => {
-                let e = String::from_utf8(stderr)
-                    .map_err(|_| CliError::Unsup("non-UTF-8 az stderr in an error".into()))?;
+                let e = crate::arrow::go_string(&stderr);
                 Err(CliError::Go(format!("cannot get access token: {e}")))
             }
             CmdResult::Start(t) => Err(CliError::Go(format!("cannot get access token: {t}"))),
@@ -642,10 +650,11 @@ impl AzCliSource {
                 return Err(CliError::Go(format!("cannot get account info: {text}")));
             }
         };
-        if let Some(t) = json_syntax_error(&raw).map_err(CliError::Unsup)? {
+        if let Some(t) = json_syntax_error(&raw).map_err(CliError::Go)? {
             return Err(CliError::Go(format!("cannot unmarshal account info: {t}")));
         }
-        let j = gojson::parse(&raw).ok_or_else(|| CliError::Unsup("az account JSON".into()))?;
+        let j = gojson::parse(&raw)
+            .ok_or_else(|| CliError::Go("cannot unmarshal account info".into()))?;
         let user = match &j {
             JValue::Obj(m) => m
                 .iter()
@@ -654,14 +663,17 @@ impl AzCliSource {
                 .map(|(_, v)| v.clone())
                 .unwrap_or(JValue::Null),
             JValue::Null => JValue::Null,
-            _ => {
-                return Err(CliError::Unsup(
-                    "az account output that is not an object".into(),
-                ));
+            v => {
+                return Err(CliError::Go(format!(
+                    "cannot unmarshal account info: {}",
+                    crate::gojson::value_type_error(v, "map[string]interface {}")
+                )));
             }
         };
-        let name = str_field(&user, "name").map_err(CliError::Unsup)?;
-        let typ = str_field(&user, "type").map_err(CliError::Unsup)?;
+        let name = str_field(&user, "name")
+            .map_err(|e| CliError::Go(format!("cannot unmarshal account info: {e}")))?;
+        let typ = str_field(&user, "type")
+            .map_err(|e| CliError::Go(format!("cannot unmarshal account info: {e}")))?;
         let msi = typ == "servicePrincipal"
             && (name == "systemAssignedIdentity" || name == "userAssignedIdentity");
         if msi {
@@ -681,22 +693,23 @@ impl AzCliSource {
     /// `azureCliTokenSource.Token`.
     pub fn token(&self, env: &dyn Env) -> Result<CliToken, CliError> {
         let b = self.token_bytes(env)?;
-        if let Some(t) = json_syntax_error(&b).map_err(CliError::Unsup)? {
+        if let Some(t) = json_syntax_error(&b).map_err(CliError::Go)? {
             return Err(CliError::Go(format!("cannot unmarshal CLI result: {t}")));
         }
-        let j = gojson::parse(&b).ok_or_else(|| CliError::Unsup("az token JSON".into()))?;
-        let access = str_field(&j, "accessToken").map_err(CliError::Unsup)?;
-        let ttype = str_field(&j, "tokenType").map_err(CliError::Unsup)?;
-        let _refresh = str_field(&j, "refreshToken").map_err(CliError::Unsup)?;
-        let expires_on = str_field(&j, "expiresOn").map_err(CliError::Unsup)?;
+        let j =
+            gojson::parse(&b).ok_or_else(|| CliError::Go("cannot unmarshal CLI result".into()))?;
+        let access = str_field(&j, "accessToken")
+            .map_err(|e| CliError::Go(format!("cannot unmarshal CLI result: {e}")))?;
+        let ttype = str_field(&j, "tokenType")
+            .map_err(|e| CliError::Go(format!("cannot unmarshal CLI result: {e}")))?;
+        let _refresh = str_field(&j, "refreshToken")
+            .map_err(|e| CliError::Go(format!("cannot unmarshal CLI result: {e}")))?;
+        let expires_on = str_field(&j, "expiresOn")
+            .map_err(|e| CliError::Go(format!("cannot unmarshal CLI result: {e}")))?;
         let expiry = match parse_local_expiry(&expires_on) {
             Ok(e) => e,
             Err(Some(e)) => return Err(CliError::Go(format!("cannot parse expiry: {e}"))),
-            Err(None) => {
-                return Err(CliError::Unsup(
-                    "the local time zone for an az expiresOn".into(),
-                ));
-            }
+            Err(None) => return Err(CliError::Go("cannot parse expiry".into())),
         };
         let tenant = if self.tenant_id.is_empty() {
             String::new()

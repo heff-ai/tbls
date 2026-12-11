@@ -52,7 +52,8 @@ impl GErr {
     }
 }
 
-/// A Go error or a decline.
+/// A Go error, or `Unsup`: a Go panic recorded with `godiag::crash` (the front door prints
+/// it; nothing is left to the Go original).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum E {
     Go(GErr),
@@ -81,8 +82,9 @@ impl E {
     }
 }
 
+/// A failure Go reports too, with a meaningful text where Go's is an internal diagnostic.
 fn unsup<T>(m: impl Into<String>) -> R<T> {
-    Err(E::Unsup(m.into()))
+    Err(E::go(m))
 }
 
 /// `apierr` sentinel base category of an `*APIError` (error code first, then status).
@@ -133,8 +135,7 @@ pub fn api_error(resp: &HttpResponse) -> R<GErr> {
             String::new(),
         )
     } else {
-        let text = String::from_utf8(resp.body.clone())
-            .map_err(|_| E::Unsup("an error body that is not UTF-8".into()))?;
+        let text = crate::arrow::go_string(&resp.body);
         parse_api_error_body(&text, &resp.body, &resp.status)?
     };
     let base = api_base(&code, status);
@@ -153,8 +154,9 @@ fn parse_api_error_body(text: &str, raw: &[u8], status_line: &str) -> R<(String,
     if let Some(j) = gojson::parse(raw) {
         match &j {
             JValue::Null => return Ok((String::new(), "<nil>".into())),
-            JValue::Obj(_) => {
+            JValue::Obj(_) => 'standard: {
                 let s = |k: &str| gojson::string_field(&j, k);
+                // json.Unmarshal fails on a field of another type: the next parsers.
                 let (Ok(msg), Ok(api12), Ok(detail), Ok(stype), Ok(sstatus)) = (
                     s("message"),
                     s("error"),
@@ -162,18 +164,18 @@ fn parse_api_error_body(text: &str, raw: &[u8], status_line: &str) -> R<(String,
                     s("scimType"),
                     s("status"),
                 ) else {
-                    return unsup("an API error body with fields of the wrong type");
+                    break 'standard;
                 };
                 if !matches!(
                     j.field("details"),
                     None | Some(JValue::Null) | Some(JValue::Arr(_))
                 ) {
-                    return unsup("an API error body with fields of the wrong type");
+                    break 'standard;
                 }
+                // ErrorCode any: fmt's %v of the decoded value.
                 let code = match j.field("error_code") {
-                    None | Some(JValue::Null) => "<nil>".to_string(),
-                    Some(JValue::Str(c)) => c.clone(),
-                    Some(_) => return unsup("a non-string error_code (Go's %v of the value)"),
+                    None => "<nil>".to_string(),
+                    Some(v) => go_any_v(v),
                 };
                 let mut message = msg.unwrap_or_default();
                 let mut code = code;
@@ -226,6 +228,35 @@ fn parse_api_error_body(text: &str, raw: &[u8], status_line: &str) -> R<(String,
     Ok((text.to_string(), "UNKNOWN".into()))
 }
 
+/// `fmt.Sprintf("%v", v)` of a JSON value decoded into `any`.
+fn go_any_v(v: &JValue) -> String {
+    match v {
+        JValue::Null => "<nil>".into(),
+        JValue::Bool(b) => b.to_string(),
+        JValue::Num(n) => {
+            crate::govalue::format_float_g(n.parse::<f64>().unwrap_or(f64::INFINITY), false)
+        }
+        JValue::Str(s) => s.clone(),
+        JValue::Arr(a) => format!("[{}]", a.iter().map(go_any_v).collect::<Vec<_>>().join(" ")),
+        JValue::Obj(m) => {
+            // map[string]any: last duplicate wins, keys sorted.
+            let mut kv: Vec<(String, String)> = Vec::new();
+            for (k, x) in m {
+                kv.retain(|(a, _)| a != k);
+                kv.push((k.clone(), go_any_v(x)));
+            }
+            kv.sort();
+            format!(
+                "map[{}]",
+                kv.iter()
+                    .map(|(k, x)| format!("{k}:{x}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            )
+        }
+    }
+}
+
 /// `golang.org/x/time/rate.Limiter` with `limit == burst`.
 #[derive(Debug)]
 struct Limiter {
@@ -274,6 +305,8 @@ pub struct ApiClient {
     /// `RetryTimeout`; None = retry forever (negative `retry_timeout_seconds`).
     retry_timeout: Option<i128>,
     limiter: Mutex<Limiter>,
+    /// A negative `rate_limit`: `rate.Limiter.Wait` fails (n=1 exceeds the burst).
+    negative_rate: Option<i64>,
 }
 
 /// One built request (after visitors).
@@ -296,10 +329,9 @@ impl ApiClient {
         if rate == 0 {
             rate = 15;
         }
-        if rate < 0 {
-            return unsup("a negative DATABRICKS_RATE_LIMIT");
-        }
+        let negative_rate = (rate < 0).then_some(rate);
         Ok(ApiClient {
+            negative_rate,
             retry_timeout,
             limiter: Mutex::new(Limiter {
                 rate: rate as f64,
@@ -364,6 +396,14 @@ impl ApiClient {
         deadline: Option<i128>,
         build: &mut Builder<'_>,
     ) -> R<std::result::Result<HttpResponse, (GErr, bool)>> {
+        if let Some(b) = self.negative_rate {
+            return Ok(Err((
+                GErr::new(format!(
+                    "failed in rate limiter: rate: Wait(n=1) exceeds limiter's burst {b}"
+                )),
+                false,
+            )));
+        }
         let wait = self
             .limiter
             .lock()
@@ -388,6 +428,7 @@ impl ApiClient {
             Err(u) => return Err(u),
         };
         let mut req = b.req;
+        req.insecure_skip_verify = cfg.bool("skip_verify");
         req.set_header("traceparent", &traceparent(env));
         req.set_header("User-Agent", &b.user_agent);
         if mode == Mode::RefreshRoundTrip {
@@ -406,12 +447,9 @@ impl ApiClient {
             env.round_trip(&req)
         };
         let err = match sent {
-            Err(TransportError::Unsupported(m)) => return unsup(m),
             Err(TransportError::Go(cause)) => net_error(&req.method, &req.url, &cause),
             Ok(resp) => {
-                if (300..400).contains(&resp.status_code) && !resp.header("Location").is_empty() {
-                    return unsup("an HTTP redirect (not followed by this port)");
-                }
+                // Redirects were followed by the http.Client.
                 if resp.status_code < 400 {
                     return Ok(Ok(resp));
                 }
@@ -485,8 +523,7 @@ pub fn net_error(method: &str, url: &str, cause: &str) -> GErr {
 
 /// `Config.refreshTokenErrorMapper` for a response with status >= 400.
 fn refresh_error(cfg: &Config, req: &HttpRequest, resp: &HttpResponse) -> R<GErr> {
-    let msg = String::from_utf8(resp.body.clone())
-        .map_err(|_| E::Unsup("an error body that is not UTF-8".into()))?;
+    let msg = crate::arrow::go_string(&resp.body);
     let status = resp.status_code;
     let http_err = GErr {
         msg: format!("http {status}: {msg}"),
@@ -547,9 +584,25 @@ fn refresh_error(cfg: &Config, req: &HttpRequest, resp: &HttpResponse) -> R<GErr
         return Ok(token_error(m));
     }
     if req_host == host_of(env.arm_endpoint()) {
-        return unsup(
-            "an Azure Resource Manager error (resource-ID host resolution is not ported)",
-        );
+        // mapAzureResourceManagerError: {"error": {"code", "message"}}.
+        let j = match gojson::parse(msg.as_bytes()) {
+            Some(j @ (JValue::Obj(_) | JValue::Null)) => j,
+            _ => return Ok(http_err),
+        };
+        let m = match j.field("error") {
+            None | Some(JValue::Null) => String::new(),
+            Some(e @ JValue::Obj(_)) => {
+                match (
+                    gojson::string_field(e, "code"),
+                    gojson::string_field(e, "message"),
+                ) {
+                    (Ok(_), Ok(m)) => m.unwrap_or_default(),
+                    _ => return Ok(http_err),
+                }
+            }
+            Some(_) => return Ok(http_err),
+        };
+        return Ok(token_error(m.strip_suffix('.').unwrap_or(&m).to_string()));
     }
     Ok(token_error(msg))
 }
@@ -571,11 +624,20 @@ pub fn unmarshal_obj(body: &[u8]) -> R<Option<JValue>> {
     }
     match gojson::parse(body) {
         None if body.starts_with(b"<") => Err(E::go("received HTML response instead of JSON")),
-        None => unsup("an undecodable JSON response (Go logs a request dump in the error)"),
+        None => Err(unmarshal_error(&gojson::syntax_error(body))),
         Some(JValue::Null) => Ok(None),
         Some(j @ JValue::Obj(_)) => Ok(Some(j)),
-        Some(_) => unsup("a JSON response of the wrong type (Go adds a request dump)"),
+        Some(j) => Err(unmarshal_error(&gojson::value_type_error(&j, "struct"))),
     }
+}
+
+/// `WithResponseUnmarshal`'s error. Go appends `. Request log:` and a request/response dump
+/// (with the random `traceparent` of the request): the port ends the text before it
+/// (documented deviation, deterministic output).
+pub fn unmarshal_error(e: &str) -> E {
+    E::go(format!(
+        "failed to unmarshal response body: {e}. This is likely a bug in the Databricks SDK for Go or the underlying REST API. Please report this issue with the following debugging information to the SDK issue tracker at https://github.com/databricks/databricks-sdk-go/issues"
+    ))
 }
 
 /// A string field of an unmarshalled struct.
@@ -584,9 +646,7 @@ pub fn str_field(j: &Option<JValue>, k: &str) -> R<String> {
         None => Ok(String::new()),
         Some(j) => gojson::string_field(j, k)
             .map(Option::unwrap_or_default)
-            .map_err(|_| {
-                E::Unsup("a JSON response field of the wrong type (Go adds a request dump)".into())
-            }),
+            .map_err(|_| unmarshal_error(&gojson::field_type_error(j.field(k), "", k, "string"))),
     }
 }
 
@@ -601,7 +661,16 @@ fn number_field(j: &Option<JValue>, k: &str) -> R<String> {
         {
             Ok(s.clone())
         }
-        Some(_) => unsup("a json.Number field Go cannot decode (Go adds a request dump)"),
+        Some(JValue::Str(s)) => Err(unmarshal_error(&format!(
+            "json: invalid number literal, trying to unmarshal {} into Number",
+            go_quote(&gojson::marshal_string(s))
+        ))),
+        Some(v) => Err(unmarshal_error(&gojson::field_type_error(
+            Some(v),
+            "",
+            k,
+            "json.Number",
+        ))),
     }
 }
 
@@ -647,6 +716,8 @@ impl Token {
 /// What token sources need.
 pub struct Cx<'a> {
     pub env: &'a dyn Env,
+    /// The same environment, shared (token sources that outlive a call).
+    pub env_arc: std::sync::Arc<dyn Env>,
     pub cfg: &'a Config,
     pub refresh: &'a ApiClient,
     /// `azure_tenant_id` found by `loadAzureTenantId` (the caller stores it in the config).
@@ -891,7 +962,6 @@ pub enum Ts {
 fn cli_err(e: crate::clitoken::CliError) -> E {
     match e {
         crate::clitoken::CliError::Go(m) => E::go(m),
-        crate::clitoken::CliError::Unsup(m) => E::Unsup(m),
     }
 }
 
@@ -946,16 +1016,14 @@ impl IdSource {
                 }
                 match cx.env.read_file(p) {
                     Ok(t) if t.is_empty() => Err(E::go(format!("file {} is empty", go_quote(p)))),
-                    Ok(t) => String::from_utf8(t)
-                        .map_err(|_| E::Unsup("an OIDC token file that is not UTF-8".into())),
+                    Ok(t) => Ok(crate::arrow::go_string(&t)),
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                         Err(E::go(format!("file {} does not exist", go_quote(p))))
                     }
                     Err(e) => {
                         match gosys::oserror::path_error_any(crate::goutil::read_file_op(&e), p, &e)
                         {
-                            Ok(t) => Err(E::go(t)),
-                            Err(m) => unsup(m),
+                            Ok(t) | Err(t) => Err(E::go(t)),
                         }
                     }
                 }
@@ -982,8 +1050,11 @@ fn github_id_token(
     if !audience.is_empty() {
         req_url = format!("{req_url}&audience={audience}");
     }
-    if neturl::parse(&req_url).is_err() {
-        return unsup("an ID token request URL Go's http.NewRequest rejects");
+    match neturl::parse(&req_url) {
+        Err(datasource_rs::Error::Go(e) | datasource_rs::Error::Unsupported(e)) => {
+            return Err(E::go(e));
+        }
+        Ok(_) => {}
     }
     let r = cx
         .refresh_do(
@@ -1159,7 +1230,7 @@ impl Ts {
                 loop {
                     let err = match inner.token(cx, deadline) {
                         Ok(t) => return Ok(t),
-                        Err(E::Unsup(m)) => return unsup(m),
+                        Err(E::Unsup(m)) => return Err(E::Unsup(m)),
                         Err(E::Go(g)) => g,
                     };
                     // httpRetrier.IsRetriable
@@ -1173,10 +1244,18 @@ impl Ts {
                             .find(|(k, _)| k.eq_ignore_ascii_case("Retry-After"))
                             .map(|(_, v)| v.as_str())
                             .unwrap_or("");
+                        // parseRetryAfter: seconds, else an HTTP date (http.ParseTime).
                         if !ra.is_empty() {
                             match crate::goutil::atoi(ra) {
                                 Ok(s) if s >= 0 => d = d.max(i128::from(s) * SEC),
-                                _ => return unsup("a Retry-After date"),
+                                _ => {
+                                    if let Some(t) = crate::goutil::http_parse_time(ra) {
+                                        let until = t - cx.env.now_nanos();
+                                        if until > 0 {
+                                            d = d.max(until);
+                                        }
+                                    }
+                                }
                             }
                         }
                         d
@@ -1312,7 +1391,7 @@ impl Cached {
                         self.update_next(cx.env.now_nanos());
                     }
                 }
-                Err(E::Unsup(m)) => return unsup(m),
+                Err(E::Unsup(m)) => return Err(E::Unsup(m)),
                 Err(E::Go(_)) => self.next_async = Some(cx.env.now_nanos() + 60 * SEC),
             }
         }
@@ -1333,6 +1412,8 @@ pub enum Provider {
         inner: Box<Cached>,
         management: Box<Cached>,
     },
+    /// The Google strategies (`serviceToServiceVisitor` with the GCP SA access token).
+    Google(std::sync::Arc<crate::google::GoogleProvider>),
     /// `azureVisitor(refreshableAuthVisitor(inner))` (no management token).
     AzureInner {
         resource_id: String,
@@ -1345,6 +1426,7 @@ impl Provider {
     pub fn headers(&mut self, cx: &Cx<'_>) -> R<Vec<(String, String)>> {
         match self {
             Provider::Static(h) => Ok(h.clone()),
+            Provider::Google(p) => p.headers(cx.env).map_err(E::go),
             Provider::OAuth(c) => {
                 let t = c.token(cx).map_err(|e| e.wrap("error getting token"))?;
                 Ok(vec![("Authorization".into(), t.header())])
@@ -1697,7 +1779,6 @@ fn configure(cx: &Cx<'_>, name: &str) -> R<Option<Provider>> {
                     }
                     return Err(E::go(e));
                 }
-                Err(crate::clitoken::CliError::Unsup(m)) => return unsup(m),
             };
             // azureEnsureWorkspaceUrl: a no-op, tbls always sets the host.
             let now = cx.env.now_nanos();
@@ -1714,7 +1795,6 @@ fn configure(cx: &Cx<'_>, name: &str) -> R<Option<Provider>> {
                         now,
                     )),
                 },
-                Err(crate::clitoken::CliError::Unsup(m)) => return unsup(m),
                 Err(crate::clitoken::CliError::Go(_)) => Provider::AzureInner {
                     resource_id: g("azure_workspace_resource_id"),
                     inner: Box::new(inner),
@@ -1729,16 +1809,18 @@ fn configure(cx: &Cx<'_>, name: &str) -> R<Option<Provider>> {
             if g("google_credentials").is_empty() || !cfg.is_gcp() {
                 return Ok(None);
             }
-            unsup(
-                "google-credentials auth (google.golang.org/api idtoken and golang.org/x/oauth2/google credentials) is not ported",
-            )
+            crate::google::google_credentials(cx.env_arc.clone(), &host, &g("google_credentials"))
+                .map(|p| Some(Provider::Google(std::sync::Arc::new(p))))
+                .map_err(E::go)
         }
         "google-id" => {
             group_check(cfg, name)?;
             if g("google_service_account").is_empty() || !cfg.is_gcp() {
                 return Ok(None);
             }
-            unsup("google-id auth (google.golang.org/api impersonate ID tokens) is not ported")
+            crate::google::google_id(cx.env_arc.clone(), &host, &g("google_service_account"))
+                .map(|p| Some(Provider::Google(std::sync::Arc::new(p))))
+                .map_err(E::go)
         }
         _ => Ok(None),
     }
@@ -1783,7 +1865,6 @@ fn load_azure_tenant_id(cx: &Cx<'_>) -> R<()> {
     let resp = match cx.env.round_trip(&req) {
         Ok(r) => r,
         Err(TransportError::Go(c)) => return Err(E::Go(net_error("GET", &url, &c))),
-        Err(TransportError::Unsupported(m)) => return unsup(m),
     };
     let loc = resp.header("Location");
     if loc.is_empty() {
@@ -1791,13 +1872,18 @@ fn load_azure_tenant_id(cx: &Cx<'_>) -> R<()> {
     }
     match neturl::parse(loc) {
         Ok(u) if loc.starts_with('/') || !u.scheme.is_empty() => match u.path.split('/').nth(1) {
-            None => unsup("an /aad/auth redirect without a path (Go panics)"),
+            // strings.SplitN(path, "/", 3)[1] of an empty path.
+            None => Err(E::Unsup(godiag::crash::index_out_of_range(1, 1))),
             Some(t) => {
                 *cx.tenant.borrow_mut() = Some(t.to_string());
                 Ok(())
             }
         },
-        _ => unsup("an /aad/auth Location that url.ParseRequestURI rejects"),
+        Err(datasource_rs::Error::Go(e) | datasource_rs::Error::Unsupported(e)) => Err(E::go(e)),
+        Ok(_) => Err(E::go(format!(
+            "parse {}: invalid URI for request",
+            go_quote(loc)
+        ))),
     }
 }
 
@@ -1850,7 +1936,7 @@ fn find_databricks_cli(env: &dyn Env, cli_path: &str) -> R<String> {
             match validate(&p) {
                 Ok(()) => return Ok(p),
                 Err(E::Go(g)) if g.msg.starts_with("legacy databricks CLI") => last = E::Go(g),
-                Err(E::Unsup(m)) => return unsup(m),
+                Err(E::Unsup(m)) => return Err(E::Unsup(m)),
                 Err(_) => {}
             }
         }

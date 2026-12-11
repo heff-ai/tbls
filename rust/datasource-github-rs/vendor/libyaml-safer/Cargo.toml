@@ -1,0 +1,13 @@
+# Vendored libyaml-safer 0.3.0 (https://github.com/simonask/libyaml-safer, MIT), patched for
+# gopkg.in/yaml.v3 parity (see the `[tbls]` comments in src/scanner.rs). Pure Rust, no
+# dependencies.
+[package]
+name = "libyaml-safer"
+version = "0.3.0"
+edition = "2021"
+license-file = "LICENSE-MIT"
+publish = false
+
+[lib]
+name = "libyaml_safer"
+doctest = false

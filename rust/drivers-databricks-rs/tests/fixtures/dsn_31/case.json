@@ -2,5 +2,5 @@
  "dsn": "databricks://dbc-mock.cloud.databricks.com:443/p?catalog=c&schema=s%26maxRows%3D5&token=t",
  "env": {},
  "unordered": false,
- "expect_unsupported": true
+ "expect_unsupported": false
 }

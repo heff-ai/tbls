@@ -13,8 +13,15 @@
 //! `bareDo` (the primary rate-limit pre-check, `*url.Error` URL sanitizing, rate tracking,
 //! `CheckResponse` and its error types) and `Do` (`json.NewDecoder(resp.Body).Decode(v)`).
 //!
-//! The client's 30 s timeout is not reproduced: a request still running after 30 s declines
-//! (Go would report `... (Client.Timeout exceeded ...)`).
+//! The client's 30 s timeout: a request still waiting for its response headers after 30 s
+//! fails with Go's `Get "<url>": context deadline exceeded (Client.Timeout exceeded while
+//! awaiting headers)`; a body still being read then fails with `context deadline exceeded
+//! (Client.Timeout or context cancellation while reading body)`.
+//!
+//! GitHub App authentication (no token; `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`) uses
+//! ghinstallation's transport instead ([`crate::app`]): `http.DefaultTransport` (proxy from
+//! the environment, HTTP/2) with `Authorization: token <installation token>`, the token
+//! fetched and refreshed as ghinstallation does.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -203,21 +210,32 @@ fn unquote_go(s: &str) -> Option<String> {
     Some(s)
 }
 
-/// bareDo's handling of a `*url.Error` from `Client.Do`: its URL sanitized.
+/// bareDo's handling of a `*url.Error` from `Client.Do`: its URL sanitized. A text that is
+/// not a `*url.Error` this crate produced (none is expected) is returned unchanged.
 fn url_error_text(t: String) -> Result<Error, Error> {
     let Some((op, u, tail)) = split_url_error(&t) else {
-        return Err(Error::Unsupported(format!(
-            "unrecognized url.Error text {t:?}"
-        )));
+        return Ok(Error::Go(t));
     };
-    if tail.contains("Client.Timeout") {
-        return Err(Error::Unsupported("the client timeout expired".into()));
-    }
     if format!("{op} {}: {tail}", go_quote(&u)?) != t {
-        return Err(Error::Unsupported(format!("url.Error URL quoting {t:?}")));
+        return Ok(Error::Go(t));
     }
     let s = sanitize_url(&u)?;
     Ok(Error::Go(format!("{op} {}: {tail}", go_quote(&s)?)))
+}
+
+/// net/http `stripPassword`: the URL with its password shown as `***`.
+pub(crate) fn strip_password(u: &Url) -> String {
+    let s = u.string();
+    if let Some(ui) = &u.user
+        && ui.password_set
+    {
+        return s.replacen(
+            &format!("{}@", ui.string()),
+            &format!("{}:***@", ui.username),
+            1,
+        );
+    }
+    s
 }
 
 /// `URL.ResolveReference` (`resolvePath`, `setPath`).
@@ -383,6 +401,7 @@ fn read_for_decode(
     body: &mut dyn Read,
     content_length: i64,
     gzip: bool,
+    mirror: &mut dyn FnMut(&[u8]),
 ) -> (Vec<u8>, Option<Error>) {
     let mut data: Vec<u8> = Vec::new();
     let mut buf = vec![0u8; 32 << 10];
@@ -394,6 +413,7 @@ fn read_for_decode(
             Err(e) => return (data, Some(e)),
             Ok(n) => {
                 data.extend_from_slice(buf.get(..n).unwrap_or_default());
+                mirror(buf.get(..n).unwrap_or_default());
                 if let Some(limit) = drain_until {
                     if data.len() > limit {
                         return (data, None);
@@ -420,7 +440,7 @@ fn read_for_decode(
     }
 }
 
-fn read_limited(body: &mut dyn Read) -> (Vec<u8>, Option<Error>) {
+fn read_limited(body: &mut dyn Read, mirror: &mut dyn FnMut(&[u8])) -> (Vec<u8>, Option<Error>) {
     let mut data: Vec<u8> = Vec::new();
     let mut buf = vec![0u8; 32 << 10];
     while data.len() < MAX_ERROR_BODY {
@@ -428,16 +448,50 @@ fn read_limited(body: &mut dyn Read) -> (Vec<u8>, Option<Error>) {
         match read_chunk(body, buf.get_mut(..want).unwrap_or_default()) {
             Ok(0) => break,
             Err(e) => return (data, Some(e)),
-            Ok(n) => data.extend_from_slice(buf.get(..n).unwrap_or_default()),
+            Ok(n) => {
+                data.extend_from_slice(buf.get(..n).unwrap_or_default());
+                mirror(buf.get(..n).unwrap_or_default());
+            }
         }
     }
     (data, None)
 }
 
-fn finish(mut resp: Response, request_url: String, how: BodyRead) -> Sent {
+fn finish(
+    mut resp: Response,
+    request_url: String,
+    how: BodyRead,
+    progress: Option<&SharedProgress>,
+) -> Sent {
+    if let Some(p) = progress {
+        let (code, header, url) = (resp.status_code, resp.header.clone(), request_url.clone());
+        progress_update(p, |p| {
+            p.body = Some(Sent {
+                status_code: code,
+                header,
+                request_url: url,
+                data: Vec::new(),
+                read_err: None,
+            });
+        });
+    }
+    let mut mirror = |b: &[u8]| {
+        if let Some(p) = progress {
+            progress_update(p, |p| {
+                if let Some(s) = p.body.as_mut() {
+                    s.data.extend_from_slice(b);
+                }
+            });
+        }
+    };
     let (data, read_err) = match how {
-        BodyRead::Decode => read_for_decode(&mut resp.body, resp.content_length, resp.uncompressed),
-        BodyRead::ErrorBody => read_limited(&mut resp.body),
+        BodyRead::Decode => read_for_decode(
+            &mut resp.body,
+            resp.content_length,
+            resp.uncompressed,
+            &mut mirror,
+        ),
+        BodyRead::ErrorBody => read_limited(&mut resp.body, &mut mirror),
     };
     Sent {
         status_code: resp.status_code,
@@ -448,25 +502,82 @@ fn finish(mut resp: Response, request_url: String, how: BodyRead) -> Sent {
     }
 }
 
-fn with_token(req: &Request, token: &str) -> Request {
-    let mut r = req.clone();
-    r.header.set("Authorization", &format!("token {token}"));
-    r
+/// How requests are authorized: go-github-client's round tripper (a fixed token),
+/// ghinstallation's installation transport (an installation token fetched with an app JWT),
+/// or its apps transport (the app JWT itself, for finding the installation).
+#[derive(Clone)]
+pub enum Auth {
+    Token(String),
+    App(std::sync::Arc<std::sync::Mutex<crate::app::AppAuth>>),
+    AppJwt(std::sync::Arc<crate::app::AppKey>),
 }
 
-fn check_no_userinfo(u: &Url) -> Result<(), Error> {
-    if u.user.is_some() {
-        return Err(Error::Unsupported(
-            "a URL with user info (net/http basic auth under the token round tripper)".into(),
-        ));
+/// The request the round tripper sends: `Authorization` set (overriding the basic auth
+/// `http.Client` derives from URL user info, as the round tripper runs after it). An
+/// `Error::Go` is the round tripper's own error (the caller wraps it as `*url.Error`).
+fn with_auth(req: &Request, auth: &Auth) -> Result<Request, Error> {
+    let mut r = req.clone();
+    match auth {
+        Auth::Token(t) => r.header.set("Authorization", &format!("token {t}")),
+        Auth::App(a) => {
+            let token = a
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .token()?;
+            r.header.set("Authorization", &format!("token {token}"));
+            if r.header.get("Accept").is_empty() {
+                r.header.add("Accept", MEDIA_TYPE_V3);
+            }
+        }
+        Auth::AppJwt(k) => {
+            let jwt = k.jwt().map_err(|e| Error::Go(format!("could not sign jwt: {e}")))?;
+            r.header.set("Authorization", &format!("Bearer {jwt}"));
+            r.header.add("Accept", MEDIA_TYPE_V3);
+        }
     }
-    Ok(())
+    Ok(r)
+}
+
+/// `http.Client{Transport: rt}.Do(req)` without a timeout (ghinstallation's apps client).
+pub(crate) fn plain_do(transport: &Transport, auth: &Auth, req: Request) -> Result<Sent, Error> {
+    client_do(transport, auth, req, &SharedProgress::default())
+}
+
+/// `json.NewDecoder(resp.Body)`'s reads of a body: the bytes up to where the decoder is done
+/// and the read error that ended them.
+pub(crate) fn read_decode_body(mut resp: Response) -> (Vec<u8>, Option<Error>) {
+    read_for_decode(
+        &mut resp.body,
+        resp.content_length,
+        resp.uncompressed,
+        &mut |_| {},
+    )
+}
+
+/// What a `Client.Do` running on a worker thread has reached, for the 30 s timeout.
+#[derive(Default)]
+pub(crate) struct Progress {
+    /// `stripPassword` of the request awaiting its response headers.
+    url: String,
+    /// Once the final response's headers arrived: the response and the body read so far.
+    body: Option<Sent>,
+}
+
+type SharedProgress = std::sync::Arc<std::sync::Mutex<Progress>>;
+
+fn progress_update(p: &SharedProgress, f: impl FnOnce(&mut Progress)) {
+    f(&mut p.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
 }
 
 /// `http.Client.Do` (redirects as Go's default `CheckRedirect`) on the token round tripper;
 /// the body is read as `how` for 2xx except 202, else as an error body. Errors are Go's
 /// `*url.Error` texts.
-fn client_do(transport: &Transport, token: &str, ireq: Request) -> Result<Sent, Error> {
+fn client_do(
+    transport: &Transport,
+    auth: &Auth,
+    ireq: Request,
+    progress: &SharedProgress,
+) -> Result<Sent, Error> {
     let mut reqs: Vec<Request> = Vec::new();
     let mut req = ireq.clone();
     let mut prev: Option<Response> = None;
@@ -475,7 +586,7 @@ fn client_do(transport: &Transport, token: &str, ireq: Request) -> Result<Sent, 
             let loc = p.header.get("Location").to_string();
             if loc.is_empty() {
                 // A 3xx without Location is returned as is (an error response).
-                return Ok(finish(p, req.url.string(), BodyRead::ErrorBody));
+                return Ok(finish(p, req.url.string(), BodyRead::ErrorBody, Some(progress)));
             }
             let parsed = url::parse(&loc)
                 .map_err(from_http)
@@ -485,13 +596,12 @@ fn client_do(transport: &Transport, token: &str, ireq: Request) -> Result<Sent, 
                 Err(Error::Go(inner)) => {
                     return Err(Error::Go(format!(
                         "Get {}: failed to parse Location header {}: {inner}",
-                        go_quote(&req.url.string())?,
+                        go_quote(&strip_password(&req.url))?,
                         go_quote(&loc)?
                     )));
                 }
                 Err(e) => return Err(e),
             };
-            check_no_userinfo(&u)?;
             let mut next = Request {
                 method: "GET".into(),
                 url: u,
@@ -506,10 +616,15 @@ fn client_do(transport: &Transport, token: &str, ireq: Request) -> Result<Sent, 
                 }
             }
             if let Some(last) = reqs.last() {
+                // refererForURL: no https -> http Referer; user info removed.
                 let r = if last.url.scheme == "https" && next.url.scheme == "http" {
                     String::new()
                 } else {
-                    last.url.string()
+                    let mut r = last.url.string();
+                    if let Some(ui) = &last.url.user {
+                        r = r.replacen(&format!("{}@", ui.string()), "", 1);
+                    }
+                    r
                 };
                 if !r.is_empty() {
                     next.header.set("Referer", &r);
@@ -536,14 +651,19 @@ fn client_do(transport: &Transport, token: &str, ireq: Request) -> Result<Sent, 
             req = next;
         }
         reqs.push(req.clone());
-        let sent = with_token(&req, token);
+        let url_text = strip_password(&req.url);
+        progress_update(progress, |p| p.url.clone_from(&url_text));
+        let sent = match with_auth(&req, auth) {
+            Ok(s) => s,
+            Err(Error::Go(t)) => {
+                return Err(Error::Go(format!("Get {}: {t}", go_quote(&url_text)?)));
+            }
+            Err(e) => return Err(e),
+        };
         let r = match transport.round_trip(&sent) {
             Ok(r) => r,
             Err(gohttp::Error::Go(t)) => {
-                return Err(Error::Go(format!(
-                    "Get {}: {t}",
-                    go_quote(&req.url.string())?
-                )));
+                return Err(Error::Go(format!("Get {}: {t}", go_quote(&url_text)?)));
             }
             Err(e) => return Err(from_http(e)),
         };
@@ -552,7 +672,7 @@ fn client_do(transport: &Transport, token: &str, ireq: Request) -> Result<Sent, 
             continue;
         }
         let how = body_mode(r.status_code);
-        return Ok(finish(r, req.url.string(), how));
+        return Ok(finish(r, req.url.string(), how, Some(progress)));
     }
 }
 
@@ -571,15 +691,10 @@ pub(crate) enum Decoded {
     Eof,
 }
 
-/// Whether Go's error text for a syntax error can depend on where the reads of the body
-/// ended (datasource-http-rs `read_size_dependent`).
-fn read_size_dependent(msg: &str) -> bool {
-    let high_byte = msg
-        .match_indices("\\x")
-        .any(|(i, _)| matches!(msg.as_bytes().get(i + 2), Some(b'8'..=b'9' | b'a'..=b'f')));
-    !msg.is_ascii() || high_byte || msg.contains("escape")
-}
-
+/// `json.NewDecoder(body).Decode(&x)` over the body bytes read (and the read error that
+/// ended them). A value ending exactly where the body failed is returned unless it is a
+/// number (which needs one more byte); a syntax error is worded as for a whole-body read
+/// (Go's text can vary with network read sizes; deterministic here).
 pub(crate) fn decode_body(
     data: &[u8],
     read_err: Option<Error>,
@@ -587,22 +702,18 @@ pub(crate) fn decode_body(
 ) -> Result<Decoded, Error> {
     match ::gojson::decoder_first_value(data) {
         Ok((s, e)) => {
-            if read_err.is_some() && e == data.len() {
-                return Err(Error::Unsupported(
-                    "the body failed right after a complete JSON value".into(),
-                ));
+            if let Some(re) = read_err
+                && e == data.len()
+                && matches!(data.get(s), Some(b'-' | b'0'..=b'9'))
+            {
+                return Err(re);
             }
             let slice = data.get(s..e).unwrap_or_default();
-            let node = ::gojson::parse(slice).map_err(|m| {
-                Error::Unsupported(format!("first JSON value does not parse alone: {m:?}"))
-            })?;
+            let node = ::gojson::parse(slice).map_err(Error::Go)?;
             match godecode::decode_value(slice, &node, godecode::elem(root)) {
                 Ok(Val::Zero) => Ok(Decoded::Value(None)),
                 Ok(v) => Ok(Decoded::Value(Some(v))),
                 Err(DecodeError::Go(m)) => Err(Error::Go(m)),
-                Err(DecodeError::Custom(r) | DecodeError::Unsupported(r)) => {
-                    Err(Error::Unsupported(r))
-                }
             }
         }
         Err(m) => {
@@ -614,11 +725,6 @@ pub(crate) fn decode_body(
             if m == "EOF" {
                 return Ok(Decoded::Eof);
             }
-            if m == ::gojson::UNSUPPORTED_SYNTAX || read_size_dependent(&m) {
-                return Err(Error::Unsupported(format!(
-                    "JSON syntax error whose text is not reproduced: {m:?}"
-                )));
-            }
             Err(Error::Go(m))
         }
     }
@@ -627,10 +733,10 @@ pub(crate) fn decode_body(
 /// `github.Client` as go-github-client's factory builds it.
 pub struct Client {
     transport: Transport,
-    token: String,
+    auth: Auth,
     base: Url,
-    /// `time.Local` is UTC (for the rate-limit pre-check message).
-    local_utc: bool,
+    /// `TZ` (`None`: unset), for `time.Local` in the rate-limit pre-check message.
+    tz: Option<String>,
     rate: HashMap<u8, Rate>,
 }
 
@@ -658,8 +764,7 @@ fn parse_error_body(data: &[u8]) -> Result<Option<ErrorBody>, Error> {
     let ty = crate::gotypes::ROOT_ERRORRESPONSE;
     let v = match godecode::decode_value(data, &node, godecode::elem(ty)) {
         Ok(v) => v,
-        Err(DecodeError::Go(_) | DecodeError::Custom(_)) => return Ok(None),
-        Err(DecodeError::Unsupported(r)) => return Err(Error::Unsupported(r)),
+        Err(DecodeError::Go(_)) => return Ok(None),
     };
     let sty = godecode::elem(ty);
     let (errs, ety) = v.field(sty, "errors");
@@ -785,23 +890,27 @@ pub fn decode_probe(root: &str, doc: &[u8]) -> String {
 
 impl Client {
     /// `github.NewClient(WithHTTPClient(httpClient(c)), WithURLs(&baseURL, &uploadURL))`.
-    pub fn new(token: String, base: Url, local_utc: bool) -> Result<Client, Error> {
-        check_no_userinfo(&base)?;
-        let transport = Transport {
-            // A tls.Config without NextProtos and no ForceAttemptHTTP2: HTTP/1.1, no ALPN.
-            tls_client_config: Some(gohttp::tls::Config::default()),
-            proxy: gohttp::http::Proxy::None,
-            dial_timeout: Some(Duration::from_secs(5)),
-            tls_handshake_timeout: Some(Duration::from_secs(5)),
-            idle_conn_timeout: None,
-            force_attempt_http2: false,
-            ..Transport::default()
+    pub fn new(auth: Auth, base: Url, tz: Option<String>) -> Result<Client, Error> {
+        let transport = match auth {
+            // go-github-client's httpClient: a 5 s dialer, 5 s TLS handshake, no proxy.
+            Auth::Token(_) => Transport {
+                // A tls.Config without NextProtos and no ForceAttemptHTTP2: HTTP/1.1, no ALPN.
+                tls_client_config: Some(gohttp::tls::Config::default()),
+                proxy: gohttp::http::Proxy::None,
+                dial_timeout: Some(Duration::from_secs(5)),
+                tls_handshake_timeout: Some(Duration::from_secs(5)),
+                idle_conn_timeout: None,
+                force_attempt_http2: false,
+                ..Transport::default()
+            },
+            // ghinstallation.New(http.DefaultTransport, ...) and its apps transport.
+            Auth::App(_) | Auth::AppJwt(_) => Transport::default(),
         };
         Ok(Client {
             transport,
-            token,
+            auth,
             base,
-            local_utc,
+            tz,
             rate: HashMap::new(),
         })
     }
@@ -822,7 +931,6 @@ impl Client {
         }
         let resolved = resolve_reference(&self.base, &r)?;
         let mut req = Request::new("GET", &resolved.string(), None).map_err(from_http)?;
-        check_no_userinfo(&req.url)?;
         req.header.set("Accept", accept);
         req.header.set("User-Agent", USER_AGENT);
         req.header.set("X-Github-Api-Version", API_VERSION);
@@ -849,16 +957,8 @@ impl Client {
         if rate.remaining != 0 || i128::from(reset) * 1_000_000_000 <= now {
             return Ok(());
         }
-        if !self.local_utc {
-            return Err(Error::Unsupported(
-                "rate-limit message with a time in a non-UTC time.Local".into(),
-            ));
-        }
-        let Some(until) = gotime::unix_string_utc(reset) else {
-            return Err(Error::Unsupported(
-                "rate-limit reset outside years 1-9999".into(),
-            ));
-        };
+        // `rate.Reset.Time` (time.Unix(reset, 0) in time.Local) printed with Time.String.
+        let until = gotime::unix_string_local(reset, self.tz.as_deref());
         let u = sanitize_url(&req.url.string())?;
         Err(Error::Go(format!(
             "GET {u}: 403 API rate limit of {} still exceeded until {until}, not making remote request. {}",
@@ -948,60 +1048,63 @@ impl Client {
         )))
     }
 
-    /// `client.Do` under the client's 30 s timeout (a request running longer declines).
+    /// `client.Do` under the client's 30 s timeout (`http.Client.Timeout`).
     fn do_with_timeout(&self, req: Request) -> Result<Sent, Error> {
         let transport = self.transport.clone();
-        let token = self.token.clone();
+        let auth = self.auth.clone();
+        let progress = SharedProgress::default();
+        let p = progress.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let _ = tx.send(client_do(&transport, &token, req));
+            let _ = tx.send(client_do(&transport, &auth, req, &p));
         });
         match rx.recv_timeout(CLIENT_TIMEOUT) {
-            Ok(Ok(s)) => {
-                if let Some(Error::Go(m)) = &s.read_err
-                    && m.contains("Client.Timeout")
-                {
-                    return Err(Error::Unsupported("the client timeout expired".into()));
-                }
-                Ok(s)
-            }
+            Ok(Ok(s)) => Ok(s),
             Ok(Err(Error::Go(t))) => Err(url_error_text(t)?),
             Ok(Err(e)) => Err(e),
-            Err(_) => Err(Error::Unsupported(
-                "the request outlived the client's 30 s timeout".into(),
-            )),
+            // The deadline passed: Go cancels the request. The worker is abandoned (its
+            // connection is closed when the process exits).
+            Err(_) => {
+                let p = progress.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                match &p.body {
+                    // Still awaiting the response headers (or between redirect hops).
+                    None => Err(url_error_text(format!(
+                        "Get {}: context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+                        go_quote(&p.url)?
+                    ))?),
+                    // Reading the body: the decoder (or io.ReadAll) gets the body's error.
+                    Some(b) => Ok(Sent {
+                        status_code: b.status_code,
+                        header: b.header.clone(),
+                        request_url: b.request_url.clone(),
+                        data: b.data.clone(),
+                        read_err: Some(Error::Go(
+                            "context deadline exceeded (Client.Timeout or context cancellation while reading body)"
+                                .into(),
+                        )),
+                    }),
+                }
+            }
         }
     }
 
     /// `c.client.Transport.RoundTrip(req)` (GetBranch: no client, no timeout, no redirects),
     /// the body read for `json.NewDecoder(resp.Body).Decode` when the status is 200 (else
-    /// GetBranch closes it unread). Go has no timeout here; a round trip still running after
-    /// the client's 30 s declines rather than hang.
+    /// GetBranch closes it unread). Go has no timeout here, and neither has the port.
     pub fn round_trip_decode(&self, req: &Request) -> Result<Sent, Error> {
-        let transport = self.transport.clone();
-        let sent_req = with_token(req, &self.token);
         let url = req.url.string();
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let r = transport.round_trip(&sent_req).map_err(from_http).map(|r| {
-                if r.status_code == 200 {
-                    finish(r, url, BodyRead::Decode)
-                } else {
-                    Sent {
-                        status_code: r.status_code,
-                        header: r.header.clone(),
-                        request_url: url,
-                        data: Vec::new(),
-                        read_err: None,
-                    }
-                }
-            });
-            let _ = tx.send(r);
-        });
-        rx.recv_timeout(CLIENT_TIMEOUT).unwrap_or_else(|_| {
-            Err(Error::Unsupported(
-                "GetBranch's round trip outlived 30 s (Go has no timeout there)".into(),
-            ))
+        let sent_req = with_auth(req, &self.auth)?;
+        let r = self.transport.round_trip(&sent_req).map_err(from_http)?;
+        Ok(if r.status_code == 200 {
+            finish(r, url, BodyRead::Decode, None)
+        } else {
+            Sent {
+                status_code: r.status_code,
+                header: r.header.clone(),
+                request_url: url,
+                data: Vec::new(),
+                read_err: None,
+            }
         })
     }
 }

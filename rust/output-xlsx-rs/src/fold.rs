@@ -3,20 +3,19 @@
 //! normalization tables and Go 1.27's `unicode` case tables, both Unicode 17.0.0): a second
 //! sheet whose key equals an earlier one's reopens that sheet.
 //!
-//! The port computes the key with `unicode-normalization` (Unicode 18.0.0 tables) and
-//! `char::to_lowercase`. Unicode's stability policies make the two agree on every character
-//! that Unicode 17 assigns; a character Go's tables leave unassigned ([`GO_UNASSIGNED`],
-//! dumped from Go) is inert for Go (a starter of class 0 with no decomposition, no case
-//! mapping and no composition), so the port passes it through and normalizes the text
-//! between such characters on its own. Go's `norm` also inserts U+034F (CGJ) after 30
-//! non-starters in a row (Stream-Safe Text Format), as `stream_safe()` does here.
+//! The port runs Go's NFKC algorithm ([`crate::gonorm`]) on properties derived from
+//! `unicode-normalization` (Unicode 18.0.0 tables) and lowercases with Go's simple mapping.
+//! Unicode's stability policies make the two table versions agree on every character that
+//! Unicode 17 assigns; a character Go's tables leave unassigned ([`GO_UNASSIGNED`], dumped
+//! from Go) is inert for Go (a starter of class 0 with no decomposition, no case mapping and
+//! no composition) and is treated so. Go's `norm` also inserts U+034F (CGJ) where its
+//! stream-safe count passes 30 non-starters, which plain NFKC does not.
 //!
 //! `tests/fold.rs` checks every scalar value against a dump of Go's per-character key and
-//! combining class (`tests/fixtures/go_fold.tsv`) and 3,220 strings against Go's keys
-//! (`tests/fixtures/go_fold_strings.jsonl`). Before decision D15 the characters where the
-//! tables disagree were refused (`Unsupported`).
-
-use unicode_normalization::UnicodeNormalization;
+//! combining class (`tests/fixtures/go_fold.tsv`), Go's NFKC properties and composition
+//! pairs, and thousands of names against Go's keys (`tests/fixtures/go_fold_strings.jsonl`).
+//! Before decision D15 the characters where the tables disagree were refused
+//! (`Unsupported`), and names with more than 30 non-starters could get a different key.
 
 /// Whether Go's Unicode 17.0.0 tables leave `c` unassigned (general category Cn).
 pub fn go_unassigned(c: char) -> bool {
@@ -45,7 +44,13 @@ pub fn go_ccc(c: char) -> u8 {
 
 /// Go `unicode.ToLower` for one rune: the simple lowercase mapping. Rust's full mapping
 /// differs only for U+0130 (two characters); its simple mapping is U+0069.
+/// A character Go's tables leave unassigned has no case mapping in Go, whatever Rust's
+/// tables (a later Unicode version) say.
 fn simple_lower(c: char, out: &mut String) {
+    if go_unassigned(c) {
+        out.push(c);
+        return;
+    }
     if c == '\u{130}' {
         out.push('i');
         return;
@@ -57,26 +62,12 @@ fn simple_lower(c: char, out: &mut String) {
     }
 }
 
-/// NFKC (stream-safe, like Go's `norm`) and lowercase of text without Go-unassigned
-/// characters.
-fn fold_run(run: &str, out: &mut String) {
-    for c in run.stream_safe().nfkc() {
-        simple_lower(c, out);
-    }
-}
-
 /// `strings.ToLower(NFKC(name))`.
 pub fn key(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
-    let mut start = 0;
-    for (i, c) in name.char_indices() {
-        if go_unassigned(c) {
-            fold_run(&name[start..i], &mut out);
-            out.push(c);
-            start = i + c.len_utf8();
-        }
+    for c in crate::gonorm::nfkc(name).chars() {
+        simple_lower(c, &mut out);
     }
-    fold_run(&name[start..], &mut out);
     out
 }
 

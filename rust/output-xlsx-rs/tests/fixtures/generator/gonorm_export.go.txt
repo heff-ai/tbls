@@ -1,0 +1,15 @@
+package norm
+
+// Props exposes the NFKC Properties of r (probe only), with real combining classes.
+func Props(r rune) (flags, lccc, tccc, nLead uint8, decomp []byte) {
+	p := NFKC.PropertiesString(string(r))
+	return uint8(p.flags), p.LeadCCC(), p.TrailCCC(), p.nLead, p.Decomposition()
+}
+
+// Pairs returns the composition map (probe only).
+func Pairs() map[uint64]rune {
+	recompMapOnce.Do(buildRecompMap)
+	return recompMap
+}
+
+const RecompShift = recompShift

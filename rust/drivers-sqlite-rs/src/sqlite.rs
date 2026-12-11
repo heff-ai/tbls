@@ -10,7 +10,7 @@ use schema_rs::{
 };
 
 use crate::goscan::{GoRows, Scan, catalog_error, query};
-use crate::open::Target;
+use crate::open::{Target, Wait};
 use sqlite_catalog::{Database, OpenOptions};
 use std::path::PathBuf;
 
@@ -34,8 +34,9 @@ static RE_SPACES: LazyLock<std::result::Result<Regex, regex::Error>> =
     LazyLock::new(|| Regex::new(&format!("{GO_SPACE}+")));
 
 fn re(r: &'static LazyLock<std::result::Result<Regex, regex::Error>>) -> Result<&'static Regex> {
+    // The patterns are constants that compile (unit-tested); a failure is internal.
     r.as_ref()
-        .map_err(|e| Error::Unsupported(format!("regex: {e}")))
+        .map_err(|e| Error::Go(format!("sqlite: internal error: regex: {e}")))
 }
 
 /// Go's package-level `var shadowTables []string`: it is never reset, so shadow-table names
@@ -45,10 +46,11 @@ static SHADOW_TABLES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// A snapshot of the process-wide shadow-table list ([`Sqlite::analyze`] appends to it).
 pub fn shadow_tables() -> Result<Vec<String>> {
-    SHADOW_TABLES
+    // A poisoned list still holds every name appended before the panic (Go keeps them too).
+    Ok(SHADOW_TABLES
         .lock()
-        .map(|g| g.clone())
-        .map_err(|_| Error::Unsupported("shadow table list lock poisoned".into()))
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone())
 }
 
 /// Go `sqlite.Sqlite`: an opened database (the file is read when it is analyzed).
@@ -59,6 +61,8 @@ pub struct Sqlite {
     path: Option<PathBuf>,
     /// How the connection reads the file (read-only, `immutable`).
     opts: OpenOptions,
+    /// What tbls' second connection runs into (see `open::Wait`).
+    wait: Wait,
 }
 
 /// Go `fk`.
@@ -87,6 +91,7 @@ impl Sqlite {
                 Target::Memory => None,
             },
             opts: o.opts,
+            wait: o.wait,
         })
     }
 
@@ -107,7 +112,7 @@ impl Sqlite {
     pub fn analyze(&self, s: &mut Schema) -> Result<()> {
         let mut guard = SHADOW_TABLES
             .lock()
-            .map_err(|_| Error::Unsupported("shadow table list lock poisoned".into()))?;
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.analyze_with_shadow_tables(s, &mut guard)
     }
 
@@ -119,7 +124,8 @@ impl Sqlite {
         shadow_tables: &mut Vec<String>,
     ) -> Result<()> {
         // ADR-018: text that is not UTF-8 is carried as escapes (`schema_rs::gostr`) when the
-        // command prints Go's bytes; otherwise it declines as before.
+        // command prints Go's bytes (`allow_go_bytes`); until every command sets it, `Unsupported`
+        // (cross-package: cmd-rs).
         crate::goscan::reset_go_bytes();
         let r = {
             // The driver's strings carry Go's bytes as escapes (`go_count` counts runes).
@@ -193,6 +199,11 @@ impl Sqlite {
 
             // constraints
             let mut constraints: Vec<Constraint> = Vec::new();
+
+            // The nested query runs on database/sql's second connection.
+            if let Wait::Nested(ms) = self.wait {
+                crate::open::busy_wait(ms, || Ok(true))?;
+            }
 
             // columns
             let column_rows = query(
@@ -471,7 +482,8 @@ impl Sqlite {
             .collect();
         for t in views {
             let names = crate::ddl::parse_referenced_tables(s.table(t).def.clone())
-                .map_err(|e| Error::Unsupported(format!("ddl.ParseReferencedTables: {e}")))?;
+                // ddl.ParseReferencedTables never fails (the port returns no error either).
+                .map_err(|e| Error::Go(format!("ddl.ParseReferencedTables: {e}")))?;
             for rts in names {
                 let rt = match s.find_table_by_name(&rts) {
                     Ok(rt) => rt,

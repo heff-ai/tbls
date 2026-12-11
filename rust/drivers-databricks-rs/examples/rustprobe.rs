@@ -58,11 +58,11 @@ fn rows(dsn: &str, query: &str, env: Arc<testenv::TestEnv>) -> serde_json::Value
         Ok(c) => c,
         Err(e) => return serde_json::json!({"error": format!("{e}")}),
     };
-    let mut db = sqldb::Db::new(sqlgo::Connector::new(
-        cfg,
-        env,
-        sqlgo::TelemetryPolicy::Skip,
-    ));
+    let connector = match sqlgo::Connector::new(cfg, env, sqlgo::TelemetryPolicy::Skip) {
+        Ok(c) => c,
+        Err(e) => return serde_json::json!({"error": format!("{e}")}),
+    };
+    let mut db = sqldb::Db::new(connector);
     let mut r = match db.query(query, &[]) {
         Ok(r) => r,
         Err(e) => {

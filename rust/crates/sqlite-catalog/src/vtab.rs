@@ -48,8 +48,11 @@ fn value_int(v: &Value) -> i64 {
         let end = t
             .char_indices()
             .take_while(|(i, c)| {
-                c.is_ascii_digit() || *c == '.' || (*i == 0 && (*c == '-' || *c == '+'))
-                    || *c == 'e' || *c == 'E'
+                c.is_ascii_digit()
+                    || *c == '.'
+                    || (*i == 0 && (*c == '-' || *c == '+'))
+                    || *c == 'e'
+                    || *c == 'E'
             })
             .map(|(i, c)| i + c.len_utf8())
             .last()
@@ -271,6 +274,11 @@ const PRAGMA_TVFS: &[(&str, &[&str], bool, bool)] = &[
 /// Whether `name` (lower case) is a pragma of the Go build (`pragmaLocate`).
 pub fn is_pragma(name: &str) -> bool {
     ALL_PRAGMAS.contains(&name)
+}
+
+/// The names `PRAGMA pragma_list` lists.
+pub fn pragma_names() -> Vec<&'static str> {
+    ALL_PRAGMAS.to_vec()
 }
 
 /// `pragma_pragma_list` of the Go build: every pragma name `pragmaLocate` knows.
@@ -1262,13 +1270,20 @@ fn rtree(
         let t = schema
             .find_table(&n)
             .ok_or_else(|| module_error(format!("no such table: main.{n}")))?;
-        if !matches!(t.kind, TabKind::Ordinary) {
-            return Err(unsupported(
-                M,
-                format!("{n} is a view or virtual table (its rows need an SQL engine)"),
-            ));
+        match t.kind {
+            TabKind::Ordinary => Ok(t),
+            // The INSERT of rtreeSqlInit cannot target a view (getNodeSize's query on a view
+            // node table would otherwise run it: either it reports an undersize node or the
+            // INSERT fails; this reader reports the INSERT's error).
+            TabKind::View { .. } | TabKind::Ephemeral => Err(module_error(format!(
+                "cannot modify {} because it is a view",
+                t.name
+            ))),
+            TabKind::Virtual { .. } => Err(module_error(format!(
+                "cannot use virtual table {} as an rtree shadow table",
+                t.name
+            ))),
         }
-        Ok(t)
     };
     let need = |t: &Table, col: &str| -> Result<Option<usize>, Error> {
         col_or_rowid(t, col).ok_or_else(|| module_error(format!("no such column: {col}")))
@@ -1278,7 +1293,7 @@ fn rtree(
         let n = t.cols.iter().filter(|c| c.generated == 0).count();
         if n != 2 {
             return Err(module_error(format!(
-                "table {} has {n} columns but 2 values were supplied",
+                "table main.{} has {n} columns but 2 values were supplied",
                 t.name
             )));
         }
@@ -1302,9 +1317,13 @@ fn rtree(
             // length(data) as sqlite3_column_int reads it.
             size = match get(data) {
                 Value::Blob(b) => i64::try_from(b.len()).unwrap_or(i64::MAX),
-                Value::Text(t) => {
-                    i64::try_from(crate::text::to_go_bytes(&t).split(|&c| c == 0).next().map_or(0, |b| String::from_utf8_lossy(b).chars().count())).unwrap_or(0)
-                }
+                Value::Text(t) => i64::try_from(
+                    crate::text::to_go_bytes(&t)
+                        .split(|&c| c == 0)
+                        .next()
+                        .map_or(0, |b| String::from_utf8_lossy(b).chars().count()),
+                )
+                .unwrap_or(0),
                 Value::Integer(i) => i64::try_from(i.to_string().len()).unwrap_or(0),
                 Value::Real(_) | Value::Null => 0,
             };
@@ -1312,7 +1331,9 @@ fn rtree(
         }
     }
     if size < 448 {
-        return Err(Error::Sqlite(format!("undersize RTree blobs in \"{table}_node\"")));
+        return Err(Error::Sqlite(format!(
+            "undersize RTree blobs in \"{table}_node\""
+        )));
     }
     // rtreeSqlInit's statements, in order.
     two_values(node)?;
@@ -1322,16 +1343,13 @@ fn rtree(
     if n_aux == 0 {
         two_values(rowid_t)?;
     } else {
-        // The UPSERT and the aux-column statements (layouts rtree creates).
-        let mut want = vec!["rowid".to_string(), "nodeno".to_string()];
-        for i in 0..n_aux {
-            want.push(format!("a{i}"));
-        }
-        let got: Vec<&str> = rowid_t.cols.iter().map(|c| c.name.as_str()).collect();
-        if rowid_t.ipkey != 0 || got.len() != want.len() || got.iter().zip(&want).any(|(a, b)| !stricmp(a, b)) {
-            return Err(unsupported(
-                M,
-                format!("{} differs from the table rtree creates", rowid_t.name),
+        // `INSERT INTO ...(rowid,nodeno)VALUES(?1,?2)ON CONFLICT(rowid)DO UPDATE ...`: the
+        // conflict target must be the rowid (INTEGER PRIMARY KEY or the real rowid).
+        if let Some(i) = rowid_t.col_index("rowid")
+            && i32::try_from(i).ok() != Some(rowid_t.ipkey)
+        {
+            return Err(module_error(
+                "ON CONFLICT clause does not match any PRIMARY KEY or UNIQUE constraint",
             ));
         }
     }
@@ -1339,12 +1357,27 @@ fn rtree(
     need(parent, "parentnode")?;
     need(parent, "nodeno")?;
     two_values(parent)?;
+    // The auxiliary columns' `UPDATE ... SET a0=?2, ...` statement.
+    for i in 0..n_aux {
+        need(rowid_t, &format!("a{i}"))?;
+    }
     Ok(sql)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A reader for constructors that read nothing.
+    struct NoRows;
+    impl RowReader for NoRows {
+        fn rows(&self, _: &Table) -> Result<Vec<(i64, Vec<Value>)>, Error> {
+            Ok(Vec::new())
+        }
+        fn select_star(&self, _: &Table) -> Result<Vec<String>, Error> {
+            Ok(Vec::new())
+        }
+    }
 
     #[test]
     fn fts3_declarations() {
@@ -1354,6 +1387,7 @@ mod tests {
             "f3",
             "fts3",
             &["a TEXT".into(), "\"b c\"".into(), "tokenize=simple".into()],
+            &NoRows,
         );
         assert_eq!(
             d.ok().as_deref(),
@@ -1369,17 +1403,18 @@ mod tests {
                 "languageid=\"lid\"".into(),
                 "notindexed=y".into(),
             ],
+            &NoRows,
         );
         assert!(d.is_ok_and(|s| s.ends_with("'lid' HIDDEN)")));
         assert!(
-            matches!(fts3(&schema, "f", "fts4", &["foo=1".into()]), Err(Error::Sqlite(m)) if m == "unrecognized parameter: foo=1")
+            matches!(fts3(&schema, "f", "fts4", &["foo=1".into()], &NoRows), Err(Error::Sqlite(m)) if m == "unrecognized parameter: foo=1")
         );
         assert!(fts3_prefix_ok("2,3") && !fts3_prefix_ok("x"));
         assert!(
-            matches!(fts3(&schema, "f", "fts4", &["content=nope".into()]), Err(Error::Sqlite(m)) if m == "no such table: main.nope")
+            matches!(fts3(&schema, "f", "fts4", &["content=nope".into()], &NoRows), Err(Error::Sqlite(m)) if m == "no such table: main.nope")
         );
         assert!(
-            matches!(fts3(&schema, "f", "fts4", &["tokenize=unicode61 \"x=1\"".into()]), Err(Error::Sqlite(m)) if m == "unknown tokenizer")
+            matches!(fts3(&schema, "f", "fts4", &["tokenize=unicode61 \"x=1\"".into()], &NoRows), Err(Error::Sqlite(m)) if m == "unknown tokenizer")
         );
         assert!(
             fts3(
@@ -1389,13 +1424,14 @@ mod tests {
                 &[
                     "a".into(),
                     "tokenize=unicode61 \"tokenchars=.\" \"separators=x\"".into()
-                ]
+                ],
+                &NoRows
             )
             .is_ok()
         );
         // sqlite3Fts3ErrMsg keeps the last message: the last unmatched notindexed= column.
         assert!(
-            matches!(fts3(&schema, "f", "fts4", &["a".into(), "notindexed=x".into(), "notindexed=y".into()]), Err(Error::Sqlite(m)) if m == "no such column: y")
+            matches!(fts3(&schema, "f", "fts4", &["a".into(), "notindexed=x".into(), "notindexed=y".into()], &NoRows), Err(Error::Sqlite(m)) if m == "no such column: y")
         );
     }
 

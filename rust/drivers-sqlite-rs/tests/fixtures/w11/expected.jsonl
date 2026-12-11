@@ -1,0 +1,155 @@
+{"file": "deep/e_50_400.db", "go": {"error": "Expression tree is too large (maximum depth 1000)"}, "verdict": "identical"}
+{"file": "exp/ctas.db", "go": {"error": "malformed database schema (t)"}, "verdict": "identical"}
+{"file": "exp/epo0.db", "go": {"error": "no such module: json_each"}, "verdict": "identical"}
+{"file": "exp/epo1.db", "go": {"error": "no such module: json_tree"}, "verdict": "identical"}
+{"file": "exp/epo2.db", "go": {"error": "no such module: pragma_table_info"}, "verdict": "identical"}
+{"file": "exp/epo3.db", "go": {"error": "no such module: pragma_index_list"}, "verdict": "identical"}
+{"file": "exp/epo4.db", "go": {"error": "no such module: json_each"}, "verdict": "identical"}
+{"file": "exp/epo5.db", "go": {"error": "no such module: jsonb_each"}, "verdict": "identical"}
+{"file": "exp/epo6.db", "go": {"error": "no such module: pragma_compile_options"}, "verdict": "identical"}
+{"file": "exp/epo7.db", "go": {"error": "no such module: pragma_page_count"}, "verdict": "identical"}
+{"file": "exp/f4cview.db", "go": {"error": "vtable constructor failed: f4"}, "verdict": "identical"}
+{"file": "exp/f4cview_lid.db", "go": {"json_fnv": "518d898550c5ab5a"}, "verdict": "identical"}
+{"file": "exp/f4cviewbad.db", "go": {"error": "no such column: zz"}, "verdict": "identical"}
+{"file": "exp/f4cvtab.db", "go": {"json_fnv": "2aa7a716d8b76cc6"}, "verdict": "identical"}
+{"file": "exp/f5cfgnokv.db", "go": {"error": "vtable constructor failed: f"}, "verdict": "identical"}
+{"file": "exp/f5cfgview.db", "go": {"json_fnv": "774820fd0d6b72b1"}, "verdict": "needs_approval"}
+{"file": "exp/f5nocfg.db", "go": {"error": "vtable constructor failed: f"}, "verdict": "identical"}
+{"file": "exp/f5nocols.db", "go": {"error": "vtable constructor failed: f"}, "verdict": "identical"}
+{"file": "exp/f5v0.db", "go": {"error": "invalid fts5 file format (found 3, expected 4 or 5) - run 'rebuild'"}, "verdict": "identical"}
+{"file": "exp/f5v1.db", "go": {"error": "invalid fts5 file format (found 6, expected 4 or 5) - run 'rebuild'"}, "verdict": "identical"}
+{"file": "exp/f5v2.db", "go": {"json_fnv": "774820fd0d6b72b1"}, "verdict": "identical"}
+{"file": "exp/f5v3.db", "go": {"error": "invalid fts5 file format (found 0, expected 4 or 5) - run 'rebuild'"}, "verdict": "identical"}
+{"file": "exp/f5v4.db", "go": {"json_fnv": "774820fd0d6b72b1"}, "verdict": "identical"}
+{"file": "exp/f5v5.db", "go": {"error": "invalid fts5 file format (found 0, expected 4 or 5) - run 'rebuild'"}, "verdict": "identical"}
+{"file": "exp/f5v6.db", "go": {"json_fnv": "774820fd0d6b72b1"}, "verdict": "identical"}
+{"file": "exp/param_view.db", "go": {"error": "malformed database schema (v) - parameters are not allowed in views"}, "verdict": "identical"}
+{"file": "exp/param_view2.db", "go": {"error": "malformed database schema (v) - parameters are not allowed in views"}, "verdict": "identical"}
+{"file": "exp/raise_view.db", "go": {"json_fnv": "816e03d6d0e28ed3"}, "verdict": "identical"}
+{"file": "exp/raise_view2.db", "go": {"json_fnv": "e63aa3c6df58aace"}, "verdict": "identical"}
+{"file": "exp/real_big.db", "go": {"error": "malformed database schema (1.2345678901234568e+17)"}, "verdict": "identical"}
+{"file": "exp/real_name.db", "go": {"error": "malformed database schema (1.5)"}, "verdict": "identical"}
+{"file": "exp/real_root.db", "go": {"json_fnv": "de17667dc34c589b"}, "verdict": "identical"}
+{"file": "exp/real_sql.db", "go": {"error": "malformed database schema (w)"}, "verdict": "identical"}
+{"file": "exp/real_type.db", "go": {"error": "malformed database schema (w)"}, "verdict": "identical"}
+{"file": "exp/spl0.db", "go": {"json_fnv": "bd1dbbf6bda76834"}, "verdict": "identical"}
+{"file": "exp/spl1.db", "go": {"json_fnv": "988c4621d3be86e8"}, "verdict": "identical"}
+{"file": "exp/spl10.db", "go": {"json_fnv": "599f36be9392c948"}, "verdict": "identical"}
+{"file": "exp/spl11.db", "go": {"error": "sql: expected 6 destination arguments in Scan, not 7"}, "verdict": "identical"}
+{"file": "exp/spl12.db", "go": {"json_fnv": "0515ccb0e32722c4"}, "verdict": "identical"}
+{"file": "exp/spl13.db", "go": {"json_fnv": "44fff38ca4c5d1be"}, "verdict": "identical"}
+{"file": "exp/spl14.db", "go": {"json_fnv": "81035f6a37ed49a2"}, "verdict": "identical"}
+{"file": "exp/spl15.db", "go": {"json_fnv": "f99e49571407e174"}, "verdict": "identical"}
+{"file": "exp/spl16.db", "go": {"json_fnv": "c0289fb01e305c48"}, "verdict": "identical"}
+{"file": "exp/spl17.db", "go": {"json_fnv": "dc576a79b09126ac"}, "verdict": "identical"}
+{"file": "exp/spl2.db", "go": {"json_fnv": "25cc13ceeb329504"}, "verdict": "identical"}
+{"file": "exp/spl3.db", "go": {"json_fnv": "e2d9f0cdffa6d0e8"}, "verdict": "identical"}
+{"file": "exp/spl4.db", "go": {"json_fnv": "889488c7b0f30a8c"}, "verdict": "needs_approval"}
+{"file": "exp/spl5.db", "go": {"json_fnv": "a03b86f1a388d39e"}, "verdict": "identical"}
+{"file": "exp/spl6.db", "go": {"error": "cannot start a transaction within a transaction"}, "verdict": "needs_approval"}
+{"file": "exp/spl7.db", "go": {"json_fnv": "ba63c91640a73774"}, "verdict": "identical"}
+{"file": "exp/spl8.db", "go": {"json_fnv": "8e19e5f4eafc90c8"}, "verdict": "identical"}
+{"file": "exp/spl9.db", "go": {"json_fnv": "56dcf62276a0a440"}, "verdict": "identical"}
+{"file": "exp/temp_table.db", "go": {"json_fnv": "1c9972c08c9058ff"}, "verdict": "identical"}
+{"file": "exp/temp_view.db", "go": {"json_fnv": "ed1318e634e094e5"}, "verdict": "identical"}
+{"file": "exp/tok0.db", "go": {"json_fnv": "1228cf0bda6d44a5"}, "verdict": "identical"}
+{"file": "exp/tok1.db", "go": {"json_fnv": "2757ca38166cdbd7"}, "verdict": "identical"}
+{"file": "exp/tok2.db", "go": {"json_fnv": "360993fcd5a289dc"}, "verdict": "identical"}
+{"file": "exp/tok3.db", "go": {"error": "unknown tokenizer: nosuch"}, "verdict": "identical"}
+{"file": "exp/tok4.db", "go": {"json_fnv": "3dd6419b489167c7"}, "verdict": "identical"}
+{"file": "exp/tok5.db", "go": {"json_fnv": "ddce1a212b5310c0"}, "verdict": "identical"}
+{"file": "exp/tok6.db", "go": {"json_fnv": "8c236840258346df"}, "verdict": "identical"}
+{"file": "exp/u16blob.db", "go": {"error": "unrecognized token: \"`t\""}, "verdict": "identical"}
+{"file": "exp/u16blob_odd.db", "go": {"json_fnv": "aa8a64c2be367552"}, "verdict": "identical"}
+{"file": "exp2/build_odd.db", "go": {"error": "malformed database schema (t) - table \"t\" has more than one primary key"}, "verdict": "identical"}
+{"file": "exp2/build_odd2.db", "go": {"error": "malformed database schema (t) - default value of column [x] is not constant"}, "verdict": "identical"}
+{"file": "exp2/build_odd3.db", "go": {"json_fnv": "ae4613722d89703e"}, "verdict": "identical"}
+{"file": "exp2/build_odd4.db", "go": {"error": "malformed database schema (t) - unknown column \"zz\" in foreign key definition"}, "verdict": "identical"}
+{"file": "exp2/build_odd5.db", "go": {"error": "malformed database schema (t) - table \"t\" has more than one primary key"}, "verdict": "identical"}
+{"file": "exp2/build_odd6.db", "go": {"json_fnv": "7a246730fb314661"}, "verdict": "identical"}
+{"file": "exp2/build_odd7.db", "go": {"json_fnv": "a82dd091b7db0f99"}, "verdict": "identical"}
+{"file": "exp2/chk0.db", "go": {"json_fnv": "2ef28bfd2c342ccb"}, "verdict": "identical"}
+{"file": "exp2/chk1.db", "go": {"json_fnv": "366962124f8eb169"}, "verdict": "identical"}
+{"file": "exp2/chk10.db", "go": {"json_fnv": "5756c4b09d76f707"}, "verdict": "identical"}
+{"file": "exp2/chk11.db", "go": {"json_fnv": "3f48a9122def571b"}, "verdict": "identical"}
+{"file": "exp2/chk12.db", "go": {"json_fnv": "cf86754d96ba7391"}, "verdict": "identical"}
+{"file": "exp2/chk13.db", "go": {"json_fnv": "a446bc34945d8e63"}, "verdict": "identical"}
+{"file": "exp2/chk14.db", "go": {"json_fnv": "f56ab58fcabe6a17"}, "verdict": "identical"}
+{"file": "exp2/chk15.db", "go": {"json_fnv": "05595a08834e30cd"}, "verdict": "identical"}
+{"file": "exp2/chk16.db", "go": {"error": "malformed database schema (t) - parameters prohibited in CHECK constraints"}, "verdict": "identical"}
+{"file": "exp2/chk17.db", "go": {"error": "malformed database schema (t) - no such column: nosuch.x"}, "verdict": "identical"}
+{"file": "exp2/chk18.db", "go": {"json_fnv": "31fdbe787a7ece15"}, "verdict": "identical"}
+{"file": "exp2/chk19.db", "go": {"json_fnv": "ee342fbd6a81cb30"}, "verdict": "identical"}
+{"file": "exp2/chk2.db", "go": {"json_fnv": "18ac1f8fd199a8d0"}, "verdict": "identical"}
+{"file": "exp2/chk20.db", "go": {"json_fnv": "77772591b33bfcc1"}, "verdict": "identical"}
+{"file": "exp2/chk21.db", "go": {"json_fnv": "edf8ddeb9dac9d13"}, "verdict": "identical"}
+{"file": "exp2/chk22.db", "go": {"json_fnv": "60d4a3b63ba85b04"}, "verdict": "identical"}
+{"file": "exp2/chk23.db", "go": {"json_fnv": "8937827b01b29c12"}, "verdict": "identical"}
+{"file": "exp2/chk24.db", "go": {"json_fnv": "1aaffe2a119aa396"}, "verdict": "identical"}
+{"file": "exp2/chk25.db", "go": {"json_fnv": "c1307f815de2eaa8"}, "verdict": "identical"}
+{"file": "exp2/chk26.db", "go": {"error": "malformed database schema (t) - misuse of aggregate function count()"}, "verdict": "identical"}
+{"file": "exp2/chk3.db", "go": {"json_fnv": "0bb099dd1fb61dbd"}, "verdict": "identical"}
+{"file": "exp2/chk4.db", "go": {"error": "malformed database schema (t) - subqueries prohibited in CHECK constraints"}, "verdict": "identical"}
+{"file": "exp2/chk5.db", "go": {"json_fnv": "90d98ef199c144c4"}, "verdict": "identical"}
+{"file": "exp2/chk6.db", "go": {"json_fnv": "f9a136013ba6f29f"}, "verdict": "identical"}
+{"file": "exp2/chk7.db", "go": {"json_fnv": "5d2975e05828a917"}, "verdict": "identical"}
+{"file": "exp2/chk8.db", "go": {"json_fnv": "41ac1000dd7992c3"}, "verdict": "identical"}
+{"file": "exp2/chk9.db", "go": {"json_fnv": "67eaf9cb3e7a85f6"}, "verdict": "identical"}
+{"file": "exp2/exists_syntax.db", "go": {"error": "malformed database schema (t) - table t already exists"}, "verdict": "identical"}
+{"file": "exp2/gen0.db", "go": {"json_fnv": "edbaf051c169b3c4"}, "verdict": "identical"}
+{"file": "exp2/gen1.db", "go": {"json_fnv": "fb6fbfd9daedf864"}, "verdict": "identical"}
+{"file": "exp2/gen2.db", "go": {"json_fnv": "a7a5f146063fd748"}, "verdict": "identical"}
+{"file": "exp2/gen3.db", "go": {"error": "malformed database schema (t) - near \"STORED\": syntax error"}, "verdict": "identical"}
+{"file": "exp2/gen4.db", "go": {"json_fnv": "c31d674908050693"}, "verdict": "identical"}
+{"file": "exp2/gen5.db", "go": {"json_fnv": "06bf1578e5d37ce1"}, "verdict": "identical"}
+{"file": "exp2/gen6.db", "go": {"error": "malformed database schema (t) - subqueries prohibited in generated columns"}, "verdict": "identical"}
+{"file": "exp2/gen7.db", "go": {"error": "malformed database schema (t) - non-deterministic functions prohibited in generated columns"}, "verdict": "identical"}
+{"file": "exp2/gen8.db", "go": {"error": "malformed database schema (t) - no such column: zz"}, "verdict": "identical"}
+{"file": "exp2/idx_expr.db", "go": {"json_fnv": "a94276154e507cf4"}, "verdict": "identical"}
+{"file": "exp2/idx_notab.db", "go": {"error": "malformed database schema (i) - no such table: main.zz"}, "verdict": "identical"}
+{"file": "exp2/idx_nulls.db", "go": {"error": "malformed database schema (i) - unsupported use of NULLS FIRST"}, "verdict": "identical"}
+{"file": "exp2/idx_nulls2.db", "go": {"error": "malformed database schema (i) - unsupported use of NULLS LAST"}, "verdict": "identical"}
+{"file": "exp2/ipk_desc.db", "go": {"json_fnv": "256efb1eb4f3752e"}, "verdict": "identical"}
+{"file": "exp2/pk_coll.db", "go": {"json_fnv": "16a0280369398986"}, "verdict": "identical"}
+{"file": "exp2/pk_dup.db", "go": {"json_fnv": "4cd164094dbd8d58"}, "verdict": "identical"}
+{"file": "exp2/pk_dup_wr.db", "go": {"json_fnv": "49aaec781d7c9f20"}, "verdict": "identical"}
+{"file": "exp2/pk_uniq.db", "go": {"json_fnv": "fbced8450697176d"}, "verdict": "identical"}
+{"file": "exp2/root1.db", "go": {"error": "malformed database schema (t)"}, "verdict": "identical"}
+{"file": "exp2/trig_after_view.db", "go": {"error": "malformed database schema (tr) - cannot create AFTER trigger on view: v"}, "verdict": "identical"}
+{"file": "exp2/trig_aux_tab.db", "go": {"json_fnv": "0f8ca86cb452df2a"}, "verdict": "identical"}
+{"file": "exp2/trig_bad.db", "go": {"error": "malformed database schema (tr) - near \"garbage\": syntax error"}, "verdict": "identical"}
+{"file": "exp2/trig_bad2.db", "go": {"error": "malformed database schema (tr) - near \"FROM\": syntax error"}, "verdict": "identical"}
+{"file": "exp2/trig_instead_tab.db", "go": {"error": "malformed database schema (tr) - cannot create INSTEAD OF trigger on table: t"}, "verdict": "identical"}
+{"file": "exp2/trig_root.db", "go": {"json_fnv": "3b5ab5067b4cdf9a"}, "verdict": "identical"}
+{"file": "exp2/trig_temp_tab.db", "go": {"json_fnv": "6332cf0f96eff474"}, "verdict": "identical"}
+{"file": "exp2/vtab_root.db", "go": {"error": "no such table: main.r_node"}, "verdict": "identical"}
+{"file": "exp3/r0.db", "go": {"error": "malformed database schema (0.1)"}, "verdict": "identical"}
+{"file": "exp3/r1.db", "go": {"error": "malformed database schema (2.5)"}, "verdict": "identical"}
+{"file": "exp3/r10.db", "go": {"error": "malformed database schema (1.0e+17)"}, "verdict": "identical"}
+{"file": "exp3/r11.db", "go": {"error": "malformed database schema (1.23456e-298)"}, "verdict": "identical"}
+{"file": "exp3/r12.db", "go": {"error": "malformed database schema (4.9406564584124654e-324)"}, "verdict": "identical"}
+{"file": "exp3/r13.db", "go": {"error": "malformed database schema (1.7976931348623157e+308)"}, "verdict": "identical"}
+{"file": "exp3/r14.db", "go": {"error": "malformed database schema (100.0)"}, "verdict": "identical"}
+{"file": "exp3/r15.db", "go": {"error": "malformed database schema (0.30000000000000004)"}, "verdict": "identical"}
+{"file": "exp3/r16.db", "go": {"error": "malformed database schema (9007199254740992.0)"}, "verdict": "identical"}
+{"file": "exp3/r17.db", "go": {"error": "malformed database schema (-1.25e-05)"}, "verdict": "identical"}
+{"file": "exp3/r2.db", "go": {"error": "malformed database schema (1.0e+100)"}, "verdict": "identical"}
+{"file": "exp3/r3.db", "go": {"error": "malformed database schema (1.0)"}, "verdict": "identical"}
+{"file": "exp3/r4.db", "go": {"error": "malformed database schema (0.0)"}, "verdict": "identical"}
+{"file": "exp3/r5.db", "go": {"error": "malformed database schema (1.0e-07)"}, "verdict": "identical"}
+{"file": "exp3/r6.db", "go": {"error": "malformed database schema (123456789012.0)"}, "verdict": "identical"}
+{"file": "exp3/r7.db", "go": {"error": "malformed database schema (3.1415926535897931)"}, "verdict": "identical"}
+{"file": "exp3/r8.db", "go": {"error": "malformed database schema (1000000000000000.0)"}, "verdict": "identical"}
+{"file": "exp3/r9.db", "go": {"error": "malformed database schema (10000000000000000.0)"}, "verdict": "identical"}
+{"file": "exp4/rt_nodata.db", "go": {"error": "no such column: data"}, "verdict": "identical"}
+{"file": "exp4/rt_node3.db", "go": {"error": "table main.r_node has 3 columns but 2 values were supplied"}, "verdict": "identical"}
+{"file": "exp4/rt_nodenopk.db", "go": {"error": "undersize RTree blobs in \"r_node\""}, "verdict": "identical"}
+{"file": "exp4/rt_nodeview.db", "go": {"error": "cannot modify r_node because it is a view"}, "verdict": "identical"}
+{"file": "exp4/rt_nonode.db", "go": {"error": "no such table: main.r_node"}, "verdict": "identical"}
+{"file": "exp4/rt_noparent.db", "go": {"error": "no such table: main.r_parent"}, "verdict": "identical"}
+{"file": "exp4/rt_norow1.db", "go": {"error": "undersize RTree blobs in \"r_node\""}, "verdict": "identical"}
+{"file": "exp4/rt_norowid.db", "go": {"error": "no such table: main.r_rowid"}, "verdict": "identical"}
+{"file": "exp4/rt_parent3.db", "go": {"error": "table main.r_parent has 3 columns but 2 values were supplied"}, "verdict": "identical"}
+{"file": "exp4/rt_rowidcol.db", "go": {"json_fnv": "aa4b5f3ec1d03d67"}, "verdict": "identical"}
+{"file": "exp4/rt_small.db", "go": {"error": "undersize RTree blobs in \"r_node\""}, "verdict": "identical"}
+{"file": "exp4/rt_text.db", "go": {"error": "undersize RTree blobs in \"r_node\""}, "verdict": "identical"}

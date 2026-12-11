@@ -52,7 +52,7 @@ State: `open`, `claimed by <session> <date>`, `done` (gate + replay results).
 | 2 | `scripts/jsonschema/main.go` | out of scope | ADR-001 |
 | 3 | `drivers/mysql/` (+ `drivers/mariadb/`) | done: own pure-Rust protocol client, 0 mismatches vs Go on 5.6, 8, MariaDB 10.5; wired | |
 | 3 | `output/config/`, `output/dot/`, `output/mermaid/`, `output/plantuml/` | done: `output-yaml-rs` (config), `output-rs`; wired | 0 mismatches vs Go |
-| 3 | `output/xlsx/` | done: `rust/output-xlsx-rs` (contents equal to Go, ADR-015); wired | |
+| 3 | `output/xlsx/` | done: `rust/output-xlsx-rs` (contents equal to Go, ADR-015; deterministic bytes, ADR-028); wired | |
 | 4 | `output/md/` | done: `rust/output-md-rs` (incl. diff, go-difflib, go-runewidth); wired | 0 mismatches vs Go |
 | 4 | user templates (`templates:` in the config; Go `text/template`) | done 2026-12-10: `crates/gotemplate` (text/template + parse + fmt port) and the Go value model `output-rs/src/tmpl.rs`; wired in output-rs/output-md-rs | 40,123 Go text/template cases, 21,887 user-template records over tbls data, 83 e2e command lines vs `./tbls`: 0 mismatches |
 | 4 | `output/gviz/` | in progress: `output-gviz-rs` on graphviz-pure (ADR-009, ADR-012) | |

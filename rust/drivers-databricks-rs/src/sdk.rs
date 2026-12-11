@@ -4,8 +4,9 @@
 //! default credential chain in `src/sdkauth.rs`) and `Tables.Get`
 //! (`GET /api/2.1/unity-catalog/tables/{full_name}`) with its error mapping and retries.
 //!
-//! Not ported (`Unsupported`): strategies that run an external program (the databricks and
-//! Azure CLIs, when found on `PATH`), the Google strategies, `skip_verify`.
+//! Every strategy of the default credential chain is reproduced (the databricks and Azure
+//! CLIs are run as the SDK runs them, ADR-020); `skip_verify` turns off TLS verification of
+//! the SDK's clients as Go's `InsecureSkipVerify` does.
 
 use std::sync::Arc;
 
@@ -21,8 +22,57 @@ use crate::sdkcfg::Config;
 
 pub const SDK_VERSION: &str = "0.199.0";
 
-fn unsupported(m: impl Into<String>) -> Error {
-    Error::Unsupported(m.into())
+/// `Config.fixHostIfNeeded`: `scheme://host` of the host (`https://` added when it has no
+/// scheme); a SPOG `?o=`/`?w=`/`?workspace_id=` and `?a=`/`?account_id=` set the workspace and
+/// account IDs.
+fn fix_host(cfg: &mut Config) -> Result<()> {
+    let h = cfg.host().to_string();
+    if h.is_empty() {
+        return Ok(());
+    }
+    let parse = |s: &str| match neturl::parse(s) {
+        Ok(u) => Ok(u),
+        Err(datasource_rs::Error::Go(m) | datasource_rs::Error::Unsupported(m)) => {
+            Err(Error::Go(m))
+        }
+    };
+    let mut u = parse(&h)?;
+    if u.host.is_empty() {
+        u = parse(&format!("https://{h}"))?;
+    }
+    if u.hostname().is_empty() {
+        return Err(Error::Go("no host configured".into()));
+    }
+    if !u.raw_query.is_empty() {
+        let (q, _) = neturl::parse_query(&u.raw_query).map_err(crate::ds_err)?;
+        let get = |k: &str| neturl::values_get(&q, k).to_string();
+        if cfg.get("workspace_id").is_empty() {
+            let mut w = get("w");
+            if w.is_empty() {
+                for k in ["o", "workspace_id"] {
+                    let v = get(k);
+                    if !v.is_empty() && v.parse::<i64>().is_ok() {
+                        w = v;
+                        break;
+                    }
+                }
+            }
+            if !w.is_empty() {
+                cfg.set("workspace_id", &w);
+            }
+        }
+        if cfg.get("account_id").is_empty() {
+            for k in ["a", "account_id"] {
+                let v = get(k);
+                if !v.is_empty() {
+                    cfg.set("account_id", &v);
+                    break;
+                }
+            }
+        }
+    }
+    cfg.set("host", &format!("{}://{}", u.scheme, u.host));
+    Ok(())
 }
 
 /// Credentials given to `databricks.Config`.
@@ -102,28 +152,19 @@ impl WorkspaceClient {
         match cfg.load_file(e) {
             Ok(()) => {}
             Err(Ok(m)) => return Err(Error::Go(cfg.wrap_debug(e, format!("resolve: {m}")))),
-            Err(Err(r)) => return Err(unsupported(r)),
+            Err(Err(r)) => return Err(Error::Go(cfg.wrap_debug(e, format!("resolve: {r}")))),
         }
         if let Err(m) = cfg.validate() {
             return Err(Error::Go(cfg.wrap_debug(e, format!("validate: {m}"))));
         }
-        if cfg.bool("skip_verify") {
-            return Err(unsupported(
-                "skip_verify in the Databricks config profile (TLS without verification)",
-            ));
-        }
+
         let mut scopes = cfg.scopes();
         scopes.sort();
         scopes.dedup();
         cfg.set("scopes", &scopes.join(","));
         let refresh = ApiClient::new(&cfg).map_err(go_err)?;
         let api = ApiClient::new(&cfg).map_err(go_err)?;
-        // fixHostIfNeeded
-        let u = neturl::parse(cfg.host()).map_err(crate::ds_err)?;
-        if u.host.is_empty() || u.hostname().is_empty() || !u.raw_query.is_empty() {
-            return Err(unsupported("an empty or unusual Databricks workspace host"));
-        }
-        cfg.set("host", &format!("{}://{}", u.scheme, u.host));
+        fix_host(&mut cfg)?;
         let mut c = WorkspaceClient {
             env,
             cfg,
@@ -143,6 +184,7 @@ impl WorkspaceClient {
     fn cx(&self) -> Cx<'_> {
         Cx {
             env: self.env.as_ref(),
+            env_arc: self.env.clone(),
             cfg: &self.cfg,
             refresh: &self.refresh,
             tenant: Default::default(),
@@ -172,14 +214,20 @@ impl WorkspaceClient {
                 ));
                 return Ok(());
             }
-            Err(E::Unsup(m)) => return Err(unsupported(m)),
+            Err(E::Unsup(m)) => return Err(Error::Unsupported(m)),
         };
-        let bad = || {
-            unsupported(
-                "a host metadata document databricks-sdk-go cannot decode (it logs a request dump)",
-            )
+        // A field of another type: Go's unmarshal error (logged, then the user config).
+        let mut bad: Option<String> = None;
+        let mut s = |k: &str| match str_field(&j, k) {
+            Ok(v) => Ok::<String, Error>(v),
+            Err(E::Go(g)) => {
+                if bad.is_none() {
+                    bad = Some(g.msg);
+                }
+                Ok(String::new())
+            }
+            Err(E::Unsup(m)) => Err(Error::Unsupported(m)),
         };
-        let s = |k: &str| str_field(&j, k).map_err(|_| bad());
         let (oidc, acct, ws, cloud, host_type) = (
             s("oidc_endpoint")?,
             s("account_id")?,
@@ -188,21 +236,48 @@ impl WorkspaceClient {
             s("host_type")?,
         );
         let mut audiences = Vec::new();
-        match j
-            .as_ref()
-            .and_then(|j| j.field("token_federation_default_oidc_audiences"))
-        {
+        let field = "token_federation_default_oidc_audiences";
+        match j.as_ref().and_then(|j| j.field(field)) {
             None | Some(JValue::Null) => {}
             Some(JValue::Arr(a)) => {
                 for x in a {
                     match x {
                         JValue::Str(v) => audiences.push(v.clone()),
                         JValue::Null => audiences.push(String::new()),
-                        _ => return Err(bad()),
+                        v => {
+                            bad.get_or_insert_with(|| {
+                                crate::sdkauth::unmarshal_error(&gojson::field_type_error(
+                                    Some(v),
+                                    "",
+                                    field,
+                                    "string",
+                                ))
+                                .into_error()
+                                .to_string()
+                            });
+                        }
                     }
                 }
             }
-            Some(_) => return Err(bad()),
+            Some(v) => {
+                bad.get_or_insert_with(|| {
+                    crate::sdkauth::unmarshal_error(&gojson::field_type_error(
+                        Some(v),
+                        "",
+                        field,
+                        "[]string",
+                    ))
+                    .into_error()
+                    .to_string()
+                });
+            }
+        }
+        if let Some(m) = bad {
+            self.env.log(&format!(
+                "[WARN] Failed to resolve host metadata: fetching host metadata from {}: {m}. Falling back to user config.",
+                crate::goutil::go_quote(&url),
+            ));
+            return Ok(());
         }
         let cfg = &mut self.cfg;
         if cfg.get("account_id").is_empty() && !acct.is_empty() {
@@ -289,7 +364,7 @@ impl WorkspaceClient {
                 self.cfg
                     .wrap_debug(self.env.as_ref(), format!("default auth: {}", g.msg)),
             )),
-            Err(E::Unsup(m)) => Err(unsupported(m)),
+            Err(E::Unsup(m)) => Err(Error::Unsupported(m)),
         }
     }
 
@@ -300,10 +375,10 @@ impl WorkspaceClient {
             Err(Error::Go(m)) => return Err(E::go(m)),
             Err(Error::Unsupported(m)) => return Err(E::Unsup(m)),
         }
-        let mut p = self
-            .provider
-            .take()
-            .ok_or_else(|| E::Unsup("provider".into()))?;
+        // authenticate() set the provider.
+        let Some(mut p) = self.provider.take() else {
+            return Ok(Vec::new());
+        };
         let r = p.headers(&self.cx());
         self.provider = Some(p);
         r
@@ -323,13 +398,12 @@ impl WorkspaceClient {
             Err(datasource_rs::Error::Go(m)) => {
                 return Err(Error::Go(format!("failed creating new request: {m}")));
             }
-            Err(datasource_rs::Error::Unsupported(m)) => return Err(unsupported(m)),
+            Err(datasource_rs::Error::Unsupported(m)) => {
+                return Err(Error::Go(format!("failed creating new request: {m}")));
+            }
             Ok(u) => {
-                if path.contains('#') || !u.scheme.is_empty() || !u.host.is_empty() {
-                    return Err(unsupported(
-                        "a table name with '#' or a URL scheme in the Unity Catalog request path",
-                    ));
-                }
+                // The client sets the URL's scheme and host; a fragment (`#` in the name) is
+                // not sent.
                 let mut t = u.escaped_path();
                 if u.force_query || !u.raw_query.is_empty() {
                     t.push('?');
@@ -378,7 +452,9 @@ impl WorkspaceClient {
         match j {
             None => Ok(TableInfo::default()),
             Some(j) => parse_table_info(&j).ok_or_else(|| {
-                unsupported("failed to unmarshal response body: a field of the wrong type")
+                go_err(crate::sdkauth::unmarshal_error(
+                    "json: cannot unmarshal into Go value of type catalog.TableInfo",
+                ))
             }),
         }
     }

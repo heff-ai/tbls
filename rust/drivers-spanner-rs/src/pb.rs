@@ -130,7 +130,7 @@ pub fn decode_value(b: &[u8]) -> Result<Kind> {
 }
 
 fn mismatch() -> Error {
-    Error::Unsupported("malformed protobuf in a Spanner response: wire type mismatch".into())
+    crate::proto::unmarshal_error()
 }
 
 /// `google.spanner.v1.Type` (the parts decoding looks at).

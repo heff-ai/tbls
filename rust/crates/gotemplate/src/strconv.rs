@@ -119,6 +119,44 @@ pub(crate) fn parse_int0(s: &str) -> Option<i64> {
     }
 }
 
+/// Go `strconv.ParseFloat(s, 64)` with the overflow/syntax distinction (`Err(true)`: range).
+pub(crate) fn parse_float_full(s: &str) -> Result<f64, bool> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+        i += 1;
+    }
+    if b.len() >= i + 2 && b[i] == b'0' && (b[i + 1] | 0x20) == b'x' {
+        if s.contains('_') && !underscore_ok(s) {
+            return Err(false);
+        }
+        return parse_hex_float(s);
+    }
+    let lower = s.to_ascii_lowercase();
+    let body = lower.trim_start_matches(['+', '-']);
+    if body == "inf" || body == "infinity" {
+        return Ok(if s.starts_with('-') {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        });
+    }
+    if lower == "nan" {
+        return Ok(f64::NAN);
+    }
+    match parse_float(s) {
+        Conv::Ok(f) => Ok(f),
+        _ => {
+            // parse_float folds overflow into a failure: tell the two apart.
+            let t: String = s.chars().filter(|&c| c != '_').collect();
+            match t.parse::<f64>() {
+                Ok(f) if f.is_infinite() => Err(true),
+                _ => Err(false),
+            }
+        }
+    }
+}
+
 /// Go `strconv.ParseFloat(s, 64)` for the inputs the template lexer produces.
 pub(crate) fn parse_float(s: &str) -> Conv<f64> {
     let b = s.as_bytes();
@@ -127,7 +165,15 @@ pub(crate) fn parse_float(s: &str) -> Conv<f64> {
         i += 1;
     }
     if b.len() >= i + 2 && b[i] == b'0' && (b[i + 1] | 0x20) == b'x' {
-        return Conv::Unsupported(format!("hexadecimal float {s:?}"));
+        // readFloat accepts underscores only where underscoreOK does; ParseFloat's range
+        // error (±Inf) is a failure for the parser, like a syntax error.
+        if s.contains('_') && !underscore_ok(s) {
+            return Conv::Err;
+        }
+        return match parse_hex_float(s) {
+            Ok(f) => Conv::Ok(f),
+            Err(_) => Conv::Err,
+        };
     }
     // Go readFloat, base 10.
     let mut underscores = false;
@@ -197,6 +243,154 @@ pub(crate) fn parse_float(s: &str) -> Conv<f64> {
         Ok(f) => Conv::Ok(f),
         Err(_) => Conv::Err,
     }
+}
+
+/// Go `strconv.ParseFloat(s, 64)` of a hexadecimal float (`readFloat` with base 16, then
+/// `atofHex` for float64): `Err(true)` on overflow, `Err(false)` on a syntax error.
+fn parse_hex_float(s: &str) -> Result<f64, bool> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    let mut neg = false;
+    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+        neg = b[i] == b'-';
+        i += 1;
+    }
+    if !(i + 2 < b.len() && b[i] == b'0' && (b[i + 1] | 0x20) == b'x') {
+        return Err(false);
+    }
+    i += 2;
+    let max_mant_digits = 16;
+    let (mut sawdot, mut sawdigits) = (false, false);
+    let (mut nd, mut nd_mant, mut dp): (i64, i64, i64) = (0, 0, 0);
+    let mut mantissa: u64 = 0;
+    let mut trunc = false;
+    while i < b.len() {
+        let c = b[i];
+        let lc = c | 0x20;
+        if c == b'_' {
+            i += 1;
+            continue;
+        } else if c == b'.' {
+            if sawdot {
+                break;
+            }
+            sawdot = true;
+            dp = nd;
+        } else if c.is_ascii_digit() {
+            sawdigits = true;
+            if c == b'0' && nd == 0 {
+                dp -= 1;
+                i += 1;
+                continue;
+            }
+            nd += 1;
+            if nd_mant < max_mant_digits {
+                mantissa = mantissa * 16 + u64::from(c - b'0');
+                nd_mant += 1;
+            } else if c != b'0' {
+                trunc = true;
+            }
+        } else if (b'a'..=b'f').contains(&lc) {
+            sawdigits = true;
+            nd += 1;
+            if nd_mant < max_mant_digits {
+                mantissa = mantissa * 16 + u64::from(lc - b'a' + 10);
+                nd_mant += 1;
+            } else {
+                trunc = true;
+            }
+        } else {
+            break;
+        }
+        i += 1;
+    }
+    if !sawdigits {
+        return Err(false);
+    }
+    if !sawdot {
+        dp = nd;
+    }
+    dp *= 4;
+    nd_mant *= 4;
+    if !(i < b.len() && (b[i] | 0x20) == b'p') {
+        return Err(false);
+    }
+    i += 1;
+    if i >= b.len() {
+        return Err(false);
+    }
+    let mut esign = 1i64;
+    if b[i] == b'+' {
+        i += 1;
+    } else if b[i] == b'-' {
+        i += 1;
+        esign = -1;
+    }
+    if i >= b.len() || !b[i].is_ascii_digit() {
+        return Err(false);
+    }
+    let mut e: i64 = 0;
+    while i < b.len() && (b[i].is_ascii_digit() || b[i] == b'_') {
+        if b[i] != b'_' && e < 10000 {
+            e = e * 10 + i64::from(b[i] - b'0');
+        }
+        i += 1;
+    }
+    dp += e * esign;
+    if i != b.len() {
+        return Err(false);
+    }
+    let mut exp: i64 = 0;
+    if mantissa != 0 {
+        exp = dp - nd_mant;
+    }
+    // atofHex with float64info (mantbits 52, expbits 11, bias -1023).
+    let (mantbits, bias) = (52u32, -1023i64);
+    let max_exp = (1i64 << 11) + bias - 2;
+    let min_exp = bias + 1;
+    exp += i64::from(mantbits);
+    while mantissa != 0 && mantissa >> (mantbits + 2) == 0 {
+        mantissa <<= 1;
+        exp -= 1;
+    }
+    if trunc {
+        mantissa |= 1;
+    }
+    while mantissa >> (1 + mantbits + 2) != 0 {
+        mantissa = (mantissa >> 1) | (mantissa & 1);
+        exp += 1;
+    }
+    while mantissa > 1 && exp < min_exp - 2 {
+        mantissa = (mantissa >> 1) | (mantissa & 1);
+        exp += 1;
+    }
+    let mut round = mantissa & 3;
+    mantissa >>= 2;
+    round |= mantissa & 1;
+    exp += 2;
+    if round == 3 {
+        mantissa += 1;
+        if mantissa == 1 << (1 + mantbits) {
+            mantissa >>= 1;
+            exp += 1;
+        }
+    }
+    if mantissa >> mantbits == 0 {
+        exp = bias;
+    }
+    let mut range = false;
+    if exp > max_exp {
+        mantissa = 1 << mantbits;
+        exp = max_exp + 1;
+        range = true;
+    }
+    let mut bits = mantissa & ((1u64 << mantbits) - 1);
+    bits |= (((exp - bias) & ((1 << 11) - 1)) as u64) << mantbits;
+    if neg {
+        bits |= 1u64 << 63;
+    }
+    let f = f64::from_bits(bits);
+    if range { Err(true) } else { Ok(f) }
 }
 
 fn unhex(c: u8) -> Option<u32> {

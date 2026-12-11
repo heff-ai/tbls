@@ -148,6 +148,15 @@ pub enum Analysis {
     /// `AnalyzeWithExtDriver`: run `bin` with `TBLS_DSN=<url>` appended to the
     /// environment, then decode its stdout with [`decode_ext_driver_output`].
     ExtDriver { bin: String, url: String },
+    /// `AnalyzeHTTPResource` (`http://`, `https://` without `dsn.tls`): the caller runs it
+    /// with its network stack (`datasource-http-rs`).
+    HttpResource {
+        url: String,
+        headers: BTreeMap<String, String>,
+    },
+    /// `AnalyzeGitHubContent` (`github://` without `dsn.tls`): the caller runs it
+    /// (`datasource-github-rs`).
+    GitHubContent { url: String },
 }
 
 /// `supportDriversWithDburl`.
@@ -210,11 +219,15 @@ fn analyze_impl(
             return Err(Error::go("dsn.tls is not supported for this datasource"));
         }
     }
+    // With dsn.tls these schemes were refused above (not TLS-capable drivers).
     if urlstr.starts_with("https://") || urlstr.starts_with("http://") {
-        return Err(Error::unsupported("AnalyzeHTTPResource needs the network"));
+        return Ok(Analysis::HttpResource {
+            url: urlstr,
+            headers: dsn.headers.clone(),
+        });
     }
     if urlstr.starts_with("github://") {
-        return Err(Error::unsupported("AnalyzeGitHubContent needs the network"));
+        return Ok(Analysis::GitHubContent { url: urlstr });
     }
     if urlstr.starts_with("json://") {
         return analyze_json(&urlstr).map(|s| Analysis::Schema(Box::new(s)));
@@ -284,9 +297,11 @@ fn analyze_impl(
         _ => {}
     }
     // dburl.Open(urlstr): parse again, then sql.Open(u.Driver, u.DSN)
+    // Re-parsing the URL string of a dburl-handled scheme keeps the scheme (`u.string()`
+    // writes `u.url.scheme` back), so it is never `Foreign`; that arm keeps `u` itself.
     let opened = match dburl::parse(&urlstr)? {
         Parsed::Url(o) => o,
-        Parsed::Foreign(_) => return Err(Error::unsupported("re-parsed URL changed scheme")),
+        Parsed::Foreign(_) => u.clone(),
     };
     let mut panic_after_ping = None;
     let (kind, schema_name) = match u.driver.as_str() {
@@ -334,26 +349,12 @@ fn analyze_impl(
     })))
 }
 
-/// The Go message of an `*os.PathError` for the errnos this port knows (`gosys`: the running
-/// OS's table; on windows only `ENOENT`/`ENOTDIR`, i.e. file and path not found, can match).
+/// The Go message of an `*os.PathError` (`op path: errno text`, `gosys`'s table of the
+/// running OS). The open, fstat and read system calls are Go's own, so every errno is
+/// worded as Go words it; an error without an OS code (none is expected) keeps Rust's text.
 fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
-    use gosys::errno::consts::{
-        EACCES, EISDIR, ELOOP, EMFILE, ENAMETOOLONG, ENOENT, ENOTDIR, ENXIO, EPERM,
-    };
-    let known = [
-        EPERM,
-        ENOENT,
-        ENXIO,
-        EACCES,
-        ENOTDIR,
-        EISDIR,
-        EMFILE,
-        ENAMETOOLONG,
-        ELOOP,
-    ];
-    match gosys::oserror::path_error(op, path, e, &known) {
-        Ok(t) => Error::go(t),
-        Err(r) => Error::unsupported(r),
+    match gosys::oserror::path_error_any(op, path, e) {
+        Ok(t) | Err(t) => Error::go(t),
     }
 }
 
@@ -374,15 +375,53 @@ pub fn read_go_file_at(path: &str, os: &std::path::Path) -> Result<Vec<u8>> {
     if md.is_dir() {
         return Err(Error::go(format!("read {path}: is a directory")));
     }
-    if !md.is_file() {
-        return Err(Error::unsupported(format!(
-            "{path} is not a regular file (Go's json.Decoder reads it incrementally)"
-        )));
-    }
     let mut buf = Vec::new();
-    f.read_to_end(&mut buf)
-        .map_err(|e| path_error("read", path, &e))?;
+    if md.is_file() {
+        f.read_to_end(&mut buf)
+            .map_err(|e| path_error("read", path, &e))?;
+        return Ok(buf);
+    }
+    // A FIFO, character device or socket (`json://<(cmd)`, `/dev/stdin`): Go's json.Decoder
+    // reads it incrementally and stops once the first value is complete, without waiting
+    // for the writer to close.
+    read_first_value_incrementally(&mut f, path, &mut buf)?;
     Ok(buf)
+}
+
+/// Reads `r` like `json.NewDecoder(r).Decode` does: until end of input, a read error, a
+/// syntax error, or the end of the first JSON value (a number needs the byte after it).
+fn read_first_value_incrementally(r: &mut dyn Read, path: &str, buf: &mut Vec<u8>) -> Result<()> {
+    let mut chunk = vec![0u8; 64 << 10];
+    loop {
+        let n = match r.read(&mut chunk) {
+            Ok(0) => return Ok(()),
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => {
+                // A read error before the value is complete is what Go's decoder returns
+                // (`read <path>: <errno>`); after it, Go never sees it.
+                return match gojson::decoder_first_value(buf) {
+                    Ok(_) => Ok(()),
+                    Err(m) if m == "EOF" || m == "unexpected EOF" => {
+                        Err(path_error("read", path, &e))
+                    }
+                    Err(_) => Ok(()),
+                };
+            }
+        };
+        buf.extend_from_slice(chunk.get(..n).unwrap_or_default());
+        match gojson::decoder_first_value(buf) {
+            Ok((start, end)) => {
+                let number = matches!(buf.get(start), Some(b'-' | b'0'..=b'9'));
+                if end < buf.len() || !number {
+                    return Ok(());
+                }
+            }
+            Err(m) if m == "EOF" || m == "unexpected EOF" => {}
+            // A syntax error: Go stops reading.
+            Err(_) => return Ok(()),
+        }
+    }
 }
 
 /// Go `datasource.AnalyzeJSON` (`json://<path>`).
@@ -419,59 +458,140 @@ pub fn decode_ext_driver_output(stdout: &[u8]) -> Result<Schema> {
 
 /// Go `exec.ExitError.Error()` for a failed external driver.
 pub fn go_exit_status_message(status: std::process::ExitStatus) -> Result<String> {
-    // (*os.ProcessState).String() of the running platform (gosys: Go's signal table).
-    gosys::process::process_state_text(&status).ok_or_else(|| Error::unsupported("exit status"))
+    // (*os.ProcessState).String() of the running platform (gosys: Go's signal table). Every
+    // state `std::process` returns (exited or signaled) has a text on the supported
+    // platforms; anything else is worded from its exit code.
+    Ok(gosys::process::process_state_text(&status)
+        .unwrap_or_else(|| format!("exit status {}", status.code().unwrap_or(-1))))
 }
 
-/// `os.Getenv("PATH")`; a value that is not UTF-8 becomes `"\0"` (no real `PATH` holds a
-/// NUL), which [`analyze_with_ext_driver`] declines: Go would search its raw bytes.
+/// The first character of the escapes standing for PATH bytes that are not UTF-8.
+const PATH_ESCAPE_BASE: u32 = 0x10FF00;
+
+/// `os.Getenv("PATH")`. On Unix a value that is not UTF-8 is kept losslessly: each byte
+/// Go's `utf8.DecodeRune` rejects becomes U+10FF00 + byte (the convention of
+/// `config_rs::argbytes`), and [`look_path`] turns candidates back into bytes.
 fn path_env() -> String {
-    match std::env::var("PATH") {
-        Ok(p) => p,
-        Err(std::env::VarError::NotPresent) => String::new(),
-        Err(std::env::VarError::NotUnicode(_)) => "\0".to_string(),
+    match std::env::var_os("PATH") {
+        None => String::new(),
+        Some(v) => match v.into_string() {
+            Ok(p) => p,
+            Err(raw) => escape_os(&raw),
+        },
     }
 }
 
-/// `safeexec.LookPath(file)` (= `exec.LookPath` accepting `ErrDot`) over `path_env`.
-fn look_path(file: &str, path_env: &str) -> Option<String> {
+#[cfg(unix)]
+fn escape_os(raw: &std::ffi::OsStr) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    let b = raw.as_bytes();
+    let mut out = String::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let (c, w) = gojson::decode_rune(b.get(i..).unwrap_or_default());
+        let byte = b.get(i).copied().unwrap_or(0);
+        if c == '\u{FFFD}' && w == 1 && byte >= 0x80 {
+            out.push(char::from_u32(PATH_ESCAPE_BASE + u32::from(byte)).unwrap_or('\u{FFFD}'));
+        } else {
+            out.push(c);
+        }
+        i += w.max(1);
+    }
+    out
+}
+
+#[cfg(not(unix))]
+fn escape_os(raw: &std::ffi::OsStr) -> String {
+    // windows: Go's os.Getenv decodes UTF-16 with U+FFFD for unpaired surrogates.
+    raw.to_string_lossy().into_owned()
+}
+
+/// The bytes an escaped [`path_env`] string stands for.
+#[cfg(unix)]
+fn unescape_os(s: &str) -> std::ffi::OsString {
+    use std::os::unix::ffi::OsStringExt;
+    let mut out = Vec::with_capacity(s.len());
+    for c in s.chars() {
+        let v = u32::from(c);
+        if (PATH_ESCAPE_BASE + 0x80..=PATH_ESCAPE_BASE + 0xFF).contains(&v) {
+            out.push(u8::try_from(v - PATH_ESCAPE_BASE).unwrap_or(0));
+        } else {
+            let mut buf = [0u8; 4];
+            out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+        }
+    }
+    std::ffi::OsString::from_vec(out)
+}
+
+/// os/exec `findExecutable` for a path that is not UTF-8: a regular file (not a directory)
+/// with an execute bit.
+#[cfg(unix)]
+fn find_executable_os(p: &std::ffi::OsStr) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p).is_ok_and(|m| !m.is_dir() && m.permissions().mode() & 0o111 != 0)
+}
+
+/// What [`look_path`] found.
+#[derive(Debug, PartialEq, Eq)]
+enum Found {
+    /// A UTF-8 path.
+    Path(String),
+    /// A match whose path is not UTF-8 (escaped as in [`path_env`]).
+    Bytes(String),
+}
+
+/// `safeexec.LookPath(file)` (= `exec.LookPath` accepting `ErrDot`) over `path_env`
+/// (Unix: `:`-separated, an empty entry is `.`).
+#[cfg(unix)]
+fn look_path(file: &str, path_env: &str) -> Option<Found> {
     if path_env.is_empty() {
         return None;
     }
     for dir in path_env.split(':') {
         let dir = if dir.is_empty() { "." } else { dir };
         let p = gopath::join(&[dir, file]);
+        if p.chars().any(|c| u32::from(c) >= PATH_ESCAPE_BASE + 0x80) {
+            if find_executable_os(&unescape_os(&p)) {
+                return Some(Found::Bytes(p));
+            }
+            continue;
+        }
         // os/exec findExecutable: stat, not a directory, faccessat(X_OK, AT_EACCESS).
         if goexec::find_executable(&p) {
-            return Some(p);
+            return Some(Found::Path(p));
         }
     }
     None
 }
 
+/// windows: `safeexec.LookPath` (`PATHEXT`, `;`-separated `PATH`; no current directory).
+#[cfg(not(unix))]
+fn look_path(file: &str, path_env: &str) -> Option<Found> {
+    goexec::safeexec_look_path(file, path_env).map(Found::Path)
+}
+
 /// Go `datasource.AnalyzeWithExtDriver`, up to running the command.
 pub fn analyze_with_ext_driver(urlstr: &str, path_env: &str) -> Result<Analysis> {
-    if !cfg!(unix) {
-        // windows: safeexec.LookPath with PATHEXT and os/exec's own lookup; not ported.
-        return Err(Error::unsupported("external drivers off Unix"));
-    }
     let u = neturl::parse(urlstr)?;
     let scheme = u.scheme;
-    if path_env.contains('\0') {
-        return Err(Error::unsupported("PATH is not UTF-8"));
-    }
     match look_path(&format!("tbls-driver-{scheme}"), path_env) {
         // exec.Command looks a bare name up again, and exec.LookPath (unlike safeexec)
         // refuses a match in the current directory (ErrDot), so Run fails
-        // (`GODEBUG=execerrdot=0` is ignored, D6).
-        Some(bin) if !bin.contains('/') => Err(Error::go(format!(
+        // (`GODEBUG=execerrdot=0` is ignored, D6). windows: safeexec joins the PATH entry,
+        // so the match always holds a separator.
+        Some(Found::Path(bin)) if cfg!(unix) && !bin.contains('/') => Err(Error::go(format!(
             "exec: {}: cannot run executable found relative to current directory",
             crate::goquote::go_quote(&bin)?
         ))),
-        Some(bin) => Ok(Analysis::ExtDriver {
+        Some(Found::Path(bin)) => Ok(Analysis::ExtDriver {
             bin,
             url: urlstr.to_string(),
         }),
+        // The driver's path is not UTF-8: the runner (`cmd-rs` / `goexec`) takes a UTF-8
+        // path, so this match cannot be executed from here yet (P1: bytes end to end).
+        Some(Found::Bytes(bin)) => Err(Error::unsupported(format!(
+            "tbls-driver-{scheme} found at a path that is not UTF-8 ({bin:?})"
+        ))),
         None => Err(Error::go(format!("unsupported driver '{scheme}'"))),
     }
 }
@@ -556,10 +676,7 @@ fn prepare_dynamodb(urlstr: &str) -> Result<Analysis> {
     let env = match first {
         None => Vec::new(),
         Some(k) => {
-            if !k.is_ascii() {
-                return Err(Error::unsupported("strings.ToUpper of a non-ASCII key"));
-            }
-            let key = k.to_ascii_uppercase();
+            let key = crate::gocase::to_upper(&k);
             let v = values_get(&values, &k);
             check_setenv(&key, v)?;
             vec![(key, v.to_string())]
@@ -682,10 +799,7 @@ fn canonicalize_sqlserver_keys(values: &mut Values, raw_query: &str) -> Result<(
         }
     }
     for k in keys {
-        if !k.is_ascii() {
-            return Err(Error::unsupported("strings.ToLower of a non-ASCII key"));
-        }
-        let lk = k.to_lowercase();
+        let lk = crate::gocase::to_lower(&k);
         if lk == k {
             continue;
         }
@@ -763,12 +877,7 @@ fn apply_sqlserver_tls(t: &Tls, values: &mut Values, raw_query: &str) -> Result<
         ));
     }
     let enc = values_get(values, "encrypt").to_string();
-    if !enc.is_ascii() {
-        return Err(Error::unsupported(
-            "strings.ToLower of a non-ASCII encrypt value",
-        ));
-    }
-    match enc.to_ascii_lowercase().as_str() {
+    match crate::gocase::to_lower(&enc).as_str() {
         "" => values_set(values, "encrypt", "true"),
         "disable" | "optional" | "no" | "0" | "f" | "false" => {
             return Err(Error::go(format!("dsn.tls conflicts with encrypt={enc}")));
@@ -795,9 +904,12 @@ fn apply_tls_config(u: &mut DbUrl, t: &Tls, mysql_tls: Option<MysqlTlsRegister<'
                     "cannot combine tls={explicit} with dsn.tls"
                 )));
             }
+            // The tbls front door always passes the MySQL driver's registration
+            // (`analyze_with_mysql_tls`); only library callers of `analyze` /
+            // `analyze_with_path` reach this internal error (never Go).
             let Some(register) = mysql_tls else {
                 return Err(Error::unsupported(
-                    "dsn.tls for mysql registers a crypto/tls config with the Go driver",
+                    "internal: dsn.tls for mysql needs analyze_with_mysql_tls",
                 ));
             };
             let identity = t.verify == "identity" || explicit == "true";
@@ -848,4 +960,103 @@ pub fn prepare_azuresql_url(urlstr: &str, t: Option<&Tls>) -> Result<(String, St
     u.raw_query = neturl::values_encode(&q);
     u.scheme = "sqlserver".to_string();
     Ok((u.string(), db_name))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+
+    /// A reader that hands out `parts` one read at a time, then blocks forever (a FIFO whose
+    /// writer keeps it open) — reading past the parts fails the test.
+    struct Parts(Vec<std::io::Result<Vec<u8>>>);
+
+    impl Read for Parts {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            if self.0.is_empty() {
+                panic!("read past the end: Go's decoder would have stopped");
+            }
+            match self.0.remove(0) {
+                Ok(b) => {
+                    out[..b.len()].copy_from_slice(&b);
+                    Ok(b.len())
+                }
+                Err(e) => Err(e),
+            }
+        }
+    }
+
+    fn incremental(parts: Vec<std::io::Result<Vec<u8>>>) -> Result<Vec<u8>> {
+        let mut buf = Vec::new();
+        read_first_value_incrementally(&mut Parts(parts), "p", &mut buf).map(|()| buf)
+    }
+
+    /// F (formerly declined): a FIFO or device is read like json.Decoder reads it, stopping at
+    /// the end of the first value without waiting for the writer to close.
+    #[test]
+    fn non_regular_files_are_read_up_to_the_first_value() {
+        let b = incremental(vec![Ok(b"{\"name\":".to_vec()), Ok(b"\"a\"}".to_vec())]).unwrap();
+        assert_eq!(Schema::load_json(&b).unwrap().name, "a");
+        // A number needs the byte after it.
+        let b = incremental(vec![Ok(b"12".to_vec()), Ok(b" ".to_vec())]).unwrap();
+        assert_eq!(b, b"12 ");
+        // A read error before the value is complete is Go's `read <path>: <errno>`.
+        let e = incremental(vec![
+            Ok(b"{".to_vec()),
+            Err(std::io::Error::from_raw_os_error(5)),
+        ])
+        .unwrap_err();
+        assert_eq!(e, Error::go("read p: input/output error"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fifo_json_source() {
+        let dir = std::env::temp_dir().join(format!("ds-fifo-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fifo = dir.join("schema.json");
+        let _ = std::fs::remove_file(&fifo);
+        let ok = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .is_ok_and(|s| s.success());
+        if !ok {
+            return;
+        }
+        let p = fifo.clone();
+        // The writer keeps the FIFO open after the value (Go returns without waiting).
+        let w = std::thread::spawn(move || {
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new().write(true).open(&p).unwrap();
+            f.write_all(br#"{"name":"fifo","tables":[]}"#).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(300));
+        });
+        let s = analyze_json(&format!("json://{}", fifo.display())).unwrap();
+        assert_eq!(s.name, "fifo");
+        w.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The external-driver lookup searches a PATH that is not UTF-8 (formerly declined).
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_path_entries_are_searched() {
+        use std::os::unix::ffi::OsStrExt;
+        let raw = std::ffi::OsStr::from_bytes(b"/nonexistent/\xff:/also/missing");
+        let esc = escape_os(raw);
+        assert_eq!(unescape_os(&esc), raw);
+        assert_eq!(look_path("tbls-driver-zz", &esc), None);
+    }
+
+    /// D8-free Unicode case mapping of DSN keys (formerly declined): Go's simple mappings.
+    #[test]
+    fn dynamodb_non_ascii_key() {
+        let a = prepare_dynamodb("dynamodb://r?aws_é=1").unwrap();
+        match a {
+            Analysis::Dynamodb { env, .. } => {
+                assert_eq!(env, vec![("AWS_É".to_string(), "1".to_string())]);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
 }

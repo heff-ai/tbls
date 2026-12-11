@@ -53,7 +53,6 @@ fn placeholders(s: &str) -> String {
     out
 }
 
-
 fn fixed_clock() -> ClockReading {
     ClockReading {
         sec: NOW.0,
@@ -106,11 +105,18 @@ fn run_file(name: &str) -> TestResult {
         }
         if case.go_compile_panic {
             // expr.Compile recovers the panic into an error ending in debug.Stack().
-            let first = case.err.as_deref().and_then(|e| e.lines().next()).unwrap_or("");
+            let first = case
+                .err
+                .as_deref()
+                .and_then(|e| e.lines().next())
+                .unwrap_or("");
             let ok = matches!(&got, Outcome::Error(e) if e.starts_with(first)
                 && e.ends_with("\ngoroutine 1 [running]:\n\t(goroutine stack trace not reproduced)\n"));
             if !ok {
-                mismatches.push(format!("{:?}: Go compile panic, Rust answered {got:?}", case.when));
+                mismatches.push(format!(
+                    "{:?}: Go compile panic, Rust answered {got:?}",
+                    case.when
+                ));
             }
             continue;
         }

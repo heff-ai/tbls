@@ -237,3 +237,157 @@ mod tests {
         assert_eq!(utf8_to_utf16("\u{1F600}".as_bytes()), vec![0xD83D, 0xDE00]);
     }
 }
+
+/// `sqlite3_value_text` of a REAL (`vdbeMemRenderNum`: `%!.17g` with `sqlite3FpDecode`'s
+/// round-trip shortening): 17 significant digits, fewer when the shorter text reads back as
+/// the same double, trailing zeros removed, `.0` kept, exponent form below 1e-4 or from 1e17,
+/// at least two exponent digits.
+pub fn real_text(r: f64) -> String {
+    if r.is_nan() {
+        return "NaN".into();
+    }
+    if r.is_infinite() {
+        return if r < 0.0 { "-Inf".into() } else { "Inf".into() };
+    }
+    let neg = r < 0.0;
+    let a = r.abs();
+    let (mut digits, idp): (Vec<u8>, i32) = if a == 0.0 {
+        (vec![b'0'], 1)
+    } else {
+        // sqlite3Fp2Convert10 to 18 digits (iRound 17 + 1).
+        let s = format!("{a:.17e}");
+        let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
+        let d: Vec<u8> = m.bytes().filter(u8::is_ascii_digit).collect();
+        let e: i32 = e.parse().unwrap_or(0);
+        let n = i32::try_from(d.len()).unwrap_or(18);
+        let mut z = d;
+        let mut idp = e + 1;
+        let value =
+            |v2: u64, p: i32| -> f64 { format!("{v2}e{p}").parse::<f64>().unwrap_or(f64::NAN) };
+        let at = |z: &[u8], k: usize| z.get(k).copied().unwrap_or(b'0');
+        let mut i_round: usize = 17;
+        if at(&z, 15) == b'9' && at(&z, 14) == b'9' {
+            let mut jj = 14usize;
+            while jj > 0 && at(&z, jj - 1) == b'9' {
+                jj -= 1;
+            }
+            let v2 = if jj == 0 {
+                1
+            } else {
+                z.iter()
+                    .take(jj)
+                    .fold(0u64, |v, c| v * 10 + u64::from(c - b'0'))
+                    + 1
+            };
+            if a == value(v2, idp - i32::try_from(jj).unwrap_or(0)) {
+                i_round = jj + 1;
+            }
+        } else if idp >= n || (at(&z, 15) == b'0' && at(&z, 14) == b'0' && at(&z, 13) == b'0') {
+            let mut jj = 13usize;
+            while jj > 1 && at(&z, jj - 1) == b'0' {
+                jj -= 1;
+            }
+            let v2 = z
+                .iter()
+                .take(jj)
+                .fold(0u64, |v, c| v * 10 + u64::from(c - b'0'));
+            if a == value(v2, idp - i32::try_from(jj).unwrap_or(0)) {
+                i_round = jj + 1;
+            }
+        }
+        // Round half up at digit i_round.
+        let round_up = at(&z, i_round) >= b'5';
+        z.truncate(i_round);
+        if round_up {
+            let mut j = i_round;
+            loop {
+                if j == 0 {
+                    z.insert(0, b'1');
+                    idp += 1;
+                    break;
+                }
+                j -= 1;
+                if let Some(c) = z.get_mut(j) {
+                    if *c < b'9' {
+                        *c += 1;
+                        break;
+                    }
+                    *c = b'0';
+                }
+            }
+        }
+        while z.len() > 1 && z.last() == Some(&b'0') {
+            z.pop();
+        }
+        (z, idp)
+    };
+    if digits.is_empty() {
+        digits.push(b'0');
+    }
+    let mut out = String::new();
+    if neg {
+        out.push('-');
+    }
+    let exp = idp - 1;
+    let ds: String = digits.iter().map(|&c| char::from(c)).collect();
+    if !(-4..=16).contains(&exp) {
+        let (first, rest) = ds.split_at(1);
+        out.push_str(first);
+        out.push('.');
+        out.push_str(if rest.is_empty() { "0" } else { rest });
+        out.push('e');
+        out.push(if exp < 0 { '-' } else { '+' });
+        out.push_str(&format!("{:02}", exp.unsigned_abs()));
+    } else if idp <= 0 {
+        out.push_str("0.");
+        for _ in 0..(-idp) {
+            out.push('0');
+        }
+        out.push_str(&ds);
+    } else {
+        let k = usize::try_from(idp).unwrap_or(0);
+        let int: String = ds.chars().take(k).collect();
+        let pad = k.saturating_sub(ds.len());
+        out.push_str(&int);
+        for _ in 0..pad {
+            out.push('0');
+        }
+        out.push('.');
+        let frac: String = ds.chars().skip(k).collect();
+        out.push_str(if frac.is_empty() { "0" } else { &frac });
+    }
+    out
+}
+
+#[cfg(test)]
+mod real_tests {
+    /// Go build (SQLite 3.54.1) renders of REAL schema values, observed through
+    /// `malformed database schema (<name>)`.
+    #[test]
+    fn real_text_matches_sqlite() {
+        for (v, want) in [
+            (0.1, "0.1"),
+            (2.5, "2.5"),
+            (1e100, "1.0e+100"),
+            (1.0, "1.0"),
+            (-0.0, "0.0"),
+            (1e-7, "1.0e-07"),
+            (123456789012.0, "123456789012.0"),
+            (std::f64::consts::PI, "3.1415926535897931"),
+            (1e15, "1000000000000000.0"),
+            (1e16, "10000000000000000.0"),
+            (1e17, "1.0e+17"),
+            (123.456e-300, "1.23456e-298"),
+            (5e-324, "4.9406564584124654e-324"),
+            (f64::MAX, "1.7976931348623157e+308"),
+            (100.0, "100.0"),
+            (0.30000000000000004, "0.30000000000000004"),
+            (9007199254740993.0, "9007199254740992.0"),
+            (-1.25e-5, "-1.25e-05"),
+            (1.5, "1.5"),
+            (1.2345678901234568e17, "1.2345678901234568e+17"),
+        ] {
+            assert_eq!(super::real_text(v), want, "{v:e}");
+        }
+    }
+}

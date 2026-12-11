@@ -198,3 +198,62 @@ pub fn read_file_op(e: &std::io::Error) -> &'static str {
         "open"
     }
 }
+
+/// Go's `time.Duration.String()` of a non-negative duration (`1.5s`, `250ms`, `2m3s`).
+pub fn go_duration(d: Duration) -> String {
+    let u = d.as_nanos();
+    if u == 0 {
+        return "0s".into();
+    }
+    // fmtFrac: the fraction of v / 10^prec, trailing zeros dropped.
+    fn frac(v: u128, prec: u32) -> (String, u128) {
+        let p = 10u128.pow(prec);
+        let f = v % p;
+        let s = if f == 0 {
+            String::new()
+        } else {
+            let digits = format!("{f:0w$}", w = prec as usize);
+            format!(".{}", digits.trim_end_matches('0'))
+        };
+        (s, v / p)
+    }
+    if u < 1_000_000_000 {
+        let (prec, unit) = if u < 1_000 {
+            (0, "ns")
+        } else if u < 1_000_000 {
+            (3, "µs")
+        } else {
+            (6, "ms")
+        };
+        let (f, w) = frac(u, prec);
+        return format!("{w}{f}{unit}");
+    }
+    let (f, secs) = frac(u, 9);
+    let s = secs % 60;
+    let m = secs / 60;
+    if m == 0 {
+        return format!("{s}{f}s");
+    }
+    let h = m / 60;
+    let m = m % 60;
+    if h == 0 {
+        return format!("{m}m{s}{f}s");
+    }
+    format!("{h}h{m}m{s}{f}s")
+}
+
+/// `http.ParseTime`: an HTTP date (`TimeFormat`, RFC 850 or ANSI C) as Unix nanoseconds.
+pub fn http_parse_time(v: &str) -> Option<i128> {
+    for layout in [
+        &b"Mon, 02 Jan 2006 15:04:05 GMT"[..],
+        b"Monday, 02-Jan-06 15:04:05 MST",
+        b"Mon Jan _2 15:04:05 2006",
+    ] {
+        if let Ok(t) = tbls_expr::gotime::parse(layout, v.as_bytes()) {
+            return Some(
+                i128::from(t.unix()) * 1_000_000_000 + i128::from(t.unix_nano() % 1_000_000_000),
+            );
+        }
+    }
+    None
+}

@@ -78,13 +78,10 @@ fn open_differential_replay() {
         });
         let want_declined = case["verdict"] == "declined";
         match result {
+            // Wave 11: nothing is handed to the Go original any more.
             Err(Error::Unsupported(why)) => {
-                if want_declined {
-                    eprintln!("declined: {n} {dsn}: {why}");
-                    declined += 1;
-                } else {
-                    bad.push(format!("{n} {dsn}: Unsupported({why})"));
-                }
+                let _ = &mut declined;
+                bad.push(format!("{n} {dsn}: Unsupported({why})"));
             }
             // A case declined when the corpus was recorded may be answered now: it must be
             // Go's answer.

@@ -887,13 +887,19 @@ pub fn sprintf_no_args(format: &str) -> String {
             break;
         }
         // The verb: the next character of the text (an escaped byte is Go's RuneError).
-        let rest = std::str::from_utf8(&s[i..]).ok().and_then(|r| r.chars().next());
+        let rest = std::str::from_utf8(&s[i..])
+            .ok()
+            .and_then(|r| r.chars().next());
         let (verb, size) = match rest {
             Some(c) => (c, c.len_utf8()),
             None => ('\u{FFFD}', 1),
         };
         i += size;
-        let verb = if crate::gobytes::is_escape(verb) { '\u{FFFD}' } else { verb };
+        let verb = if crate::gobytes::is_escape(verb) {
+            '\u{FFFD}'
+        } else {
+            verb
+        };
         let mut buf = [0u8; 4];
         let vb = verb.encode_utf8(&mut buf).as_bytes();
         if verb == '%' {
