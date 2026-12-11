@@ -2,9 +2,9 @@
 //! report `cmd/lint.go` prints ([`lint_report`]).
 
 use crate::config::Config;
-use crate::error::{Result, unsupported};
+use crate::error::Result;
 use schema_rs::{Schema, TYPE_FK, go_wildcard_match};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 /// Go `config.Lint` (`yaml:"lint"`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -367,7 +367,10 @@ impl UnrelatedTable {
     /// Go `UnrelatedTable.Check`.
     ///
     /// Go lists the unrelated tables by ranging over a map, so with two or more of them
-    /// the order in the message is random: that case is [`Error::Unsupported`](crate::Error).
+    /// the order in the message differs between runs. The port lists them in schema table
+    /// order (D8, ADR-026): for up to 8 tables Go's swiss map iterates its single group from
+    /// a random slot, so Go prints a rotation of the insertion (table) order, and the port's
+    /// order is the rotation that starts at the first slot.
     pub fn check(&self, s: &Schema, exclude: &[String]) -> Result<Vec<RuleWarn>> {
         if !self.enabled {
             return Ok(Vec::new());
@@ -375,19 +378,23 @@ impl UnrelatedTable {
         let nt = normalized(s, &self.exclude);
         // Go `ut := map[string]*schema.Table{}`: keyed by name (a later table with the same
         // name replaces the earlier one; only names are read afterwards).
-        let mut ut: HashSet<&str> = HashSet::new();
+        // Insertion order is kept: a repeated name keeps its first slot, as a Go map keeps a
+        // key's slot when the key is assigned again.
+        let mut ut: Vec<&str> = Vec::new();
         for &tid in &s.tables {
             let t = s.table(tid);
             if matches(exclude, &t.name) || matches(&nt, &t.name) {
                 continue;
             }
-            ut.insert(t.name.as_str());
+            if !ut.contains(&t.name.as_str()) {
+                ut.push(t.name.as_str());
+            }
         }
         let before = ut.len();
         for &rid in &s.relations {
             let rl = s.relation(rid);
-            ut.remove(s.table(rl.table).name.as_str());
-            ut.remove(s.table(rl.parent_table).name.as_str());
+            let (child, parent) = (s.table(rl.table), s.table(rl.parent_table));
+            ut.retain(|n| *n != child.name && *n != parent.name);
         }
         let related = before != ut.len();
         if self.all_or_nothing && !related {
@@ -395,11 +402,6 @@ impl UnrelatedTable {
         }
         let mut warns = Vec::new();
         if !ut.is_empty() {
-            if ut.len() > 1 {
-                return Err(unsupported(
-                    "lint unrelatedTable: Go lists two or more unrelated tables in random map order",
-                ));
-            }
             let us: Vec<String> = ut.iter().map(|n| n.to_string()).collect();
             warns.push(RuleWarn::new(
                 s.name.clone(),

@@ -807,16 +807,21 @@ fn malformed(name: Option<&str>, extra: &str) -> Error {
 }
 
 /// `sqlite3_column_text` of a schema column as `sqlite3InitCallback` gets it: a C string (cut
-/// at the first NUL), or NULL. A REAL (`%!.15g`) or a BLOB that is not UTF-8 is not ported.
-fn argv(v: &Value) -> Result<Option<String>, Error> {
+/// at the first NUL), or NULL. A REAL (`%!.15g`) and a BLOB in a UTF-16 database are not
+/// ported.
+fn argv(v: &Value, utf16: bool) -> Result<Option<String>, Error> {
     let cut = |s: &str| s.split('\0').next().unwrap_or_default().to_string();
     Ok(match v {
         Value::Null => None,
         Value::Integer(i) => Some(i.to_string()),
         Value::Text(s) => Some(cut(s)),
-        Value::Blob(b) => Some(cut(std::str::from_utf8(b).map_err(|_| {
-            Error::Unsupported("a schema column holds a BLOB that is not UTF-8".into())
-        })?)),
+        // The blob's bytes as text in the database encoding.
+        Value::Blob(_) if utf16 => {
+            return Err(Error::Unsupported(
+                "a schema column holds a BLOB in a UTF-16 database".into(),
+            ));
+        }
+        Value::Blob(b) => Some(cut(&crate::text::from_go_bytes(b))),
         Value::Real(_) => {
             return Err(Error::Unsupported(
                 "a schema column holds a REAL (%!.15g text not ported)".into(),
@@ -850,11 +855,11 @@ fn get_uint32(z: &str) -> Option<u32> {
 pub fn load(rows: &[MasterRow], mx_page: u32) -> Result<Schema, Error> {
     let mut schema = Schema::default();
     for row in rows {
-        let ty = argv(&row.typ)?;
-        let name = argv(&row.name)?;
-        let tbl = argv(&row.tbl_name)?;
-        let root = argv(&row.rootpage)?;
-        let sql = argv(&row.sql)?;
+        let ty = argv(&row.typ, row.utf16.is_some())?;
+        let name = argv(&row.name, row.utf16.is_some())?;
+        let tbl = argv(&row.tbl_name, row.utf16.is_some())?;
+        let root = argv(&row.rootpage, row.utf16.is_some())?;
+        let sql = argv(&row.sql, row.utf16.is_some())?;
         let nm = name.as_deref();
         let Some(root) = root else {
             return Err(malformed(nm, ""));

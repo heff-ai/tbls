@@ -11,6 +11,8 @@ name = "output_rs"
 crate-type = ["rlib"]
 
 [dependencies]
+# Where Go panics (template.Must, nil dereferences): first line, exit 2 (ADR-024).
+godiag = { path = "../crates/godiag" }
 schema-rs = { path = "../schema-rs" }
 config-rs = { path = "../config-rs" }
 gotemplate = { path = "../crates/gotemplate" }

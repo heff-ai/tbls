@@ -17,6 +17,8 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
     // What Go's runtime and `os` package set up before main: fd 1/2's blocking mode, SIGPIPE
     // (a write to a broken fd 1 or 2 kills) and SIGXFSZ (dropped: writes fail with EFBIG).
     gostdio::init();
+    // DEBUG=1: a Rust panic (a port bug) prints a redacted backtrace (ADR-025).
+    godiag::debug::install_panic_hook();
     let argv: Vec<OsString> = std::env::args_os().collect();
     // What Go's package init functions write to stderr comes before everything else.
     if cmd_rs::golog::init().is_err() {
@@ -47,7 +49,15 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
             Fail::Decline(r) => schema_rs::Error::Unsupported(r),
         })
     };
-    match cobra_rs::answer_os(&argv, &env, &mut loader) {
+    let outcome = cobra_rs::answer_os(&argv, &env, &mut loader);
+    // ADR-024: where Go panics, the port recorded the crash and stopped; Go's first line is
+    // printed instead of anything cobra would have printed.
+    if !matches!(outcome, Outcome::Run(_))
+        && let Some(c) = godiag::crash::take()
+    {
+        return crash(&[], &c);
+    }
+    match outcome {
         Outcome::Done(done) => print(&done),
         Outcome::External(ext) => {
             cmd_rs::golog::flush();
@@ -66,15 +76,38 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
                 _ => return fallback(),
             };
             match answer {
-                Ok(done) => {
-                    cmd_rs::golog::flush();
-                    ExitCode::from(stdout(&done.stdout, done.code, done.stdout_checked))
-                }
-                Err(_) => fallback(),
+                // A crash part way: what Go printed before it, then the crash (exit 2).
+                Ok(done) if done.code == godiag::crash::EXIT_CODE => match godiag::crash::take() {
+                    Some(c) => crash(&done.stdout, &c),
+                    None => finish(&done),
+                },
+                Ok(done) => finish(&done),
+                Err(_) => match godiag::crash::take() {
+                    Some(c) => crash(&[], &c),
+                    None => fallback(),
+                },
             }
         }
         Outcome::Decline(_) => fallback(),
     }
+}
+
+/// A finished command: stdout (checked where Go checks it), then the `DEBUG` diagnostic on
+/// stderr (ADR-025).
+fn finish(done: &cmd_rs::answer::Done) -> ExitCode {
+    cmd_rs::golog::flush();
+    let code = stdout(&done.stdout, done.code, done.stdout_checked);
+    stderr(&done.stderr);
+    ExitCode::from(code)
+}
+
+/// Go's death by panic (ADR-024): what it printed on stdout before, then the first line of
+/// the panic on stderr (no goroutine dump), exit 2.
+fn crash(before: &[u8], c: &godiag::crash::Crash) -> ExitCode {
+    cmd_rs::golog::flush();
+    stdout(before, 0, false);
+    stderr(&c.stderr());
+    ExitCode::from(godiag::crash::EXIT_CODE)
 }
 
 /// What cobra and tbls print, in Go's order: stderr (usage after an error, warnings) before

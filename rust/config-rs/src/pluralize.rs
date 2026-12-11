@@ -400,7 +400,11 @@ fn restore_case(word: &str, token: &str) -> Result<String> {
     let b0 = word.as_bytes()[0];
     if b0 < 0x80 && !b0.is_ascii_lowercase() {
         let Some(&t0) = token.as_bytes().first() else {
-            return Err(unsupported("go-pluralize would panic (token[:1] of \"\")"));
+            // `token[:1]` of "": Go panics (ADR-024). No built-in rule yields an empty
+            // replacement for a title-cased match (266,147 words probed), so this is a guard.
+            return Err(crate::Error::Unsupported(godiag::crash::slice_bounds(
+                "[:1] with length 0",
+            )));
         };
         if t0 >= 0x80 {
             return Err(unsupported(
@@ -428,7 +432,12 @@ fn interpolate(s: &str, args: &[String]) -> Result<String> {
             }
             let n: usize = s[i + 1..j].parse().unwrap_or(usize::MAX);
             let Some(a) = args.get(n) else {
-                return Err(unsupported("go-pluralize would panic (submatch index)"));
+                // `args[element]` past the submatches: Go panics (ADR-024). The built-in
+                // rules only name groups they have, so this is a guard.
+                return Err(crate::Error::Unsupported(godiag::crash::index_out_of_range(
+                    n,
+                    args.len(),
+                )));
             };
             out.push_str(a);
             i = j;

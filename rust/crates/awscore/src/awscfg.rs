@@ -1117,6 +1117,13 @@ pub enum CredSpec {
         path: String,
         sources: Vec<&'static str>,
     },
+    /// `processcreds.NewProvider(credential_process)` (ADR-020): `sh -c <command>`
+    /// (`cmd.exe /C` on windows) in the environment `env` (Go's `os.Environ()`).
+    Process {
+        command: String,
+        env: crate::env::Env,
+        sources: Vec<&'static str>,
+    },
     /// Wrapped in `aws.NewCredentialsCache` (expiry window in seconds).
     Cached {
         inner: Box<CredSpec>,

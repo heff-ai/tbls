@@ -264,6 +264,7 @@ dependencies = [
  "drivers-spanner-rs",
  "drivers-sqlite-rs",
  "gcpauth",
+ "godiag",
  "goexec",
  "goslog",
  "gostdio",
@@ -290,6 +291,7 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "datasource-rs",
+ "godiag",
  "goexec",
  "goslog",
  "gostdio",
@@ -470,6 +472,7 @@ name = "datasource-github-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "goexec",
  "gohttp",
  "gojson",
  "schema-rs",
@@ -954,9 +957,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "godiag"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "goexec"
 version = "0.1.0"
 dependencies = [
+ "gojson",
  "gosys",
  "libc",
  "nix",

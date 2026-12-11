@@ -109,20 +109,35 @@ fn stdout(text: impl Into<Vec<u8>>, code: u8) -> Outcome {
     })
 }
 
-/// `printError(err)` then `os.Exit(1)`: the message on stdout, unless `DEBUG` asks for Go
-/// stack traces, which are not reproduced.
+/// `printError(err)` then `os.Exit(1)`: the message on stdout. With `DEBUG` on, Go appends
+/// Go stack frames; the Rust tbls prints the same line, then a Rust-native diagnostic on
+/// stderr (ADR-025, `godiag::debug`).
 pub(crate) fn print_error(env: &Env, message: &str) -> Outcome {
     print_error_bytes(env, message.as_bytes())
 }
 
 /// [`print_error`] of a message that holds a Go string's bytes.
 pub(crate) fn print_error_bytes(env: &Env, message: &[u8]) -> Outcome {
-    if env.debug() {
-        return Outcome::Decline("DEBUG asks printError for Go stack traces".into());
-    }
     let mut text = message.to_vec();
     text.push(b'\n');
-    stdout(text, 1)
+    Outcome::Done(Done {
+        stdout: text,
+        stderr: debug_report(env, message),
+        code: 1,
+        // The diagnostic follows the error line.
+        stdout_first: true,
+        ..Done::default()
+    })
+}
+
+/// The `DEBUG` diagnostic for an error `message` printed by `printError` (empty without
+/// `DEBUG`). `env.debug()` is the process's `DEBUG` as cobra-rs read it.
+pub(crate) fn debug_report(env: &Env, message: &[u8]) -> Vec<u8> {
+    if env.debug() {
+        godiag::debug::diagnostic(message)
+    } else {
+        Vec::new()
+    }
 }
 
 /// The text of a Go string in this run: UTF-8 as it is, escapes in an escaped run

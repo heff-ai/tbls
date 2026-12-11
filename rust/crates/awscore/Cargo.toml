@@ -21,6 +21,8 @@ schema-rs = { path = "../../schema-rs" }
 gohttp = { path = "../gohttp" }
 # Go's syscall.Errno texts and *os.PathError per OS.
 gosys = { path = "../gosys" }
+# credential_process: os/exec as aws-sdk-go-v2 processcreds runs it (ADR-020).
+goexec = { path = "../goexec" }
 # Go's resolver texts (container credential host checks).
 gonet = { path = "../gonet" }
 # Go's encoding/json (v1 on v2) decoding and error texts (protocol error bodies).

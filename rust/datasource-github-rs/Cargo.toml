@@ -14,6 +14,8 @@ crate-type = ["rlib"]
 datasource-rs = { path = "../datasource-rs" }
 schema-rs = { path = "../schema-rs" }
 gojson = { path = "../crates/gojson" }
+# go-gh tokenFromGh: exec.Command(gh, "auth", "token", ...).Output() as Go runs it (ADR-020).
+goexec = { path = "../crates/goexec" }
 # Go's net/http client, crypto/tls and x509 (system roots, SSL_CERT_FILE), pure Rust
 # (rustls on the RustCrypto provider; ADR-011).
 gohttp = { path = "../crates/gohttp" }

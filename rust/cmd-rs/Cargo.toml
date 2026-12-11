@@ -11,6 +11,8 @@ crate-type = ["rlib"]
 [dependencies]
 # Go's os.Stdout/os.Stderr writes (EPIPE kills with SIGPIPE at the point Go writes).
 gostdio = { path = "../crates/gostdio" }
+# Go panics as graceful error paths (ADR-024), DEBUG=1 diagnostics and redaction (ADR-025).
+godiag = { path = "../crates/godiag" }
 serde_json = "1"
 tbls-expr = { path = "../crates/tbls-expr" }
 config-rs = { path = "../config-rs" }

@@ -126,3 +126,62 @@ fn run_inherit_order_bytes_and_status() {
 fn libc_enoexec() -> i32 {
     8
 }
+
+#[test]
+fn run_spec_argv0_stderr_timeout_lookpath() {
+    let d = tmp("spec");
+    let bin = script(
+        &d,
+        "tool",
+        "#!/bin/sh\nprintf '%s|' \"$0\" \"$@\"; echo err >&2; exit 3\n",
+        0o755,
+    );
+    let argv = vec![b"tool".to_vec(), b"a b".to_vec(), b"".to_vec()];
+    let f = goexec::run_spec(&goexec::Spec {
+        path: bin.as_bytes(),
+        argv: &argv,
+        env: &[],
+        stdin: goexec::Stdin::Null,
+        stderr: goexec::Stderr::Capture,
+        timeout: None,
+    })
+    .unwrap();
+    assert_eq!(f.stdout, format!("{bin}|a b||").into_bytes());
+    assert_eq!(f.stderr, b"err\n");
+    assert_eq!(f.wait_error().as_deref(), Some("exit status 3"));
+    // The deadline kills the child: `signal: killed`.
+    let slow = script(&d, "slow", "#!/bin/sh\nexec sleep 5\n", 0o755);
+    let f = goexec::run_spec(&goexec::Spec {
+        path: slow.as_bytes(),
+        argv: &[b"slow".to_vec()],
+        env: &[],
+        stdin: goexec::Stdin::Null,
+        stderr: goexec::Stderr::Inherit,
+        timeout: Some(std::time::Duration::from_millis(200)),
+    })
+    .unwrap();
+    assert!(f.killed && f.deadline_passed);
+    assert_eq!(f.wait_error().as_deref(), Some("signal: killed"));
+    // exec.LookPath.
+    let path = format!("/nonexistent:{}", d.display());
+    assert_eq!(goexec::look_path("tool", &path), (format!("{}/tool", d.display()), None));
+    assert_eq!(
+        goexec::look_path("nope", &path).1.as_deref(),
+        Some("exec: \"nope\": executable file not found in $PATH")
+    );
+    std::env::set_current_dir(&d).unwrap();
+    assert_eq!(
+        goexec::look_path("tool", ":/nonexistent"),
+        (
+            "tool".to_string(),
+            Some(
+                "exec: \"tool\": cannot run executable found relative to current directory".into()
+            )
+        )
+    );
+    assert_eq!(
+        goexec::look_path("./missing", "").1.as_deref(),
+        Some("exec: \"./missing\": stat ./missing: no such file or directory")
+    );
+    let _ = std::fs::remove_dir_all(&d);
+}

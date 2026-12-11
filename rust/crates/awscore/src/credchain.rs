@@ -117,9 +117,14 @@ fn resolve_from_profile(
         sources.push(src::LOGIN);
         login_provider(cfg, &shared.login_session, sources.clone())?
     } else if !shared.credential_process.is_empty() {
-        return Err(unsupported(
-            "credential_process: the SDK runs an external program; built-in functionality must not run executables without the user's approval (ADR-011)",
-        ));
+        // processCredentials (ADR-020: the program the user configured, run as the SDK does).
+        sources.push(src::PROFILE_PROCESS);
+        sources.push(src::PROCESS);
+        CredSpec::Process {
+            command: shared.credential_process.clone(),
+            env: cfg.sources_env.clone(),
+            sources: sources.clone(),
+        }
     } else if !env.container_credentials_relative_path.is_empty() {
         sources.push(src::HTTP);
         http_provider(

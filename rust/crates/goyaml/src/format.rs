@@ -55,6 +55,10 @@ struct Formatter<'a, 'n> {
     origins: HashMap<usize, String>,
     anchors: &'a AnchorNodes<'n>,
     depth: usize,
+    /// The aliases being expanded on the current path. `anchorNodeMap` is fixed, so an alias
+    /// met again inside its own expansion repeats forever: Go recurses until its goroutine
+    /// stack limit (`fatal error: stack overflow`, ADR-024).
+    expanding: Vec<String>,
 }
 
 /// Go `normalizeNewLineChars`.
@@ -76,6 +80,7 @@ pub fn format_node_with_resolved_alias(
         origins: HashMap::new(),
         anchors,
         depth: 0,
+        expanding: Vec::new(),
     };
     // newFormatter
     let mut t = tk;
@@ -172,9 +177,9 @@ fn add_indent_space(n: i64, v: &str, ignore_first: bool) -> Result<String> {
         return Ok(v.to_string());
     }
     if n < 0 {
-        return Err(unsupported(
-            "strings.Repeat with a negative count (Go panics)",
-        ));
+        return Err(Error::Unsupported(godiag::crash::panic(
+            "strings: negative Repeat count",
+        )));
     }
     let indent = " ".repeat(n as usize);
     let norm = normalize_new_line_chars(v);
@@ -294,14 +299,21 @@ impl Formatter<'_, '_> {
             Node::Alias { start, value } => {
                 let v = value
                     .as_deref()
-                    .ok_or_else(|| unsupported("alias without a name (Go panics)"))?;
+                    // `n.Value.GetToken()` on a nil Value.
+                    .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))?;
                 let name_tok = v
                     .token()
-                    .ok_or_else(|| unsupported("alias name without a token (Go panics)"))?;
+                    .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))?;
                 let name = self.a.get(name_tok).value.clone();
                 if let Some(Some(node)) = self.anchors.get(&name) {
                     let node: &Node = node;
-                    let mut formatted = self.node(Some(node))?;
+                    if self.expanding.contains(&name) {
+                        return Err(Error::Unsupported(godiag::crash::stack_overflow()));
+                    }
+                    self.expanding.push(name);
+                    let formatted = self.node(Some(node));
+                    self.expanding.pop();
+                    let mut formatted = formatted?;
                     if formatted.contains('\n') {
                         let ignore_first = !formatted.starts_with('\n');
                         let indent = self.a.get(*start).pos.indent_num;

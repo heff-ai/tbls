@@ -127,6 +127,7 @@ dependencies = [
  "base64 0.22.1",
  "gcpauth",
  "getrandom 0.2.17",
+ "goexec",
  "gohttp",
  "gonet",
  "goslog",
@@ -341,6 +342,7 @@ dependencies = [
  "drivers-spanner-rs",
  "drivers-sqlite-rs",
  "gcpauth",
+ "godiag",
  "goexec",
  "goslog",
  "gostdio",
@@ -367,6 +369,7 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "datasource-rs",
+ "godiag",
  "goexec",
  "goslog",
  "gostdio",
@@ -387,6 +390,7 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 name = "config-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "gojson",
  "gosys",
  "goyaml",
@@ -553,6 +557,7 @@ name = "datasource-github-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "goexec",
  "gohttp",
  "gojson",
  "schema-rs",
@@ -1037,9 +1042,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "godiag"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "goexec"
 version = "0.1.0"
 dependencies = [
+ "gojson",
  "gosys",
  "libc",
  "nix",
@@ -1115,6 +1128,7 @@ dependencies = [
 name = "goyaml"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "schema-rs",
 ]
 
@@ -2391,6 +2405,7 @@ dependencies = [
  "cmd-rs",
  "cobra-rs",
  "config-rs",
+ "godiag",
  "gostdio",
  "schema-rs",
 ]

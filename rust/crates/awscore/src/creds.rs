@@ -46,6 +46,11 @@ enum Kind {
         path: String,
         sources: Vec<&'static str>,
     },
+    Process {
+        command: String,
+        env: crate::env::Env,
+        sources: Vec<&'static str>,
+    },
 }
 
 impl Provider {
@@ -101,6 +106,15 @@ impl Provider {
                 path: path.clone(),
                 sources: sources.clone(),
             },
+            CredSpec::Process {
+                command,
+                env,
+                sources,
+            } => Kind::Process {
+                command: command.clone(),
+                env: env.clone(),
+                sources: sources.clone(),
+            },
         };
         Ok(Provider { kind })
     }
@@ -120,6 +134,7 @@ impl Provider {
             Kind::Http(p) => p.sources(),
             Kind::Imds(p) => p.sources(),
             Kind::Login { sources, .. } => sources.clone(),
+            Kind::Process { sources, .. } => sources.clone(),
         }
     }
 
@@ -200,6 +215,7 @@ impl Provider {
             Kind::Http(p) => p.retrieve(rt),
             Kind::Imds(p) => p.retrieve(rt),
             Kind::Login { path, .. } => login_retrieve(rt, path),
+            Kind::Process { command, env, .. } => crate::process::retrieve(command, env),
         }
     }
 }

@@ -146,8 +146,9 @@ fn group_last(g: &GroupRef) -> Option<PT> {
     g.borrow().tokens.last().cloned()
 }
 
+/// The goccy/go-yaml parser dereferences a nil value here: Go panics (ADR-024).
 fn panic_unsupported() -> Error {
-    Error::Unsupported("goccy/go-yaml parser dereferences a nil value here (Go panics)".into())
+    Error::Unsupported(godiag::crash::nil_dereference())
 }
 
 /// A syntax error (`errors.ErrSyntax(msg, tk)`) formatted as Go's `err.Error()`.

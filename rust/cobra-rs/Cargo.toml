@@ -13,6 +13,8 @@ crate-type = ["rlib"]
 goslog = { path = "../crates/goslog" }
 # Go's os.Stdout/os.Stderr writes (EPIPE kills with SIGPIPE, write errors as Go reports them).
 gostdio = { path = "../crates/gostdio" }
+# DEBUG=1 diagnostics with credential redaction (ADR-025).
+godiag = { path = "../crates/godiag" }
 gosys = { path = "../crates/gosys" }
 # os/exec for external `tbls-<name>` subcommands (environment in Go's order, bytes argv).
 goexec = { path = "../crates/goexec" }

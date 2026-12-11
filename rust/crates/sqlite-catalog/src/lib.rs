@@ -70,6 +70,7 @@ mod parser;
 mod resolve;
 mod scan;
 mod schema;
+mod text;
 mod token;
 mod vtab;
 
@@ -99,6 +100,24 @@ fn on_deep_stack<T: Send>(f: impl FnOnce() -> Result<T> + Send) -> Result<T> {
             .join()
             .unwrap_or_else(|_| Err(Error::Unsupported("the reader thread failed".into())))
     })
+}
+
+/// The bytes of the database file at `path` as SQLite leaves them after rolling back a hot
+/// rollback journal (`pager_playback`), computed in memory: the files are never written. A
+/// file without a hot journal is returned as it is. For tests that compare the in-memory
+/// rollback with the file SQLite itself rolled back (D10).
+pub fn rolled_back_image(path: impl AsRef<Path>) -> Result<Vec<u8>> {
+    Pager::open(path.as_ref(), OpenOptions::default())?.file_image()
+}
+
+/// `column = ?` with a bound text parameter: byte equality in a UTF-8 database; in a UTF-16
+/// database SQLite translates the parameter (`READ_UTF8`) and compares the code units.
+fn param_eq(stored: &Value, units: Option<&Vec<u16>>, param: &str) -> bool {
+    match (stored, units) {
+        (Value::Text(_), Some(u)) => *u == text::utf8_to_utf16(&text::to_go_bytes(param)),
+        (Value::Text(s), None) => s == param,
+        _ => false,
+    }
 }
 
 /// The SQLite version whose behavior this crate reproduces (and `sqlite_version()` reports).
@@ -299,10 +318,7 @@ impl Database {
             master,
             schema,
             vtabs,
-            views: std::sync::Mutex::new(resolve::ViewCache {
-                deterministic_suffixes: true,
-                ..resolve::ViewCache::default()
-            }),
+            views: std::sync::Mutex::new(resolve::ViewCache::new(true)),
         })
     }
 
@@ -324,8 +340,7 @@ impl Database {
             && v.deterministic_suffixes != on
         {
             // Views computed under the other rule are computed again.
-            *v = resolve::ViewCache::default();
-            v.deterministic_suffixes = on;
+            *v = resolve::ViewCache::new(on);
         }
     }
 
@@ -364,8 +379,8 @@ impl Database {
             .iter()
             .filter(|m| {
                 m.typ == Value::Text("index".into())
-                    && m.tbl_name == Value::Text(tbl_name.into())
-                    && m.name == Value::Text(name.into())
+                    && param_eq(&m.tbl_name, m.utf16.as_ref().map(|u| &u.1), tbl_name)
+                    && param_eq(&m.name, m.utf16.as_ref().map(|u| &u.0), name)
             })
             .map(|m| vec![m.sql.clone()])
             .collect();
@@ -379,7 +394,8 @@ impl Database {
             .master
             .iter()
             .filter(|m| {
-                m.typ == Value::Text("trigger".into()) && m.tbl_name == Value::Text(tbl_name.into())
+                m.typ == Value::Text("trigger".into())
+                    && param_eq(&m.tbl_name, m.utf16.as_ref().map(|u| &u.1), tbl_name)
             })
             .map(|m| vec![m.name.clone(), m.sql.clone()])
             .collect();

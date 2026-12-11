@@ -5,7 +5,10 @@ pub use schema_rs::{Error, Result};
 
 /// An error the Go original returns too, with Go's exact message.
 pub(crate) fn go_err(msg: impl Into<String>) -> Error {
-    Error::Go(msg.into())
+    let msg = msg.into();
+    // DEBUG=1: where the error was raised (ADR-025; a no-op otherwise).
+    godiag::debug::raised(&msg);
+    Error::Go(msg)
 }
 
 /// Behavior this crate does not reproduce.

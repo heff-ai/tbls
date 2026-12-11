@@ -93,16 +93,17 @@ pub struct SequenceNode {
     pub entries: Vec<Option<TokId>>,
 }
 
+/// goccy/go-yaml dereferences a nil token here: Go panics (ADR-024).
 fn nil_deref() -> Error {
-    Error::Unsupported("goccy/go-yaml dereferences a nil token here (Go panics)".into())
+    Error::Unsupported(godiag::crash::nil_dereference())
 }
 
 /// Go `strings.Repeat(" ", n)`, which panics on a negative count.
 pub(crate) fn spaces(n: i64) -> Result<String> {
     if n < 0 {
-        return Err(Error::Unsupported(
-            "goccy/go-yaml calls strings.Repeat with a negative count (Go panics)".into(),
-        ));
+        return Err(Error::Unsupported(godiag::crash::panic(
+            "strings: negative Repeat count",
+        )));
     }
     Ok(" ".repeat(n as usize))
 }

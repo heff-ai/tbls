@@ -33,6 +33,12 @@ def run(fake, case, binary):
         p = os.path.join(work, name)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, 'w').write(content)
+    # Executable files (fake `gh` programs): {{W}} is the work directory.
+    for name, content in case.get('xfiles', {}).items():
+        p = os.path.join(work, name)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, 'w').write(content.replace('{{W}}', work))
+        os.chmod(p, case.get('xmode', {}).get(name, 0o755))
     scen = os.path.join(work, 'scen.json')
     json.dump({'routes': case.get('routes', [])}, open(scen, 'w'))
     fp = subprocess.Popen([fake, '-scenario', scen, '-dir', work])
@@ -64,7 +70,7 @@ def run(fake, case, binary):
         args += [sub(x) for x in case.get('post', [])]
         t0 = time.time()
         try:
-            p = subprocess.run([binary] + args, cwd=work, env=env, capture_output=True,
+            p = subprocess.run([binary] + args, cwd=work, env=env, capture_output=True, stdin=subprocess.DEVNULL,
                                timeout=case.get('timeout', 60))
             out, err, code = p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace'), p.returncode
         except subprocess.TimeoutExpired:
@@ -98,6 +104,7 @@ def run(fake, case, binary):
 
     reqs = json.loads(norm(json.dumps(reqs)))
     shutil.rmtree(work, ignore_errors=True)
+    docs = {k: norm(v) for k, v in docs.items()}
     return {'docs': docs, 'stdout': norm(out), 'stderr': norm(err), 'code': code, 'requests': reqs,
             'declined': declined, 'secs': round(dt, 1)}
 

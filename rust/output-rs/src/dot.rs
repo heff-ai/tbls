@@ -321,9 +321,9 @@ impl<'a> Dot<'a> {
     fn render_viewpoint(&self, v: &Viewpoint) -> Result<Rendered> {
         let user = user_template(&self.config.templates.dot.schema, self.cwd())?;
         let Some(vs) = v.schema.as_deref() else {
-            return Err(Error::Unsupported(
-                "viewpoint without a schema (Go dereferences a nil *Schema and panics)".into(),
-            ));
+            // Go dereferences the nil *Schema (ADR-024); Repair and ModifySchema set every
+            // viewpoint's schema, so this is a guard.
+            return Err(Error::Unsupported(godiag::crash::nil_dereference()));
         };
         let mut tables: Vec<TableId> = vs.tables.clone();
         let mut groups: Vec<Group<'_>> = Vec::new();

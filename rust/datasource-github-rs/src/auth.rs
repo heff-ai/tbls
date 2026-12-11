@@ -1,13 +1,17 @@
 //! `github.com/cli/go-gh/v2/pkg/auth` (v2.12.2) and the endpoint/credential resolution of
 //! `github.com/k1LoW/go-github-client/v90/factory` (v90.0.24) `NewGithubClient`.
 //!
+//! No token in the environment: as go-gh's `TokenForHost`, `GH_PATH` (or `gh` found on
+//! `PATH` by `safeexec.LookPath`) is run as `gh auth token --secure-storage --hostname <host>`
+//! (`exec.Command(...).Output()`: stdin `/dev/null`, stderr captured and dropped, the
+//! environment inherited, no timeout) and its stdout, `strings.TrimSpace`d, is the token; any
+//! failure (lookup, start, non-zero exit) means no token. This is the user's own GitHub CLI
+//! (ADR-020 item 5): the token is only read from its stdout, never logged or written.
+//!
 //! What is not reproduced declines ([`Error::Unsupported`]):
 //! - a gh configuration file (`config.yml` / `hosts.yml` in `GH_CONFIG_DIR`,
 //!   `$XDG_CONFIG_HOME/gh` or `~/.config/gh`): go-gh would read the default host and tokens
 //!   from its YAML;
-//! - no token in the environment while `GH_PATH` is set or a `gh` file is on `PATH`: go-gh
-//!   would run `gh auth token --secure-storage --hostname <host>` (built-in features never
-//!   run external programs here);
 //! - no token while `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` are both set: GitHub App
 //!   authentication (ghinstallation JWTs, installation tokens) is not ported.
 
@@ -27,8 +31,40 @@ pub trait Env {
     /// Whether a file or directory exists at `path` (`os.Open` would not fail with
     /// "no such file or directory").
     fn exists(&self, path: &str) -> bool;
-    /// Whether `path` is a regular (non-directory) file.
-    fn is_file(&self, path: &str) -> bool;
+    /// `safeexec.LookPath(file)` with this environment's `PATH` (`None` = not found).
+    fn look_path(&self, file: &str) -> Option<String> {
+        goexec::safeexec_look_path(file, &self.get("PATH"))
+    }
+    /// `exec.Command(name, args...).Output()`: `Ok(Some(stdout))` when the program exits with
+    /// status 0, `Ok(None)` for any error Go returns (lookup, start, exit status).
+    fn command_output(&self, name: &str, args: &[&str]) -> Result<Option<Vec<u8>>, Error> {
+        command_output(name, args, &self.get("PATH"))
+    }
+}
+
+/// The system [`Env::command_output`].
+fn command_output(name: &str, args: &[&str], path_env: &str) -> Result<Option<Vec<u8>>, Error> {
+    let path = match goexec::command_path(name, path_env) {
+        Ok(p) => p,
+        Err(goexec::Error::Go(_)) => return Ok(None),
+        Err(goexec::Error::Unsupported(u)) => return Err(Error::Unsupported(u)),
+    };
+    let mut argv = vec![name.as_bytes().to_vec()];
+    argv.extend(args.iter().map(|a| a.as_bytes().to_vec()));
+    let env = goexec::go_environ(&goexec::startup_environ(), &[]);
+    let spec = goexec::Spec {
+        path: path.as_bytes(),
+        argv: &argv,
+        env: &env,
+        stdin: goexec::Stdin::Null,
+        stderr: goexec::Stderr::Capture,
+        timeout: None,
+    };
+    match goexec::run_spec(&spec) {
+        Ok(f) if f.wait_error().is_none() => Ok(Some(f.stdout)),
+        Ok(_) | Err(goexec::StartError::Go(_) | goexec::StartError::Errno(_)) => Ok(None),
+        Err(goexec::StartError::Unsupported(u)) => Err(Error::Unsupported(u)),
+    }
 }
 
 /// The real process environment and file system.
@@ -45,9 +81,6 @@ impl Env for SystemEnv {
     }
     fn exists(&self, path: &str) -> bool {
         std::fs::metadata(path).is_ok()
-    }
-    fn is_file(&self, path: &str) -> bool {
-        std::fs::metadata(path).is_ok_and(|m| !m.is_dir())
     }
 }
 
@@ -209,16 +242,7 @@ pub fn detect(env: &dyn Env) -> Result<Detected, Error> {
         }
     }
     if token.is_empty() {
-        if !env.get("GH_PATH").is_empty() {
-            return Err(Error::Unsupported(
-                "GH_PATH is set and no token: go-gh runs `gh auth token`".into(),
-            ));
-        }
-        if let Some(p) = look_path_gh(env) {
-            return Err(Error::Unsupported(format!(
-                "no token and {p} exists: go-gh runs `gh auth token`"
-            )));
-        }
+        token = token_from_gh(env, &host)?;
     }
     // GetAllDetected: the endpoints.
     let mut v3ep = DEFAULT_V3_ENDPOINT.to_string();
@@ -255,22 +279,25 @@ pub fn detect(env: &dyn Env) -> Result<Detected, Error> {
     })
 }
 
-/// `exec.LookPath("gh")`, conservatively: any non-directory `gh` in a `PATH` entry (Go would
-/// run it if executable; a non-executable one also declines). `filepath.SplitList("")` is
-/// empty; candidates are `filepath.Join(dir, "gh")` (lexically cleaned).
-fn look_path_gh(env: &dyn Env) -> Option<String> {
-    let path = env.get("PATH");
-    if path.is_empty() {
-        return None;
+/// go-gh `TokenForHost`'s last step: `GH_PATH`, else `safeexec.LookPath("gh")`, run as
+/// `tokenFromGh` does (`gh auth token --secure-storage --hostname <host>`); "" when there is
+/// no program or it fails.
+fn token_from_gh(env: &dyn Env, host: &str) -> Result<String, Error> {
+    let mut gh = env.get("GH_PATH");
+    if gh.is_empty() {
+        gh = env.look_path("gh").unwrap_or_default();
     }
-    for dir in path.split(':') {
-        let dir = if dir.is_empty() { "." } else { dir };
-        let p = filepath_join(&[dir, "gh"]);
-        if env.is_file(&p) {
-            return Some(p);
-        }
+    if gh.is_empty() {
+        return Ok(String::new());
     }
-    None
+    let args = ["auth", "token", "--secure-storage", "--hostname", host];
+    let Some(out) = env.command_output(&gh, &args)? else {
+        return Ok(String::new());
+    };
+    // strings.TrimSpace(string(result)): unicode.IsSpace is Rust's White_Space.
+    let out = String::from_utf8(out)
+        .map_err(|_| Error::Unsupported("`gh auth token` printed a non-UTF-8 token".into()))?;
+    Ok(out.trim().to_string())
 }
 
 #[cfg(test)]
@@ -291,8 +318,24 @@ mod tests {
         fn exists(&self, path: &str) -> bool {
             self.1.contains(&path)
         }
-        fn is_file(&self, path: &str) -> bool {
-            self.1.contains(&path)
+        fn look_path(&self, file: &str) -> Option<String> {
+            // filepath.SplitList("") is empty; an empty entry is ".".
+            let path = self.get("PATH");
+            if path.is_empty() {
+                return None;
+            }
+            path.split(':').find_map(|d| {
+                let p = filepath_join(&[if d.is_empty() { "." } else { d }, file]);
+                self.1.contains(&p.as_str()).then_some(p)
+            })
+        }
+        fn command_output(&self, name: &str, args: &[&str]) -> Result<Option<Vec<u8>>, Error> {
+            assert_eq!(args, ["auth", "token", "--secure-storage", "--hostname", &self.get("GH_HOST_WANT")]);
+            Ok(match name {
+                "/bin/gh" | "/p/gh" | "/custom/gh" => Some(b" \tgho_fromgh\n\n".to_vec()),
+                "/empty/gh" => Some(b" \n".to_vec()),
+                _ => None,
+            })
         }
     }
 
@@ -344,9 +387,18 @@ mod tests {
             .unwrap_err()
             .is_unsupported()
         );
-        let mut e = env(&[]);
+        let mut e = env(&[("GH_HOST_WANT", "github.com")]);
         e.1.push("/bin/gh");
-        assert!(detect(&e).unwrap_err().is_unsupported());
+        assert_eq!(detect(&e).unwrap().token, "gho_fromgh");
+        let e = env(&[("GH_PATH", "/custom/gh"), ("GH_HOST", "x.io"), ("GH_HOST_WANT", "x.io")]);
+        assert_eq!(detect(&e).unwrap().token, "gho_fromgh");
+        for p in ["/empty/gh", "/failing/gh"] {
+            let e = env(&[("GH_PATH", p), ("GH_HOST_WANT", "github.com")]);
+            assert_eq!(
+                detect(&e).unwrap_err(),
+                Error::Go("no credentials found".into())
+            );
+        }
         let mut e = env(&[("GH_TOKEN", "x")]);
         e.1.push("/h/.config/gh/hosts.yml");
         assert!(detect(&e).unwrap_err().is_unsupported());
@@ -357,9 +409,9 @@ mod tests {
         let mut e = env(&[("GH_TOKEN", "x"), ("XDG_CONFIG_HOME", "/x/missing/../")]);
         e.1.push("/x/gh/config.yml");
         assert!(detect(&e).unwrap_err().is_unsupported());
-        let mut e = env(&[("PATH", "/p/missing/..")]);
+        let mut e = env(&[("PATH", "/p/missing/.."), ("GH_HOST_WANT", "github.com")]);
         e.1.push("/p/gh");
-        assert!(detect(&e).unwrap_err().is_unsupported());
+        assert_eq!(detect(&e).unwrap().token, "gho_fromgh");
         // filepath.SplitList("") is empty: no "./gh" lookup.
         let mut e = env(&[("PATH", "")]);
         e.1.push("gh");

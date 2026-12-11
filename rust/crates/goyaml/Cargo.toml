@@ -13,6 +13,8 @@ name = "goyaml"
 [dependencies]
 # Only for the shared Error type (Go(msg) / Unsupported(reason)).
 schema-rs = { path = "../../schema-rs" }
+# Where goccy/go-yaml panics: Go's first line and exit 2 instead of a decline (ADR-024).
+godiag = { path = "../godiag" }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

@@ -96,6 +96,11 @@ impl Sqlite {
             Some(p) => Database::open_with(p, self.opts).map_err(catalog_error),
             None => Database::from_bytes(&[], None).map_err(catalog_error),
         }
+        .inspect(|db| {
+            // ADR-017 (approved 2026-12-11): the sixth and later view columns of one name are
+            // `name:5`, `name:6`, ... (collision-free), not SQLite's random `name:<u32>`.
+            db.set_deterministic_suffixes(true);
+        })
     }
 
     /// Go `Analyze`, with Go's process-wide shadow-table list (see [`shadow_tables`]).

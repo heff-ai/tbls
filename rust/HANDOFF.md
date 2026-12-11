@@ -71,7 +71,10 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   paths, `out -o`/`-t`, `ls` patterns, `doc` doc path, invalid `--er-format`. Declined: other
   DSNs (`sq://<bytes>` needs `drivers-sqlite-rs` to open a byte path), `--when`, `__complete`,
   table/label filters, `--base-url`, `diff` DSN/doc path, Windows. Proof:
-  `cobra-rs/tests/probes/argv_bytes.py` (see `cobra-rs/README.md`).
+  `cobra-rs/tests/probes/argv_bytes.py` (see `cobra-rs/README.md`). Adversarial re-check
+  2026-12-11 (`argv_bytes_adv.py`, 1257 more cases, 0 mismatched): fixed `$PWD` that is not
+  UTF-8 (now declines, `gosys::filepath::getwd`) and the environment order of `tbls-<name>`
+  subcommands (Go's order via `goexec::run_inherit`; `std::process::Command` sorted it).
 - `github://` (`datasource-github-rs`: ghfs, go-github-client, go-gh auth, go-github v90 on
   `crates/gohttp`) is wired (2026-12-10); proved against `./tbls` on a scripted fake GitHub API
   (`tests/probes/e2e.py`). Declines: gh config files, `gh auth token` (ADR-020 item 5), GitHub

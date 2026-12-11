@@ -249,6 +249,7 @@ name = "datasource-github-rs"
 version = "0.1.0"
 dependencies = [
  "datasource-rs",
+ "goexec",
  "gohttp",
  "gojson",
  "schema-rs",
@@ -258,6 +259,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "goexec",
  "gosys",
  "schema-rs",
 ]
@@ -403,6 +405,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "goexec"
+version = "0.1.0"
+dependencies = [
+ "gojson",
+ "gosys",
+ "libc",
+ "nix",
+]
+
+[[package]]
 name = "gohttp"
 version = "0.1.0"
 dependencies = [
@@ -433,9 +445,17 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "goslog",
  "gosys",
  "libc",
  "nix",
+]
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
 ]
 
 [[package]]

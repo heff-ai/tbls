@@ -227,6 +227,274 @@ pub fn run_inherit(
     }
 }
 
+/// Go 1.27.3 `exec.LookPath(file)` on Unix with `PATH` = `path_env`: `(path, err)` as Go
+/// returns them (`err` is `(*exec.Error).Error()`). A name with `/` is checked as it is; a
+/// match in a relative `PATH` entry is returned together with the `ErrDot` error
+/// (`GODEBUG=execerrdot=0` is ignored, D6).
+#[cfg(unix)]
+pub fn look_path(file: &str, path_env: &str) -> (String, Option<String>) {
+    let q = gojson::quote::quote(file).unwrap_or_else(|| format!("{file:?}"));
+    if file.contains('/') {
+        return match sys::find_executable_err(file) {
+            None => (file.to_string(), None),
+            Some(e) => (String::new(), Some(format!("exec: {q}: {e}"))),
+        };
+    }
+    if !path_env.is_empty() {
+        for dir in path_env.split(':') {
+            let dir = if dir.is_empty() { "." } else { dir };
+            let path = gosys::filepath::join(&[dir, file]);
+            if sys::find_executable_err(&path).is_none() {
+                if !path.starts_with('/') {
+                    let e = format!(
+                        "exec: {q}: cannot run executable found relative to current directory"
+                    );
+                    return (path, Some(e));
+                }
+                return (path, None);
+            }
+        }
+    }
+    (
+        String::new(),
+        Some(format!("exec: {q}: executable file not found in $PATH")),
+    )
+}
+
+/// `exec.LookPath(file)` on Windows, modelled on `safeexec.LookPath` (`PATHEXT`, lowercased,
+/// a missing dot added, `.com;.exe;.bat;.cmd` when unset; a name with `:`, `\` or `/` tried
+/// directly, else each `PATH` entry). os/exec's own lookup also tries the current directory
+/// (returning `ErrDot`); that difference is listed in the README.
+#[cfg(windows)]
+pub fn look_path(file: &str, path_env: &str) -> (String, Option<String>) {
+    use gosys::filepath::Windows;
+    let q = gojson::quote::quote(file).unwrap_or_else(|| format!("{file:?}"));
+    let x = std::env::var("PATHEXT").unwrap_or_default();
+    let exts: Vec<String> = if x.is_empty() {
+        [".com", ".exe", ".bat", ".cmd"].map(String::from).to_vec()
+    } else {
+        x.to_lowercase()
+            .split(';')
+            .filter(|e| !e.is_empty())
+            .map(|e| {
+                if e.starts_with('.') {
+                    e.to_string()
+                } else {
+                    format!(".{e}")
+                }
+            })
+            .collect()
+    };
+    let chk_stat = |f: &str| std::fs::metadata(f).is_ok_and(|m| !m.is_dir());
+    let find = |f: &str| -> Option<String> {
+        if exts.is_empty() {
+            return chk_stat(f).then(|| f.to_string());
+        }
+        let has_ext = f
+            .rfind('.')
+            .is_some_and(|i| f.rfind([':', '\\', '/']).is_none_or(|j| j < i));
+        if has_ext && chk_stat(f) {
+            return Some(f.to_string());
+        }
+        exts.iter().map(|e| format!("{f}{e}")).find(|c| chk_stat(c))
+    };
+    if file.contains([':', '\\', '/']) {
+        return match find(file) {
+            Some(f) => (f, None),
+            None => (
+                String::new(),
+                Some(format!("exec: {q}: file does not exist")),
+            ),
+        };
+    }
+    match Windows
+        .split_list(path_env)
+        .iter()
+        .find_map(|dir| find(&Windows.join(&[dir, file])))
+    {
+        Some(f) => (f, None),
+        None => (
+            String::new(),
+            Some(format!("exec: {q}: executable file not found in %PATH%")),
+        ),
+    }
+}
+
+/// `safeexec.LookPath(file)`: [`look_path`] with a match in a relative `PATH` entry accepted
+/// (safeexec drops `exec.ErrDot`). `None` is any other lookup error.
+pub fn safeexec_look_path(file: &str, path_env: &str) -> Option<String> {
+    #[cfg(any(unix, windows))]
+    {
+        let (p, err) = look_path(file, path_env);
+        match err {
+            None => Some(p),
+            Some(e) if e.ends_with("cannot run executable found relative to current directory") => {
+                Some(p)
+            }
+            Some(_) => None,
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (file, path_env);
+        None
+    }
+}
+
+/// `exec.Command(name, ...)`'s path resolution: a name that is its own base name goes through
+/// [`look_path`] (`Ok(path)` or `Err(Cmd.Err text)`); any other name is used as it is.
+pub fn command_path(name: &str, path_env: &str) -> Result<String> {
+    let base_is_name = if cfg!(windows) {
+        !name.contains([':', '\\', '/'])
+    } else {
+        !name.contains('/') && !name.is_empty()
+    };
+    if !base_is_name {
+        return Ok(name.to_string());
+    }
+    #[cfg(any(unix, windows))]
+    {
+        match look_path(name, path_env) {
+            (p, None) => Ok(p),
+            (_, Some(e)) => Err(Error::Go(e)),
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = path_env;
+        Err(Error::Unsupported("processes on this platform".into()))
+    }
+}
+
+/// What the child's stdin is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stdin {
+    /// `Cmd.Stdin == nil`: `/dev/null`.
+    Null,
+    /// `Cmd.Stdin = os.Stdin`: fd 0 passed through.
+    Inherit,
+}
+
+/// What the child's stderr is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stderr {
+    /// `Cmd.Stderr = os.Stderr`: fd 2 passed through.
+    Inherit,
+    /// A buffer (`Cmd.Output()` with `Stderr == nil`, or a `bytes.Buffer`): a second pipe.
+    Capture,
+}
+
+/// `exec.CommandContext(ctx, name, args...)` with its `Path` already resolved (the caller ran
+/// [`look_path`] for a bare name, as `exec.Command` does) and stdout captured.
+#[derive(Debug, Clone)]
+pub struct Spec<'a> {
+    /// `Cmd.Path` (contains `/` on Unix).
+    pub path: &'a [u8],
+    /// `Cmd.Args`: argv including argv[0] (the name as given to `exec.Command`).
+    pub argv: &'a [Vec<u8>],
+    /// `Cmd.Env` before `dedupEnv`.
+    pub env: &'a [EnvEntry],
+    pub stdin: Stdin,
+    pub stderr: Stderr,
+    /// The context deadline: when it passes before the child exits, the child is killed
+    /// (`Cmd.Cancel` = `Process.Kill`, SIGKILL).
+    pub timeout: Option<std::time::Duration>,
+}
+
+/// A child that was started and waited for (`Wait` also waited for EOF on the pipes, as Go
+/// does without `WaitDelay`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Finished {
+    pub wait: gosys::process::Wait,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    /// The deadline passed and the kill was sent (`ctx.Err()` is then reported for a child
+    /// that still exited with status 0).
+    pub killed: bool,
+    /// The deadline had passed when `Wait` returned (`<-ctx.Done()` is ready).
+    pub deadline_passed: bool,
+}
+
+impl Finished {
+    /// The error `Cmd.Wait` returns: `nil`, `(*ExitError).Error()` (the `ProcessState`
+    /// text), or `context deadline exceeded` for a killed child that exited 0.
+    pub fn wait_error(&self) -> Option<String> {
+        if self.wait != gosys::process::Wait::Exited(0) {
+            let (goos, goarch) = gosys::platform()?;
+            return Some(gosys::process::process_state_text_for(
+                goos, goarch, self.wait,
+            ));
+        }
+        self.killed.then(|| "context deadline exceeded".to_string())
+    }
+}
+
+/// `Cmd.Start` then `Cmd.Wait` for `spec` (see [`Spec`]): Go's child setup order (stdin,
+/// stdout pipe, stderr pipe), `dedupEnv`, the signal mask and defaults of
+/// [`run_capture_stdout`], and the start errors as [`StartError`].
+pub fn run_spec(spec: &Spec<'_>) -> std::result::Result<Finished, StartError> {
+    #[cfg(unix)]
+    {
+        sys::run_spec(spec)
+    }
+    #[cfg(windows)]
+    {
+        win::run_spec(spec)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = spec;
+        Err(StartError::Unsupported("processes on this platform".into()))
+    }
+}
+
+/// Go's `syscall.EscapeArg` (windows): how `exec.Command` joins `Args` into the command line.
+pub fn windows_escape_arg(s: &str) -> String {
+    if s.is_empty() {
+        return "\"\"".into();
+    }
+    let needs_backslash = s.bytes().any(|c| matches!(c, b'"' | b'\\' | b' ' | b'\t'));
+    if !needs_backslash {
+        return s.to_string();
+    }
+    let has_space = s.bytes().any(|c| c == b' ' || c == b'\t');
+    let mut out = String::with_capacity(s.len() + 2);
+    if has_space {
+        out.push('"');
+    }
+    let mut slashes = 0usize;
+    for c in s.chars() {
+        match c {
+            '\\' => {
+                slashes += 1;
+                out.push('\\');
+            }
+            '"' => {
+                for _ in 0..slashes {
+                    out.push('\\');
+                }
+                out.push('\\');
+                slashes = 0;
+                out.push('"');
+            }
+            c => {
+                slashes = 0;
+                out.push(c);
+            }
+        }
+    }
+    if has_space {
+        for _ in 0..slashes {
+            out.push('\\');
+        }
+        out.push('"');
+    }
+    out
+}
+
+#[cfg(windows)]
+mod win;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,0 +1,28 @@
+[package]
+name = "godiag"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "Graceful Rust replacements for Go-only failure output in tbls: Go panics and fatal errors as ordinary error paths (first line and exit code 2, no goroutine dump; ADR-024), DEBUG=1 Rust-native diagnostics (cause chain and a backtrace captured where the error was raised; ADR-025), and the credential redaction every diagnostic goes through"
+license = "MIT"
+
+[lib]
+name = "godiag"
+
+[dependencies]
+regex = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"

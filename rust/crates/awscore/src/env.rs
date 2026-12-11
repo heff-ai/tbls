@@ -53,6 +53,16 @@ impl Env {
         }
     }
 
+    /// Go's `os.Environ()` (startup environment order, `os.Setenv` of the overlay applied in
+    /// place or appended), as a child process started with `cmd.Env = os.Environ()` gets it.
+    pub fn environ(&self) -> Vec<Vec<u8>> {
+        let start: Vec<Vec<u8>> = match &self.base {
+            None => goexec::startup_environ(),
+            Some(b) => b.iter().map(|(k, v)| format!("{k}={v}").into_bytes()).collect(),
+        };
+        goexec::go_environ(&start, &self.overlay)
+    }
+
     /// `os.Getenv`.
     pub fn get(&self, key: &str) -> String {
         self.lookup(key).unwrap_or_default()

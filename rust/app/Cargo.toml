@@ -15,6 +15,8 @@ cmd-rs = { path = "../cmd-rs" }
 cobra-rs = { path = "../cobra-rs" }
 # Go's os.Stdout/os.Stderr writes: EPIPE kills with SIGPIPE, SIGXFSZ, error texts.
 gostdio = { path = "../crates/gostdio" }
+# Go panics as graceful error paths (ADR-024) and DEBUG=1 diagnostics (ADR-025).
+godiag = { path = "../crates/godiag" }
 config-rs = { path = "../config-rs" }
 schema-rs = { path = "../schema-rs" }
 

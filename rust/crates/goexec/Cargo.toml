@@ -13,6 +13,8 @@ name = "goexec"
 [dependencies]
 # Go's syscall.Errno, signal and ProcessState texts per GOOS/GOARCH.
 gosys = { path = "../gosys" }
+# strconv.Quote of a command name in exec.Error texts.
+gojson = { path = "../gojson" }
 
 [target.'cfg(unix)'.dependencies]
 # posix_spawn, pipe2, waitpid, sigprocmask and faccessat: OS bindings only (libc), no C code.

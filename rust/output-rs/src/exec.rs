@@ -57,11 +57,12 @@ pub(crate) fn er_switches(c: &Config) -> (bool, bool) {
     (c.er.comment, !c.er.hide_def)
 }
 
-/// `*config.ER.Distance` (Go dereferences it; a nil pointer panics).
+/// `*config.ER.Distance` (Go dereferences it; a nil pointer panics, ADR-024). `Config.Load`
+/// always sets it, so the nil case is a guard for configs that were never loaded.
 pub(crate) fn er_distance(c: &Config) -> Result<i64> {
-    c.er.distance.ok_or_else(|| {
-        Error::Unsupported("er.distance is nil (Go dereferences a nil *int and panics)".into())
-    })
+    c.er
+        .distance
+        .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))
 }
 
 /// The text of the user template at `path` (`templates:` in the config), if one is set:

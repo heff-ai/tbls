@@ -381,6 +381,7 @@ impl Scanner<'_> {
         let mut a_offset: Vec<u32> = vec![hdr_size];
         let mut n_hdr_parsed = 0usize;
         let mut vals: Vec<Value> = Vec::with_capacity(5);
+        let mut raw: (Vec<u16>, Vec<u16>) = (Vec::new(), Vec::new());
         for p2 in 0..5usize {
             let t: u32;
             if n_hdr_parsed <= p2 {
@@ -472,6 +473,15 @@ impl Scanner<'_> {
                     self.access_payload(d, pay, n_local, start, len)?
                 }
             };
+            if (p2 == 1 || p2 == 2) && self.pager.encoding != 1 && t >= 13 && t % 2 == 1 {
+                // A UTF-16 database compares a bound name with the stored code units.
+                let units = crate::text::utf16_units(&bytes, self.pager.encoding == 3);
+                if p2 == 1 {
+                    raw.0 = units;
+                } else {
+                    raw.1 = units;
+                }
+            }
             vals.push(self.pager.serial_value(t, &bytes)?);
         }
         let mut v = vals.into_iter();
@@ -483,6 +493,7 @@ impl Scanner<'_> {
             tbl_name: next(),
             rootpage: next(),
             sql: next(),
+            utf16: (self.pager.encoding != 1).then(|| Box::new(raw)),
         })
     }
 

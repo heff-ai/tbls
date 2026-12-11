@@ -19,6 +19,9 @@ gojson = { path = "../crates/gojson" }
 # Go's path/filepath, os.Getwd and errno texts per OS.
 gosys = { path = "../crates/gosys" }
 regex = "1"
+# Where Go panics (go-pluralize, buildkite/interpolate): Go's first line, exit 2 (ADR-024);
+# DEBUG=1 raise sites (ADR-025).
+godiag = { path = "../crates/godiag" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

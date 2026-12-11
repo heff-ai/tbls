@@ -9,16 +9,11 @@
 
 use schema_rs::Schema;
 
-use crate::answer::{Fail, debug, decline};
+use crate::answer::{Fail, decline};
 
 /// Runs `bin` for `url`. `setenv` holds the process-wide `os.Setenv` calls of earlier data
 /// sources (the overlay `source.rs` keeps), in call order.
 pub fn analyze(bin: &str, url: &str, setenv: &[(String, String)]) -> Result<Schema, Fail> {
-    if debug() {
-        // Any error would need Go stack traces; declining after the driver ran would run it
-        // a second time (its stderr printed twice), so decline before.
-        return decline("DEBUG stack traces");
-    }
     let mut env = goexec::go_environ(&goexec::startup_environ(), setenv);
     env.push(format!("TBLS_DSN={url}").into_bytes());
     // The driver writes to fd 2 itself: what Go's package init functions wrote
@@ -26,7 +21,10 @@ pub fn analyze(bin: &str, url: &str, setenv: &[(String, String)]) -> Result<Sche
     crate::golog::flush();
     match goexec::run_capture_stdout(bin, &env) {
         Ok(stdout) => Ok(datasource_rs::decode_ext_driver_output(&stdout)?),
-        Err(goexec::Error::Go(m)) => Err(Fail::Go(m)),
+        Err(goexec::Error::Go(m)) => {
+            godiag::debug::raised(&m);
+            Err(Fail::Go(m))
+        }
         Err(goexec::Error::Unsupported(r)) => decline(r),
     }
 }

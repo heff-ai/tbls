@@ -110,7 +110,9 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
         let (v, i) = s.find_viewpoint(&viewpoint)?;
         let v = v.clone();
         let Some(vs) = v.schema.clone() else {
-            return decline("viewpoint without a schema");
+            // `s = v.Schema` is nil and the output dereferences it (Go panics, ADR-024).
+            // Repair and ModifySchema set every viewpoint's schema, so this is a guard.
+            return decline(godiag::crash::nil_dereference());
         };
         s = *vs;
         vp = Some((v, i));
@@ -166,9 +168,15 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
     };
     // A template that fails while executing has already written part of its output (Go writes
     // straight to the file or stdout); the error is printed after it.
+    // A Go panic while rendering (ADR-024) also leaves what was written before it.
+    let mut crashed = false;
     let error = match rendered {
         Ok(()) => None,
         Err(schema_rs::Error::Go(m)) => Some(m),
+        Err(schema_rs::Error::Unsupported(_)) if godiag::crash::raised() && format != "xlsx" => {
+            crashed = true;
+            None
+        }
         Err(schema_rs::Error::Unsupported(r)) => return decline(r),
     };
     let out_path = p.string("out");
@@ -221,22 +229,25 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
     // `OutputSchema`'s write error is the command's error (`json.Encoder.Encode`, templates,
     // the image and xlsx writers), except for yaml and config, which print with `fmt.Fprint`.
     let stdout_checked = out_path.is_empty() && !matches!(format.as_str(), "yaml" | "config");
+    if crashed {
+        // The front door prints the crash after this stdout (exit 2).
+        return Ok(Done {
+            stdout,
+            code: godiag::crash::EXIT_CODE,
+            ..Done::default()
+        });
+    }
     match error {
         None => Ok(Done {
             stdout,
             stdout_checked,
             ..Done::default()
         }),
-        Some(_) if crate::answer::debug() => decline("DEBUG stack traces"),
-        Some(m) => {
-            stdout.extend_from_slice(m.as_bytes());
-            stdout.push(b'\n');
-            Ok(Done {
-                stdout,
-                code: 1,
-                stdout_checked,
-            })
-        }
+        Some(m) => Ok(crate::answer::print_error(
+            stdout,
+            m.as_bytes(),
+            stdout_checked,
+        )),
     }
 }
 
@@ -440,16 +451,17 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
     match result {
         Ok(()) => Ok(Done::ok(stdout)),
         // Paths printed before the error stay on stdout, as Go prints them as it goes.
-        Err(schema_rs::Error::Go(m)) if !crate::answer::debug() => {
-            stdout.extend_from_slice(&p.bytes(&m));
-            stdout.push(b'\n');
-            Ok(Done {
-                stdout,
-                code: 1,
-                ..Done::default()
-            })
+        Err(schema_rs::Error::Go(m)) => {
+            godiag::debug::raised(&m);
+            Ok(crate::answer::print_error(stdout, &p.bytes(&m), false))
         }
-        Err(schema_rs::Error::Go(_)) => decline("DEBUG stack traces"),
+        // A Go panic part way (ADR-024): the paths printed before it stay; the front door
+        // prints the crash.
+        Err(schema_rs::Error::Unsupported(_)) if godiag::crash::raised() => Ok(Done {
+            stdout,
+            code: godiag::crash::EXIT_CODE,
+            ..Done::default()
+        }),
         Err(schema_rs::Error::Unsupported(r)) => decline(r),
     }
 }
@@ -624,5 +636,6 @@ fn coverage_inner(p: &Parsed) -> Result<Done, Fail> {
         code: o.code,
         // `encoder.Encode(cover)`'s error is returned; the table prints with fmt.Printf.
         stdout_checked: format == "json",
+        ..Done::default()
     })
 }

@@ -295,11 +295,6 @@ impl External {
         env: &Env,
         loader: &mut dyn SchemaLoader,
     ) -> Result<External, Outcome> {
-        if env.debug() {
-            return Err(Outcome::Decline(
-                "DEBUG: an error after the subcommand ran would need Go stack traces".into(),
-            ));
-        }
         if env.godebug.as_deref().is_some_and(|g| !g.is_empty()) {
             return Err(Outcome::Decline("GODEBUG may change os/exec".into()));
         }
@@ -404,10 +399,12 @@ impl External {
             gostdio::print(gostdio::Stream::Stderr, &self.warning);
         }
         let _ = std::io::stdout().lock().flush();
+        // printError (with DEBUG, the Rust diagnostic after the line, ADR-025).
         let fail = |message: Vec<u8>| Done {
             stdout: [message.as_slice(), b"\n"].concat(),
-            stderr: Vec::new(),
+            stderr: godiag::debug::report(&message),
             code: 1,
+            stdout_first: true,
             ..Done::default()
         };
         let bin = self.bin.as_encoded_bytes();

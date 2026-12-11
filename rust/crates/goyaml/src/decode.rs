@@ -465,8 +465,9 @@ fn is_merge_key(n: &Node) -> bool {
     }
 }
 
+/// goccy/go-yaml dereferences a nil node here: Go panics (ADR-024).
 fn nil_panic<T>() -> DResult<T> {
-    unsup("goccy/go-yaml dereferences a nil node here (Go panics)")
+    unsup(godiag::crash::nil_dereference())
 }
 
 /// Go `float64 -> int64` conversion on amd64 (CVTTSD2SQ: out of range gives MinInt64).

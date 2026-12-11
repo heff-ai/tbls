@@ -5,6 +5,8 @@
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Done {
     pub stdout: Vec<u8>,
+    /// Printed on stderr after stdout: the `DEBUG=1` diagnostic (ADR-025).
+    pub stderr: Vec<u8>,
     pub code: u8,
     /// Go checks the stdout write: a failed write is the command's error (`printError` prints
     /// it on stdout, exit 1). `out` to stdout in every format but `yaml` and `config`, and
@@ -36,30 +38,38 @@ impl Done {
     }
 }
 
-/// An error result as `cmd.Execute` prints it (`printError`: `fmt.Println(err)`), unless
-/// `DEBUG` asks for Go stack traces, which the port cannot write.
+/// An error result as `cmd.Execute` prints it (`printError`: `fmt.Println(err)`). With
+/// `DEBUG` on, Go adds `k1LoW/errors` stack frames; the Rust tbls prints the same line and a
+/// Rust-native diagnostic on stderr instead (ADR-025, [`godiag::debug`]).
 pub fn finish(result: Result<Done, Fail>) -> Answer {
     let message = match result {
         Err(Fail::Go(message)) => message.into_bytes(),
         Err(Fail::GoBytes(message)) => message,
         other => return other,
     };
-    if debug() {
-        return Err(Fail::Decline("DEBUG stack traces".into()));
-    }
-    let mut stdout = message;
+    Ok(print_error(Vec::new(), &message, false))
+}
+
+/// `printError(err)` after `stdout` (what the command printed before failing): the message
+/// and a newline on stdout, exit 1, and with `DEBUG` on the diagnostic on stderr.
+pub fn print_error(mut stdout: Vec<u8>, message: &[u8], stdout_checked: bool) -> Done {
+    stdout.extend_from_slice(message);
     stdout.push(b'\n');
-    Ok(Done {
+    Done {
         stdout,
+        stderr: godiag::debug::report(message),
         code: 1,
-        ..Done::default()
-    })
+        stdout_checked,
+    }
 }
 
 impl From<schema_rs::Error> for Fail {
     fn from(e: schema_rs::Error) -> Self {
         match e {
-            schema_rs::Error::Go(m) => Fail::Go(m),
+            schema_rs::Error::Go(m) => {
+                godiag::debug::raised(&m);
+                Fail::Go(m)
+            }
             schema_rs::Error::Unsupported(r) => Fail::Decline(r),
         }
     }
@@ -68,7 +78,10 @@ impl From<schema_rs::Error> for Fail {
 impl From<datasource_rs::Error> for Fail {
     fn from(e: datasource_rs::Error) -> Self {
         match e {
-            datasource_rs::Error::Go(m) => Fail::Go(m),
+            datasource_rs::Error::Go(m) => {
+                godiag::debug::raised(&m);
+                Fail::Go(m)
+            }
             datasource_rs::Error::Unsupported(r) => Fail::Decline(r),
         }
     }
@@ -76,8 +89,7 @@ impl From<datasource_rs::Error> for Fail {
 
 /// `printError` adds Go stack traces when `DEBUG` parses as true (`strconv.ParseBool`).
 pub fn debug() -> bool {
-    std::env::var("DEBUG")
-        .is_ok_and(|v| matches!(v.as_str(), "1" | "t" | "T" | "TRUE" | "true" | "True"))
+    godiag::debug::enabled()
 }
 
 pub fn decline<T>(reason: impl Into<String>) -> Result<T, Fail> {

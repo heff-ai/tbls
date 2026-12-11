@@ -34,6 +34,7 @@ pub mod goerr;
 pub mod http;
 pub mod imds;
 pub mod ini;
+pub mod process;
 pub mod proto;
 pub mod retry;
 pub mod rt;

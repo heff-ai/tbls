@@ -146,9 +146,11 @@ fn expand(items: &[Item], env: EnvLookup<'_>) -> Result<Option<String>> {
                     }
                 };
                 if to < from {
-                    return Err(unsupported(
-                        "${VAR:offset:length} overflowing int (Go panics: slice bounds out of range)",
-                    ));
+                    // `from + length` wrapped to a negative int: `val[from:to]` panics with
+                    // the negative bound alone (Go's boundsNegErrorFmt), ADR-024.
+                    return Err(crate::Error::Unsupported(godiag::crash::slice_bounds(
+                        format!("[:{to}]"),
+                    )));
                 }
                 match val.get(from as usize..to as usize) {
                     Some(s) => buf.push_str(s),

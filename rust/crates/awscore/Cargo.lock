@@ -56,6 +56,7 @@ dependencies = [
  "base64",
  "gcpauth",
  "getrandom 0.2.17",
+ "goexec",
  "gohttp",
  "gonet",
  "goslog",
@@ -487,6 +488,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
 dependencies = [
  "polyval",
+]
+
+[[package]]
+name = "goexec"
+version = "0.1.0"
+dependencies = [
+ "gojson",
+ "gosys",
+ "libc",
+ "nix",
 ]
 
 [[package]]

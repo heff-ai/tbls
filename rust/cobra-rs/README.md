@@ -69,3 +69,27 @@ The declines (28 families x 8 sequences, plus an argument holding U+10FFFF): `__
 path, `out -t config` with such a DSN or doc path. Normalized as accepted elsewhere: Go's
 `go-graphviz` wazero cache in `TMPDIR` (ADR-009) and xlsx containers/relationship ids
 (ADR-015); the ER format is Mermaid (SVG differences are ADR-009's).
+
+### Adversarial re-check (`tests/probes/argv_bytes_adv.py`, 2026-12-11)
+
+`MASK_SVG=1 python3 tests/probes/argv_bytes_adv.py <scratch dir>` adds 157 command lines x 8
+sequences on the same machinery (see its docstring): `--`, `-c=`, clusters, repeated flags,
+`json://` with `..`/`./`/absolute/twice/bad JSON, schemas holding a real U+10FF80..U+10FFFF
+(ls/out/lint/coverage print it as UTF-8), ls patterns matching parts of UTF-8 names,
+`doc --rm-dist`/existing/`-f`/on a file/SVG/PNG (image contents masked, ADR-009), every `out`
+format to a file, config `${VAR}`, lint failures, a non-UTF-8 working directory or `$PWD`,
+`TMPDIR` for xlsx/doc/subcommands, environment names and values that are not UTF-8, argv[0]
+that is not UTF-8, `TBLS_DOC_PATH` with a `schema.json`. It found two mismatches, both fixed:
+`$PWD` that is not UTF-8 but names the working directory (Go prints it; `gosys::filepath::
+getwd` used `getcwd`; now declines), and the environment order a `tbls-<name>` subcommand
+receives (`std::process::Command` sorts it; now started with `goexec::run_inherit` in Go's
+`os.Environ()` order on Unix).
+
+| harness | cases | identical | declined | mismatched |
+|---|---:|---:|---:|---:|
+| `argv_bytes.py` (re-run) | 1526 | 1301 | 225 | 0 |
+| `argv_bytes_adv.py` | 1257 | 1121 | 136 | 0 |
+
+The adversarial declines: a non-UTF-8 working directory or `$PWD`, config `${VAR}` holding
+bytes that are not UTF-8, `doc` of a schema holding U+10FF80..U+10FFFF, `--dsn -<bytes>`,
+`__complete` under a non-UTF-8 argv[0].

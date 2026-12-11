@@ -241,28 +241,17 @@ fn merge_additional_relations(s: &mut Schema, relations: &[AdditionalRelation]) 
             r.def.clone()
         };
         // Go attaches the relation to the columns before deciding whether it is kept:
-        // with `override` and an existing relation, it stays attached but unlisted.
-        // Until the parent table is found, Go's relation has a nil `ParentTable`, which the
-        // arena cannot represent: an error at that point (with the relation already
-        // attached to a column) leaves a state this port does not reproduce.
-        let nil_parent = || {
-            unsupported(
-                "failed to add relation after attaching it to a column: Go leaves a relation with a nil ParentTable behind",
-            )
-        };
+        // with `override` and an existing relation, it stays attached but unlisted. An error
+        // part way (a missing column or parent table) leaves a half-attached relation behind
+        // in Go, but the error ends the command (every caller of ModifySchema returns it), so
+        // only the error text is observable.
         let rid = s.alloc_relation(rel);
         for cname in &r.columns {
-            let column = match s.find_column_by_name(table, cname) {
-                Ok(c) => c,
-                Err(e) if s.relation(rid).columns.is_empty() => return Err(wrap(e)),
-                Err(_) => return Err(nil_parent()),
-            };
+            let column = s.find_column_by_name(table, cname).map_err(wrap)?;
             s.relation_mut(rid).columns.push(column);
             s.column_mut(column).parent_relations.push(rid);
         }
-        let parent_table = s
-            .find_table_by_name(&r.parent_table)
-            .map_err(|e| if e.is_unsupported() { e } else { nil_parent() })?;
+        let parent_table = s.find_table_by_name(&r.parent_table).map_err(wrap)?;
         s.relation_mut(rid).parent_table = parent_table;
         for cname in &r.parent_columns {
             let column = s.find_column_by_name(parent_table, cname).map_err(wrap)?;
@@ -316,33 +305,25 @@ fn go_quote_ascii(s: &str) -> Result<String> {
     Ok(out)
 }
 
-/// Go iterates a `map[string]...` in random order, applying each key, and stops at the
-/// first key that is not found. Only a one-key map gives a deterministic result then.
+/// Go iterates a `map[string]...` (YAML `columnComments` & co.) in random order, applying
+/// each key, and stops at the first key that is not found; the error ends the command, so
+/// only which missing key it names is observable. The port names the first missing key in
+/// sorted order (D8, ADR-026), one of Go's possible outputs: Go's iteration starts at a random
+/// slot of the map, so any missing key can be the first one met.
 fn check_map_keys<V>(
     m: &BTreeMap<String, V>,
     mut find: impl FnMut(&str) -> Result<()>,
     prefix: &str,
 ) -> Result<()> {
-    let mut first_err = None;
     for k in m.keys() {
         if let Err(e) = find(k) {
             if e.is_unsupported() {
                 return Err(e);
             }
-            if first_err.is_none() {
-                first_err = Some(e);
-            }
+            return Err(e.wrap_prefix(prefix));
         }
     }
-    match first_err {
-        None => Ok(()),
-        Some(e) if m.len() == 1 => Err(e.wrap_prefix(prefix)),
-        Some(_) => Err(unsupported(format!(
-            "{prefix}: a key is not found among {} keys; Go's random map order decides which \
-             keys were applied before the error (and which missing key is reported)",
-            m.len()
-        ))),
-    }
+    Ok(())
 }
 
 fn merge_additional_comments(s: &mut Schema, comments: &[AdditionalComment]) -> Result<()> {

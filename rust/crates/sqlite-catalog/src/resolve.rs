@@ -226,6 +226,16 @@ pub struct ViewCache {
     pub deterministic_suffixes: bool,
 }
 
+impl ViewCache {
+    /// An empty cache; `deterministic_suffixes` as [`crate::Database::set_deterministic_suffixes`].
+    pub fn new(deterministic_suffixes: bool) -> ViewCache {
+        ViewCache {
+            deterministic_suffixes,
+            ..ViewCache::default()
+        }
+    }
+}
+
 /// `sqlite3ColumnsFromExprList` gives the sixth and later result columns of one name a suffix
 /// from `sqlite3_randomness` (a ChaCha20 stream seeded once per process from `/dev/urandom`):
 /// it differs between runs of the same program. Each draw is represented here by a number
