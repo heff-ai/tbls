@@ -46,107 +46,168 @@ fn b64() -> base64::engine::GeneralPurpose {
     base64::engine::general_purpose::STANDARD
 }
 
-fn unsupported(msg: &str) -> Error {
-    Error::Unsupported(format!("SCRAM: {msg}"))
+/// A SCRAM error: xdg-go/scram's text (the conversation's `Step` error, wrapped by the
+/// caller as mongo-go-driver does).
+fn go(msg: impl Into<String>) -> Error {
+    Error::Go(msg.into())
 }
 
-/// One SCRAM conversation.
+/// Go text of bytes (ADR-018: escapes for bytes that are not UTF-8).
+fn text(b: &[u8]) -> String {
+    schema_rs::gostr::from_go_bytes(b).into_owned()
+}
+
+/// xdg-go/scram `parseField(s, k)`.
+fn parse_field<'a>(s: &'a [u8], k: &str) -> Result<&'a [u8]> {
+    let mut prefix = k.as_bytes().to_vec();
+    prefix.push(b'=');
+    s.strip_prefix(prefix.as_slice()).ok_or_else(|| {
+        go(format!(
+            "error parsing '{}' for field '{k}'",
+            text(s)
+        ))
+    })
+}
+
+/// xdg-go/scram `parseFieldBase64`: Go's `base64.StdEncoding.DecodeString` error as is.
+fn parse_field_base64(s: &[u8], k: &str) -> Result<Vec<u8>> {
+    crate::gob64::std_decode(parse_field(s, k)?).map_err(go)
+}
+
+/// The conversation's state (xdg-go/scram `clientState`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum State {
+    First,
+    Final,
+    Done,
+}
+
+/// One SCRAM conversation (xdg-go/scram v1.1.2 `ClientConversation`, minimum 4096
+/// iterations as mongo-go-driver sets it).
 pub struct Client {
     mech: Mechanism,
     password: Vec<u8>,
-    nonce: String,
-    client_first_bare: String,
-    server_signature: Option<Vec<u8>>,
-    completed: bool,
+    nonce: Vec<u8>,
+    client_first_bare: Vec<u8>,
+    server_signature: Vec<u8>,
+    state: State,
+    valid: bool,
 }
 
 impl Client {
     /// Prepare a conversation; `nonce` is the client nonce (base64 of 24 random bytes in xdg).
+    /// `username` and `password` are Go strings (escapes stand for their bytes, ADR-018).
     pub fn new(mech: Mechanism, username: &str, password: &str, nonce: String) -> Result<Self> {
+        let user = schema_rs::gostr::unescape(username);
+        let pass = schema_rs::gostr::unescape(password);
         let password = match mech {
             Mechanism::Sha1 => {
                 // mongoPasswordDigest: hex(md5(username + ":mongo:" + password)).
+                crate::fips::md5()?;
                 let mut h = Md5::new();
-                h.update(username.as_bytes());
+                h.update(&user);
                 h.update(b":mongo:");
-                h.update(password.as_bytes());
+                h.update(&pass);
                 h.finalize()
                     .iter()
                     .map(|b| format!("{b:02x}"))
                     .collect::<String>()
                     .into_bytes()
             }
+            // stringprep.SASLprep.Prepare (NewClient already checked that it succeeds).
             Mechanism::Sha256 => match crate::saslprep::prepare(password) {
-                Ok(p) => p.into_bytes(),
-                Err(_) => return Err(unsupported("a password SASLprep rejects")),
+                Ok(p) => schema_rs::gostr::unescape(&p).into_owned(),
+                Err(crate::saslprep::Failure::Go(e)) => {
+                    return Err(go(format!("error SASLprepping password: {e}")));
+                }
             },
         };
-        let user = username.replace('=', "=3D").replace(',', "=2C");
-        let client_first_bare = format!("n={user},r={nonce}");
+        // encodeName: "=" -> "=3D", "," -> "=2C".
+        let mut first = b"n=".to_vec();
+        for &b in user.iter() {
+            match b {
+                b'=' => first.extend_from_slice(b"=3D"),
+                b',' => first.extend_from_slice(b"=2C"),
+                b => first.push(b),
+            }
+        }
+        first.extend_from_slice(b",r=");
+        first.extend_from_slice(nonce.as_bytes());
         Ok(Self {
             mech,
             password,
-            nonce,
-            client_first_bare,
-            server_signature: None,
-            completed: false,
+            nonce: nonce.into_bytes(),
+            client_first_bare: first,
+            server_signature: Vec::new(),
+            state: State::First,
+            valid: false,
         })
     }
 
     /// The client-first message (the `saslStart` payload).
     pub fn first(&self) -> Vec<u8> {
-        format!("n,,{}", self.client_first_bare).into_bytes()
+        let mut m = b"n,,".to_vec();
+        m.extend_from_slice(&self.client_first_bare);
+        m
     }
 
-    /// True once the server's signature was verified.
+    /// `Conversation.Done()` (what mongo's `Completed` reports): the server-final message
+    /// was handled, successfully or not.
     pub fn completed(&self) -> bool {
-        self.completed
+        self.state == State::Done
+    }
+
+    /// `Conversation.Valid()`: the server proved it knows the credentials.
+    pub fn valid(&self) -> bool {
+        self.valid
     }
 
     /// Answer the next server message (xdg `Conversation.Step`).
     pub fn step(&mut self, server: &[u8]) -> Result<Vec<u8>> {
-        if self.server_signature.is_none() {
-            return self.final_message(server);
+        match self.state {
+            State::First => {
+                self.state = State::Final;
+                self.final_message(server)
+            }
+            State::Final => {
+                self.state = State::Done;
+                self.verify(server)?;
+                Ok(Vec::new())
+            }
+            State::Done => Err(go("Conversation already completed")),
         }
-        self.verify(server)?;
-        Ok(Vec::new())
     }
 
-    fn final_message(&mut self, server_first: &[u8]) -> Result<Vec<u8>> {
-        let sf = std::str::from_utf8(server_first)
-            .map_err(|_| unsupported("server-first message is not UTF-8"))?;
-        let mut nonce = None;
-        let mut salt = None;
-        let mut iters = None;
-        for (i, attr) in sf.split(',').enumerate() {
-            let (k, v) = attr
-                .split_once('=')
-                .ok_or_else(|| unsupported("malformed server-first message"))?;
-            match (i, k) {
-                (0, "r") => nonce = Some(v),
-                (1, "s") => salt = Some(v),
-                (2, "i") => iters = Some(v),
-                (0..=2, _) => return Err(unsupported("unexpected server-first attribute")),
-                _ => {}
-            }
+    fn final_message(&mut self, s1: &[u8]) -> Result<Vec<u8>> {
+        // parseServerFirst.
+        if s1.starts_with(b"m=") {
+            return Err(go("SCRAM message extensions are not supported"));
         }
-        let (Some(nonce), Some(salt), Some(iters)) = (nonce, salt, iters) else {
-            return Err(unsupported("incomplete server-first message"));
+        let fields: Vec<&[u8]> = s1.split(|b| *b == b',').collect();
+        let [f0, f1, f2, ..] = fields.as_slice() else {
+            return Err(go("not enough fields in first server message"));
         };
+        let nonce = parse_field(f0, "r")?;
+        let salt = parse_field_base64(f1, "s")?;
+        let raw = parse_field(f2, "i")?;
+        let iters = crate::gostr::atoi(&text(raw))
+            .map_err(|e| go(format!("error parsing field 'i': {e}")))?;
         if !nonce.starts_with(&self.nonce) {
-            return Err(unsupported("server nonce does not extend the client nonce"));
+            return Err(go("server nonce did not extend client nonce"));
         }
-        let salt = b64()
-            .decode(salt)
-            .map_err(|_| unsupported("bad salt encoding"))?;
-        let iters: u32 = iters
-            .parse()
-            .map_err(|_| unsupported("bad iteration count"))?;
-        if iters < MIN_ITERATIONS {
-            return Err(unsupported("iteration count below the driver's minimum"));
+        if iters < i64::from(MIN_ITERATIONS) {
+            return Err(go(format!("server requested too few iterations ({iters})")));
         }
-        let without_proof = format!("c=biws,r={nonce}");
-        let auth_message = format!("{},{sf},{without_proof}", self.client_first_bare);
+        let iters = u32::try_from(iters).unwrap_or(u32::MAX);
+        let mut without_proof = b"c=biws,r=".to_vec();
+        without_proof.extend_from_slice(nonce);
+        let mut auth_message = self.client_first_bare.clone();
+        auth_message.push(b',');
+        auth_message.extend_from_slice(s1);
+        auth_message.push(b',');
+        auth_message.extend_from_slice(&without_proof);
+        // xdg-go/pbkdf2 starts with crypto/hmac.New(h, password): FIPS 140-only checks.
+        crate::fips::hmac(self.password.len(), self.mech == Mechanism::Sha256)?;
         let (proof, server_sig) = match self.mech {
             Mechanism::Sha1 => {
                 keys::<Hmac<sha1::Sha1>, sha1::Sha1>(&self.password, &salt, iters, &auth_message)?
@@ -158,31 +219,42 @@ impl Client {
                 &auth_message,
             )?,
         };
-        self.server_signature = Some(server_sig);
-        Ok(format!("{without_proof},p={}", b64().encode(proof)).into_bytes())
+        self.server_signature = server_sig;
+        let mut out = without_proof;
+        out.extend_from_slice(b",p=");
+        out.extend_from_slice(b64().encode(proof).as_bytes());
+        Ok(out)
     }
 
-    fn verify(&mut self, server_final: &[u8]) -> Result<()> {
-        let sf = std::str::from_utf8(server_final)
-            .map_err(|_| unsupported("server-final message is not UTF-8"))?;
-        let v = sf
-            .strip_prefix("v=")
-            .ok_or_else(|| unsupported("server-final message without a verifier"))?;
-        let v = v.split(',').next().unwrap_or_default();
-        let got = b64()
-            .decode(v)
-            .map_err(|_| unsupported("bad server signature encoding"))?;
-        if Some(got) != self.server_signature {
-            return Err(unsupported("server signature mismatch"));
+    fn verify(&mut self, s2: &[u8]) -> Result<()> {
+        // parseServerFinal: the verifier, else an "e=" server error.
+        let f0 = s2.split(|b| *b == b',').next().unwrap_or_default();
+        match parse_field_base64(f0, "v") {
+            Ok(v) => {
+                if v != self.server_signature {
+                    return Err(go("server validation failed"));
+                }
+            }
+            Err(_) => {
+                let e = parse_field(f0, "e")?;
+                if !e.is_empty() {
+                    return Err(go(format!("server error: {}", text(e))));
+                }
+                // An empty "e=": no error and no verifier, so the comparison fails.
+                if !self.server_signature.is_empty() {
+                    return Err(go("server validation failed"));
+                }
+            }
         }
-        self.completed = true;
+        self.valid = true;
         Ok(())
     }
 }
 
 fn hmac_of<M: Mac + hmac::digest::KeyInit>(key: &[u8], data: &[u8]) -> Result<Vec<u8>> {
-    let mut m =
-        <M as hmac::digest::KeyInit>::new_from_slice(key).map_err(|_| unsupported("HMAC key"))?;
+    // HMAC takes keys of any length (`new_from_slice` cannot fail for it).
+    let mut m = <M as hmac::digest::KeyInit>::new_from_slice(key)
+        .map_err(|_| go("internal error: HMAC key"))?;
     m.update(data);
     Ok(m.finalize().into_bytes().to_vec())
 }
@@ -207,19 +279,19 @@ fn keys<M: Mac + hmac::digest::KeyInit, H: Digest>(
     password: &[u8],
     salt: &[u8],
     iters: u32,
-    auth_message: &str,
+    auth_message: &[u8],
 ) -> Result<(Vec<u8>, Vec<u8>)> {
     let salted = hi::<M>(password, salt, iters)?;
     let client_key = hmac_of::<M>(&salted, b"Client Key")?;
     let stored_key = H::digest(&client_key).to_vec();
-    let client_sig = hmac_of::<M>(&stored_key, auth_message.as_bytes())?;
+    let client_sig = hmac_of::<M>(&stored_key, auth_message)?;
     let proof: Vec<u8> = client_key
         .iter()
         .zip(&client_sig)
         .map(|(a, b)| a ^ b)
         .collect();
     let server_key = hmac_of::<M>(&salted, b"Server Key")?;
-    let server_sig = hmac_of::<M>(&server_key, auth_message.as_bytes())?;
+    let server_sig = hmac_of::<M>(&server_key, auth_message)?;
     Ok((proof, server_sig))
 }
 
@@ -248,7 +320,7 @@ mod tests {
         assert!(!c.completed());
         c.step(b"v=6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=")
             .unwrap();
-        assert!(c.completed());
+        assert!(c.completed() && c.valid());
     }
 
     /// RFC 5802 section 5 vector, with the password replaced by MongoDB's digest: the digest of
@@ -265,11 +337,37 @@ mod tests {
     }
 
     #[test]
-    fn low_iteration_count_is_unsupported() {
+    fn xdg_error_texts() {
+        let step = |m: &[u8]| {
+            let mut c = Client::new(Mechanism::Sha256, "u", "p", "abc".to_string()).unwrap();
+            match c.step(m) {
+                Err(Error::Go(t)) => t,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(
+            step(b"r=abcdef,s=QUJD,i=100"),
+            "server requested too few iterations (100)"
+        );
+        assert_eq!(step(b"r=xyz,s=QUJD,i=4096"), "server nonce did not extend client nonce");
+        assert_eq!(step(b"r=abc,s=QUJD"), "not enough fields in first server message");
+        assert_eq!(step(b"m=x,r=abc,s=QUJD"), "SCRAM message extensions are not supported");
+        assert_eq!(step(b"x=abc,s=QUJD,i=1"), "error parsing 'x=abc' for field 'r'");
+        assert_eq!(step(b"r=abc,s=QU!D,i=1"), "illegal base64 data at input byte 2");
+        assert_eq!(
+            step(b"r=abcd,s=QUJD,i=x"),
+            "error parsing field 'i': strconv.Atoi: parsing \"x\": invalid syntax"
+        );
         let mut c = Client::new(Mechanism::Sha256, "u", "p", "abc".to_string()).unwrap();
-        assert!(matches!(
-            c.step(b"r=abcdef,s=QUJD,i=100"),
-            Err(Error::Unsupported(_))
-        ));
+        c.step(b"r=abcd,s=QUJD,i=4096").unwrap();
+        match c.step(b"e=other-error") {
+            Err(Error::Go(t)) => assert_eq!(t, "server error: other-error"),
+            other => panic!("{other:?}"),
+        }
+        assert!(c.completed() && !c.valid());
+        match c.step(b"") {
+            Err(Error::Go(t)) => assert_eq!(t, "Conversation already completed"),
+            other => panic!("{other:?}"),
+        }
     }
 }

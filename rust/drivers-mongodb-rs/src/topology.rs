@@ -1134,7 +1134,7 @@ mod tests {
     fn strs(v: &[&str]) -> Bson {
         let mut a = Document::new();
         for (i, s) in v.iter().enumerate() {
-            a.push(&i.to_string(), Bson::String(s.as_bytes().to_vec()));
+            a.push(&i.to_string(), crate::bson::go_str(s));
         }
         Bson::Array(a)
     }

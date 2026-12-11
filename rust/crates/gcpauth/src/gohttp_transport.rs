@@ -7,10 +7,16 @@ use std::time::Duration;
 
 use gohttp::http::{Client, Proxy, Request as GoRequest, Transport as GoTransport};
 
+use crate::cert::ClientCert;
 use crate::http::{ClientProfile, HttpError, LookupFailed, Request, Response, Transport};
 
 /// The real transport. Create one per process (it pools keep-alive connections).
 pub struct GoHttpTransport {
+    /// Clients with a client certificate, per profile and certificate (each with its own
+    /// connection pool, as Go builds a new `http.Client` for them). The error is the
+    /// certificate's load error when it cannot be loaded.
+    #[allow(clippy::type_complexity)]
+    mtls: std::sync::Mutex<Vec<((ClientProfile, ClientCert), (Client, Option<String>))>>,
     auth_default: Client,
     oauth2_default: Client,
     api_impersonate: Client,
@@ -34,6 +40,7 @@ impl GoHttpTransport {
             ..GoTransport::default()
         };
         GoHttpTransport {
+            mtls: std::sync::Mutex::new(Vec::new()),
             auth_default: Client {
                 transport: default.clone(),
                 timeout: Some(Duration::from_secs(30)),
@@ -84,8 +91,48 @@ fn classify(text: &str) -> (bool, bool, bool) {
     (retryable, timeout, temporary)
 }
 
-impl Transport for GoHttpTransport {
-    fn round_trip(&self, req: &Request) -> Result<Response, HttpError> {
+/// A TLS alert or handshake failure that a missing client certificate causes.
+fn missing_cert_failure(text: &str) -> bool {
+    text.contains("remote error: tls: certificate required")
+        || text.contains("remote error: tls: bad certificate")
+        || text.contains("remote error: tls: handshake failure")
+        || text.contains("remote error: tls: unknown certificate")
+}
+
+impl GoHttpTransport {
+    /// The profile's client with `cert` presented when the server asks
+    /// (`TLSClientConfig.GetClientCertificate`).
+    fn mtls_client(&self, p: ClientProfile, cert: &ClientCert) -> (Client, Option<String>) {
+        let Ok(mut m) = self.mtls.lock() else {
+            return (self.client(p).clone(), None);
+        };
+        if let Some((_, c)) = m.iter().find(|((q, k), _)| *q == p && k == cert) {
+            return c.clone();
+        }
+        let base = self.client(p);
+        let (certificates, err) = match cert.tls_certificate() {
+            Ok(c) => (vec![c], None),
+            // Go calls the provider at the handshake and fails it with this error when the
+            // server asks for a certificate; gohttp's certificates are fixed per transport,
+            // so the error is kept and reported if the handshake fails for want of one.
+            Err(e) => (Vec::new(), Some(e)),
+        };
+        let mut transport = base.transport.clone();
+        transport.pool = gohttp::http::ConnPool::default();
+        transport.tls_client_config = Some(gohttp::tls::Config {
+            certificates,
+            get_client_certificate: true,
+            ..gohttp::tls::Config::default()
+        });
+        let c = Client {
+            transport,
+            timeout: base.timeout,
+        };
+        m.push(((p, cert.clone()), (c.clone(), err.clone())));
+        (c, err)
+    }
+
+    fn send(&self, client: &Client, req: &Request) -> Result<Response, HttpError> {
         let mut r = match GoRequest::new(&req.method, &req.url, req.body.clone()) {
             Ok(r) => r,
             Err(gohttp::Error::Go(t)) => return Err(HttpError::NewRequest(t)),
@@ -98,7 +145,7 @@ impl Transport for GoHttpTransport {
             }
             r.header.add(k, v);
         }
-        let mut resp = match self.client(req.profile).do_request(r) {
+        let mut resp = match client.do_request(r) {
             Ok(resp) => resp,
             Err(gohttp::Error::Go(text)) => {
                 let (retryable, timeout, temporary) = classify(&text);
@@ -145,6 +192,32 @@ impl Transport for GoHttpTransport {
             headers,
             body,
         })
+    }
+
+}
+
+impl Transport for GoHttpTransport {
+    fn round_trip(&self, req: &Request) -> Result<Response, HttpError> {
+        self.send(self.client(req.profile), req)
+    }
+
+    fn round_trip_cert(&self, req: &Request, cert: &ClientCert) -> Result<Response, HttpError> {
+        let (client, load_err) = self.mtls_client(req.profile, cert);
+        match (self.send(&client, req), load_err) {
+            (Err(HttpError::Do { text, .. }), Some(e)) if missing_cert_failure(&text) => {
+                Err(HttpError::Do {
+                    text: format!(
+                        "{} {}: {e}",
+                        crate::http::method_title(&req.method),
+                        crate::goquote::quote_str(&req.url)
+                    ),
+                    retryable: false,
+                    timeout: false,
+                    temporary: false,
+                })
+            }
+            (r, _) => r,
+        }
     }
 
     fn lookup_host(&self, host: &str) -> Result<Vec<String>, LookupFailed> {

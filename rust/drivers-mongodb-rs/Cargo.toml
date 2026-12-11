@@ -46,13 +46,16 @@ p521 = { version = "0.14", default-features = false, features = ["arithmetic", "
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 snap = "1"
 ruzstd = { version = "0.9", default-features = false, features = ["std", "hash"] }
+# Go's strings.ToLower (simple case mappings, Go 1.27.3's unicode tables) for option keys
+# and read preference modes; strconv.Quote with Go's IsPrint tables.
+datasource-rs = { path = "../datasource-rs" }
+gojson = { path = "../crates/gojson" }
 # SASLprep's NFKC step (src/saslprep.rs); pure Rust.
 unicode-normalization = "0.1"
 # The Azure identity provider's JSON reply (MONGODB-OIDC).
 serde_json = { version = "1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-datasource-rs = { path = "../datasource-rs" }
 serde_json = "1"
 # The TLS side of the scripted test servers (tests/support/mock.rs): the same pure-Rust rustls
 # and RustCrypto provider gohttp uses on the client side.

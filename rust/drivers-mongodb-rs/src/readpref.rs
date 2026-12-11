@@ -20,12 +20,8 @@ pub enum Mode {
 impl Mode {
     /// `ModeFromString`.
     pub fn parse(s: &str) -> Result<Mode> {
-        if !s.is_ascii() {
-            return Err(Error::Unsupported(
-                "a non-ASCII read preference (Unicode lower-casing)".into(),
-            ));
-        }
-        match s.to_ascii_lowercase().as_str() {
+        // strings.ToLower: Go's simple case mappings (U+212A KELVIN SIGN lowers to 'k').
+        match datasource_rs::gocase::to_lower(s).as_str() {
             "primary" => Ok(Mode::Primary),
             "primarypreferred" => Ok(Mode::PrimaryPreferred),
             "secondary" => Ok(Mode::Secondary),
@@ -82,7 +78,7 @@ impl ReadPref {
             for (i, set) in self.tag_sets.iter().enumerate() {
                 let mut d = Document::new();
                 for (k, v) in set {
-                    d.push(k, Bson::String(v.as_bytes().to_vec()));
+                    d.push(k, crate::bson::go_str(v));
                 }
                 arr.push(&i.to_string(), Bson::Document(d));
             }

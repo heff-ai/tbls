@@ -1240,3 +1240,23 @@ in `research/obligations-proposed-inputs.jsonl`. Their recorded Go bytes cannot 
 other run (Go's ids), so at re-recording their expected stdout/file come from the Rust build,
 after `xlsx_compare` reports `same` against the Go workbook of the same run: they are listed
 as approved deviations (D15), like the ER images of ADR-013.
+
+## ADR-029: SQLite names, FTS5 config views, and writes to the user's database (user decisions, 2026-12-11)
+
+1. **Table and index names are escaped (approved security fix).** go-sqlite3/tbls splice table
+   and index names into SQL unescaped, so a crafted name makes Go run arbitrary SQL, including
+   writes, while reading the schema. Rust escapes names correctly: every legitimate identifier
+   (quotes, brackets, spaces, NUL-free Unicode, keywords) reads its real object; SQL carried in
+   a name is never executed. For such crafted databases Rust's output is the real schema, Go's
+   depends on the injected statement (deliberate deviation).
+2. **FTS5 `%_config` that is a view or virtual table: not dropped.** Go evaluates its rows.
+   Status: under investigation for a narrowly scoped pure-Rust read-only evaluator (or existing
+   pure-Rust components); if a full SQL engine proves necessary, evidence and alternatives go
+   to the user before that work starts. Until then the site keeps its fallback; it is never
+   turned into an error.
+3. **Writes to the database file.** Implemented as Go does: writes the user explicitly asks for
+   through the DSN (`_journal_mode` conversion, `_auto_vacuum`) and creating a missing database
+   file. Not done (approved deviation): incidental housekeeping (WAL checkpoint and removal of
+   `-wal`/`-shm` on close, dot-lock files), provided database consistency, concurrent access,
+   locking correctness and later usability are unaffected; hot-journal recovery stays
+   read-only (D10).

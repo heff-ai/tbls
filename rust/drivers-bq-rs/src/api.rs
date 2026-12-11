@@ -63,6 +63,17 @@ pub struct Api {
     rng: Mutex<u64>,
     /// `GOOGLE_SDK_GO_LOGGING_LEVEL` (the service's `internallog.New(nil)`).
     pub log: goslog::internallog::Logger,
+    /// The client certificate's load error, when it could not be loaded (Go's
+    /// `GetClientCertificate` fails the handshake with it when the server asks for one).
+    cert_error: Option<String>,
+}
+
+/// A TLS alert that a missing client certificate causes.
+fn missing_cert_failure(text: &str) -> bool {
+    text.contains("remote error: tls: certificate required")
+        || text.contains("remote error: tls: bad certificate")
+        || text.contains("remote error: tls: handshake failure")
+        || text.contains("remote error: tls: unknown certificate")
 }
 
 /// `resolvedDefaultEndpoint` with `basePathTemplate` and the universe domain
@@ -401,7 +412,26 @@ impl Api {
             max_attempts,
             rng: Mutex::new(seed),
             log: goslog::internallog::Logger::off(),
+            cert_error: None,
         }
+    }
+
+    /// `defaultBaseTransport(clientCertSource, ...)`: a `TLSClientConfig` whose
+    /// `GetClientCertificate` gives the certificate source's certificate (HTTP/2 stays
+    /// configured).
+    pub fn set_client_cert(&mut self, cert: &gcpauth::cert::ClientCert) {
+        let certificates = match cert.tls_certificate() {
+            Ok(c) => vec![c],
+            Err(e) => {
+                self.cert_error = Some(e);
+                Vec::new()
+            }
+        };
+        self.transport.tls_client_config = Some(gohttp::tls::Config {
+            certificates,
+            get_client_certificate: true,
+            ..gohttp::tls::Config::default()
+        });
     }
 
     fn rand_below(&self, n: u64) -> u64 {
@@ -512,6 +542,11 @@ impl Api {
         }
         if let Some(a) = authz {
             req.header.set("Authorization", &a);
+            // headers.SetAuthHeader: the Regional Access Boundary header for this URL
+            // (`req.URL.String()`), once the background lookup has an answer.
+            if let Some(v) = self.auth.regional_access_boundary(&url_s) {
+                req.header.set("x-allowed-locations", &v);
+            }
         }
         if let Some(r) = referer {
             req.header.set("Referer", r);
@@ -519,6 +554,12 @@ impl Api {
         match self.transport.round_trip(&req) {
             Ok(r) => Ok(r),
             Err(gohttp::Error::Go(inner)) => {
+                // A handshake that failed for want of the certificate that could not be
+                // loaded: Go's handshake fails with the load error.
+                let inner = match &self.cert_error {
+                    Some(e) if missing_cert_failure(&inner) => e.clone(),
+                    _ => inner,
+                };
                 let text = format!("Get {quoted}: {inner}");
                 let retryable = url_error_retryable(&text, &inner);
                 Err(CallError::Go { text, retryable })

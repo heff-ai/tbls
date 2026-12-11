@@ -15,8 +15,9 @@
 //! # Ok::<(), schema_rs::Error>(())
 //! ```
 //!
-//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`, and
-//! `Unsupported(reason)` means the caller must fall back to the Go original.
+//! Errors are [`schema_rs::Error`]: `Go(msg)` is the Go `err.Error()` (exactly for the
+//! common errors). `Unsupported` only carries a recorded Go crash (D7) or what `gonet` /
+//! `gohttp` / `azidentity` answer that way.
 
 #![forbid(unsafe_code)]
 

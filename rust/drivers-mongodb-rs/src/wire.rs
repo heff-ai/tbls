@@ -272,7 +272,7 @@ pub fn client_metadata(app_name: &str) -> Result<Option<Document>> {
     if !app_name.is_empty() {
         d.push(
             "application",
-            Bson::Document(Document::new().with("name", Bson::String(app_name.into()))),
+            Bson::Document(Document::new().with("name", crate::bson::go_str(app_name))),
         );
     }
     d.push(
@@ -310,14 +310,14 @@ pub fn hello_command(
         d.push("loadBalanced", Bson::Boolean(true));
     }
     if let Some(m) = sasl_supported_mechs {
-        d.push("saslSupportedMechs", Bson::String(m.as_bytes().to_vec()));
+        d.push("saslSupportedMechs", crate::bson::go_str(m));
     }
     if let Some(s) = speculative {
         d.push("speculativeAuthenticate", Bson::Document(s));
     }
     let mut arr = Document::new();
     for (i, c) in compressors.iter().enumerate() {
-        arr.push(&i.to_string(), Bson::String(c.as_bytes().to_vec()));
+        arr.push(&i.to_string(), crate::bson::go_str(c));
     }
     d.push("compression", Bson::Array(arr));
     if let Some(m) = client_metadata(app_name)? {

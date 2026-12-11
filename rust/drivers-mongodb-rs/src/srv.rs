@@ -3,7 +3,7 @@
 //! own resolver for these).
 
 use gonet::conf::System;
-use gonet::dns::{LookupError, Transport, lookup_srv, lookup_txt};
+use gonet::dns::{LookupError, Transport, lookup_srv, lookup_txt_bytes};
 use schema_rs::{Error, Result};
 
 /// Where DNS queries go.
@@ -13,7 +13,8 @@ pub enum Resolver {
     System,
     /// Given resolver files and a transport (tests: a local scripted server).
     Custom(Box<(System, Transport)>),
-    /// No DNS at all (unit tests): any lookup is Unsupported.
+    /// No DNS at all (this crate's unit tests).
+    #[cfg(test)]
     None,
 }
 
@@ -28,6 +29,7 @@ impl Resolver {
     }
 
     /// No DNS (unit tests).
+    #[cfg(test)]
     pub fn none() -> Resolver {
         Resolver::None
     }
@@ -49,15 +51,20 @@ impl Resolver {
         match self {
             Resolver::System => Ok((System::load(), Transport::default())),
             Resolver::Custom(c) => Ok((c.0.clone(), c.1.clone())),
-            Resolver::None => Err(Error::Unsupported("DNS lookups disabled".into())),
+            #[cfg(test)]
+            Resolver::None => Err(Error::Go("lookup: DNS disabled in this test".into())),
         }
     }
 
     /// `GetConnectionArgsFromTXT(host)` (lookup errors are ignored, as in Go).
     pub fn connection_args_from_txt(&self, host: &str) -> Result<Vec<String>> {
         let (sys, t) = self.sys()?;
-        let records = match lookup_txt(&sys, &t, host) {
-            Ok(r) => r,
+        // Go's strings keep the records' bytes (ADR-018: escaped here).
+        let records: Vec<String> = match lookup_txt_bytes(&sys, &t, host) {
+            Ok(r) => r
+                .iter()
+                .map(|b| schema_rs::gostr::from_go_bytes(b).into_owned())
+                .collect(),
             Err(LookupError::Dns(_)) => Vec::new(),
             Err(LookupError::Unsupported(s)) => return Err(Error::Unsupported(s)),
         };
@@ -76,13 +83,8 @@ impl Resolver {
             let Some((k, _)) = param.split_once('=') else {
                 return Err(perr("Invalid TXT record"));
             };
-            if !k.is_ascii() {
-                return Err(Error::Unsupported(
-                    "a non-ASCII TXT option key (Unicode lower-casing)".into(),
-                ));
-            }
             if !matches!(
-                k.to_ascii_lowercase().as_str(),
+                datasource_rs::gocase::to_lower(k).as_str(),
                 "authsource" | "replicaset" | "loadbalanced"
             ) {
                 return Err(perr(format!("Cannot specify option '{k}' in TXT record")));
@@ -122,8 +124,8 @@ impl Resolver {
         let trimmed_host = host.strip_suffix('.').unwrap_or(host);
         let mut out = Vec::with_capacity(addrs.len());
         for a in addrs {
-            let target = String::from_utf8(a.target)
-                .map_err(|_| Error::Unsupported("an SRV target that is not UTF-8".into()))?;
+            // Go's string keeps the name's bytes (ADR-018: escaped here).
+            let target = schema_rs::gostr::from_go_bytes(&a.target).into_owned();
             let target = target.strip_suffix('.').unwrap_or(&target).to_string();
             validate_srv_result(&target, trimmed_host).map_err(perr)?;
             out.push(format!("{target}:{}", a.port));
@@ -134,8 +136,8 @@ impl Resolver {
 
 /// `validateSRVResult`.
 fn validate_srv_result(record: &str, input: &str) -> std::result::Result<(), &'static str> {
-    let input = input.to_lowercase();
-    let record = record.to_lowercase();
+    let input = datasource_rs::gocase::to_lower(input);
+    let record = datasource_rs::gocase::to_lower(record);
     let sep_input: Vec<&str> = input.split('.').collect();
     let sep_record: Vec<&str> = record.split('.').collect();
     if sep_record.len() < 2 {

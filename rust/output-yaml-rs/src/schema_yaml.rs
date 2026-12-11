@@ -3,7 +3,7 @@
 
 use crate::error::Result;
 use crate::goyaml::{GoValue, marshal, token::Arena};
-use schema_rs::{Column, Labels, Relation, Schema, Table, TableId};
+use schema_rs::{ColumnId, Labels, Relation, Schema, TableId};
 
 fn s(v: &str) -> GoValue {
     GoValue::Str(v.to_string())
@@ -27,11 +27,23 @@ fn opt_strs(f: &mut Vec<(String, GoValue)>, name: &str, v: &[String]) {
     }
 }
 
+type Nils<'a> = Option<&'a std::collections::BTreeSet<usize>>;
+
+/// Whether element `i` of a `[]*T` is a nil pointer (`schema_rs::NilElements`): encoded as
+/// `null`.
+fn is_nil(nils: Nils<'_>, i: usize) -> bool {
+    nils.is_some_and(|n| n.contains(&i))
+}
+
 /// `schema.Labels` (`[]*Label`, `Label{name, virtual,omitempty}`).
-fn labels(l: &Labels) -> GoValue {
+fn labels(l: &Labels, nils: Nils<'_>) -> GoValue {
     GoValue::Seq(
         l.iter()
-            .map(|x| {
+            .enumerate()
+            .map(|(i, x)| {
+                if is_nil(nils, i) {
+                    return GoValue::Nil;
+                }
                 let mut f = vec![("name".to_string(), s(&x.name))];
                 if x.is_virtual {
                     f.push(("virtual".into(), GoValue::Bool(true)));
@@ -42,14 +54,15 @@ fn labels(l: &Labels) -> GoValue {
     )
 }
 
-fn opt_labels(f: &mut Vec<(String, GoValue)>, l: &Labels) {
+fn opt_labels(f: &mut Vec<(String, GoValue)>, l: &Labels, nils: Nils<'_>) {
     if !l.is_empty() {
-        f.push(("labels".into(), labels(l)));
+        f.push(("labels".into(), labels(l, nils)));
     }
 }
 
 /// `Column.MarshalYAML` (both variants: `Default` is the only difference).
-fn column_value(c: &Column) -> GoValue {
+fn column_value(sc: &Schema, cid: ColumnId) -> GoValue {
+    let c = sc.column(cid);
     let mut f = vec![
         ("name".to_string(), s(&c.name)),
         ("type".to_string(), s(&c.r#type)),
@@ -59,7 +72,11 @@ fn column_value(c: &Column) -> GoValue {
         f.push(("default".into(), s(d)));
     }
     opt_str(&mut f, "extraDef", &c.extra_def);
-    opt_labels(&mut f, &c.labels);
+    opt_labels(
+        &mut f,
+        &c.labels,
+        sc.nil_elements().column_labels.get(&cid),
+    );
     opt_str(&mut f, "comment", &c.comment);
     GoValue::Marshal(Box::new(GoValue::Struct(f)))
 }
@@ -72,7 +89,9 @@ fn opt_ptr_str(v: &Option<String>) -> GoValue {
 }
 
 /// `Table.MarshalYAML`.
-fn table_value(sc: &Schema, t: &Table) -> GoValue {
+fn table_value(sc: &Schema, tid: TableId) -> GoValue {
+    let t = sc.table(tid);
+    let nils = sc.nil_elements();
     let mut f = vec![
         ("name".to_string(), s(&t.name)),
         ("type".to_string(), s(&t.r#type)),
@@ -83,7 +102,7 @@ fn table_value(sc: &Schema, t: &Table) -> GoValue {
         GoValue::Seq(
             t.columns
                 .iter()
-                .map(|&c| column_value(sc.column(c)))
+                .map(|&c| column_value(sc, c))
                 .collect(),
         ),
     ));
@@ -133,7 +152,11 @@ fn table_value(sc: &Schema, t: &Table) -> GoValue {
         let v = t
             .triggers
             .iter()
-            .map(|tr| {
+            .enumerate()
+            .map(|(i, tr)| {
+                if is_nil(nils.table_triggers.get(&tid), i) {
+                    return GoValue::Nil;
+                }
                 let mut f = vec![
                     ("name".to_string(), s(&tr.name)),
                     ("def".to_string(), s(&tr.def)),
@@ -145,7 +168,7 @@ fn table_value(sc: &Schema, t: &Table) -> GoValue {
         f.push(("triggers".into(), GoValue::Seq(v)));
     }
     opt_str(&mut f, "def", &t.def);
-    opt_labels(&mut f, &t.labels);
+    opt_labels(&mut f, &t.labels, nils.table_labels.get(&tid));
     if !t.referenced_tables.is_empty() {
         let names: Vec<String> = t
             .referenced_tables
@@ -192,7 +215,7 @@ pub fn schema_value(sc: &Schema) -> GoValue {
         GoValue::Seq(
             sc.tables
                 .iter()
-                .map(|&t| table_value(sc, sc.table(t)))
+                .map(|&t| table_value(sc, t))
                 .collect(),
         ),
     ));
@@ -226,7 +249,11 @@ pub fn schema_value(sc: &Schema) -> GoValue {
         let v = sc
             .enums
             .iter()
-            .map(|e| {
+            .enumerate()
+            .map(|(i, e)| {
+                if is_nil(Some(&sc.nil_elements().enums), i) {
+                    return GoValue::Nil;
+                }
                 GoValue::Struct(vec![
                     ("name".into(), s(&e.name)),
                     ("values".into(), strs(e.values.as_deref().unwrap_or(&[]))),
@@ -250,12 +277,13 @@ pub fn schema_value(sc: &Schema) -> GoValue {
         }
         f.push(("driver".into(), GoValue::Struct(df)));
     }
-    opt_labels(&mut f, &sc.labels);
+    opt_labels(&mut f, &sc.labels, Some(&sc.nil_elements().schema_labels));
     if !sc.viewpoints.is_empty() {
         let v = sc
             .viewpoints
             .iter()
-            .map(|vp| {
+            .enumerate()
+            .map(|(vi, vp)| {
                 let mut f = Vec::new();
                 opt_str(&mut f, "id", &vp.id);
                 f.push(("name".into(), s(&vp.name)));
@@ -269,7 +297,11 @@ pub fn schema_value(sc: &Schema) -> GoValue {
                     let g = vp
                         .groups
                         .iter()
-                        .map(|g| {
+                        .enumerate()
+                        .map(|(gi, g)| {
+                            if is_nil(sc.nil_elements().viewpoint_groups.get(&vi), gi) {
+                                return GoValue::Nil;
+                            }
                             let mut f = vec![
                                 ("name".to_string(), s(&g.name)),
                                 ("desc".to_string(), s(&g.desc)),
@@ -296,25 +328,23 @@ pub fn schema_value(sc: &Schema) -> GoValue {
 /// (the scanner's `[]rune`), and a quoted one (`strconv.Quote`: `\xff`) decodes each to the
 /// rune of the same number (U+00FF). The strings are mapped to those values before encoding,
 /// so the encoder sees valid UTF-8, as Go's printer does after the re-parse. Outside, Go
-/// writes the bytes as they are when `raw_outside` (the caller writes the escapes as bytes):
-/// a plain scalar keeps its escapes, and a quoted one is `strconv.Quote` of Go's bytes
-/// (`\xNN` per invalid byte), which the encoder cannot write: `fix` receives the text the
-/// encoder writes for it and Go's, for the caller to replace ([`apply_quote_fixes`]). Without
-/// `raw_outside` such a scalar is not ported. Map keys are treated like values, and a map
-/// whose keys hold escapes is ordered by Go's bytes (goccy sorts `map[string]V` keys as Go
-/// strings).
+/// writes the bytes as they are (the caller writes the escapes as bytes): a plain scalar keeps
+/// its escapes, and a quoted one is `strconv.Quote` of Go's bytes (`\xNN` per invalid byte),
+/// which the encoder cannot write: such a scalar is encoded as a unique placeholder the
+/// encoder quotes, and `fix` receives the placeholder's quoted text and Go's, for the caller
+/// to replace ([`apply_quote_fixes`]). Map keys are treated like values, and a map whose keys
+/// hold escapes is ordered by Go's bytes (goccy sorts `map[string]V` keys as Go strings).
 pub(crate) fn go_bytes_value(
     v: GoValue,
     in_marshal: bool,
-    raw_outside: bool,
     fix: &mut Vec<(String, String)>,
 ) -> Result<GoValue> {
     use schema_rs::gostr::{go_bytes, has_escapes};
     Ok(match v {
-        GoValue::Str(x) => GoValue::Str(go_bytes_str(x, in_marshal, raw_outside, fix)?),
+        GoValue::Str(x) => GoValue::Str(go_bytes_str(x, in_marshal, fix)),
         GoValue::Seq(xs) => GoValue::Seq(
             xs.into_iter()
-                .map(|x| go_bytes_value(x, in_marshal, raw_outside, fix))
+                .map(|x| go_bytes_value(x, in_marshal, fix))
                 .collect::<Result<_>>()?,
         ),
         GoValue::Map(xs) if xs.iter().any(|(k, _)| has_escapes(k)) => {
@@ -326,8 +356,8 @@ pub(crate) fn go_bytes_value(
                 xs.into_iter()
                     .map(|(k, x)| {
                         Ok((
-                            go_bytes_str(k, in_marshal, raw_outside, fix)?,
-                            go_bytes_value(x, in_marshal, raw_outside, fix)?,
+                            go_bytes_str(k, in_marshal, fix),
+                            go_bytes_value(x, in_marshal, fix)?,
                         ))
                     })
                     .collect::<Result<_>>()?,
@@ -335,57 +365,38 @@ pub(crate) fn go_bytes_value(
         }
         GoValue::Map(xs) => GoValue::Map(
             xs.into_iter()
-                .map(|(k, x)| Ok((k, go_bytes_value(x, in_marshal, raw_outside, fix)?)))
+                .map(|(k, x)| Ok((k, go_bytes_value(x, in_marshal, fix)?)))
                 .collect::<Result<_>>()?,
         ),
         GoValue::Struct(xs) => GoValue::Struct(
             xs.into_iter()
-                .map(|(k, x)| Ok((k, go_bytes_value(x, in_marshal, raw_outside, fix)?)))
+                .map(|(k, x)| Ok((k, go_bytes_value(x, in_marshal, fix)?)))
                 .collect::<Result<_>>()?,
         ),
-        GoValue::Marshal(x) => {
-            GoValue::Marshal(Box::new(go_bytes_value(*x, true, raw_outside, fix)?))
-        }
+        GoValue::Marshal(x) => GoValue::Marshal(Box::new(go_bytes_value(*x, true, fix)?)),
         other => other,
     })
 }
 
 /// One string of [`go_bytes_value`].
-fn go_bytes_str(
-    x: String,
-    in_marshal: bool,
-    raw_outside: bool,
-    fix: &mut Vec<(String, String)>,
-) -> Result<String> {
+fn go_bytes_str(x: String, in_marshal: bool, fix: &mut Vec<(String, String)>) -> String {
     use schema_rs::gostr::{go_bytes, go_lossy, has_escapes};
     if !has_escapes(&x) {
-        return Ok(x);
+        return x;
     }
     let lossy = go_lossy(&x).into_owned();
+    // goccy decides on Go's string, whose invalid bytes `range` reads as U+FFFD each.
     let quoted = crate::goyaml::token::is_need_quoted(&lossy).unwrap_or(true);
     if !in_marshal {
-        if !raw_outside {
-            if !quoted {
-                return Ok(x);
-            }
-            return Err(crate::Error::Unsupported(
-                "YAML of text that is not UTF-8 outside a MarshalYAML value".into(),
-            ));
-        }
         if quoted {
-            // The encoder quotes the escapes as runes (\U0010ffNN); Go quotes the bytes.
-            if !crate::goyaml::token::is_need_quoted(&x).unwrap_or(true) {
-                return Err(crate::Error::Unsupported(
-                    "YAML quoting of text that is not UTF-8".into(),
-                ));
-            }
-            let ours = crate::goyaml::gostr::go_quote(&x);
-            let go = strconv_quote_bytes(&go_bytes(&x));
-            if !fix.iter().any(|(o, _)| *o == ours) {
-                fix.push((ours, go));
-            }
+            // A placeholder the encoder quotes (a leading `@` is a reserved indicator),
+            // replaced afterwards by Go's `strconv.Quote` of the bytes.
+            let placeholder = format!("@tbls-go-bytes-quote-{}@", fix.len());
+            let ours = crate::goyaml::gostr::go_quote(&placeholder);
+            fix.push((ours, strconv_quote_bytes(&go_bytes(&x))));
+            return placeholder;
         }
-        return Ok(x);
+        return x;
     }
     if quoted {
         // strconv.Quote writes each invalid byte as \xNN; the re-parse decodes it to the
@@ -407,9 +418,9 @@ fn go_bytes_str(
                 i += 1;
             }
         }
-        Ok(out)
+        out
     } else {
-        Ok(lossy)
+        lossy
     }
 }
 
@@ -443,27 +454,22 @@ pub(crate) fn strconv_quote_bytes(b: &[u8]) -> String {
     out
 }
 
-/// Replaces each quoted scalar the encoder wrote for text that is not UTF-8 by Go's
+/// Replaces each placeholder the encoder quoted for text that is not UTF-8 by Go's
 /// `strconv.Quote` of its bytes (see [`go_bytes_value`]).
 pub(crate) fn apply_quote_fixes(mut out: String, fix: &[(String, String)]) -> Result<String> {
     for (ours, go) in fix {
-        if !out.contains(ours.as_str()) {
-            return Err(crate::Error::Unsupported(
-                "YAML quoting of text that is not UTF-8 (scalar not found)".into(),
-            ));
-        }
         out = out.replace(ours.as_str(), go);
     }
     Ok(out)
 }
 
 /// The value to encode for `v` of `sc` (see [`go_bytes_value`]).
-fn encodable(sc: &Schema, v: GoValue) -> Result<GoValue> {
+fn encodable(sc: &Schema, v: GoValue, fix: &mut Vec<(String, String)>) -> Result<GoValue> {
     if !sc.holds_go_bytes() {
         return Ok(v);
     }
     let _go_bytes = schema_rs::gostr::Scope::new(true);
-    go_bytes_value(v, false, false, &mut Vec::new())
+    go_bytes_value(v, false, fix)
 }
 
 /// `(*yaml.YAML).OutputSchema`: the bytes `tbls out -t yaml` writes.
@@ -472,13 +478,15 @@ fn encodable(sc: &Schema, v: GoValue) -> Result<GoValue> {
 /// syntax error from re-parsing a `MarshalYAML` result with mixed line breaks.
 pub fn output_schema(sc: &Schema) -> Result<Vec<u8>> {
     let mut arena = Arena::new();
-    let v = encodable(sc, schema_value(sc))?;
-    Ok(marshal(&mut arena, &v)?.into_bytes())
+    let mut fix = Vec::new();
+    let v = encodable(sc, schema_value(sc), &mut fix)?;
+    Ok(apply_quote_fixes(marshal(&mut arena, &v)?, &fix)?.into_bytes())
 }
 
 /// `(*yaml.YAML).OutputTable`.
 pub fn output_table(sc: &Schema, t: TableId) -> Result<Vec<u8>> {
     let mut arena = Arena::new();
-    let v = encodable(sc, table_value(sc, sc.table(t)))?;
-    Ok(marshal(&mut arena, &v)?.into_bytes())
+    let mut fix = Vec::new();
+    let v = encodable(sc, table_value(sc, t), &mut fix)?;
+    Ok(apply_quote_fixes(marshal(&mut arena, &v)?, &fix)?.into_bytes())
 }

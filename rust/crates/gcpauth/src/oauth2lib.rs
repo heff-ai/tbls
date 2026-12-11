@@ -613,8 +613,7 @@ pub fn credentials_from_json_with_params(
             // implementation; x/oauth2's own error wording differs where both fail.
             let opts = crate::authlib::DetectOptions {
                 scopes: scopes.to_vec(),
-                audience: String::new(),
-                use_self_signed_jwt: false,
+                ..Default::default()
             };
             let creds = crate::authlib::read_credentials_file_json(ctx, json, &opts)?;
             Arc::new(Reuse::new(

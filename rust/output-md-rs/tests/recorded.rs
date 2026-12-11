@@ -575,10 +575,10 @@ fn doc_command_matches_recorded() {
     assert_eq!(n, 30);
 }
 
-/// Without an ER image writer, `doc` declines (before any side effect) whenever Go would
-/// render images.
+/// Without an ER image writer (a caller error: `tbls doc` always passes one), `doc` fails
+/// before any side effect whenever Go would render images.
 #[test]
-fn doc_without_image_writer_is_unsupported() {
+fn doc_without_image_writer_is_an_error() {
     let mut c = config("test_tbls.yml", vec![ConfigOption::DocPath("out/x".into())]);
     let m = manifest();
     let e = m
@@ -594,7 +594,7 @@ fn doc_without_image_writer_is_unsupported() {
     };
     let mut stdout = Vec::new();
     let r = doc(&s, &c, true, true, None, &env, &mut stdout);
-    assert!(matches!(r, Err(Error::Unsupported(_))), "{r:?}");
+    assert!(matches!(r, Err(Error::Go(_))), "{r:?}");
     assert!(stdout.is_empty());
     assert!(!cwd.join("out").exists());
 }

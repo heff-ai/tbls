@@ -8,8 +8,8 @@
 //! `github.com/pmezard/go-difflib` (unified diff) in [`difflib`].
 //!
 //! The embedded templates are ported as code; user templates (`templates.md.*` in the
-//! config) return [`Error::Unsupported`], as does everything else not reproduced, always
-//! before any side effect, so the caller can fall back to the Go original.
+//! config) run on `crates/gotemplate` (output-rs `tmpl`). Nothing falls back to Go:
+//! [`Error::Unsupported`] only carries a recorded Go crash (`godiag`, D7).
 
 pub mod difflib;
 mod doc;

@@ -9,6 +9,8 @@
 
 use std::time::Duration;
 
+use crate::cert::ClientCert;
+
 /// Which Go `*http.Client` the library code uses for a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClientProfile {
@@ -110,6 +112,105 @@ pub trait Transport: Send + Sync {
 
     /// `(&net.Resolver{}).LookupHost(ctx, host)`; Err on any failure.
     fn lookup_host(&self, host: &str) -> Result<Vec<String>, LookupFailed>;
+
+    /// [`Transport::round_trip`] on the profile's client with a TLS configuration whose
+    /// `GetClientCertificate` returns `cert` (mTLS: the X.509 external-account token
+    /// exchange, the impersonation client with a certificate source). `cert` is never
+    /// [`ClientCert::Command`] (resolved by [`WithClientCert`]). A transport that cannot
+    /// present client certificates must fail (never send the request without it).
+    fn round_trip_cert(&self, req: &Request, cert: &ClientCert) -> Result<Response, HttpError> {
+        let _ = cert;
+        Err(HttpError::Do {
+            text: format!(
+                "{} {}: this transport cannot present a TLS client certificate",
+                method_title(&req.method),
+                crate::goquote::quote_str(&req.url)
+            ),
+            retryable: false,
+            timeout: false,
+            temporary: false,
+        })
+    }
+}
+
+/// The method as `url.Error` prints it (`POST` -> `Post`).
+pub fn method_title(m: &str) -> String {
+    let lower = m.to_lowercase();
+    let mut c = lower.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => String::new(),
+    }
+}
+
+/// A transport whose every request presents a client certificate when the server asks (Go's
+/// `http.Client` built with `TLSClientConfig.GetClientCertificate`).
+pub struct WithClientCert {
+    pub inner: std::sync::Arc<dyn Transport>,
+    cert: ClientCert,
+    env: std::sync::Arc<dyn crate::Env>,
+    resolved: std::sync::OnceLock<Result<ClientCert, String>>,
+}
+
+impl WithClientCert {
+    pub fn new(ctx: &crate::Ctx, cert: ClientCert) -> WithClientCert {
+        WithClientCert {
+            inner: ctx.http.clone(),
+            cert,
+            env: ctx.env.clone(),
+            resolved: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// A context whose transport is this one.
+    pub fn ctx(ctx: &crate::Ctx, cert: ClientCert) -> crate::Ctx {
+        crate::Ctx {
+            http: std::sync::Arc::new(WithClientCert::new(ctx, cert)),
+            ..ctx.clone()
+        }
+    }
+}
+
+impl Transport for WithClientCert {
+    fn round_trip(&self, req: &Request) -> Result<Response, HttpError> {
+        // The metadata server's own client never has the certificate.
+        if matches!(
+            req.profile,
+            ClientProfile::Metadata | ClientProfile::MetadataCtx1s
+        ) {
+            return self.inner.round_trip(req);
+        }
+        // A SecureConnect helper command (google.golang.org/api's source) runs once, before
+        // the first request (Go: at the first handshake asking for a certificate) and its
+        // certificate is kept.
+        let cert = self.resolved.get_or_init(|| match &self.cert {
+            ClientCert::Command(cmd) => {
+                crate::cert::run_helper_env(self.env.as_ref(), cmd).map(ClientCert::Pem)
+            }
+            c => Ok(c.clone()),
+        });
+        match cert {
+            Ok(c) => self.inner.round_trip_cert(req, c),
+            Err(e) => Err(HttpError::Do {
+                text: format!(
+                    "{} {}: {e}",
+                    method_title(&req.method),
+                    crate::goquote::quote_str(&req.url)
+                ),
+                retryable: false,
+                timeout: false,
+                temporary: false,
+            }),
+        }
+    }
+
+    fn lookup_host(&self, host: &str) -> Result<Vec<String>, LookupFailed> {
+        self.inner.lookup_host(host)
+    }
+
+    fn round_trip_cert(&self, req: &Request, cert: &ClientCert) -> Result<Response, HttpError> {
+        self.inner.round_trip_cert(req, cert)
+    }
 }
 
 /// Go `url.QueryEscape`.

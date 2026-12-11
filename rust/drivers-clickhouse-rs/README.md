@@ -17,9 +17,11 @@ packets, LZ4-compressed blocks, the Native block format), the HTTP protocol (`sr
 and client-side `?` binding (`src/bind.rs`). TLS and HTTP are `crates/gohttp` (Go's
 `crypto/tls` / `crypto/x509` / `net/http` on rustls + RustCrypto); dial and DNS texts are
 `crates/gonet`. Other dependencies: `cityhash-rs` (CityHash v1.0.2, the checksum of
-compressed blocks; `no_std`, no dependencies) and `miniz_oxide` (zlib, already in gohttp's
-tree). `cargo tree -e normal,build --target all`: no `*-sys` crate besides `windows-sys`, no
-`cc`, `ring`, `aws-lc`, OpenSSL or WASM.
+compressed blocks; `no_std`, no dependencies), `miniz_oxide` (zlib, already in gohttp's
+tree), `ruzstd` (ZSTD frames, as databricks/mongodb/snowflake use it) and
+`brotli-decompressor` (`Content-Encoding: br`; pure Rust, its only dependency is
+`alloc-no-stdlib`/`alloc-stdlib`). `cargo tree -e normal,build --target all`: no `*-sys`
+crate besides `windows-sys`, no `cc`, `ring`, `aws-lc`, OpenSSL or WASM.
 
 ```rust
 use drivers_clickhouse_rs::ClickHouse;
@@ -52,7 +54,8 @@ driver.analyze(&mut s)?;
   `Conn::server()`, `Conn::revision()`; `http::HttpConn::open(&Options, addr)`
   (`dialHttp`), `ping()`, `query(sql, &[args])`.
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
-  `err.Error()`; `Error::Unsupported(reason)` means: fall back to the Go original.
+  `err.Error()`; `Error::Unsupported` only passes on a recorded Go crash or gohttp's TLS
+  1.0/1.1 refusal (see "No Go fallback").
 
 ## DSN parameters (clickhouse-go `fromDSN`)
 
@@ -97,10 +100,12 @@ specify`, `https without TLS`, ...):
 - An end-of-stream packet instead of the server's hello: Go returns from the handshake
   without an error and without the revision check, and the connection goes on at revision
   54460 (reproduced).
-- The server's time zone (native hello, HTTP hello query) is checked as clickhouse-go's
-  `timezone.Load` does: `UTC`, `Local`, the empty name, `Fixed/UTC±HH:MM:SS` and the zones
-  of Go 1.27.3's embedded tzdata (`src/tznames.txt`) are accepted; any other name declines
-  (Go fails with `could not load time location: ...`, depending on the system's zoneinfo).
+- The server's time zone (native hello, HTTP hello query) is loaded as clickhouse-go's
+  `timezone.Load` does: `Fixed/UTC±HH:MM:SS`, else `time.LoadLocation` (`ZONEINFO`, the
+  system zoneinfo, Go's embedded tzdata; `crates/tbls-expr`), with Go's errors
+  (`handshake: failed to decode server hello from <addr> (conn_id=1): could not load time
+  location: unknown time zone X`, `failed to query server hello: failed to load timezone
+  from server hello query: ...`).
 
 ## HTTP protocol (`ch+http://`, `ch+https://`)
 
@@ -156,48 +161,64 @@ String)))`, named `Tuple`, `Enum16`, `DateTime64(6, 'Asia/Tokyo')`, `Decimal256`
   failures, refused connections, ...) through `crates/gonet` (Go's resolver and dialer); `clickhouse [dsn parse]: https without TLS` for
   `ch+https://` without `secure`; `not found table '<name>'`.
 
-## Unsupported (falls back to Go)
+## No Go fallback (wave 11, 2026-12-11)
 
-Each is `Error::Unsupported`, because Go's output is not determined or not reproduced:
+Nothing in this crate hands a run back to Go. Where clickhouse-go's behaviour was not
+reproduced before, the port now does what Go does (ledger section P8 in
+`rust/research/feature-parity-ledger.md`):
 
-- `debug=true` (any true `strconv.ParseBool` value): clickhouse-go's slog debug log on
-  stdout (`time=... level=DEBUG msg=...` for every packet, and `level=ERROR msg="connection
-  error"` for every address that fails to connect, so this declines before dialing) is not
-  ported (user-configurable logging, ADR-019: to do before `app lift`).
-- Go's map order decides: two parameters failing with different errors; several settings
-  with a native query exception (Go sends the settings in map order and the server reports
-  the first it rejects); `connection_open_strategy=random` with several hosts.
-- Exceptions in answer to the ping on ClickHouse 24 (`Database x does not exist`, sent after
-  the addendum, then the server closes): Go races it with `stdDriver.Ping`'s health check
-  and prints either the exception or `driver: bad connection` (fixture `01_empty.1`). On
-  25.8 the exception comes in the handshake and is reproduced.
-- On the native protocol, a connection that succeeded with `conn_max_lifetime` under one
-  second (Go's health check at `Ping` and at each query races with it; dial and handshake
-  errors are still reproduced; the HTTP transport has no such check and runs in Rust), a
-  negative `dial_timeout` (native and HTTP: the dial deadline is already past), and a
-  negative `read_timeout` once the handshake succeeded (the ping's read deadline is past;
-  dial, TLS and handshake errors are reproduced; over HTTP net/http ignores a non-positive
-  `ResponseHeaderTimeout` and the run is in Rust).
-- Over HTTP, a response that fails to parse (`net/http: HTTP/1.x transport connection
-  broken: ...`), except a TLS alert record (`malformed HTTP response "\x15\x03..."`, a TLS
-  port answering the request): from a server that speaks first (a MySQL port, ...) Go's
-  `readLoop` can parse the greeting before `writeLoop` writes the request, and then prints
-  the bare error, a write error or `Unsolicited response received on idle HTTP channel` at
-  random (seen 10/8/2 in 20 runs of Go `./tbls` against a MySQL port).
-- A server time zone outside Go's embedded tzdata (see above).
-- ZSTD-compressed frames (native with `network_compression_method=ZSTD` and compression
-  on: no pure-Rust zstd decoder is linked) and `compress=br` over HTTP (no brotli decoder).
-- Results whose Go output depends on Go's map order in the referenced-tables loop: a table
-  referenced from two different tables (e.g. same-named views in two other databases), or
-  several entries failing on different missing names (fixtures `09_cross_db_random`).
-- An exception after the first result block (Go's `rows.Next` then picks at random between
-  the error and the buffered blocks; e.g. `max_result_rows=1` on native, a mid-stream HTTP
-  exception), totals/extremes, I/O errors and timeouts after the dial (Go's texts carry
-  connection ids, addresses and the local port), connection errors gonet or gohttp decline
-  (Go's cgo resolver; TLS servers with a P-521 key, only CBC, RSA key exchange or DHE suites,
-  or requesting a client certificate, ...), a first HTTP block that fails to decode without an exception
-  block, settings for servers older than revision 54429, non-UTF-8 strings, column types
-  `src/column.rs` does not know in a block.
+- `debug=true` (`src/slog.rs`): clickhouse-go's `newStdoutDebugLogger`, a Go `log/slog`
+  `TextHandler` on stdout at DEBUG, line for line (`time=<local RFC 3339 ms> level=...
+  msg=... conn_id=1 remote_addr=... protocol=native|http ...`, slog's quoting): the std
+  driver's `connection error` per failed address and its connection-state lines, the
+  handshake, `unsupported clickhouse version`, ping, `sending query` / `sending data block`
+  / `data block received` / `profile info received` / `query progress` / `profile events
+  received` / `server logs received` / `end of stream received`, `server exception
+  received`, read and decode errors, and over HTTP `querying server info via HTTP` / `HTTP
+  query` and, with LZ4/ZSTD, the end-of-stream `HTTP read data: decode error ...` line
+  (Go prints that error with `%+v`, i.e. ch-go's stack frames with file paths of its build
+  machine; the port prints the message chain only).
+- `database/sql`'s pool around the connection (`src/clickhouse.rs` `Pool`): the health check
+  before the ping and each query (`ConnMaxLifetime` exceeded, a readable or closed socket:
+  `clickhouse: connection check failed: ...`), `ResetSession`, `driver.ErrBadConn` for broken
+  connections (`io.EOF`, `EPIPE`, `ECONNRESET`, `net.OpError`) and `DB.retry` (twice cached or
+  new, once new, then `driver: bad connection`), with new connections numbered as
+  `globalConnID` does; so `conn_max_lifetime` under a second runs as in Go.
+- Native compression: ZSTD frames (`ruzstd`) with ch-go's frame checks and texts; HTTP
+  `compress=br` (any level) and `Content-Encoding: br` (`brotli-decompressor`), deflate with
+  `compress/zlib`'s texts.
+- Column types: every type `column.Type.Column` accepts is parsed and decoded
+  (`src/column.rs`), values as the std driver hands them to `Scan` (Nullable dereferenced,
+  `uuid.UUID` and `decimal.Decimal` through `driver.Valuer`), scanned with `convertAssign`'s
+  rules and texts (`sql: Scan error on column index N, name "x": ...`): numbers and bools into
+  strings via `asString`, times via `RFC3339Nano` in the column's / server's zone, enum names,
+  `driver.Bool` conversions, `[]string` from `Array(String|FixedString|Enum|LowCardinality)`.
+  Only the values of the self-describing `Dynamic` / `JSON` / `QBit` / `SharedVariant` types
+  are not decoded (an error; see the ledger: no `system.*` column tbls reads has them).
+- Results: totals and extremes blocks as `rows.Next` delivers them (extremes rows count as
+  data, a totals block ends the rows); an exception or broken stream after the first block
+  ends the result without an error (tbls never reads `rows.Err()`; Go drops a random number
+  of buffered blocks, the port keeps every block read before the error, ADR-026); text that
+  is not UTF-8 is carried as Go's bytes (ADR-018).
+- Go's random or map orders, fixed (ADR-026): `connection_open_strategy=random` tries the
+  hosts in order (one of Go's draws), DSN parameters and settings in sorted order (the first
+  failing one is reported), an exception answering the ping on ClickHouse 24 is printed
+  (Go prints it or, when its health check wins the race, `driver: bad connection`), a broken
+  HTTP response of a server that speaks first prints the parse error.
+- Negative `dial_timeout` / `read_timeout`: a deadline already past (`dial tcp ...: i/o
+  timeout`, `ping: failed to read packet from ... (conn_id=1, age=0s): read: read tcp
+  L->R: i/o timeout`).
+- Wire errors with clickhouse-go's prefixes (`query processing: failed to read first block
+  packet from <addr> (conn_id=N): ...`, `read data: failed to decode block from ...`,
+  `send data: connection broken (EPIPE) to ...`, `ping: failed to read packet ...`), ch-go's
+  frame texts (`read next block: header: EOF`, `mismatch: corrupted data: ...`, `data size
+  should be ...`), `clickhouse [Decode]:  custom serialization for column X. not supported by
+  clickhouse-go driver`, `query setting X has unsupported data type` (servers before revision
+  54429); client-side binding is all of `bind.go` for string arguments (quotes, comments,
+  `\?`, `$N`).
+
+`Unsupported` is only passed on from `gonet` / `gohttp` (a recorded Go crash, or TLS 1.0/1.1
+which awaits the user's decision, P5).
 
 ## Proof
 
@@ -265,8 +286,8 @@ errors with a negative `read_timeout` or sub-second `conn_max_lifetime`.
   or `TBLS_CH_PORT=19000` for the throwaway `w7-ch` server of the same version, which is what
   this wave used so the shared server stays untouched): builds every `tests/fixtures/sql/*.sql` case on the server, analyzes each
   `-- dsn:` URL and compares `to_json_output(false/true)` byte for byte with what the Go
-  probe printed, or the exact Go error text, or `Unsupported` for the cases in
-  `unsupported.txt`. It creates and drops `tblsch*` databases and functions only; while
+  probe printed, or the exact Go error text, or (the cases in `unsupported.txt`, where Go's
+  output is random) any of Go's outputs. It creates and drops `tblsch*` databases and functions only; while
   `12_functions` runs, its functions also appear in other databases' analyses (UDFs are
   global), so do not run it during an `app replay`. Optional `TBLS_CASES=a,b` filter.
 - Unit tests for DSN parsing and errors, `strconv` / `time.ParseDuration` texts, credential
@@ -279,5 +300,20 @@ See `tests/fixtures/README.md` to regenerate the expected outputs.
 
 The referenced-tables loop ranges over the dependencies in the server's row order (one of
 Go's map orders): no decline for several referencing tables or several missing dependencies
-any more (unit tests in `src/clickhouse.rs`). Still declined: `connection_open_strategy=random`
-with several hosts (a user-chosen random host, not map order), `debug=true`.
+any more (unit tests in `src/clickhouse.rs`).
+
+## Wave 11 proof (2026-12-11)
+
+`tests/probes/w11_p8_ch.py.txt` (Go `./tbls` vs the front door with `TBLS_RUST_NO_FALLBACK=1`,
+compose ClickHouse 24.4; the log's clock, the server's own ProfileEvents/progress counts,
+the client's ephemeral port and Go's `%+v` stack frames masked; cases where Go's output is
+random accept any of Go's outputs): 36 cases — debug native/HTTP/LZ4/ZSTD/failing hosts/
+lifetimes, ZSTD frames native and HTTP, brotli, gzip/deflate, `connection_open_strategy=random`,
+`conn_max_lifetime=100ms`, missing databases, extremes, `max_result_rows`, `max_block_size`,
+settings and parameter errors, negative timeouts, session time zones — 36 identical.
+`tests/probes/cases.py.txt` re-run on the compose server (DSNs rewritten to it): 170 cases,
+165 identical, 0 declined; the 5 others are Go's random outputs (debug clock, a random host,
+the ping race) and dburl's `%#v` heap pointer (datasource-rs). Unit tests: slog lines and
+times, Duration texts, time zones, scans (`convertAssign`), values (big ints, decimals,
+floats, times, enums), ZSTD frames, binding.
+

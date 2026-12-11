@@ -278,6 +278,16 @@ impl Xlsx<'_> {
             self.set_header(w, sheet, r, &header);
             r += 1;
             for (i, trg) in t.triggers.iter().enumerate() {
+                if self
+                    .s
+                    .nil_elements()
+                    .table_triggers
+                    .get(&tid)
+                    .is_some_and(|n| n.contains(&i))
+                {
+                    // `trg.Name` of a nil *Trigger (D7).
+                    return Err(Error::Unsupported(godiag::crash::nil_dereference()));
+                }
                 string_with_border(w, sheet, r + i, 1, &trg.name);
                 string_with_border(w, sheet, r + i, 2, &trg.def);
             }
@@ -306,10 +316,12 @@ fn string_with_border(
 ///   missing, else `mkdir <dir>/excl_<clock><random>: ...`. The port makes `excl_1`,
 ///   `excl_2`, ... (the first free name), so its message names a fixed path (ADR-028).
 /// - `OutputSchema` creates `tbls.xlsx<random>` with `os.CreateTemp`, has excl write the
-///   workbook into it, reads it back and never removes it: the copy stays behind (ADR-015).
-///   When it cannot be created Go dereferences a nil `*os.File`: the port records that
-///   crash (`panic: runtime error: invalid memory address or nil pointer dereference`,
-///   exit 2; ADR-024) and returns `Unsupported` with the reason. When writing the copy fails
+///   workbook into it, reads it back and never removes it: Go leaves a copy of the schema
+///   in the temporary directory. The port creates and writes it the same way (so the same
+///   failures happen) and then removes it: a deliberate deviation (privacy, ADR-019 style;
+///   README "Deviations"). When it cannot be created Go dereferences a nil `*os.File`: the
+///   port records that crash (`panic: runtime error: invalid memory address or nil pointer
+///   dereference`, exit 2; ADR-024). When writing the copy fails
 ///   (the directory is full) Go has already failed staging the parts there (exit 1): the
 ///   port returns `write <dir>/tbls.xlsx<random>: <errno text>` and removes the partial copy
 ///   (ADR-028).
@@ -391,13 +403,9 @@ fn temp_files(
     bytes: &[u8],
     create: &mut dyn FnMut(&std::path::Path) -> std::io::Result<Box<dyn std::io::Write>>,
 ) -> Result<()> {
-    // Error texts name the directory as Go prints it; a name that is not UTF-8 is not
-    // reproduced.
-    let dir_text = || {
-        dir.to_str()
-            .map(str::to_string)
-            .ok_or_else(|| Error::Unsupported("xlsx: temporary directory name is not UTF-8".into()))
-    };
+    // Error texts name the directory as Go prints it: Go's bytes, escaped where they are
+    // not UTF-8 (`schema_rs::gostr`; cmd-rs prints them as bytes).
+    let dir_text = || -> Result<String> { Ok(dir_go_text(dir)) };
     // An errno without a Go text (none on the platforms tbls ships for) gets the Rust text:
     // both fail on the same call, so the meaning and the exit code are kept.
     let go_error = |op: &str, path: &str, e: &std::io::Error| {
@@ -452,8 +460,9 @@ fn temp_files(
                 // <dir>/excl_.../xl/worksheets/sheet1.xml.tmp: no space left on device`);
                 // the port fails too, naming the file it could not write, and removes the
                 // partial copy (ADR-028).
+                // Go leaves the copy behind; the port does not (privacy, see above).
+                let _ = std::fs::remove_file(&p);
                 if let Err(e) = written {
-                    let _ = std::fs::remove_file(&p);
                     let d = dir_text()?;
                     return Err(go_error("write", &join_text(&d, &name), &e));
                 }
@@ -465,6 +474,19 @@ fn temp_files(
     }
     // tf is nil: tf.Name() dereferences it.
     Err(Error::Unsupported(godiag::crash::nil_dereference()))
+}
+
+/// `os.TempDir()` as Go prints it in an error: its bytes, escaped where they are not UTF-8.
+fn dir_go_text(dir: &std::path::Path) -> String {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        schema_rs::gostr::from_go_bytes(dir.as_os_str().as_bytes()).into_owned()
+    }
+    #[cfg(not(unix))]
+    {
+        dir.to_string_lossy().into_owned()
+    }
 }
 
 /// Random decimal suffixes, like `os.CreateTemp`'s `strconv.FormatUint(uint64(rand.Uint32()), 10)`
@@ -509,30 +531,35 @@ mod tests {
         let base = std::env::temp_dir().join(format!("output-xlsx-rs-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).expect("mkdir");
-        go_temp_files_in(&base, b"PK").expect("temp files");
-        go_temp_files_in(&base, b"PK2").expect("temp files");
-        let mut names: Vec<String> = std::fs::read_dir(&base)
-            .expect("read_dir")
-            .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().to_string()))
-            .collect();
-        names.sort();
-        assert_eq!(names.len(), 2, "{names:?}");
-        for n in &names {
+        // The copy is created as Go creates it (name, 0600, the workbook's bytes) and
+        // removed again (Go leaves it behind; privacy deviation).
+        let mut seen = Vec::new();
+        for bytes in [&b"PK"[..], b"PK2"] {
+            let mut create = |p: &std::path::Path| -> std::io::Result<Box<dyn std::io::Write>> {
+                let f = create_temp(p)?;
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let m = std::fs::metadata(p).expect("meta").permissions().mode();
+                    assert_eq!(m & 0o777, 0o600);
+                }
+                seen.push(p.to_path_buf());
+                Ok(Box::new(f))
+            };
+            temp_files(&base, bytes, &mut create).expect("temp files");
+        }
+        assert_eq!(seen.len(), 2);
+        for p in &seen {
+            let n = p.file_name().expect("name").to_string_lossy().to_string();
             let digits = n.strip_prefix("tbls.xlsx").expect("prefix");
             assert!(
                 !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()),
                 "{n}"
             );
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                let m = std::fs::metadata(base.join(n))
-                    .expect("meta")
-                    .permissions()
-                    .mode();
-                assert_eq!(m & 0o777, 0o600);
-            }
+            assert!(!p.exists(), "the copy is left behind: {}", p.display());
         }
+        go_temp_files_in(&base, b"PK3").expect("temp files");
+        assert_eq!(std::fs::read_dir(&base).expect("read_dir").count(), 0);
         // Go: `stat <dir>: no such file or directory` (exit 1).
         let missing = base.join("missing");
         match go_temp_files_in(&missing, b"PK") {
@@ -627,17 +654,36 @@ mod tests {
                 .flatten()
                 .map(|e| e.file_name())
                 .collect();
-            go_temp_files_in(&unclean, b"PK-unclean").expect("temp files");
-            let copies: Vec<_> = std::fs::read_dir(&base)
+            let mut copy = None;
+            let mut create = |p: &std::path::Path| -> std::io::Result<Box<dyn std::io::Write>> {
+                copy = Some(p.to_path_buf());
+                Ok(Box::new(create_temp(p)?))
+            };
+            temp_files(&unclean, b"PK-unclean", &mut create).expect("temp files");
+            assert!(copy.is_some_and(|p| !p.exists()));
+            let after: Vec<_> = std::fs::read_dir(&base)
                 .expect("ls")
                 .flatten()
-                .filter(|e| !before.contains(&e.file_name()))
+                .map(|e| e.file_name())
                 .collect();
-            assert_eq!(copies.len(), 1);
-            assert_eq!(
-                std::fs::read(copies[0].path()).expect("copy"),
-                b"PK-unclean"
-            );
+            assert_eq!(before, after);
+        }
+        // A temporary directory whose name is not UTF-8: Go's bytes in the error, escaped.
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            let mut b = base.as_os_str().as_bytes().to_vec();
+            b.extend_from_slice(b"/x\xff");
+            let missing = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&b));
+            match go_temp_files_in(&missing, b"PK") {
+                Err(Error::Go(m)) => {
+                    let mut want = b"stat ".to_vec();
+                    want.extend_from_slice(&b);
+                    want.extend_from_slice(b": no such file or directory");
+                    assert_eq!(schema_rs::gostr::unescape(&m).into_owned(), want);
+                }
+                other => panic!("{other:?}"),
+            }
         }
         // The excl_ directories are gone again.
         assert!(!base.join("excl_1").exists());

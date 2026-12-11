@@ -41,7 +41,8 @@ driver.analyze(&mut s)?;
   Some(&mut FedAuth))`, `query`, `exec`, `negotiated()`), `azuread::validate` (the connector's
   `validateParameters`).
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
-  `err.Error()`; `Error::Unsupported(reason)` means: fall back to the Go original.
+  `err.Error()`; `Error::Unsupported` only carries a recorded Go crash or another crate's
+  refusal (see "No Go fallback").
 
 ## Connection (go-mssqldb v1.11.2)
 
@@ -119,7 +120,12 @@ credential per workflow, matched case-sensitively as Go's `switch` does: other s
 service principal with secret or PEM certificate, managed identity (IMDS, App Service;
 `user id` = client ID, `resource id`), workload identity, client assertion, username/password
 (`applicationclientid`), environment, default chain, `ActiveDirectoryServicePrincipalAccessToken`
-(security token library).
+(security token library), and since wave 11 also `ActiveDirectoryInteractive` (browser
+sign-in on the authority of the server's STS URL, ADR-020), `ActiveDirectoryDeviceCode`,
+`ActiveDirectoryAzCli` / `ActiveDirectoryAzureDeveloperCli` (the `az` / `azd` CLIs, ADR-020;
+the connection's tenant), `ActiveDirectoryAzurePipelines` (service connection, system token)
+and `ActiveDirectoryOnBehalfOf` (secret, PEM/PKCS#12 certificate or client assertion), each
+as azidentity builds it. An STS URL without `/` is go-mssqldb's `[:-1]` slice panic (D7).
 
 ## Faithfulness notes (all kept from Go)
 
@@ -143,41 +149,49 @@ service principal with secret or PEM certificate, managed identity (IMDS, App Se
   `OBJECT_NAME`).
 - Relations have no `def`, and the cardinality stays unset.
 
-## Unsupported (falls back to Go)
+## No Go fallback (wave 11, 2026-12-11)
 
-- External programs and browsers (ADR-020, awaiting the user's approval):
-  `fedauth=ActiveDirectoryAzCli`, `ActiveDirectoryAzureDeveloperCli`,
-  `ActiveDirectoryInteractive`, `ActiveDirectoryDeviceCode`, and `DefaultAzureCredential`
-  (also `ActiveDirectoryDefault`, `ActiveDirectoryIntegrated`) when the chain reaches
-  `AzureCLICredential` (Environment, WorkloadIdentity and ManagedIdentity all unavailable).
-- Not ported: `ActiveDirectoryAzurePipelines`, `ActiveDirectoryOnBehalfOf`; managed identity
-  on Service Fabric / Azure Arc / Azure ML / Cloud Shell; PKCS#12 client certificates and
-  non-RSA keys; regional and ADFS authorities; federated (WS-Trust) user realms;
-  `AZURE_SDK_GO_LOGGING=all`; see `crates/azidentity/README.md` for response shapes that
-  decline.
-- `columnencryption=true` (Always Encrypted: go-mssqldb then describes parameter
-  encryption); EPA (`epa enabled`) with NTLM over TLS 1.2 (needs `tls-unique`); TLS
-  verification with a server name containing `:` (`setupTLSCommonName`: ported in
-  `connect.rs` but unproved, no IPv6 here); `.der` files Go's x509 parser rejects (asn1
-  texts); a TLS handshake with `packet size` below 4096 (go-mssqldb fails
-  nondeterministically).
-- TLS errors without a reproduced Go text: in `InsecureSkipVerify` setups any rustls
-  protocol error; in verifying setups a failed read inside PRELOGIN packets (`cannot read
-  handshake packet: ...`, e.g. `tlsmin=1.3` against a TLS 1.2 server) because
-  `gohttp::tls` formats socket errors itself (see "Needs other crates").
-- ADO / ODBC connection strings (dburl never produces them; `azuresql:///db` with no host
-  becomes `sqlserver:?...`, which go-mssqldb parses as one), connection-string keys that
-  differ only in case (also through `strings.ToLower`, e.g. `İ` and `i`, KELVIN SIGN and `k`)
-  or several duplicate keys (Go reports one at random), `time.Duration` overflows of huge
-  timeouts, `ZONEINFO` with `timezone`, non-UTF-8 SQL Browser data.
-- `AZURE_*`, `IDENTITY_*`, `MSI_*`, `IMDS_*`, `SYSTEM_ACCESSTOKEN` or `MSSQL_USE_EPA` values that
-  are not UTF-8 (decided in `cmd-rs/src/source.rs`).
-- Dial errors gonet declines (Go's cgo resolver, ...), parallel `multiSubnetFailover` dials
-  that fail with different texts (Go reports the last to arrive), I/O errors after login,
-  malformed or unexpected TDS streams (`Invalid TDS stream: ...`), RETURNVALUE tokens,
-  `text` / `ntext` / `image` / `sql_variant` result columns (none of `drivers/mssql`'s
-  queries returns them), `varchar` bytes that are not UTF-8 in a Unicode-only collation.
-- `keepAlive` is parsed but not applied to the socket (no effect on output).
+Nothing in this crate hands a run back to Go any more (ledger section P8 in
+`rust/research/feature-parity-ledger.md`):
+
+- Connection strings: ADO (`key=value;...`, `"`-quoted values, ADO synonyms, `server=tcp:h,port`)
+  and ODBC (`odbc:`, braced values, Go's error texts with byte indexes) besides the URL form;
+  values whose percent-decoding is not UTF-8 are kept as go-mssqldb's `[]rune` sees them.
+- Always Encrypted (`columnencryption=true`): COLUMNENCRYPTION in LOGIN7, the server's
+  acknowledgement, CEK tables and crypto metadata in COLMETADATA / RETURNVALUE, and before
+  each query with arguments the `sp_describe_parameter_encryption` RPC (`@tsql`, `@params`)
+  that go-mssqldb's `encryptArgs` sends (it takes the pending session reset). Catalog-view
+  parameters need no encryption; a parameter that would (none in tbls' queries) fails as Go
+  without a key provider: `no provider found for key store <name>`; an encrypted result
+  column likewise (`decryptColumn`). Proved live against SQL Server 2019 (identical output).
+- Result types `text`, `ntext`, `image`, `sql_variant` (`readLongLenType`,
+  `readVariantType`) and RETURNVALUE tokens (read and dropped, as tbls asks for no output
+  parameters); `varchar` bytes that are not UTF-8 in a Unicode-only collation as Go's bytes
+  (ADR-018).
+- TLS: `setupTLSCommonName` (a server name with `:` and a `certificate`: InsecureSkipVerify
+  plus the common-name check and verification with the file as intermediates); the
+  `InsecureSkipVerify` rustls config offers Go's key exchanges and, under
+  `GODEBUG=fips140=on|only|debug` (`gohttp::fips140_mode`), Go's FIPS 140-3 set only (no
+  X25519, AES-GCM suites); rustls failures as crypto/tls texts (`remote error: tls: ...`);
+  a TLS handshake with `packet size` below 4096 prints Go's usual outcome (`... invalid
+  packet size, it is longer than buffer size`; Go sometimes prints `... EOF` instead).
+- `time.Duration` overflows of huge timeouts wrap as in Go (a negative dial timeout means no
+  dial deadline, a non-positive connection timeout none); `timezone` with `ZONEINFO` loads as
+  `time.LoadLocation`; SQL Browser for a zoned IPv6 host; non-UTF-8 Browser data
+  (`strings.ToUpper` per Go: U+FFFD per invalid byte); parallel `multiSubnetFailover` dials
+  report the last address's error (deterministic, one of Go's outcomes).
+- Errors: socket I/O after the dial as Go's `net.OpError` texts (`read tcp L->R: read:
+  connection reset by peer`, `i/o timeout`, `EOF`), malformed streams as go-mssqldb's
+  `Invalid TDS stream: ...`, `convertAssign` texts for scans of other types, `sql: unknown
+  driver` for an unknown database/sql driver name; Go's panics (an empty ENCRYPTION option,
+  an SSPI token without integrated auth, an empty peer certificate list, an STS URL without
+  `/`) are recorded crashes (D7, `godiag`).
+- OPEN (an error, not a fallback): `epa enabled` with NTLM over TLS 1.2 needs the
+  `tls-unique` channel binding (the client Finished message), which the rustls-based stacks
+  do not expose; over TLS 1.3 nothing changes.
+
+`Unsupported` is only passed on from `gonet` / `gohttp` / `azidentity` (recorded Go crashes,
+or gohttp's TLS 1.0/1.1 refusal, which awaits the user's decision, P5).
 
 ## Needs other crates (not changed here)
 
@@ -186,13 +200,14 @@ service principal with secret or PEM certificate, managed identity (IMDS, App Se
   self-generated certificate is v1, so this crate keeps its own rustls verifier for those
   setups (`tls.rs`). (2) `net_op_error` ignores a `GoIoError` returned by a custom `Socket`
   (it formats every read error as a `net.OpError` from the addresses), so Go texts such as
-  `cannot read handshake packet: EOF` from the PRELOGIN wrapper decline in verifying setups.
+  `cannot read handshake packet: EOF` from the PRELOGIN wrapper were declined in verifying
+  setups (before wave 11; the GoIoError text is now passed through, `Transport::io_error`).
 
 ## Needs live verification
 
 No Azure account or Windows domain here; everything below was proved against scripted
 servers only: Entra ID token, OpenID configuration and instance discovery responses of real
-tenants (shapes beyond those scripted may decline), IMDS and App Service on real Azure
+tenants (shapes beyond those scripted fail with azidentity's texts), IMDS and App Service on real Azure
 resources, workload identity on AKS, the FEDAUTH exchange with Azure SQL Database / Fabric
 (FEDAUTHINFO from a real gateway, the redirect connection policy's routing ENVCHANGE), NTLM
 against a real domain controller-backed SQL Server, SQL Server Browser on Windows, and
@@ -240,6 +255,19 @@ the converters, query texts) always run.
 
 `cargo run --example analyze -- <tbls dsn> [--inline]` prints the JSON (or the error) for one
 DSN.
+
+## Wave 11 proof (2026-12-11)
+
+`tests/probes/w11_p8_ms.py.txt` (Go `./tbls` vs the front door with
+`TBLS_RUST_NO_FALLBACK=1`, compose SQL Server 2019): Always Encrypted on (twice), packet size
+512 with and without TLS, `GODEBUG=fips140=on` with and without `encrypt=true`, wrapping
+dial / connection timeouts, `timezone` with `ZONEINFO`, `hostnameincertificate` with `:`,
+`multisubnetfailover`, a non-UTF-8 `app name`: 15 cases, 15 identical. `tests/live.rs`
+(`TBLS_LIVE_DB=1`): every case identical to Go's recorded outputs (`ms_testdb-packet-512`
+now expects the deterministic text). Unit tests: ADO / ODBC strings against go-mssqldb's
+`msdsn.Parse` results, non-UTF-8 query values, timeout wrapping, text / ntext / image /
+sql_variant / RETURNVALUE parsing, Always Encrypted metadata, `strings.ToUpper` of bytes,
+scans.
 
 ## Wave 9 (2026-12-11)
 

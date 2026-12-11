@@ -2,45 +2,22 @@
 //! `strconv.Quote` (`%q`), `strconv.Atoi` and its `NumError` texts, `url.QueryUnescape` /
 //! `url.PathUnescape` and their `EscapeError` texts, `strconv.ParseBool`.
 
-use schema_rs::{Error, Result};
+use schema_rs::Result;
 
-/// `strconv.Quote` for text it reproduces exactly (ASCII, and non-ASCII letters, digits and
-/// common punctuation, which Go prints as is); other text is Unsupported.
+/// `strconv.Quote` (`%q`) of a Go string: `s` holds Go's bytes, bytes that are not UTF-8
+/// as `schema_rs::gostr` escapes (ADR-018); quoted with Go 1.27.3's printability tables
+/// (`gojson::quote`), an invalid byte as `\xNN`. Always `Ok`.
 pub fn quote(s: &str) -> Result<String> {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\x07' => out.push_str("\\a"),
-            '\x08' => out.push_str("\\b"),
-            '\x0c' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\x0b' => out.push_str("\\v"),
-            c if c.is_ascii_control() => out.push_str(&format!("\\x{:02x}", c as u32)),
-            c if c.is_ascii() => out.push(c),
-            c if c.is_alphanumeric() => out.push(c),
-            _ => {
-                return Err(Error::Unsupported(
-                    "Go's %q quoting of a non-ASCII character outside letters and digits".into(),
-                ));
-            }
-        }
-    }
-    out.push('"');
-    Ok(out)
+    Ok(gojson::quote_bytes_str(&schema_rs::gostr::unescape(s)))
 }
 
 /// `strconv.Atoi` (64-bit `int`): the value, or the `*NumError` text.
 pub fn atoi(s: &str) -> std::result::Result<i64, String> {
-    // An empty text means Go's quoting of `s` is not reproduced.
     let bad = |what: &str| -> String {
-        quote(s)
-            .map(|q| format!("strconv.Atoi: parsing {q}: {what}"))
-            .unwrap_or_default()
+        format!(
+            "strconv.Atoi: parsing {}: {what}",
+            gojson::quote_bytes_str(&schema_rs::gostr::unescape(s))
+        )
     };
     let b = s.as_bytes();
     if b.is_empty() {
@@ -74,10 +51,12 @@ fn unhex(c: u8) -> Option<u8> {
     }
 }
 
-/// Go `url.unescape` in query-component (`plus`) or path-segment mode: the bytes, or the
-/// `EscapeError` text (`invalid URL escape "%zz"`).
+/// Go `url.unescape` in query-component (`plus`) or path-segment mode over the Go bytes of
+/// `s`: the bytes, or the `EscapeError` text (`invalid URL escape "%zz"`, the three bytes
+/// as Go slices them).
 pub fn unescape_bytes(s: &str, plus: bool) -> std::result::Result<Vec<u8>, String> {
-    let b = s.as_bytes();
+    let b = schema_rs::gostr::unescape(s);
+    let b: &[u8] = &b;
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
@@ -89,11 +68,10 @@ pub fn unescape_bytes(s: &str, plus: bool) -> std::result::Result<Vec<u8>, Strin
                 ) else {
                     let rest = b.get(i..).unwrap_or_default();
                     let bad = rest.get(..3.min(rest.len())).unwrap_or_default();
-                    let bad = String::from_utf8_lossy(bad).into_owned();
-                    return Err(match quote(&bad) {
-                        Ok(q) => format!("invalid URL escape {q}"),
-                        Err(_) => String::new(),
-                    });
+                    return Err(format!(
+                        "invalid URL escape {}",
+                        gojson::quote_bytes_str(bad)
+                    ));
                 };
                 out.push(h << 4 | l);
                 i += 3;
@@ -112,11 +90,11 @@ pub fn unescape_bytes(s: &str, plus: bool) -> std::result::Result<Vec<u8>, Strin
     Ok(out)
 }
 
-/// [`unescape_bytes`] as a Rust string: an escape error is `Err(Some(text))` (empty text when
-/// it cannot be reproduced), bytes that are not UTF-8 are `Err(None)`.
-pub fn unescape(s: &str, plus: bool) -> std::result::Result<String, Option<String>> {
-    let b = unescape_bytes(s, plus).map_err(Some)?;
-    String::from_utf8(b).map_err(|_| None)
+/// [`unescape_bytes`] as a Rust string (bytes that are not UTF-8 as `schema_rs::gostr`
+/// escapes, ADR-018), or the escape error text.
+pub fn unescape(s: &str, plus: bool) -> std::result::Result<String, String> {
+    let b = unescape_bytes(s, plus)?;
+    Ok(schema_rs::gostr::from_go_bytes(&b).into_owned())
 }
 
 /// `strconv.ParseBool`.

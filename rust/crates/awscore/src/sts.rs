@@ -178,13 +178,15 @@ fn credentials(out: &Val) -> Result<Credentials, String> {
 /// `time.Time{}` in Unix nanoseconds (saturated: before any clock this port meets).
 pub const ZERO_TIME: i64 = i64::MIN;
 
-/// `AssumeRoleProvider.Retrieve`.
+/// `AssumeRoleProvider.Retrieve` (`duration_seconds` Some), or a direct `sts.AssumeRole`
+/// call without `DurationSeconds` (None: the member is omitted and STS applies its default
+/// of one hour, as gosnowflake's WIF role chaining does).
 pub fn assume_role(
     rt: &Runtime,
     sts: &Client,
     role_arn: &str,
     session_name: &str,
-    duration_seconds: i64,
+    duration_seconds: Option<i64>,
     external_id: Option<&str>,
 ) -> OpResult<Credentials> {
     let session = if session_name.is_empty() {
@@ -192,22 +194,33 @@ pub fn assume_role(
     } else {
         session_name.to_string()
     };
-    let mut members = vec![
-        ("DurationSeconds", (duration_seconds as i32).to_string()),
-        ("RoleArn", role_arn.to_string()),
-        ("RoleSessionName", session),
-    ];
-    if let Some(e) = external_id {
-        members.push(("ExternalId", e.to_string()));
-    }
     let req = sts_request(
         "AssumeRole",
-        form("AssumeRole", &members),
+        assume_role_form(role_arn, session, duration_seconds, external_id),
         false,
         Vec::new(),
     );
     let out = call(rt, sts, &req, "AssumeRole")?;
     credentials(&out).map_err(|t| OpError::Go(GoError::text(t)))
+}
+
+/// The awsQuery body of `AssumeRole`.
+fn assume_role_form(
+    role_arn: &str,
+    session: String,
+    duration_seconds: Option<i64>,
+    external_id: Option<&str>,
+) -> String {
+    let mut members = Vec::new();
+    if let Some(d) = duration_seconds {
+        members.push(("DurationSeconds", (d as i32).to_string()));
+    }
+    members.push(("RoleArn", role_arn.to_string()));
+    members.push(("RoleSessionName", session));
+    if let Some(e) = external_id {
+        members.push(("ExternalId", e.to_string()));
+    }
+    form("AssumeRole", &members)
 }
 
 /// `WebIdentityRoleProvider.Retrieve`.
@@ -270,6 +283,26 @@ mod tests {
                 ]
             ),
             "Action=AssumeRole&DurationSeconds=900&RoleSessionName=a+b&Version=2011-06-15"
+        );
+    }
+
+    /// `stscreds.AssumeRoleProvider` always sends `DurationSeconds`; gosnowflake's WIF role
+    /// chaining calls `sts.AssumeRole` without it (nil `*int32`: the member is not
+    /// serialized).
+    #[test]
+    fn assume_role_duration_as_go() {
+        assert_eq!(
+            assume_role_form("arn:aws:iam::1:role/r", "s".into(), Some(900), None),
+            "Action=AssumeRole&DurationSeconds=900&RoleArn=arn%3Aaws%3Aiam%3A%3A1%3Arole%2Fr&RoleSessionName=s&Version=2011-06-15"
+        );
+        assert_eq!(
+            assume_role_form(
+                "arn:aws:iam::1:role/r",
+                "identity-federation-session".into(),
+                None,
+                None
+            ),
+            "Action=AssumeRole&RoleArn=arn%3Aaws%3Aiam%3A%3A1%3Arole%2Fr&RoleSessionName=identity-federation-session&Version=2011-06-15"
         );
     }
 }

@@ -583,7 +583,7 @@ pub fn output_config(config: &Config, s: &Schema) -> Result<Vec<u8>> {
     // ADR-018: the table and column names of the comments are written as Go's bytes.
     let _go_bytes = schema_rs::gostr::Scope::new(true);
     let mut fix = Vec::new();
-    let v = crate::schema_yaml::go_bytes_value(config_value(&c), false, true, &mut fix)?;
+    let v = crate::schema_yaml::go_bytes_value(config_value(&c), false, &mut fix)?;
     let out = crate::schema_yaml::apply_quote_fixes(marshal(&mut arena, &v)?, &fix)?;
     Ok(schema_rs::gostr::unescape_buffer(out.into_bytes()))
 }

@@ -30,6 +30,8 @@ use crate::funcs as f;
 pub struct Rendered {
     pub out: String,
     pub err: Option<Error>,
+    /// `out` escapes bytes that are not UTF-8 outside a Go-bytes scope ([`scope_form`]).
+    pub raw: bool,
 }
 
 // ---------------------------------------------------------------------------------------
@@ -76,36 +78,70 @@ pub fn read_template(path: &str, cwd: Option<&Path>) -> Result<String> {
     let mut buf = Vec::new();
     file.read_to_end(&mut buf)
         .map_err(|e| path_error("read", path, &e))?;
-    String::from_utf8(buf)
-        .map_err(|_| Error::Unsupported(format!("template {path} is not valid UTF-8")))
+    // Go's bytes, in gotemplate's form (escapes for bytes that are not UTF-8).
+    Ok(gotemplate::gobytes::from_bytes(&buf))
 }
 
 /// Go `template.Must(template.New(name).Funcs(output.Funcs(dict)).Parse(text))` then
-/// `Execute(wr, data)`. A parse error makes Go panic in `template.Must` with the error
-/// (`panic: <err.Error()>`): recorded as a crash (ADR-024) before anything is written.
+/// `Execute(wr, data)`, `text` as [`read_template`] gives it. A parse error makes Go panic in
+/// `template.Must` with the error (`panic: <err.Error()>`): recorded as a crash (ADR-024)
+/// before anything is written. Text that is not UTF-8 (in the template or the schema, ADR-018)
+/// is Go's bytes throughout ([`Rendered::raw`]).
 pub fn execute<'a>(name: &str, text: &str, dict: &'a Dict, data: Val<'a>) -> Result<Rendered> {
-    let t = match Template::new(name).funcs(funcs(dict)).parse(text) {
+    let t = match Template::new(name)
+        .funcs(funcs(dict))
+        .parse_go_bytes(&gotemplate::gobytes::to_bytes(text))
+    {
         Ok(t) => t,
         Err(gotemplate::Error::Go(e)) => {
             return Err(Error::Unsupported(godiag::crash::panic(e)));
         }
         Err(gotemplate::Error::Unsupported(u)) => return Err(Error::Unsupported(u)),
     };
-    if schema_rs::gostr::active() {
-        // ADR-018: the schema holds text that is not UTF-8. A template's `len`, `slice`,
-        // `index` and `printf` would have to see Go's bytes; crates/gotemplate does not yet.
-        return Err(Error::Unsupported(
-            "a user template over text that is not UTF-8".into(),
-        ));
-    }
-    let (out, err) = t.execute(Some(data));
+    let (out, err) = t.execute_bytes(Some(data));
+    let (out, raw) = scope_form(out);
     match err {
-        None => Ok(Rendered { out, err: None }),
+        None => Ok(Rendered {
+            out,
+            err: None,
+            raw,
+        }),
         Some(gotemplate::Error::Go(e)) => Ok(Rendered {
             out,
             err: Some(Error::Go(e)),
+            raw,
         }),
         Some(gotemplate::Error::Unsupported(u)) => Err(Error::Unsupported(u)),
+    }
+}
+
+/// Go's bytes `b` as the outputs carry text: inside a `schema_rs::gostr::Scope` escapes are
+/// bytes; outside, valid UTF-8 is plain text and anything else is escaped with `raw` set (the
+/// writer must turn every escape into its byte).
+pub fn scope_form(b: Vec<u8>) -> (String, bool) {
+    if schema_rs::gostr::active() {
+        return (schema_rs::gostr::from_go_bytes(&b).into_owned(), false);
+    }
+    match String::from_utf8(b) {
+        Ok(s) => (s, false),
+        Err(e) => (
+            schema_rs::gostr::from_go_bytes(e.as_bytes()).into_owned(),
+            true,
+        ),
+    }
+}
+
+/// Go `%q` of a template name, as text/template's errors quote it.
+pub fn quote_name(name: &str) -> String {
+    gotemplate::fmt::quote(name)
+}
+
+/// The bytes to write for `out` ([`scope_form`]).
+pub fn write_form(out: &str, raw: bool) -> std::borrow::Cow<'_, [u8]> {
+    if raw {
+        schema_rs::gostr::unescape(out)
+    } else {
+        schema_rs::gostr::go_bytes(out)
     }
 }
 
@@ -356,15 +392,51 @@ fn null_struct<'a>(t: &str, v: Val<'a>, valid: bool) -> Val<'a> {
     Val::struct_(ty(t), vec![v, b_val(valid)])
 }
 
-/// Viewpoint and group table names are normalized in place by Go while the outputs are
-/// produced; a template reading them would see either form.
-fn check_normalized(s: &Schema, names: &[String]) -> Result<(), CallErr> {
-    if names.iter().any(|n| s.normalize_table_name(n) != *n) {
-        return Err(CallErr::Unsupported(
-            "viewpoint table names that Go normalizes in place while rendering".into(),
-        ));
-    }
-    Ok(())
+thread_local! {
+    /// The viewpoints whose groups' table names Go has normalized in place so far
+    /// (`SeparateTablesThatAreIncludedOrNot` aliases `g.Tables`; dot and md do it for each
+    /// viewpoint they render, before its template runs), by address.
+    static NORMALIZED_GROUPS: RefCell<std::collections::HashSet<usize>> =
+        RefCell::new(std::collections::HashSet::new());
+}
+
+thread_local! {
+    /// The viewpoints whose `Groups` hold nil elements (`schema_rs::NilElements`), by address,
+    /// with the positions: [`register_nil_groups`].
+    static NIL_GROUPS: RefCell<HashMap<usize, std::collections::BTreeSet<usize>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// Records the nil viewpoint groups of `s` (Go keeps a nil `*ViewpointGroup` from JSON
+/// `null`), for the outputs that only get a `&Viewpoint` ([`nil_group`]).
+pub fn register_nil_groups(s: &Schema) {
+    NIL_GROUPS.with(|m| {
+        let mut m = m.borrow_mut();
+        for (vi, set) in &s.nil_elements().viewpoint_groups {
+            if let Some(v) = s.viewpoints.get(*vi) {
+                m.insert(v as *const _ as usize, set.clone());
+            }
+        }
+    });
+}
+
+/// Whether group `g` of `v` is a nil pointer in Go ([`register_nil_groups`]).
+pub fn nil_group(v: &schema_rs::Viewpoint, g: usize) -> bool {
+    NIL_GROUPS.with(|m| {
+        m.borrow()
+            .get(&(v as *const _ as usize))
+            .is_some_and(|s| s.contains(&g))
+    })
+}
+
+/// Records that Go has normalized the group table names of `v` in place (dot's and md's
+/// `OutputViewpoint`): from now on templates read them normalized.
+pub fn normalize_groups_in_place(v: &schema_rs::Viewpoint) {
+    NORMALIZED_GROUPS.with(|n| n.borrow_mut().insert(v as *const _ as usize));
+}
+
+fn groups_normalized(v: &schema_rs::Viewpoint) -> bool {
+    NORMALIZED_GROUPS.with(|n| n.borrow().contains(&(v as *const _ as usize)))
 }
 
 impl<'a> GoStruct<'a> {
@@ -397,7 +469,13 @@ impl<'a> GoStruct<'a> {
                     5 => maybe_nil_slice(
                         ty("[]*schema.Enum"),
                         (0..s.enums.len())
-                            .map(|k| d.ptr("*schema.Enum", Obj::Enum(si, k)))
+                            .map(|k| {
+                                if s.nil_elements().enums.contains(&k) {
+                                    nil_ptr("*schema.Enum")
+                                } else {
+                                    d.ptr("*schema.Enum", Obj::Enum(si, k))
+                                }
+                            })
                             .collect(),
                     ),
                     6 => match &s.driver {
@@ -448,7 +526,18 @@ impl<'a> GoStruct<'a> {
                     7 => maybe_nil_slice(
                         ty("[]*schema.Trigger"),
                         (0..tb.triggers.len())
-                            .map(|k| d.ptr("*schema.Trigger", Obj::Trigger(si, t, k)))
+                            .map(|k| {
+                                let nil = s
+                                    .nil_elements()
+                                    .table_triggers
+                                    .get(&t)
+                                    .is_some_and(|n| n.contains(&k));
+                                if nil {
+                                    nil_ptr("*schema.Trigger")
+                                } else {
+                                    d.ptr("*schema.Trigger", Obj::Trigger(si, t, k))
+                                }
+                            })
                             .collect(),
                     ),
                     8 => s_val(&tb.def),
@@ -624,15 +713,24 @@ impl<'a> GoStruct<'a> {
                     1 => s_val(&v.name),
                     2 => s_val(&v.desc),
                     3 => strings_val(&v.labels),
-                    4 => {
-                        check_normalized(s, &v.tables)?;
-                        strings_val(&v.tables)
-                    }
+                    // ModifySchema normalized them in place already (config-rs).
+                    4 => strings_val(&v.tables),
                     5 => Val::int(v.distance),
                     6 => maybe_nil_slice(
                         ty("[]*schema.ViewpointGroup"),
                         (0..v.groups.len())
-                            .map(|g| d.ptr("*schema.ViewpointGroup", Obj::ViewpointGroup(si, k, g)))
+                            .map(|g| {
+                                let nil = s
+                                    .nil_elements()
+                                    .viewpoint_groups
+                                    .get(&k)
+                                    .is_some_and(|n| n.contains(&g));
+                                if nil {
+                                    nil_ptr("*schema.ViewpointGroup")
+                                } else {
+                                    d.ptr("*schema.ViewpointGroup", Obj::ViewpointGroup(si, k, g))
+                                }
+                            })
                             .collect(),
                     ),
                     _ => match v.schema.as_deref() {
@@ -650,10 +748,14 @@ impl<'a> GoStruct<'a> {
                     1 => s_val(&g.desc),
                     2 => strings_val(&g.labels),
                     3 => {
-                        let vs = v.schema.as_deref().unwrap_or(s);
-                        check_normalized(vs, &g.tables)?;
-                        check_normalized(s, &g.tables)?;
-                        strings_val(&g.tables)
+                        if groups_normalized(v) {
+                            let vs = v.schema.as_deref().unwrap_or(s);
+                            let mut t = g.tables.clone();
+                            vs.normalize_table_names(&mut t);
+                            strings_val(&t)
+                        } else {
+                            strings_val(&g.tables)
+                        }
                     }
                     _ => s_val(&g.color),
                 }
@@ -677,6 +779,16 @@ impl<'a> StructData<'a> for GoStruct<'a> {
     fn call_method(&self, name: &str, args: &[V<'a>]) -> Option<CallResult<'a>> {
         self.method(name, args)
     }
+}
+
+/// A `[]byte` value.
+fn byte_slice<'a>(b: &[u8]) -> Val<'a> {
+    Val::slice_unknown_cap(
+        ty("[]uint8"),
+        b.iter()
+            .map(|&x| Val::new(types::uint8(), Data::Uint(u64::from(x))))
+            .collect(),
+    )
 }
 
 fn nil_ptr<'a>(t: &str) -> Val<'a> {
@@ -714,10 +826,25 @@ impl<'a> GoData<'a> {
     }
 
     fn labels(&self, si: usize, owner: LabelOwner, n: usize) -> Val<'a> {
+        let s = self.ctx.schemas.borrow().get(si).copied();
+        let nils = s.and_then(|s| {
+            let n = s.nil_elements();
+            match owner {
+                LabelOwner::Schema => Some(&n.schema_labels),
+                LabelOwner::Table(t) => n.table_labels.get(&t),
+                LabelOwner::Column(c) => n.column_labels.get(&c),
+            }
+        });
         maybe_nil_slice(
             ty("schema.Labels"),
             (0..n)
-                .map(|k| self.ptr("*schema.Label", Obj::Label(si, owner, k)))
+                .map(|k| {
+                    if nils.is_some_and(|n| n.contains(&k)) {
+                        nil_ptr("*schema.Label")
+                    } else {
+                        self.ptr("*schema.Label", Obj::Label(si, owner, k))
+                    }
+                })
                 .collect(),
         )
     }
@@ -1371,9 +1498,12 @@ fn ptr_method<'a>(r: &Val<'a>, _: &[V<'a>]) -> CallResult<'a> {
     if r.kind() == Kind::Ptr && r.is_nil() {
         return Err(nil_deref());
     }
-    Err(CallErr::Unsupported(
-        "method receiver is not a tbls schema object".into(),
-    ))
+    // Every non-nil pointer of these types is an arena object (`GoData::ptr`), whose methods
+    // `GoStruct::call_method` answers; no template value reaches this.
+    Err(CallErr::Go(format!(
+        "tbls: method of a {} value that is not a schema object",
+        r.ty.name
+    )))
 }
 
 impl<'a> GoStruct<'a> {
@@ -1395,6 +1525,12 @@ impl<'a> GoStruct<'a> {
                 s.find_table_by_name(&arg)
                     .map(|t| Some(d.ptr("*schema.Table", Obj::Table(si, t))))
                     .map_err(go_err)
+            }
+            // `json.Marshal` of the value (`[]byte`, nil error): compact JSON as schema-rs
+            // writes it for `Schema.MarshalJSON` / `Table.MarshalJSON`.
+            (Obj::Schema(si), "MarshalJSON") => Ok(Some(byte_slice(&self.schema(si).marshal_json()))),
+            (Obj::Table(si, t), "MarshalJSON") => {
+                Ok(Some(byte_slice(&self.schema(si).table_marshal_json(t))))
             }
             (Obj::Schema(si), "HasTableWithLabels") => {
                 Ok(Some(Val::bool_(self.schema(si).has_table_with_labels())))
@@ -1428,17 +1564,18 @@ impl<'a> GoStruct<'a> {
                 match a.first().cloned().flatten() {
                     None => Ok(Some(Val::new(ty("[]string"), Data::Slice(None)))),
                     Some(v) => {
-                        if v.slice_items()
-                            .iter()
-                            .any(|x| s.normalize_table_name(x.str()) != x.str())
-                        {
-                            Err(CallErr::Unsupported(
-                                "NormalizeTableNames rewriting its argument in place".into(),
-                            ))
-                        } else {
+                        // Go rewrites the slice in place and returns it: the result holds the
+                        // normalized names (the caller's slice value is a copy here).
+                        let names: Vec<String> =
+                            v.slice_items().iter().map(|x| x.str().to_string()).collect();
+                        if names.iter().all(|n| s.normalize_table_name(n) == *n) {
                             let mut v = v;
                             v.addr = false;
                             Ok(Some(v))
+                        } else {
+                            let mut names = names;
+                            s.normalize_table_names(&mut names);
+                            Ok(Some(strings_val(&names)))
                         }
                     }
                 }

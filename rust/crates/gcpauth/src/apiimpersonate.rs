@@ -11,7 +11,7 @@ use crate::authlib::{
 };
 use crate::duration;
 use crate::gotime::parse_rfc3339;
-use crate::http::{ClientProfile, HttpError, Request};
+use crate::http::{ClientProfile, HttpError, Request, Transport};
 use crate::oauth2lib::{self, O2Creds, O2Err, Source};
 use crate::structs::API_GENERATE_ACCESS_TOKEN_RESP;
 use crate::token::Token;
@@ -114,10 +114,15 @@ fn url_error(method_op: &str, url_string: &str, err: &str) -> Result<String> {
 pub struct OldClient {
     pub creds: O2Creds,
     pub quota_project: String,
+    /// The TLS client certificate of the client's transport (`defaultBaseTransport` with
+    /// the certificate source), if any.
+    pub client_cert: Option<crate::cert::ClientCert>,
 }
 
 /// `internal.Creds` / `baseCreds` for the impersonation client.
 pub fn old_client(ctx: &Ctx) -> Result<OldClient> {
+    // transport/http.NewClient: GetHTTPTransportConfigAndEndpoint first.
+    let client_cert = crate::impersonation_client_cert(ctx)?;
     let scopes: Vec<String> = API_DEFAULT_SCOPES.iter().map(|s| s.to_string()).collect();
     let found = oauth2lib::find_default_credentials(ctx, &scopes)?;
     let creds = if !found.json.is_empty() {
@@ -153,6 +158,7 @@ pub fn old_client(ctx: &Ctx) -> Result<OldClient> {
     Ok(OldClient {
         creds,
         quota_project,
+        client_cert,
     })
 }
 
@@ -231,7 +237,11 @@ impl Impersonated {
             profile: ClientProfile::ApiImpersonate,
             body_limit: Some(1 << 20),
         };
-        let resp = match self.ctx.http.round_trip(&req) {
+        let sent = match &self.client.client_cert {
+            Some(c) => crate::http::WithClientCert::new(&self.ctx, c.clone()).round_trip(&req),
+            None => self.ctx.http.round_trip(&req),
+        };
+        let resp = match sent {
             Ok(r) => r,
             Err(HttpError::NewRequest(t)) => {
                 return Err(go(format!("impersonate: unable to create request: {t}")));

@@ -73,10 +73,14 @@ pub fn compare(
     let exp = fixtures().join("expected");
     let mut bad = Vec::new();
     if unsupported.iter().any(|u| u == stem) {
+        // Go's output is one of several here (unsupported.txt): the port must answer with
+        // one of them, never hand the run back (no `Unsupported`).
         return match result {
-            Err(Error::Unsupported(_)) => (1, bad),
+            Ok(_) | Err(Error::Go(_)) => (1, bad),
             other => {
-                bad.push(format!("{stem}: expected Unsupported, got {other:?}"));
+                bad.push(format!(
+                    "{stem}: expected one of Go's outputs, got {other:?}"
+                ));
                 (1, bad)
             }
         };

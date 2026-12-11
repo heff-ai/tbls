@@ -224,7 +224,7 @@ fn render_schema_template(
         tname,
         &SCHEMA_INDEX,
     );
-    Rendered { out: o, err }
+    Rendered { out: o, err, raw: false }
 }
 
 impl<'a> Dot<'a> {
@@ -280,9 +280,9 @@ impl<'a> Dot<'a> {
         let user = user_template(&self.config.templates.dot.table, self.cwd())?;
         let (sc, sd) = er_switches(self.config);
         let Some((&main, others)) = tables.split_first() else {
-            return Err(Error::Unsupported(
-                "CollectTablesAndRelations returned no table".into(),
-            ));
+            // `tables[0]`: CollectTablesAndRelations always returns the table first, so Go's
+            // index panic (D7) cannot happen; kept as Go's behaviour.
+            return Err(Error::Unsupported(godiag::crash::index_out_of_range(0, 0)));
         };
         if let Some(text) = user {
             let g = GoData::new();
@@ -314,7 +314,7 @@ impl<'a> Dot<'a> {
             tname,
             &TABLE_INDEX,
         );
-        Ok(Rendered { out: o, err })
+        Ok(Rendered { out: o, err, raw: false })
     }
 
     /// Go `OutputViewpoint`, rendered into a buffer.
@@ -329,6 +329,10 @@ impl<'a> Dot<'a> {
         let mut groups: Vec<Group<'_>> = Vec::new();
         let mut nogroup: Vec<TableId> = vs.tables.clone();
         for (i, g) in v.groups.iter().enumerate() {
+            if crate::tmpl::nil_group(v, i) {
+                // `g.Tables` of a nil *ViewpointGroup (D7).
+                return Err(Error::Unsupported(godiag::crash::nil_dereference()));
+            }
             let mut opt = FilterOption {
                 include: g.tables.clone(),
                 exclude: Vec::new(),
@@ -349,6 +353,8 @@ impl<'a> Dot<'a> {
                 tables: gtables,
             });
         }
+        // Go normalized every group's table names in place (aliased `g.Tables`).
+        crate::tmpl::normalize_groups_in_place(v);
         if !v.groups.is_empty() && !nogroup.is_empty() {
             tables = nogroup;
         }

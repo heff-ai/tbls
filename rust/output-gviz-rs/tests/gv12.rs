@@ -62,7 +62,7 @@ fn svg_errors_are_go_graphviz_last_messages() {
 #[test]
 fn raster_formats_report_the_same_error() {
     for (name, dot, want) in cases().iter().filter(|c| {
-        ["lone", "e4", "r01", "empty3"].contains(&c.0.as_str())
+        ["lone", "e4", "r01", "empty3", "utf16le"].contains(&c.0.as_str())
     }) {
         for format in [ImageFormat::Png, ImageFormat::Jpg] {
             let img = render::render_go(dot, format, None).expect(name);

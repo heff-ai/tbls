@@ -311,9 +311,12 @@ fn rasterize(raster: &RasterSvg, format: ImageFormat, fonts: &Drawing) -> Result
         explicit_dpi,
     } = raster;
     let opt = fonts::usvg_options(fonts);
-    // graphviz-pure writes this SVG itself; usvg reading it back cannot fail on well-formed
-    // output (an internal error, not a Go message, if it ever did).
-    let tree = usvg::Tree::from_str(svg, &opt)
+    // Graphviz writes a label's characters as they are, also those XML does not allow (a
+    // schema's U+FFFE, control characters); go-graphviz draws without an XML parser. usvg
+    // needs well-formed XML: such characters are drawn as U+FFFD. Reading graphviz-pure's own
+    // output back cannot fail otherwise (an internal error, not a Go message, if it did).
+    let svg = xml_chars(svg);
+    let tree = usvg::Tree::from_str(&svg, &opt)
         .map_err(|e| Error::Go(format!("rasterizing the ER diagram: {e}")))?;
     // Graphviz's raster size: the page in points at 96 dpi, rounded (`ROUND` in
     // `init_job_pagination`), computed from the unrounded page (the SVG's width and height
@@ -391,6 +394,19 @@ fn rasterize(raster: &RasterSvg, format: ImageFormat, fonts: &Drawing) -> Result
             Ok(data)
         }
     }
+}
+
+/// `s` with every character XML 1.0 does not allow replaced by U+FFFD.
+fn xml_chars(s: &str) -> std::borrow::Cow<'_, str> {
+    let bad = |c: char| {
+        matches!(c, '\u{0}'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}')
+            || c == '\u{FFFE}'
+            || c == '\u{FFFF}'
+    };
+    if !s.chars().any(bad) {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    std::borrow::Cow::Owned(s.chars().map(|c| if bad(c) { '\u{FFFD}' } else { c }).collect())
 }
 
 /// Horizontal strips of a drawing too large for one pixmap.

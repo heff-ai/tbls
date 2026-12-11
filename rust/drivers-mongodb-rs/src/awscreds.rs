@@ -491,9 +491,7 @@ fn assume_role(http: &AwsHttp) -> Result<(Value, Time)> {
 
 /// `uuid.New().String()` (mongo's `internal/uuid`: random version 4).
 fn uuid_v4() -> Result<String> {
-    let mut u = [0u8; 16];
-    getrandom::getrandom(&mut u)
-        .map_err(|e| Error::Unsupported(format!("no OS random source: {e}")))?;
+    let mut u: [u8; 16] = crate::client::random_bytes()?;
     u[6] = (u[6] & 0x0f) | 0x40;
     u[8] = (u[8] & 0x3f) | 0x80;
     let h: String = u.iter().map(|b| format!("{b:02x}")).collect();

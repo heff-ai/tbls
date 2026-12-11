@@ -79,23 +79,10 @@ fn read_file(path: &str) -> Result<Vec<u8>> {
     })
 }
 
-/// `addCACertFromFile`. A certificate gohttp's parser declines makes the outcome unknown.
+/// `addCACertFromFile`: `AppendCertsFromPEM` skips blocks Go's x509 parser rejects (gohttp's
+/// parser, proved against Go's on the x509 corpora of crates/gohttp).
 fn add_ca_cert_from_file(cfg: &mut gohttp::tls::Config, file: &str) -> Result<()> {
     let data = read_file(file)?;
-    let mut rest: &[u8] = &data;
-    while !rest.is_empty() {
-        let (block, r) = gohttp::pem::decode(rest);
-        rest = r;
-        let Some(block) = block else { break };
-        if block.type_ == "CERTIFICATE"
-            && block.headers.is_empty()
-            && gohttp::x509::parse_certificate(&block.bytes).is_err()
-        {
-            return Err(unsupported(
-                "a CA file certificate Go's x509 parser may judge differently",
-            ));
-        }
-    }
     let pool = cfg.root_cas.get_or_insert_with(gohttp::x509::CertPool::new);
     if !pool.append_certs_from_pem(&data) {
         return Err(Error::Go(
@@ -192,12 +179,10 @@ fn add_client_cert_from_bytes(
         .join(&b'\n');
     let cert = gohttp::tls::x509_key_pair(&certs, &keys).map_err(from_gohttp)?;
     cfg.certificates.push(cert);
-    if let Some(der) = first_cert
-        && gohttp::x509::parse_certificate(&der).is_err()
-    {
-        return Err(unsupported(
-            "a client certificate Go's x509 parser may judge differently",
-        ));
+    // `x509.ParseCertificate(certDecodedBlock)`: the leaf `X509KeyPair` already parsed with
+    // the same parser, so this cannot fail here; its error is Go's text if it did.
+    if let Some(der) = first_cert {
+        gohttp::x509::parse_certificate(&der).map_err(from_gohttp)?;
     }
     Ok(())
 }
@@ -455,7 +440,6 @@ pub fn create_authenticator(cred: &Credential) -> Result<Mechanism> {
         && let Err(f) = crate::saslprep::prepare(&cred.password)
     {
         return Err(match f {
-            crate::saslprep::Failure::Unsupported(u) => unsupported(u),
             crate::saslprep::Failure::Go(e) if cred.mechanism.is_empty() => wrap(format!(
                 "failed to create internal authenticator: error SASLprepping password: {e}"
             )),
@@ -464,7 +448,11 @@ pub fn create_authenticator(cred: &Credential) -> Result<Mechanism> {
     }
     match cred.mechanism.as_str() {
         "" => Ok(Mechanism::Default),
-        "SCRAM-SHA-1" => Ok(Mechanism::ScramSha1),
+        "SCRAM-SHA-1" => {
+            // newScramSHA1Authenticator: mongoPasswordDigest's MD5 (D7 under fips140=only).
+            crate::fips::md5()?;
+            Ok(Mechanism::ScramSha1)
+        }
         "SCRAM-SHA-256" => Ok(Mechanism::ScramSha256),
         "MONGODB-CR" => Ok(Mechanism::MongoDbCr),
         "PLAIN" => Ok(Mechanism::Plain),
@@ -490,7 +478,7 @@ pub fn create_authenticator(cred: &Credential) -> Result<Mechanism> {
                 ));
             }
             if let Some(env) = cred.prop("ENVIRONMENT") {
-                let l = env.to_lowercase();
+                let l = datasource_rs::gocase::to_lower(env);
                 if (l == "azure" || l == "gcp") && cred.prop("TOKEN_RESOURCE").is_none() {
                     return Err(wrap(format!(
                         "\"TOKEN_RESOURCE\" must be specified for {} \"ENVIRONMENT\"",
@@ -520,8 +508,11 @@ pub fn new_client(
     if let Some(e) = err {
         return Err(e);
     }
+    // Unreachable: every return of `apply_uri` carries options or an error.
     let Some(opts) = opts else {
-        return Err(unsupported("ApplyURI without options or error"));
+        return Err(Error::Go(
+            "internal error: ApplyURI returned neither options nor an error".into(),
+        ));
     };
     opts.validate()?;
     Ok((opts, mech))

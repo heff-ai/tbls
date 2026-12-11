@@ -180,11 +180,17 @@ impl Bigquery {
         } else {
             ctx.env.get("GOOGLE_CLOUD_UNIVERSE_DOMAIN")
         };
+        let auth = gcpauth::client_auth(gcpauth::Service::Bigquery, &ctx)?;
+        // Service.BasePath: the endpoint google.golang.org/api resolved (the default one, or
+        // the mTLS endpoint with GOOGLE_API_USE_MTLS_ENDPOINT / a client certificate).
         let base = match &opts.endpoint {
             Some(e) => e.clone(),
+            None if !auth.transport_plan().endpoint.is_empty() => {
+                auth.transport_plan().endpoint.clone()
+            }
             None => api::default_endpoint(&universe)?,
         };
-        let auth = gcpauth::client_auth(gcpauth::Service::Bigquery, &ctx)?;
+        let client_cert = auth.transport_plan().client_cert.clone();
         // detect.ProjectID: only the sentinel triggers detection.
         let project_id = if project_id == DETECT_PROJECT_ID {
             detect_project_id(&ctx)?
@@ -197,6 +203,9 @@ impl Bigquery {
             .unwrap_or_else(|| Arc::new(|d: Duration| std::thread::sleep(d)));
         let mut api = Api::new(base, auth, sleeper, opts.max_attempts);
         api.log = log;
+        if let Some(c) = client_cert {
+            api.set_client_cert(&c);
+        }
         Ok(Bigquery {
             api,
             project_id,

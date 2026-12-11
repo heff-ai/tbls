@@ -174,6 +174,7 @@ impl TokenProvider for AuthorizedUser {
 
 enum Subject {
     Aws(Box<crate::awssubject::AwsSource>),
+    X509(Box<crate::x509subject::X509Source>),
     Executable(Box<crate::execsubject::ExecSource>),
     File {
         path: String,
@@ -184,6 +185,11 @@ enum Subject {
         headers: Vec<(String, String)>,
         format: Option<(String, String)>,
     },
+}
+
+/// Go `strings.TrimSpace`.
+pub(crate) fn go_trim_space(s: &str) -> String {
+    String::from_utf8_lossy(trim_space(s.as_bytes())).into_owned()
 }
 
 /// Go `bytes.TrimSpace` (ASCII and Unicode `White_Space`).
@@ -248,6 +254,7 @@ impl Subject {
         match self {
             Subject::Aws(a) => a.subject_token(ctx),
             Subject::Executable(e) => Ok(e.subject_token(ctx)?),
+            Subject::X509(x) => Ok(x.subject_token(ctx)?),
             Subject::File { path, format } => {
                 let b = match crate::gofs::read_file(path, Some(1 << 20)) {
                     Ok(b) => b,
@@ -522,13 +529,25 @@ pub fn handle_external_account(
                 "credentials: \"certificate\" object cannot specify both a certificate_config_location and use_default_certificate_config=true",
             ));
         }
-        // OPEN (wave 11, P6): the X.509 workload certificate source needs an mTLS client
-        // for the token exchange; not implemented yet.
-        return Err(go(
-            "credentials: an external_account X.509 certificate credential source is not implemented in this build of tbls",
-        ));
+        Subject::X509(Box::new(crate::x509subject::X509Source {
+            trust_chain_path: c.str("trust_chain_path"),
+            config_file_path: loc,
+        }))
     } else {
         return Err(go("credentials: unable to parse credential source"));
+    };
+    // Options.client(): an X.509 source gets its own client presenting the workload
+    // certificate (createX509Client) for the token exchange and the impersonation request.
+    let ctx = &match &subject {
+        // A client given in the options (the transports' mTLS client) is kept unless the
+        // source names its own configuration.
+        Subject::X509(x) if !(opts.custom_client && x.config_file_path.is_empty()) => {
+            crate::http::WithClientCert::ctx(
+                ctx,
+                crate::x509subject::client_cert(ctx, &x.config_file_path)?,
+            )
+        }
+        _ => ctx.clone(),
     };
     let imp_url = f.str("service_account_impersonation_url");
     let lifetime = f

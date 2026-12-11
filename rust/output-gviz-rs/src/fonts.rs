@@ -527,6 +527,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_font_without_a_name_table_is_drawn() {
+        // Go's freetype needs no `name` table; fontdb lists no face without one.
+        let mut data = ARIMO_REGULAR.to_vec();
+        let n = usize::from(u16_at(&data, 4).unwrap());
+        for i in 0..n {
+            let rec = 12 + 16 * i;
+            if &data[rec..rec + 4] == b"name" {
+                data[rec..rec + 4].copy_from_slice(b"nam~");
+            }
+        }
+        assert!(crate::freetype::parse(&data).is_ok());
+        let mut probe = fontdb::Database::new();
+        probe.load_font_data(data.clone());
+        assert!(probe.is_empty(), "fontdb lists it");
+        let font = CustomFont {
+            path: "x.ttf".into(),
+            data: Arc::new(data),
+        };
+        let d = drawing(Some(&font));
+        let q = fontdb::Query {
+            families: &[fontdb::Family::Name(CUSTOM_FAMILY)],
+            ..Default::default()
+        };
+        let id = d.db.query(&q).expect("the font is in the drawing database");
+        assert_eq!(d.db.face(id).map(|f| f.weight.0), Some(400));
+    }
+
+    #[test]
     fn bundled_faces_parse_and_resolve() {
         assert!(crate::freetype::parse(ARIMO_REGULAR).is_ok());
         assert!(crate::freetype::parse(ARIMO_BOLD).is_ok());
@@ -548,4 +576,38 @@ mod tests {
             );
         }
     }
+}
+
+/// Development probe (`examples/fontprobe.rs`): what Go's parser says of a font file, as
+/// `OK <hex of name 4>`, `ERR <message>` or `PANIC <runtime error>`, like the Go probe in
+/// `tests/fixtures/generator/fontprobe_main.go.txt`.
+#[doc(hidden)]
+pub fn probe(data: &[u8], otf: bool) -> String {
+    let r = if otf {
+        crate::sfnt::parse(data).and_then(|()| {
+            crate::sfnt::name(data, 4).map(|n| match n {
+                Some(n) => hex(&n),
+                None => "name-err".to_string(),
+            })
+        })
+    } else {
+        crate::freetype::parse(data)
+            .and_then(|()| crate::freetype::name(data, 4).map(|n| hex(&n)))
+    };
+    match r {
+        Ok(n) if n == "name-err" => "OK name-err".to_string(),
+        Ok(n) => format!("OK {n}"),
+        Err(Error::Go(m)) => format!("ERR {m}"),
+        Err(Error::Unsupported(r)) => match godiag::crash::take() {
+            Some(c) => format!(
+                "PANIC {}",
+                c.first_line().trim_start_matches("panic: ")
+            ),
+            None => format!("UNSUPPORTED {r}"),
+        },
+    }
+}
+
+fn hex(s: &str) -> String {
+    s.bytes().map(|b| format!("{b:02x}")).collect()
 }

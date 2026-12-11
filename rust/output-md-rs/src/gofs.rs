@@ -50,6 +50,15 @@ impl GoEnv {
         Ok(gopath::join(&self.getwd()?, p))
     }
 
+    /// This environment with paths read as escaped Go bytes (`config_rs::argbytes`; the
+    /// Go-bytes scope of `schema_rs::gostr` uses the same escapes).
+    pub(crate) fn bytes(&self) -> GoEnv {
+        GoEnv {
+            escaped: true,
+            ..self.clone()
+        }
+    }
+
     /// The OS path for a Go path (relative ones against `cwd` when given).
     pub(crate) fn os_path(&self, p: &str) -> PathBuf {
         let text = match &self.cwd {
@@ -64,52 +73,16 @@ impl GoEnv {
     }
 }
 
-/// The errnos a file operation can plausibly return whose system call is Go's too (the
-/// running OS's numbers, from `gosys`; on windows only `ENOENT`/`ENOTDIR`, file and path not
-/// found, can match).
-fn known_errnos() -> [i64; 22] {
-    use gosys::errno::consts::*;
-    [
-        EPERM,
-        ENOENT,
-        EIO,
-        ENOMEM,
-        EACCES,
-        EBUSY,
-        EEXIST,
-        ENOTDIR,
-        EISDIR,
-        EINVAL,
-        ENFILE,
-        EMFILE,
-        ETXTBSY,
-        EFBIG,
-        ENOSPC,
-        EROFS,
-        EMLINK,
-        ENAMETOOLONG,
-        ENOTEMPTY,
-        ELOOP,
-        EOPNOTSUPP,
-        EDQUOT,
-    ]
-}
-
-/// Go `&PathError{Op, Path, Err}` from a Rust I/O error (a NUL byte in the path: Go's
-/// `EINVAL` before the system call).
+/// Go `&PathError{Op, Path, Err}` from a Rust I/O error of the same system call (a NUL byte
+/// in the path: Go's `EINVAL` before the system call).
 pub(crate) fn path_error(op: &str, path: &str, e: &io::Error) -> Error {
-    match gosys::oserror::path_error(op, path, e, &known_errnos()) {
-        Ok(t) => Error::Go(t),
-        Err(r) => Error::Unsupported(r),
-    }
+    Error::Go(gosys::oserror::path_error_any(op, path, e).unwrap_or_else(|t| t))
 }
 
 /// Go `&PathError{Op, Path, Err: errno}` for an errno Go picks itself.
 fn errno_error(op: &str, path: &str, errno: i64) -> Error {
-    match gosys::errno::errno_text(errno) {
-        Some(t) => Error::Go(gosys::oserror::path_error_text(op, path, &t)),
-        None => Error::Unsupported(format!("{op} {path}: errno {errno}")),
-    }
+    let text = gosys::errno::errno_text(errno).unwrap_or_else(|| format!("errno {errno}"));
+    Error::Go(gosys::oserror::path_error_text(op, path, &text))
 }
 
 /// `os.IsPathSeparator` of the running OS.
@@ -150,11 +123,7 @@ pub(crate) fn read_file(env: &GoEnv, path: &str) -> Result<Vec<u8>> {
 
 /// Go `os.MkdirAll(path, 0755)`.
 pub(crate) fn mkdir_all(env: &GoEnv, path: &str) -> Result<()> {
-    if path.contains('\0') {
-        return Err(Error::Unsupported(format!(
-            "MkdirAll of a path with a NUL byte ({path:?})"
-        )));
-    }
+    // A NUL byte: Stat fails (EINVAL), the parents are made, then Mkdir fails with EINVAL.
     if let Ok(m) = fs::metadata(env.os_path(path)) {
         if m.is_dir() {
             return Ok(());
@@ -203,16 +172,20 @@ pub(crate) fn read_dir_names(env: &GoEnv, path: &str) -> Result<Vec<String>> {
     let rd = fs::read_dir(&p).map_err(|e| path_error("open", path, &e))?;
     let mut names = Vec::new();
     for ent in rd {
-        let ent = ent.map_err(|e| Error::Unsupported(format!("readdirent {path}: {e}")))?;
+        let ent = ent.map_err(|e| path_error("readdirent", path, &e))?;
         let name = if schema_rs::gostr::active() {
             // ADR-018: names compared with a schema holding Go bytes (escaped like its text).
             go_bytes_name(&ent.file_name())
-        } else if env.escaped {
-            config_rs::argbytes::escape_os(&ent.file_name())
         } else {
-            ent.file_name().into_string().ok()
+            // Go's bytes of the name, escaped where they are not UTF-8 (the caller removes
+            // them through an escaped environment, `GoEnv::bytes`).
+            match ent.file_name().into_string() {
+                Ok(n) if env.escaped => config_rs::argbytes::escape_os(std::ffi::OsStr::new(&n)),
+                Ok(n) => Some(n),
+                Err(os) => config_rs::argbytes::escape_os(&os),
+            }
         }
-        .ok_or_else(|| Error::Unsupported(format!("non-UTF-8 file name in {path}")))?;
+        .unwrap_or_default();
         names.push(name);
     }
     // Go sorts the names' bytes.
@@ -233,14 +206,117 @@ fn go_bytes_name(name: &std::ffi::OsStr) -> Option<String> {
     }
 }
 
-/// Go `os.RemoveAll(path)` (errors are not reproduced).
+/// Go `os.RemoveAll(path)` (`removeall_at.go`): `Remove`, else the entries of the
+/// directory depth first (in directory order), then the directory; the first error is a
+/// `*PathError` naming the entry (`unlinkat`, `openfdat`, `readdirnames`).
 pub(crate) fn remove_all(env: &GoEnv, path: &str) -> Result<()> {
+    if path.is_empty() {
+        return Ok(());
+    }
+    // endsWithDot
+    if path == "." || (path.len() >= 2 && path.ends_with('.') && is_sep(path.as_bytes()[path.len() - 2])) {
+        return Err(errno_error("RemoveAll", path, gosys::errno::consts::EINVAL));
+    }
     let p = env.os_path(path);
-    let res = match fs::symlink_metadata(&p) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => Err(e),
-        Ok(m) if m.is_dir() => fs::remove_dir_all(&p),
-        Ok(_) => fs::remove_file(&p),
+    // Simple case: Remove (unlink, then rmdir).
+    let first = match fs::remove_file(&p) {
+        Ok(()) => return Ok(()),
+        Err(e) => e,
     };
-    res.map_err(|e| Error::Unsupported(format!("RemoveAll {path}: {e}")))
+    if fs::remove_dir(&p).is_ok() || is_not_exist(&first) {
+        return Ok(());
+    }
+    let (parent, base) = split_path(path);
+    if let Err(e) = fs::metadata(env.os_path(&parent)) {
+        if is_not_exist(&e) {
+            return Ok(());
+        }
+        return Err(path_error("open", &parent, &e));
+    }
+    remove_all_from(env, &parent, &base).map_err(|(op, rel, e)| {
+        path_error(op, &format!("{parent}{}{rel}", std::path::MAIN_SEPARATOR), &e)
+    })
+}
+
+/// `splitPath`: the parent directory (`.` for a relative name) and the base name.
+fn split_path(path: &str) -> (String, String) {
+    let b = path.as_bytes();
+    let mut i = b.len();
+    while i > 1 && is_sep(b[i - 1]) {
+        i -= 1;
+    }
+    let trimmed = &path[..i];
+    match trimmed.rfind(|c: char| c.is_ascii() && is_sep(c as u8)) {
+        Some(0) => ("/".to_string(), trimmed[1..].to_string()),
+        Some(k) => (trimmed[..k].to_string(), trimmed[k + 1..].to_string()),
+        None => (".".to_string(), trimmed.to_string()),
+    }
+}
+
+fn is_not_exist(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::NotFound
+}
+
+/// `removeAllFrom(parent, base)`: the error's op, the path relative to the parent, and the
+/// error.
+fn remove_all_from(
+    env: &GoEnv,
+    parent: &str,
+    base: &str,
+) -> std::result::Result<(), (&'static str, String, io::Error)> {
+    let full = gopath::join(parent, base);
+    let p = env.os_path(&full);
+    let u_err = match fs::remove_file(&p) {
+        Ok(()) => return Ok(()),
+        Err(e) if is_not_exist(&e) => return Ok(()),
+        Err(e) => e,
+    };
+    use gosys::errno::consts::{EACCES, EISDIR, EPERM};
+    let code = u_err.raw_os_error().map(i64::from);
+    let dir_like = matches!(code, Some(c) if c == EISDIR || c == EPERM || c == EACCES)
+        || u_err.kind() == io::ErrorKind::IsADirectory;
+    if !dir_like {
+        return Err(("unlinkat", base.to_string(), u_err));
+    }
+    let mut recurse_err: Option<(&'static str, String, io::Error)> = None;
+    match fs::read_dir(&p) {
+        Err(e) if is_not_exist(&e) => return Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::NotADirectory => {
+            return Err(("unlinkat", base.to_string(), u_err));
+        }
+        Err(e) => recurse_err = Some(("openfdat", base.to_string(), e)),
+        Ok(rd) => {
+            let mut names = Vec::new();
+            for ent in rd {
+                match ent {
+                    Ok(ent) => names.push(os_name(&ent.file_name())),
+                    Err(e) => return Err(("readdirnames", base.to_string(), e)),
+                }
+            }
+            for name in names {
+                if let Err((op, rel, e)) = remove_all_from(env, &full, &name) {
+                    if recurse_err.is_none() {
+                        recurse_err = Some((
+                            op,
+                            format!("{base}{}{rel}", std::path::MAIN_SEPARATOR),
+                            e,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    match fs::remove_dir(&p) {
+        Ok(()) => Ok(()),
+        Err(e) if is_not_exist(&e) => Ok(()),
+        Err(e) => Err(recurse_err.unwrap_or(("unlinkat", base.to_string(), e))),
+    }
+}
+
+/// A directory entry's name as Go's bytes, in the escaping of `env.os_path`'s caller.
+fn os_name(name: &std::ffi::OsStr) -> String {
+    match name.to_str() {
+        Some(s) if !schema_rs::gostr::has_escapes(s) => s.to_string(),
+        _ => config_rs::argbytes::escape_os(name).unwrap_or_default(),
+    }
 }

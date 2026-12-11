@@ -143,7 +143,17 @@ pub struct DetectOptions {
     pub scopes: Vec<String>,
     pub audience: String,
     pub use_self_signed_jwt: bool,
+    /// `DetectOptions.TokenURL` (user credentials; "" = `https://oauth2.googleapis.com/token`).
+    /// The transports set `https://oauth2.mtls.googleapis.com/token` with a client
+    /// certificate source.
+    pub token_url: String,
+    /// `DetectOptions.Client` was set (the transports' mTLS client, with a client
+    /// certificate source): external accounts use it (`IsDefaultClient` false).
+    pub custom_client: bool,
 }
+
+/// `credentials.GoogleMTLSTokenURL`.
+pub const GOOGLE_MTLS_TOKEN_URL: &str = "https://oauth2.mtls.googleapis.com/token";
 
 /// The home directory Go's `credsfile.guessUnixHomeDir` uses: `HOME`, else the user
 /// database's home (`user.Current`), else "". OS bytes.
@@ -489,7 +499,11 @@ fn handle_user_credential(
         ctx: ctx.clone(),
         client_id,
         client_secret: secret,
-        token_url: GOOGLE_TOKEN_URL.into(),
+        token_url: if opts.token_url.is_empty() {
+            GOOGLE_TOKEN_URL.into()
+        } else {
+            opts.token_url.clone()
+        },
         scopes: opts.scopes.clone(),
         refresh_token: Mutex::new(rt),
     });

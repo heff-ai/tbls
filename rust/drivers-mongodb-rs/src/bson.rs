@@ -31,6 +31,12 @@ pub enum Bson {
     MaxKey,
 }
 
+/// A BSON string from a Go string held in a Rust `String` (escapes stand for the bytes that
+/// are not UTF-8, ADR-018): the bytes Go sends.
+pub fn go_str(s: &str) -> Bson {
+    Bson::String(schema_rs::gostr::unescape(s).into_owned())
+}
+
 /// A BSON document (or array: keys "0", "1", ...) in wire order; keys are raw bytes.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Document(pub Vec<(Vec<u8>, Bson)>);
@@ -41,15 +47,17 @@ impl Document {
         Self::default()
     }
 
-    /// Append an element (builder style).
+    /// Append an element (builder style). The key is a Go string (escapes stand for its
+    /// bytes, ADR-018).
     pub fn with(mut self, key: &str, value: Bson) -> Self {
-        self.0.push((key.as_bytes().to_vec(), value));
+        self.push(key, value);
         self
     }
 
-    /// Append an element.
+    /// Append an element (the key a Go string, as in [`Document::with`]).
     pub fn push(&mut self, key: &str, value: Bson) {
-        self.0.push((key.as_bytes().to_vec(), value));
+        self.0
+            .push((schema_rs::gostr::unescape(key).into_owned(), value));
     }
 
     /// The first element with this key (Go `Document.Lookup`).
@@ -75,14 +83,42 @@ impl Document {
     }
 }
 
-/// A BSON string as text, or an error when it is not UTF-8 (the port keeps `String`s).
-pub fn utf8(bytes: &[u8], what: &str) -> Result<String> {
-    String::from_utf8(bytes.to_vec())
-        .map_err(|_| Error::Unsupported(format!("{what} is not valid UTF-8")))
+thread_local! {
+    /// Set when [`utf8`] escaped bytes that are not UTF-8 (ADR-018).
+    static SAW_GO_BYTES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// A BSON string as text. Go strings are bytes: text that is not UTF-8 is carried as
+/// `schema_rs::gostr` escapes (ADR-018), and the analysis marks its schema
+/// ([`take_go_bytes`]). `what` names the value for the callers' documentation.
+pub fn utf8(bytes: &[u8], what: &str) -> Result<String> {
+    let _ = what;
+    let s = schema_rs::gostr::from_go_bytes(bytes);
+    if matches!(s, std::borrow::Cow::Owned(_)) {
+        SAW_GO_BYTES.with(|c| c.set(true));
+    }
+    Ok(s.into_owned())
+}
+
+/// Whether [`utf8`] escaped Go bytes on this thread since the last call (and clears it).
+pub fn take_go_bytes() -> bool {
+    SAW_GO_BYTES.with(|c| c.replace(false))
+}
+
+/// A document Go's `bsoncore` would not read. The texts are bsoncore's where its shallow
+/// `Document.Validate` reports the same fault (`too few bytes to read next component`,
+/// `document or array end is missing null byte`); faults it only finds when a value is
+/// read get a text naming them.
 fn malformed(what: &str) -> Error {
-    Error::Unsupported(format!("malformed BSON from the server: {what}"))
+    Error::Go(match what {
+        "truncated value" | "bad document length" | "document longer than its buffer"
+        | "bad string length" | "unterminated cstring" | "unknown element type"
+        | "negative binary length" => "too few bytes to read next component".to_string(),
+        "document without terminator" | "document length mismatch" => {
+            "document or array end is missing null byte".to_string()
+        }
+        other => format!("invalid BSON: {other}"),
+    })
 }
 
 struct Reader<'a> {
@@ -141,10 +177,8 @@ impl<'a> Reader<'a> {
             return Err(malformed("bad string length"));
         }
         let b = self.take(len as usize)?;
-        let (body, nul) = b.split_at(b.len() - 1);
-        if nul != [0] {
-            return Err(malformed("string without trailing NUL"));
-        }
+        // bsoncore's readstring drops the last byte without checking it is NUL.
+        let (body, _nul) = b.split_at(b.len() - 1);
         Ok(body.to_vec())
     }
 
@@ -206,11 +240,8 @@ impl<'a> Reader<'a> {
             }
             0x06 => Bson::Undefined,
             0x07 => Bson::ObjectId(self.oid()?),
-            0x08 => match self.u8()? {
-                0 => Bson::Boolean(false),
-                1 => Bson::Boolean(true),
-                _ => return Err(malformed("boolean that is neither 0 nor 1")),
-            },
+            // bsoncore's ReadBoolean: true only for 0x01.
+            0x08 => Bson::Boolean(self.u8()? == 1),
             0x09 => Bson::DateTime(self.i64()?),
             0x0A => Bson::Null,
             0x0B => {
@@ -271,21 +302,23 @@ pub fn decode_document_prefix(buf: &[u8]) -> Result<(Document, usize)> {
     Ok((d, r.pos))
 }
 
+/// bsoncore's `AppendHeader`/`appendCString`: the bytes as given (a NUL inside is written as
+/// is, as Go does; the server then reads a different key).
 fn push_cstring(out: &mut Vec<u8>, s: &[u8]) -> Result<()> {
-    if s.contains(&0) {
-        return Err(Error::Unsupported(
-            "a NUL byte in a BSON key or regex".to_string(),
-        ));
-    }
     out.extend_from_slice(s);
     out.push(0);
     Ok(())
 }
 
+/// Go's `int32(len)` of bsoncore's appenders (wraps as Go's conversion does; no command the
+/// driver builds comes near 2 GiB: its values come from the URI and server replies, which
+/// are at most 48 MB).
+fn len32(n: usize) -> i32 {
+    n as i32
+}
+
 fn push_string(out: &mut Vec<u8>, s: &[u8]) -> Result<()> {
-    let len = i32::try_from(s.len() + 1)
-        .map_err(|_| Error::Unsupported("string too long for BSON".to_string()))?;
-    out.extend_from_slice(&len.to_le_bytes());
+    out.extend_from_slice(&len32(s.len() + 1).to_le_bytes());
     out.extend_from_slice(s);
     out.push(0);
     Ok(())
@@ -307,8 +340,7 @@ fn write_document(out: &mut Vec<u8>, d: &Document) -> Result<()> {
         write_value(out, v)?;
     }
     out.push(0);
-    let len = i32::try_from(out.len() - start)
-        .map_err(|_| Error::Unsupported("document too long for BSON".to_string()))?;
+    let len = len32(out.len() - start);
     out[start..start + 4].copy_from_slice(&len.to_le_bytes());
     Ok(())
 }
@@ -345,9 +377,7 @@ fn write_value(out: &mut Vec<u8>, v: &Bson) -> Result<()> {
         Bson::String(s) | Bson::JavaScript(s) | Bson::Symbol(s) => push_string(out, s)?,
         Bson::Document(d) | Bson::Array(d) => write_document(out, d)?,
         Bson::Binary(sub, data) => {
-            let len = i32::try_from(data.len())
-                .map_err(|_| Error::Unsupported("binary too long for BSON".to_string()))?;
-            out.extend_from_slice(&len.to_le_bytes());
+            out.extend_from_slice(&len32(data.len()).to_le_bytes());
             out.push(*sub);
             out.extend_from_slice(data);
         }
@@ -368,8 +398,7 @@ fn write_value(out: &mut Vec<u8>, v: &Bson) -> Result<()> {
             out.extend_from_slice(&[0, 0, 0, 0]);
             push_string(out, code)?;
             write_document(out, scope)?;
-            let len = i32::try_from(out.len() - start)
-                .map_err(|_| Error::Unsupported("code too long for BSON".to_string()))?;
+            let len = len32(out.len() - start);
             out[start..start + 4].copy_from_slice(&len.to_le_bytes());
         }
         Bson::Int32(i) => out.extend_from_slice(&i.to_le_bytes()),
@@ -461,14 +490,27 @@ pub fn go_value_string(v: &Bson) -> Result<String> {
         Bson::DateTime(dt) => format!("{{\"$date\":{{\"$numberLong\":\"{dt}\"}}}}"),
         Bson::Null => "null".to_string(),
         Bson::Regex(p, o) => {
-            // sortStringAlphebeticAscending: sort the options' runes.
-            let o = utf8(o, "regex options")?;
-            let mut runes: Vec<char> = o.chars().collect();
-            runes.sort_unstable();
+            // sortStringAlphebeticAscending: strings.Split(s, "") (one string per UTF-8
+            // sequence, an invalid byte on its own), sort.Strings (byte order), join.
+            let mut parts: Vec<&[u8]> = Vec::new();
+            let mut rest: &[u8] = o;
+            while !rest.is_empty() {
+                let n = match std::str::from_utf8(rest) {
+                    Ok(v) => v.chars().next().map_or(1, char::len_utf8),
+                    Err(e) if e.valid_up_to() > 0 => std::str::from_utf8(&rest[..e.valid_up_to()])
+                        .ok()
+                        .and_then(|v| v.chars().next())
+                        .map_or(1, char::len_utf8),
+                    Err(_) => 1,
+                };
+                parts.push(&rest[..n]);
+                rest = &rest[n..];
+            }
+            parts.sort_unstable();
             format!(
                 "{{\"$regularExpression\":{{\"pattern\":{},\"options\":\"{}\"}}}}",
                 go_escape_string(p),
-                runes.into_iter().collect::<String>()
+                utf8(&parts.concat(), "regex options")?
             )
         }
         Bson::DbPointer(ns, o) => format!(
@@ -478,11 +520,13 @@ pub fn go_value_string(v: &Bson) -> Result<String> {
         ),
         Bson::JavaScript(js) => format!("{{\"$code\":{}}}", go_escape_string(js)),
         Bson::Symbol(s) => format!("{{\"$symbol\":{}}}", go_escape_string(s)),
-        Bson::CodeWithScope(..) => {
-            return Err(Error::Unsupported(
-                "code with scope in an index key document".to_string(),
-            ));
-        }
+        // `{"$code":%s,"$scope":%s}`: the code as raw text (not escaped), the scope with
+        // `Document.String()`.
+        Bson::CodeWithScope(code, scope) => format!(
+            "{{\"$code\":{},\"$scope\":{}}}",
+            utf8(code, "code with scope")?,
+            go_document_string(scope)?
+        ),
         Bson::Int32(i) => format!("{{\"$numberInt\":\"{i}\"}}"),
         Bson::Timestamp(t, i) => format!("{{\"$timestamp\":{{\"t\":{t},\"i\":{i}}}}}"),
         Bson::Int64(i) => format!("{{\"$numberLong\":\"{i}\"}}"),
@@ -518,7 +562,9 @@ pub fn go_decimal128_string(b: &[u8; 16]) -> Result<String> {
     if sig == 0 && exp == 0 {
         return Ok("-0"[pos_sign..].to_string());
     }
-    let bad = || Error::Unsupported("Decimal128 formatting out of range".to_string());
+    // Unreachable: at most 45 digits and one '.' are written from the end of the 48-byte
+    // buffer (Go's own bound), so every index stays in range.
+    let bad = || Error::Go("internal error: Decimal128 formatting out of range".to_string());
     const N: i64 = 48;
     let mut repr = [0u8; 48];
     let mut last: i64 = N;
@@ -862,5 +908,154 @@ mod tests {
         for n in 0..bytes.len() {
             assert!(decode_document(&bytes[..n]).is_err());
         }
+    }
+}
+
+/// `bsontype.Type.String()` of a value.
+pub fn type_name(v: &Bson) -> &'static str {
+    match v {
+        Bson::Double(_) => "double",
+        Bson::String(_) => "string",
+        Bson::Document(_) => "embedded document",
+        Bson::Array(_) => "array",
+        Bson::Binary(..) => "binary",
+        Bson::Undefined => "undefined",
+        Bson::ObjectId(_) => "objectID",
+        Bson::Boolean(_) => "boolean",
+        Bson::DateTime(_) => "UTC datetime",
+        Bson::Null => "null",
+        Bson::Regex(..) => "regex",
+        Bson::DbPointer(..) => "dbPointer",
+        Bson::JavaScript(_) => "javascript",
+        Bson::Symbol(_) => "symbol",
+        Bson::CodeWithScope(..) => "code with scope",
+        Bson::Int32(_) => "32-bit integer",
+        Bson::Timestamp(..) => "timestamp",
+        Bson::Int64(_) => "64-bit integer",
+        Bson::Decimal128(_) => "128-bit decimal",
+        Bson::MinKey => "min key",
+        Bson::MaxKey => "max key",
+    }
+}
+
+/// `bsontype.Type.String()` of an absent value (`Type(0)`).
+pub const INVALID_TYPE: &str = "invalid";
+
+/// `bsoncore.Value.AsInt64OK`: int32, int64 and double (converted as Go's `int64(f)` does on
+/// amd64: NaN and out-of-range values become math.MinInt64).
+pub fn as_int64_ok(v: &Bson) -> Option<i64> {
+    match v {
+        Bson::Int32(i) => Some(i64::from(*i)),
+        Bson::Int64(i) => Some(*i),
+        Bson::Double(f) => Some(go_f64_to_i64(*f)),
+        _ => None,
+    }
+}
+
+/// Go's `int64(f)` on amd64 (CVTTSD2SQ): truncation, the "integer indefinite" value for NaN
+/// and out-of-range inputs.
+pub fn go_f64_to_i64(f: f64) -> i64 {
+    if f.is_nan() || f >= 9_223_372_036_854_775_808.0 || f < -9_223_372_036_854_775_808.0 {
+        i64::MIN
+    } else {
+        f as i64
+    }
+}
+
+/// `fmt` `%v` of a float64 (`strconv.FormatFloat(f, 'g', -1, 64)`).
+pub fn go_format_g(f: f64) -> String {
+    if f.is_nan() {
+        return "NaN".to_string();
+    }
+    if f.is_infinite() {
+        return if f > 0.0 { "+Inf" } else { "-Inf" }.to_string();
+    }
+    go_format_g_upper(f).replace('E', "e")
+}
+
+/// The default registry's decoders (`bson.Unmarshal` into Go struct fields), as probed
+/// against mongo-go-driver v1.17.10: the value, or the error text after
+/// `error decoding key <k>: `.
+pub mod godecode {
+    use super::{Bson, go_format_g, type_name};
+
+    fn cannot(v: &Bson, into: &str) -> String {
+        format!("cannot decode {} into {into}", type_name(v))
+    }
+
+    /// A `string` field: string, symbol, binary subtype 0/2, ObjectID (hex), null/undefined
+    /// (empty).
+    pub fn string(v: &Bson) -> Result<Vec<u8>, String> {
+        match v {
+            Bson::String(s) | Bson::Symbol(s) => Ok(s.clone()),
+            Bson::Binary(0 | 2, d) => Ok(d.clone()),
+            Bson::Binary(st, _) => Err(format!(
+                "only binary values with subtype 0x00 or 0x02 can be decoded into string, but got subtype {st}"
+            )),
+            Bson::ObjectId(o) => Ok(super::hex(o).into_bytes()),
+            Bson::Null | Bson::Undefined => Ok(Vec::new()),
+            _ => Err(cannot(v, "a string type")),
+        }
+    }
+
+    /// A `[]byte` field: string, symbol, binary subtype 0/2, null/undefined (nil).
+    pub fn bytes(v: &Bson) -> Result<Vec<u8>, String> {
+        match v {
+            Bson::String(s) | Bson::Symbol(s) => Ok(s.clone()),
+            Bson::Binary(0 | 2, d) => Ok(d.clone()),
+            Bson::Binary(st, _) => Err(format!(
+                "only binary values with subtype 0x00 or 0x02 can be decoded into []byte, but got subtype {st}"
+            )),
+            Bson::Null | Bson::Undefined => Ok(Vec::new()),
+            _ => Err(cannot(v, "a []byte")),
+        }
+    }
+
+    /// An `int` / `int64` field (64 bits).
+    pub fn int64(v: &Bson) -> Result<i64, String> {
+        match v {
+            Bson::Int32(i) => Ok(i64::from(*i)),
+            Bson::Int64(i) => Ok(*i),
+            Bson::Double(f) => {
+                if f.is_nan() || f.fract() != 0.0 {
+                    return Err("float64 can only be truncated to a lower precision type when truncation is enabled".into());
+                }
+                if *f > i64::MAX as f64 || *f < i64::MIN as f64 {
+                    return Err(format!("{} overflows int64", go_format_g(*f)));
+                }
+                Ok(super::go_f64_to_i64(*f))
+            }
+            Bson::Boolean(b) => Ok(i64::from(*b)),
+            Bson::Null | Bson::Undefined => Ok(0),
+            _ => Err(cannot(v, "an integer type")),
+        }
+    }
+
+    /// An `int32` field.
+    pub fn int32(v: &Bson) -> Result<i32, String> {
+        let i = int64(v)?;
+        i32::try_from(i).map_err(|_| format!("{i} overflows int32"))
+    }
+
+    /// A `bool` field (numbers compare with zero; null/undefined are false).
+    pub fn boolean(v: &Bson) -> Result<bool, String> {
+        Ok(opt_bool(v)?.unwrap_or(false))
+    }
+
+    /// A `*bool` field: nil for null/undefined.
+    pub fn opt_bool(v: &Bson) -> Result<Option<bool>, String> {
+        match v {
+            Bson::Boolean(b) => Ok(Some(*b)),
+            Bson::Int32(i) => Ok(Some(*i != 0)),
+            Bson::Int64(i) => Ok(Some(*i != 0)),
+            Bson::Double(f) => Ok(Some(*f != 0.0)),
+            Bson::Null | Bson::Undefined => Ok(None),
+            _ => Err(cannot(v, "a boolean")),
+        }
+    }
+
+    /// The text of a struct decoding failure (`DecodeError`).
+    pub fn key_error(key: &str, e: &str) -> String {
+        format!("error decoding key {key}: {e}")
     }
 }

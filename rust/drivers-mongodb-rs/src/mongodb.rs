@@ -169,7 +169,7 @@ impl Mongodb {
             let rp = c.read_preference().clone();
             let op = Op {
                 db: &self.db_name,
-                cmd: Document::new().with("count", Bson::String(coll.as_bytes().to_vec())),
+                cmd: Document::new().with("count", crate::bson::go_str(coll)),
                 select: rp.clone(),
                 wire_read_pref: Some(rp),
                 read_concern: true,
@@ -196,7 +196,7 @@ impl Mongodb {
                 Bson::Document(Document::new().with("size", Bson::Int64(self.sample_size))),
             );
             let cmd = Document::new()
-                .with("aggregate", Bson::String(coll.as_bytes().to_vec()))
+                .with("aggregate", crate::bson::go_str(coll))
                 .with(
                     "pipeline",
                     Bson::Array(Document::new().with("0", Bson::Document(sample))),
@@ -218,7 +218,7 @@ impl Mongodb {
     fn list_indexes(&self, coll: &str) -> Result<Vec<Index>> {
         let specs = self.with_client(|c| {
             let cmd = Document::new()
-                .with("listIndexes", Bson::String(coll.as_bytes().to_vec()))
+                .with("listIndexes", crate::bson::go_str(coll))
                 .with("cursor", Bson::Document(Document::new()));
             let op = Op {
                 db: &self.db_name,

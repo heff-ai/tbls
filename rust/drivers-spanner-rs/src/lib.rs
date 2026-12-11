@@ -140,7 +140,7 @@ pub fn analyze_spanner_ctx(db: &str, ctx: &gcpauth::Ctx) -> Result<schema_rs::Sc
         gcpauth::client_auth(gcpauth::Service::Spanner, &forced)?;
         return Err(invalid_database_name_error(db)?);
     };
-    let endpoint = e.endpoint()?;
+    let endpoint = e.endpoint_with(Some(auth.transport_plan()))?;
     let rand_id = client::rand_id_for_process()?;
     let mut transport = H2Transport::with_log(endpoint, e.grpc_log);
     let per_rpc: Option<&dyn PerRpcAuth> = if auth.is_no_auth() { None } else { Some(&auth) };

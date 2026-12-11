@@ -447,6 +447,19 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   x509 592/592 + 20/20, OCSP 0 different, kx FIPS hello equal. Open: macOS SecTrust (darwin
   still uses on-disk roots), mongodb should use `lookup_txt_bytes` (P9), http_diff
   `x-socks-https-default-port` depends on nothing listening on 127.0.0.1:443.
+- Wave 11 package P8 (2026-12-11; drivers-clickhouse-rs, drivers-mssql-rs; ledger section P8):
+  no Go fallback left; `Unsupported` only for D7 crashes and what gonet/gohttp/azidentity
+  pass on. ClickHouse: `debug=true` log (slog TextHandler, `src/slog.rs`), database/sql pool
+  semantics (health check, `ResetSession`, `DB.retry`, `driver: bad connection`), ZSTD frames
+  (`ruzstd`), brotli (`brotli-decompressor`, new pure-Rust dependency), every column type with
+  `convertAssign` scans, totals/extremes, full client-side binding, Go-text wire errors,
+  deterministic choices for Go's random/map orders. SQL Server: ADO/ODBC strings, Always
+  Encrypted (live-proved), text/ntext/image/sql_variant, RETURNVALUE, the remaining fedauth
+  workflows (ADR-020 browser/device code/az/azd, Pipelines, OBO), setupTLSCommonName, FIPS
+  140-3 in the skip-verify TLS config, Duration wrap, `Invalid TDS stream` / `net.OpError`
+  texts. OPEN (errors): EPA over TLS 1.2 (tls-unique), ClickHouse `Dynamic`/`JSON`/`QBit`
+  values. Probes: `drivers-clickhouse-rs/tests/probes/w11_p8_ch.py.txt` (36/36),
+  `drivers-mssql-rs/tests/probes/w11_p8_ms.py.txt` (15/15).
 
 ## User-configurable logging (ADR-019), 2026-12-10
 

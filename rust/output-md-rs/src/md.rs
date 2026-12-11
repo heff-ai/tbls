@@ -21,11 +21,36 @@ use std::path::{Path, PathBuf};
 pub(crate) struct Page {
     pub(crate) out: String,
     pub(crate) err: Option<Error>,
+    /// `out` escapes bytes that are not UTF-8 outside a Go-bytes scope
+    /// (`output_rs::tmpl::scope_form`): written with every escape as its byte.
+    pub(crate) raw: bool,
 }
 
 impl Page {
-    fn ok(out: String) -> Self {
-        Page { out, err: None }
+    fn ok(out: String, raw: bool) -> Self {
+        Page {
+            out,
+            err: None,
+            raw,
+        }
+    }
+
+    /// The bytes, or the error (when the caller drops partial output).
+    fn go_bytes(self) -> Result<Vec<u8>> {
+        match self.err {
+            Some(e) => Err(e),
+            None => Ok(self.bytes().into_owned()),
+        }
+    }
+
+    fn or_raw(mut self, raw: bool) -> Self {
+        self.raw |= raw;
+        self
+    }
+
+    /// The bytes Go writes for the page.
+    pub(crate) fn bytes(&self) -> std::borrow::Cow<'_, [u8]> {
+        output_rs::tmpl::write_form(&self.out, self.raw)
     }
 
     /// The text, or the error (when the caller drops partial output, as `DiffSchemas`).
@@ -35,6 +60,25 @@ impl Page {
             None => Ok(self.out),
         }
     }
+}
+
+/// Go's nil pointer dereference panic (D7): the front door prints `panic: ...`, exit 2.
+fn nil_deref() -> Error {
+    Error::Unsupported(godiag::crash::nil_dereference())
+}
+
+/// `{{ ... | label_join }}` over labels holding a nil element: text/template recovers the
+/// panic and stops with this error (Go's `output.LabelJoin` reads `l.Name`).
+fn label_join_error(name: &str, line: usize, col: usize) -> Error {
+    let q = gotemplate_quote(name);
+    Error::Go(format!(
+        "template: {name}:{line}:{col}: executing {q} at <label_join>: error calling label_join: runtime error: invalid memory address or nil pointer dereference"
+    ))
+}
+
+/// Go `%q` of a template name (text/template's error).
+fn gotemplate_quote(name: &str) -> String {
+    output_rs::tmpl::quote_name(name)
 }
 
 /// A Markdown table: rows of cells (row 0 the header, row 1 the separator).
@@ -65,10 +109,10 @@ pub struct Md<'a> {
 
 /// Write rendered bytes; a failing writer is not reproduced (Go's template engine would
 /// report it in its own words).
-fn emit(wr: &mut dyn Write, out: &str) -> Result<()> {
-    // Go's bytes (text that is not UTF-8 carried as escapes, `schema_rs::gostr`).
-    wr.write_all(&schema_rs::gostr::go_bytes(out))
-        .map_err(|e| Error::Unsupported(format!("write error: {e}")))
+fn write_bytes(wr: &mut dyn Write, b: &[u8]) -> Result<()> {
+    // text/template returns the writer's error as it is (the callers write to memory).
+    wr.write_all(b)
+        .map_err(|e| Error::Go(gosys::errno::io_errno_text(&e).unwrap_or_else(|| e.to_string())))
 }
 
 /// The text of a user template (`templates.md.*` in the config), if one is set: Go
@@ -95,12 +139,16 @@ fn push_rows(o: &mut String, rows: &Rows) {
 /// Go `adjustTable`: pad every cell to its column's display width (go-runewidth), after
 /// turning line breaks into `<br />`; row 1 becomes dashes.
 fn adjust_table(mut data: Rows, ea: bool) -> Result<Rows> {
-    let n = data.first().map_or(0, Vec::len);
+    // `len(data[0])` and `data[i][j]`: Go panics out of range (D7).
+    let n = data
+        .first()
+        .map(Vec::len)
+        .ok_or_else(|| Error::Unsupported(godiag::crash::index_out_of_range(0, 0)))?;
     let mut w = vec![0usize; n];
     for row in &data {
         for (j, wj) in w.iter_mut().enumerate() {
             let cell = row.get(j).ok_or_else(|| {
-                Error::Unsupported("adjustTable on a short row (Go panics)".into())
+                Error::Unsupported(godiag::crash::index_out_of_range(j, row.len()))
             })?;
             let l = runewidth::string_width(&nl2br(cell), ea);
             if l > *wj {
@@ -165,6 +213,7 @@ impl<'a> Md<'a> {
         Ok(Page {
             out: r.out,
             err: r.err,
+            raw: r.raw,
         })
     }
 
@@ -245,6 +294,10 @@ impl<'a> Md<'a> {
                 table.r#type.clone(),
             ];
             if has_labels {
+                // output.LabelJoin reads every label's Name (a nil label panics, D7).
+                if s.nil_elements().table_labels.get(&t).is_some_and(|n| !n.is_empty()) {
+                    return Err(nil_deref());
+                }
                 d.push(label_join(&table.labels));
             }
             data.push(d);
@@ -286,7 +339,11 @@ impl<'a> Md<'a> {
             vec![self.lookup("Name"), self.lookup("Values")],
             vec!["----".to_string(), "-------".to_string()],
         ];
-        for e in &s.enums {
+        for (i, e) in s.enums.iter().enumerate() {
+            if s.nil_elements().enums.contains(&i) {
+                // `e.Name` of a nil *Enum (D7).
+                return Err(nil_deref());
+            }
             data.push(vec![
                 e.name.clone(),
                 e.values.as_deref().unwrap_or_default().join(", "),
@@ -340,18 +397,14 @@ impl<'a> Md<'a> {
         })
     }
 
-    /// `"```mermaid\n%s```"` of a Mermaid rendering.
-    fn mermaid_block(render: impl FnOnce(&mut Vec<u8>) -> Result<()>) -> Result<String> {
+    /// `"```mermaid\n%s```"` of a Mermaid rendering, and whether it holds bytes that are not
+    /// UTF-8 outside a Go-bytes scope (a user template's; see [`Page::raw`]).
+    fn mermaid_block(render: impl FnOnce(&mut Vec<u8>) -> Result<()>) -> Result<(String, bool)> {
         let mut buf = Vec::new();
         render(&mut buf)?;
-        // Go's bytes (ADR-018) are carried as escapes again inside a Go-bytes scope.
-        let body = if schema_rs::gostr::active() {
-            schema_rs::gostr::from_go_bytes(&buf).into_owned()
-        } else {
-            String::from_utf8(buf)
-                .map_err(|_| Error::Unsupported("mermaid output is not UTF-8".into()))?
-        };
-        Ok(format!("```mermaid\n{body}```"))
+        // Go's bytes (ADR-018) are carried as escapes again.
+        let (body, raw) = output_rs::tmpl::scope_form(buf);
+        Ok((format!("```mermaid\n{body}```"), raw))
     }
 
     /// Go `OutputSchema`, rendered to a string (an execution error drops the output).
@@ -359,13 +412,18 @@ impl<'a> Md<'a> {
         self.render_schema_page(s)?.text()
     }
 
+    /// [`Md::render_schema`] as the bytes Go writes.
+    pub fn render_schema_bytes(&self, s: &Schema) -> Result<Vec<u8>> {
+        self.render_schema_page(s)?.go_bytes()
+    }
+
     /// Go `OutputSchema`: the output and the template execution error after it.
     pub(crate) fn render_schema_page(&self, s: &Schema) -> Result<Page> {
         let user = user_template(&self.config.templates.md.index, self.cwd.as_deref())?;
         let data = self.schema_data(s)?;
-        let er_diagram = match self.config.er.format.as_str() {
+        let (er_diagram, er_raw) = match self.config.er.format.as_str() {
             "mermaid" => Self::mermaid_block(|b| self.mermaid().output_schema(b, s))?,
-            f => format!("![er]({}schema.{f})", self.config.base_url),
+            f => (format!("![er]({}schema.{f})", self.config.base_url), false),
         };
         if let Some(text) = user {
             let g = output_rs::tmpl::GoData::new();
@@ -376,7 +434,7 @@ impl<'a> Md<'a> {
                 g.bool(self.config.format.show_only_first_paragraph),
             ));
             entries.push(("erDiagram", g.string(&er_diagram)));
-            return self.run_user("index", &text, g.map(entries));
+            return self.run_user("index", &text, g.map(entries)).map(|p| p.or_raw(er_raw));
         }
         let mut o = String::new();
         o.push_str("# ");
@@ -391,6 +449,14 @@ impl<'a> Md<'a> {
             o.push_str("\n\n## ");
             o.push_str(&self.lookup("Labels"));
             o.push_str("\n\n");
+            if !s.nil_elements().schema_labels.is_empty() {
+                // index.md.tmpl:12 `{{ .Schema.Labels | label_join }}`.
+                return Ok(Page {
+                    out: o,
+                    err: Some(label_join_error("index", 12, 20)),
+                    raw: er_raw,
+                });
+            }
             o.push_str(&label_join(&s.labels));
         }
         if !s.viewpoints.is_empty() {
@@ -423,7 +489,7 @@ impl<'a> Md<'a> {
         }
         o.push_str("\n\n");
         o.push_str(FOOTER);
-        Ok(Page::ok(o))
+        Ok(Page::ok(o, er_raw))
     }
 
     /// Go `makeSchemaTemplateData` as template values.
@@ -480,7 +546,7 @@ impl<'a> Md<'a> {
             add_header(shown[i], n);
         }
         let mut columns: Rows = vec![header, line];
-        for (_, c) in s.table_columns(t) {
+        for (cid, c) in s.table_columns(t) {
             let mut children: Vec<String> = Vec::new();
             let mut seen: Vec<&str> = Vec::new();
             for &r in &c.child_relations {
@@ -515,6 +581,11 @@ impl<'a> Md<'a> {
                 md_esc(c.default.as_deref().unwrap_or_default()),
                 c.nullable.to_string(),
             ];
+            // output.LabelJoin(c.Labels) is an argument of adjustData: evaluated (and a nil
+            // label dereferenced, D7) whether the column is shown or not.
+            if s.nil_elements().column_labels.get(&cid).is_some_and(|n| !n.is_empty()) {
+                return Err(nil_deref());
+            }
             let values = [
                 md_esc(&c.extra_def),
                 c.occurrences.unwrap_or(0).to_string(),
@@ -598,6 +669,10 @@ impl<'a> Md<'a> {
             vec![self.lookup("Name"), self.lookup("Definition")],
             vec!["----".into(), "----------".into()],
         ];
+        if s.nil_elements().table_triggers.get(&t).is_some_and(|n| !n.is_empty()) {
+            // `t.Comment` of a nil *Trigger (D7).
+            return Err(nil_deref());
+        }
         let t_comment = table.triggers.iter().any(|t| !t.comment.is_empty());
         if t_comment {
             triggers[0].push(self.lookup("Comment"));
@@ -660,6 +735,11 @@ impl<'a> Md<'a> {
         self.render_table_page(s, t)?.text()
     }
 
+    /// [`Md::render_table`] as the bytes Go writes.
+    pub fn render_table_bytes(&self, s: &Schema, t: TableId) -> Result<Vec<u8>> {
+        self.render_table_page(s, t)?.go_bytes()
+    }
+
     /// Go `OutputTable`: the output and the template execution error after it.
     pub(crate) fn render_table_page(&self, s: &Schema, t: TableId) -> Result<Page> {
         let user = user_template(&self.config.templates.md.table, self.cwd.as_deref())?;
@@ -672,9 +752,12 @@ impl<'a> Md<'a> {
             referenced,
         ] = self.table_data(s, t)?;
         let table = s.table(t);
-        let er_diagram = match self.config.er.format.as_str() {
+        let (er_diagram, er_raw) = match self.config.er.format.as_str() {
             "mermaid" => Self::mermaid_block(|b| self.mermaid().output_table(b, s, t))?,
-            f => format!("![er]({}{}.{f})", self.config.base_url, escape(&table.name)),
+            f => (
+                format!("![er]({}{}.{f})", self.config.base_url, escape(&table.name)),
+                false,
+            ),
         };
         if let Some(text) = user {
             let g = output_rs::tmpl::GoData::new();
@@ -689,7 +772,7 @@ impl<'a> Md<'a> {
                 ("er", g.bool(!self.config.er.skip)),
                 ("erDiagram", g.string(&er_diagram)),
             ]);
-            return self.run_user(&table.name, &text, data);
+            return self.run_user(&table.name, &text, data).map(|p| p.or_raw(er_raw));
         }
         let mut o = String::new();
         o.push_str("# ");
@@ -713,6 +796,14 @@ impl<'a> Md<'a> {
             o.push_str("\n\n## ");
             o.push_str(&self.lookup("Labels"));
             o.push_str("\n\n");
+            if s.nil_elements().table_labels.get(&t).is_some_and(|n| !n.is_empty()) {
+                // table.md.tmpl:27 `{{ .Table.Labels | label_join }}`.
+                return Ok(Page {
+                    out: o,
+                    err: Some(label_join_error(&table.name, 27, 19)),
+                    raw: er_raw,
+                });
+            }
             o.push_str(&label_join(&table.labels));
         }
         o.push_str("\n\n## ");
@@ -743,7 +834,7 @@ impl<'a> Md<'a> {
             o.push_str("\n\n");
         }
         o.push_str(FOOTER);
-        Ok(Page::ok(o))
+        Ok(Page::ok(o, er_raw))
     }
 
     /// Go `OutputViewpoint(wr, i, v)`, rendered to a string (an execution error drops
@@ -752,14 +843,19 @@ impl<'a> Md<'a> {
         self.render_viewpoint_page(i, v)?.text()
     }
 
+    /// [`Md::render_viewpoint`] as the bytes Go writes.
+    pub fn render_viewpoint_bytes(&self, i: usize, v: &Viewpoint) -> Result<Vec<u8>> {
+        self.render_viewpoint_page(i, v)?.go_bytes()
+    }
+
     /// Go `OutputViewpoint`: the output and the template execution error after it.
     pub(crate) fn render_viewpoint_page(&self, i: usize, v: &Viewpoint) -> Result<Page> {
         let user = user_template(&self.config.templates.md.viewpoint, self.cwd.as_deref())?;
-        let vs = v.schema.as_deref().ok_or_else(|| {
-            Error::Unsupported(
-                "viewpoint without a schema (Go dereferences a nil *Schema and panics)".into(),
-            )
-        })?;
+        // Go dereferences the nil *Schema (D7); Repair and ModifySchema set every viewpoint's.
+        let vs = v
+            .schema
+            .as_deref()
+            .ok_or_else(|| Error::Unsupported(godiag::crash::nil_dereference()))?;
         let f = &self.config.format;
         let (number, adjust, sofp) = (f.number, f.adjust, f.show_only_first_paragraph);
         let has_labels = vs.has_table_with_labels();
@@ -768,7 +864,11 @@ impl<'a> Md<'a> {
         // Groups
         let mut groups: Vec<(String, String, Rows)> = Vec::new();
         let mut nogroup: Vec<TableId> = vs.tables.clone();
-        for g in &v.groups {
+        for (gi, g) in v.groups.iter().enumerate() {
+            if output_rs::tmpl::nil_group(v, gi) {
+                // `g.Tables` of a nil *ViewpointGroup (D7).
+                return Err(nil_deref());
+            }
             let mut opt = FilterOption {
                 include: g.tables.clone(),
                 exclude: Vec::new(),
@@ -784,6 +884,8 @@ impl<'a> Md<'a> {
             // lo.Without: by pointer identity (arena id).
             nogroup.retain(|t| !tables.contains(t));
         }
+        // Go normalized every group's table names in place (aliased `g.Tables`).
+        output_rs::tmpl::normalize_groups_in_place(v);
         if !v.groups.is_empty() && !nogroup.is_empty() {
             groups.push((
                 "-".to_string(),
@@ -792,12 +894,15 @@ impl<'a> Md<'a> {
             ));
         }
 
-        let er_diagram = match self.config.er.format.as_str() {
+        let (er_diagram, er_raw) = match self.config.er.format.as_str() {
             "mermaid" => Self::mermaid_block(|b| self.mermaid().output_schema(b, vs))?,
-            f => format!(
-                "![er]({}{}.{f})",
-                self.config.base_url,
-                escape(&viewpoint_name(&v.id, i as i64))
+            f => (
+                format!(
+                    "![er]({}{}.{f})",
+                    self.config.base_url,
+                    escape(&viewpoint_name(&v.id, i as i64))
+                ),
+                false,
             ),
         };
         if let Some(text) = user {
@@ -818,7 +923,9 @@ impl<'a> Md<'a> {
             entries.push(("Groups", g.maps(gs)));
             entries.push(("er", g.bool(!self.config.er.skip)));
             entries.push(("erDiagram", g.string(&er_diagram)));
-            return self.run_user("viewpoint", &text, g.map(entries));
+            return self
+                .run_user("viewpoint", &text, g.map(entries))
+                .map(|p| p.or_raw(er_raw));
         }
 
         let mut o = String::new();
@@ -856,7 +963,7 @@ impl<'a> Md<'a> {
         }
         o.push_str("\n\n");
         o.push_str(FOOTER);
-        Ok(Page::ok(o))
+        Ok(Page::ok(o, er_raw))
     }
 
     /// Go `OutputSchema(wr, s)`.
@@ -880,7 +987,7 @@ impl<'a> Md<'a> {
 
 /// Write a page, then return its execution error.
 fn emit_page(wr: &mut dyn Write, p: Page) -> Result<()> {
-    emit(wr, &p.out)?;
+    write_bytes(wr, &p.bytes())?;
     match p.err {
         Some(e) => Err(e),
         None => Ok(()),

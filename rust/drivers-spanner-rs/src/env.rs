@@ -122,17 +122,39 @@ impl Settings {
     /// The gRPC target: the emulator (`passthrough:///` + the host without
     /// `http://`/`https://`/`passthrough:///`, insecure) or `spanner.googleapis.com:443`.
     pub fn endpoint(&self) -> Result<Endpoint> {
+        self.endpoint_with(None)
+    }
+
+    /// [`Settings::endpoint`] with the auth library's transport decision (the mTLS endpoint
+    /// and the client certificate of `GetGRPCTransportCredsAndEndpoint`).
+    pub fn endpoint_with(&self, plan: Option<&gcpauth::TransportPlan>) -> Result<Endpoint> {
         let ep = if self.emulator_host.is_empty() {
-            // The endpoint template `spanner.UNIVERSE_DOMAIN:443`.
+            // The endpoint template `spanner.UNIVERSE_DOMAIN:443`, or the auth library's
+            // choice (`spanner.mtls.googleapis.com:443`).
             let ud = if self.universe_domain.is_empty() {
                 "googleapis.com"
             } else {
                 self.universe_domain.as_str()
             };
+            let addr = match plan {
+                Some(p) if !p.endpoint.is_empty() => p.endpoint.clone(),
+                _ => format!("spanner.{ud}:443"),
+            };
+            // grpc-go's authority without the port is the TLS server name.
+            let server_name = gonet::dial::split_host_port(&addr)
+                .map(|(h, _)| h)
+                .unwrap_or_else(|_| addr.clone());
+            let client_cert = plan.and_then(|p| p.client_cert.as_ref()).map(|c| {
+                match c.tls_certificate() {
+                    Ok(c) => crate::grpc::ClientCert::Cert(Box::new(c)),
+                    Err(e) => crate::grpc::ClientCert::Error(e),
+                }
+            });
             Endpoint::Tls {
-                addr: format!("spanner.{ud}:443"),
-                server_name: format!("spanner.{ud}"),
+                addr,
+                server_name,
                 proxy: None,
+                client_cert,
             }
         } else {
             let h = &self.emulator_host;

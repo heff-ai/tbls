@@ -1,4 +1,5 @@
-# <case>.<dsn index>  reason (the Go output is not determined; see README)
+# <case>.<dsn index>  reason (the Go output is not determined: the port gives one of Go's
+# outputs, deterministically; see README)
 01_empty.1  missing database: the exception races with clickhouse-go's health check (Go prints it or "driver: bad connection")
 09_cross_db_random.0  table x is referenced from two tables; Go appends them in map order
 09_cross_db_random.1  two dependencies are missing; Go reports one in map order

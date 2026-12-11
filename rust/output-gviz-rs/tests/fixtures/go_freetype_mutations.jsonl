@@ -1,0 +1,413 @@
+{"case": "fonts/base0000.ttf", "len": 149528, "patches": [], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0001.ttf", "len": 149528, "patches": [[147258, 37], [147264, 187]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0002.ttf", "len": 149528, "patches": [[129, 109]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0003.ttf", "len": 149528, "patches": [[111, 214]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0004.ttf", "len": 149528, "patches": [[23, 217]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0005.ttf", "len": 149528, "patches": [[144, 63]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0006.ttf", "len": 149528, "patches": [[181, 0], [182, 0], [183, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0007.ttf", "len": 149528, "patches": [[21, 2], [22, 72], [23, 24]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0008.ttf", "len": 149528, "patches": [[30, 157]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0009.ttf", "len": 149528, "patches": [[114797, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0010.ttf", "len": 149528, "patches": [[182, 32]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0011.ttf", "len": 149528, "patches": [[122215, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0012.ttf", "len": 149528, "patches": [[126055, 0], [126067, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0013.ttf", "len": 149528, "patches": [[114749, 2], [114766, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0014.ttf", "len": 149528, "patches": [[147257, 39], [147271, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0015.ttf", "len": 149528, "patches": [[126065, 179]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0016.ttf", "len": 70774, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0017.ttf", "len": 149528, "patches": [[114791, 158]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0018.ttf", "len": 149528, "patches": [[233, 1], [234, 35], [235, 109]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 198769"}
+{"case": "fonts/m0019.ttf", "len": 149528, "patches": [[114786, 2], [114805, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0020.ttf", "len": 149528, "patches": [[196, 147]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 2466365478"}
+{"case": "fonts/m0021.ttf", "len": 149528, "patches": [[63, 203]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0022.ttf", "len": 149528, "patches": [[124174, 255], [124215, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0023.ttf", "len": 144248, "patches": [], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0024.ttf", "len": 149528, "patches": [[106, 183]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 169220"}
+{"case": "fonts/m0025.ttf", "len": 149528, "patches": [[126078, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0026.ttf", "len": 149528, "patches": [[168, 119]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 1996610924"}
+{"case": "fonts/m0027.ttf", "len": 149528, "patches": [[212, 93]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 1560392112"}
+{"case": "fonts/m0028.ttf", "len": 149528, "patches": [[1, 74]], "go": "ERR freetype: invalid TrueType format: bad TTF version"}
+{"case": "fonts/m0029.ttf", "len": 149528, "patches": [[122322, 233], [122356, 64], [122366, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0030.ttf", "len": 149528, "patches": [[260, 255], [272, 2], [303, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0031.ttf", "len": 149528, "patches": [[126315, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0032.ttf", "len": 149528, "patches": [[126344, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0033.ttf", "len": 149528, "patches": [[171, 0]], "go": "ERR freetype: invalid TrueType format: bad hhea length: 0"}
+{"case": "fonts/m0034.ttf", "len": 149528, "patches": [[124, 238]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0035.ttf", "len": 149528, "patches": [[149474, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0036.ttf", "len": 149528, "patches": [[255, 0], [272, 1], [298, 75]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0037.ttf", "len": 149528, "patches": [[149480, 255], [149484, 1], [149502, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0038.ttf", "len": 149528, "patches": [[122283, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0039.ttf", "len": 149528, "patches": [[219, 4]], "go": "ERR freetype: invalid TrueType format: bad maxp length: 4"}
+{"case": "fonts/m0040.ttf", "len": 149528, "patches": [[154, 176]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 159838"}
+{"case": "fonts/m0041.ttf", "len": 149528, "patches": [[126058, 1], [126074, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0042.ttf", "len": 149528, "patches": [[159, 0]], "go": "ERR freetype: invalid TrueType format: bad hhea length: 0"}
+{"case": "fonts/m0043.ttf", "len": 149528, "patches": [[114794, 255], [114809, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0044.ttf", "len": 149528, "patches": [[114795, 255], [114835, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0045.ttf", "len": 149528, "patches": [[32, 14]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0046.ttf", "len": 149528, "patches": [[231, 238]], "go": "OK "}
+{"case": "fonts/m0047.ttf", "len": 38330, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0048.ttf", "len": 149528, "patches": [[122206, 79], [122219, 0]], "go": "ERR freetype: invalid TrueType format: bad hmtx length: 7400"}
+{"case": "fonts/m0049.ttf", "len": 149528, "patches": [[248, 52]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0050.ttf", "len": 149528, "patches": [[126071, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0051.ttf", "len": 149528, "patches": [[54, 149]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0052.ttf", "len": 149528, "patches": [[111012, 132], [111014, 234]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0053.ttf", "len": 135477, "patches": [], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0054.ttf", "len": 149528, "patches": [[126044, 1], [126045, 1], [126052, 77]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0055.ttf", "len": 149528, "patches": [[158, 61]], "go": "ERR freetype: invalid TrueType format: bad hhea length: 0"}
+{"case": "fonts/m0056.ttf", "len": 149528, "patches": [[122323, 1], [122377, 54]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0057.ttf", "len": 149528, "patches": [[114776, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0058.ttf", "len": 149528, "patches": [[114743, 132], [114756, 244], [114760, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0059.ttf", "len": 53119, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0060.ttf", "len": 35960, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0061.ttf", "len": 149528, "patches": [[126081, 1], [126082, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0062.ttf", "len": 149528, "patches": [[111001, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0063.ttf", "len": 149528, "patches": [[35, 239]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0064.ttf", "len": 149528, "patches": [[243, 48]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0065.ttf", "len": 149528, "patches": [[280, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0066.ttf", "len": 149528, "patches": [[123, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0067.ttf", "len": 149528, "patches": [[126342, 2], [126345, 169]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0068.ttf", "len": 149528, "patches": [[114735, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0069.ttf", "len": 149528, "patches": [[69, 20]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 1367500"}
+{"case": "fonts/m0070.ttf", "len": 149528, "patches": [[57, 2], [58, 72], [59, 24]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0071.ttf", "len": 67804, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0072.ttf", "len": 149528, "patches": [[114733, 0], [114764, 2], [114779, 255]], "go": "ERR freetype: invalid TrueType format: bad indexToLocFormat: 255"}
+{"case": "fonts/m0073.ttf", "len": 70508, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0074.ttf", "len": 149528, "patches": [[181, 0], [182, 0], [183, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0075.ttf", "len": 149528, "patches": [[122253, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0076.ttf", "len": 149528, "patches": [[141, 213]], "go": "ERR freetype: invalid TrueType format: bad head length: 0"}
+{"case": "fonts/m0077.ttf", "len": 149528, "patches": [[86, 72], [87, 20]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0078.ttf", "len": 149528, "patches": [[126329, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0079.ttf", "len": 149528, "patches": [[79, 156]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0080.ttf", "len": 149528, "patches": [[122277, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0081.ttf", "len": 149528, "patches": [[4, 97]], "go": "ERR freetype: invalid TrueType format: TTF data is too short"}
+{"case": "fonts/m0082.ttf", "len": 149528, "patches": [[122233, 255], [122270, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0083.ttf", "len": 149528, "patches": [[101, 2], [102, 72], [103, 24]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 151376"}
+{"case": "fonts/m0084.ttf", "len": 149528, "patches": [[21, 0], [22, 0], [23, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0085.ttf", "len": 149528, "patches": [[126049, 195]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0086.ttf", "len": 149528, "patches": [[149487, 0], [149514, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0087.ttf", "len": 149528, "patches": [[246, 168]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0088.ttf", "len": 149528, "patches": [[155, 0]], "go": "ERR freetype: invalid TrueType format: bad head length: 0"}
+{"case": "fonts/m0089.ttf", "len": 149528, "patches": [[85, 0], [86, 0], [87, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0090.ttf", "len": 149528, "patches": [[97, 42]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0091.ttf", "len": 149528, "patches": [[114740, 127], [114744, 1], [114777, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0092.ttf", "len": 149528, "patches": [[126086, 2], [126113, 43]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0093.ttf", "len": 149528, "patches": [[229, 0], [230, 0]], "go": "OK "}
+{"case": "fonts/m0094.ttf", "len": 149528, "patches": [[288, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0095.ttf", "len": 134486, "patches": [], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0096.ttf", "len": 149528, "patches": [[111029, 2], [111041, 8], [111053, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0097.ttf", "len": 149528, "patches": [[123, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0098.ttf", "len": 149528, "patches": [[114784, 0], [114795, 255], [114815, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0099.ttf", "len": 149528, "patches": [[19, 135]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0100.ttf", "len": 149528, "patches": [[193, 105]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0101.ttf", "len": 149528, "patches": [[166, 235]], "go": "ERR freetype: invalid TrueType format: bad hmtx length: 7400"}
+{"case": "fonts/m0102.ttf", "len": 149528, "patches": [[126083, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0103.ttf", "len": 149528, "patches": [[114793, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0104.ttf", "len": 149528, "patches": [[190, 155]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0105.ttf", "len": 149528, "patches": [], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0106.ttf", "len": 149528, "patches": [[172, 50]], "go": "ERR freetype: invalid TrueType format: bad hmtx length: 0"}
+{"case": "fonts/m0107.ttf", "len": 149528, "patches": [[114821, 255], [114843, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0108.ttf", "len": 149528, "patches": [[149, 0], [150, 0], [151, 0]], "go": "ERR freetype: invalid TrueType format: bad indexToLocFormat: 43788"}
+{"case": "fonts/m0109.ttf", "len": 149528, "patches": [[27, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0110.ttf", "len": 117832, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0111.ttf", "len": 149528, "patches": [[117, 0], [118, 0], [119, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0112.ttf", "len": 149528, "patches": [[147281, 255], [147285, 1], [147287, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0113.ttf", "len": 149528, "patches": [[147314, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0114.ttf", "len": 149528, "patches": [[147267, 0], [147296, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0115.ttf", "len": 149528, "patches": [[122331, 0], [122353, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0116.ttf", "len": 149528, "patches": [[99, 39]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0117.ttf", "len": 149528, "patches": [[126076, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0118.ttf", "len": 149528, "patches": [[68, 223]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 3741441484"}
+{"case": "fonts/m0119.ttf", "len": 149528, "patches": [[122274, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0120.ttf", "len": 149528, "patches": [[122, 141], [123, 229]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0121.ttf", "len": 127302, "patches": [], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0122.ttf", "len": 149528, "patches": [[237, 65]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0123.ttf", "len": 149528, "patches": [[106, 175]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 167172"}
+{"case": "fonts/m0124.ttf", "len": 149528, "patches": [[65, 133]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0125.ttf", "len": 149528, "patches": [[122241, 0], [122281, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0126.ttf", "len": 149528, "patches": [[231, 254]], "go": "OK "}
+{"case": "fonts/m0127.ttf", "len": 149528, "patches": [[276, 0], [309, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0128.ttf", "len": 149528, "patches": [[142, 46]], "go": "ERR freetype: invalid TrueType format: bad head length: 0"}
+{"case": "fonts/m0129.ttf", "len": 149528, "patches": [[122341, 255], [122365, 211]], "go": "ERR freetype: unsupported TrueType feature: language: 255"}
+{"case": "fonts/m0130.ttf", "len": 149528, "patches": [[69, 173]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 11394508"}
+{"case": "fonts/m0131.ttf", "len": 149528, "patches": [[279, 2], [298, 64]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0132.ttf", "len": 100822, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0133.ttf", "len": 149528, "patches": [[256, 255], [291, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0134.ttf", "len": 149528, "patches": [[133, 2], [134, 72], [135, 24]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 260268"}
+{"case": "fonts/m0135.ttf", "len": 149528, "patches": [[251, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0136.ttf", "len": 149528, "patches": [[122239, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0137.ttf", "len": 149528, "patches": [[198, 20]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0138.ttf", "len": 149528, "patches": [[32, 119]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0139.ttf", "len": 149528, "patches": [[126093, 153], [126122, 2], [126139, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0140.ttf", "len": 149528, "patches": [[75, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0141.ttf", "len": 149528, "patches": [[126122, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0142.ttf", "len": 149528, "patches": [[181, 2], [182, 72], [183, 20]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 156924"}
+{"case": "fonts/m0143.ttf", "len": 149528, "patches": [[63, 14]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0144.ttf", "len": 149528, "patches": [[202, 0], [203, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0145.ttf", "len": 149528, "patches": [[226, 215]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0146.ttf", "len": 149528, "patches": [[58, 217]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0147.ttf", "len": 149528, "patches": [[74, 34], [75, 234]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0148.ttf", "len": 149528, "patches": [[126080, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0149.ttf", "len": 149528, "patches": [[122244, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0150.ttf", "len": 149528, "patches": [[159, 253]], "go": "ERR freetype: invalid TrueType format: bad hhea length: 0"}
+{"case": "fonts/m0151.ttf", "len": 149528, "patches": [], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0152.ttf", "len": 149528, "patches": [[58, 0], [59, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0153.ttf", "len": 149528, "patches": [[152, 72]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 1208074334"}
+{"case": "fonts/m0154.ttf", "len": 149528, "patches": [[111047, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0155.ttf", "len": 82377, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0156.ttf", "len": 149528, "patches": [[126338, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0157.ttf", "len": 149528, "patches": [[114749, 1], [114757, 2], [114770, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0158.ttf", "len": 149528, "patches": [[20, 143]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0159.ttf", "len": 149528, "patches": [[107, 63]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0160.ttf", "len": 149528, "patches": [[111016, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0161.ttf", "len": 113375, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0162.ttf", "len": 149528, "patches": [[180, 242]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 4060208456"}
+{"case": "fonts/m0163.ttf", "len": 149528, "patches": [[138, 228]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0164.ttf", "len": 149528, "patches": [[93, 242]], "go": "ERR freetype: invalid TrueType format: cmap too short"}
+{"case": "fonts/m0165.ttf", "len": 149528, "patches": [[105, 126]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 8381700"}
+{"case": "fonts/m0166.ttf", "len": 106120, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0167.ttf", "len": 149528, "patches": [[8, 237]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0168.ttf", "len": 149528, "patches": [[235, 31]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0169.ttf", "len": 149528, "patches": [[191, 32]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0170.ttf", "len": 88897, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0171.ttf", "len": 149528, "patches": [[122321, 2], [122324, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0172.ttf", "len": 149528, "patches": [[183, 238]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0173.ttf", "len": 149528, "patches": [[121, 2], [122, 72], [123, 24]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0174.ttf", "len": 149528, "patches": [[127, 93]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0175.ttf", "len": 149528, "patches": [[238, 155]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0176.ttf", "len": 39678, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0177.ttf", "len": 149528, "patches": [[122326, 255], [122374, 185]], "go": "ERR freetype: invalid TrueType format: bad cmap offset"}
+{"case": "fonts/m0178.ttf", "len": 149528, "patches": [[122228, 255], [122261, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0179.ttf", "len": 18929, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0180.ttf", "len": 149528, "patches": [[21, 106]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0181.ttf", "len": 149528, "patches": [[127, 228]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0182.ttf", "len": 149528, "patches": [[34, 213]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0183.ttf", "len": 149528, "patches": [[126059, 2], [126061, 2], [126062, 143]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0184.ttf", "len": 149528, "patches": [[122250, 2], [122251, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0185.ttf", "len": 49360, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0186.ttf", "len": 149528, "patches": [[126079, 0], [126083, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0187.ttf", "len": 149528, "patches": [[226, 118]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0188.ttf", "len": 98021, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0189.ttf", "len": 149528, "patches": [[75, 119]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0190.ttf", "len": 149528, "patches": [[48, 99]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0191.ttf", "len": 149528, "patches": [[101, 2], [102, 72], [103, 20]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 151372"}
+{"case": "fonts/m0192.ttf", "len": 149528, "patches": [[199, 3]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0193.ttf", "len": 149528, "patches": [[152, 179]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 3003236446"}
+{"case": "fonts/m0194.ttf", "len": 149528, "patches": [[94, 174]], "go": "ERR freetype: invalid TrueType format: cmap too short"}
+{"case": "fonts/m0195.ttf", "len": 149528, "patches": [[52, 130]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0196.ttf", "len": 149528, "patches": [[187, 104]], "go": "ERR freetype: invalid TrueType format: bad hmtx length: 7272"}
+{"case": "fonts/m0197.ttf", "len": 85798, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0198.ttf", "len": 149528, "patches": [[122355, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0199.ttf", "len": 149528, "patches": [[126, 247]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0200.ttf", "len": 149528, "patches": [[25, 202]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0201.ttf", "len": 149528, "patches": [[147263, 255], [147286, 2], [147291, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0202.ttf", "len": 149528, "patches": [[122207, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0203.ttf", "len": 149528, "patches": [[122275, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0204.ttf", "len": 149528, "patches": [[23, 207]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0205.ttf", "len": 149528, "patches": [[122322, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0206.ttf", "len": 149528, "patches": [[159, 189]], "go": "ERR freetype: invalid TrueType format: bad hhea length: 0"}
+{"case": "fonts/m0207.ttf", "len": 149528, "patches": [[147296, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0208.ttf", "len": 149528, "patches": [[126050, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0209.ttf", "len": 149528, "patches": [], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0210.ttf", "len": 149528, "patches": [[137, 2], [138, 72], [139, 20]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 149776"}
+{"case": "fonts/m0211.ttf", "len": 149528, "patches": [[117, 0], [118, 164], [119, 31]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0212.ttf", "len": 149528, "patches": [[122271, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0213.ttf", "len": 149528, "patches": [[147276, 21]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0214.ttf", "len": 10007, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0215.ttf", "len": 149528, "patches": [[122365, 233]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0216.ttf", "len": 80284, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0217.ttf", "len": 149528, "patches": [[149487, 255], [149503, 228]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0218.ttf", "len": 149528, "patches": [[125, 238]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0219.ttf", "len": 149528, "patches": [[195, 234]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0220.ttf", "len": 124063, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 124164"}
+{"case": "fonts/m0221.ttf", "len": 149528, "patches": [[126341, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0222.ttf", "len": 149528, "patches": [[113, 20]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0223.ttf", "len": 149528, "patches": [[33, 42]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0224.ttf", "len": 149528, "patches": [[101, 2], [102, 72], [103, 20]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 151372"}
+{"case": "fonts/m0225.ttf", "len": 35712, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0226.ttf", "len": 149528, "patches": [[16, 56]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0227.ttf", "len": 149528, "patches": [[251, 251]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0228.ttf", "len": 149528, "patches": [[207, 84]], "go": "ERR freetype: invalid TrueType format: bad maxp length: 0"}
+{"case": "fonts/m0229.ttf", "len": 149528, "patches": [[111032, 179]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0230.ttf", "len": 149528, "patches": [[147284, 1], [147287, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0231.ttf", "len": 149528, "patches": [[122186, 1], [122199, 2], [122209, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0232.ttf", "len": 149528, "patches": [[126047, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0233.ttf", "len": 149528, "patches": [[122190, 129], [122208, 188], [122209, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0234.ttf", "len": 149528, "patches": [[84, 41]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0235.ttf", "len": 149528, "patches": [[147258, 151], [147284, 158], [147292, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0236.ttf", "len": 149528, "patches": [[74, 221]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 178892"}
+{"case": "fonts/m0237.ttf", "len": 149528, "patches": [[122332, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0238.ttf", "len": 149528, "patches": [[126090, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0239.ttf", "len": 149528, "patches": [[126334, 1], [126341, 255], [126342, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0240.ttf", "len": 149528, "patches": [[239, 124]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0241.ttf", "len": 149528, "patches": [[260, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0242.ttf", "len": 149528, "patches": [[149463, 179]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0243.ttf", "len": 149528, "patches": [[255, 1], [315, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0244.ttf", "len": 149528, "patches": [[14, 53]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0245.ttf", "len": 149528, "patches": [[141, 100]], "go": "ERR freetype: invalid TrueType format: bad head length: 0"}
+{"case": "fonts/m0246.ttf", "len": 149528, "patches": [[51, 212]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0247.ttf", "len": 45792, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0248.ttf", "len": 149528, "patches": [[126296, 255], [126302, 244]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0249.ttf", "len": 149528, "patches": [[309, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0250.ttf", "len": 149528, "patches": [[85, 0], [86, 0], [87, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0251.ttf", "len": 149528, "patches": [[111051, 43], [111057, 2], [111079, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0252.ttf", "len": 149528, "patches": [[66, 120]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0253.ttf", "len": 53168, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0254.ttf", "len": 149528, "patches": [[201, 2], [202, 72], [203, 24]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 260552"}
+{"case": "fonts/m0255.ttf", "len": 149528, "patches": [[122220, 255], [122280, 241]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0256.ttf", "len": 149528, "patches": [[73, 2], [74, 72], [75, 24]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 271748"}
+{"case": "fonts/m0257.ttf", "len": 149528, "patches": [[126316, 1], [126317, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0258.ttf", "len": 149528, "patches": [], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0259.ttf", "len": 149528, "patches": [[126327, 1], [126342, 102]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0260.ttf", "len": 149528, "patches": [[8, 44]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0261.ttf", "len": 75343, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0262.ttf", "len": 149528, "patches": [[147278, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0263.ttf", "len": 149528, "patches": [[149500, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0264.ttf", "len": 149528, "patches": [[194, 188]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0265.ttf", "len": 149528, "patches": [[217, 2], [218, 72], [219, 20]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 260516"}
+{"case": "fonts/m0266.ttf", "len": 149528, "patches": [[110993, 223], [110998, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0267.ttf", "len": 149528, "patches": [[114741, 46], [114755, 0], [114780, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0268.ttf", "len": 149528, "patches": [[195, 27]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0269.ttf", "len": 149528, "patches": [[125, 48]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0270.ttf", "len": 149528, "patches": [[111023, 177]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0271.ttf", "len": 149528, "patches": [[241, 81]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0272.ttf", "len": 149528, "patches": [[54, 118]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0273.ttf", "len": 149528, "patches": [[126306, 251], [126308, 255], [126309, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0274.ttf", "len": 22601, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0275.ttf", "len": 149528, "patches": [[114831, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0276.ttf", "len": 149528, "patches": [[230, 87]], "go": "OK "}
+{"case": "fonts/m0277.ttf", "len": 149528, "patches": [[126046, 178], [126058, 1], [126064, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0278.ttf", "len": 149528, "patches": [[111045, 255], [111056, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0279.ttf", "len": 149528, "patches": [[114814, 2], [114815, 167], [114822, 1]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0280.ttf", "len": 149528, "patches": [[147293, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0281.ttf", "len": 149528, "patches": [[197, 0], [198, 168], [199, 141]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0282.ttf", "len": 149528, "patches": [[98, 77]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0283.ttf", "len": 149528, "patches": [[217, 2], [218, 72], [219, 24]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 260520"}
+{"case": "fonts/m0284.ttf", "len": 149528, "patches": [[27, 54]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0285.ttf", "len": 149528, "patches": [[226, 198]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0286.ttf", "len": 149528, "patches": [[126121, 0], [126139, 113]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0287.ttf", "len": 149528, "patches": [[154, 207]], "go": "ERR freetype: invalid TrueType format: offset + length too large: 167774"}
+{"case": "fonts/m0288.ttf", "len": 149528, "patches": [[62, 220]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0289.ttf", "len": 149528, "patches": [[122198, 0], [122210, 117], [122213, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0290.ttf", "len": 149528, "patches": [[179, 50]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0291.ttf", "len": 63554, "patches": [], "go": "ERR freetype: invalid TrueType format: offset + length too large: 122316"}
+{"case": "fonts/m0292.ttf", "len": 149528, "patches": [[111044, 255], [111076, 2], [111085, 0]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0293.ttf", "len": 149528, "patches": [[126077, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0294.ttf", "len": 149528, "patches": [[126298, 189], [126339, 255], [126354, 255]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0295.ttf", "len": 149528, "patches": [[175, 94]], "go": "ERR freetype: invalid TrueType format: bad hmtx length: 0"}
+{"case": "fonts/m0296.ttf", "len": 149528, "patches": [[111014, 2]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0297.ttf", "len": 149528, "patches": [[102, 31]], "go": "ERR freetype: invalid TrueType format: cmap too short"}
+{"case": "fonts/m0298.ttf", "len": 149528, "patches": [[107, 215]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0299.ttf", "len": 149528, "patches": [[114817, 1], [114822, 205]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts/m0300.ttf", "len": 149528, "patches": [[219, 1]], "go": "ERR freetype: invalid TrueType format: bad maxp length: 1"}
+{"case": "fonts2/c0000.ttf", "len": 149528, "patches": [[124168, 66], [124169, 198]], "go": "OK e0af82e0b798e0b79ee0b7bce0b882e0b7bce0b882e0b888e0b88ee0b294e0b29ae0af88e0af8e"}
+{"case": "fonts2/c0001.ttf", "len": 149528, "patches": [[124168, 242], [124169, 183]], "go": "PANIC runtime error: slice bounds out of range [:62391] with capacity 25365"}
+{"case": "fonts2/c0002.ttf", "len": 149528, "patches": [[124168, 6], [124169, 189]], "go": "OK e3b084e99880cc84eea484eeb880cc86d486e0bc80cc86e39c86e3ac80cc86e88486"}
+{"case": "fonts2/c0003.ttf", "len": 149528, "patches": [[106, 4], [107, 108]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0004.ttf", "len": 149528, "patches": [[122342, 183], [122343, 152]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0006.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 3], [122342, 211], [122343, 108], [122345, 0], [122347, 0], [122349, 0], [122350, 81], [122351, 157]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0007.ttf", "len": 149528, "patches": [[106, 6], [107, 65]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0008.ttf", "len": 149528, "patches": [[106, 3], [107, 204]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0009.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 9], [122342, 122], [122343, 188], [122345, 0], [122347, 0], [122349, 0], [122350, 202], [122351, 57]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0010.ttf", "len": 149528, "patches": [[122342, 224], [122343, 254]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0011.ttf", "len": 149528, "patches": [[122326, 7], [122327, 54]], "go": "ERR freetype: unsupported TrueType feature: cmap format: 1840"}
+{"case": "fonts2/c0012.ttf", "len": 149528, "patches": [[122342, 128], [122343, 0]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0013.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 10], [122342, 27], [122343, 156], [122345, 0], [122347, 0], [122349, 0], [122350, 215], [122351, 161]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0014.ttf", "len": 149528, "patches": [[124168, 179], [124169, 170]], "go": "PANIC runtime error: slice bounds out of range [:46250] with capacity 25365"}
+{"case": "fonts2/c0015.ttf", "len": 149528, "patches": [[124168, 118], [124169, 251]], "go": "PANIC runtime error: slice bounds out of range [:30715] with capacity 25365"}
+{"case": "fonts2/c0016.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 6], [122342, 182], [122343, 116], [122345, 0], [122347, 0], [122349, 0], [122350, 143], [122351, 51]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0017.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 13], [122343, 180], [122345, 0], [122347, 0], [122349, 1], [122350, 21], [122351, 99]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0018.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 15], [122342, 49], [122343, 24], [122345, 0], [122347, 0], [122349, 1], [122350, 68], [122351, 22]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0019.ttf", "len": 149528, "patches": [[106, 1], [107, 2]], "go": "PANIC runtime error: index out of range [258] with length 258"}
+{"case": "fonts2/c0021.ttf", "len": 149528, "patches": [[122342, 5], [122343, 40]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0023.ttf", "len": 149528, "patches": [[124168, 142], [124169, 226]], "go": "PANIC runtime error: slice bounds out of range [:36834] with capacity 25365"}
+{"case": "fonts2/c0024.ttf", "len": 149528, "patches": [[122326, 7], [122327, 52]], "go": "ERR freetype: unsupported TrueType feature: cmap format: 1664"}
+{"case": "fonts2/c0025.ttf", "len": 149528, "patches": [[122326, 7], [122327, 55]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0026.ttf", "len": 149528, "patches": [[122342, 248], [122343, 176]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0027.ttf", "len": 149528, "patches": [[124168, 134], [124169, 216]], "go": "PANIC runtime error: slice bounds out of range [:34776] with capacity 25365"}
+{"case": "fonts2/c0028.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 8], [122342, 39], [122343, 236], [122345, 0], [122347, 0], [122349, 0], [122350, 173], [122351, 253]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0029.ttf", "len": 149528, "patches": [[106, 1], [107, 31]], "go": "PANIC runtime error: index out of range [287] with length 287"}
+{"case": "fonts2/c0031.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 7], [122342, 57], [122343, 252], [122345, 0], [122347, 0], [122349, 0], [122350, 154], [122351, 41]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0032.ttf", "len": 149528, "patches": [[106, 4], [107, 47]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0033.ttf", "len": 149528, "patches": [[124168, 173], [124169, 133]], "go": "PANIC runtime error: slice bounds out of range [:44677] with capacity 25365"}
+{"case": "fonts2/c0035.ttf", "len": 149528, "patches": [[122326, 7], [122327, 51]], "go": "ERR freetype: unsupported TrueType feature: cmap format: 32518"}
+{"case": "fonts2/c0036.ttf", "len": 149528, "patches": [[106, 5], [107, 115]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0037.ttf", "len": 149528, "patches": [[124168, 142], [124169, 207]], "go": "PANIC runtime error: slice bounds out of range [:36815] with capacity 25365"}
+{"case": "fonts2/c0038.ttf", "len": 149528, "patches": [[122334, 7], [122335, 56]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0039.ttf", "len": 149528, "patches": [[106, 2], [107, 6]], "go": "PANIC runtime error: index out of range [518] with length 518"}
+{"case": "fonts2/c0040.ttf", "len": 149528, "patches": [[106, 4], [107, 193]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0041.ttf", "len": 149528, "patches": [[122342, 255], [122343, 254]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0042.ttf", "len": 149528, "patches": [[106, 6], [107, 196]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0043.ttf", "len": 149528, "patches": [[106, 6], [107, 80]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0044.ttf", "len": 149528, "patches": [[122334, 7], [122335, 56]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0045.ttf", "len": 149528, "patches": [[106, 4], [107, 4]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0046.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 5], [122342, 186], [122343, 164], [122345, 0], [122347, 0], [122349, 0], [122350, 122], [122351, 55]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0047.ttf", "len": 149528, "patches": [[122342, 173], [122343, 150]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0048.ttf", "len": 149528, "patches": [[122326, 7], [122327, 51]], "go": "ERR freetype: unsupported TrueType feature: cmap format: 32518"}
+{"case": "fonts2/c0049.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 10], [122342, 133], [122343, 200], [122345, 0], [122347, 0], [122349, 0], [122350, 224], [122351, 122]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0050.ttf", "len": 149528, "patches": [[122326, 7], [122327, 51]], "go": "ERR freetype: unsupported TrueType feature: cmap format: 32518"}
+{"case": "fonts2/c0051.ttf", "len": 149528, "patches": [[124168, 230], [124169, 246]], "go": "PANIC runtime error: slice bounds out of range [:59382] with capacity 25365"}
+{"case": "fonts2/c0052.ttf", "len": 149528, "patches": [[122342, 255], [122343, 254]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0053.ttf", "len": 149528, "patches": [[124168, 97], [124169, 177]], "go": "OK c486e3a886e3a880c480c480d08000c480c480c480c48000d480"}
+{"case": "fonts2/c0054.ttf", "len": 149528, "patches": [[124168, 93], [124169, 255]], "go": "OK eaa483ea9c84e1a080cc83eaa483eaa084e1a480cc83eaa483eaa884e1a880cc83eaa883"}
+{"case": "fonts2/c0055.ttf", "len": 149528, "patches": [[106, 6], [107, 121]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0056.ttf", "len": 149528, "patches": [[124168, 176], [124169, 200]], "go": "PANIC runtime error: slice bounds out of range [:45512] with capacity 25365"}
+{"case": "fonts2/c0057.ttf", "len": 149528, "patches": [[124288, 138], [124289, 215]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0058.ttf", "len": 149528, "patches": [[106, 3], [107, 95]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0059.ttf", "len": 149528, "patches": [[122334, 7], [122335, 50]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0060.ttf", "len": 149528, "patches": [[122342, 1], [122343, 50]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0061.ttf", "len": 149528, "patches": [[124168, 113], [124169, 181]], "go": "PANIC runtime error: slice bounds out of range [:29365] with capacity 25365"}
+{"case": "fonts2/c0062.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 18], [122342, 20], [122343, 224], [122345, 0], [122347, 0], [122349, 1], [122350, 129], [122351, 188]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0063.ttf", "len": 149528, "patches": [[124168, 174], [124169, 160]], "go": "PANIC runtime error: slice bounds out of range [:44960] with capacity 25365"}
+{"case": "fonts2/c0064.ttf", "len": 149528, "patches": [[122326, 7], [122327, 52]], "go": "ERR freetype: unsupported TrueType feature: cmap format: 1664"}
+{"case": "fonts2/c0065.ttf", "len": 149528, "patches": [[122342, 255], [122343, 254]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0067.ttf", "len": 149528, "patches": [[122342, 128], [122343, 210]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0068.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 12], [122342, 153], [122343, 124], [122345, 0], [122347, 0], [122349, 1], [122350, 12], [122351, 201]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0069.ttf", "len": 149528, "patches": [[122334, 7], [122335, 55]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0070.ttf", "len": 149528, "patches": [[122342, 128], [122343, 0]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0071.ttf", "len": 149528, "patches": [[122334, 7], [122335, 51]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0072.ttf", "len": 149528, "patches": [[122342, 128], [122343, 0]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0073.ttf", "len": 149528, "patches": [[122342, 61], [122343, 78]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0074.ttf", "len": 149528, "patches": [[122326, 7], [122327, 49]], "go": "ERR freetype: unsupported TrueType feature: cmap format: 35590"}
+{"case": "fonts2/c0075.ttf", "len": 149528, "patches": [[122334, 7], [122335, 52]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0076.ttf", "len": 149528, "patches": [[106, 4], [107, 245]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0077.ttf", "len": 149528, "patches": [[122334, 7], [122335, 49]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0078.ttf", "len": 149528, "patches": [[122334, 7], [122335, 56]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0079.ttf", "len": 149528, "patches": [[122326, 7], [122327, 55]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0080.ttf", "len": 149528, "patches": [[122326, 7], [122327, 49]], "go": "ERR freetype: unsupported TrueType feature: cmap format: 35590"}
+{"case": "fonts2/c0081.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 12], [122342, 94], [122343, 192], [122345, 0], [122347, 0], [122349, 1], [122350, 7], [122351, 228]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0082.ttf", "len": 149528, "patches": [[106, 1], [107, 69]], "go": "PANIC runtime error: index out of range [325] with length 325"}
+{"case": "fonts2/c0083.ttf", "len": 149528, "patches": [[122334, 7], [122335, 51]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0084.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 14], [122342, 20], [122343, 60], [122345, 0], [122347, 0], [122349, 1], [122350, 44], [122351, 89]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0085.ttf", "len": 149528, "patches": [[106, 2], [107, 34]], "go": "PANIC runtime error: index out of range [546] with length 546"}
+{"case": "fonts2/c0086.ttf", "len": 149528, "patches": [[106, 3], [107, 113]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0087.ttf", "len": 149528, "patches": [[122342, 255], [122343, 254]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0088.ttf", "len": 149528, "patches": [[122334, 7], [122335, 54]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0089.ttf", "len": 149528, "patches": [[106, 3], [107, 179]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0090.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 14], [122342, 243], [122343, 92], [122345, 0], [122347, 0], [122349, 1], [122350, 62], [122351, 241]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0091.ttf", "len": 149528, "patches": [[122334, 7], [122335, 51]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0092.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 10], [122342, 23], [122343, 184], [122345, 0], [122347, 0], [122349, 0], [122350, 215], [122351, 78]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0094.ttf", "len": 149528, "patches": [[124262, 218], [124263, 9]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0095.ttf", "len": 149528, "patches": [[107, 50]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0096.ttf", "len": 149528, "patches": [[122334, 7], [122335, 49]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0097.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 16], [122342, 5], [122343, 148], [122345, 0], [122347, 0], [122349, 1], [122350, 85], [122351, 203]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0098.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 13], [122342, 136], [122343, 92], [122345, 0], [122347, 0], [122349, 1], [122350, 32], [122351, 177]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0099.ttf", "len": 149528, "patches": [[124168, 2], [124169, 130]], "go": "OK 726963616c6c7920636f6d7061"}
+{"case": "fonts2/c0100.ttf", "len": 149528, "patches": [[122342, 60], [122343, 106]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0101.ttf", "len": 149528, "patches": [[124168, 47], [124169, 0]], "go": "OK c8a6efb7a401c690d88401cc8cefb7a401cbb8d88401d6a0"}
+{"case": "fonts2/c0102.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 4], [122342, 76], [122343, 212], [122345, 0], [122347, 0], [122349, 0], [122350, 91], [122351, 187]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0103.ttf", "len": 149528, "patches": [[106, 6], [107, 191]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0104.ttf", "len": 149528, "patches": [[122326, 7], [122327, 55]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0105.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 13], [122342, 229], [122343, 236], [122345, 0], [122347, 0], [122349, 1], [122350, 40], [122351, 125]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0106.ttf", "len": 149528, "patches": [[122334, 7], [122335, 56]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0107.ttf", "len": 149528, "patches": [[122326, 7], [122327, 55]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0108.ttf", "len": 149528, "patches": [[124168, 166], [124169, 3]], "go": "PANIC runtime error: slice bounds out of range [:42755] with capacity 25365"}
+{"case": "fonts2/c0109.ttf", "len": 149528, "patches": [[122326, 7], [122327, 53]], "go": "ERR freetype: unsupported TrueType feature: cmap format: 32775"}
+{"case": "fonts2/c0110.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 0], [122341, 10], [122342, 230], [122343, 88], [122345, 0], [122347, 0], [122349, 0], [122350, 232], [122351, 134]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0111.ttf", "len": 149528, "patches": [[106, 2], [107, 244]], "go": "PANIC runtime error: index out of range [756] with length 756"}
+{"case": "fonts2/c0112.ttf", "len": 149528, "patches": [[106, 4], [107, 119]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0113.ttf", "len": 149528, "patches": [[122334, 7], [122335, 50]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0115.ttf", "len": 149528, "patches": [[122342, 255], [122343, 254]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}
+{"case": "fonts2/c0116.ttf", "len": 149528, "patches": [[122337, 12], [122338, 0], [122339, 1], [122341, 16], [122342, 196], [122343, 140], [122345, 0], [122347, 0], [122349, 1], [122350, 101], [122351, 181]], "go": "ERR freetype: invalid TrueType format: cmap format: 00 0c 00 01"}
+{"case": "fonts2/c0117.ttf", "len": 149528, "patches": [[124168, 95], [124169, 73]], "go": "OK eaa883eaa484e29480c883ea9884e2ac80c883ea9c84e38480c883eaa084e39c80c883"}
+{"case": "fonts2/c0118.ttf", "len": 149528, "patches": [[106, 6], [107, 8]], "go": "OK 4172696d6f20526567756c6172"}
+{"case": "fonts2/c0119.ttf", "len": 149528, "patches": [[122342, 128], [122343, 0]], "go": "PANIC runtime error: index out of range [1848] with length 1848"}

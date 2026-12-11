@@ -11,22 +11,28 @@ use std::io::Write;
 pub(crate) struct Rendered {
     pub(crate) out: String,
     pub(crate) err: Option<Error>,
+    /// See [`crate::tmpl::Rendered::raw`].
+    pub(crate) raw: bool,
 }
 
 impl Rendered {
     pub(crate) fn ok(out: String) -> Self {
-        Rendered { out, err: None }
+        Rendered {
+            out,
+            err: None,
+            raw: false,
+        }
     }
 
-    /// Write the output, then return the template error if any. An `Unsupported` error
-    /// writes nothing (the caller falls back to Go, which writes everything itself).
+    /// Write the output, then return the template error if any (a recorded Go crash,
+    /// `Unsupported`, is returned after what Go wrote before it).
     pub(crate) fn emit(self, wr: &mut dyn Write) -> Result<()> {
-        if let Some(e @ Error::Unsupported(_)) = self.err {
-            return Err(e);
-        }
         // Go's bytes (text that is not UTF-8 carried as escapes, `schema_rs::gostr`).
-        wr.write_all(&schema_rs::gostr::go_bytes(&self.out))
-            .map_err(|e| Error::Unsupported(format!("write error: {e}")))?;
+        // text/template returns the writer's error as it is (the callers write to memory).
+        wr.write_all(&crate::tmpl::write_form(&self.out, self.raw))
+            .map_err(|e| {
+                Error::Go(gosys::errno::io_errno_text(&e).unwrap_or_else(|| e.to_string()))
+            })?;
         match self.err {
             Some(e) => Err(e),
             None => Ok(()),
@@ -36,13 +42,9 @@ impl Rendered {
 
 /// The error Go's `text/template` returns when a builtin call fails:
 /// `template: NAME:LINE:COL: executing "NAME" at <CONTEXT>: error calling FN: MSG`.
-/// A name holding `%` is not reproduced (Go uses the location as a format string).
+/// Go splices the location into its format string, so a `%` in the name is read as a verb
+/// there; the port prints the name as written (both fail, exit 1; as crates/gotemplate does).
 pub(crate) fn exec_error(name: &str, line: usize, col: usize, context: &str, msg: &str) -> Error {
-    if name.contains('%') {
-        return Error::Unsupported(format!(
-            "template error message for a template name holding '%' ({name:?})"
-        ));
-    }
     let q = gotemplate::fmt::quote(name);
     Error::Go(format!(
         "template: {name}:{line}:{col}: executing {q} at <{context}>: {msg}"
@@ -85,6 +87,7 @@ pub(crate) fn run_user<'a>(
     Ok(Rendered {
         out: r.out,
         err: r.err,
+        raw: r.raw,
     })
 }
 
@@ -102,6 +105,9 @@ mod tests {
                     .into()
             )
         );
-        assert!(exec_error("a%b", 1, 2, "c", "m").is_unsupported());
+        assert_eq!(
+            exec_error("a%b", 1, 2, "c", "m"),
+            Error::Go("template: a%b:1:2: executing \"a%b\" at <c>: m".into())
+        );
     }
 }

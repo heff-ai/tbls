@@ -23,11 +23,7 @@ fn unsupported(msg: impl Into<String>) -> Error {
     Error::Unsupported(msg.into())
 }
 
-fn random_bytes<const N: usize>() -> Result<[u8; N]> {
-    let mut b = [0u8; N];
-    getrandom::getrandom(&mut b).map_err(|e| unsupported(format!("no OS random source: {e}")))?;
-    Ok(b)
-}
+use crate::client::random_bytes;
 
 /// `newError(err, mech)`: `unable to authenticate using mechanism "M": <err>`.
 fn mech_err(mech: &str, inner: Option<&str>) -> Error {
@@ -78,10 +74,16 @@ impl Sasl {
     fn start(&mut self, cred: &Credential) -> Result<Vec<u8>> {
         match self {
             Sasl::Scram(s) => Ok(s.first()),
-            Sasl::Plain => Ok(format!("\0{}\0{}", cred.username, cred.password).into_bytes()),
+            Sasl::Plain => {
+                let mut p = vec![0u8];
+                p.extend_from_slice(&schema_rs::gostr::unescape(&cred.username));
+                p.push(0);
+                p.extend_from_slice(&schema_rs::gostr::unescape(&cred.password));
+                Ok(p)
+            }
             Sasl::Aws(a) => a.first(),
             Sasl::Oidc(token) => encode_document(
-                &Document::new().with("jwt", Bson::String(token.as_bytes().to_vec())),
+                &Document::new().with("jwt", crate::bson::go_str(token)),
             ),
         }
     }
@@ -112,10 +114,10 @@ impl Sasl {
 fn sasl_start_doc(mech: &str, payload: Vec<u8>, db: Option<&str>, options: bool) -> Document {
     let mut d = Document::new()
         .with("saslStart", Bson::Int32(1))
-        .with("mechanism", Bson::String(mech.as_bytes().to_vec()))
+        .with("mechanism", crate::bson::go_str(mech))
         .with("payload", Bson::Binary(0, payload));
     if let Some(db) = db {
-        d.push("db", Bson::String(db.as_bytes().to_vec()));
+        d.push("db", crate::bson::go_str(db));
     }
     if options {
         d.push(
@@ -154,40 +156,35 @@ pub fn speculative(mech: Mechanism, cred: &Credential) -> Result<Option<(Documen
 
 /// `saslResponse` decoding (`bson.Unmarshal` into the struct).
 struct SaslResponse {
-    conversation_id: i32,
+    conversation_id: i64,
     code: i64,
     done: bool,
     payload: Vec<u8>,
 }
 
-fn sasl_response(d: &Document) -> Result<SaslResponse> {
-    let bad = || unsupported("a SASL reply Go's decoder may reject (unmarshal error)");
-    let int = |k: &str| -> Result<i64> {
-        match d.get_last(k) {
-            None => Ok(0),
-            Some(Bson::Int32(i)) => Ok(i64::from(*i)),
-            Some(Bson::Int64(i)) => Ok(*i),
-            Some(_) => Err(bad()),
+/// `bson.Unmarshal(reply, &saslResp)`: the elements in order (a later duplicate overrides an
+/// earlier one; the first value that does not decode stops it), or the text Go wraps in
+/// `unable to authenticate using mechanism "M": unmarshal error: ...`.
+fn sasl_response(d: &Document) -> std::result::Result<SaslResponse, String> {
+    use crate::bson::godecode::{boolean, bytes, int64, key_error};
+    let mut r = SaslResponse {
+        conversation_id: 0,
+        code: 0,
+        done: false,
+        payload: Vec::new(),
+    };
+    for (k, v) in &d.0 {
+        let key = String::from_utf8_lossy(k);
+        let e = |m: String| key_error(&key, &m);
+        match k.as_slice() {
+            b"conversationId" => r.conversation_id = int64(v).map_err(e)?,
+            b"code" => r.code = int64(v).map_err(e)?,
+            b"done" => r.done = boolean(v).map_err(e)?,
+            b"payload" => r.payload = bytes(v).map_err(e)?,
+            _ => {}
         }
-    };
-    let conversation_id = i32::try_from(int("conversationId")?).map_err(|_| bad())?;
-    let code = int("code")?;
-    let done = match d.get_last("done") {
-        None => false,
-        Some(Bson::Boolean(b)) => *b,
-        Some(_) => return Err(bad()),
-    };
-    let payload = match d.get_last("payload") {
-        None | Some(Bson::Null) => Vec::new(),
-        Some(Bson::Binary(_, p)) => p.clone(),
-        Some(_) => return Err(bad()),
-    };
-    Ok(SaslResponse {
-        conversation_id,
-        code,
-        done,
-        payload,
-    })
+    }
+    Ok(r)
 }
 
 /// `saslConversation.Finish`.
@@ -198,7 +195,8 @@ fn sasl_finish(
     client: &mut Sasl,
     first: &Document,
 ) -> Result<()> {
-    let mut resp = sasl_response(first)?;
+    let unmarshal = |e: String| mech_err(mech, Some(&format!("unmarshal error: {e}")));
+    let mut resp = sasl_response(first).map_err(unmarshal)?;
     let cid = resp.conversation_id;
     loop {
         if resp.code != 0 {
@@ -215,12 +213,13 @@ fn sasl_finish(
         if resp.done && client.completed() {
             return Ok(());
         }
+        // bsoncore.AppendInt32Element(nil, "conversationId", int32(cid)).
         let cont = Document::new()
             .with("saslContinue", Bson::Int32(1))
-            .with("conversationId", Bson::Int32(cid))
+            .with("conversationId", Bson::Int32(cid as i32))
             .with("payload", Bson::Binary(0, payload));
         let reply = send(source, cont)?.map_err(|e| mech_err(mech, Some(&e.to_string())))?;
-        resp = sasl_response(&reply)?;
+        resp = sasl_response(&reply).map_err(unmarshal)?;
     }
 }
 
@@ -328,27 +327,37 @@ fn mongodb_cr(send: &mut Send<'_>, cred: &Credential) -> Result<()> {
     };
     let reply = send(db, Document::new().with("getnonce", Bson::Int32(1)))?
         .map_err(|e| mech_err("MONGODB-CR", Some(&e.to_string())))?;
-    let nonce = match reply.get_last("nonce") {
-        None => String::new(),
-        Some(Bson::String(s)) => String::from_utf8(s.clone())
-            .map_err(|_| unsupported("a getnonce nonce that is not UTF-8"))?,
-        Some(_) => return Err(unsupported("a getnonce reply Go fails to unmarshal")),
-    };
+    // bson.Unmarshal into struct{ Nonce string }: newAuthError("unmarshal error", err).
+    let mut nonce = Vec::new();
+    for (k, v) in &reply.0 {
+        if k.as_slice() == b"nonce" {
+            nonce = crate::bson::godecode::string(v).map_err(|e| {
+                Error::Go(format!(
+                    "unmarshal error: {}",
+                    crate::bson::godecode::key_error("nonce", &e)
+                ))
+            })?;
+        }
+    }
     let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let user = schema_rs::gostr::unescape(&cred.username);
+    let pass = schema_rs::gostr::unescape(&cred.password);
+    // createKey: two MD5 sums (D7 under fips140=only).
+    crate::fips::md5()?;
     let mut h = Md5::new();
-    h.update(cred.username.as_bytes());
+    h.update(&user);
     h.update(b":mongo:");
-    h.update(cred.password.as_bytes());
+    h.update(&pass);
     let digest = hex(&h.finalize());
     let mut h = Md5::new();
-    h.update(nonce.as_bytes());
-    h.update(cred.username.as_bytes());
+    h.update(&nonce);
+    h.update(&user);
     h.update(digest.as_bytes());
     let key = hex(&h.finalize());
     let d = Document::new()
         .with("authenticate", Bson::Int32(1))
-        .with("user", Bson::String(cred.username.as_bytes().to_vec()))
-        .with("nonce", Bson::String(nonce.into_bytes()))
+        .with("user", crate::bson::go_str(&cred.username))
+        .with("nonce", Bson::String(nonce))
         .with("key", Bson::String(key.into_bytes()));
     send(db, d)?
         .map(|_| ())

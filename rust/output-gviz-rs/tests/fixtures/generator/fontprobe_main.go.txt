@@ -1,0 +1,44 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/beta/freetype/truetype"
+	"golang.org/x/image/font/sfnt"
+)
+
+func try(p string) (out string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = fmt.Sprintf("PANIC %v", r)
+		}
+	}()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return "READ " + err.Error()
+	}
+	if strings.HasSuffix(p, ".otf") {
+		f, err := sfnt.Parse(b)
+		if err != nil {
+			return "ERR " + err.Error()
+		}
+		n, err := f.Name(nil, 4)
+		if err != nil {
+			return "OK name-err"
+		}
+		return fmt.Sprintf("OK %x", n)
+	}
+	f, err := truetype.Parse(b)
+	if err != nil {
+		return "ERR " + err.Error()
+	}
+	return fmt.Sprintf("OK %x", f.Name(4))
+}
+
+func main() {
+	for _, p := range os.Args[1:] {
+		fmt.Printf("%s\t%s\n", p, try(p))
+	}
+}

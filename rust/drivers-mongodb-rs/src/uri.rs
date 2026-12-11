@@ -109,21 +109,13 @@ fn verr(msg: impl std::fmt::Display) -> Error {
     Error::Go(format!("error validating uri: {msg}"))
 }
 
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
-}
-
 fn q(s: &str) -> Result<String> {
     quote(s)
 }
 
 /// An escape failure of `url.QueryUnescape` / `url.PathUnescape` wrapped as Go does.
-fn esc_err(prefix: &str, e: Option<String>) -> Error {
-    match e {
-        Some(t) if !t.is_empty() => perr(format!("{prefix}{t}")),
-        Some(_) => unsupported("an escape error text Go quotes differently"),
-        None => unsupported("a connection string part that is not UTF-8 once unescaped"),
-    }
+fn esc_err(prefix: &str, e: String) -> Error {
+    perr(format!("{prefix}{e}"))
 }
 
 /// `ParseAndValidate` with the system's DNS (`mongodb+srv`).
@@ -265,9 +257,7 @@ pub fn parse_only(original: &str, dns: &srv::Resolver) -> Result<ConnString> {
 /// Fisher-Yates shuffle (Go's `rand.Shuffle`, with the OS random source).
 fn shuffle(v: &mut [String]) -> Result<()> {
     for i in (1..v.len()).rev() {
-        let mut b = [0u8; 8];
-        getrandom::getrandom(&mut b)
-            .map_err(|e| unsupported(format!("no OS random source: {e}")))?;
+        let b: [u8; 8] = crate::client::random_bytes()?;
         let j = usize::try_from(u64::from_le_bytes(b) % (i as u64 + 1)).unwrap_or(0);
         v.swap(i, j);
     }
@@ -283,10 +273,7 @@ fn sanitize_host(host: &str) -> Result<String> {
     let wrap = |inner: String| perr(format!("invalid host \"\": {inner}"));
     let unescaped = match unescape(host, true) {
         Ok(u) => u,
-        Err(Some(t)) if !t.is_empty() => {
-            return Err(wrap(format!("invalid host {}: {t}", q(host)?)));
-        }
-        Err(_) => return Err(unsupported("a host that is not UTF-8 once unescaped")),
+        Err(t) => return Err(wrap(format!("invalid host {}: {t}", q(host)?))),
     };
     let port = match gonet::dial::split_host_port(&unescaped) {
         Ok((_, port)) => port,
@@ -301,10 +288,7 @@ fn sanitize_host(host: &str) -> Result<String> {
     if !port.is_empty() {
         let d = match atoi(&port) {
             Ok(d) => d,
-            Err(t) if !t.is_empty() => {
-                return Err(wrap(format!("port must be an integer: {t}")));
-            }
-            Err(_) => return Err(unsupported("a port Go quotes differently")),
+            Err(t) => return Err(wrap(format!("port must be an integer: {t}"))),
         };
         if d <= 0 || d >= 65536 {
             return Err(wrap("port must be in the range [1, 65535]".to_string()));
@@ -329,12 +313,17 @@ fn non_negative(key: &str, value: &str) -> Result<i64> {
     }
 }
 
-/// `time.Duration(n) * unit`, declining values whose product Go would wrap around.
+/// `time.Duration(n) * unit` with Go's int64 wrap-around. A product that wraps to a
+/// negative duration (more than 292,000 years) acts in Go as a deadline that has already
+/// passed wherever the driver arms a timer for a non-zero value: the shortest positive
+/// duration here (the selection timeout, which Go arms only for positive values, maps it
+/// to zero itself).
 fn duration(n: i64, unit_nanos: i64) -> Result<Duration> {
-    let nanos = n
-        .checked_mul(unit_nanos)
-        .ok_or_else(|| unsupported("a duration option Go would overflow"))?;
-    Ok(Duration::from_nanos(u64::try_from(nanos).unwrap_or(0)))
+    let nanos = n.wrapping_mul(unit_nanos);
+    Ok(match u64::try_from(nanos) {
+        Ok(v) => Duration::from_nanos(v),
+        Err(_) => Duration::from_nanos(1),
+    })
 }
 
 fn bool_value(key: &str, value: &str) -> Result<bool> {
@@ -367,11 +356,8 @@ fn add_options(cs: &mut ConnString, pairs: &[&str]) -> Result<()> {
                 e,
             )
         })?;
-        if !key.is_ascii() {
-            // strings.ToLower is Unicode-aware (e.g. U+212A KELVIN SIGN lowers to 'k').
-            return Err(unsupported("a non-ASCII connection string option key"));
-        }
-        let lower = key.to_ascii_lowercase();
+        // strings.ToLower: Go's simple case mappings (U+212A KELVIN SIGN lowers to 'k').
+        let lower = datasource_rs::gocase::to_lower(&key);
         match lower.as_str() {
             "appname" => cs.app_name = value,
             "authmechanism" => cs.auth_mechanism = value,
@@ -495,8 +481,14 @@ fn add_options(cs: &mut ConnString, pairs: &[&str]) -> Result<()> {
                 cs.server_monitoring_mode = value;
             }
             "serverselectiontimeoutms" => {
-                cs.server_selection_timeout =
-                    Some(duration(non_negative(&key, &value)?, 1_000_000)?)
+                // Go arms the selection timer only for a positive duration: a product that
+                // wraps to a negative one selects without a timeout, as zero does.
+                let n = non_negative(&key, &value)?;
+                cs.server_selection_timeout = Some(if n.wrapping_mul(1_000_000) < 0 {
+                    Duration::ZERO
+                } else {
+                    duration(n, 1_000_000)?
+                })
             }
             "sockettimeoutms" => {
                 cs.socket_timeout = Some(duration(non_negative(&key, &value)?, 1_000_000)?)

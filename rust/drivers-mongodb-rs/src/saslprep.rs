@@ -1,23 +1,17 @@
 //! SASLprep (RFC 4013) as `github.com/xdg-go/stringprep` v1.0.4 `SASLprep.Prepare` does it for
 //! mongo-go-driver's SCRAM-SHA-256 passwords: Table B.1 (mapped to nothing) then the
-//! non-ASCII spaces of C.1.2 (to U+0020), NFKC (`golang.org/x/text` v0.44.0, Unicode 17.0.0),
-//! the A.1 / C.1.2 / C.2.1 / C.2.2 / C.3-C.9 prohibitions, the bidi rules (C.8, D.1, D.2), and
-//! its error texts (`prohibited character (rune: '\u0007')`, ...).
-//!
-//! NFKC is `unicode-normalization` (pure Rust), whose tables follow another Unicode version
-//! than Go's; normalization stability makes them agree on every character both assign. The
-//! characters where they differ (assigned by only one side; the same list `output-xlsx-rs`
-//! checks against a dump of Go's tables) are declined.
-
-use unicode_normalization::UnicodeNormalization;
+//! non-ASCII spaces of C.1.2 (to U+0020), NFKC (`golang.org/x/text` v0.44.0, Unicode 17.0.0:
+//! Go's algorithm and tables, `crate::gonorm`), the A.1 / C.1.2 / C.2.1 / C.2.2 / C.3-C.9
+//! prohibitions, the bidi rules (C.8, D.1, D.2), and its error texts
+//! (`prohibited character (rune: '\u0007')`, ...). Bytes that are not UTF-8 are U+FFFD runes
+//! (Go's `range` over the string), which C.6 prohibits.
 
 use crate::saslprep_tables::*;
 
-/// A SASLprep failure: Go's `stringprep.Error` text, or a decline.
+/// A SASLprep failure: Go's `stringprep.Error` text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
     Go(String),
-    Unsupported(String),
 }
 
 /// xdg-go's `Set.Contains`: `sort.Search` over the ranges as listed.
@@ -41,29 +35,6 @@ const NON_ASCII_SPACE: &[u32] = &[
     0x200A, 0x200B, 0x202F, 0x205F, 0x3000,
 ];
 
-/// Code points whose NFKC (or combining class) under `unicode-normalization`'s tables differs
-/// from Go's x/text 17.0.0 (output-xlsx-rs `fold::DISAGREE`, checked there against Go).
-const NFKC_DISAGREE: &[(u32, u32)] = &[
-    (0x558, 0x558),
-    (0x58B, 0x58C),
-    (0x5C8, 0x5C9),
-    (0x1ADE, 0x1ADF),
-    (0x1AEC, 0x1AF0),
-    (0x209D, 0x209F),
-    (0x107BB, 0x107BF),
-    (0x10ECB, 0x10ECF),
-    (0x10EF0, 0x10EF9),
-    (0x1B123, 0x1B126),
-    (0x1D127, 0x1D128),
-    (0x1D250, 0x1D252),
-    (0x1D25B, 0x1D25C),
-    (0x1D25F, 0x1D25F),
-    (0x1D280, 0x1D281),
-    (0x1D6A6, 0x1D6A6),
-    (0x1DF95, 0x1DF95),
-    (0x1DFCD, 0x1DFFF),
-];
-
 fn err(msg: &str, r: char) -> Failure {
     Failure::Go(format!("{msg} (rune: '\\u{:04x}')", u32::from(r)))
 }
@@ -71,16 +42,16 @@ fn err(msg: &str, r: char) -> Failure {
 /// `stringprep.SASLprep.Prepare(s)`.
 pub fn prepare(s: &str) -> Result<String, Failure> {
     // Printable ASCII and the Latin letters SASLprep keeps as they are: no table needed.
-    if s.chars().all(crate::scram::saslprep_identity) {
+    if s.chars().all(crate::scram::saslprep_identity) && !schema_rs::gostr::has_escapes(s) {
         return Ok(s.to_string());
     }
-    if unicode_normalization::UNICODE_VERSION != (18, 0, 0) {
-        return Err(Failure::Unsupported(
-            "unicode-normalization tables of an unreviewed Unicode version".into(),
-        ));
-    }
-    let mut temp = String::with_capacity(s.len());
-    for c in s.chars() {
+    // `for _, r := range s`: an invalid byte is one U+FFFD.
+    let bytes = schema_rs::gostr::unescape(s);
+    let mut temp = String::with_capacity(bytes.len());
+    let mut i = 0;
+    while let Some(rest) = bytes.get(i..).filter(|r| !r.is_empty()) {
+        let (c, w) = gojson::decode_rune(rest);
+        i += w.max(1);
         let r = u32::from(c);
         if TABLE_B1.contains(&r) {
             continue;
@@ -91,16 +62,7 @@ pub fn prepare(s: &str) -> Result<String, Failure> {
         }
         temp.push(c);
     }
-    if temp.chars().any(|c| {
-        NFKC_DISAGREE
-            .iter()
-            .any(|&(lo, hi)| (lo..=hi).contains(&u32::from(c)))
-    }) {
-        return Err(Failure::Unsupported(
-            "SASLprep of a character whose NFKC Go's Unicode tables give differently".into(),
-        ));
-    }
-    let out: String = temp.nfkc().collect();
+    let out = crate::gonorm::nfkc(&temp);
     let prohibits: [Set; 11] = [
         TABLE_A1, TABLE_C1_2, TABLE_C2_1, TABLE_C2_2, TABLE_C3, TABLE_C4, TABLE_C5, TABLE_C6,
         TABLE_C7, TABLE_C8, TABLE_C9,

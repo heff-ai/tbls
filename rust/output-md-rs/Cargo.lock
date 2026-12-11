@@ -121,6 +121,7 @@ name = "output-md-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
  "gosys",
  "output-rs",
  "schema-rs",

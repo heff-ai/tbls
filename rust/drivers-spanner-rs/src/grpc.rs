@@ -371,7 +371,27 @@ pub enum Endpoint {
         addr: String,
         server_name: String,
         proxy: Option<Proxy>,
+        /// The client certificate presented when the server asks (`GetClientCertificate` of
+        /// the certificate source), or the error its loading gave.
+        client_cert: Option<ClientCert>,
     },
+}
+
+/// A client certificate for the channels' TLS, or why it could not be loaded.
+#[derive(Debug, Clone)]
+pub enum ClientCert {
+    Cert(Box<tls::Certificate>),
+    /// Go's `GetClientCertificate` fails the handshake with this text when the server asks
+    /// for a certificate.
+    Error(String),
+}
+
+/// A TLS alert that a missing client certificate causes.
+fn missing_cert_failure(text: &str) -> bool {
+    text.contains("remote error: tls: certificate required")
+        || text.contains("remote error: tls: bad certificate")
+        || text.contains("remote error: tls: handshake failure")
+        || text.contains("remote error: tls: unknown certificate")
 }
 
 /// An HTTP CONNECT proxy grpc-go tunnels through (`HTTPS_PROXY`).
@@ -601,11 +621,30 @@ impl H2Transport {
                 addr,
                 server_name,
                 proxy,
+                client_cert,
             } => {
-                let cfg = tls::Config {
+                let mut cfg = tls::Config {
                     server_name: server_name.clone(),
                     next_protos: vec!["h2".into()],
                     ..tls::Config::default()
+                };
+                let mut cert_error = None;
+                match client_cert {
+                    Some(ClientCert::Cert(c)) => {
+                        cfg.certificates = vec![(**c).clone()];
+                        cfg.get_client_certificate = true;
+                    }
+                    Some(ClientCert::Error(e)) => {
+                        cfg.get_client_certificate = true;
+                        cert_error = Some(e.clone());
+                    }
+                    None => {}
+                }
+                let conn_err = |e: gohttp::Error| match (e, &cert_error) {
+                    (gohttp::Error::Go(t), Some(ce)) if missing_cert_failure(&t) => {
+                        CallError::Connect(ce.clone())
+                    }
+                    (e, _) => conn_err(e),
                 };
                 let c = match proxy {
                     None => h2::dial_tls(addr, &cfg, timeout).map_err(conn_err)?,

@@ -5,8 +5,9 @@
 //! goccy/go-yaml re-parses the bytes every `BytesMarshaler` returns and splices the
 //! parsed AST into the outer document, so a faithful port needs the encoder, the AST
 //! printer, the scanner, the parser and the syntax-error formatter: see [`goyaml`].
-//! Errors are `Error::Go(msg)` with Go's exact `err.Error()` (tbls prints it and exits 1)
-//! or `Error::Unsupported(reason)` (fall back to the Go original).
+//! Errors are `Error::Go(msg)` with Go's exact `err.Error()` (tbls prints it and exits 1);
+//! `Error::Unsupported` only carries a recorded Go crash (`godiag`, D7). Nothing falls back
+//! to Go.
 
 pub mod config_yaml;
 pub mod error;
@@ -37,5 +38,24 @@ mod tests {
             let r = output_schema(&s);
             assert!(r.is_ok() || matches!(r, Err(Error::Go(_)) | Err(Error::Unsupported(_))));
         }
+    }
+
+    /// ADR-018 outside a `MarshalYAML` value: a scalar goccy quotes is `strconv.Quote` of
+    /// Go's bytes (`\xNN`), one it does not quote keeps the bytes (written by the caller).
+    #[test]
+    fn bytes_outside_marshal_values_are_quoted_like_go() {
+        use goyaml::GoValue;
+        let _scope = schema_rs::gostr::Scope::new(true);
+        let ff = schema_rs::gostr::from_go_bytes(b"\xff").into_owned();
+        let v = GoValue::Struct(vec![
+            ("quoted".into(), GoValue::Str(format!(": {ff}"))),
+            ("plain".into(), GoValue::Str(format!("a{ff}"))),
+        ]);
+        let mut fix = Vec::new();
+        let v = schema_yaml::go_bytes_value(v, false, &mut fix).expect("value");
+        let mut arena = goyaml::token::Arena::new();
+        let out = goyaml::marshal(&mut arena, &v).expect("marshal");
+        let out = schema_yaml::apply_quote_fixes(out, &fix).expect("fixes");
+        assert_eq!(out, format!("quoted: \": \\xff\"\nplain: a{ff}\n"));
     }
 }

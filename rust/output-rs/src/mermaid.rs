@@ -114,9 +114,9 @@ impl<'a> Mermaid<'a> {
     ) -> Result<Rendered> {
         let (sc, sd) = er_switches(self.config);
         let Some((&main, others)) = tables.split_first() else {
-            return Err(schema_rs::Error::Unsupported(
-                "CollectTablesAndRelations returned no table".into(),
-            ));
+            // `tables[0]`: CollectTablesAndRelations always returns the table first, so Go's
+            // index panic (D7) cannot happen; kept as Go's behaviour.
+            return Err(schema_rs::Error::Unsupported(godiag::crash::index_out_of_range(0, 0)));
         };
         let g = GoData::new();
         let data = g.map(vec![

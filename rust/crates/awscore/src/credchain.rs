@@ -229,7 +229,15 @@ fn assume_role(
             "assume role with MFA enabled, but AssumeRoleTokenProvider session option not set.",
         ));
     }
-    let duration_seconds = shared.role_duration_seconds.filter(|d| d / 60 > 15);
+    // `AssumeRoleProvider.Retrieve` sends `DurationSeconds` always (15 minutes unless the
+    // profile sets more); `None` in the spec means "omit it" (snowflake WIF's direct
+    // `sts.AssumeRole` call).
+    let duration_seconds = Some(
+        shared
+            .role_duration_seconds
+            .filter(|d| d / 60 > 15)
+            .unwrap_or(900),
+    );
     Ok(CredSpec::AssumeRole {
         sts: snapshot(cfg, Some(base)),
         role_arn: shared.role_arn.clone(),

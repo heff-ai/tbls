@@ -52,10 +52,6 @@ pub fn analyze_dynamodb_with(
     Ok(s)
 }
 
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
-}
-
 impl Dynamodb {
     /// `config.LoadDefaultConfig(ctx, config.WithRegion(region))` + `AWS_ENDPOINT_URL` as
     /// `BaseEndpoint` + `dynamodb.NewFromConfig` + `dynamo.New`.
@@ -71,7 +67,8 @@ impl Dynamodb {
 
     /// A client for a resolved configuration.
     pub fn with_config(cfg: &ClientCfg, rt: Runtime) -> Result<Dynamodb> {
-        let model = smodel::model().ok_or_else(|| unsupported("the embedded schemas"))?;
+        // The models are compiled in (`awscore::schema`); they always load.
+        let model = smodel::model().ok_or_else(|| Error::Go(smodel::BROKEN.to_string()))?;
         let creds = match &cfg.credentials {
             Some(spec) => Some(Rc::new(
                 Provider::from_spec(spec, rt.now()).map_err(Error::from)?,
@@ -132,10 +129,9 @@ impl Dynamodb {
                 let name = name.unwrap_or_default();
                 let body = sjson::struct_of_strings(&[("TableName", &name)]);
                 let desc = self.call("DescribeTable", body, Some(name))?;
+                // `*desc.Table.TableName` with a nil Table: Go's nil dereference (ADR-024).
                 let Some(td) = desc.get("Table") else {
-                    return Err(unsupported(
-                        "DescribeTable without Table (Go dereferences nil)",
-                    ));
+                    return Err(Error::Unsupported(godiag::crash::nil_dereference()));
                 };
                 tables.push(describe(td)?);
             }

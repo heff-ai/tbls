@@ -88,9 +88,17 @@ pub struct Client {
     csot_max_time: bool,
 }
 
-fn random_bytes<const N: usize>() -> Result<[u8; N]> {
+/// `crypto/rand.Read`. Go 1.24+ cannot fail there: its runtime dies (`fatal error:
+/// crypto/rand: failed to read random data ...`, exit 2) when the OS refuses randomness; the
+/// port reports the same text as an error (exit 1; godiag has no fatal-error form), as
+/// drivers-spanner-rs does.
+pub(crate) fn random_bytes<const N: usize>() -> Result<[u8; N]> {
     let mut b = [0u8; N];
-    getrandom::getrandom(&mut b).map_err(|e| unsupported(format!("no OS random source: {e}")))?;
+    getrandom::getrandom(&mut b).map_err(|e| {
+        Error::Go(format!(
+            "crypto/rand: failed to read random data (see https://go.dev/issue/66821): {e}"
+        ))
+    })?;
     Ok(b)
 }
 
@@ -461,7 +469,7 @@ impl Client {
                 if wire_ok && let Some(ct) = &topo.cluster_time {
                     cmd.push("$clusterTime", ct.clone());
                 }
-                cmd.push("$db", Bson::String(db.as_bytes().to_vec()));
+                cmd.push("$db", crate::bson::go_str(db));
                 let r = conn.msg_command(&cmd)?;
                 topo.advance_cluster_time(r.get("$clusterTime"));
                 Ok(wire::check_ok(r))
@@ -508,7 +516,7 @@ impl Client {
             cmd.push(
                 "readConcern",
                 Bson::Document(
-                    Document::new().with("level", Bson::String(level.as_bytes().to_vec())),
+                    Document::new().with("level", crate::bson::go_str(level)),
                 ),
             );
         }
@@ -542,7 +550,7 @@ impl Client {
             }
             io_timeout = Some(io_timeout.map_or(remaining, |t| t.min(remaining)));
         }
-        cmd.push("$db", Bson::String(db.as_bytes().to_vec()));
+        cmd.push("$db", crate::bson::go_str(db));
         if !omit_read_pref && let Some(rp) = create_read_pref(kind, server.kind, wire_rp) {
             cmd.push("$readPreference", Bson::Document(rp));
         }
@@ -753,7 +761,7 @@ impl Client {
         while id != 0 {
             let get_more = Document::new()
                 .with("getMore", Bson::Int64(id))
-                .with("collection", Bson::String(coll.as_bytes().to_vec()));
+                .with("collection", crate::bson::go_str(coll));
             // getMore: its own operation context, without a CSOT maxTimeMS.
             self.start_op(false);
             let r = self.send(&server, &db, get_more, false, None, true);
@@ -818,7 +826,7 @@ pub fn create_read_pref(
         return None;
     }
     let single = topo == TopologyKind::Single && server != ServerKind::Mongos;
-    let mode = |m: &str| Document::new().with("mode", Bson::String(m.as_bytes().to_vec()));
+    let mode = |m: &str| Document::new().with("mode", crate::bson::go_str(m));
     let Some(rp) = rp else {
         return single.then(|| mode("primaryPreferred"));
     };
