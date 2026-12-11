@@ -345,6 +345,8 @@ fn arrow_ty(t: &str) -> Ty {
         "BIGINT" => Ty::I64,
         "ARRAY<STRING>" => Ty::ListUtf8,
         "VOID" => Ty::Null,
+        // Not a Databricks type: an Arrow uint32 column (tests of Go's unhandled types).
+        "UINT32" => Ty::U32,
         _ => Ty::Utf8,
     }
 }

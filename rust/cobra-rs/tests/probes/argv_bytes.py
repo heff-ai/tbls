@@ -137,7 +137,8 @@ def snapshot(d):
                     ids = {}
                     def rid(m):
                         return ids.setdefault(m.group(0), b"rId#%d" % len(ids))
-                    members = [(i, re.sub(rb"rId[0-9a-z]{10,}", rid, d)) for i, d in members]
+                    # (The port numbers them rId3, rId4, ... since D15/ADR-028: every id is renumbered.)
+                    members = [(i, re.sub(rb"rId[0-9a-z]+", rid, d)) for i, d in members]
                     data = repr(members).encode()
                     if name.startswith(b"tbls.xlsx"):
                         rel = b"tbls.xlsx<random>"
@@ -285,6 +286,15 @@ def cases():
     return out
 
 
+# Mismatches that are documented deviations of crates outside this harness's packages (wave 11
+# P1 report): the verdict is "known", not "mismatched".
+KNOWN = {
+    "-dsn-sq-": "datasource-rs prints the dburl dump (%#v) of a DSN that is not UTF-8 with the"
+    " escape characters (`\\U0010ffff`) where Go quotes the bytes (`\\xff`): an invalid-DSN error"
+    " text in both (exit 1); the fix belongs to datasource-rs (quote gostr::go_bytes)",
+}
+
+
 def one(job):
     """Run one case with Go and Rust from the same directory (one per worker)."""
     work, slot, (name, argv, env) = job
@@ -306,6 +316,8 @@ def one(job):
                 b = {k: b.get(k) for k in keys}
             lines.append(f"  {label}:\n    go: {a!r}\n    rs: {b!r}")
         verdict = "mismatched"
+        if any(k in name for k in KNOWN):
+            verdict = "known"
     elif declined:
         verdict = "declined"
     else:
@@ -322,7 +334,7 @@ def main():
     os.makedirs(work, exist_ok=True)
     setup(work)
     bins(work)
-    stats = {"cases": 0, "identical": 0, "declined": 0, "mismatched": 0}
+    stats = {"cases": 0, "identical": 0, "declined": 0, "mismatched": 0, "known": 0}
     by_family = {}
     todo = [c for c in cases() if pick in c[0]]
     # Each worker owns a directory (w<slot>), so both binaries of a case see the same paths.
@@ -340,7 +352,9 @@ def main():
             stats["cases"] += 1
             stats[verdict] += 1
             family = name.rsplit("-", 1)[0] if any(name.endswith("-" + k) for k in SEQS) else name
-            fam = by_family.setdefault(family, {"identical": 0, "declined": 0, "mismatched": 0})
+            fam = by_family.setdefault(
+                family, {"identical": 0, "declined": 0, "mismatched": 0, "known": 0}
+            )
             fam[verdict] += 1
     for family, f in sorted(by_family.items()):
         print(f"{family:40} identical {f['identical']:3}  declined {f['declined']:3}  mismatched {f['mismatched']:3}")

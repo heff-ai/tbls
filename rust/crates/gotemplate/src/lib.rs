@@ -16,6 +16,7 @@ pub mod escape;
 mod exec;
 pub mod fmt;
 mod funcs;
+pub mod gobytes;
 mod lex;
 pub mod node;
 pub mod parse;
@@ -23,8 +24,6 @@ mod strconv;
 mod unicode;
 mod unicode_tables;
 pub mod value;
-
-pub use exec::set_stack_budget;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -35,7 +34,9 @@ use value::{FuncSig, V};
 pub enum Error {
     /// Go's error text.
     Go(String),
-    /// Not reproduced (the caller falls back to Go).
+    /// A Go crash recorded with `godiag::crash` (a goroutine stack past 1 GB), or the
+    /// caller's data that cannot produce a value (`CallErr::Unsupported`, passed on); the
+    /// engine itself never declines.
     Unsupported(String),
 }
 
@@ -103,11 +104,18 @@ impl<'a> Template<'a> {
         self
     }
 
-    /// Go `Parse(text)` (once per template).
-    pub fn parse(mut self, text: &str) -> Result<Self, Error> {
+    /// Go `Parse(text)` (once per template). `text` is plain text.
+    pub fn parse(self, text: &str) -> Result<Self, Error> {
+        self.parse_go_bytes(text.as_bytes())
+    }
+
+    /// Go `Parse(string(b))`: template text that need not be UTF-8 (a template file is
+    /// bytes in Go; see [`gobytes`]).
+    pub fn parse_go_bytes(mut self, text: &[u8]) -> Result<Self, Error> {
+        let text = gobytes::from_bytes(text);
         let names: BTreeSet<String> = self.funcs.keys().cloned().collect();
-        let trees = parse::parse(&self.name, text, "", "", &names)?;
-        self.text = Rc::from(text);
+        let trees = parse::parse(&self.name, &text, "", "", &names)?;
+        self.text = Rc::from(text.as_str());
         self.trees = trees;
         Ok(self)
     }
@@ -119,7 +127,14 @@ impl<'a> Template<'a> {
 
     /// Go `Execute(wr, data)`: the output written, and the error that stopped execution.
     /// `data` is the value inside the `any` (`None` for nil).
+    /// The output holds Go's bytes that are not UTF-8 as [`gobytes`] escapes.
     pub fn execute(&self, data: V<'a>) -> (String, Option<Error>) {
         exec::execute(self, data)
+    }
+
+    /// [`Template::execute`] with the output as Go's bytes.
+    pub fn execute_bytes(&self, data: V<'a>) -> (Vec<u8>, Option<Error>) {
+        let (out, err) = exec::execute(self, data);
+        (gobytes::to_bytes(&out).into_owned(), err)
     }
 }

@@ -28,7 +28,7 @@ static OUTPUT: StructDef = StructDef {
     fields: &[
         FieldDef {
             name: "Expiration",
-            ty: Ty::Raw,
+            ty: Ty::Time,
             embedded_in: None,
         },
         FieldDef {
@@ -72,18 +72,12 @@ static ENDPOINT_ERROR: StructDef = StructDef {
 };
 
 fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
-    Err(OpError::Unsupported(m.into()))
+    Err(crate::client::failure(m))
 }
 
 /// `json.NewDecoder(r).Decode(&p)` with `p` a nil `*T`: `Ok(None)` for `null`.
 fn decode_ptr(body: &[u8], def: &'static StructDef) -> Result<Option<gojson::Rec>, OpError> {
-    let (s, e) = gojson::decoder_first_value(body).map_err(|t| {
-        if t == gojson::UNSUPPORTED_SYNTAX {
-            OpError::Unsupported("a JSON syntax error text that is not reproduced".into())
-        } else {
-            OpError::Go(GoError::text(t))
-        }
-    })?;
+    let (s, e) = gojson::decoder_first_value(body).map_err(|t| OpError::Go(GoError::text(t)))?;
     let sub = body.get(s..e).unwrap_or_default();
     let node = gojson::parse_valid(sub);
     if matches!(node.kind, Kind::Null) {
@@ -106,11 +100,12 @@ impl HttpProvider {
             sources,
         } = spec
         else {
-            return unsupported("not a container credentials provider");
+            // (Callers pass the spec they matched on.)
+            return unsupported("internal error: not a container credentials provider");
         };
         // endpointcreds builds its own default BuildableClient: no custom CA bundle.
         let http = HttpClient::new(&cfg.sources_env, None, "legacy")
-            .map_err(|e| OpError::Unsupported(e.to_string()))?;
+            .map_err(|e| crate::client::failure(e.to_string()))?;
         let mut retryer = Retryer::new(3, Backoff::Jitter { base: 50_000_000 });
         retryer.too_many_requests = true;
         Ok(HttpProvider {
@@ -131,8 +126,8 @@ impl HttpProvider {
         let mut token = self.auth_token.clone();
         if !self.auth_token_file.is_empty() {
             token = match awscfg::read_file(&self.auth_token_file) {
-                Ok(b) => String::from_utf8(b)
-                    .map_err(|_| OpError::Unsupported("a token file that is not UTF-8".into()))?,
+                // Header values are text here: invalid bytes become U+FFFD.
+                Ok(b) => String::from_utf8_lossy(&b).into_owned(),
                 Err(schema_rs::Error::Go(e)) => {
                     return Err(OpError::Go(GoError::text(format!(
                         "failed to read authorization token from {}: {e}",
@@ -167,24 +162,7 @@ impl HttpProvider {
         };
         let mut f = |attempt: usize, _skew: i64| self.attempt(attempt, &token);
         let rec = self.retryer.run(rt, &[], None, &mut f).map_err(wrap)?;
-        let exp = match rec.raw("Expiration") {
-            None => None,
-            Some(raw) => {
-                let node = gojson::parse_valid(&raw);
-                match node.kind {
-                    Kind::Null => None,
-                    Kind::String(s) => match parse_rfc3339(&s) {
-                        Some(n) => Some(n),
-                        None => {
-                            return unsupported(format!(
-                                "an Expiration Go's time.Time may reject ({s})"
-                            ));
-                        }
-                    },
-                    _ => return unsupported("a non-string Expiration (time.Time.UnmarshalJSON)"),
-                }
-            }
-        };
+        let exp = decoded_time(&rec.str("Expiration"));
         Ok(Credentials {
             access_key_id: rec.str("AccessKeyID"),
             secret_access_key: rec.str("SecretAccessKey"),
@@ -235,15 +213,22 @@ impl HttpProvider {
             Err(SendError::Go(e)) => return out(Err(OpError::Go(e))),
             Err(SendError::Unsupported(u)) => return out(unsupported(u)),
         };
+        let deser = |t: String| OpError::Go(GoError::text(t).wrap(Layer::Deserialization));
         let body = match resp.body {
             Ok(b) => b,
+            // The reader that meets the error: the JSON decoder of the output or of a JSON
+            // error, else `io.ReadAll` of the error body.
             Err(BodyErr::Go(t)) | Err(BodyErr::Unsupported(t)) => {
-                return out(unsupported(format!(
-                    "a container credentials body read error ({t})"
-                )));
+                let what = if (200..300).contains(&resp.status) {
+                    "failed to deserialize json response"
+                } else if resp.header.get("Content-Type") == "application/json" {
+                    "failed to decode error message"
+                } else {
+                    "read response"
+                };
+                return out(Err(deser(format!("{what}, {t}"))));
             }
         };
-        let deser = |t: String| OpError::Go(GoError::text(t).wrap(Layer::Deserialization));
         if !(200..300).contains(&resp.status) {
             if resp.header.get("Content-Type") == "application/json" {
                 return out(match decode_ptr(&body, &ENDPOINT_ERROR) {
@@ -252,16 +237,15 @@ impl HttpProvider {
                         message: r.str("message"),
                         status: resp.status,
                     }))),
-                    Ok(None) => unsupported("a null error document (Go dereferences nil)"),
+                    Ok(None) => Err(OpError::Unsupported(godiag::crash::nil_dereference())),
                     Err(OpError::Go(g)) => {
                         Err(deser(format!("failed to decode error message, {g}")))
                     }
                     Err(u) => Err(u),
                 });
             }
-            let Ok(text) = String::from_utf8(body) else {
-                return out(unsupported("an error body that is not UTF-8"));
-            };
+            // Go's string(body) keeps the bytes; text here: invalid bytes become U+FFFD.
+            let text = String::from_utf8_lossy(&body).into_owned();
             return out(Err(OpError::Go(GoError::leaf(Leaf::Endpoint {
                 code: String::new(),
                 message: text,
@@ -270,22 +254,28 @@ impl HttpProvider {
         }
         out(match decode_ptr(&body, &OUTPUT) {
             Ok(Some(r)) => Ok(r),
-            Ok(None) => unsupported("a null credentials document (Go dereferences nil)"),
+            Ok(None) => Err(OpError::Unsupported(godiag::crash::nil_dereference())),
             Err(OpError::Go(g)) => Err(deser(format!("failed to deserialize json response, {g}"))),
             Err(u) => Err(u),
         })
     }
 }
 
-/// `time.Time.UnmarshalJSON` of an RFC 3339 string (a zone is required).
-pub fn parse_rfc3339(s: &str) -> Option<i64> {
-    if !(s.ends_with('Z')
-        || s.len() > 6
-            && s.as_bytes()
-                .get(s.len() - 6)
-                .is_some_and(|c| *c == b'+' || *c == b'-'))
-    {
+/// `time.Parse(time.RFC3339, s)` (a `time.Time` member under `encoding/json`) as Unix
+/// nanoseconds, clamped to `i64` (years before 1678 or after 2262: the value only decides
+/// whether credentials have expired); the error is Go's text.
+pub fn parse_rfc3339(s: &str) -> Result<i64, String> {
+    match gcpauth::gotime::parse_rfc3339(s) {
+        Ok(t) => Ok(i64::try_from(t.0).unwrap_or(if t.0 < 0 { i64::MIN } else { i64::MAX })),
+        Err(e) => Err(e.unwrap_or_default()),
+    }
+}
+
+/// The instant of a `time.Time` member that decoding (`Ty::Time`) already accepted; `None`
+/// when it was absent or null.
+pub fn decoded_time(s: &str) -> Option<i64> {
+    if s.is_empty() {
         return None;
     }
-    crate::xml::parse_date_time(s)
+    parse_rfc3339(s).ok()
 }

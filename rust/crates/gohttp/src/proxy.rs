@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use gonet::ip::{Ip, join_host_port, parse_addr};
 
 use crate::url::{self, Url};
-use crate::{Error, Result, unsupported};
+use crate::{Error, Result};
 
 /// `httpproxy.Config`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -84,8 +84,6 @@ pub struct ProxyFunc {
     https_proxy: Option<Url>,
     ip_matchers: Vec<Matcher>,
     domain_matchers: Vec<Matcher>,
-    /// A `NO_PROXY` entry this port cannot match as Go does (IDNA).
-    decline: Option<String>,
 }
 
 /// `parseProxy`.
@@ -169,7 +167,6 @@ impl ProxyFunc {
             cfg,
             ip_matchers: Vec::new(),
             domain_matchers: Vec::new(),
-            decline: None,
         };
         let no_proxy = p.cfg.no_proxy.clone();
         for entry in no_proxy.split(',') {
@@ -218,8 +215,8 @@ impl ProxyFunc {
                 match_host = true;
                 phost = format!(".{phost}");
             }
-            if !phost.is_ascii() {
-                p.decline = Some(format!("NO_PROXY entry {phost} needs IDNA"));
+            if let Ok(v) = idna_ascii(&phost) {
+                phost = v;
             }
             p.domain_matchers.push(Matcher::Domain {
                 host: phost,
@@ -281,11 +278,6 @@ impl ProxyFunc {
                 }
             }
         }
-        if let Some(d) = &self.decline
-            && ip.is_none()
-        {
-            return Err(unsupported(d.clone()));
-        }
         for m in &self.domain_matchers {
             if matches(m, &addr, &port, ip.as_ref()) {
                 return Ok(false);
@@ -326,11 +318,77 @@ fn matches(m: &Matcher, host: &str, port: &str, ip: Option<&Ip>) -> bool {
     }
 }
 
+/// `idnaASCII(v)` (transport's and httpproxy's): an ASCII name as it is, any other through
+/// `idna.Lookup.ToASCII` (UTS 46 non-transitional mapping with STD3 rules, hyphen, joiner
+/// and bidi checks, Punycode); `Err` when that profile rejects the name (Go's callers
+/// then keep the name unchanged).
+pub(crate) fn idna_ascii(v: &str) -> std::result::Result<String, ()> {
+    if v.is_ascii() {
+        return Ok(v.to_string());
+    }
+    idna::uts46::Uts46::new()
+        .to_ascii(
+            v.as_bytes(),
+            idna::uts46::AsciiDenyList::STD3,
+            idna::uts46::Hyphens::Check,
+            idna::uts46::DnsLength::Ignore,
+        )
+        .map(std::borrow::Cow::into_owned)
+        .map_err(|_| ())
+}
+
+/// `idna.ToASCII(s)` (the Punycode profile `httpguts.PunycodeHostPort` uses): no mapping
+/// or validation; `xn--` labels are decoded (an invalid one is
+/// `idna: invalid label "<label without xn-->"`) and every non-ASCII label is
+/// Punycode-encoded.
+pub(crate) fn idna_punycode(s: &str) -> std::result::Result<String, crate::Error> {
+    let mut err: Option<crate::Error> = None;
+    let mut out: Vec<String> = Vec::new();
+    for label in s.split('.') {
+        let mut label = label.to_string();
+        if let Some(rest) = label.strip_prefix("xn--") {
+            match idna::punycode::decode_to_string(rest) {
+                Some(u) => label = u,
+                None => {
+                    // `punyError(encoded)`: the label without its `xn--` prefix; the label
+                    // is kept as it is.
+                    if err.is_none() {
+                        err = Some(crate::Error::Go(format!(
+                            "idna: invalid label {}",
+                            gojson::quote::quote_str(rest)
+                        )));
+                    }
+                    out.push(label);
+                    continue;
+                }
+            }
+        }
+        if !label.is_ascii() {
+            match idna::punycode::encode_str(&label) {
+                Some(a) => label = format!("xn--{a}"),
+                None => {
+                    if err.is_none() {
+                        err = Some(crate::Error::Go(format!(
+                            "idna: invalid label {}",
+                            gojson::quote::quote_str(&label)
+                        )));
+                    }
+                }
+            }
+        }
+        out.push(label);
+    }
+    match err {
+        Some(e) => Err(e),
+        None => Ok(out.join(".")),
+    }
+}
+
 /// `canonicalAddr` (httpproxy's): host (IDNA-ASCII) and port, defaulting by scheme.
 fn canonical_addr(u: &Url) -> Result<String> {
-    let addr = u.hostname();
-    if !addr.is_ascii() {
-        return Err(unsupported("IDNA host name (idna.Lookup.ToASCII)"));
+    let mut addr = u.hostname().to_string();
+    if let Ok(v) = idna_ascii(&addr) {
+        addr = v;
     }
     let mut port = u.port().to_string();
     if port.is_empty() {
@@ -342,7 +400,7 @@ fn canonical_addr(u: &Url) -> Result<String> {
         }
         .to_string();
     }
-    Ok(join_host_port(addr, &port))
+    Ok(join_host_port(&addr, &port))
 }
 
 static ENV_PROXY: OnceLock<ProxyFunc> = OnceLock::new();

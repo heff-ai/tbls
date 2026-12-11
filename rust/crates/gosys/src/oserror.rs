@@ -45,5 +45,9 @@ pub fn path_error_any(op: &str, path: &str, e: &std::io::Error) -> Result<String
     } else {
         io_errno_text(e)
     };
-    Ok(path_error_text(op, path, &text.unwrap_or_else(|| e.to_string())))
+    Ok(path_error_text(
+        op,
+        path,
+        &text.unwrap_or_else(|| e.to_string()),
+    ))
 }

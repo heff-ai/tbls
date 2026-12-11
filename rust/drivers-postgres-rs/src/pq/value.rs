@@ -184,9 +184,7 @@ fn text_decode(ps: &Session, s: &[u8], typ: u32) -> Result<Value, String> {
                 "{PANIC}runtime error: index out of range [0] with length 0"
             )),
         },
-        20 | 23 | 21 => parse_int(s)
-            .map(Value::Int)
-            .map_err(|e| format!("pq: {e}")),
+        20 | 23 | 21 => parse_int(s).map(Value::Int).map_err(|e| format!("pq: {e}")),
         700 | 701 => parse_float(s)
             .map(Value::Float)
             .map_err(|e| format!("pq: {e}")),
@@ -389,7 +387,8 @@ pub fn parse_bytea(s: &[u8]) -> Result<Vec<u8>, String> {
                 let parts: Vec<String> = s.iter().map(u8::to_string).collect();
                 return Err(format!("invalid bytea sequence [{}]", parts.join(" ")));
             }
-            let r = parse_octal_byte(&s[1..4]).map_err(|e| format!("could not parse bytea value: {e}"))?;
+            let r = parse_octal_byte(&s[1..4])
+                .map_err(|e| format!("could not parse bytea value: {e}"))?;
             out.push(r);
             s = &s[4..];
         } else {
@@ -419,7 +418,10 @@ fn parse_octal_byte(s: &[u8]) -> Result<u8, String> {
             _ => 255,
         };
         if d >= 8 {
-            return Err(format!("strconv.ParseUint: parsing {}: invalid syntax", q(s)));
+            return Err(format!(
+                "strconv.ParseUint: parsing {}: invalid syntax",
+                q(s)
+            ));
         }
         n = n * 8 + d;
         if n > 255 {
@@ -507,9 +509,7 @@ fn parse_ts(current: Option<&Arc<Location>>, s: &[u8]) -> Result<Value, String> 
         }
         let got = str_[pos as usize];
         if got != c {
-            *err = Some(format!(
-                "expected '{c}' at position {pos}; got '{got}'"
-            ));
+            *err = Some(format!("expected '{c}' at position {pos}; got '{got}'"));
         }
     };
     // strings.IndexRune(str, '-')
@@ -560,7 +560,11 @@ fn parse_ts(current: Option<&Arc<Location>>, s: &[u8]) -> Result<Value, String> 
         let frac = must_atoi(&mut err, frac_start, frac_start + frac_off);
         // fracSec * (1000000000 / int(math.Pow(10, fracOff)))
         let p = 10f64.powi(frac_off as i32);
-        let div = if p >= 1e18 { 0 } else { (1_000_000_000f64 / p) as i64 };
+        let div = if p >= 1e18 {
+            0
+        } else {
+            (1_000_000_000f64 / p) as i64
+        };
         nano = frac.wrapping_mul(div);
         rem += frac_off + 1;
     }
@@ -682,9 +686,9 @@ pub fn to_bool(v: &Value) -> Result<bool, ConvertError> {
     };
     match v {
         Value::Bool(b) => Ok(*b),
-        Value::Str(s) | Value::Bytes(s) => parse(s).ok_or_else(|| {
-            format!("sql/driver: couldn't convert {} into type bool", q(s))
-        }),
+        Value::Str(s) | Value::Bytes(s) => {
+            parse(s).ok_or_else(|| format!("sql/driver: couldn't convert {} into type bool", q(s)))
+        }
         Value::Int(i) if *i == 0 || *i == 1 => Ok(*i == 1),
         Value::Int(i) => Err(format!("sql/driver: couldn't convert {i} into type bool")),
         v => Err(format!(
@@ -731,7 +735,10 @@ mod tests {
         assert_eq!(d(b"t", 16), Ok(Value::Bool(true)));
         assert!(d(b"", 16).is_err_and(|e| e.starts_with(PANIC)));
         assert_eq!(d(b"\\x6869", 17), Ok(Value::Bytes(b"hi".to_vec())));
-        assert_eq!(d(b"a\\\\b\\001", 17), Ok(Value::Bytes(b"a\\b\x01".to_vec())));
+        assert_eq!(
+            d(b"a\\\\b\\001", 17),
+            Ok(Value::Bytes(b"a\\b\x01".to_vec()))
+        );
         assert_eq!(
             d(b"\\x6", 17),
             Err("pq: encoding/hex: odd length hex string".into())
@@ -753,11 +760,11 @@ mod tests {
         assert_eq!(d(b"1.5", 701), Ok(Value::Float(1.5)));
         assert_eq!(d(b"-Infinity", 701), Ok(Value::Float(f64::NEG_INFINITY)));
         assert_eq!(d(b"abc", 19), Ok(Value::Bytes(b"abc".to_vec())));
-        assert_eq!(
-            decode(&ps, &[0, 0, 0, 7], 23, true),
-            Ok(Value::Int(7))
+        assert_eq!(decode(&ps, &[0, 0, 0, 7], 23, true), Ok(Value::Int(7)));
+        assert!(
+            decode(&ps, &[0, 7], 23, true)
+                .is_err_and(|e| e.ends_with("index out of range [3] with length 2"))
         );
-        assert!(decode(&ps, &[0, 7], 23, true).is_err_and(|e| e.ends_with("index out of range [3] with length 2")));
     }
 
     #[test]

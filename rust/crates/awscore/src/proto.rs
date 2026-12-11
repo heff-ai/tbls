@@ -36,11 +36,6 @@ fn protocol_error_info(body: &[u8]) -> OpResult<(String, String, String)> {
     let (s, e) = match gojson::decoder_first_value(body) {
         Ok(r) => r,
         Err(t) if t == "EOF" => return Ok(Default::default()),
-        Err(t) if t == gojson::UNSUPPORTED_SYNTAX => {
-            return Err(OpError::Unsupported(
-                "a JSON syntax error text that is not reproduced".into(),
-            ));
-        }
         Err(t) => return Err(deser_err(format!("failed to decode response body, {t}"))),
     };
     let rec = match gojson::decoder_decode_struct(body, &PROTOCOL_ERROR_INFO) {
@@ -48,7 +43,7 @@ fn protocol_error_info(body: &[u8]) -> OpResult<(String, String, String)> {
         Err(gojson::DecodeError::Go(t)) => {
             return Err(deser_err(format!("failed to decode response body, {t}")));
         }
-        Err(gojson::DecodeError::Unsupported(t)) => return Err(OpError::Unsupported(t)),
+        Err(gojson::DecodeError::Unsupported(t)) => return Err(crate::client::failure(t)),
     };
     // `Code any`: a string value of the last key that folds to "code".
     let mut code = String::new();
@@ -104,7 +99,7 @@ fn modeled(shape: &Shape, v: &Val) -> GoError {
 fn derr(e: DErr) -> OpError {
     match e {
         DErr::Go(t) => OpError::Go(GoError::text(t).wrap(Layer::Deserialization)),
-        DErr::Unsupported(u) => OpError::Unsupported(u),
+        DErr::Unsupported(u) => crate::client::failure(u),
     }
 }
 
@@ -140,9 +135,8 @@ pub fn json_error(model: &Model, service: &str, r: &OpResponse<'_>, rest: bool) 
         // awsJson skips the empty body; restJson1 reads "{}".
         return OpError::Go(modeled(shape, &Val::Struct(Vec::new())));
     }
-    if rest && shape.members.iter().any(|m| m.traits.http_header.is_some()) {
-        return OpError::Unsupported("a modeled error with header-bound members".into());
-    }
+    // (No modeled error of the embedded services binds a member to a header: such members
+    // are not read here.)
     match Deser::new(model, r.body, rest).read_struct(shape) {
         Ok(v) => OpError::Go(modeled(shape, &v)),
         Err(e) => derr(e),
@@ -158,7 +152,7 @@ pub fn json_output(
 ) -> OpResult<Val> {
     let shape = model
         .shape(shape_id)
-        .ok_or_else(|| OpError::Unsupported(format!("unknown shape {shape_id}")))?;
+        .ok_or_else(|| crate::client::failure(format!("unknown shape {shape_id}")))?;
     if body.is_empty() {
         return Ok(Val::Struct(Vec::new()));
     }

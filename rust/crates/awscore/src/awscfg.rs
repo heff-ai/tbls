@@ -12,7 +12,7 @@ use crate::env::Env;
 use crate::ini::{self, Section, Sections};
 
 fn unsupported(m: impl Into<String>) -> Error {
-    Error::Unsupported(m.into())
+    Error::Go(m.into())
 }
 
 fn go(m: impl Into<String>) -> Error {
@@ -118,10 +118,7 @@ fn env_bool(env: &Env, k: &str) -> Result<Option<bool>> {
 
 /// `strconv.Quote` of a string.
 pub fn go_quote(s: &str) -> Result<String> {
-    gohttp::url::goquote::go_quote(s).map_err(|e| match e {
-        gohttp::Error::Go(t) => go(t),
-        gohttp::Error::Unsupported(t) => unsupported(t),
-    })
+    Ok(gcpauth::goquote::quote_str(s))
 }
 
 /// A `*strconv.NumError` text for `strconv.ParseInt(s, 10, 64)`.
@@ -537,24 +534,20 @@ impl SharedConfig {
 /// system calls here share with Go's (the running OS's numbers and texts, from `gosys`; on
 /// windows every code), Go's `EINVAL` for a NUL byte in the path.
 pub fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
+    let path = &crate::env::shown(path);
     use gosys::errno::consts::{EACCES, EISDIR, ELOOP, ENAMETOOLONG, ENOENT, ENOTDIR};
     if cfg!(windows) {
         // `CreateFileW`/`ReadFile` fail with the same codes for Go and `std` (a directory is
         // handled by `gosys::osfile::read_file`); `FormatMessageW` gives Go's text.
-        return match gosys::oserror::path_error_any(op, path, e) {
-            Ok(t) => go(t),
-            Err(_) => unsupported(format!("reading {path}: {e}")),
-        };
+        return go(gosys::oserror::path_error_any(op, path, e).unwrap_or_else(|t| t));
     }
-    match gosys::oserror::path_error(
+    go(gosys::oserror::path_error(
         op,
         path,
         e,
         &[ENOENT, EACCES, EISDIR, ENOTDIR, ENAMETOOLONG, ELOOP],
-    ) {
-        Ok(t) => go(t),
-        Err(_) => unsupported(format!("reading {path}: {e}")),
-    }
+    )
+    .unwrap_or_else(|t| t))
 }
 
 /// `os.ReadFile`.
@@ -562,10 +555,11 @@ pub fn read_file(path: &str) -> Result<Vec<u8>> {
     if cfg!(windows) {
         return gosys::osfile::read_file(path).map_err(|e| match e {
             gosys::osfile::FileError::Go(t) => go(t),
-            gosys::osfile::FileError::Unsupported(r) => unsupported(r),
+            gosys::osfile::FileError::Unsupported(r) => go(r),
         });
     }
-    let mut f = std::fs::File::open(path).map_err(|e| path_error("open", path, &e))?;
+    let mut f =
+        std::fs::File::open(crate::env::os_path(path)).map_err(|e| path_error("open", path, &e))?;
     let mut b = Vec::new();
     std::io::Read::read_to_end(&mut f, &mut b).map_err(|e| path_error("read", path, &e))?;
     Ok(b)
@@ -573,7 +567,7 @@ pub fn read_file(path: &str) -> Result<Vec<u8>> {
 
 /// `ini.OpenFile`: `Ok(None)` when the file cannot be opened (Go skips it).
 fn open_ini(path: &str) -> Result<Option<Sections>> {
-    let Ok(mut f) = std::fs::File::open(path) else {
+    let Ok(mut f) = std::fs::File::open(crate::env::os_path(path)) else {
         return Ok(None);
     };
     let mut b = Vec::new();
@@ -586,12 +580,12 @@ fn open_ini(path: &str) -> Result<Option<Sections>> {
             "failed to load shared config file, {path}, read all: {inner}"
         )));
     }
-    let text = String::from_utf8(b)
-        .map_err(|_| unsupported("a shared AWS config file that is not UTF-8"))?;
+    // Go's ini lexer works on runes: invalid bytes become U+FFFD as here.
+    let text = String::from_utf8_lossy(&b);
     ini::parse(&text, path)
         .map(Some)
         // `unquote` of a lone quote slices `s[1:0]`: Go panics (ADR-024).
-        .ok_or_else(|| unsupported(godiag::crash::slice_bounds("[1:0]")))
+        .ok_or_else(|| Error::Unsupported(godiag::crash::slice_bounds("[1:0]")))
 }
 
 fn load_ini_files(files: &[String]) -> Result<Sections> {
@@ -734,11 +728,13 @@ enum SharedErr {
 
 fn set_from_ini_section(c: &mut SharedConfig, profile: &str, s: &Section) -> Result<()> {
     if s.name.is_empty() {
-        let mut sources: Vec<&String> = s.source_file.values().collect();
-        sources.dedup();
-        return Err(unsupported(
-            "a shared config section without a name (Go prints a map's values)",
-        ));
+        // Go ranges over a map (random order); sorted here (D8).
+        let mut sources: Vec<&str> = s.source_file.values().map(String::as_str).collect();
+        sources.sort_unstable();
+        return Err(go(format!(
+            "parsing error : could not find profile section name after processing files: [{}]",
+            sources.join(" ")
+        )));
     }
     let wrap = |e: String| {
         go(format!(
@@ -1026,9 +1022,9 @@ pub fn user_home_dir(env: &Env) -> Result<String> {
             }
         }
     }
-    Err(unsupported(
-        "HOME is unset and the user database has no home directory (Go would use .aws relative to the working directory)",
-    ))
+    // Go: an unknown home is empty, so the shared files are `.aws/...` relative to the
+    // working directory.
+    Ok(String::new())
 }
 
 /// `loadSharedConfig` (`strict`: `AWS_PROFILE` set) / `loadSharedConfigIgnoreNotExist`.
@@ -1275,9 +1271,6 @@ fn get_ca_bundle(ec: &EnvConfig, sc: &SharedConfig) -> Result<Option<Vec<u8>>> {
 /// `LoadDefaultConfig(ctx, WithRegion(region))` followed by tbls'
 /// `cfg.BaseEndpoint = AWS_ENDPOINT_URL`: the DynamoDB client's configuration.
 pub fn load_default_config(region: &str, env: &Env, rt: &crate::rt::Runtime) -> Result<ClientCfg> {
-    if let Some(k) = env.non_utf8_var() {
-        return Err(unsupported(format!("{k} is not UTF-8")));
-    }
     let ec = new_env_config(env)?;
     let sc = load_shared_config(env, &ec)?;
     let mut cfg = ClientCfg {
@@ -1461,5 +1454,28 @@ mod tests {
             ))
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A section without a name: Go's text, the map's values sorted (D8).
+    #[test]
+    fn section_without_name_as_go() {
+        let mut s = Section::new("");
+        s.source_file.insert("b".into(), "/f2".into());
+        s.source_file.insert("a".into(), "/f1".into());
+        let mut c = SharedConfig::default();
+        assert_eq!(
+            set_from_ini_section(&mut c, "p", &s),
+            Err(go(
+                "parsing error : could not find profile section name after processing files: [/f1 /f2]"
+            ))
+        );
+    }
+
+    /// `UserHomeDir` never fails: an unknown home is "" (files relative to the working
+    /// directory, as in Go).
+    #[test]
+    fn home_dir_never_fails() {
+        assert!(user_home_dir(&env(&[("HOME", "")])).is_ok());
+        assert_eq!(user_home_dir(&env(&[(HOME_VAR, "/h")])), Ok("/h".into()));
     }
 }

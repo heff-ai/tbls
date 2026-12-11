@@ -94,7 +94,8 @@ pub fn internal(reason: impl Into<String>) -> Error {
     ))
 }
 
-/// Shorthand for behavior this port does not reproduce.
+/// Passes a shared crate's decline through (gohttp, gonet, goexec, awscore,
+/// datasource-rs): this crate creates none of its own.
 pub fn unsupported(reason: impl Into<String>) -> Error {
     Error::Unsupported(reason.into())
 }

@@ -761,10 +761,40 @@ mod tests {
             path: Some("/nonexistent".into()),
             ..Env::default()
         };
-        match complete("__complete", &args, &env, &CompleteEnv::default()) {
+        match complete("__complete", &args, false, &env, &CompleteEnv::default()) {
             Answer::Completed(c) => c,
             other => panic!("{other:?}"),
         }
+    }
+
+    /// Wave 11 P1: `__complete` with words that are not UTF-8 (an escaped run) compares and
+    /// prints Go's bytes instead of stopping.
+    #[test]
+    fn escaped_words() {
+        let esc = |b: &[u8]| config_rs::argbytes::escape_bytes(b);
+        let env = Env {
+            path: Some("/nonexistent".into()),
+            ..Env::default()
+        };
+        // A prefix of bytes matches nothing; `-\xff=` names the one-byte shorthand \xff.
+        let args = vec![esc(b"ls"), esc(b"-\xff=v")];
+        let Answer::Completed(c) =
+            complete("__complete", &args, true, &env, &CompleteEnv::default())
+        else {
+            panic!("not completed");
+        };
+        assert_eq!(c.stdout, b":0\n");
+        assert_eq!(
+            c.before,
+            b"[Debug] [Error] Subcommand 'ls' does not support flag '\xff'\n"
+        );
+        let args = vec![esc(b"d\xff")];
+        let Answer::Completed(c) =
+            complete("__complete", &args, true, &env, &CompleteEnv::default())
+        else {
+            panic!("not completed");
+        };
+        assert_eq!(c.stdout, b":4\n");
     }
 
     fn out(c: &Completed) -> String {

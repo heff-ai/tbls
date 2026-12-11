@@ -7,8 +7,11 @@
 //! ADR-019: no client telemetry (`/telemetry/send`) and no cloud platform detection; see
 //! [`conn`].
 //!
-//! Errors are `schema_rs::Error`: `Go(text)` is exactly Go's `err.Error()`,
-//! `Unsupported(reason)` marks behavior this port does not reproduce.
+//! Errors are `schema_rs::Error`: `Go(text)` is exactly Go's `err.Error()` (or, for a
+//! state shown unreachable, `internal error: snowflake driver: ...`). `Unsupported` carries
+//! a Go crash (D7: the panic's first line, from `godiag`) or a decline passed through from
+//! a shared crate (gohttp, gonet, goexec, awscore, datasource-rs); this crate declines
+//! nothing itself.
 
 pub mod arrow;
 pub mod auth;
@@ -18,9 +21,9 @@ pub mod conn;
 pub mod convert;
 pub mod credcache;
 pub mod crl;
+pub mod db;
 pub mod diagnosis;
 pub mod easylog;
-pub mod db;
 pub mod env;
 pub mod errors;
 pub mod extbrowser;
@@ -28,6 +31,8 @@ pub mod godur;
 pub mod gofmt;
 pub mod gojson;
 pub mod gostrconv;
+pub mod gotime;
+pub mod htmlentity;
 pub mod jwt;
 pub mod keyring;
 pub mod log;

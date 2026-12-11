@@ -196,8 +196,27 @@ const RESERVED_TAGS: [&str; 12] = [
     "!!merge",
 ];
 
+/// A scanner invariant that goccy/go-yaml v1.19.2 keeps (proven, class X of the decline
+/// inventory): an internal error (exit 1), never a fallback. The eight sites:
+/// - `prefix`/`reslice` beyond what the buffer ever held: `notSpaceCharPos` is only ever set
+///   to `len(c.buf)` or 0, and the buffer's array is never replaced (see the next item), so
+///   `c.buf[:c.notSpaceCharPos]` stays within the runes this `GoBuf` keeps;
+/// - multi-line buffer reassigned from a trimmed copy: `removeRightSpaceFromBuf` is called
+///   only by `scanNewLine`, which `scan` reaches only after `isMultiLine()` was false or
+///   `breakMultiLine` cleared the state, so `bufferedSrc` never trims there;
+/// - origin buffer slice beyond its length: `notSpaceOrgCharPos` is set to `len(c.obuf)` or 0
+///   and `c.obuf` only shrinks to it;
+/// - source slice out of range: every `ctx.source(s, e)` call takes `e` from an index of the
+///   loop over `ctx.src[ctx.idx:]` (or `ctx.idx` itself) and `s` from `ctx.idx` (minus the
+///   `!` just consumed);
+/// - index out of range in a double-quoted tab: `foundNotSpaceChar` is only set inside the
+///   loop over `src[idx+1:]`, so `idx+1 < len(src)`;
+/// - multi-line state missing: every reader runs inside `scanMultiLine`, called only when
+///   `isMultiLine()` holds;
+/// - no progress: `Scan` consumes at least one rune per call or reaches the end (Go would
+///   loop forever, class G: a deterministic error here).
 fn bad(msg: &str) -> Error {
-    Error::Unsupported(format!("goccy/go-yaml scanner: {msg}"))
+    crate::token::internal(&format!("goccy/go-yaml scanner: {msg}"))
 }
 
 fn s(v: &[char]) -> String {

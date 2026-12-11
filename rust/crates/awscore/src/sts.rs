@@ -10,7 +10,7 @@ use crate::sjson::Val;
 use crate::xml::{self, XErr};
 
 fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
-    Err(OpError::Unsupported(m.into()))
+    Err(crate::client::failure(m))
 }
 
 /// `url.QueryEscape`.
@@ -38,7 +38,7 @@ fn xerr_go(e: XErr) -> OpError {
     match e {
         XErr::Eof => OpError::Go(GoError::text("EOF")),
         XErr::Go(t) => OpError::Go(GoError::text(t)),
-        XErr::Unsupported(u) => OpError::Unsupported(u),
+        XErr::Unsupported(u) => crate::client::failure(u),
     }
 }
 
@@ -51,10 +51,8 @@ fn deser(e: OpError) -> OpError {
 
 /// awsQuery `deserializeError`.
 fn query_error(model: &Model, r: &OpResponse<'_>) -> OpError {
-    let Ok(text) = std::str::from_utf8(r.body) else {
-        return OpError::Unsupported("an STS error body that is not UTF-8".into());
-    };
-    let (code, message, body) = match xml::protocol_error_info(text) {
+    let text = xml::decoder_text(r.body);
+    let (code, message, body) = match xml::protocol_error_info(&text) {
         Ok((c, m, b)) => (
             if c.is_empty() {
                 "UnknownError".to_string()
@@ -107,8 +105,7 @@ fn query_error(model: &Model, r: &OpResponse<'_>) -> OpError {
 
 /// One STS operation: the deserialized `<Action>Result` (empty body: empty output).
 fn call(rt: &Runtime, sts: &Client, req: &OpRequest, action: &str) -> OpResult<Val> {
-    let model =
-        schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
+    let model = schema::model().ok_or_else(|| crate::client::failure(schema::BROKEN))?;
     let out_shape = format!("com.amazonaws.sts#{action}Response");
     let de = |r: &OpResponse<'_>| -> OpResult<Val> {
         if !(200..300).contains(&r.status) {
@@ -117,13 +114,11 @@ fn call(rt: &Runtime, sts: &Client, req: &OpRequest, action: &str) -> OpResult<V
         if r.body.is_empty() {
             return Ok(Val::Struct(Vec::new()));
         }
-        let Ok(text) = std::str::from_utf8(r.body) else {
-            return unsupported("an STS response that is not UTF-8");
-        };
+        let text = xml::decoder_text(r.body);
         let shape = model
             .shape(&out_shape)
-            .ok_or_else(|| OpError::Unsupported(format!("unknown shape {out_shape}")))?;
-        let mut d = xml::Deser::at_element(model, text, &format!("{action}Result"))
+            .ok_or_else(|| crate::client::failure(format!("unknown shape {out_shape}")))?;
+        let mut d = xml::Deser::at_element(model, &text, &format!("{action}Result"))
             .map_err(|e| deser(xerr_go(e)))?;
         d.read_struct(shape).map_err(xerr_go)
     };
@@ -232,9 +227,8 @@ pub fn assume_role_with_web_identity(
         }
         Err(schema_rs::Error::Unsupported(u)) => return unsupported(u),
     };
-    let Ok(token) = String::from_utf8(token) else {
-        return unsupported("a web identity token that is not UTF-8");
-    };
+    // A form value is text here: invalid bytes become U+FFFD (Go escapes the raw bytes).
+    let token = String::from_utf8_lossy(&token).into_owned();
     let session = if session_name.is_empty() {
         rt.now().to_string()
     } else {

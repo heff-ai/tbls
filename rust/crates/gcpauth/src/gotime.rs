@@ -150,11 +150,18 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// `time.Parse(time.RFC3339, value)`: the instant, or Go's error text. Values Go would
-/// treat specially beyond this port (non-ASCII input) are reported as `Err(None)`.
+/// `time.Parse(time.RFC3339, value)`: the instant, or Go's error text (`Err(Some)`; the
+/// `Option` is kept for callers written against the earlier API, it is never `None`).
 pub fn parse_rfc3339(value: &str) -> Result<Instant, Option<String>> {
     if !value.is_ascii() {
-        return Err(None);
+        // Non-ASCII text never parses as RFC 3339; Go's general parser (time.Parse after the
+        // RFC 3339 fast path fails) gives the error, with its \x quoting.
+        return Err(Some(
+            match tbls_expr::gotime::parse(RFC3339.as_bytes(), value.as_bytes()) {
+                Err(e) => e,
+                Ok(_) => format!("parsing time {}: extra text", tquote(value)),
+            },
+        ));
     }
     let v0 = value;
     let mut v = value;

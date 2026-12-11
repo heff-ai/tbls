@@ -99,6 +99,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gostack"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
 name = "gostdio"
 version = "0.1.0"
 dependencies = [
@@ -119,6 +127,7 @@ name = "goyaml"
 version = "0.1.0"
 dependencies = [
  "godiag",
+ "gostack",
  "schema-rs",
  "tbls-expr",
 ]

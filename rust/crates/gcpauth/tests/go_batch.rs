@@ -96,7 +96,7 @@ fn probe_type_name(t: &str) -> String {
 
 #[test]
 fn json_matches_go() {
-    let (mut ok, mut unsupported, mut bad) = (0, 0, Vec::new());
+    let (mut ok, unsupported, mut bad) = (0, 0, Vec::new());
     for name in [
         "json_typeonly",
         "json_sa",
@@ -137,10 +137,6 @@ fn json_matches_go() {
             let matched = match (&got, r.strip_prefix("ok "), r.strip_prefix("err ")) {
                 (Ok(rec), Some(j), _) => rec_matches(rec, def, &serde_json::from_str(j).unwrap()),
                 (Err(DecodeError::Go(t)), _, Some(e)) => probe_type_name(t) == e,
-                (Err(DecodeError::Unsupported(_)), _, _) => {
-                    unsupported += 1;
-                    continue;
-                }
                 _ => false,
             };
             if matched {

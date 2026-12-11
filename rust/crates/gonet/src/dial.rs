@@ -23,7 +23,7 @@ use crate::dns::{LookupError, Transport, lookup_ip_addr};
 #[cfg(unix)]
 use crate::errno::errno_text;
 use crate::ip::{Ip, addr_string, parse_addr, socket_addr};
-use crate::{Error, Result, unsupported};
+use crate::{Error, Result};
 
 /// `net.SplitHostPort`, with Go's `AddrError` text on failure.
 pub fn split_host_port(hostport: &str) -> std::result::Result<(String, String), String> {
@@ -219,7 +219,12 @@ fn dial_single(
     }
     let s = TcpStream::from(fd);
     if let Err(e) = s.set_nonblocking(false) {
-        return Err(unsupported(format!("dial tcp {ra_text}: {e}")));
+        // `fcntl(F_SETFL)` on the socket just connected (Go keeps it non-blocking and has
+        // no such step): reported as that system call's error.
+        return Ok(Err(format!(
+            "dial tcp {ra_text}: {}",
+            io_syscall_text("fcntl", &e)
+        )));
     }
     let _ = s.set_nodelay(true);
     Ok(Ok(s))
@@ -263,9 +268,21 @@ pub(crate) fn dial_udp(text: &str, addr: SocketAddr, deadline: Instant) -> Diale
     }
     let s = UdpSocket::from(fd);
     if let Err(e) = s.set_nonblocking(false) {
-        return Err(unsupported(format!("dial udp {text}: {e}")));
+        return Ok(Err(format!(
+            "dial udp {text}: {}",
+            io_syscall_text("fcntl", &e)
+        )));
     }
     Ok(Ok(s))
+}
+
+/// `os.SyscallError` text of a failed system call `call` from Rust's I/O error.
+#[cfg(unix)]
+fn io_syscall_text(call: &str, e: &std::io::Error) -> String {
+    match e.raw_os_error() {
+        Some(n) => format!("{call}: {}", crate::errno::errno_text(n)),
+        None => format!("{call}: {e}"),
+    }
 }
 
 /// `partialDeadline`.
@@ -351,13 +368,13 @@ fn dial_parallel(
                 Ok(x) => Some(x),
                 Err(mpsc::RecvTimeoutError::Timeout) => None,
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err(unsupported("dial thread died"));
+                    crate::thread_died();
                 }
             }
         } else {
             match rx.recv() {
                 Ok(x) => Some(x),
-                Err(_) => return Err(unsupported("dial thread died")),
+                Err(_) => crate::thread_died(),
             }
         };
         let Some((primary, res)) = got else {
@@ -412,7 +429,6 @@ impl Default for Dialer {
 impl Dialer {
     /// `Resolver.LookupIP` (`net.LookupIP(host)`): network `ip`, no deadline.
     pub fn lookup_ip(&self, host: &str) -> Result<Vec<Ip>> {
-        crate::check_platform()?;
         let sys = self.system.clone().unwrap_or_else(System::load);
         if host.is_empty() {
             return Err(Error::Go("lookup : no such host".into()));
@@ -427,9 +443,13 @@ impl Dialer {
 
     /// `Dialer.DialContext(ctx, network, address)` for `tcp`, `tcp4` and `tcp6`.
     pub fn dial(&self, network: &str, address: &str) -> Result<TcpStream> {
-        crate::check_platform()?;
         if !matches!(network, "tcp" | "tcp4" | "tcp6") {
-            return Err(unsupported(format!("network {network}")));
+            // This dialer returns TCP streams: every caller passes a TCP network (unix
+            // sockets go through `crate::unix`). Any other name gets Go's text for a
+            // network it does not know.
+            return Err(Error::Go(format!(
+                "dial {network}: unknown network {network}"
+            )));
         }
         let deadline = self.timeout.map(|t| Instant::now() + t);
         let op = |e: String| Error::Go(format!("dial {network}: {e}"));
@@ -437,19 +457,38 @@ impl Dialer {
             return Err(op("missing address".into()));
         }
         let (host, port) = split_host_port(address).map_err(op)?;
-        let (_, needs_lookup) = crate::cgo::parse_port(&port);
+        let (_, needs_lookup) = crate::port::parse_port(&port);
         let sys_for_port = if needs_lookup {
             Some(self.system.clone().unwrap_or_else(System::load))
         } else {
             None
         };
         let port = match &sys_for_port {
-            Some(sys) => crate::cgo::lookup_port(sys, network, &port)?,
-            None => crate::cgo::lookup_port(&System::with_files("", "", ""), network, &port)?,
+            Some(sys) => crate::port::lookup_port(sys, network, &port)?,
+            None => crate::port::lookup_port(&System::with_files("", "", ""), network, &port)?,
         }
         .map_err(op)?;
         if host.is_empty() {
-            return Err(unsupported("dial to an empty host (local system)"));
+            // An empty host is the local system: Go dials a nil IP, which `ipToSockaddr`
+            // makes the unspecified address of the family `favoriteAddrFamily` picks (IPv6
+            // for `tcp6`, IPv4 otherwise); windows dials the loopback address instead
+            // (`toLocal`). The error names the address as `:port`.
+            let six = network == "tcp6";
+            let ip = match (six, cfg!(windows)) {
+                (true, false) => std::net::IpAddr::V6(std::net::Ipv6Addr::UNSPECIFIED),
+                (true, true) => std::net::IpAddr::V6(std::net::Ipv6Addr::LOCALHOST),
+                (false, false) => std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED),
+                (false, true) => std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
+            };
+            let ra = (SocketAddr::new(ip, port), format!(":{port}"));
+            return match dial_parallel(vec![ra], Vec::new(), deadline, self.fallback_delay, six)? {
+                Ok(s) => Ok(s),
+                Err(t) => Err(Error::Go(t.replacen(
+                    "dial tcp",
+                    &format!("dial {network}"),
+                    1,
+                ))),
+            };
         }
         let mut ips: Vec<HostAddr> = match parse_addr(&host) {
             Some(a) => vec![a],
@@ -459,7 +498,7 @@ impl Dialer {
                 lookup_ip_addr(r, &self.transport, network, &host, deadline).map_err(
                     |e| match e {
                         LookupError::Dns(d) => op(d.text()),
-                        LookupError::Unsupported(s) => Error::Unsupported(s),
+                        LookupError::Unsupported(s) => op(s),
                     },
                 )?
             }
@@ -524,6 +563,43 @@ pub fn dial_tcp(address: &str, timeout: Option<Duration>) -> Result<TcpStream> {
 mod tests {
     use super::*;
 
+    /// `net.Dial("tcp", ":port")` dials the local system (Go: a nil IP, `0.0.0.0` for
+    /// `tcp`/`tcp4`); errors name the address `:port` (checked against Go 1.27.3 netgo:
+    /// `dial tcp :1: connect: connection refused`, `dial tcp4 :1: ...`).
+    #[test]
+    #[allow(clippy::expect_used)]
+    fn empty_host_is_the_local_system() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
+        let port = l.local_addr().expect("addr").port();
+        let d = Dialer::default();
+        for net in ["tcp", "tcp4"] {
+            let s = d.dial(net, &format!(":{port}")).expect("dial");
+            assert_eq!(s.peer_addr().expect("peer").port(), port);
+        }
+        drop(l);
+        assert_eq!(
+            d.dial("tcp", &format!(":{port}")).map(|_| ()),
+            Err(Error::Go(format!(
+                "dial tcp :{port}: connect: connection refused"
+            )))
+        );
+        assert_eq!(
+            d.dial("tcp4", &format!(":{port}")).map(|_| ()),
+            Err(Error::Go(format!(
+                "dial tcp4 :{port}: connect: connection refused"
+            )))
+        );
+    }
+
+    /// A network this TCP dialer does not serve: Go's `unknown network` text.
+    #[test]
+    fn other_networks() {
+        assert_eq!(
+            Dialer::default().dial("sctp", "127.0.0.1:1").map(|_| ()),
+            Err(Error::Go("dial sctp: unknown network sctp".into()))
+        );
+    }
+
     #[test]
     fn host_port() {
         assert_eq!(
@@ -538,7 +614,7 @@ mod tests {
             split_host_port("a:b:c"),
             Err("address a:b:c: too many colons in address".to_string())
         );
-        use crate::cgo::parse_port;
+        use crate::port::parse_port;
         assert_eq!(parse_port("99999"), (99999, false));
         assert_eq!(parse_port("http"), (0, true));
         assert_eq!(parse_port(""), (0, false));

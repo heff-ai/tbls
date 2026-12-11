@@ -12,12 +12,17 @@ Rust tbls (one copy instead of six Linux-only ones), for the platforms tbls is r
 | `osfile` | `os.Rename`, `os.ReadFile`, `fs.ErrNotExist` | Unix `rename(2)` (as `std`); windows `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` like `internal/syscall/windows.Rename` (`std` first tries a POSIX-semantics rename) with Go's `fixLongPath` (`add_extended_prefix`: 248 bytes or more, a relative path counted after `Getwd()` and a separator, becomes `\\?\` + `GetFullPathNameW`, UNC `\\?\UNC\`, device paths unchanged). `read_file`: `open <path>: ...` / `read <path>: ...` with the running OS's texts (a directory: `is a directory` on Unix; on windows Go opens it with `FILE_FLAG_BACKUP_SEMANTICS` and its read fails with `Incorrect function.`, where `std`'s open gets `ERROR_ACCESS_DENIED`). `is_not_exist` (windows: file, path or network path not found), `is_enoent_or_enotdir` (lib/pq's `ErrNotExists`) |
 | `user` | `os/user.Current()`, lib/pq's windows user name | darwin: libSystem's `getpwuid_r(getuid())` with Go's buffer sizes and errors (`user: unknown userid N`); windows: `GetUserNameExW(NameSamCompatible)` (128 units, no retry) + `filepath.Base` for lib/pq, `GetUserProfileDirectoryW` of the process token for `HomeDir`; linux: the callers read `/etc/passwd` |
 | `process` | `(*os.ProcessState).String()` | `exit status N`, windows `exit status 0x...` from 0x10000, `signal: <name>` and ` (core dumped)` |
-| `filepath` | `path/filepath`, `internal/filepathlite` | `Unix` and `Windows` rules (`Clean`, `Join`, `Split`, `Dir`, `Base`, `Ext`, `IsAbs`, `VolumeName` with drive letters, UNC, `\\?\`, `\\.\`, `\??\`, `SplitList` with quotes, `FromSlash`/`ToSlash`, `Localize`); `NATIVE` is the running OS's; `getwd` (`os.Getwd`: Unix `$PWD` when it names the current directory, else `getcwd`; a `$PWD` or current directory that is not UTF-8 is `Unsupported`, the caller declines) and `abs` (`filepath.Abs`: Unix `Join(Getwd(), p)`, windows `GetFullPathNameW` via `std::path::absolute`) |
+| `filepath` | `path/filepath`, `internal/filepathlite` | `Unix` and `Windows` rules (`Clean`, `Join`, `Split`, `Dir`, `Base`, `Ext`, `IsAbs`, `VolumeName` with drive letters, UNC, `\\?\`, `\\.\`, `\??\`, `SplitList` with quotes, `FromSlash`/`ToSlash`, `Localize`); `NATIVE` is the running OS's; `getwd` (`os.Getwd` as Go's bytes: Unix `$PWD` when it names the current directory, else `getcwd`; `stat .: ...`/`getwd: ...` errors as Go's texts) and `abs` (`filepath.Abs` on bytes: Unix `Join(Getwd(), p)`, windows `syscall.FullPath` = `GetFullPathNameW` from 100 units, its Errno text on failure) |
 
 Selection is by `cfg(target_os)`/`cfg(target_arch)`. `unsafe` is confined to
 `src/winapi.rs` (windows) and `src/darwin.rs` (libSystem through the `libc` crate); `*_for` functions take the platform as an
-argument so every table is tested on any host. A platform without tables answers `None` and
-the caller declines.
+argument so every table is tested on any host. Since wave 11 every text is total: an errno
+past a table is Go's `errno N`, a windows code `FormatMessageW` cannot render is Go's `winapi
+error #N`, a std error without an OS code is Go's text for the same refusal (`invalid argument`
+for a NUL, `short write`, `unexpected EOF`), and `oserror::path_error` gives the
+`op path: <errno>` text for every errno (the `allowed` list is advisory); `osfile::FileError::
+Unsupported` is no longer produced. On darwin a passwd field is UTF-8 (Directory Services and
+APFS store UTF-8), read lossily instead of stopping.
 
 ## Proof
 

@@ -1,0 +1,14 @@
+#!/bin/bash
+# cmp.sh port [args...]: Go vs Rust front door through the proxy; compares rc, stdout, stderr, connection count
+p=$1; shift
+RS=/home/user/tbls/rust/app/target/debug/tbls
+for b in go rs; do
+  bin=/home/user/tbls/tbls; [ $b = rs ] && bin=$RS
+  sleep 1.7; n0=$(wc -l < proxy.log)
+  rm -f fb.log; FB=; [ $b = rs ] && FB="env RUST_ANYTHING_FALLBACK_LOG=$PWD/fb.log"
+  timeout 60 $FB $bin "$@" --dsn "pg://postgres:pgpass@127.0.0.1:$p/testdb?sslmode=disable" > $b.out 2> $b.err; echo $? > $b.rc
+  sleep 0.3; tail -n +$((n0+1)) proxy.log | grep -c "^$p " > $b.conns
+  sed -i -E 's/:[0-9]+->/:P->/' $b.out $b.err
+done
+[ -s fb.log ] && { echo "FALLBACK $p $*: $(head -c 300 fb.log)"; }
+if cmp -s go.out rs.out && cmp -s go.err rs.err && cmp -s go.rc rs.rc && cmp -s go.conns rs.conns; then echo "SAME $p $* rc=$(cat go.rc) conns=$(cat go.conns)"; else echo "DIFF $p $*"; for f in rc conns; do echo "$f: go=$(cat go.$f) rs=$(cat rs.$f)"; done; head -c 300 go.out; echo; head -c 300 rs.out; echo; head -c 300 go.err; head -c 300 rs.err; fi

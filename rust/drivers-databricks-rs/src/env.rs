@@ -173,7 +173,7 @@ pub trait Env: Send + Sync {
     /// Go's standard logger (`log.Printf`, which databricks-sdk-go's default `SimpleLogger`
     /// writes its Info and Warn lines with): `2006/01/02 15:04:05 <msg>` on stderr.
     /// `exec.Command(name, args...).Output()` (the Databricks and Azure CLIs of the default
-    /// credential chain, ADR-020). `Err` is a reason to decline.
+    /// credential chain, ADR-020). `Err` is an internal failure text.
     fn command_output(
         &self,
         name: &str,

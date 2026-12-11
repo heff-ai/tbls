@@ -6,7 +6,7 @@
 use crate::Options;
 use crate::config::{self, Config};
 use crate::conn::{Arg, Conn, Rows};
-use crate::errors::{Error, Result, go};
+use crate::errors::{Result, go};
 
 /// `sql.DB` over gosnowflake.
 pub struct Db {
@@ -25,6 +25,7 @@ const MAX_IDLE: usize = 2;
 impl Db {
     /// `sql.Open("snowflake", dsn)`: `OpenConnector` parses the DSN.
     pub fn open(dsn: &str, opts: Options) -> Result<Db> {
+        crate::credcache::package_init();
         let cfg = config::parse_dsn(dsn)?;
         Ok(Db {
             cfg,
@@ -114,17 +115,18 @@ pub fn scan(rows: &Rows, row: usize, dests: &[Dest]) -> Result<Vec<Option<String
             dests.len()
         )));
     }
+    // Callers scan only rows they iterated to.
     let r = rows
         .rows
         .get(row)
-        .ok_or_else(|| Error::Unsupported("scan past the last row".into()))?;
+        .ok_or_else(|| crate::errors::internal("scan past the last row"))?;
     let mut out = Vec::with_capacity(dests.len());
     for (i, d) in dests.iter().enumerate() {
         let v = r.get(i).cloned().flatten();
         if v.is_none() && *d == Dest::Str {
             let name = rows.columns.get(i).map(|c| c.name.as_str()).unwrap_or("");
-            let q = datasource_rs::goquote::go_quote(name)
-                .map_err(|_| Error::Unsupported("non-printable column name".into()))?;
+            rows.columns_again();
+            let q = gojsonc::quote::quote_str(name);
             return Err(go(format!(
                 "sql: Scan error on column index {i}, name {q}: converting NULL to string is unsupported"
             )));

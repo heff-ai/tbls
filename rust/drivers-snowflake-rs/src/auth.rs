@@ -12,7 +12,6 @@ use crate::env::ClientEnv;
 use crate::errors::{
     ERR_CODE_FAILED_TO_CONNECT, ERR_CODE_SERVICE_UNAVAILABLE, ERR_FAILED_TO_AUTH, Error, Result,
     SQL_STATE_CONNECTION_REJECTED, SQL_STATE_CONNECTION_WAS_NOT_ESTABLISHED, SnowflakeError, go,
-    unsupported,
 };
 use crate::gojson::{JsonWriter, field, field_bool, field_i64, field_str};
 use crate::responses::{
@@ -186,26 +185,59 @@ fn file_mode_string(perm: u32) -> String {
     s
 }
 
-/// `sfconfig.ReadToken` (Unix).
+/// Go's `os.Getwd`: `$PWD` when it names the current directory, else `getcwd`.
+pub fn go_getwd() -> std::result::Result<String, String> {
+    if let Some(pwd) = std::env::var_os("PWD")
+        && let Some(p) = pwd.to_str()
+        && std::path::Path::new(p).is_absolute()
+    {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if let (Ok(a), Ok(b)) = (std::fs::metadata(p), std::fs::metadata("."))
+                && a.dev() == b.dev()
+                && a.ino() == b.ino()
+            {
+                return Ok(p.to_string());
+            }
+        }
+    }
+    match std::env::current_dir() {
+        Ok(d) => Ok(d.to_string_lossy().into_owned()),
+        Err(e) => Err(format!(
+            "getwd: {}",
+            gosys::errno::io_errno_text(&e).unwrap_or_else(|| e.to_string())
+        )),
+    }
+}
+
+/// `sfconfig.ReadToken`: the file's bytes as a Go string (ADR-018 escapes where they are not
+/// UTF-8), after `ValidateFilePermission` (not on windows).
 fn read_token(path: &str) -> Result<String> {
+    let p = if gosys::filepath::is_abs(path) {
+        path.to_string()
+    } else {
+        let wd = go_getwd().map_err(go)?;
+        gosys::filepath::join(&[&wd, path])
+    };
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let p = if path.starts_with('/') {
-            path.to_string()
-        } else {
-            let cwd = std::env::current_dir()
-                .map_err(|e| unsupported(format!("current directory: {e}")))?;
-            datasource_rs::gopath::clean(&format!("{}/{path}", cwd.to_string_lossy()))
-        };
-        let md = std::fs::metadata(&p).map_err(|_| {
-            unsupported("tokenFilePath that cannot be stat'ed (Go's *PathError text)")
-        })?;
+        let md = std::fs::metadata(crate::easylog::go_path(&p))
+            .map_err(|e| go(crate::easylog::path_error("stat", &p, &e)))?;
         let perm = md.permissions().mode() & 0o777;
-        if std::env::var_os("SKIP_WARNING_FOR_READ_PERMISSIONS_ON_CONFIG_FILE").is_none()
+        if std::env::var_os("SKIP_WARNING_FOR_READ_PERMISSIONS_ON_CONFIG_FILE")
+            .is_none_or(|v| v.is_empty())
             && perm & 0o044 != 0
         {
-            // Warn level: not printed at tbls' error level.
+            crate::log::global().warn(
+                "connection_configuration.go:415",
+                &format!(
+                    "file '{p}' is readable by someone other than the owner. Your Permission: {}. If you want to disable this warning, either remove read permissions from group and others or set the environment variable SKIP_WARNING_FOR_READ_PERMISSIONS_ON_CONFIG_FILE to true",
+                    file_mode_string(perm)
+                ),
+                None,
+            );
         }
         if perm & 0o111 != 0 {
             return Err(SnowflakeError::new(
@@ -227,15 +259,9 @@ fn read_token(path: &str) -> Result<String> {
             )
             .into());
         }
-        let data = std::fs::read(&p)
-            .map_err(|_| unsupported("tokenFilePath that cannot be read (Go's *PathError text)"))?;
-        String::from_utf8(data).map_err(|_| unsupported("non-UTF-8 token file"))
     }
-    #[cfg(not(unix))]
-    {
-        let _ = path;
-        Err(unsupported("tokenFilePath outside Unix"))
-    }
+    let data = gosys::osfile::read_file(&p).map_err(|e| go(e.text().to_string()))?;
+    Ok(schema_rs::gostr::from_go_bytes(&data).into_owned())
 }
 
 /// `spcs.GetToken`: inside Snowpark Container Services (`SNOWFLAKE_RUNNING_INSIDE_SPCS` not
@@ -251,10 +277,7 @@ pub fn spcs_token(lg: &crate::log::Logger) -> Vec<u8> {
         Err(e) => {
             lg.warn(
                 "token.go:35",
-                &format!(
-                    "Failed to read SPCS token from \"{PATH}\": {}",
-                    e.text()
-                ),
+                &format!("Failed to read SPCS token from \"{PATH}\": {}", e.text()),
                 None,
             );
             Vec::new()
@@ -344,9 +367,8 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
         }
         AuthType::Okta => {
             let saml = crate::okta::authenticate_by_saml(rest, input)?;
-            raw_saml = String::from_utf8(saml).map_err(|_| {
-                unsupported("a non-UTF-8 SAML response (json.Marshal of the string)")
-            })?;
+            // string(samlResponse): Go's bytes.
+            raw_saml = schema_rs::gostr::from_go_bytes(&saml).into_owned();
         }
         AuthType::Jwt => {
             authenticator = "SNOWFLAKE_JWT";
@@ -361,7 +383,7 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
                 &cfg.account,
                 &cfg.user,
                 unix_now(),
-                cfg.jwt_expire_timeout.as_secs() as i64,
+                cfg.jwt_expire_timeout.0.div_euclid(1_000_000_000),
             )?;
         }
         AuthType::Pat => {
@@ -404,11 +426,8 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
                 authenticator = "ID_TOKEN";
                 token = input.browser.id_token.clone();
             } else {
-                proof_key = String::from_utf8(input.browser.proof_key.clone())
-                    .map_err(|_| unsupported("a non-UTF-8 proof key"))?;
-                token = String::from_utf8(input.browser.saml_response.clone()).map_err(|_| {
-                    unsupported("a non-UTF-8 SAML token (json.Marshal of the string)")
-                })?;
+                proof_key = schema_rs::gostr::from_go_bytes(&input.browser.proof_key).into_owned();
+                token = schema_rs::gostr::from_go_bytes(&input.browser.saml_response).into_owned();
                 authenticator = "EXTERNALBROWSER";
             }
         }
@@ -458,7 +477,7 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
     }
     if !raw_saml.is_empty() {
         w.key("RAW_SAML_RESPONSE");
-        w.string(&raw_saml);
+        w.string_go(&raw_saml);
     }
     if !ext_authn.is_empty() {
         w.key("EXT_AUTHN_DUO_METHOD");
@@ -474,17 +493,12 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
     }
 
     // SESSION_PARAMETERS: a Go map[string]any, marshaled with sorted keys.
+    // Go ranges over the syncParams map: of two keys that differ only in case, the one
+    // ranged last wins (random in Go); here the keys in sorted order, the last wins (D8).
     let mut sp: BTreeMap<String, String> = BTreeMap::new();
-    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
     for (k, v) in input.sync_params {
-        let up = k.to_uppercase();
-        *seen.entry(up.clone()).or_default() += 1;
+        let up = crate::gofmt::to_upper(k);
         sp.insert(up, crate::gojson::go_string(v));
-    }
-    if seen.values().any(|&n| n > 1) {
-        return Err(unsupported(
-            "two session parameters that differ only in case (Go keeps one at random)",
-        ));
     }
     sp.insert(
         "CLIENT_VALIDATE_DEFAULT_PARAMETERS".to_string(),
@@ -526,11 +540,11 @@ pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
     }
     if !proof_key.is_empty() {
         w.key("PROOF_KEY");
-        w.string(&proof_key);
+        w.string_go(&proof_key);
     }
     if !token.is_empty() {
         w.key("TOKEN");
-        w.string(&token);
+        w.string_go(&token);
     }
     if !provider.is_empty() {
         w.key("PROVIDER");
@@ -591,7 +605,7 @@ pub fn authenticate(rest: &Rest, input: &LoginInput) -> Result<AuthData> {
                 crate::gofmt::values_ptr_v(&params),
                 rest.protocol,
                 rest.port,
-                crate::gofmt::dur_std(rest.login_timeout)
+                rest.login_timeout
             ),
             None,
         );
@@ -761,12 +775,10 @@ pub fn authenticate_with_config(rest: &Rest, input: &mut LoginInput) -> Result<A
         &format!("Authenticating via {}", cfg.authenticator.as_str()),
         None,
     );
-    if cfg.authenticator == AuthType::ExternalBrowser {
-        if input.browser.id_token.is_empty() {
-            let (saml, proof) = crate::extbrowser::authenticate_by_external_browser(rest, input)?;
-            input.browser.saml_response = saml;
-            input.browser.proof_key = proof;
-        }
+    if cfg.authenticator == AuthType::ExternalBrowser && input.browser.id_token.is_empty() {
+        let (saml, proof) = crate::extbrowser::authenticate_by_external_browser(rest, input)?;
+        input.browser.saml_response = saml;
+        input.browser.proof_key = proof;
     }
     match authenticate(rest, input) {
         Err(Error::Go(m)) => {
@@ -792,15 +804,6 @@ pub fn authenticate_with_config(rest: &Rest, input: &mut LoginInput) -> Result<A
             Err(Error::Go(m))
         }
         r => r,
-    }
-}
-
-/// The authenticators this port logs in with (every one gosnowflake offers but
-/// TOKENACCESSOR, which tbls cannot configure).
-pub fn check_supported(cfg: &Config) -> Result<()> {
-    match cfg.authenticator {
-        AuthType::TokenAccessor => Err(unsupported("TOKENACCESSOR")),
-        _ => Ok(()),
     }
 }
 

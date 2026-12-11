@@ -200,6 +200,18 @@ fn appended(v: Vec<J>) -> J {
     if v.is_empty() { J::Null } else { J::Arr(v) }
 }
 
+/// `items` with Go's nil pointers (`NilElements`) as `null`.
+fn with_nils(items: Vec<J>, nils: Option<&std::collections::BTreeSet<usize>>) -> Vec<J> {
+    match nils {
+        None => items,
+        Some(n) => items
+            .into_iter()
+            .enumerate()
+            .map(|(i, j)| if n.contains(&i) { J::Null } else { j })
+            .collect(),
+    }
+}
+
 fn labels(l: &Labels) -> Vec<J> {
     l.iter()
         .map(|l| {
@@ -275,7 +287,7 @@ fn enum_(e: &Enum) -> J {
         .end()
 }
 
-fn viewpoint(v: &Viewpoint) -> J {
+fn viewpoint(v: &Viewpoint, nil_groups: Option<&std::collections::BTreeSet<usize>>) -> J {
     let o = Obj::new()
         .s_omit("id", &v.id)
         .s("name", &v.name)
@@ -289,18 +301,21 @@ fn viewpoint(v: &Viewpoint) -> J {
     };
     o.arr_omit(
         "groups",
-        v.groups
-            .iter()
-            .map(|g| {
-                Obj::new()
-                    .s("name", &g.name)
-                    .s("desc", &g.desc)
-                    .strs_omit("labels", &g.labels)
-                    .strs_omit("tables", &g.tables)
-                    .s_omit("color", &g.color)
-                    .end()
-            })
-            .collect(),
+        with_nils(
+            v.groups
+                .iter()
+                .map(|g| {
+                    Obj::new()
+                        .s("name", &g.name)
+                        .s("desc", &g.desc)
+                        .strs_omit("labels", &g.labels)
+                        .strs_omit("tables", &g.tables)
+                        .s_omit("color", &g.color)
+                        .end()
+                })
+                .collect(),
+            nil_groups,
+        ),
     )
     .end()
 }
@@ -334,8 +349,8 @@ fn driver(d: &Driver) -> J {
 
 impl Schema {
     /// Go `Column.ToJSONObject` encoded.
-    pub(crate) fn column_json(&self, c: ColumnId) -> J {
-        let c = self.column(c);
+    pub(crate) fn column_json(&self, cid: ColumnId) -> J {
+        let c = self.column(cid);
         let o = Obj::new()
             .s("name", &c.name)
             .s("type", &c.r#type)
@@ -345,7 +360,10 @@ impl Schema {
             None => o,
         };
         o.s_omit("extra_def", &c.extra_def)
-            .arr_omit("labels", labels(&c.labels))
+            .arr_omit(
+                "labels",
+                with_nils(labels(&c.labels), self.nils.column_labels.get(&cid)),
+            )
             .s_omit("comment", &c.comment)
             .end()
     }
@@ -366,9 +384,18 @@ impl Schema {
                 "constraints",
                 table.constraints.iter().map(constraint).collect(),
             )
-            .arr_omit("triggers", table.triggers.iter().map(trigger).collect())
+            .arr_omit(
+                "triggers",
+                with_nils(
+                    table.triggers.iter().map(trigger).collect(),
+                    self.nils.table_triggers.get(&t),
+                ),
+            )
             .s_omit("def", &table.def)
-            .arr_omit("labels", labels(&table.labels))
+            .arr_omit(
+                "labels",
+                with_nils(labels(&table.labels), self.nils.table_labels.get(&t)),
+            )
             .arr_omit(
                 "referenced_tables",
                 table
@@ -422,16 +449,29 @@ impl Schema {
                     .collect(),
             )
             .arr_omit("functions", self.functions.iter().map(function).collect())
-            .arr_omit("enums", self.enums.iter().map(enum_).collect());
+            .arr_omit(
+                "enums",
+                with_nils(
+                    self.enums.iter().map(enum_).collect(),
+                    Some(&self.nils.enums),
+                ),
+            );
         let o = match &self.driver {
             Some(d) => o.f("driver", driver(d)),
             None => o,
         };
-        o.arr_omit("labels", labels(&self.labels))
-            .arr_omit(
-                "viewpoints",
-                self.viewpoints.iter().map(viewpoint).collect(),
-            )
-            .end()
+        o.arr_omit(
+            "labels",
+            with_nils(labels(&self.labels), Some(&self.nils.schema_labels)),
+        )
+        .arr_omit(
+            "viewpoints",
+            self.viewpoints
+                .iter()
+                .enumerate()
+                .map(|(i, v)| viewpoint(v, self.nils.viewpoint_groups.get(&i)))
+                .collect(),
+        )
+        .end()
     }
 }

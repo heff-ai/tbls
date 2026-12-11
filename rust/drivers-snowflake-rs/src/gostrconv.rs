@@ -1,6 +1,6 @@
 //! The parts of Go's `strconv` the DSN parser uses, with Go's error texts.
 
-use crate::errors::{Error, Result, go, unsupported};
+use crate::errors::{Error, Result, go};
 
 fn quote(s: &str) -> Result<String> {
     datasource_rs::goquote::go_quote(s).map_err(|e| match e {
@@ -69,10 +69,11 @@ fn parse_i64(func: &str, s: &str) -> Result<i64> {
         if n == cutoff {
             return Ok(i64::MIN);
         }
-        let v = i64::try_from(n).map_err(|_| unsupported("ParseInt overflow"))?;
+        // n < 1<<63 here.
+        let v = i64::try_from(n).map_err(|_| crate::errors::internal("ParseInt bound"))?;
         Ok(-v)
     } else {
-        i64::try_from(n).map_err(|_| unsupported("ParseInt overflow"))
+        i64::try_from(n).map_err(|_| crate::errors::internal("ParseInt bound"))
     }
 }
 
@@ -100,38 +101,6 @@ pub fn parse_int(s: &str) -> Result<i64> {
 /// Go `strconv.Atoi` (64-bit `int`).
 pub fn atoi(s: &str) -> Result<i64> {
     parse_i64("Atoi", s)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn texts() {
-        assert_eq!(
-            parse_bool("yes").unwrap_err(),
-            go("strconv.ParseBool: parsing \"yes\": invalid syntax")
-        );
-        assert_eq!(
-            atoi("").unwrap_err(),
-            go("strconv.Atoi: parsing \"\": invalid syntax")
-        );
-        assert_eq!(atoi("+12").unwrap(), 12);
-        assert_eq!(atoi("-0").unwrap(), 0);
-        assert_eq!(
-            atoi("99999999999999999999").unwrap_err(),
-            go("strconv.Atoi: parsing \"99999999999999999999\": value out of range")
-        );
-        assert_eq!(
-            atoi("99999999999999999999x").unwrap_err(),
-            go("strconv.Atoi: parsing \"99999999999999999999x\": value out of range")
-        );
-        assert_eq!(atoi("-9223372036854775808").unwrap(), i64::MIN);
-        assert_eq!(
-            parse_int("1_0").unwrap_err(),
-            go("strconv.ParseInt: parsing \"1_0\": invalid syntax")
-        );
-    }
 }
 
 /// Go `encoding/base64` `DecodeString` of the standard (`url == false`) or URL alphabet,
@@ -218,4 +187,36 @@ pub fn b64_decode(src: &[u8], url: bool, pad: bool) -> std::result::Result<Vec<u
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn texts() {
+        assert_eq!(
+            parse_bool("yes").unwrap_err(),
+            go("strconv.ParseBool: parsing \"yes\": invalid syntax")
+        );
+        assert_eq!(
+            atoi("").unwrap_err(),
+            go("strconv.Atoi: parsing \"\": invalid syntax")
+        );
+        assert_eq!(atoi("+12").unwrap(), 12);
+        assert_eq!(atoi("-0").unwrap(), 0);
+        assert_eq!(
+            atoi("99999999999999999999").unwrap_err(),
+            go("strconv.Atoi: parsing \"99999999999999999999\": value out of range")
+        );
+        assert_eq!(
+            atoi("99999999999999999999x").unwrap_err(),
+            go("strconv.Atoi: parsing \"99999999999999999999x\": value out of range")
+        );
+        assert_eq!(atoi("-9223372036854775808").unwrap(), i64::MIN);
+        assert_eq!(
+            parse_int("1_0").unwrap_err(),
+            go("strconv.ParseInt: parsing \"1_0\": invalid syntax")
+        );
+    }
 }

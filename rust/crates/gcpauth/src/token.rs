@@ -112,7 +112,8 @@ impl TokErr {
                 unexpected_eof: t == "unexpected EOF",
             },
             HttpError::NewRequest(t) => Error::Go(format!("{prefix}{t}")).into(),
-            HttpError::Unsupported(u) => Error::Unsupported(u.clone()).into(),
+            // A transport that could not give Go's text reports its own.
+            HttpError::Unsupported(u) => Error::Go(format!("{prefix}{u}")).into(),
         }
     }
 
@@ -252,16 +253,19 @@ impl TokenProvider for AuthCache {
             return self.blocking();
         }
         match self.state() {
-            State::Fresh => lock(&self.state)
-                .cached
-                .clone()
-                .ok_or_else(|| Error::Unsupported("token cache state".into()).into()),
+            // Fresh and Stale are only computed from a cached token: the blocking refresh
+            // covers the impossible empty cache.
+            State::Fresh => match lock(&self.state).cached.clone() {
+                Some(t) => Ok(t),
+                None => self.blocking(),
+            },
             State::Stale => {
                 self.refresh_async();
-                lock(&self.state)
-                    .cached
-                    .clone()
-                    .ok_or_else(|| Error::Unsupported("token cache state".into()).into())
+                let cached = lock(&self.state).cached.clone();
+                match cached {
+                    Some(t) => Ok(t),
+                    None => self.blocking(),
+                }
             }
             State::Invalid => self.blocking(),
         }

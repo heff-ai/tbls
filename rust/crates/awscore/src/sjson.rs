@@ -523,7 +523,43 @@ pub fn decode_rune(b: &[u8]) -> (char, usize) {
 // ---------------------------------------------------------------------------------------
 // shape_deserializer.go
 
-/// Deserialization failure: a Go error text, or behavior not reproduced.
+/// smithy-go `time.ParseDateTime`'s layouts, in order.
+pub const DATE_TIME_LAYOUTS: &[&str] = &[
+    "2006-01-02T15:04:05.999999999Z",
+    "2006-01-02T15:04:05.999999999",
+    "2006-01-02T15:04:05.999999999Z07:00",
+    "2006-01-02T15:04:05Z07:00",
+];
+
+/// smithy-go `time.ParseHTTPDate`'s layouts, in order.
+pub const HTTP_DATE_LAYOUTS: &[&str] = &[
+    "Mon, 02 Jan 2006 15:04:05 GMT",
+    "Mon, _2 Jan 2006 15:04:05 GMT",
+    "Mon, _2 Jan 06 15:04:05 GMT",
+    "Monday, 02-Jan-06 15:04:05 MST",
+    "Mon Jan _2 15:04:05 2006",
+];
+
+/// smithy-go `tryParse`: the first layout `time.Parse` accepts, or Go's joined error text.
+pub fn try_parse(v: &str, layouts: &[&str]) -> Result<tbls_expr::gotime::Time, String> {
+    let mut errs = String::from("parse errors:");
+    for l in layouts {
+        match tbls_expr::gotime::parse(l.as_bytes(), v.as_bytes()) {
+            Ok(t) => return Ok(t),
+            Err(e) => errs.push_str(&format!("\n * \"{l}\": {e}")),
+        }
+    }
+    Err(format!("unable to parse time string, {errs}"))
+}
+
+/// Unix nanoseconds of a parsed time, clamped to `i64` (the value only orders instants).
+pub fn time_nanos(t: &tbls_expr::gotime::Time) -> i64 {
+    let n = i128::from(t.unix()) * 1_000_000_000 + i128::from(t.nanosecond());
+    i64::try_from(n).unwrap_or(if n < 0 { i64::MIN } else { i64::MAX })
+}
+
+/// Deserialization failure: a Go error text (`Unsupported` is kept for callers and never
+/// produced).
 #[derive(Debug, Clone, PartialEq)]
 pub enum DErr {
     Go(String),
@@ -658,8 +694,8 @@ impl<'a> Deser<'a> {
         }
         if !self.p.escaped {
             let inner = b.get(1..b.len().saturating_sub(1)).unwrap_or_default();
-            return String::from_utf8(inner.to_vec())
-                .map_err(|_| DErr::Unsupported("a JSON string that is not valid UTF-8".into()));
+            // Go's string(b) keeps the bytes; text here: invalid bytes become U+FFFD.
+            return Ok(String::from_utf8_lossy(inner).into_owned());
         }
         Ok(unquote(b)?)
     }
@@ -672,9 +708,21 @@ impl<'a> Deser<'a> {
             .unwrap_or_else(|| "epoch-seconds".into());
         match format.as_str() {
             "epoch-seconds" => Ok(Val::Time(self.read_float()?)),
-            _ => Err(DErr::Unsupported(format!(
-                "a {format} timestamp in a JSON response"
-            ))),
+            // smithytime.ParseDateTime / ParseHTTPDate of a JSON string, as seconds.
+            "date-time" | "http-date" => {
+                if self.read_nil()? {
+                    return Ok(Val::Zero);
+                }
+                let s = self.read_string()?;
+                let layouts = if format == "date-time" {
+                    DATE_TIME_LAYOUTS
+                } else {
+                    HTTP_DATE_LAYOUTS
+                };
+                let t = try_parse(&s, layouts).map_err(DErr::Go)?;
+                Ok(Val::Time(t.unix() as f64 + t.nanosecond() as f64 / 1e9))
+            }
+            other => Err(DErr::Go(format!("unknown timestamp format {other}"))),
         }
     }
 
@@ -692,7 +740,7 @@ impl<'a> Deser<'a> {
         base64::engine::general_purpose::STANDARD
             .decode(s.as_bytes())
             .map(Val::Blob)
-            .map_err(|_| DErr::Unsupported("an invalid base64 blob".into()))
+            .map_err(|_| DErr::Go("an invalid base64 blob".into()))
     }
 
     /// `ReadStruct` + `ReadStructMember` loop (`smithy.ReadStruct`).
@@ -785,7 +833,7 @@ impl<'a> Deser<'a> {
         let target = self
             .model
             .shape(&m.target)
-            .ok_or_else(|| DErr::Unsupported(format!("unknown shape {}", m.target)))?;
+            .ok_or_else(|| DErr::Go(format!("unknown shape {}", m.target)))?;
         match target.ty {
             Ty::Structure => self.read_struct(target),
             Ty::List => self.read_list(target),
@@ -867,7 +915,7 @@ impl<'a> Deser<'a> {
                 continue;
             }
             let Some(elem) = elem else {
-                return Err(DErr::Unsupported("a list shape without member".into()));
+                return Err(DErr::Go("a list shape without member".into()));
             };
             out.push(self.read_member_value(elem)?);
         }
@@ -897,18 +945,9 @@ impl<'a> Deser<'a> {
             }
             let b = self.b(t);
             let key = if !self.p.escaped {
-                match String::from_utf8(
-                    b.get(1..b.len().saturating_sub(1))
-                        .unwrap_or_default()
-                        .to_vec(),
-                ) {
-                    Ok(k) => k,
-                    Err(_) => {
-                        return Err(DErr::Unsupported(
-                            "a JSON key that is not valid UTF-8".into(),
-                        ));
-                    }
-                }
+                // Go's string(b) keeps the bytes; text here: invalid bytes become U+FFFD.
+                String::from_utf8_lossy(b.get(1..b.len().saturating_sub(1)).unwrap_or_default())
+                    .into_owned()
             } else {
                 match unquote(b) {
                     Ok(k) => k,
@@ -919,7 +958,7 @@ impl<'a> Deser<'a> {
                 Val::Zero
             } else {
                 let Some(value) = value else {
-                    return Err(DErr::Unsupported("a map shape without value".into()));
+                    return Err(DErr::Go("a map shape without value".into()));
                 };
                 self.read_member_value(value)?
             };
@@ -1035,7 +1074,7 @@ fn go_parse_float(s: &str) -> Result<f64, DErr> {
         return Ok(f);
     }
     if numeric {
-        return Err(DErr::Unsupported(format!("a float token {s}")));
+        return Err(DErr::Go(format!("a float token {s}")));
     }
     Err(DErr::Go(format!(
         "strconv.ParseFloat: parsing \"{s}\": invalid syntax"

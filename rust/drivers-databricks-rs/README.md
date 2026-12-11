@@ -310,8 +310,18 @@ commands (`version`, `--help`, `out`, `ls`, a flag error, a json:// error, `comp
   Thrift schema (`tTableSchemaToArrowSchema`) when the server sends none, every type Go's
   scanner does not handle (unsigned integers, float16, decimal256, date64, dictionary-encoded
   fields, time, interval, ...) with Go's `arrow row scanner unhandled type <type>` error before
-  any value is read, nesting up to 100,000 levels on a 1 GiB-stack thread (deeper: Go's stack
-  overflow), malformed or truncated LZ4/ZSTD buffers as arrow-go's panics (D7).
+  any value is read. Batches are read as Go's scanner reads them (verifier, wave 11): only when
+  a row is scanned, one after another until one holds the row (batches past the last declared
+  row are never read; rows past the declared `rowCount` are dropped; rows the batches lack, a
+  batch that cannot be read and an unhandled type fail that row's `rows.Next`, which tbls'
+  loops do not check, so Go and the port go on without those rows). The panics arrow-go's
+  reader recovers are errors as in Go, not crashes: corrupt LZ4/ZSTD buffers, a compressed
+  buffer shorter than its length prefix (`unexpected EOF`) and record nesting past 64 levels
+  (`arrow/ipc: unknown error while reading: arrow/ipc: nested type limit reached`; checked
+  with a Go probe over arrow-go v12.0.1). Schemas nested deeper than 100,000 levels (Go reads
+  them up to about 1,000,000) load no batch: no rows, or the nesting error with a batch.
+  Struct field names and strings that are not UTF-8 are written into nested JSON as Go's
+  `\ufffd` escape.
 - **Values**: text that is not UTF-8 is carried as Go's bytes (ADR-018 escapes); TIMESTAMP and
   DATE strings parsed with Go's `time.ParseInLocation` (negative years, Go's parse errors: the
   Arrow scanner logs and returns the zero time, the column scanner fails the row with Go's
@@ -408,6 +418,7 @@ Recorded crashes: `TypeDesc.Types[0]` of an empty type list (`index out of range
 length 0`), a non-primitive entry (nil dereference), the user-agent guard (`invalid
 alphanumeric or semver string: ...`). Wave 11: `FetchResults` without results, nil
 operation/session handles and result-set metadata without a schema (nil dereferences), short
-Thrift columns (index out of range), compressed Arrow buffers without their length prefix
-(slice bounds) and malformed LZ4/ZSTD frames (`panic(err)` in arrow-go's `ipcSource.buffer`)
-are recorded panics too. Foreign-key relations of one table keep query order (D8).
+Thrift columns (index out of range) are recorded panics too. (Compressed Arrow buffers
+without their length prefix and malformed LZ4/ZSTD frames were recorded as panics here at
+first; arrow-go's `Reader.next` recovers those, so they are errors now: see "Formerly
+declined".) Foreign-key relations of one table keep query order (D8).

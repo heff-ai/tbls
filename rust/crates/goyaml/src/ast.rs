@@ -460,13 +460,26 @@ impl SequenceNode {
             }
             let mut new_values = vec![trimmed_first];
             for s in splitted.iter().skip(1) {
-                if s.len() <= diff_length {
-                    new_values.push(String::new());
-                    continue;
-                }
-                let trimmed = s.get(diff_length..).ok_or_else(|| {
-                    Error::Unsupported("goccy/go-yaml slices a line inside a rune".into())
-                })?;
+                // Go slices the line's bytes (`s[diffLength:]`), possibly inside a rune: the
+                // result is carried as Go bytes (`schema_rs::gostr` escapes, ADR-018).
+                let trimmed = match s.get(diff_length..) {
+                    Some(t) if !schema_rs::gostr::has_escapes(s) => {
+                        if s.len() <= diff_length {
+                            new_values.push(String::new());
+                            continue;
+                        }
+                        t.to_string()
+                    }
+                    _ => {
+                        let b = schema_rs::gostr::unescape(s);
+                        if b.len() <= diff_length {
+                            new_values.push(String::new());
+                            continue;
+                        }
+                        schema_rs::gostr::from_go_bytes(b.get(diff_length..).unwrap_or_default())
+                            .into_owned()
+                    }
+                };
                 new_values.push(format!("{space}  {trimmed}"));
             }
             let new_value = new_values.join("\n");

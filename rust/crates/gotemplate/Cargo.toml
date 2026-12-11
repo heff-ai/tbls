@@ -12,6 +12,14 @@ name = "gotemplate"
 
 [dependencies]
 gojson = { path = "../gojson" }
+# The thread's real stack bounds: recursion goes as deep as the stack (the front door's
+# command thread has 1 GiB, as Go's goroutines grow to 1 GB).
+gostack = { path = "../gostack" }
+# Where Go dies (a goroutine stack past 1 GB): Go's first line and exit 2 (D7, ADR-024).
+godiag = { path = "../godiag" }
+# Go strings that are not UTF-8 as escapes (ADR-018): the convention and scope of
+# schema_rs::gostr, shared with the outputs.
+schema-rs = { path = "../../schema-rs" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

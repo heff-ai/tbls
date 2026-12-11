@@ -386,7 +386,7 @@ impl ApiClient {
         }
     }
 
-    /// One `attempt`: Ok(Ok(resp)), Ok(Err((err, retriable))) or Err (decline / halt).
+    /// One `attempt`: Ok(Ok(resp)), Ok(Err((err, retriable))) or Err (a recorded Go panic / halt).
     #[allow(clippy::type_complexity)]
     fn attempt(
         &self,

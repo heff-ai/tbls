@@ -3,7 +3,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::{Result, unsupported};
+use crate::Result;
 
 /// Days since 1970-01-01 to (year, month, day) (proleptic Gregorian).
 pub(crate) fn civil_from_days(z: i64) -> (i64, u32, u32) {
@@ -85,10 +85,15 @@ const ZONE_SOURCES: &[&str] = &[
     "/etc/zoneinfo/",
 ];
 
-/// The UTC offset of `time.Local` at unix time `secs` (Go's `initLocal`), or Unsupported
-/// where Go would use its embedded tzdata or a POSIX TZ rule this port does not evaluate.
+/// The UTC offset of `time.Local` at unix time `secs` (Go's `initLocal`): `TZ`,
+/// `/etc/localtime`, the zoneinfo directories, Go's embedded tzdata, else UTC.
 pub(crate) fn local_offset(secs: i64) -> Result<i32> {
     let tz = std::env::var_os("TZ").map(|s| s.to_string_lossy().into_owned());
+    local_offset_tz(tz, secs)
+}
+
+/// [`local_offset`] for the given `TZ` value (`None`: unset).
+fn local_offset_tz(tz: Option<String>, secs: i64) -> Result<i32> {
     let candidates: Vec<String> = match tz.as_deref() {
         None => vec!["/etc/localtime".to_string()],
         Some("") => return Ok(0),
@@ -115,9 +120,11 @@ pub(crate) fn local_offset(secs: i64) -> Result<i32> {
         // "localtime", so Local is UTC.
         return Ok(0);
     }
-    Err(unsupported(
-        "time.Local from the embedded tzdata or an invalid TZ",
-    ))
+    // Not in the zoneinfo directories: Go's embedded tzdata (the release builds link
+    // `time/tzdata`), and UTC for a name it does not know either (`tbls_expr::gotime`
+    // reproduces both).
+    let loc = tbls_expr::gotime::local_for_tz(tz.as_deref());
+    Ok(i32::try_from(loc.lookup(secs).1).unwrap_or(0))
 }
 
 fn be32(b: &[u8], at: usize) -> Option<i64> {
@@ -492,5 +499,20 @@ mod tests {
         assert_eq!(days_from_civil(2025, 1, 1), 1_735_689_600 / 86_400);
         assert_eq!(days_from_civil(1950, 3, 1), -7246);
         assert_eq!(civil_from_days(-7246), (1950, 3, 1));
+    }
+}
+
+#[cfg(test)]
+mod local_tests {
+    /// Zones the zoneinfo directories lack come from Go's embedded tzdata (an unknown name
+    /// is UTC, as in Go's `initLocal`).
+    #[test]
+    fn unknown_and_embedded_zones() {
+        assert_eq!(
+            super::local_offset_tz(Some("No/Such_Zone".into()), 0),
+            Ok(0)
+        );
+        assert_eq!(super::local_offset_tz(Some("UTC".into()), 0), Ok(0));
+        assert_eq!(super::local_offset_tz(Some(String::new()), 0), Ok(0));
     }
 }

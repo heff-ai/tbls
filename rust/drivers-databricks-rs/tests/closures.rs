@@ -178,12 +178,14 @@ fn kernel_backend_as_in_the_default_go_build() {
     s["open_session"] =
         json!({"status_code": 3, "sql_state": "KP001", "error_message": "Thrift not supported"});
     zlog::capture(zlog::INFO, 1_765_000_000);
-    let (r, _, _) = analyze(s, BASE, &[]);
+    // A warehouse of its own: the Reyden cache is process-wide (other tests use "abc").
+    let reyden = BASE.replace("warehouses/abc", "warehouses/reyden");
+    let (r, _, _) = analyze(s, &reyden, &[]);
     let logged = String::from_utf8(zlog::take_captured()).unwrap();
     assert_eq!(
         r.unwrap_err(),
         Error::Go(format!(
-            "{KERNEL}\ndatabricks: request error: error connecting: host=dbc-mock.cloud.databricks.com port=443, httpPath=/sql/1.0/warehouses/abc: Thrift not supported"
+            "{KERNEL}\ndatabricks: request error: error connecting: host=dbc-mock.cloud.databricks.com port=443, httpPath=/sql/1.0/warehouses/reyden: Thrift not supported"
         ))
     );
     assert!(logged.contains("{\"level\":\"info\",\"time\":\"2025-12-06T05:46:40Z\",\"message\":\"Thrift is not supported for this Reyden/Real-Time warehouse; transparently re-opening the session on the kernel backend\"}") || logged.contains("Thrift is not supported for this Reyden"), "{logged}");
@@ -333,6 +335,75 @@ fn arrow_zstd_and_unhandled_types() {
         arrow::read_records(&stream).unwrap_err(),
         Error::Go("databricks: driver error: databricks: failed creating column value container: databricks: arrow row scanner unhandled type uint32".into())
     );
+}
+
+/// arrow-go's `Reader.next` recovers the panics of record loading: a corrupt compressed
+/// buffer, a compressed buffer shorter than its length prefix and nesting past 64 levels
+/// are errors (`arrow/ipc: unknown error while reading: ...`, exit 1), not Go crashes.
+/// Checked against arrow-go v12.0.1 (a Go probe over LZ4/ZSTD bodies with flipped bytes:
+/// `unknown error while reading: lz4: invalid source or destination buffer too short`).
+#[test]
+fn arrow_reader_panics_are_recovered_errors() {
+    use mock::arrowgen::{Cell, Ty, ZSTD, batch_message_with, deep_list_stream, schema_message};
+    const PREFIX: &str = "databricks: driver error: databricks: unable to read arrow batch: arrow/ipc: unknown error while reading: ";
+    let cols = vec![("a".to_string(), Ty::Utf8)];
+    let rows = vec![vec![Cell::Str("hello world ".repeat(20))]];
+    for zstd in [false, true] {
+        ZSTD.with(|z| z.set(zstd));
+        let mut stream = schema_message(&cols);
+        let batch = batch_message_with(&cols, &rows, Some(true));
+        ZSTD.with(|z| z.set(false));
+        let mut bad = batch.clone();
+        let n = bad.len();
+        for b in &mut bad[n - 24..n - 8] {
+            *b ^= 0x5a;
+        }
+        stream.extend(bad);
+        match arrow::read_records(&stream) {
+            Err(Error::Go(m)) => assert!(m.starts_with(PREFIX), "{m}"),
+            r => panic!("zstd={zstd}: {r:?}"),
+        }
+    }
+    // 65 nested lists: loadChild's limit (kMaxNestingDepth = 64); 64 load.
+    assert_eq!(
+        arrow::with_big_stack(|| arrow::read_records(&deep_list_stream(65, true))).unwrap_err(),
+        Error::Go(format!("{PREFIX}arrow/ipc: nested type limit reached"))
+    );
+    let (_, recs) =
+        arrow::with_big_stack(|| arrow::read_records(&deep_list_stream(64, true))).unwrap();
+    assert_eq!(recs.len(), 1);
+    // Deeper than the reader parses: Go reads such a schema (it overflows its stack only
+    // past 1,000,000 levels); without a batch there is nothing to load.
+    let deep = arrow::with_big_stack(|| deep_list_stream(100_001, false));
+    assert!(arrow::check_schema(&deep).is_ok());
+    let (f, r) = arrow::with_big_stack(|| arrow::read_records(&deep)).unwrap();
+    assert!(f.is_empty() && r.is_empty());
+    let deep = arrow::with_big_stack(|| deep_list_stream(100_001, true));
+    assert_eq!(
+        arrow::with_big_stack(|| arrow::read_records(&deep).map(|_| ())).unwrap_err(),
+        Error::Go(format!("{PREFIX}arrow/ipc: nested type limit reached"))
+    );
+}
+
+/// Go's arrow row scanner reads batches (and makes its value containers) only when a row is
+/// scanned, so a batch it cannot read fails `rows.Next`, not the query; tbls' loops never
+/// check `rows.Err()`, so Go goes on without those rows. A uint32 column in the constraint
+/// query: the schema is the one without constraints rows, not an error.
+#[test]
+fn unreadable_batches_fail_the_row_not_the_query() {
+    let mut s = fixture("basic");
+    let qs = s["queries"].as_array_mut().unwrap();
+    let i = qs
+        .iter()
+        .position(|q| q["match"].as_str().unwrap().contains("table_constraints"))
+        .unwrap();
+    let mut empty = s.clone();
+    empty["queries"][i]["rows"] = json!([]);
+    s["queries"][i]["columns"][0][1] = json!("UINT32");
+    let (bad, _, _) = analyze(s, BASE, &[]);
+    let (none, _, _) = analyze(empty, BASE, &[]);
+    let none = none.expect("no constraint rows");
+    assert_eq!(bad.expect("rows.Next error is swallowed"), none);
 }
 
 #[test]

@@ -101,15 +101,51 @@ pub fn dburl_record(input: &str) -> Result<Value> {
     }
 }
 
-/// Compare two JSON values and describe the first difference.
+/// What Go's `json.Marshal` writes for a string whose Go bytes are `s`'s
+/// (`datasource_rs::gobytes` escapes): each byte that is not UTF-8 is U+FFFD.
+pub fn go_json_text(s: &str) -> String {
+    if !datasource_rs::gobytes::has_escapes(s) {
+        return s.to_string();
+    }
+    let b = datasource_rs::gobytes::unescape(s);
+    let mut out = String::new();
+    let mut i = 0;
+    while let Some(rest) = b.get(i..).filter(|r| !r.is_empty()) {
+        let (c, w) = gojson::decode_rune(rest);
+        out.push(c);
+        i += w.max(1);
+    }
+    out
+}
+
+/// `got` as Go's JSON shows it (strings and object keys through [`go_json_text`]).
+pub fn go_json(got: &Value) -> Value {
+    match got {
+        Value::String(s) => Value::String(go_json_text(s)),
+        Value::Array(a) => Value::Array(a.iter().map(go_json).collect()),
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, v)| (go_json_text(k), go_json(v)))
+                .collect(),
+        ),
+        v => v.clone(),
+    }
+}
+
+/// Compare two JSON values and describe the first difference (`got` as Go's JSON shows
+/// it, [`go_json`]).
 pub fn diff(path: &str, want: &Value, got: &Value) -> Option<String> {
+    diff_go(path, want, &go_json(got))
+}
+
+fn diff_go(path: &str, want: &Value, got: &Value) -> Option<String> {
     match (want, got) {
         (Value::Object(a), Value::Object(b)) => {
             for (k, va) in a {
                 match b.get(k) {
                     None => return Some(format!("{path}.{k}: missing (want {va})")),
                     Some(vb) => {
-                        if let Some(d) = diff(&format!("{path}.{k}"), va, vb) {
+                        if let Some(d) = diff_go(&format!("{path}.{k}"), va, vb) {
                             return Some(d);
                         }
                     }

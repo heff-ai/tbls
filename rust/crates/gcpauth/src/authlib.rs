@@ -5,14 +5,13 @@
 use std::sync::{Arc, Mutex};
 
 use crate::gojson::{self, AnyVal, DecodeError, Rec, StructDef};
-use crate::goquote::quote;
 use crate::gotime::{Instant, parse_rfc3339};
 use crate::http::{ClientProfile, HttpError, Request, Response, Values, media_type};
-use crate::keys::{Claims, KeyError, encode_jws_auth, parse_rsa_key};
+use crate::keys::{Claims, Signer, encode_jws_auth, parse_signer};
 use crate::metadata::{self, ComputeUniverseDomain, MdError};
 use crate::structs::*;
 use crate::token::{TResult, TokErr, Token, TokenProvider, auth_cache};
-use crate::{Ctx, Error, Result, go, unsupported};
+use crate::{Ctx, Error, Result, go};
 
 pub const GOOGLE_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 pub const ADC_SETUP: &str = "https://cloud.google.com/docs/authentication/external/set-up-adc";
@@ -33,8 +32,7 @@ pub fn unmarshal_ptr(data: &[u8], def: &'static StructDef) -> Result<Rec> {
 
 pub fn decode_err(e: DecodeError) -> Error {
     match e {
-        DecodeError::Go(t) => Error::Go(t),
-        DecodeError::Unsupported(u) => Error::Unsupported(u),
+        DecodeError::Go(t) | DecodeError::Unsupported(t) => Error::Go(t),
     }
 }
 
@@ -46,14 +44,15 @@ pub fn wrap(prefix: &str, e: Error) -> Error {
     }
 }
 
-/// The body as a Go string inside an error text (`%s` of `[]byte`).
+/// The body as a Go string inside an error text (`%s` of `[]byte`; bytes that are not
+/// UTF-8 are shown as U+FFFD).
 pub fn body_text(b: &[u8]) -> Result<String> {
-    String::from_utf8(b.to_vec())
-        .map_err(|_| unsupported("a response body that is not UTF-8 inside an error text"))
+    Ok(String::from_utf8_lossy(b).into_owned())
 }
 
+/// `%q` (`strconv.Quote`).
 pub fn q(s: &str) -> Result<String> {
-    quote(s).ok_or_else(|| unsupported("%q of text beyond Latin-1"))
+    Ok(crate::goquote::quote_str(s))
 }
 
 /// Which universe domain the credentials report (`Credentials.UniverseDomain`).
@@ -117,7 +116,6 @@ pub fn md_tok_err(e: MdError) -> TokErr {
             timeout,
             unexpected_eof: false,
         },
-        MdError::Unsupported(u) => Error::Unsupported(u).into(),
     }
 }
 
@@ -144,38 +142,72 @@ pub struct DetectOptions {
     pub use_self_signed_jwt: bool,
 }
 
-/// `GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED` (Regional Access Boundary) is not reproduced.
+/// `GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED` (Regional Access Boundary lookups and the
+/// `x-allowed-locations` header). OPEN (wave 11, P6): not implemented yet; the API
+/// transports of drivers-bq-rs / drivers-spanner-rs must send the header.
 fn check_rab(ctx: &Ctx) -> Result<()> {
     let v = ctx
         .env
         .get("GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED")
         .to_lowercase();
     if v == "true" || v == "1" {
-        return Err(unsupported(
-            "GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED (Regional Access Boundary lookups)",
+        return Err(go(
+            "GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED (Regional Access Boundary) is not implemented in this build of tbls",
         ));
     }
     Ok(())
 }
 
-/// The home directory Go's `credsfile.guessUnixHomeDir` uses.
-pub fn home_dir(ctx: &Ctx) -> Result<String> {
-    let h = ctx.env.get("HOME");
-    if h.is_empty() {
-        return Err(unsupported("HOME is unset (Go falls back to user.Current)"));
+/// The home directory Go's `credsfile.guessUnixHomeDir` uses: `HOME`, else the user
+/// database's home (`user.Current`), else "". OS bytes.
+pub fn home_dir_os(ctx: &Ctx) -> std::ffi::OsString {
+    match ctx.env.lookup_os("HOME") {
+        Some(h) if !h.is_empty() => h,
+        _ => gosys::user::current_home_dir()
+            .map(Into::into)
+            .unwrap_or_default(),
     }
-    Ok(h)
 }
 
-/// `filepath.Join(home, ".config", "gcloud", "application_default_credentials.json")`.
+/// [`home_dir_os`] as text (U+FFFD for bytes that are not UTF-8).
+pub fn home_dir(ctx: &Ctx) -> Result<String> {
+    Ok(home_dir_os(ctx).to_string_lossy().into_owned())
+}
+
+/// The application default credentials file: `filepath.Join(home, ".config", "gcloud",
+/// "application_default_credentials.json")`, on windows `filepath.Join(APPDATA, "gcloud",
+/// ...)`.
+pub fn well_known_file_os(ctx: &Ctx) -> std::path::PathBuf {
+    if cfg!(windows) {
+        let appdata = ctx.env.lookup_os("APPDATA").unwrap_or_default();
+        let joined = gosys::filepath::join(&[
+            &appdata.to_string_lossy(),
+            "gcloud",
+            "application_default_credentials.json",
+        ]);
+        return std::path::PathBuf::from(joined);
+    }
+    let home = home_dir_os(ctx);
+    match home.to_str() {
+        // filepath.Join cleans lexically, as Go does.
+        Some(h) => std::path::PathBuf::from(clean_join(&[
+            h,
+            ".config",
+            "gcloud",
+            "application_default_credentials.json",
+        ])),
+        // A home that is not UTF-8: its bytes, then the fixed part.
+        None => {
+            let mut p = std::path::PathBuf::from(&home);
+            p.push(".config/gcloud/application_default_credentials.json");
+            p
+        }
+    }
+}
+
+/// [`well_known_file_os`] as text.
 pub fn well_known_file(ctx: &Ctx) -> Result<String> {
-    let home = home_dir(ctx)?;
-    Ok(clean_join(&[
-        &home,
-        ".config",
-        "gcloud",
-        "application_default_credentials.json",
-    ]))
+    Ok(well_known_file_os(ctx).to_string_lossy().into_owned())
 }
 
 /// Go `filepath.Join` (joins non-empty elements with '/', then `Clean`).
@@ -215,10 +247,15 @@ pub fn clean(p: &str) -> String {
 }
 
 pub fn read_file(path: &str) -> Result<Vec<u8>> {
-    crate::gofs::read_file(path, None).map_err(|e| match e {
-        crate::gofs::FsError::Go(t) => Error::Go(t),
-        crate::gofs::FsError::Unsupported(u) => Error::Unsupported(u),
-    })
+    crate::gofs::read_file(path, None).map_err(|crate::gofs::FsError::Go(t)| Error::Go(t))
+}
+
+/// `os.ReadFile(os.Getenv(key))` with the value's OS bytes as the path.
+pub fn read_env_file(ctx: &Ctx, key: &str) -> Result<Vec<u8>> {
+    let os = ctx.env.lookup_os(key).unwrap_or_default();
+    let display = os.to_string_lossy().into_owned();
+    crate::gofs::read_file_os(std::path::Path::new(&os), &display, None)
+        .map_err(|crate::gofs::FsError::Go(t)| Error::Go(t))
 }
 
 /// `credentials.DetectDefault(opts)`.
@@ -229,11 +266,11 @@ pub fn detect_default(ctx: &Ctx, opts: &DetectOptions) -> Result<Creds> {
     check_rab(ctx)?;
     let gac = ctx.env.get("GOOGLE_APPLICATION_CREDENTIALS");
     if !gac.is_empty() {
-        let b = read_file(&gac)?;
+        let b = read_env_file(ctx, "GOOGLE_APPLICATION_CREDENTIALS")?;
         return read_credentials_file_json(ctx, &b, opts);
     }
-    let wk = well_known_file(ctx)?;
-    if let Ok(b) = crate::gofs::read_file(&wk, None) {
+    let wk = well_known_file_os(ctx);
+    if let Ok(b) = crate::gofs::read_file_os(&wk, &wk.to_string_lossy(), None) {
         return read_credentials_file_json(ctx, &b, opts);
     }
     if metadata::on_gce(ctx) {
@@ -252,7 +289,7 @@ pub fn detect_default(ctx: &Ctx, opts: &DetectOptions) -> Result<Creds> {
     )))
 }
 
-fn read_credentials_file_json(ctx: &Ctx, b: &[u8], opts: &DetectOptions) -> Result<Creds> {
+pub fn read_credentials_file_json(ctx: &Ctx, b: &[u8], opts: &DetectOptions) -> Result<Creds> {
     // clientCredConfigFromJSON
     if let Ok(cc) = gojson::unmarshal_struct(b, &CLIENT_CREDENTIALS_FILE) {
         let c = cc.rec("web").or_else(|| cc.rec("installed"));
@@ -308,8 +345,19 @@ pub fn file_credentials(ctx: &Ctx, b: &[u8], opts: &DetectOptions) -> Result<Cre
             (tp, resolve_universe_domain("", &f.str("universe_domain")))
         }
         "gdch_service_account" => {
-            return Err(unsupported(
-                "gdch_service_account credentials (ES256 JWT, STS exchange with a custom CA)",
+            // gdch.NewTokenProvider: the format, then the STS audience, which neither
+            // BigQuery nor Spanner sets (DetectOptions.STSAudience), so the flow ends here
+            // in Go too.
+            let f = unmarshal_ptr(b, &GDCH_SERVICE_ACCOUNT_FILE)?;
+            let v = f.str("format_version");
+            if v != "1" {
+                return Err(go(format!(
+                    "credentials: unsupported gdch_service_account format {}",
+                    q(&v)?
+                )));
+            }
+            return Err(go(
+                "credentials: STSAudience must be set for the GDCH auth flows",
             ));
         }
         other => {
@@ -358,15 +406,6 @@ fn handle_service_account(
     }))
 }
 
-fn auth_parse_key_error(e: KeyError) -> Error {
-    match e {
-        KeyError::EmptyDer => go(
-            "failed to parse private key. Tried PKCS8, PKCS1, and EC formats. Errors: [PKCS8: asn1: syntax error: sequence truncated], [PKCS1: asn1: syntax error: sequence truncated], [EC: x509: failed to parse EC private key: asn1: syntax error: sequence truncated]",
-        ),
-        KeyError::Unsupported(u) => Error::Unsupported(u),
-    }
-}
-
 fn configure_self_signed_jwt(
     ctx: &Ctx,
     f: &Rec,
@@ -375,12 +414,8 @@ fn configure_self_signed_jwt(
     if opts.scopes.is_empty() && opts.audience.is_empty() {
         return Err(go("credentials: both scopes and audience are empty"));
     }
-    let key = parse_rsa_key(f.str("private_key").as_bytes()).map_err(|e| {
-        wrap(
-            "credentials: could not parse key: ",
-            auth_parse_key_error(e),
-        )
-    })?;
+    let key = parse_signer(f.str("private_key").as_bytes())
+        .map_err(|e| go(format!("credentials: could not parse key: {e}")))?;
     Ok(Arc::new(SelfSigned {
         ctx: ctx.clone(),
         email: f.str("client_email"),
@@ -467,7 +502,7 @@ pub struct TwoLegged {
 
 impl TokenProvider for TwoLegged {
     fn token(&self) -> TResult<Token> {
-        let key = parse_rsa_key(&self.private_key).map_err(auth_parse_key_error)?;
+        let key = parse_signer(&self.private_key).map_err(go)?;
         let now = self.ctx.clock.now().add_secs(-10);
         let iat = now.unix();
         let exp = now.add_secs(3600).unix();
@@ -481,7 +516,7 @@ impl TokenProvider for TwoLegged {
             sub: "",
             prn: "",
         };
-        let payload = encode_jws_auth(&self.kid, &claims, &key).map_err(Error::Unsupported)?;
+        let payload = encode_jws_auth(&self.kid, &claims, &key).map_err(go)?;
         let mut v = Values::default();
         v.set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer");
         v.set("assertion", &payload);
@@ -540,16 +575,7 @@ fn decode_jws_exp(tok: &str) -> Result<i64> {
     let Some(p1) = parts.get(1) else {
         return Err(go("invalid token received"));
     };
-    use base64::Engine;
-    let engine = base64::engine::GeneralPurpose::new(
-        &base64::alphabet::URL_SAFE,
-        base64::engine::GeneralPurposeConfig::new()
-            .with_decode_allow_trailing_bits(true)
-            .with_decode_padding_mode(base64::engine::DecodePaddingMode::RequireNone),
-    );
-    let decoded = engine.decode(p1).map_err(|_| {
-        unsupported("an id_token whose payload is not base64url (Go's text not reproduced)")
-    })?;
+    let decoded = crate::keys::go_raw_url_decode(p1).map_err(go)?;
     let c = gojson::decoder_decode_struct(&decoded, &AUTH_JWT_CLAIMS).map_err(decode_err)?;
     Ok(c.int("exp"))
 }
@@ -560,7 +586,7 @@ pub struct SelfSigned {
     email: String,
     audience: String,
     scopes: Vec<String>,
-    key: rsa::RsaPrivateKey,
+    key: Signer,
     kid: String,
 }
 
@@ -579,7 +605,7 @@ impl TokenProvider for SelfSigned {
             prn: "",
         };
         let tok = encode_jws_auth(&self.kid, &c, &self.key)
-            .map_err(|e| unsupported(format!("credentials: could not encode JWT: {e}")))?;
+            .map_err(|e| go(format!("credentials: could not encode JWT: {e}")))?;
         crate::internallog::logger(&self.ctx).debug(
             "created self-signed JWT",
             &[goslog::Attr::str("token", tok.as_str())],
@@ -654,37 +680,37 @@ fn parse_3lo_response(ctx: &Ctx, resp: &Response) -> TResult<(Token, String)> {
             body_text(&resp.body)?
         )))
     };
-    let content = media_type(&resp.header("Content-Type"))
-        .ok_or_else(|| unsupported("a token response Content-Type with parameters"))?;
+    let content = media_type(&resp.header("Content-Type"));
     let (code, desc, uri, token, rt);
     match content.as_str() {
         "application/x-www-form-urlencoded" | "text/plain" => {
             let body = body_text(&resp.body)?;
-            let (vals, err) = crate::http::parse_query(&body)
-                .map_err(|_| unsupported("a form token response with non-UTF-8 values"))?;
-            if err {
+            let (vals, err) = crate::http::parse_query(&body);
+            if let Some(e) = err {
                 if failure {
                     return Err(TokErr::status(generic()?, resp.status_code));
                 }
-                return Err(unsupported(
-                    "a form token response url.ParseQuery rejects (error text not reproduced)",
-                )
-                .into());
+                return Err(go(format!("auth: cannot parse response: {e}")).into());
             }
             code = vals.get("error");
             desc = vals.get("error_description");
             uri = vals.get("error_uri");
             let e = vals.get("expires_in");
-            let expires = e.parse::<i64>().ok().filter(|_| {
-                // strconv.Atoi: optional sign and digits only.
-                let d = e.strip_prefix(['+', '-']).unwrap_or(&e);
-                !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())
+            // strconv.Atoi: optional sign and digits only; out of range gives the clamped
+            // value (the error is ignored).
+            let d = e.strip_prefix(['+', '-']).unwrap_or(&e);
+            let expires = (!d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())).then(|| {
+                e.parse::<i64>().unwrap_or(if e.starts_with('-') {
+                    i64::MIN
+                } else {
+                    i64::MAX
+                })
             });
             token = Token {
                 value: vals.get("access_token"),
                 token_type: vals.get("token_type"),
                 expiry: match expires {
-                    Some(n) if n != 0 => Some(ctx.clock.now().add_secs(n)),
+                    Some(n) if n != 0 => Some(crate::external::after_secs(ctx, n)?),
                     _ => None,
                 },
                 token_source: String::new(),
@@ -829,7 +855,7 @@ impl TokenProvider for Impersonate {
             .map_err(|e| wrap("credentials: unable to parse response: ", e))?;
         let expiry = parse_rfc3339(&r.str("expireTime")).map_err(|e| match e {
             Some(t) => go(format!("credentials: unable to parse expiry: {t}")),
-            None => unsupported("a non-ASCII expireTime"),
+            None => go("credentials: unable to parse expiry"),
         })?;
         Ok(Token {
             value: r.str("accessToken"),

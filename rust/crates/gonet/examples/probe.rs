@@ -1,21 +1,9 @@
 //! Differential probe (same interface as the Go probe used to prove this crate):
 //! `probe dial <network> <address> [timeout-ms]` or `probe lookupip <host>`. Prints
-//! `OK <remote>` / `OK [ips]`, Go's error text, or `UNSUPPORTED: <why>`. By default it
-//! behaves as tbls' released Linux binaries (`netgo`); with `GONET_CGO=1` as a cgo build
-//! without `netgo` (`System::cgo_resolver`, non-default).
+//! `OK <remote>` / `OK [ips]` or Go's error text, as tbls' released binaries (`netgo` on
+//! Linux) behave.
 
 use std::time::Duration;
-
-/// The running system, as a cgo build without `netgo` when `GONET_CGO=1`.
-fn system() -> Option<gonet::conf::System> {
-    if std::env::var_os("GONET_CGO").is_some_and(|v| v == "1") {
-        let mut s = gonet::conf::System::load();
-        s.cgo_resolver = true;
-        Some(s)
-    } else {
-        None
-    }
-}
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -27,7 +15,6 @@ fn main() {
                     .get(4)
                     .and_then(|s| s.parse::<u64>().ok())
                     .map(Duration::from_millis),
-                system: system(),
                 ..gonet::Dialer::default()
             };
             match d.dial(&arg(2), &arg(3)) {
@@ -40,7 +27,7 @@ fn main() {
             }
         }
         "lookupip" => match (gonet::Dialer {
-            system: system(),
+            system: None,
             ..gonet::Dialer::default()
         })
         .lookup_ip(&arg(2))

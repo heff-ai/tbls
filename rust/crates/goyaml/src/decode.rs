@@ -87,7 +87,8 @@ pub enum DecErr {
     },
     /// Any other error, by its `Error()` text.
     Plain(String),
-    /// Not reproduced: fall back to the Go original.
+    /// A Go crash recorded with `godiag::crash` (D7), or an internal error (`internal: `
+    /// prefix, mapped to `token::internal`); never a fallback.
     Unsupported(String),
 }
 
@@ -417,9 +418,6 @@ impl Ctx<'_> {
     }
 }
 
-/// Recursion limit of this port (Go's is `maxDecodeDepth` = 10000, with growing stacks).
-const MAX_DEPTH: usize = 2000;
-
 struct Decoder<'n> {
     a: &'n Arena,
     anchor_nodes: AnchorNodes<'n>,
@@ -589,11 +587,27 @@ fn parse_yaml_time(s: &str) -> Option<String> {
     Some(ZERO_TIME.into())
 }
 
+/// go-yaml's `maxDecodeDepth`: `stepIn` past it fails with `ErrExceededMaxDepth`.
+const MAX_DECODE_DEPTH: usize = 10000;
+
+/// `yaml.ErrExceededMaxDepth.Error()`.
+const ERR_EXCEEDED_MAX_DEPTH: &str = "exceeded max depth";
+
 impl<'n> Decoder<'n> {
+    /// Go `d.stepIn()` + `defer d.stepOut()` + `if d.isExceededMaxDepth()`: one level
+    /// deeper, failing with `exceeded max depth` past [`MAX_DECODE_DEPTH`] (Go's
+    /// `ErrExceededMaxDepth`). On an error the level is left again here (Go's deferred
+    /// `stepOut`), so callers that swallow the error (`castToTime`) keep the right depth;
+    /// on success the caller decrements after the call.
     fn step_in(&mut self) -> DResult<()> {
         self.depth += 1;
-        if crate::stack::too_deep(self.depth, MAX_DEPTH) {
-            return unsup("goccy/go-yaml decoding nests deeper than this port recurses");
+        if self.depth > MAX_DECODE_DEPTH {
+            self.depth -= 1;
+            return Err(DecErr::Plain(ERR_EXCEEDED_MAX_DEPTH.into()));
+        }
+        if crate::stack::too_deep() {
+            self.depth -= 1;
+            return Err(DecErr::from(crate::stack::overflow()));
         }
         Ok(())
     }
@@ -1060,9 +1074,11 @@ impl<'n> Decoder<'n> {
                 Any::F64(f) => go_format_float_v(f),
                 Any::Bool(b) => b.to_string(),
                 Any::Str(s) => s,
+                // `string(b)`: Go's bytes, carried as `schema_rs::gostr` escapes where they
+                // are not UTF-8 (ADR-018; the `config_rs::argbytes` convention).
                 Any::Bytes(b) => match String::from_utf8(b) {
                     Ok(s) => s,
-                    Err(_) => return unsup("[]byte that is not UTF-8 converted to a string"),
+                    Err(e) => schema_rs::gostr::from_go_bytes(e.as_bytes()).into_owned(),
                 },
                 other => return self.type_err("string", other.type_name(), src),
             })),
@@ -1263,8 +1279,16 @@ impl<'n> Decoder<'n> {
         }
     }
 
+    /// Go `getArrayNode` (which steps one level in, as Go does) + `ArrayRange`.
+    fn array_items(&mut self, node: &'n Node) -> DResult<Option<&'n [Node]>> {
+        self.step_in()?;
+        let r = self.array_items_inner(node);
+        self.depth -= 1;
+        r
+    }
+
     /// Go `getArrayNode` + `ArrayRange`: the elements (`None` for a null node).
-    fn array_items(&self, node: &'n Node) -> DResult<Option<&'n [Node]>> {
+    fn array_items_inner(&self, node: &'n Node) -> DResult<Option<&'n [Node]>> {
         fn range(n: &Node) -> DResult<Option<&[Node]>> {
             match n {
                 Node::Sequence(s) => Ok(Some(&s.values)),
@@ -1528,6 +1552,36 @@ mod tests {
         );
     }
 
+    /// go-yaml's `maxDecodeDepth` (10000): every `stepIn` counts, the transient ones of
+    /// `getMapNode`/`getArrayNode` included. Expected answers from a Go probe of go-yaml
+    /// v1.19.2 (`yaml.Unmarshal` into `interface{}` and `[]interface{}`); end to end,
+    /// `tbls doc -c` prints `failed to load config file: exceeded max depth` at the same
+    /// depths as `./tbls` (flow/block sequences and maps, merge keys).
+    #[test]
+    fn exceeded_max_depth_as_go() {
+        std::thread::Builder::new()
+            .stack_size(1 << 30)
+            .spawn(|| {
+                let run = |ty: &Ty, open: &str, mid: &str, close: &str, n: usize| {
+                    let mut v = ty.zero();
+                    let src = format!("{}{mid}{}", open.repeat(n), close.repeat(n));
+                    unmarshal(&src, ty, &mut v).map_err(|e| e.message())
+                };
+                let deep = Err(String::from("exceeded max depth"));
+                let iface = Ty::Iface;
+                let slice = Ty::Slice(Rc::new(Ty::Iface));
+                assert!(run(&iface, "[", "", "]", 9999).is_ok());
+                assert_eq!(run(&iface, "[", "", "]", 10000), deep);
+                assert!(run(&iface, "{a: ", "1", "}", 4999).is_ok());
+                assert_eq!(run(&iface, "{a: ", "1", "}", 5000), deep);
+                assert!(run(&slice, "[", "", "]", 9998).is_ok());
+                assert_eq!(run(&slice, "[", "", "]", 9999), deep);
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+
     /// Wave 11 (P2): sites that used to decline, against Go's answers (tbls 1.27.3 probe).
     #[test]
     fn closed_declines() {
@@ -1547,6 +1601,18 @@ mod tests {
             Val::Struct(fs) => {
                 assert!(matches!(&fs[1], Val::Ptr(Some(b)) if matches!(**b, Val::Int(2))))
             }
+            _ => panic!("struct expected"),
+        }
+        // `!!binary` that is not UTF-8 into a string field: Go keeps the bytes (probe:
+        // `"\xff"`); carried as a `schema_rs::gostr` escape.
+        let ty = s(vec![f("A", "a", Ty::Str)]);
+        let mut v = ty.zero();
+        unmarshal("a: !!binary /w==\n", &ty, &mut v).unwrap();
+        match &v {
+            Val::Struct(fs) => match &fs[0] {
+                Val::Str(x) => assert_eq!(&schema_rs::gostr::unescape(x)[..], b"\xff"),
+                _ => panic!("string expected"),
+            },
             _ => panic!("struct expected"),
         }
         // Hex floats at the float64 overflow boundary round as Go's atofHex.

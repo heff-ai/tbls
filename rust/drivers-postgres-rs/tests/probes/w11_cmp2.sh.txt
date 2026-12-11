@@ -1,0 +1,14 @@
+#!/bin/bash
+# cmp2.sh "<env assignments>" args... : Go vs Rust with a clean env (+ given vars), first line of a panic compared
+envs="$1"; shift
+export FBL=$PWD/fb.log
+RS=/home/user/tbls/rust/app/target/debug/tbls
+for b in go rs; do
+  bin=/home/user/tbls/tbls; [ $b = rs ] && bin=$RS
+  rm -f fb.log
+  ( cd wd && eval "env -i PATH=/usr/bin:/bin RUST_ANYTHING_FALLBACK_LOG=$FBL $envs timeout 60 $PRE $bin \"\$@\"" ) > $b.out 2> $b.err; echo $? > $b.rc
+  sed -i -E 's/:[0-9]+->/:P->/' $b.out $b.err
+  [ $b = rs ] && [ -s fb.log ] && echo "FALLBACK: $(head -c 200 fb.log)"
+  if grep -q '^panic:' $b.err; then grep -m1 '^panic:' $b.err > $b.err.1; mv $b.err.1 $b.err; fi
+done
+if cmp -s go.out rs.out && cmp -s go.err rs.err && cmp -s go.rc rs.rc; then echo "SAME rc=$(cat go.rc) $(head -c 120 go.out | tr '\n' ' ')"; else echo "DIFF rc go=$(cat go.rc) rs=$(cat rs.rc)"; head -c 400 go.out; echo; head -c 400 rs.out; echo; head -c 300 go.err; echo; head -c 300 rs.err; fi

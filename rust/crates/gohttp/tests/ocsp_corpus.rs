@@ -172,6 +172,9 @@ fn summarize(r: &Response) -> String {
 #[derive(Default)]
 struct Tally {
     same: usize,
+    /// Both fail; the port gives a meaningful malformed-DER text instead of Go's
+    /// `encoding/asn1` text (wave 11 P5, former declines).
+    relaxed: usize,
     declined: usize,
     diffs: Vec<String>,
 }
@@ -181,13 +184,22 @@ impl Tally {
         let got = match got {
             Ok(s) => s,
             Err(Error::Go(e)) => format!("ERR {e}"),
-            Err(Error::Unsupported(_)) => {
+            Err(Error::Unsupported(u)) => {
+                if std::env::var_os("GOHTTP_OCSP_REASONS").is_some() {
+                    eprintln!("declined {name}: {u} (go: {want})");
+                }
                 self.declined += 1;
                 return;
             }
         };
+        const RELAXED: [&str; 2] = [
+            "ERR asn1: structure error: malformed DER",
+            "ERR x509: malformed certificate",
+        ];
         if got == want {
             self.same += 1;
+        } else if want.starts_with("ERR ") && RELAXED.iter().any(|r| got.ends_with(&r[4..])) {
+            self.relaxed += 1;
         } else {
             self.diffs
                 .push(format!("--- {name}\n go: {want}\n rs: {got}"));
@@ -217,6 +229,12 @@ fn run_corpus(corpus: &Value) -> (Tally, Tally, Tally) {
     let mut resp = Tally::default();
     for c in corpus["cases"].as_array().unwrap() {
         let b = apply_ops(&bases[c["base"].as_u64().unwrap() as usize], &c["ops"]);
+        if std::env::var("GOHTTP_OCSP_DUMP").ok().as_deref() == c["name"].as_str() {
+            eprintln!(
+                "DUMP {}",
+                b.iter().map(|x| format!("{x:02x}")).collect::<String>()
+            );
+        }
         let got = ocsp::parse_response_for_cert(&b, get(&c["cert"]), get(&c["issuer"]))
             .map(|r| summarize(&r));
         resp.check(c["name"].as_str().unwrap(), c["out"].as_str().unwrap(), got);
@@ -287,9 +305,10 @@ fn run_corpus(corpus: &Value) -> (Tally, Tally, Tally) {
 
 fn report(label: &str, t: &Tally) {
     eprintln!(
-        "{label}: {} cases, {} identical, {} declined, {} different",
-        t.same + t.declined + t.diffs.len(),
+        "{label}: {} cases, {} identical, {} both-fail (meaningful text), {} declined, {} different",
+        t.same + t.relaxed + t.declined + t.diffs.len(),
         t.same,
+        t.relaxed,
         t.declined,
         t.diffs.len()
     );

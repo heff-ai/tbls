@@ -441,23 +441,15 @@ fn corpus() {
 /// left out of the fixture): Unicode identifiers and spaces, CRLF and line
 /// counting, number syntax, range over integers and `break`/`continue`, `define`/`block`
 /// redefinition and recursion, comparison corner cases, `printf` flags/widths/indexes,
-/// method and builtin errors, whitespace trimming, syntax errors.
-#[test]
-fn adversarial() {
-    run_corpus("tests/fixtures/adversarial.jsonl");
-}
-
-/// The adversarial corpus again on a thread with a 1 GiB stack, its budget given to the
-/// engine (`set_stack_budget`), as Go's growable stack: `{{template}}` recursion past 300
-/// runs too.
+/// method and builtin errors, whitespace trimming, syntax errors. They run on a 1 GiB thread,
+/// as the front door runs commands (Go's growable stack): `{{template}}` recursion runs to
+/// Go's 100,000 (on a 2 MiB test thread the eight 300+ deep recursions would report Go's
+/// stack overflow, as Go does past 1 GB).
 #[test]
 fn adversarial_large_stack() {
     std::thread::Builder::new()
         .stack_size(1 << 30)
-        .spawn(|| {
-            gotemplate::set_stack_budget((1 << 30) - (8 << 20));
-            run_corpus("tests/fixtures/adversarial.jsonl");
-        })
+        .spawn(|| run_corpus("tests/fixtures/adversarial.jsonl"))
         .unwrap()
         .join()
         .unwrap();
@@ -582,6 +574,7 @@ fn run_corpus(path: &str) {
         eprintln!("{f}");
     }
     assert_eq!(st.mismatched, 0, "mismatches");
+    assert_eq!(st.declined, 0, "declines");
 }
 
 /// `s` with every run of five or more hex digits (an address in any base) masked.

@@ -43,8 +43,11 @@ The driver itself sends no client telemetry and runs no platform detection (ADR-
 - Lower layers: `config::parse_dsn` (ParseDSN, `Config`), `db::Db` (`database/sql` pool),
   `conn::Conn` (session: login, `exec`, `query`, `close`), `rest::Rest` (retry loop, REST
   calls), `auth`, `jwt`, `arrow`, `transport::{Transport, GoHttp, PlainHttp}`.
-- Errors are `schema_rs::Error`: `Go(text)` is exactly Go's `err.Error()`,
-  `Unsupported(reason)` means this port does not reproduce what Go would do.
+- Errors are `schema_rs::Error`: `Go(text)` is exactly Go's `err.Error()` (or
+  `internal error: snowflake driver: ...` for a state shown unreachable). `Unsupported`
+  only carries a Go crash (D7: the panic's first line, exit 2) or a decline passed through
+  from a shared crate (gohttp, gonet, goexec, awscore, datasource-rs); this crate declines
+  nothing of its own (wave 11b, P10).
 
 ## Go behavior kept
 
@@ -144,17 +147,34 @@ The driver itself sends no client telemetry and runs no platform detection (ADR-
   reproduced by gohttp, fail-closed on any certificate problem; gosnowflake's transports set
   no TLS handshake timeout, and neither does the port.
 
-## Logging (`tracing`, ADR-019: user-configurable logging is kept)
+## Logging (`tracing`, easy logging, ADR-019: user-configurable logging is kept)
 
-`OpenWithConfig` applies the DSN's `tracing` to gosnowflake's global logger
-(`rawLogger.SetLogLevel`, `sflog.ParseLevel` of the per-rune upper-cased value) and the
-level stays for the rest of the process (`src/log.rs` `parse_tracing` / `set_tracing_level`):
-`error` prints the usual error lines (also under `GITHUB_ACTIONS`), `fatal` / `off` print
-none, an unknown value fails the connection with `error while setting log level. unknown
-log level: <VALUE>`; `trace`/`debug`/`info`/`warn` decline (above). Checked against Go
-`./tbls` on a refused login with and without `GITHUB_ACTIONS` (`""`, `error`, `OFF`,
-`fatal`, `bogus` identical; `info` declined). Init-time lines from other packages
-(`DATABRICKS_LOG_LEVEL`) are written before the first error line (`goslog::prelude`).
+gosnowflake's leveled logger is ported (`src/log.rs`, `src/easylog.rs`): slog's text
+handler (`level=… source=file.go:N msg=…`, `LOG_SESSION_ID`, secret masking), the levels
+TRACE (`DEBUG-4`) … FATAL, and the global level (`error`, or `fatal` under
+`GITHUB_ACTIONS`). Lines go to stderr through `gostdio::print`.
+
+- `tracing=trace|debug|info|warn|error|fatal|off` sets the global level for the rest of the
+  process; an unknown value fails with `error while setting log level. unknown log level:
+  <VALUE>`. The driver's lines (connection, login, query, rows, chunk downloads, retries,
+  heartbeat, OCSP/CRL setup, Okta, WIF, credential cache) are written at their Go source
+  locations.
+- Easy logging (`clientConfigFile`, `SF_CLIENT_CONFIG_FILE`, `sf_client_config.json` next to
+  the executable or in `$HOME`): the file is searched, permission-checked and parsed as Go
+  does (client_configuration.go), and the global logger is replaced by one at the file's
+  level writing to `<log_path>/go/snowflake.log` (dir 0700, file 0640) or to stdout; errors
+  are Go's (`client configuration failed: …`, code 260012).
+- `connectionDiagnosticsEnabled=true` runs the connectivity diagnosis (allowlist file, DNS
+  lookups, HTTP/HTTPS checks with their info and error lines) and exits with status 0, as
+  `OpenWithConfig` does. The remote IP of each connection and the peer certificate details
+  of HTTPS checks are info lines that need dial / TLS-state hooks gohttp does not offer;
+  they are not written.
+- Deterministic where Go is not: chunk download lines in chunk order (Go: goroutine
+  order), map-valued `%v` sorted (D8), `%p` pointers as `0xc000010000`.
+- Checked against Go `./tbls`: 55 replay cases at `tracing=trace` (identical except the
+  goroutine order of two chunked results, identical as multisets, and Go's random retry
+  backoff on a refused connection) and 16 easy-logging cases (log lines and files
+  identical except the dropped telemetry request, ADR-019, and `%p` values).
 
 ## Not reproduced: incidental telemetry (ADR-019, the user's standing policy)
 
@@ -234,38 +254,47 @@ log level: <VALUE>`; `trace`/`debug`/`info`/`warn` decline (above). Checked agai
   binary created and vice versa, the update path); on Windows, `ShellExecuteW` opening the
   default browser and the Credential Manager entries (shared with the Go binary).
 
-## Unsupported (with the reason in the error)
+## Formerly declined, now reproduced (wave 11b, P10)
 
-Not reproduced (browser sign-in): a SAML or callback token that is not UTF-8 once unescaped
-(`json.Marshal` would write U+FFFD escapes), an `oauthRedirectURI` port outside 0-65535.
-
-Not reproduced:
-
-- `TOKENACCESSOR` (an in-process Go interface; tbls has no way to set one).
-- `tracing=trace|debug|info|warn` (gosnowflake's info and debug lines, dozens of call sites
-  with source locations, are not ported), `connectionDiagnosticsEnabled`, easy logging
-  (`clientConfigFile`, `SF_CLIENT_CONFIG_FILE`, `sf_client_config.json` next to the
-  executable or in `$HOME`: it replaces the global logger with one at the file's level,
-  writing to `<log_path>/snowflake.log` or stdout; same reason), SPCS
-  (`SNOWFLAKE_RUNNING_INSIDE_SPCS`), a missing `tmpDirPath`, negative or overflowing
-  timeouts.
-- Results: multi-statement and async results, Arrow dictionaries / compression / big-endian
-  data / other Arrow types, Arrow type mismatches gosnowflake panics on (`a real column sent
-  as Arrow Int(64)`), an Arrow chunk without rows (gosnowflake waits for it forever),
-  several result chunks failing at once (Go's output then depends on goroutine scheduling:
-  5 different stderr outputs in 6 runs of the same case), a gzip chunk cut short (flate's
-  texts), MAP columns.
-- OCSP: responses Go's `encoding/asn1` rejects (gosnowflake then retries with GET; gohttp
-  declines such DER), a cache server answer with a JSON type error or a body read error,
-  unusual cache keys (Go logs `%#v` of an unknown hash), subjects with attributes `pkix.Name`
-  does not name (in the `no OCSP server` text), a PrivateLink retry URL that needs escaping.
-- CRL: DER whose verdict this parser is not sure of (non-canonical times, T61/BMP strings,
-  RSA-PSS parameters), `SNOWFLAKE_CRL_CACHE_VALIDITY_TIME` and
-  `SNOWFLAKE_CRL_ON_DISK_CACHE_REMOVAL_DELAY` (`time.ParseDuration`).
-- Okta: HTML entities and malformed numeric references `html.UnescapeString` maps with its
-  tables, a non-UTF-8 SAML response.
-- A non-RSA PKCS#8 `privateKey` (gosnowflake panics), two DSN session parameters differing
-  only in case (Go keeps one at random).
+- `TOKENACCESSOR`: Go dereferences a nil token accessor (D7 crash, exit 2) after its
+  info line. SPCS (`SNOWFLAKE_RUNNING_INSIDE_SPCS`): `/snowflake/session/spcs_token` is
+  sent as `SPCS_TOKEN`.
+- WIF on AWS: role chaining (`workloadIdentityImpersonationPath`: STS `AssumeRole` with
+  each role in turn, session `identity-federation-session`) and
+  `workloadIdentityAwsUseOutboundToken` (STS `GetWebIdentityToken`, audience
+  `snowflakecomputing.com`, ES384), with `workloadIdentityHost` as the STS base endpoint
+  (FIPS / dual-stack off). Role chaining goes through awscore's AssumeRole provider, which
+  sends `DurationSeconds=900` where gosnowflake's direct call omits it (STS default 3600 s);
+  the credentials are used once, at once.
+- Results: Arrow dictionaries, LZ4/ZSTD compression, every Arrow type with Go's
+  `DataType.String()` and type-assertion panics, MAP, DECFLOAT, decimal scales, an empty
+  Arrow chunk (zero rows; Go waits forever: deterministic), chunk download failures
+  (downloads and retries in chunk order, errors FIFO: deterministic), a gzip chunk cut
+  short (flate's texts), multi-statement results (internal error: tbls sends none).
+- Timeouts: negative values (no timeout, as Go) and overflowing ones; `tmpDirPath`
+  that does not exist (Go's `*PathError`).
+- OCSP: cache server and PrivateLink retry URLs built with `url.URL.String()`
+  (escaped hosts), `strings.ToLower` with Go's tables, cache documents decoded like
+  `json.Decoder` (syntax, type and read errors with Go's texts), cache keys decoded with
+  Go's asn1 leniency (unknown hash: Go's error line, SHA-1), `pkix.Name.String()` for every
+  attribute x509 parses, `ocsp.CreateRequest` failures (Go's status and line). gohttp
+  still declines ASN.1 errors in an OCSP response, so gosnowflake's GET fallback waits
+  for gohttp (passed through).
+- CRL: every canonical UTCTime / GeneralizedTime form (`time.Parse` + round trip),
+  T61/BMP issuer strings, padded signature BIT STRINGs (`RightAlign`), the IDP extension
+  and distribution points with Go's asn1 rules.
+- Okta: `html.UnescapeString` with Go's 2,231 entity table (`src/htmlentity.rs`,
+  generated from `html/entity.go`), malformed numeric references, non-UTF-8 form actions
+  (ADR-018 Go bytes).
+- OAuth: `mime.ParseMediaType` parameters, `expires_in` through `json.Number` (Go's
+  texts), non-UTF-8 bodies, `oauthRedirectURI` ports Go's `net.Listen` rejects (`listen
+  tcp: address N: invalid port`).
+- Credential cache: Go's package-init creation of `$HOME/.cache/snowflake` (0700) when the
+  driver starts, `strings.ToLower` with Go's tables, write failures as Go's warnings.
+- Non-UTF-8 environment values, metadata tokens and keychain items are Go-bytes strings
+  (ADR-018); `%q` quotes them as Go does.
+- `PlainHttp` is a test double for the replay suite only (tbls always uses `GoHttp`);
+  what it does not cover is an internal error.
 
 ## Decisions for the user (requests only, never shown to the user)
 

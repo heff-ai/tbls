@@ -132,22 +132,22 @@ nothing. An `http.NewRequest` failure precedes Go's request line, so none is wri
 `ProcessState::log_sink` / `log_time` are the seams (stderr and local time by default).
 Proved end to end through drivers-bq-rs and drivers-spanner-rs (their READMEs).
 
-## Unsupported (declines)
+## No declines (wave 11, P6)
 
-gdch_service_account; external_account with AWS, executable or X.509 sources (their
-validation errors are reproduced); executable credential sources (would run a program);
-EC (non-RSA) private keys and keys Go's x509 would reject or accept differently (multi-prime,
-< 1024 bits, bad CRT values, unusual exponents) — the only reproduced parse error is the
-empty-DER one; id_token in an x/oauth2 JWT response; non-null `expiry` / non-number
-`expires_in` in x/oauth2 token JSON; mTLS/S2A/DirectPath (`GOOGLE_API_USE_CLIENT_CERTIFICATE`,
-a `certificate_config.json` or `.secureConnect` file, `EXPERIMENTAL_GOOGLE_API_USE_S2A`,
-`GOOGLE_API_USE_MTLS_ENDPOINT=always`, `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS`);
-`GOOGLE_API_GO_EXPERIMENTAL_{ENABLE,DISABLE}_NEW_AUTH_LIB`; Regional Access Boundary
-(`GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED`); external_account/impersonated/gdch types through
-x/oauth2 (impersonation base credentials); `GOOGLE_CLOUD_UNIVERSE_DOMAIN` with impersonation;
-non-UTF-8 env values, bodies or
-form values inside error texts; `HOME` unset (Go uses `user.Current`); metadata suffixes /
-impersonation principals with `%`, `?`, `#`; token lifetimes overflowing `time.Duration`.
+No path declines to Go (`DecodeError::Unsupported`, `HttpError::Unsupported` and
+`KeyError::Unsupported` are kept for callers; the last carries Go texts). Ported this wave:
+gdch_service_account (format checks, then Go's `STSAudience must be set` error), AWS-sourced
+(`awssubject.rs`: IMDSv2, SigV4) and executable-sourced (`execsubject.rs`, output-file
+cache, `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES`) external accounts; EC P-224/256/384/521
+and Ed25519 keys and every x509 parse error text (`keys.rs`); x/oauth2 id_token / expiry /
+`expires_in` decoding; OAuth client files (Go's nil-dereference crash, D7); impersonation
+base credentials of every type and non-default universes; non-UTF-8 env values (`HOME`,
+`APPDATA`, `GOOGLE_APPLICATION_CREDENTIALS` keep their bytes), bodies and form values;
+`HOME` unset (`user.Current`); `%`/`?`/`#` in metadata suffixes and principals; lifetimes
+beyond `time.Duration`; `GOOGLE_API_GO_EXPERIMENTAL_{ENABLE,DISABLE}_NEW_AUTH_LIB` (ignored,
+as tbls' path). Open (errors with meaningful texts, they need a client certificate in
+`crates/gohttp`): mTLS / S2A / DirectPath endpoints, the X.509 external-account source, and
+Regional Access Boundary — see `rust/research/feature-parity-ledger.md` (P6).
 
 ## Proof (ADR-008)
 

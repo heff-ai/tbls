@@ -1884,13 +1884,18 @@ fn table_schema(md: &TStruct) -> Result<Option<Vec<ColumnDesc>>> {
 /// The rows of one page, already converted to Go driver values.
 struct Page {
     start: i64,
+    /// `rowscanner.CountRows` of the row set: the rows the scanner's Delimiter spans.
+    count: i64,
     rows: Vec<Vec<arrow::Value>>,
+    /// What Go's arrow row scanner returns for a row past `rows`: it reads its batches
+    /// lazily (`loadBatchFor`), so a batch it cannot read, or rows the batches do not hold,
+    /// fail `ScanRow` for that row only (database/sql's `rows.Next` then returns false).
+    err: Option<Error>,
 }
 
 impl Page {
     fn contains(&self, i: i64) -> bool {
-        let n = i64::try_from(self.rows.len()).unwrap_or(i64::MAX);
-        n > 0 && i >= self.start && i < self.start + n
+        self.count > 0 && i >= self.start && i < self.start.saturating_add(self.count)
     }
 }
 
@@ -1953,7 +1958,7 @@ impl Rows {
         }
         if let Some(p) = &r.page {
             r.delim_start = p.start;
-            r.delim_count = i64::try_from(p.rows.len()).unwrap_or(0);
+            r.delim_count = p.count;
         }
         r.is_finished = r.closed_on_server;
         Ok(r)
@@ -2012,31 +2017,64 @@ impl Rows {
         if rs.get_list(2).is_none() {
             return Err(malformed("row set without the required rows list"));
         }
-        let rows = if let Some((_, cols)) = rs.get_list(3) {
-            column_rows(&schema, cols, &c.scan)?
+        let count = count_rows(rs);
+        let (rows, err) = if let Some((_, cols)) = rs.get_list(3) {
+            (column_rows(&schema, cols, &c.scan)?, None)
         } else if let Some((_, batches)) = rs.get_list(1281) {
             let md = self.metadata.clone().unwrap_or_default();
-            let mut out = Vec::new();
+            let mut list = Vec::with_capacity(batches.len());
             for b in batches {
                 let TValue::Struct(b) = b else {
                     return Err(malformed("arrow batch of the wrong type"));
                 };
-                let (Some(bytes), Some(n)) = (b.get_binary(1), b.get_i64(2)) else {
+                let (Some(bytes), Some(_)) = (b.get_binary(1), b.get_i64(2)) else {
                     return Err(malformed("arrow batch missing required fields"));
                 };
-                out.extend(arrow_rows(&schema, &md, bytes, n, &c.scan)?);
+                list.push(bytes);
             }
-            out
+            // NewArrowRowScanner: the Arrow schema is read (or derived) now; the batches
+            // only when a row is scanned (loadBatchFor), one after another until one holds
+            // the row: batches past the last row are never read.
+            let sb = arrow_schema_checked(&schema, &md, &c.scan)?;
+            let mut out: Vec<Vec<arrow::Value>> = Vec::new();
+            let mut err = None;
+            for bytes in list {
+                let at = start.saturating_add(i64::try_from(out.len()).unwrap_or(i64::MAX));
+                if at >= start.saturating_add(count) {
+                    break;
+                }
+                match arrow_rows(&schema, &sb, bytes, &c.scan) {
+                    Ok(r) => out.extend(r),
+                    Err(e) if e.is_unsupported() => return Err(e),
+                    Err(e) => {
+                        err = Some(batch_error(e, at));
+                        break;
+                    }
+                }
+            }
+            let at = start.saturating_add(i64::try_from(out.len()).unwrap_or(i64::MAX));
+            if err.is_none() && at < start.saturating_add(count) {
+                // batchIterator.Next past the last batch: io.EOF.
+                err = Some(batch_error(Error::Go("EOF".into()), at));
+            }
+            out.truncate(usize::try_from(count).unwrap_or(0));
+            (out, err)
         } else if let Some((_, links)) = rs.get_list(1282) {
             let md = self.metadata.clone().unwrap_or_default();
-            cloud_fetch_rows(c, &schema, &md, links)?
+            arrow_schema_checked(&schema, &md, &c.scan)?;
+            cloud_fetch_rows(c, &schema, &md, links, start)?
         } else {
             return Err(go(driver_error(
                 "databricks: unknown rows representation",
                 None,
             )));
         };
-        self.page = Some(Page { start, rows });
+        self.page = Some(Page {
+            start,
+            count,
+            rows,
+            err,
+        });
         Ok(())
     }
 
@@ -2060,6 +2098,9 @@ impl Rows {
             p.rows.get(idx)
         });
         let Some(row) = row else {
+            if let Some(e) = self.page.as_ref().and_then(|p| p.err.clone()) {
+                return Err(e);
+            }
             return Err(go(driver_error(
                 "databricks: row number is in an invalid state",
                 None,
@@ -2195,6 +2236,7 @@ impl Rows {
 
 /// `rowscanner.CountRows`.
 fn count_rows(rs: &TStruct) -> i64 {
+    // Go's int64 sums wrap.
     if let Some((_, b)) = rs.get_list(1281) {
         return b
             .iter()
@@ -2202,7 +2244,7 @@ fn count_rows(rs: &TStruct) -> i64 {
                 TValue::Struct(s) => s.get_i64(2).unwrap_or(0),
                 _ => 0,
             })
-            .sum();
+            .fold(0i64, i64::wrapping_add);
     }
     if let Some((_, l)) = rs.get_list(1282) {
         return l
@@ -2211,7 +2253,7 @@ fn count_rows(rs: &TStruct) -> i64 {
                 TValue::Struct(s) => s.get_i64(4).unwrap_or(0),
                 _ => 0,
             })
-            .sum();
+            .fold(0i64, i64::wrapping_add);
     }
     if let Some((_, cols)) = rs.get_list(3) {
         for c in cols {
@@ -2437,22 +2479,47 @@ fn arrow_schema_bytes(schema: &[ColumnDesc], md: &TStruct, cx: &ScanCx) -> Resul
     Ok(ArrowSchema::Fields(fields))
 }
 
+/// `tGetResultSetMetadataRespToArrowSchema` when the row scanner is made: the derived
+/// schema, or the server's schema bytes once arrow-go would have read them.
+fn arrow_schema_checked(schema: &[ColumnDesc], md: &TStruct, cx: &ScanCx) -> Result<ArrowSchema> {
+    let sb = arrow_schema_bytes(schema, md, cx)?;
+    if let ArrowSchema::Bytes(b) = &sb {
+        arrow::check_schema(b)?;
+    }
+    Ok(sb)
+}
+
+/// A batch `loadBatchFor` could not read while looking for row `at`: Go wraps the plain
+/// error of `batchIterator.Next` as `errArrowRowsInvalidRowNumber(at)`.
+fn batch_error(e: Error, at: i64) -> Error {
+    const READ: &str = "databricks: driver error: databricks: unable to read arrow batch: ";
+    let cause = match &e {
+        Error::Go(m) if m.starts_with(READ) => m[READ.len()..].to_string(),
+        Error::Go(m) if !m.starts_with("databricks: ") => m.clone(),
+        _ => return e,
+    };
+    go(driver_error(
+        &format!("databricks: row number {at} is not contained in any arrow batch"),
+        Some(&cause),
+    ))
+}
+
+/// The rows of one Arrow batch (every record of it, as `getArrowRecords` decodes them).
 fn arrow_rows(
     schema: &[ColumnDesc],
-    md: &TStruct,
+    sb: &ArrowSchema,
     batch: &[u8],
-    declared: i64,
     cx: &ScanCx,
 ) -> Result<Vec<Vec<arrow::Value>>> {
-    match arrow_schema_bytes(schema, md, cx)? {
+    match sb {
         ArrowSchema::Bytes(sb) => {
-            let mut stream = sb;
+            let mut stream = sb.clone();
             stream.extend_from_slice(batch);
-            records_to_rows(schema, &stream, declared, cx)
+            records_to_rows(schema, &stream, cx)
         }
         ArrowSchema::Fields(fields) => {
-            let records = arrow::with_big_stack(|| arrow::read_batches(&fields, batch, 0))?;
-            rows_of(schema, &fields, &records, declared, cx)
+            let records = arrow::with_big_stack(|| arrow::read_batches(fields, batch, 0))?;
+            rows_of(schema, fields.len(), &records, cx)
         }
     }
 }
@@ -2460,33 +2527,29 @@ fn arrow_rows(
 fn records_to_rows(
     schema: &[ColumnDesc],
     stream: &[u8],
-    declared: i64,
     cx: &ScanCx,
 ) -> Result<Vec<Vec<arrow::Value>>> {
-    let (fields, records) = arrow::with_big_stack(|| arrow::read_records(stream))?;
-    rows_of(schema, &fields, &records, declared, cx)
+    // The fields are dropped on the large stack (a schema can be nested deeply).
+    let (nfields, records) = arrow::with_big_stack(|| {
+        arrow::read_records(stream).map(|(fields, records)| (fields.len(), records))
+    })?;
+    rows_of(schema, nfields, &records, cx)
 }
 
 fn rows_of(
     schema: &[ColumnDesc],
-    fields: &[arrow::Field],
+    nfields: usize,
     records: &[arrow::Record],
-    declared: i64,
     cx: &ScanCx,
 ) -> Result<Vec<Vec<arrow::Value>>> {
-    if fields.len() > schema.len() {
-        // colInfo[i] past the end in makeColumnValuesContainers.
+    if nfields > schema.len() && records.iter().any(|r| r.num_rows > 0) {
+        // colInfo[i] past the end in makeColumnValuesContainers (made for a row).
         return Err(Error::Unsupported(godiag::crash::index_out_of_range(
             schema.len(),
             schema.len(),
         )));
     }
     let total: usize = records.iter().map(|r| r.num_rows).sum();
-    if i64::try_from(total).ok() != Some(declared) {
-        return Err(malformed(
-            "Arrow batch row count differs from the declared rowCount",
-        ));
-    }
     let mut rows = Vec::with_capacity(total);
     for rec in records {
         for i in 0..rec.num_rows {
@@ -2532,16 +2595,23 @@ fn top_value(col: &arrow::Column, i: usize, desc: &ColumnDesc, cx: &ScanCx) -> a
 
 /// CloudFetch: download every result link (Go downloads up to `maxDownloadThreads` in
 /// parallel; the requests are the same, their order is not deterministic in Go).
+/// The rows, and the error Go's scanner returns for the row after them (see [`Page`]).
+type ScannedRows = (Vec<Vec<arrow::Value>>, Option<Error>);
+
 fn cloud_fetch_rows(
     c: &Connector,
     schema: &[ColumnDesc],
     md: &TStruct,
     links: &[TValue],
-) -> Result<Vec<Vec<arrow::Value>>> {
+    page_start: i64,
+) -> Result<ScannedRows> {
     let cx = &c.scan;
     let sb = arrow_schema_bytes(schema, md, cx).ok();
     let env = c.env();
     let mut rows = Vec::new();
+    let at = |rows: &Vec<Vec<arrow::Value>>| {
+        page_start.saturating_add(i64::try_from(rows.len()).unwrap_or(i64::MAX))
+    };
     for l in links {
         let TValue::Struct(l) = l else {
             return Err(malformed("result link of the wrong type"));
@@ -2586,14 +2656,28 @@ fn cloud_fetch_rows(
                         "CloudFetch: failed to download link at offset {start} row count {count}, reason: {e}"
                     ),
                 );
-                return Err(e);
+                if e.is_unsupported() {
+                    return Err(e);
+                }
+                let at = at(&rows);
+                return Ok((rows, Some(batch_error(e, at))));
             }
         };
         // The downloaded file is a whole IPC stream; Go replaces its schema with the
         // metadata schema when the field counts agree (names only).
         let _ = &sb;
-        let (fields, records) = arrow::with_big_stack(|| arrow::read_records(&data))?;
-        if fields.len() > schema.len() {
+        let read = arrow::with_big_stack(|| {
+            arrow::read_records(&data).map(|(fields, records)| (fields.len(), records))
+        });
+        let (nfields, records) = match read {
+            Ok(x) => x,
+            Err(e) if e.is_unsupported() => return Err(e),
+            Err(e) => {
+                let at = at(&rows);
+                return Ok((rows, Some(batch_error(e, at))));
+            }
+        };
+        if nfields > schema.len() && records.iter().any(|r| r.num_rows > 0) {
             return Err(Error::Unsupported(godiag::crash::index_out_of_range(
                 schema.len(),
                 schema.len(),
@@ -2616,14 +2700,14 @@ fn cloud_fetch_rows(
                 n += 1;
             }
         }
-        if n != count {
-            return Err(malformed(
-                "CloudFetch file with fewer rows than its link declares",
-            ));
+        if n < count {
+            // The rows the file lacks are in no batch: loadBatchFor reads on to io.EOF.
+            let at = at(&rows);
+            return Ok((rows, Some(batch_error(Error::Go("EOF".into()), at))));
         }
     }
     let _ = env;
-    Ok(rows)
+    Ok((rows, None))
 }
 
 fn cloud_fetch_download(

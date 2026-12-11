@@ -218,7 +218,7 @@ impl Transport for Fake {
             .unwrap_or_default();
         let body_norm = if ct.starts_with("application/x-www-form-urlencoded") {
             match parse_query(&body_s) {
-                Ok((vals, false)) => {
+                (vals, None) => {
                     let mut out = Values::default();
                     for (k, vs) in &vals.0 {
                         for v in vs {

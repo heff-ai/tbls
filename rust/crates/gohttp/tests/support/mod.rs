@@ -306,6 +306,11 @@ fn raw(name: &str) -> Option<&'static [u8]> {
         "http2-version" => b"HTTP/2.0 200 OK\r\nContent-Length: 0\r\n\r\n",
         "http-1-2" => b"HTTP/1.2 200 OK\r\nContent-Length: 0\r\n\r\n",
         "non-ascii-header" => b"HTTP/1.1 200 OK\r\nX-U: caf\xc3\xa9\r\nContent-Length: 0\r\n\r\n",
+        "trailer-announced" => b"HTTP/1.1 200 OK\r\nTrailer: X-T, x-other\r\nTrailer: X-T\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nok\r\n0\r\nX-T: v\r\n\r\n",
+        "trailer-bad-key" => b"HTTP/1.1 200 OK\r\nTrailer: X-A, content-length\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nok\r\n0\r\n\r\n",
+        "trailer-unchunked" => b"HTTP/1.1 200 OK\r\nTrailer: X-T\r\nContent-Length: 2\r\n\r\nok",
+        "switching-101" => b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: x-test\r\nConnection: Upgrade\r\n\r\nraw stream bytes",
+        "final-417" => b"HTTP/1.1 417 Expectation Failed\r\nContent-Length: 1\r\n\r\nx",
         "gzip-badheader" => b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 4\r\n\r\nnope",
         "gzip-empty" => b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 0\r\n\r\n",
         "gzip-uppercase" => b"HTTP/1.1 200 OK\r\nContent-Encoding: GZIP\r\nContent-Length: 4\r\n\r\nnope",
@@ -648,7 +653,16 @@ fn handle_socks(mut c: TcpStream, mode: &'static str) {
             }
             usize::from(l[0])
         }
-        _ => return,
+        _ => {
+            // Not a SOCKS5 request (an HTTP client that took this for an HTTP proxy): end
+            // the stream with a FIN after what was written, then drain, so the client reads
+            // the reply and EOF (closing with unread input would reset the connection).
+            let _ = c.shutdown(std::net::Shutdown::Write);
+            let _ = c.set_read_timeout(Some(Duration::from_millis(500)));
+            let mut sink = [0u8; 4096];
+            while matches!(c.read(&mut sink), Ok(n) if n > 0) {}
+            return;
+        }
     };
     let mut addr = vec![0u8; skip + 2];
     if c.read_exact(&mut addr).is_err() {

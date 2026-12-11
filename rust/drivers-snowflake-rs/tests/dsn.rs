@@ -16,8 +16,8 @@ fn b(v: Bool) -> i64 {
     }
 }
 
-fn d(v: std::time::Duration) -> String {
-    duration_string(v.as_nanos() as i64)
+fn d(v: drivers_snowflake_rs::godur::GoDur) -> String {
+    duration_string(v.0)
 }
 
 fn cfg_json(c: &config::Config) -> Value {

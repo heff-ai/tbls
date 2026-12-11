@@ -53,12 +53,24 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 name = "azidentity"
 version = "0.1.0"
 dependencies = [
+ "base64",
+ "cbc",
+ "cipher",
+ "des",
  "getrandom 0.4.4",
+ "goexec",
  "gohttp",
  "gojson",
+ "gostdio",
+ "gosys",
+ "hmac",
+ "rc2",
  "rsa",
  "serde_json",
+ "sha1",
  "sha2",
+ "tbls-expr",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -66,6 +78,12 @@ name = "base16ct"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd307490d624467aa6f74b0eabb77633d1f758a7b25f12bceb0b22e08d9726f6"
+
+[[package]]
+name = "base64"
+version = "0.22.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "base64ct"
@@ -87,6 +105,24 @@ checksum = "b0f73270c90b44a606fe795a9343b4dcdde2ba004e100a2657480afc6c70dfd7"
 dependencies = [
  "hybrid-array",
  "zeroize",
+]
+
+[[package]]
+name = "block-padding"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "710f1dd022ef4e93f8a438b4ba958de7f64308434fa6a87104481645cc30068b"
+dependencies = [
+ "hybrid-array",
+]
+
+[[package]]
+name = "cbc"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce2dc9ee5f88d11e0beb842c88b33c8a5cf0d1329c4b19494af42b07dbfe8896"
+dependencies = [
+ "cipher",
 ]
 
 [[package]]
@@ -268,6 +304,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "des"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "916a94e407b54f9034d71dd748234cd1e516ced6284009906ae246f177eafe5a"
+dependencies = [
+ "cipher",
+]
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -409,6 +454,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "goexec"
+version = "0.1.0"
+dependencies = [
+ "gojson",
+ "gosys",
+ "libc",
+ "nix",
+]
+
+[[package]]
 name = "gohttp"
 version = "0.1.0"
 dependencies = [
@@ -417,6 +472,7 @@ dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.4",
  "gonet",
+ "gosys",
  "miniz_oxide",
  "ml-kem",
  "p256",
@@ -428,6 +484,7 @@ dependencies = [
  "rustls-rustcrypto",
  "sha1",
  "sha2",
+ "windows-sys 0.101.0",
  "x25519-dalek",
 ]
 
@@ -443,6 +500,7 @@ dependencies = [
  "gosys",
  "libc",
  "nix",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -450,12 +508,22 @@ name = "goslog"
 version = "0.1.0"
 dependencies = [
  "gojson",
+ "gostdio",
+]
+
+[[package]]
+name = "gostdio"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
 ]
 
 [[package]]
 name = "gosys"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "windows-sys 0.101.0",
 ]
 
@@ -522,6 +590,7 @@ version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
 dependencies = [
+ "block-padding",
  "hybrid-array",
 ]
 
@@ -787,6 +856,15 @@ name = "rand_core"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
+
+[[package]]
+name = "rc2"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ceda21af1ae61033b63175653a1af86cae399d79cd03ca80ba347eb3a6c4a7fe"
+dependencies = [
+ "cipher",
+]
 
 [[package]]
 name = "rfc6979"
@@ -1080,6 +1158,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tbls-expr"
+version = "0.1.0"
+dependencies = [
+ "gosys",
 ]
 
 [[package]]

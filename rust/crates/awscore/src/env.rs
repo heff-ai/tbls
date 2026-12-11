@@ -49,7 +49,7 @@ impl Env {
                 .rev()
                 .find(|(k, _)| k == key)
                 .map(|(_, v)| v.clone()),
-            None => std::env::var_os(key).map(|v| v.to_string_lossy().into_owned()),
+            None => std::env::var_os(key).map(|v| escape_os(&v)),
         }
     }
 
@@ -70,25 +70,87 @@ impl Env {
     pub fn get(&self, key: &str) -> String {
         self.lookup(key).unwrap_or_default()
     }
+}
 
-    /// The name of a process environment variable this crate may read (`AWS_*`, the home
-    /// directory variables, `REQUEST_METHOD`, `_X_AMZN_TRACE_ID`) whose value is not UTF-8.
-    /// [`Env::lookup`] can only hand such a value on with replacement characters, where Go
-    /// uses the bytes (paths it opens and prints, header values), so the caller declines.
-    /// `None` for a fixed or given base.
-    pub fn non_utf8_var(&self) -> Option<String> {
-        if self.base.is_some() {
-            return None;
+/// The first of the 256 code points (U+10FF00..=U+10FFFF, private use) that carry the bytes
+/// of a process environment value that are not UTF-8.
+const ESC_BASE: u32 = 0x10_FF00;
+
+/// A process environment value as a `String`: valid UTF-8 as is; on Unix each byte of an
+/// invalid sequence becomes one private-use escape, which [`os_path`] turns back into the
+/// byte (Go keeps the bytes: paths it opens). Elsewhere replacement characters.
+pub fn escape_os(v: &std::ffi::OsStr) -> String {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        let mut out = String::new();
+        for chunk in v.as_bytes().utf8_chunks() {
+            out.push_str(chunk.valid());
+            for &b in chunk.invalid() {
+                out.push(char::from_u32(ESC_BASE + u32::from(b)).unwrap_or('\u{FFFD}'));
+            }
         }
-        std::env::vars_os().find_map(|(k, v)| {
-            let k = k.to_str()?;
-            let read = k.starts_with("AWS_")
-                || matches!(
-                    k,
-                    "HOME" | "USERPROFILE" | "REQUEST_METHOD" | "_X_AMZN_TRACE_ID"
-                );
-            let overlaid = self.overlay.iter().any(|(o, _)| o == k);
-            (read && !overlaid && v.to_str().is_none()).then(|| k.to_string())
-        })
+        out
+    }
+    #[cfg(not(unix))]
+    {
+        v.to_string_lossy().into_owned()
+    }
+}
+
+/// The OS path Go opens for `p`: escapes from [`escape_os`] back to their bytes.
+pub fn os_path(p: &str) -> std::path::PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt as _;
+        if !p.chars().any(is_escape) {
+            return std::path::PathBuf::from(p);
+        }
+        let mut b = Vec::with_capacity(p.len());
+        for c in p.chars() {
+            if is_escape(c) {
+                b.push((u32::from(c) - ESC_BASE) as u8);
+            } else {
+                let mut buf = [0u8; 4];
+                b.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+            }
+        }
+        std::path::PathBuf::from(std::ffi::OsString::from_vec(b))
+    }
+    #[cfg(not(unix))]
+    {
+        std::path::PathBuf::from(p)
+    }
+}
+
+/// `s` as printed: escapes from [`escape_os`] as U+FFFD (Go writes the raw bytes; the
+/// printing layer carries text).
+pub fn shown(s: &str) -> String {
+    if !s.chars().any(is_escape) {
+        return s.to_string();
+    }
+    s.chars()
+        .map(|c| if is_escape(c) { '\u{FFFD}' } else { c })
+        .collect()
+}
+
+fn is_escape(c: char) -> bool {
+    u32::from(c) >= ESC_BASE
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_values_keep_their_bytes_for_paths() {
+        use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
+        let raw = b"/tmp/caf\xe9/x".to_vec();
+        let v = std::ffi::OsString::from_vec(raw.clone());
+        let s = escape_os(&v);
+        assert_eq!(os_path(&s).as_os_str().as_bytes(), raw.as_slice());
+        assert_eq!(shown(&s), "/tmp/caf\u{FFFD}/x");
+        assert_eq!(os_path("/plain").to_str(), Some("/plain"));
     }
 }

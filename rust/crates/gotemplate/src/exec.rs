@@ -10,36 +10,9 @@ use std::rc::Rc;
 
 /// Go `maxExecDepth`.
 const GO_MAX_EXEC_DEPTH: usize = 100_000;
-/// Stack kept free below the deepest frame checked by `enter` (one nesting level takes at
-/// most 6.2 KiB in a debug build, measured).
-const STACK_MARGIN: usize = 64 << 10;
-/// The stack execution may use unless the caller says more ([`set_stack_budget`]): an 8 MiB
-/// thread (Linux and macOS main threads) less 1 MiB for the caller's own frames.
-const DEFAULT_STACK_BUDGET: usize = 7 << 20;
-
-/// The address of a local of this frame: how deep the stack is (it grows down on every
-/// supported target).
-#[inline(never)]
-fn stack_position() -> usize {
-    let marker = 0u8;
-    std::hint::black_box(std::ptr::addr_of!(marker)) as usize
-}
-
-/// Without [`set_stack_budget`], `{{template}}` invocations nest at most this deep (about
-/// 1.9 MiB of stack in a debug build, so a 2 MiB thread, as Rust's test threads, holds it).
-const DEFAULT_TEMPLATE_DEPTH: usize = 300;
-
-thread_local! {
-    static STACK_BUDGET: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
-}
-
-/// Tell this thread's executions how much stack they may use (Go grows its stack up to
-/// 1 GB, so `{{template}}` recursion reaches `maxExecDepth` = 100,000). A caller running
-/// templates on a thread with a large stack sets it; nesting beyond the budget is not
-/// executed (it would overflow the stack).
-pub fn set_stack_budget(bytes: usize) {
-    STACK_BUDGET.with(|b| b.set(Some(bytes)));
-}
+/// Stack one nesting level of execution takes at most (6.2 KiB in a debug build, measured),
+/// with room for the leaf work below the last check (`gostack::MARGIN` comes on top).
+const STACK_PER_LEVEL: usize = 64 << 10;
 
 enum Ctl {
     Err(Error),
@@ -117,11 +90,6 @@ struct State<'t, 'a> {
     node: NodeRef<'t>,
     vars: Vec<(String, V<'a>)>,
     depth: usize,
-    /// [`stack_position`] when execution started.
-    stack_base: usize,
-    budget: Option<usize>,
-    /// Template invocation depth this thread's stack holds.
-    max_depth: usize,
     out: String,
 }
 
@@ -145,12 +113,6 @@ pub(crate) fn execute<'a>(t: &Template<'a>, data: V<'a>) -> (String, Option<Erro
         node: NodeRef::None,
         vars: vec![("$".into(), data.clone())],
         depth: 0,
-        stack_base: stack_position(),
-        budget: STACK_BUDGET.with(std::cell::Cell::get),
-        max_depth: match STACK_BUDGET.with(std::cell::Cell::get) {
-            Some(_) => GO_MAX_EXEC_DEPTH,
-            None => DEFAULT_TEMPLATE_DEPTH,
-        },
         out: String::new(),
     };
     let r = s.walk_list(data, &tree.root);
@@ -166,9 +128,13 @@ pub(crate) fn execute<'a>(t: &Template<'a>, data: V<'a>) -> (String, Option<Erro
     (s.out, err)
 }
 
+/// An error from printing or a map lookup: printing fails only on this port's internal
+/// errors (`CallErr::Go` here) or on a caller's data that cannot produce a value
+/// (`CallErr::Unsupported`, passed on).
 fn unsupported(e: CallErr) -> Ctl {
     match e {
-        CallErr::Go(m) | CallErr::Unsupported(m) => Ctl::Err(Error::Unsupported(m)),
+        CallErr::Go(m) => Ctl::Err(Error::Go(m)),
+        CallErr::Unsupported(m) => Ctl::Err(Error::Unsupported(m)),
     }
 }
 
@@ -188,10 +154,9 @@ impl<'t, 'a> State<'t, 'a> {
         let parse_name = &self.tmpl.name;
         let pos = self.node.pos();
         let text = &self.tmpl.text[..pos.min(self.tmpl.text.len())];
-        let byte_num = match text.rfind('\n') {
-            None => pos,
-            Some(i) => pos - (i + 1),
-        };
+        // Go's byte offset in the line (`gobytes` escapes are one byte each).
+        let line_start = text.rfind('\n').map_or(0, |i| i + 1);
+        let byte_num = crate::gobytes::go_len(&text[line_start..]);
         let line_num = 1 + text.matches('\n').count();
         let context = self.node.string(self.delims);
         Ctl::Err(Error::Go(format!(
@@ -240,13 +205,14 @@ impl<'t, 'a> State<'t, 'a> {
         self.out.push_str(s);
     }
 
-    /// Whether one more nesting level fits the stack budget.
+    /// One more nesting level. Go grows the goroutine's stack up to 1 GB; this port recurses
+    /// on the thread's stack (the front door's has 1 GiB) and, where it is used up, reports
+    /// Go's fatal `stack overflow` (D7, recorded with `godiag::crash`).
     fn enter(&self) -> R<()> {
-        let used = self.stack_base.saturating_sub(stack_position());
-        if used.saturating_add(STACK_MARGIN) > self.budget.unwrap_or(DEFAULT_STACK_BUDGET) {
-            return Err(Ctl::Err(Error::Unsupported(
-                "template nesting deeper than this thread's stack budget (gotemplate::set_stack_budget)".into(),
-            )));
+        if !gostack::has_room(STACK_PER_LEVEL) {
+            return Err(Ctl::Err(
+                Error::Unsupported(godiag::crash::stack_overflow()),
+            ));
         }
         Ok(())
     }
@@ -461,11 +427,6 @@ impl<'t, 'a> State<'t, 'a> {
                 "exceeded maximum template depth ({GO_MAX_EXEC_DEPTH})"
             )));
         }
-        if self.depth >= self.max_depth {
-            return Err(Ctl::Err(Error::Unsupported(
-                "template invocations deeper than this thread's stack holds (gotemplate::set_stack_budget)".into(),
-            )));
-        }
         let dot = self.eval_pipeline(dot, pipe)?;
         let saved_vars = std::mem::replace(&mut self.vars, vec![("$".into(), dot.clone())]);
         let saved_name = self.name;
@@ -554,7 +515,7 @@ impl<'t, 'a> State<'t, 'a> {
             Arg::Dot { .. } => Ok(dot),
             Arg::Nil { .. } => Err(self.errorf("nil is not a command".into())),
             Arg::Number(n) => self.ideal_constant(first, n),
-            Arg::String { text, .. } => Ok(Some(Val::string(text))),
+            Arg::String { text, .. } => Ok(Some(Val::engine_string(text))),
             _ => Err(self.errorf(format!(
                 "can't evaluate command {}",
                 crate::lex::go_quote(&first.string(self.delims))
@@ -781,7 +742,7 @@ impl<'t, 'a> State<'t, 'a> {
                             self.errorf(format!("{field_name} is not a method but has arguments"))
                         );
                     }
-                    let k = Val::string(field_name);
+                    let k = Val::engine_string(field_name);
                     let result = funcs::map_lookup(&receiver, &k).map_err(unsupported)?;
                     if result.is_none() {
                         match self.tmpl.missing_key {
@@ -790,9 +751,12 @@ impl<'t, 'a> State<'t, 'a> {
                                 let et = receiver.ty.elem.clone();
                                 return match et.and_then(|t| Val::zero(&t)) {
                                     Some(z) => Ok(Some(z)),
-                                    None => Err(Ctl::Err(Error::Unsupported(
-                                        "zero value of a struct map element".into(),
-                                    ))),
+                                    None => Err(Ctl::Err(Error::Go(match receiver.ty.elem.as_ref() {
+                                        Some(t) => match funcs::no_field_types(t) {
+                                            CallErr::Go(m) | CallErr::Unsupported(m) => m,
+                                        },
+                                        None => "gotemplate: internal error: map without an element type".into(),
+                                    }))),
                                 };
                             }
                             MissingKey::Error => {
@@ -1136,7 +1100,7 @@ impl<'t, 'a> State<'t, 'a> {
             Arg::Bool { val, .. } => Ok(Some(Val::bool_(*val))),
             Arg::Dot { .. } => Ok(dot),
             Arg::Number(num) => self.ideal_constant(n, num),
-            Arg::String { text, .. } => Ok(Some(Val::string(text))),
+            Arg::String { text, .. } => Ok(Some(Val::engine_string(text))),
             Arg::Nil { .. } => Err(self.errorf("evalEmptyInterface: nil (can't happen)".into())),
             _ => Err(self.errorf(format!(
                 "can't handle assignment of {} to empty interface argument",

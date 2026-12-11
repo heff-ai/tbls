@@ -1,0 +1,1 @@
+{"name":"s","tables":[{"name":"t","type":"T","columns":[{"name":"a","type":"int","nullable":false}]}],"viewpoints":[{"name":"v","desc":"d","tables":["t"],"groups":[null]}]}

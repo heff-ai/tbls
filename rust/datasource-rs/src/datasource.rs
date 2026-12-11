@@ -337,6 +337,15 @@ fn analyze_impl(
         "clickhouse" => (DriverKind::Clickhouse, splitted[1]),
         other => return Err(Error::go(format!("unsupported driver '{other}'"))),
     };
+    if kind == DriverKind::Sqlite && crate::gobytes::has_escapes(&opened.dsn) {
+        // A file name holding bytes that are not UTF-8 (`sq:/tmp/a%FF.db`): drivers-sqlite-rs
+        // opens the UTF-8 of the escapes, which would open or create another file than Go's
+        // (cmd-rs stops escaped runs here for the same reason). Lifted once drivers-sqlite-rs
+        // opens `gobytes::unescape(name)` (P4) and cmd-rs prints such runs as Go's bytes (P1).
+        return Err(Error::unsupported(
+            "sqlite: a database path that is not UTF-8 (drivers-sqlite-rs opens UTF-8 names)",
+        ));
+    }
     Ok(Analysis::Sql(Box::new(SqlTarget {
         panic_after_ping,
         kind,
@@ -466,40 +475,19 @@ pub fn go_exit_status_message(status: std::process::ExitStatus) -> Result<String
         .unwrap_or_else(|| format!("exit status {}", status.code().unwrap_or(-1))))
 }
 
-/// The first character of the escapes standing for PATH bytes that are not UTF-8.
-#[cfg(unix)]
-const PATH_ESCAPE_BASE: u32 = 0x10FF00;
-
-/// `os.Getenv("PATH")`. On Unix a value that is not UTF-8 is kept losslessly: each byte
-/// Go's `utf8.DecodeRune` rejects becomes U+10FF00 + byte (the convention of
-/// `config_rs::argbytes`), and [`look_path`] turns candidates back into bytes.
+/// `os.Getenv("PATH")`. On Unix a value that is not UTF-8 is kept losslessly in the escaped
+/// form of [`crate::gobytes`] (the convention of `config_rs::argbytes`, collision-free), and
+/// [`look_path`] turns candidates back into bytes.
 fn path_env() -> String {
-    match std::env::var_os("PATH") {
-        None => String::new(),
-        Some(v) => match v.into_string() {
-            Ok(p) => p,
-            Err(raw) => escape_os(&raw),
-        },
-    }
+    std::env::var_os("PATH")
+        .map(|v| escape_os(&v))
+        .unwrap_or_default()
 }
 
 #[cfg(unix)]
 fn escape_os(raw: &std::ffi::OsStr) -> String {
     use std::os::unix::ffi::OsStrExt;
-    let b = raw.as_bytes();
-    let mut out = String::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        let (c, w) = gojson::decode_rune(b.get(i..).unwrap_or_default());
-        let byte = b.get(i).copied().unwrap_or(0);
-        if c == '\u{FFFD}' && w == 1 && byte >= 0x80 {
-            out.push(char::from_u32(PATH_ESCAPE_BASE + u32::from(byte)).unwrap_or('\u{FFFD}'));
-        } else {
-            out.push(c);
-        }
-        i += w.max(1);
-    }
-    out
+    crate::gobytes::escape(raw.as_bytes())
 }
 
 #[cfg(not(unix))]
@@ -512,17 +500,7 @@ fn escape_os(raw: &std::ffi::OsStr) -> String {
 #[cfg(unix)]
 fn unescape_os(s: &str) -> std::ffi::OsString {
     use std::os::unix::ffi::OsStringExt;
-    let mut out = Vec::with_capacity(s.len());
-    for c in s.chars() {
-        let v = u32::from(c);
-        if (PATH_ESCAPE_BASE + 0x80..=PATH_ESCAPE_BASE + 0xFF).contains(&v) {
-            out.push(u8::try_from(v - PATH_ESCAPE_BASE).unwrap_or(0));
-        } else {
-            let mut buf = [0u8; 4];
-            out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
-        }
-    }
-    std::ffi::OsString::from_vec(out)
+    std::ffi::OsString::from_vec(crate::gobytes::unescape(s))
 }
 
 /// os/exec `findExecutable` for a path that is not UTF-8: a regular file (not a directory)
@@ -553,7 +531,7 @@ fn look_path(file: &str, path_env: &str) -> Option<Found> {
     for dir in path_env.split(':') {
         let dir = if dir.is_empty() { "." } else { dir };
         let p = gopath::join(&[dir, file]);
-        if p.chars().any(|c| u32::from(c) >= PATH_ESCAPE_BASE + 0x80) {
+        if crate::gobytes::has_escapes(&p) {
             if find_executable_os(&unescape_os(&p)) {
                 return Some(Found::Bytes(p));
             }
@@ -584,7 +562,7 @@ pub fn analyze_with_ext_driver(urlstr: &str, path_env: &str) -> Result<Analysis>
         // so the match always holds a separator.
         Some(Found::Path(bin)) if cfg!(unix) && !bin.contains('/') => Err(Error::go(format!(
             "exec: {}: cannot run executable found relative to current directory",
-            crate::goquote::go_quote(&bin)?
+            crate::goquote::go_quote_go(&bin)?
         ))),
         Some(Found::Path(bin)) => Ok(Analysis::ExtDriver {
             bin,
@@ -809,7 +787,7 @@ fn canonicalize_sqlserver_keys(values: &mut Values, raw_query: &str) -> Result<(
         if values.contains_key(&lk) {
             return Err(Error::go(format!(
                 "connection string key {} provided more than once (keys are case-insensitive)",
-                crate::goquote::go_quote(&k)?
+                crate::goquote::go_quote_go(&k)?
             )));
         }
         if let Some(v) = values.remove(&k) {
@@ -1049,6 +1027,26 @@ mod tests {
         let esc = escape_os(raw);
         assert_eq!(unescape_os(&esc), raw);
         assert_eq!(look_path("tbls-driver-zz", &esc), None);
+    }
+
+    /// Formerly declined: percent-decoded bytes that are not UTF-8 reach the driver DSN as
+    /// Go's bytes (`gobytes` escapes); a SQLite file name holding them stops (see `analyze`).
+    #[test]
+    fn percent_decoded_bytes_in_driver_dsns() {
+        let a = analyze(&Dsn::new("pg://h/db?application_name=a%FFb")).unwrap();
+        let Analysis::Sql(t) = a else { panic!("{a:?}") };
+        assert_eq!(
+            crate::gobytes::unescape(&t.driver_dsn),
+            b"application_name=a\xffb dbname=db host=h"
+        );
+        let a = analyze(&Dsn::new("my://u:p%E9@h/db?x=%FF")).unwrap();
+        let Analysis::Sql(t) = a else { panic!("{a:?}") };
+        assert_eq!(t.driver_dsn, "u:p\u{10FFE9}@tcp(h)/db?x=%FF");
+        assert!(
+            analyze(&Dsn::new("sq:/tmp/x%FF.db"))
+                .unwrap_err()
+                .is_unsupported()
+        );
     }
 
     /// D8-free Unicode case mapping of DSN keys (formerly declined): Go's simple mappings.

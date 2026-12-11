@@ -37,7 +37,11 @@ pub(crate) enum ToolErr {
 }
 
 /// What `shellExec` runs; tests substitute their own (as azidentity's tests set `exec`).
-pub(crate) type Executor = fn(cred: &str, command: &str, env: &[(String, String)]) -> std::result::Result<Vec<u8>, ToolErr>;
+pub(crate) type Executor = fn(
+    cred: &str,
+    command: &str,
+    env: &[(String, String)],
+) -> std::result::Result<Vec<u8>, ToolErr>;
 
 /// The `exec.ExitError` / start error of a finished command.
 struct RunOutcome {
@@ -78,7 +82,11 @@ fn os_string(b: &[u8]) -> std::ffi::OsString {
 
 /// `buildCmd` (Unix): `exec.CommandContext(ctx, "/bin/sh", "-c", command)`, `Dir = "/bin"`.
 #[cfg(not(windows))]
-fn build_cmd(_cred: &str, command: &str, _env: Getenv<'_>) -> std::result::Result<Command, ToolErr> {
+fn build_cmd(
+    _cred: &str,
+    command: &str,
+    _env: Getenv<'_>,
+) -> std::result::Result<Command, ToolErr> {
     let mut c = Command::new("/bin/sh");
     c.arg("-c").arg(command).current_dir("/bin");
     Ok(c)
@@ -122,7 +130,9 @@ fn run(mut cmd: Command) -> RunOutcome {
                 {
                     format!(
                         "chdir {}: {}",
-                        cmd.get_current_dir().map(|d| d.display().to_string()).unwrap_or_default(),
+                        cmd.get_current_dir()
+                            .map(|d| d.display().to_string())
+                            .unwrap_or_default(),
                         gosys::errno::io_errno_text(&e).unwrap_or_else(|| e.to_string())
                     )
                 }
@@ -161,8 +171,18 @@ fn run(mut cmd: Command) -> RunOutcome {
         });
         rx
     };
-    let out_rx = reader(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
-    let err_rx = reader(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
+    let out_rx = reader(
+        child
+            .stdout
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
+    );
+    let err_rx = reader(
+        child
+            .stderr
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
+    );
     let deadline = Instant::now() + CLI_TIMEOUT;
     let mut killed = false;
     let status = loop {
@@ -219,7 +239,11 @@ fn run(mut cmd: Command) -> RunOutcome {
 }
 
 /// `shellExec`.
-pub(crate) fn shell_exec(cred: &str, command: &str, env: Getenv<'_>) -> std::result::Result<Vec<u8>, ToolErr> {
+pub(crate) fn shell_exec(
+    cred: &str,
+    command: &str,
+    env: Getenv<'_>,
+) -> std::result::Result<Vec<u8>, ToolErr> {
     let cmd = build_cmd(cred, command, env)?;
     let o = run(cmd);
     if o.wait_delay && !o.stdout.is_empty() {
@@ -310,7 +334,9 @@ fn decode_fields(b: &[u8], fields: &[(&str, Kind)]) -> std::result::Result<Vec<V
         ));
     };
     for (i, (name, kind)) in fields.iter().enumerate() {
-        let Some(x) = go_field(&o, name) else { continue };
+        let Some(x) = go_field(&o, name) else {
+            continue;
+        };
         let ok = match (kind, x) {
             (_, Value::Null) => true,
             (Kind::Str, Value::String(_)) => true,
@@ -362,7 +388,7 @@ fn s(v: &Value) -> String {
 fn valid_scope(scope: &str) -> bool {
     scope
         .chars()
-        .all(|r| r.is_alphanumeric() || matches!(r, '.' | '-' | '_' | '/' | ':'))
+        .all(|r| alphanumeric(r) || matches!(r, '.' | '-' | '_' | '/' | ':'))
 }
 
 /// A developer-tool credential (the options go-mssqldb and `DefaultAzureCredential` set).
@@ -383,9 +409,9 @@ fn exec(t: &Tool, command: &str, env: Getenv<'_>) -> std::result::Result<Vec<u8>
     }
 }
 
-/// `alphanumeric` of azidentity (`unicode.IsLetter || unicode.IsDigit`).
+/// `alphanumeric` of azidentity (ASCII letters and digits).
 fn alphanumeric(r: char) -> bool {
-    r.is_alphabetic() || r.is_numeric()
+    r.is_ascii_alphanumeric()
 }
 
 /// `NewAzureCLICredential`'s subscription check (go-mssqldb sets no subscription).
@@ -404,7 +430,11 @@ pub(crate) fn check_subscription(sub: &str) -> std::result::Result<(), String> {
 
 /// `GetToken` of the three tools: the access token, or the error (`unavailableIfInDAC`
 /// applied).
-pub(crate) fn get_token(t: &Tool, scope: &str, env: Getenv<'_>) -> std::result::Result<String, ToolErr> {
+pub(crate) fn get_token(
+    t: &Tool,
+    scope: &str,
+    env: Getenv<'_>,
+) -> std::result::Result<String, ToolErr> {
     let r = get_token_inner(t, scope, env);
     match r {
         Err(ToolErr::Unavailable(m)) => Err(ToolErr::Unavailable(m)),
@@ -599,7 +629,11 @@ mod tests {
 
     #[test]
     fn az_command_and_token() {
-        fn ex(_: &str, command: &str, _: &[(String, String)]) -> std::result::Result<Vec<u8>, ToolErr> {
+        fn ex(
+            _: &str,
+            command: &str,
+            _: &[(String, String)],
+        ) -> std::result::Result<Vec<u8>, ToolErr> {
             assert_eq!(
                 command,
                 "az account get-access-token -o json --resource https://database.windows.net/"
@@ -628,7 +662,11 @@ mod tests {
 
     #[test]
     fn azd_command_and_errors() {
-        fn ex(_: &str, command: &str, _: &[(String, String)]) -> std::result::Result<Vec<u8>, ToolErr> {
+        fn ex(
+            _: &str,
+            command: &str,
+            _: &[(String, String)],
+        ) -> std::result::Result<Vec<u8>, ToolErr> {
             assert_eq!(
                 command,
                 "azd auth token -o json --no-prompt --scope https://x/.default --tenant-id t1"
@@ -637,20 +675,21 @@ mod tests {
         }
         let mut t = tool(CRED_AZD, ex);
         t.tenant = "t1".into();
-        assert_eq!(get_token(&t, "https://x/.default", &no_env).ok().as_deref(), Some("tok"));
         assert_eq!(
-            extract_azd_error("x\n{\"error\":\"bad\"}\n"),
-            "bad"
+            get_token(&t, "https://x/.default", &no_env).ok().as_deref(),
+            Some("tok")
         );
-        assert_eq!(
-            extract_azd_error("{\"data\":{\"message\":\" m \"}}"),
-            "m"
-        );
+        assert_eq!(extract_azd_error("x\n{\"error\":\"bad\"}\n"), "bad");
+        assert_eq!(extract_azd_error("{\"data\":{\"message\":\" m \"}}"), "m");
     }
 
     #[test]
     fn default_chain_makes_failures_unavailable() {
-        fn ex(cred: &str, _: &str, _: &[(String, String)]) -> std::result::Result<Vec<u8>, ToolErr> {
+        fn ex(
+            cred: &str,
+            _: &str,
+            _: &[(String, String)],
+        ) -> std::result::Result<Vec<u8>, ToolErr> {
             assert_eq!(cred, CRED_PWSH);
             Err(ToolErr::AuthFailed(NO_AZ_ACCOUNT_MODULE.into()))
         }
@@ -672,7 +711,9 @@ mod tests {
         }
         let t = tool(CRED_AZ, ex);
         match get_token(&t, "a b", &no_env) {
-            Err(ToolErr::Other(m)) => assert_eq!(m, r#"AzureCLICredential.GetToken(): invalid scope "a b""#),
+            Err(ToolErr::Other(m)) => {
+                assert_eq!(m, r#"AzureCLICredential.GetToken(): invalid scope "a b""#)
+            }
             other => panic!("{other:?}"),
         }
     }
@@ -680,10 +721,19 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn shell_exec_runs_in_bin_and_maps_exit_codes() {
-        let r = shell_exec(CRED_AZ, "pwd", &no_env);
-        assert_eq!(r.ok().map(|b| String::from_utf8_lossy(&b).trim().to_string()).as_deref(), Some("/bin"));
+        let r = shell_exec(CRED_AZ, "pwd -P", &no_env);
+        let bin = std::fs::canonicalize("/bin")
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
+        assert_eq!(
+            r.ok()
+                .map(|b| String::from_utf8_lossy(&b).trim().to_string()),
+            Some(bin)
+        );
         match shell_exec(CRED_AZ, "exit 127", &no_env) {
-            Err(ToolErr::Unavailable(m)) => assert_eq!(m, "AzureCLICredential: executable not found on path"),
+            Err(ToolErr::Unavailable(m)) => {
+                assert_eq!(m, "AzureCLICredential: executable not found on path")
+            }
             other => panic!("{other:?}"),
         }
         match shell_exec(CRED_AZ, "echo 'Please run az login' >&2; exit 1", &no_env) {
@@ -698,6 +748,11 @@ mod tests {
         let started = Instant::now();
         let r = shell_exec(CRED_AZ, "echo out; (sleep 3 &) ; exit 0", &no_env);
         assert!(started.elapsed() < Duration::from_secs(2));
-        assert_eq!(r.ok().map(|b| String::from_utf8_lossy(&b).trim().to_string()).as_deref(), Some("out"));
+        assert_eq!(
+            r.ok()
+                .map(|b| String::from_utf8_lossy(&b).trim().to_string())
+                .as_deref(),
+            Some("out")
+        );
     }
 }

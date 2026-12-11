@@ -122,6 +122,17 @@ pub static CREDENTIAL_SOURCE: StructDef = StructDef {
     ],
 };
 
+/// `externalaccount.AwsSecurityCredentials` (`var result *AwsSecurityCredentials`).
+pub static AWS_SECURITY_CREDENTIALS: StructDef = StructDef {
+    name: "AwsSecurityCredentials",
+    type_string: "externalaccount.AwsSecurityCredentials",
+    fields: &[
+        f("AccessKeyID", Ty::Str),
+        f("SecretAccessKey", Ty::Str),
+        f("Token", Ty::Str),
+    ],
+};
+
 pub static SA_IMPERSONATION_INFO: StructDef = StructDef {
     name: "ServiceAccountImpersonationInfo",
     type_string: "credsfile.ServiceAccountImpersonationInfo",
@@ -177,6 +188,23 @@ pub static IMPERSONATED_SA_FILE: StructDef = StructDef {
         f("delegates", Ty::StrSlice),
         f("scopes", Ty::StrSlice),
         f("source_credentials", Ty::Raw),
+        f("universe_domain", Ty::Str),
+    ],
+};
+
+/// `credsfile.GDCHServiceAccountFile`.
+pub static GDCH_SERVICE_ACCOUNT_FILE: StructDef = StructDef {
+    name: "GDCHServiceAccountFile",
+    type_string: "credsfile.GDCHServiceAccountFile",
+    fields: &[
+        f("type", Ty::Str),
+        f("format_version", Ty::Str),
+        f("project", Ty::Str),
+        f("name", Ty::Str),
+        f("ca_cert_path", Ty::Str),
+        f("private_key_id", Ty::Str),
+        f("private_key", Ty::Str),
+        f("token_uri", Ty::Str),
         f("universe_domain", Ty::Str),
     ],
 };

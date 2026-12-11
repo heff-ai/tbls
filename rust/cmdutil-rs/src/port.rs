@@ -65,7 +65,9 @@ pub use tbls_expr::Outcome;
 pub fn when_outcome(when: &str) -> Outcome {
     match when_outcome_bytes(when.as_bytes()) {
         tbls_expr::BytesOutcome::Bool(b) => Outcome::Bool(b),
-        tbls_expr::BytesOutcome::Error(e) => Outcome::Error(String::from_utf8_lossy(&e).into_owned()),
+        tbls_expr::BytesOutcome::Error(e) => {
+            Outcome::Error(String::from_utf8_lossy(&e).into_owned())
+        }
         tbls_expr::BytesOutcome::Crash(r) => Outcome::Unsupported(r),
     }
 }

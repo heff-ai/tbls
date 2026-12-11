@@ -22,7 +22,7 @@
 //! is tested on any platform with an in-memory keyring.
 
 use crate::credcache::{Spec, Store};
-use crate::errors::{Result, unsupported};
+use crate::errors::Result;
 
 /// `keyringServiceName`.
 pub const SERVICE: &str = "snowflake_credential_cache";
@@ -51,7 +51,8 @@ impl<K: Keyring> Store for KeyringStore<K> {
         match self.ring.get(&key) {
             None => Ok(String::new()),
             Some(d) => {
-                String::from_utf8(d).map_err(|_| unsupported("a keychain token that is not UTF-8"))
+                // string(data): the item's bytes as a Go string (ADR-018).
+                Ok(schema_rs::gostr::from_go_bytes(&d).into_owned())
             }
         }
     }

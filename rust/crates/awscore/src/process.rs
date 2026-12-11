@@ -11,7 +11,7 @@
 //! Every error is `process provider error: ...`. The credentials are only held in memory;
 //! nothing is logged or written.
 
-use gcpauth::gojson::{self, FieldDef, Kind as JKind, StructDef, Ty};
+use gcpauth::gojson::{self, FieldDef, StructDef, Ty};
 
 use crate::awscfg::Credentials;
 use crate::client::{OpError, OpResult};
@@ -33,7 +33,6 @@ pub fn retrieve(command: &str, env: &Env) -> OpResult<Credentials> {
 
 /// `executeCredentialProcess`: the stdout of a successful run.
 pub fn execute(command: &str, env: &Env, timeout: std::time::Duration) -> OpResult<Vec<u8>> {
-    let unsupported = |u: String| OpError::Unsupported(u);
     if command.is_empty() {
         // NewProvider("") leaves Args empty; credential_process = "" never gets here.
         return Err(provider_error(
@@ -54,7 +53,7 @@ pub fn execute(command: &str, env: &Env, timeout: std::time::Duration) -> OpResu
     let path = match goexec::command_path(shell, &env.get("PATH")) {
         Ok(p) => p,
         Err(goexec::Error::Go(t)) => return Err(start_err(t)),
-        Err(goexec::Error::Unsupported(u)) => return Err(unsupported(u)),
+        Err(goexec::Error::Unsupported(u)) => return Err(start_err(u)),
     };
     let environ = env.environ();
     let spec = goexec::Spec {
@@ -70,11 +69,11 @@ pub fn execute(command: &str, env: &Env, timeout: std::time::Duration) -> OpResu
         Ok(f) => f,
         Err(goexec::StartError::Go(t)) => return Err(start_err(t)),
         Err(goexec::StartError::Errno(n)) => {
-            let t = gosys::errno::errno_text(i64::from(n))
-                .ok_or_else(|| unsupported(format!("errno {n} text")))?;
+            // syscall.Errno.Error: the table text, else "errno N".
+            let t = gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
             return Err(start_err(format!("fork/exec {path}: {t}")));
         }
-        Err(goexec::StartError::Unsupported(u)) => return Err(unsupported(u)),
+        Err(goexec::StartError::Unsupported(u)) => return Err(start_err(u)),
     };
     if let Some(e) = f.wait_error() {
         if f.deadline_passed {
@@ -88,56 +87,6 @@ pub fn execute(command: &str, env: &Env, timeout: std::time::Duration) -> OpResu
         out = replace_all(&out, b"\\\"", b"\"");
     }
     Ok(out)
-}
-
-/// A record holding only the document's (last) `Expiration` member.
-fn expiration_only(out: &[u8]) -> gojson::Rec {
-    let mut raw = None;
-    if let JKind::Object(members) = gojson::parse_valid(out).kind {
-        for (k, v) in members {
-            if k.eq_ignore_ascii_case("expiration") {
-                raw = out.get(v.start..v.end).map(<[u8]>::to_vec);
-            }
-        }
-    }
-    let mut rec = gojson::Rec::default();
-    rec.vals.push(("Expiration", gojson::Val::Raw(raw)));
-    rec
-}
-
-/// When decoding failed: whether the failing member that comes first is `Expiration`
-/// (`Some(true)`: its error is the one Go reports), another field (`Some(false)`), or unclear
-/// (`None`: a non-ASCII member name `encoding/json` may fold onto a field).
-fn expiration_fails_first(out: &[u8]) -> Option<bool> {
-    let JKind::Object(members) = gojson::parse_valid(out).kind else {
-        return Some(false);
-    };
-    for (k, v) in members {
-        if !k.is_ascii() {
-            return None;
-        }
-        let k = k.to_ascii_lowercase();
-        let bad = match k.as_str() {
-            "expiration" => match &v.kind {
-                JKind::Null => false,
-                JKind::String(s) => gcpauth::gotime::parse_rfc3339(s).is_err(),
-                _ => true,
-            },
-            "version" => match &v.kind {
-                JKind::Null => false,
-                JKind::Number(n) => n.parse::<i64>().is_err(),
-                _ => true,
-            },
-            "accesskeyid" | "secretaccesskey" | "sessiontoken" | "accountid" => {
-                !matches!(v.kind, JKind::Null | JKind::String(_))
-            }
-            _ => false,
-        };
-        if bad {
-            return Some(k == "expiration");
-        }
-    }
-    Some(false)
 }
 
 /// What replaces a secret value in an echoed process output (Go's `url.URL.Redacted` mask,
@@ -283,80 +232,36 @@ static RESPONSE: StructDef = StructDef {
         f("AccessKeyId", Ty::Str),
         f("SecretAccessKey", Ty::Str),
         f("SessionToken", Ty::Str),
-        f("Expiration", Ty::Raw),
+        f("Expiration", Ty::Time),
         f("AccountId", Ty::Str),
     ],
 };
 
 /// The JSON checks of `Provider.Retrieve`.
 pub fn parse_output(out: &[u8]) -> OpResult<Credentials> {
-    let unsupported = |u: String| Err(OpError::Unsupported(u));
     let parse_failed = |e: String| {
         // fmt %s of the raw output: the bytes as they are, except that the values of the
         // secret members (`SecretAccessKey`, `SessionToken`) are masked: Go prints them, the
-        // port never prints a secret (RULES, ADR-020 "Deviations").
+        // port never prints a secret (RULES, ADR-020 "Deviations"). The message is text:
+        // bytes that are not UTF-8 print as U+FFFD.
         let masked = mask_secret_members(out);
-        match std::str::from_utf8(&masked) {
-            Ok(o) => Err(provider_error(format!(
-                "parse failed of process output: {o}, error: {e}"
-            ))),
-            Err(_) => unsupported("credential_process output that is not UTF-8 in an error".into()),
-        }
+        Err(provider_error(format!(
+            "parse failed of process output: {}, error: {e}",
+            String::from_utf8_lossy(&masked)
+        )))
     };
     if let Err(t) = gojson::check_valid(out) {
-        if t == gojson::UNSUPPORTED_SYNTAX {
-            return unsupported("a JSON syntax error text that is not reproduced".into());
-        }
         return parse_failed(t);
     }
     // encoding/json (json/v2 underneath): the first failing member in document order is the
-    // error reported, a type error or the time.Parse error of `Expiration`.
+    // error reported, a type error or the time.Parse error of `Expiration` (`Ty::Time`).
     let rec = match gojson::unmarshal_struct(out, &RESPONSE) {
         Ok(r) => r,
-        Err(gojson::DecodeError::Go(t)) => match expiration_fails_first(out) {
-            Some(false) => return parse_failed(t),
-            Some(true) => {
-                // The Expiration error, below, is the first one: decode the rest leniently.
-                expiration_only(out)
-            }
-            None => {
-                return unsupported(
-                    "a credential_process output with a non-ASCII member name and an error".into(),
-                );
-            }
-        },
-        Err(gojson::DecodeError::Unsupported(u)) => return unsupported(u),
+        Err(gojson::DecodeError::Go(t)) | Err(gojson::DecodeError::Unsupported(t)) => {
+            return parse_failed(t);
+        }
     };
-    let expires = match rec.raw("Expiration") {
-        None => None,
-        Some(raw) => match gojson::parse_valid(&raw).kind {
-            JKind::Null => None,
-            JKind::String(s) => match gcpauth::gotime::parse_rfc3339(&s) {
-                // Nanoseconds beyond i64 (years before 1678 or after 2262) are clamped:
-                // the value only decides whether the credentials have expired.
-                Ok(t) => {
-                    Some(i64::try_from(t.0).unwrap_or(if t.0 < 0 { i64::MIN } else { i64::MAX }))
-                }
-                Err(Some(t)) => return parse_failed(t),
-                Err(None) => {
-                    return unsupported(format!(
-                        "a credential_process Expiration time.Parse may treat specially ({s})"
-                    ));
-                }
-            },
-            k => {
-                let what = match k {
-                    JKind::Number(_) => "number",
-                    JKind::Bool(_) => "bool",
-                    JKind::Array(_) => "array",
-                    _ => "object",
-                };
-                return parse_failed(format!(
-                    "json: cannot unmarshal {what} into Go struct field CredentialProcessResponse.Expiration of type time.Time"
-                ));
-            }
-        },
-    };
+    let expires = crate::endpointcreds::decoded_time(&rec.str("Expiration"));
     if rec.int("Version") != 1 {
         return Err(provider_error("wrong version in process output (not 1)"));
     }

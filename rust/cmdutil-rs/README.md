@@ -16,3 +16,8 @@ rust-anything diff .     # run the recorded cases against Rust
 rust-anything shadow .   # run both in the app, log mismatches
 rust-anything gate .     # fmt, clippy, tests, unsafe, API, diff
 ```
+
+Wave 11: `when_outcome_bytes` evaluates `IsAllowedToExecute` on Go's bytes (an expression that
+is not UTF-8 from an escaped run, `envMap()` from `os.Environ()` as bytes via goexec:
+startup environment, later duplicates dropped, entries without `=` skipped); `when_outcome`
+is the text form of it.

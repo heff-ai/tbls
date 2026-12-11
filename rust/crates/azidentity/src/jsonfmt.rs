@@ -2,16 +2,13 @@
 //! `jsontext.AppendFormat` with raw strings preserved) formats a response body.
 
 /// The indented body, or `None` when Go's `json.Indent` fails (the caller prints the body as
-/// it is), or `Err` when the body's text is not reproduced (invalid UTF-8).
-pub(crate) fn indent(src: &[u8]) -> Result<Option<String>, crate::Error> {
-    let Ok(text) = std::str::from_utf8(src) else {
-        return Err(crate::Error::Unsupported(
-            "a response body that is not UTF-8".into(),
-        ));
-    };
+/// it is). Bytes that are not UTF-8 inside strings are kept as replacement characters.
+pub(crate) fn indent(src: &[u8]) -> Option<String> {
     if gojson::check_valid(src).is_err() {
-        return Ok(None);
+        return None;
     }
+    let owned = String::from_utf8_lossy(src).into_owned();
+    let text = owned.as_str();
     let mut out = String::with_capacity(src.len() * 2);
     let mut depth = 0usize;
     let mut need_indent = false;
@@ -73,7 +70,7 @@ pub(crate) fn indent(src: &[u8]) -> Result<Option<String>, crate::Error> {
         }
     }
     out.push_str(trailing);
-    Ok(Some(out))
+    Some(out)
 }
 
 #[cfg(test)]
@@ -82,14 +79,12 @@ mod tests {
 
     #[test]
     fn indents_like_go() {
-        let got = indent(br#"{"a":[1,{"b":"x y"}],"c":{},"d":[] }"#)
-            .unwrap()
-            .unwrap();
+        let got = indent(br#"{"a":[1,{"b":"x y"}],"c":{},"d":[] }"#).unwrap_or_default();
         assert_eq!(
             got,
             "{\n  \"a\": [\n    1,\n    {\n      \"b\": \"x y\"\n    }\n  ],\n  \"c\": {},\n  \"d\": []\n}"
         );
-        assert_eq!(indent(b"[1]\n").unwrap().unwrap(), "[\n  1\n]\n");
-        assert_eq!(indent(b"not json").unwrap(), None);
+        assert_eq!(indent(b"[1]\n").as_deref(), Some("[\n  1\n]\n"));
+        assert_eq!(indent(b"not json"), None);
     }
 }

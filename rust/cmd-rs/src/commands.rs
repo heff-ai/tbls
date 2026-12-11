@@ -135,7 +135,7 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
     {
         // The config output prints dsn and docPath: their escapes are Go's bytes (goccy/go-yaml
         // quotes them as for a database's text, ADR-018).
-        s.set_holds_go_bytes(true);
+        crate::gobytes::to_go_bytes(&mut s);
     }
     let mut bytes = Vec::new();
     let rendered = match format.as_str() {
@@ -412,8 +412,13 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
     // bytes for the file system), and what is printed (paths, fs errors) is turned back into
     // Go's bytes. A `--base-url` that is not UTF-8 is written into the documents: the outputs
     // then read every escape as Go's bytes (ADR-018).
-    if p.escaped && config_rs::argbytes::has_escapes(&c.base_url) {
-        s.set_holds_go_bytes(true);
+    // A schema whose text holds a real U+10FF80..U+10FFFF (json://, other drivers) is put
+    // into the same convention, so that file names and printed paths keep its bytes.
+    if p.escaped
+        && (config_rs::argbytes::has_escapes(&c.base_url)
+            || crate::gobytes::holds_real_escape_chars(&s))
+    {
+        crate::gobytes::to_go_bytes(&mut s);
     }
     let mut stdout = Vec::new();
     let mut env = output_md_rs::GoEnv::process();
@@ -453,7 +458,11 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
         // Paths printed before the error stay on stdout, as Go prints them as it goes.
         Err(schema_rs::Error::Go(m)) => {
             godiag::debug::raised(&m);
-            Ok(crate::answer::print_error(stdout, &message_bytes(p, &s, &m), false))
+            Ok(crate::answer::print_error(
+                stdout,
+                &message_bytes(p, &s, &m),
+                false,
+            ))
         }
         // A Go panic while the files are written (a user template `template.Must` rejects,
         // ADR-024): Go's first panic line and exit 2, after the paths printed so far. Go has
@@ -468,8 +477,33 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
                 ..Done::default()
             })
         }
-        Err(schema_rs::Error::Unsupported(r)) => decline(r),
+        // output-md-rs reports a failed file write (EFBIG past RLIMIT_FSIZE, a full disk) as
+        // `write <path>: <io::Error>`: Go's `*PathError` is the same text with Go's errno
+        // text, after the paths printed so far.
+        Err(schema_rs::Error::Unsupported(r)) => match go_write_error(&r) {
+            Some(m) => {
+                godiag::debug::raised(&m);
+                Ok(crate::answer::print_error(
+                    stdout,
+                    &message_bytes(p, &s, &m),
+                    false,
+                ))
+            }
+            None => decline(r),
+        },
     }
+}
+
+/// `write <path>: <text> (os error N)` (a Rust `io::Error` of a file write) as Go's
+/// `write <path>: <errno text>`.
+fn go_write_error(r: &str) -> Option<String> {
+    let rest = r.strip_prefix("write ")?;
+    let open = r.rfind(" (os error ")?;
+    let n: i64 = r.get(open + 11..)?.strip_suffix(')')?.parse().ok()?;
+    let colon = rest.get(..open - 6)?.rfind(": ")?;
+    let path = rest.get(..colon)?;
+    let text = gosys::errno::errno_text(n)?;
+    Some(format!("write {path}: {text}"))
 }
 
 /// `gviz.Output` for `tbls doc`: every image is rendered before the first file operation,
@@ -606,14 +640,14 @@ fn diff_inner(p: &Parsed) -> Result<Done, Fail> {
     // bytes; the outputs read every escape as a byte (ADR-018, one convention).
     env.escaped = p.escaped;
     if p.escaped {
-        s.set_holds_go_bytes(true);
+        crate::gobytes::to_go_bytes(&mut s);
     }
     let text = match c2.as_mut() {
         Some(c2) if doc_path.is_empty() => {
             let mut s2 = analyze(c2)?;
             c2.modify_schema(&mut s2)?;
             if p.escaped {
-                s2.set_holds_go_bytes(true);
+                crate::gobytes::to_go_bytes(&mut s2);
             }
             output_md_rs::diff_schemas(&s, &s2, &c, c2, &env)?
         }
@@ -648,11 +682,35 @@ fn coverage_inner(p: &Parsed) -> Result<Done, Fail> {
     // ADR-018: names that are not UTF-8 are Go's bytes (widths, JSON, the table).
     let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
     let o = coverage_rs::output(&s, &format, coverage_rs::Style::from_process());
+    // The table is built from the escaped names; `encoding/json` already wrote Go's bytes.
+    let stdout = if format == "json" {
+        o.stdout
+    } else {
+        schema_rs::gostr::unescape_buffer(o.stdout)
+    };
     Ok(Done {
-        stdout: schema_rs::gostr::unescape_buffer(o.stdout),
+        stdout,
         code: o.code,
         // `encoder.Encode(cover)`'s error is returned; the table prints with fmt.Printf.
         stdout_checked: format == "json",
         ..Done::default()
     })
+}
+
+#[cfg(test)]
+mod write_error_tests {
+    #[test]
+    fn rust_write_errors_become_gos() {
+        let n = gosys::errno::consts::EFBIG;
+        let r = format!("write out/README.md: File too large (os error {n})");
+        let want = format!(
+            "write out/README.md: {}",
+            gosys::errno::errno_text(n).unwrap_or_default()
+        );
+        assert_eq!(super::go_write_error(&r), Some(want));
+        assert_eq!(
+            super::go_write_error("ER images (svg) need an ER image writer"),
+            None
+        );
+    }
 }

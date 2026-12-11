@@ -110,7 +110,9 @@ pub type Type = Rc<TypeInfo>;
 pub enum CallErr {
     /// The Go error's `Error()` text (the call returned a non-nil error, or panicked).
     Go(String),
-    /// Not reproduced; the caller must fall back.
+    /// The caller's own data cannot produce the value (a `StructData` or method of the
+    /// caller says so); the engine passes it on as [`crate::Error::Unsupported`] and never
+    /// produces it itself.
     Unsupported(String),
 }
 
@@ -342,8 +344,106 @@ pub struct Slice<'a> {
     pub len: usize,
     /// The capacity when known (Go composite literals: equal to the length).
     pub cap: Option<usize>,
-    /// An empty slice whose nil-ness is not known (Go nil or empty).
+    /// An empty slice whose nil-ness the data does not record: it is read as nil (Go's
+    /// `append` from nil, how tbls builds its slices; see [`Val::is_nil`]).
     pub maybe_nil: bool,
+}
+
+/// Go's size of a value of type `t` and whether it holds pointers (`unsafe.Sizeof`, the
+/// runtime's `noscan`), for the capacity model below. A struct without `field_types` is
+/// taken as pointer-sized.
+fn go_size(t: &TypeInfo) -> (usize, bool) {
+    match t.kind {
+        Kind::Bool | Kind::Int8 | Kind::Uint8 => (1, false),
+        Kind::Int16 | Kind::Uint16 => (2, false),
+        Kind::Int32 | Kind::Uint32 | Kind::Float32 => (4, false),
+        Kind::Int | Kind::Int64 | Kind::Uint | Kind::Uint64 | Kind::Uintptr | Kind::Float64 => {
+            (8, false)
+        }
+        Kind::Complex64 => (8, false),
+        Kind::Complex128 => (16, false),
+        Kind::Ptr | Kind::Map | Kind::Func => (8, true),
+        Kind::String | Kind::Interface => (16, true),
+        Kind::Slice => (24, true),
+        Kind::Struct => {
+            if t.field_types.is_empty() {
+                return (8, true);
+            }
+            let (mut size, mut align, mut ptrs) = (0usize, 1usize, false);
+            for f in &t.field_types {
+                let (s, p) = go_size(f);
+                let a = match f.kind {
+                    Kind::Struct | Kind::Complex128 | Kind::Complex64 => 8,
+                    _ => s.clamp(1, 8),
+                };
+                size = size.div_ceil(a) * a + s;
+                align = align.max(a);
+                ptrs |= p;
+            }
+            (size.div_ceil(align) * align, ptrs)
+        }
+    }
+}
+
+/// Go's malloc size classes (`runtime/sizeclasses.go`).
+const SIZE_CLASSES: [usize; 68] = [
+    0, 8, 16, 24, 32, 48, 64, 80, 96, 112, 128, 144, 160, 176, 192, 208, 224, 240, 256, 288, 320,
+    352, 384, 416, 448, 480, 512, 576, 640, 704, 768, 896, 1024, 1152, 1280, 1408, 1536, 1792,
+    2048, 2304, 2688, 3072, 3200, 3456, 4096, 4864, 5376, 6144, 6528, 6784, 6912, 8192, 9472, 9728,
+    10240, 10880, 12288, 13568, 14336, 16384, 18432, 19072, 20480, 21760, 24576, 27264, 28672,
+    32768,
+];
+
+/// Go `runtime.roundupsize(size, noscan)` (64-bit: 8-byte malloc headers above 512 bytes
+/// for pointerful objects, 8 KiB pages for large objects).
+fn roundupsize(size: usize, noscan: bool) -> usize {
+    const MAX_SMALL: usize = 32768;
+    const HEADER: usize = 8;
+    if size <= MAX_SMALL - HEADER {
+        let req = if !noscan && size > 512 {
+            size + HEADER
+        } else {
+            size
+        };
+        let class = SIZE_CLASSES
+            .iter()
+            .copied()
+            .find(|&c| c >= req)
+            .unwrap_or(MAX_SMALL);
+        return class - (req - size);
+    }
+    let req = size.saturating_add(8191);
+    if req < size {
+        return size;
+    }
+    req & !8191
+}
+
+/// The capacity Go's `append` leaves on a slice built element by element from nil to `n`
+/// elements of type `elem` (`runtime.growslice`: `nextslicecap` then `roundupsize`).
+pub fn go_append_cap(n: usize, elem: Option<&TypeInfo>) -> usize {
+    let (size, ptrs) = elem.map_or((8, true), go_size);
+    if size == 0 {
+        return n;
+    }
+    let mut cap = 0usize;
+    while cap < n {
+        let new_len = cap + 1;
+        let double = cap + cap;
+        let newcap = if new_len > double {
+            new_len
+        } else if cap < 256 {
+            double
+        } else {
+            let mut c = cap;
+            while c < new_len {
+                c += (c + 3 * 256) >> 2;
+            }
+            c
+        };
+        cap = roundupsize(newcap.saturating_mul(size), !ptrs) / size;
+    }
+    cap
 }
 
 /// Map entries in insertion order (Go maps are unordered; ranging and printing sort).
@@ -524,11 +624,27 @@ impl<'a> Val<'a> {
             addr: false,
         }
     }
+    /// A Go string: `s` is plain text, or (inside a `schema_rs::gostr::Scope`) text whose
+    /// escapes are Go's bytes ([`crate::gobytes`]).
     pub fn string(s: &str) -> Val<'a> {
-        Val::new(types::string(), Data::Str(Rc::from(s)))
+        Val::new(
+            types::string(),
+            Data::Str(Rc::from(crate::gobytes::from_caller(s))),
+        )
     }
     pub fn typed_string(ty: Type, s: &str) -> Val<'a> {
-        Val::new(ty, Data::Str(Rc::from(s)))
+        Val::new(ty, Data::Str(Rc::from(crate::gobytes::from_caller(s))))
+    }
+    /// A Go string already in the engine's form (`gobytes`).
+    pub(crate) fn engine_string(s: &str) -> Val<'a> {
+        Val::new(types::string(), Data::Str(Rc::from(s)))
+    }
+    /// A Go string of Go's bytes `b`.
+    pub fn go_bytes_string(b: &[u8]) -> Val<'a> {
+        Val::new(
+            types::string(),
+            Data::Str(Rc::from(crate::gobytes::from_bytes(b))),
+        )
     }
     pub fn bool_(b: bool) -> Val<'a> {
         Val::new(types::bool_(), Data::Bool(b))
@@ -617,9 +733,12 @@ impl<'a> Val<'a> {
     }
 
     /// `reflect.Value.IsNil()` (false for non-nillable kinds).
+    /// An empty slice whose nil-ness the data does not record ([`Slice::maybe_nil`]) is nil:
+    /// tbls' Go code builds its slices with `append` from nil.
     pub fn is_nil(&self) -> bool {
         match &self.data {
-            Data::Slice(s) => s.is_none(),
+            Data::Slice(None) => true,
+            Data::Slice(Some(s)) => s.maybe_nil && s.len == 0,
             Data::Map(m) => m.is_none(),
             Data::Ptr(p) => p.is_none(),
             Data::Iface(i) => i.is_none(),
@@ -640,7 +759,7 @@ impl<'a> Val<'a> {
     /// `Len()` of a string, slice or map.
     pub fn len(&self) -> usize {
         match &self.data {
-            Data::Str(s) => s.len(),
+            Data::Str(s) => crate::gobytes::go_len(s),
             Data::Slice(Some(s)) => s.len,
             Data::Map(Some(m)) => m.len(),
             _ => 0,
@@ -656,11 +775,24 @@ impl<'a> Val<'a> {
     pub fn index(&self, i: usize) -> Val<'a> {
         match &self.data {
             Data::Slice(Some(s)) => {
-                let mut v = s.items[s.off + i].clone();
+                // Past the elements the data holds (a reslice up to the capacity): the zero
+                // values `append` left in the backing array.
+                let mut v = match s.items.get(s.off + i) {
+                    Some(v) => v.clone(),
+                    None => self
+                        .ty
+                        .elem
+                        .as_ref()
+                        .and_then(Val::zero)
+                        .unwrap_or_else(|| Val::new(types::any(), Data::Iface(None))),
+                };
                 v.addr = true;
                 v
             }
-            Data::Str(s) => Val::new(types::uint8(), Data::Uint(u64::from(s.as_bytes()[i]))),
+            Data::Str(s) => Val::new(
+                types::uint8(),
+                Data::Uint(u64::from(crate::gobytes::byte_at(s, i).unwrap_or(0))),
+            ),
             _ => unreachable!("index of a non-indexable value"),
         }
     }
@@ -755,4 +887,39 @@ pub fn deref_field<'a>(v: &Val<'a>, name: &str) -> Option<Val<'a>> {
         v = v.elem()?;
     }
     v.field_by_name(name)
+}
+
+#[cfg(test)]
+mod cap_tests {
+    use super::*;
+
+    /// `cap` after appending n elements one by one from nil (Go 1.27.3 probe, amd64).
+    #[test]
+    fn append_capacity_is_gos() {
+        let ptr = types::ptr(&types::int());
+        let st = {
+            let mut t = TypeInfo::new("main.S", Kind::Struct);
+            t.field_types = vec![types::string(), types::string(), types::int()];
+            t
+        };
+        let rows: [(usize, usize, usize, usize, usize); 11] = [
+            (1, 1, 1, 1, 8),
+            (2, 2, 2, 2, 8),
+            (3, 4, 4, 4, 8),
+            (5, 8, 8, 8, 8),
+            (9, 16, 16, 17, 16),
+            (17, 32, 32, 17, 32),
+            (100, 143, 143, 153, 128),
+            (300, 607, 303, 307, 512),
+            (513, 607, 591, 614, 896),
+            (1000, 1023, 1023, 1024, 1408),
+            (5000, 6144, 5120, 5324, 5376),
+        ];
+        for (n, p, s, x, b) in rows {
+            assert_eq!(go_append_cap(n, Some(&ptr)), p, "ptr {n}");
+            assert_eq!(go_append_cap(n, Some(&types::string())), s, "string {n}");
+            assert_eq!(go_append_cap(n, Some(&st)), x, "struct {n}");
+            assert_eq!(go_append_cap(n, Some(&types::uint8())), b, "byte {n}");
+        }
+    }
 }

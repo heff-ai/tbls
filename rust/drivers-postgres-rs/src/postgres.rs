@@ -19,9 +19,7 @@ static RE_FK: LazyLock<std::result::Result<Regex, regex::Error>> = LazyLock::new
 });
 
 fn re_fk() -> Result<&'static Regex> {
-    RE_FK
-        .as_ref()
-        .map_err(|e| internal(format!("regex: {e}")))
+    RE_FK.as_ref().map_err(|e| internal(format!("regex: {e}")))
 }
 
 const QUERY_TABLES: &str = "

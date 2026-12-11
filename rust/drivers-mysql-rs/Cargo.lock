@@ -293,6 +293,7 @@ version = "0.1.0"
 dependencies = [
  "godiag",
  "goexec",
+ "gojson",
  "gosys",
  "schema-rs",
 ]
@@ -354,6 +355,7 @@ dependencies = [
  "gojson",
  "gonet",
  "goslog",
+ "gostdio",
  "gosys",
  "miniz_oxide",
  "rand_core 0.6.4",
@@ -363,6 +365,7 @@ dependencies = [
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
+ "tbls-expr",
 ]
 
 [[package]]
@@ -565,6 +568,15 @@ name = "goslog"
 version = "0.1.0"
 dependencies = [
  "gojson",
+ "gostdio",
+]
+
+[[package]]
+name = "gostdio"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
 ]
 
 [[package]]
@@ -1426,6 +1438,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tbls-expr"
+version = "0.1.0"
+dependencies = [
+ "gosys",
 ]
 
 [[package]]

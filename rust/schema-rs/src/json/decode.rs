@@ -79,9 +79,6 @@ struct Slice<T> {
     len: Option<usize>,
     /// Positions holding a nil pointer (a JSON `null` element of a `[]*T`).
     nils: std::collections::BTreeSet<usize>,
-    /// The slice belongs to a value decoded earlier (a key given twice): Go's backing array
-    /// may hold elements beyond `back` that this port no longer has.
-    untracked_tail: bool,
 }
 
 impl<T> Default for Slice<T> {
@@ -90,21 +87,18 @@ impl<T> Default for Slice<T> {
             back: Vec::new(),
             len: None,
             nils: std::collections::BTreeSet::new(),
-            untracked_tail: false,
         }
     }
 }
 
 impl<T> Slice<T> {
-    /// The slice of a struct being decoded; `reused` when Go decodes into a value it decoded
-    /// before (see [`Decoder::reused`]).
-    fn from_vec(v: Vec<T>, reused: bool) -> Self {
+    /// The slice of a struct being decoded (its backing array holds the elements).
+    fn from_vec(v: Vec<T>) -> Self {
         let len = Some(v.len());
         Slice {
             back: v,
             len,
             nils: std::collections::BTreeSet::new(),
-            untracked_tail: reused,
         }
     }
 
@@ -134,6 +128,10 @@ pub(crate) struct Decoder<'s> {
     root: &'static str,
     /// JSON pointer tokens (escaped) from that root to the value being decoded.
     path: Vec<String>,
+    /// Go's backing arrays past the length of the slices of values decoded so far (a key
+    /// given twice shortens a slice; when its struct is decoded into again, Go's array still
+    /// holds those elements and decodes into them): by JSON pointer and field.
+    tails: std::collections::HashMap<String, Box<dyn std::any::Any>>,
     /// Depth of values being decoded into values Go decoded before (a key given twice, or a
     /// slice element reused from the backing array).
     reused: usize,
@@ -185,6 +183,7 @@ impl<'s> Decoder<'s> {
             first_err: None,
             root: "Schema",
             path: Vec::new(),
+            tails: std::collections::HashMap::new(),
             reused: 0,
             nil_crash: false,
         }
@@ -285,11 +284,6 @@ impl<'s> Decoder<'s> {
     ) {
         match v {
             Value::Array(items) => {
-                if st.untracked_tail && items.len() > st.back.len() {
-                    self.fail(Error::unsupported(
-                        "a key given twice merges into a slice whose earlier elements are not kept",
-                    ));
-                }
                 if items.is_empty() {
                     st.back.clear();
                     st.nils.clear();
@@ -326,6 +320,43 @@ impl<'s> Decoder<'s> {
         }
     }
 
+    fn tail_key(&self, field: &str) -> String {
+        format!("{}#{field}", self.path.join("/"))
+    }
+
+    /// The slice `field` of the struct being decoded; when Go decodes into a value it decoded
+    /// before (see [`Decoder::reused`]), its backing array still holds the elements past the
+    /// length that [`Decoder::keep_tail`] kept.
+    fn reuse_slice<T: 'static>(&mut self, v: Vec<T>, field: &str) -> Slice<T> {
+        let reused = self.reused > 0;
+        self.reuse_slice_if(v, reused, field)
+    }
+
+    fn reuse_slice_if<T: 'static>(&mut self, v: Vec<T>, reused: bool, field: &str) -> Slice<T> {
+        let mut st = Slice::from_vec(v);
+        if reused
+            && let Some(tail) = self.tails.remove(&self.tail_key(field))
+            && let Ok(tail) = tail.downcast::<Vec<T>>()
+        {
+            st.back.extend(*tail);
+        }
+        st
+    }
+
+    /// Keep the elements of `st`'s backing array past its length (see [`Decoder::tails`]).
+    fn keep_tail<T: Clone + 'static>(&mut self, st: &Slice<T>, field: &str) {
+        let key = self.tail_key(field);
+        match st.len {
+            Some(len) if st.back.len() > len => {
+                let tail: Vec<T> = st.back.get(len..).unwrap_or_default().to_vec();
+                self.tails.insert(key, Box::new(tail));
+            }
+            _ => {
+                self.tails.remove(&key);
+            }
+        }
+    }
+
     /// A `[]*T` that held a nil pointer: Go's `Repair` (run on every decoded schema)
     /// dereferences every element of the slices it walks (tables, columns, relations,
     /// functions, viewpoints, indexes, constraints), so the process crashes once decoding
@@ -336,15 +367,12 @@ impl<'s> Decoder<'s> {
         }
     }
 
-    /// A `[]*T` that held a nil pointer which `Repair` does not walk (enums, labels,
-    /// triggers, viewpoint groups): Go keeps the nil, and its outputs print `null` for it or
-    /// crash on it depending on the format; the schema model has no nil elements yet.
-    fn nil_kept<T>(&mut self, st: &Slice<T>, elem_ty: &str) {
-        if st.has_nil() {
-            self.fail(Error::unsupported(format!(
-                "null element in []*{elem_ty} (Go keeps a nil pointer)"
-            )));
-        }
+    /// The nil pointers of a `[]*T` that `Repair` does not walk (enums, labels, triggers,
+    /// viewpoint groups): Go keeps them, and its outputs print `null` for them or crash on
+    /// them depending on the format; recorded in [`crate::NilElements`].
+    fn nil_kept<T>(&self, st: &Slice<T>) -> std::collections::BTreeSet<usize> {
+        let len = st.len.unwrap_or(0);
+        st.nils.iter().copied().filter(|&i| i < len).collect()
     }
 
     /// `[]string`.
@@ -442,9 +470,11 @@ impl<'s> Decoder<'s> {
         self.nil_walked(&relations);
         self.nil_walked(&functions);
         self.nil_walked(&viewpoints);
-        self.nil_kept(&enums, "schema.Enum");
-        self.nil_kept(&labels, "schema.Label");
+        let nil_enums = self.nil_kept(&enums);
+        let nil_labels = self.nil_kept(&labels);
         let s = &mut *self.schema;
+        s.nils.enums = nil_enums;
+        s.nils.schema_labels = nil_labels;
         s.name = name;
         s.desc = desc;
         s.tables = tables.finish_vec();
@@ -533,8 +563,8 @@ impl<'s> Decoder<'s> {
         self.nil_walked(&columns);
         self.nil_walked(&indexes);
         self.nil_walked(&constraints);
-        self.nil_kept(&triggers, "schema.Trigger");
-        self.nil_kept(&labels, "schema.Label");
+        let nil_triggers = self.nil_kept(&triggers);
+        let nil_labels = self.nil_kept(&labels);
         let columns: Vec<ColumnId> = columns.finish_vec().into_iter().flatten().collect();
         let referenced = referenced.finish_vec();
         let stubs: Vec<TableId> = referenced
@@ -547,6 +577,8 @@ impl<'s> Decoder<'s> {
             })
             .collect();
         let id = old.unwrap_or_else(|| self.schema.alloc_table(Table::default()));
+        set_or_remove(&mut self.schema.nils.table_triggers, id, nil_triggers);
+        set_or_remove(&mut self.schema.nils.table_labels, id, nil_labels);
         let t = self.schema.table_mut(id);
         t.name = name;
         t.r#type = ty;
@@ -602,8 +634,9 @@ impl<'s> Decoder<'s> {
                 }
             );
         });
-        self.nil_kept(&labels, "schema.Label");
+        let nil_labels = self.nil_kept(&labels);
         let id = old.unwrap_or_else(|| self.schema.alloc_column(Column::default()));
+        set_or_remove(&mut self.schema.nils.column_labels, id, nil_labels);
         let c = self.schema.column_mut(id);
         c.name = name;
         c.r#type = ty;
@@ -705,7 +738,7 @@ impl<'s> Decoder<'s> {
         let mut columns = x
             .columns
             .take()
-            .map_or_else(Slice::default, |c| Slice::from_vec(c, self.reused > 0));
+            .map_or_else(Slice::default, |c| self.reuse_slice(c, "columns"));
         fields!(
             self,
             v,
@@ -721,13 +754,16 @@ impl<'s> Decoder<'s> {
                 }
             }
         );
+        self.keep_tail(&columns, "columns");
         x.columns = columns.finish();
     }
 
     fn constraint(&mut self, v: &Value, x: &mut Constraint) {
-        let mut columns = Slice::from_vec(std::mem::take(&mut x.columns), self.reused > 0);
-        let mut referenced_columns =
-            Slice::from_vec(std::mem::take(&mut x.referenced_columns), self.reused > 0);
+        let mut columns = self.reuse_slice(std::mem::take(&mut x.columns), "columns");
+        let mut referenced_columns = self.reuse_slice(
+            std::mem::take(&mut x.referenced_columns),
+            "referenced_columns",
+        );
         fields!(
             self,
             v,
@@ -755,6 +791,8 @@ impl<'s> Decoder<'s> {
                 }
             }
         );
+        self.keep_tail(&columns, "columns");
+        self.keep_tail(&referenced_columns, "referenced_columns");
         x.columns = columns.finish_vec();
         x.referenced_columns = referenced_columns.finish_vec();
     }
@@ -796,13 +834,14 @@ impl<'s> Decoder<'s> {
         let mut values = x
             .values
             .take()
-            .map_or_else(Slice::default, |c| Slice::from_vec(c, self.reused > 0));
+            .map_or_else(Slice::default, |c| self.reuse_slice(c, "values"));
         fields!(self, v, "schema.Enum", ["name", "values"], |i, val| {
             match i {
                 0 => self.string(val, &mut x.name),
                 _ => self.strings(val, &mut values),
             }
         });
+        self.keep_tail(&values, "values");
         x.values = values.finish();
     }
 
@@ -841,7 +880,11 @@ impl<'s> Decoder<'s> {
             Value::Object(_) => {
                 let reused = dst.is_some() || self.reused > 0;
                 let mut x = dst.take().unwrap_or_default();
-                let mut search_paths = Slice::from_vec(std::mem::take(&mut x.search_paths), reused);
+                let mut search_paths = self.reuse_slice_if(
+                    std::mem::take(&mut x.search_paths),
+                    reused,
+                    "search_paths",
+                );
                 fields!(
                     self,
                     v,
@@ -855,6 +898,7 @@ impl<'s> Decoder<'s> {
                         }
                     }
                 );
+                self.keep_tail(&search_paths, "search_paths");
                 x.search_paths = search_paths.finish_vec();
                 *dst = Some(x);
             }
@@ -907,9 +951,9 @@ impl<'s> Decoder<'s> {
     }
 
     fn viewpoint(&mut self, v: &Value, x: &mut Viewpoint) {
-        let mut labels = Slice::from_vec(std::mem::take(&mut x.labels), self.reused > 0);
-        let mut tables = Slice::from_vec(std::mem::take(&mut x.tables), self.reused > 0);
-        let mut groups = Slice::from_vec(std::mem::take(&mut x.groups), self.reused > 0);
+        let mut labels = self.reuse_slice(std::mem::take(&mut x.labels), "labels");
+        let mut tables = self.reuse_slice(std::mem::take(&mut x.tables), "tables");
+        let mut groups = self.reuse_slice(std::mem::take(&mut x.groups), "groups");
         fields!(
             self,
             v,
@@ -935,15 +979,22 @@ impl<'s> Decoder<'s> {
                 }
             }
         );
-        self.nil_kept(&groups, "schema.ViewpointGroup");
+        let nil_groups = self.nil_kept(&groups);
+        // The viewpoint's position in `viewpoints` (the last JSON pointer token).
+        if let Some(i) = self.path.last().and_then(|t| t.parse::<usize>().ok()) {
+            set_or_remove(&mut self.schema.nils.viewpoint_groups, i, nil_groups);
+        }
+        self.keep_tail(&labels, "labels");
+        self.keep_tail(&tables, "tables");
+        self.keep_tail(&groups, "groups");
         x.labels = labels.finish_vec();
         x.tables = tables.finish_vec();
         x.groups = groups.finish_vec();
     }
 
     fn viewpoint_group(&mut self, v: &Value, x: &mut ViewpointGroup) {
-        let mut labels = Slice::from_vec(std::mem::take(&mut x.labels), self.reused > 0);
-        let mut tables = Slice::from_vec(std::mem::take(&mut x.tables), self.reused > 0);
+        let mut labels = self.reuse_slice(std::mem::take(&mut x.labels), "labels");
+        let mut tables = self.reuse_slice(std::mem::take(&mut x.tables), "tables");
         fields!(
             self,
             v,
@@ -959,8 +1010,23 @@ impl<'s> Decoder<'s> {
                 }
             }
         );
+        self.keep_tail(&labels, "labels");
+        self.keep_tail(&tables, "tables");
         x.labels = labels.finish_vec();
         x.tables = tables.finish_vec();
+    }
+}
+
+/// Record `set` under `key` (or forget `key` when `set` is empty).
+fn set_or_remove<K: Ord>(
+    map: &mut std::collections::BTreeMap<K, std::collections::BTreeSet<usize>>,
+    key: K,
+    set: std::collections::BTreeSet<usize>,
+) {
+    if set.is_empty() {
+        map.remove(&key);
+    } else {
+        map.insert(key, set);
     }
 }
 

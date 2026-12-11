@@ -18,7 +18,7 @@ use crate::proxy::{Config as ProxyConfig, env_proxy_func};
 use crate::tls::{self, Socket, go_error_of, io_err, net_op_error};
 use crate::url::goquote::{go_quote, go_quote_bytes};
 use crate::url::{self, Url};
-use crate::{Error, Result, unsupported};
+use crate::{Error, Result};
 
 /// `User-Agent` Go sends by default.
 pub const DEFAULT_USER_AGENT: &str = "Go-http-client/1.1";
@@ -296,6 +296,10 @@ pub struct Transport {
     /// (with `force_attempt_http2` false, a custom dialer disables HTTP/2 as a TLS config
     /// does). DefaultTransport: false.
     pub custom_dial: bool,
+    /// `ExpectContinueTimeout`: how long a request with `Expect: 100-continue` and a body
+    /// waits for `100 Continue` before sending the body (`None` or zero: no wait).
+    /// DefaultTransport: 1 s.
+    pub expect_continue_timeout: Option<Duration>,
 }
 
 impl Default for Transport {
@@ -314,6 +318,7 @@ impl Default for Transport {
             pool: ConnPool::default(),
             force_attempt_http2: true,
             custom_dial: false,
+            expect_continue_timeout: Some(Duration::from_secs(1)),
         }
     }
 }
@@ -505,6 +510,9 @@ struct H2Stream {
     remain: Option<u64>,
     /// END_STREAM came with the headers although Content-Length > 0 (`missingBody`).
     missing: bool,
+    /// More DATA than Content-Length arrived: once the allowed bytes are read, the body
+    /// fails with Go's `truncated` error.
+    truncated: bool,
 }
 
 type H2Conn = h2::Conn<BoxSock>;
@@ -520,16 +528,24 @@ impl H2Stream {
                 self.pos += n;
                 return Ok(n);
             }
+            if self.truncated {
+                self.conn = None;
+                return Err(Error::Go(
+                    "net/http: server replied with more than declared Content-Length; truncated"
+                        .into(),
+                ));
+            }
             let Some(conn) = self.conn.as_mut() else {
                 return Ok(0);
             };
             match conn.read_data(self.sid) {
-                Ok(Some(d)) => {
+                Ok(Some(mut d)) => {
                     if let Some(r) = &mut self.remain {
                         if (d.len() as u64) > *r {
-                            return Err(unsupported(
-                                "http2: DATA beyond Content-Length (stream error not ported)",
-                            ));
+                            // `transportResponseBody.Read`: the declared bytes, then the
+                            // error (the stream is aborted).
+                            d.truncate(*r as usize);
+                            self.truncated = true;
                         }
                         *r -= d.len() as u64;
                     }
@@ -537,12 +553,7 @@ impl H2Stream {
                     self.pos = 0;
                 }
                 Ok(None) => return Ok(0),
-                Err(Error::Go(t)) if t.ends_with("i/o timeout") => return Err(Error::Go(t)),
-                Err(Error::Go(t)) => {
-                    return Err(unsupported(format!(
-                        "http2 body read failed ({t}); x/net/http2's text not ported"
-                    )));
-                }
+                Err(Error::Go(t)) => return Err(Error::Go(t)),
                 Err(u) => return Err(u),
             }
         }
@@ -926,6 +937,10 @@ pub struct Response {
     pub body: Body,
     /// `resp.Request.URL.String()`.
     pub request_url: String,
+    /// `Response.Trailer` as `readTransfer` leaves it: the keys a chunked response announced
+    /// in its `Trailer` header (`fixTrailer`), canonical, in order, each once. Go fills in
+    /// their values after the body; the trailer lines themselves are read and dropped.
+    pub trailer: Vec<String>,
 }
 
 fn crc32_table() -> [u32; 256] {
@@ -1072,9 +1087,13 @@ fn gunzip_into(
                     return Err(truncated(&read_err));
                 }
                 _ => {
-                    return Err(unsupported(
-                        "gzip: corrupt deflate data (Go's \"flate: corrupt input before offset N\" not reproduced)",
-                    ));
+                    // compress/flate's `CorruptInputError` (the offset is where this
+                    // inflater stopped in the deflate data; Go's may stop a few bytes
+                    // later). Go hands out what it inflated first.
+                    out.extend_from_slice(member.get(..out_pos).unwrap_or_default());
+                    return Err(Error::Go(format!(
+                        "flate: corrupt input before offset {in_pos}"
+                    )));
                 }
             }
         }
@@ -1160,8 +1179,8 @@ fn read_mime_header(conn: &mut PConn) -> std::result::Result<Header, RErr> {
         while let [b' ' | b'\t', rest @ ..] = v {
             v = rest;
         }
-        let value = String::from_utf8(v.to_vec())
-            .map_err(|_| RErr::Go(unsupported("non-UTF-8 header value")))?;
+        // Go's header strings hold any bytes; invalid UTF-8 here is kept as U+FFFD.
+        let value = String::from_utf8_lossy(v).into_owned();
         h.add_raw(key, value);
     }
 }
@@ -1233,8 +1252,9 @@ fn read_response(conn: &mut PConn, method: &str) -> std::result::Result<(Respons
         Err(RErr::Eof) => return Err(RErr::Go(Error::Go("unexpected EOF".into()))),
         Err(e) => return Err(e),
     };
-    let line =
-        String::from_utf8(line).map_err(|_| RErr::Go(unsupported("non-UTF-8 status line")))?;
+    // Go's status string holds any bytes (a reason phrase in Latin-1, ...): invalid UTF-8
+    // is kept as U+FFFD; the protocol and code are checked as ASCII below.
+    let line = String::from_utf8_lossy(&line).into_owned();
     let Some((proto, status)) = line.split_once(' ') else {
         return Err(RErr::Go(bad_string("malformed HTTP response", &line)));
     };
@@ -1250,7 +1270,8 @@ fn read_response(conn: &mut PConn, method: &str) -> std::result::Result<(Respons
                     .bytes()
                     .all(|c| c.is_ascii_digit() || c == b'+' || c == b'-') =>
         {
-            u16::try_from(n).map_err(|_| RErr::Go(unsupported("status")))?
+            // Three digits: at most 999.
+            u16::try_from(n).unwrap_or(u16::MAX)
         }
         _ => return Err(RErr::Go(bad_string("malformed HTTP status code", code))),
     };
@@ -1302,11 +1323,7 @@ fn read_response(conn: &mut PConn, method: &str) -> std::result::Result<(Respons
     } else {
         real_length
     };
-    if chunked && header.has("Trailer") {
-        return Err(RErr::Go(unsupported(
-            "Trailer header (fixTrailer) not ported",
-        )));
-    }
+    let trailer = fix_trailer(&mut header, chunked).map_err(RErr::Go)?;
     if real_length == -1 && !chunked && body_allowed_for_status(status_code) {
         close = true;
     }
@@ -1344,9 +1361,48 @@ fn read_response(conn: &mut PConn, method: &str) -> std::result::Result<(Respons
             uncompressed: false,
             body: Body::empty(),
             request_url: String::new(),
+            trailer,
         },
         framing,
     ))
+}
+
+/// `fixTrailer`: a chunked response's `Trailer` header leaves the header and names the
+/// trailer keys (`Transfer-Encoding`, `Trailer` and `Content-Length` are
+/// `bad trailer key`); without chunking the header stays and there is no trailer.
+fn fix_trailer(header: &mut Header, chunked: bool) -> std::result::Result<Vec<String>, Error> {
+    if !header.has("Trailer") || !chunked {
+        return Ok(Vec::new());
+    }
+    let vv = header.values("Trailer").to_vec();
+    header.del("Trailer");
+    let mut keys: Vec<String> = Vec::new();
+    let mut err: Option<Error> = None;
+    for v in &vv {
+        // `foreachHeaderElement`: comma-separated, trimmed of spaces and tabs, empty skipped.
+        for f in v.split(',') {
+            let f = f.trim_matches(|c| c == ' ' || c == '\t');
+            if f.is_empty() {
+                continue;
+            }
+            let key = canonical_header_key(f);
+            if matches!(
+                key.as_str(),
+                "Transfer-Encoding" | "Trailer" | "Content-Length"
+            ) && err.is_none()
+            {
+                err = Some(bad_string("bad trailer key", &key));
+                continue;
+            }
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+    }
+    match err {
+        Some(e) => Err(e),
+        None => Ok(keys),
+    }
 }
 
 fn bad_string_plain(what: &str, val: &str) -> std::result::Result<Error, RErr> {
@@ -1485,10 +1541,9 @@ fn scheme_port(s: &str) -> &'static str {
 
 /// `canonicalAddr` (transport's).
 fn canonical_addr(u: &Url) -> Result<String> {
-    let host = u.hostname();
-    if !host.is_ascii() {
-        return Err(unsupported("IDNA host name"));
-    }
+    // `idnaASCII`: a name the Lookup profile rejects stays as it is (the dial then fails).
+    let host = crate::proxy::idna_ascii(u.hostname()).unwrap_or_else(|()| u.hostname().to_string());
+    let host = host.as_str();
     let mut port = u.port().to_string();
     if port.is_empty() {
         port = scheme_port(&u.scheme).to_string();
@@ -1815,8 +1870,14 @@ impl Transport {
                 let (tls_sock, alpn) = self
                     .add_tls(sock, &host, deadline)
                     .map_err(|h| (wrap(h.error), None))?;
-                if alpn.as_deref() == Some("h2") {
-                    return Err((unsupported("an HTTPS proxy that negotiated HTTP/2"), None));
+                // The proxy negotiated HTTP/2: for an http target Go hands the proxy's
+                // connection to its HTTP/2 transport (`TLSNextProto["h2"]`) and sends the
+                // request there; for an https target it still writes an HTTP/1.1 CONNECT on
+                // it (whatever the proxy then answers decides the outcome).
+                if alpn.as_deref() == Some("h2") && self.h2_enabled() && cm.target_scheme != "https"
+                {
+                    let c = h2::Conn::handshake(tls_sock).map_err(|e| (h2_error(e), None))?;
+                    return Ok(Dialed::H2(c, false));
                 }
                 sock = tls_sock;
             }
@@ -1829,14 +1890,14 @@ impl Transport {
                     let _ = sock.set_write_timeout(Some(left));
                 }
                 let user = cm.proxy.as_ref().and_then(|p| p.user.clone());
-                let r = socks_connect(&mut sock, &cm.target_addr, user.as_ref());
+                let r = socks_connect(&mut sock, &addr, &cm.target_addr, user.as_ref());
                 let _ = sock.set_read_timeout(None);
                 let _ = sock.set_write_timeout(None);
                 r.map_err(|e| (e, None))?;
             }
-            Some(other) => {
-                return Err((unsupported(format!("proxy scheme {other}")), None));
-            }
+            // Any other proxy scheme is an HTTP proxy to Go (plain TCP; absolute-form
+            // requests, CONNECT for https targets).
+            Some(_) => {}
         }
         let mut pc = PConn {
             sock,
@@ -1855,14 +1916,10 @@ impl Transport {
             let (tls_sock, alpn) = self
                 .add_tls(sock, &name, deadline)
                 .map_err(|h| (h.error, h.record_header))?;
-            if alpn.as_deref() == Some("h2") {
-                if !self.h2_enabled() {
-                    return Err((
-                        unsupported("h2 negotiated through next_protos with HTTP/2 disabled"),
-                        None,
-                    ));
-                }
-                let c = h2::Conn::handshake(tls_sock).map_err(|e| (h2_decline(e), None))?;
+            // With HTTP/2 disabled Go has no `TLSNextProto["h2"]`: it speaks HTTP/1.1 on the
+            // connection even when the server agreed to h2 (a `NextProtos` the caller set).
+            if alpn.as_deref() == Some("h2") && self.h2_enabled() {
+                let c = h2::Conn::handshake(tls_sock).map_err(|e| (h2_error(e), None))?;
                 return Ok(Dialed::H2(c, false));
             }
             pc = PConn {
@@ -2002,9 +2059,8 @@ impl Transport {
         if req.url.host.is_empty() {
             return Err(Error::Go("http: no Host in request URL".into()));
         }
-        if req.header.has("Expect") {
-            return Err(unsupported("Expect: 100-continue handling"));
-        }
+        // x/net/http2's `RoundTripOpt` retries (`canRetryError`) on a new connection.
+        let mut h2_retry = 0u32;
         loop {
             let cm = ConnectMethod {
                 proxy: self.proxy_for(&req.url)?,
@@ -2020,6 +2076,19 @@ impl Transport {
                     Err(RtErr {
                         retryable: true, ..
                     }) if reused => continue,
+                    Err(RtErr { err, .. }) if h2::retryable(&err) && h2_retry <= 6 => {
+                        // The first retry is immediate, then 1 s, 2 s, 4 s, ... (Go adds up
+                        // to 10% random jitter; none here).
+                        if h2_retry > 0 {
+                            let mut wait = Duration::from_secs(1 << (h2_retry - 1));
+                            if let Some(d) = deadline {
+                                wait = wait.min(d.saturating_duration_since(Instant::now()));
+                            }
+                            std::thread::sleep(wait);
+                        }
+                        h2_retry += 1;
+                        continue;
+                    }
                     Err(RtErr { err, .. }) => return Err(err),
                 },
                 Err((e, hdr)) => {
@@ -2085,14 +2154,70 @@ impl Transport {
             let _ = pc.sock.set_write_timeout(Some(left));
             let _ = pc.sock.set_read_timeout(Some(left));
         }
-        if let Err(e) = pc.sock.write_all(&out).and_then(|()| pc.sock.flush()) {
-            let err = write_error(&*pc.sock, &e);
-            return Err(RtErr {
-                err: unsupported(format!(
-                    "request write failed ({err}); Go's writeLoop error mapping is not reproduced"
-                )),
-                retryable: true,
-            });
+        // `Expect: 100-continue` with a body (`expectsContinue`, HTTP/1.1): the headers go
+        // first; the body follows a `100 Continue`, or the timeout, and is not sent at all
+        // when the server answers with a final status first.
+        let body_len = req.body.as_ref().map_or(0, Vec::len);
+        let expect_continue = body_len > 0
+            && header_contains_token(req.header.values("Expect"), "100-continue")
+            && self.expect_continue_timeout.is_some_and(|d| !d.is_zero());
+        let (head, body_out) = if expect_continue {
+            let at = out.len() - body_len;
+            (
+                out.get(..at).unwrap_or_default(),
+                out.get(at..).unwrap_or_default(),
+            )
+        } else {
+            (out.as_slice(), &[][..])
+        };
+        let mut written = 0usize;
+        let write_failed = |e: &io::Error, sock: &(dyn Socket + Send), written: usize| {
+            // `mapRoundTripError` on a write error: nothing written is retried on a reused
+            // connection (`nothingWrittenError`); otherwise the connection is broken.
+            let err = write_error(sock, e);
+            if written == 0 {
+                RtErr {
+                    err,
+                    retryable: true,
+                }
+            } else {
+                RtErr {
+                    err: err.wrap("net/http: HTTP/1.x transport connection broken: "),
+                    retryable: false,
+                }
+            }
+        };
+        if let Err(e) = write_counted(&mut pc, head, &mut written) {
+            return Err(write_failed(&e, &*pc.sock, written));
+        }
+        let mut body_pending = expect_continue;
+        if expect_continue {
+            // `waitForContinue`: up to ExpectContinueTimeout for the server to speak.
+            let wait = self.expect_continue_timeout.unwrap_or_default();
+            let wait = match deadline {
+                Some(d) => wait.min(d.saturating_duration_since(Instant::now())),
+                None => wait,
+            }
+            .max(Duration::from_millis(1));
+            let _ = pc.sock.set_read_timeout(Some(wait));
+            let heard = pc.buffered().is_empty().then(|| pc.fill());
+            if let Some(d) = deadline {
+                let _ = pc
+                    .sock
+                    .set_read_timeout(Some(d.saturating_duration_since(Instant::now())));
+            } else {
+                let _ = pc.sock.set_read_timeout(None);
+            }
+            let timed_out = matches!(
+                &heard,
+                Some(Err(RErr::Go(Error::Go(t)))) if t.ends_with("i/o timeout")
+            );
+            if timed_out {
+                if let Err(e) = write_counted(&mut pc, body_out, &mut written) {
+                    return Err(write_failed(&e, &*pc.sock, written));
+                }
+                body_pending = false;
+            }
         }
         // ResponseHeaderTimeout: a timer started once the request is written; when it fires
         // first, roundTrip closes the connection and returns errTimeout (not retried).
@@ -2157,16 +2282,31 @@ impl Transport {
                     .wrap("net/http: HTTP/1.x transport connection broken: "),
                 )
             })?;
+            // `100 Continue` releases a held body.
+            if resp.status_code == 100 && body_pending {
+                if let Err(e) = write_counted(&mut pc, body_out, &mut written) {
+                    return Err(write_failed(&e, &*pc.sock, written));
+                }
+                body_pending = false;
+                continue;
+            }
             // 1xx informational responses (except 101) are skipped.
             if (100..=199).contains(&resp.status_code) && resp.status_code != 101 {
                 continue;
             }
             break (resp, framing);
         };
-        if resp.status_code == 101 {
-            return Err(fatal(unsupported("101 Switching Protocols")));
-        }
-        let close = resp.close || wants_close || self.disable_keep_alives;
+        // 101 Switching Protocols: the body is the connection itself (`readWriteCloserBody`:
+        // the buffered bytes, then whatever the peer sends until it closes); it is never
+        // pooled. A final answer before a held body was sent also ends the connection.
+        let switching = resp.status_code == 101;
+        let framing = if switching {
+            Framing::UntilClose
+        } else {
+            framing
+        };
+        let close =
+            resp.close || wants_close || self.disable_keep_alives || switching || body_pending;
         // readLoop: hasBody := method != "HEAD" && resp.ContentLength != 0.
         let has_body = method != "HEAD" && resp.content_length != 0;
         let gz = has_body
@@ -2215,15 +2355,22 @@ impl Transport {
 /// net/http's bundled SOCKS5 client (`socksDialer.DialWithConn`, `connect`): CONNECT to
 /// `target` (host:port) over `sock`, user/password auth when the proxy URL has a userinfo.
 /// Errors are `*net.OpError`s: `socks connect tcp PROXY->TARGET: cause`.
-fn socks_connect(sock: &mut BoxSock, target: &str, user: Option<&url::Userinfo>) -> Result<()> {
-    let Some((local, remote)) = sock.addrs() else {
-        return Err(unsupported("socks: proxy connection without addresses"));
+fn socks_connect(
+    sock: &mut BoxSock,
+    proxy_addr: &str,
+    target: &str,
+    user: Option<&url::Userinfo>,
+) -> Result<()> {
+    // `conn.RemoteAddr()` (Go keeps it from the connect; when the OS no longer reports it,
+    // the address dialed).
+    let proxy = match sock.addrs() {
+        Some((_, remote)) => gonet::ip::sockaddr_string(&remote),
+        None => proxy_addr.to_string(),
     };
-    let _ = local;
-    let proxy = gonet::ip::sockaddr_string(&remote);
-    // pathAddrs: socksAddr strings (IP.String() for IP literals).
+    // pathAddrs: socksAddr strings (IP.String() for IP literals); a failure is an OpError
+    // without Source and Addr.
     let (host, port_s) = gonet::dial::split_host_port(target)
-        .map_err(|e| unsupported(format!("socks: target address: {e}")))?;
+        .map_err(|e| Error::Go(format!("socks connect tcp: {e}")))?;
     let port: u32 = match port_s.parse::<i64>() {
         Ok(p) if (1..=65535).contains(&p) => p as u32,
         Ok(_) => {
@@ -2232,7 +2379,19 @@ fn socks_connect(sock: &mut BoxSock, target: &str, user: Option<&url::Userinfo>)
                 "socks connect tcp: port number out of range {port_s}"
             )));
         }
-        Err(_) => return Err(unsupported("socks: non-numeric port")),
+        // `strconv.Atoi`.
+        Err(_) => {
+            let q = gojson::quote::quote_str(&port_s);
+            let digits = port_s.strip_prefix(['+', '-']).unwrap_or(&port_s);
+            let why = if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+                "value out of range"
+            } else {
+                "invalid syntax"
+            };
+            return Err(Error::Go(format!(
+                "socks connect tcp: strconv.Atoi: parsing {q}: {why}"
+            )));
+        }
     };
     let ip = gonet::ip::parse_addr(&host).filter(|(_, zone)| zone.is_empty());
     let dst = match &ip {
@@ -2372,43 +2531,86 @@ enum Dialed {
     H2(H2Conn, bool),
 }
 
-/// HTTP/2 failures whose x/net/http2 texts are not reproduced decline; i/o timeouts keep
-/// their Go text (the client maps them to its deadline texts).
-fn h2_decline(e: Error) -> Error {
-    match e {
-        Error::Go(t) if t.ends_with("i/o timeout") => Error::Go(t),
-        Error::Go(t) => unsupported(format!("http2: {t} (x/net/http2 text not ported)")),
-        u => u,
-    }
+/// An HTTP/2 failure as the transport returns it (the h2 module carries x/net/http2's
+/// texts; i/o timeouts keep theirs, which the client maps to its deadline texts).
+fn h2_error(e: Error) -> Error {
+    e
 }
 
-/// `httpcommon.EncodeHeaders`' header list for `req` (`Err`: shapes declined).
+/// `fmt.Sprintf("%q", []string)`.
+fn quote_list(vv: &[String]) -> String {
+    let parts: Vec<String> = vv.iter().map(|v| gojson::quote::quote_str(v)).collect();
+    format!("[{}]", parts.join(" "))
+}
+
+/// `validPseudoPath`: `/` followed by anything but another `/`, or `*`.
+fn valid_pseudo_path(v: &str) -> bool {
+    (v.starts_with('/') && !v.starts_with("//")) || v == "*"
+}
+
+/// `httpcommon.EncodeHeaders`' header list for `req`, with its request errors.
 fn h2_request(req: &Request, requested_gzip: bool) -> Result<h2::Request> {
-    for k in [
-        "Connection",
-        "Upgrade",
-        "Transfer-Encoding",
-        "Keep-Alive",
-        "Proxy-Connection",
-    ] {
-        if req.header.has(k) {
-            return Err(unsupported(format!("http2: request with a {k} header")));
-        }
+    // checkConnHeaders.
+    let vv = req.header.values("Upgrade");
+    if vv.first().is_some_and(|v| !v.is_empty() && v != "chunked") {
+        return Err(Error::Go(format!(
+            "invalid Upgrade request header: {}",
+            quote_list(vv)
+        )));
     }
-    if req.close {
-        return Err(unsupported("http2: Request.Close"));
+    let vv = req.header.values("Transfer-Encoding");
+    if !vv.is_empty()
+        && (vv.len() > 1 || vv.first().is_some_and(|v| !v.is_empty() && v != "chunked"))
+    {
+        return Err(Error::Go(format!(
+            "invalid Transfer-Encoding request header: {}",
+            quote_list(vv)
+        )));
     }
-    let host = if req.host.is_empty() {
+    let vv = req.header.values("Connection");
+    if !vv.is_empty()
+        && (vv.len() > 1
+            || vv.first().is_some_and(|v| {
+                !v.is_empty()
+                    && !v.eq_ignore_ascii_case("close")
+                    && !v.eq_ignore_ascii_case("keep-alive")
+            }))
+    {
+        return Err(Error::Go(format!(
+            "invalid Connection request header: {}",
+            quote_list(vv)
+        )));
+    }
+    let mut host = if req.host.is_empty() {
         req.url.host.clone()
     } else {
         req.host.clone()
     };
-    if !host.is_ascii() || !valid_host_header(&host) {
-        return Err(unsupported("http2: Host header Go rejects or punycodes"));
+    if !host.is_ascii() {
+        host = match gonet::dial::split_host_port(&host) {
+            Ok((h, p)) => gonet::ip::join_host_port(&crate::proxy::idna_punycode(&h)?, &p),
+            Err(_) => crate::proxy::idna_punycode(&host)?,
+        };
     }
-    let path = request_uri(&req.url);
-    if !(path.starts_with('/') || path == "*") {
-        return Err(unsupported("http2: :path Go would reject or rewrite"));
+    if !valid_host_header(&host) {
+        return Err(Error::Go("invalid Host header".into()));
+    }
+    let mut path = request_uri(&req.url);
+    if !valid_pseudo_path(&path) {
+        let orig = path.clone();
+        let prefix = format!("{}://{host}", req.url.scheme);
+        path = path.strip_prefix(&prefix).unwrap_or(&path).to_string();
+        if !valid_pseudo_path(&path) {
+            let q = gojson::quote::quote_str(&orig);
+            return Err(Error::Go(if req.url.opaque.is_empty() {
+                format!("invalid request :path {q}")
+            } else {
+                format!(
+                    "invalid request :path {q} from URL.Opaque = {}",
+                    gojson::quote::quote_str(&req.url.opaque)
+                )
+            }));
+        }
     }
     let method = if req.method.is_empty() {
         "GET".to_string()
@@ -2421,6 +2623,10 @@ fn h2_request(req: &Request, requested_gzip: bool) -> Result<h2::Request> {
         let lk = k.to_ascii_lowercase();
         match lk.as_str() {
             "host" | "content-length" => continue,
+            // Connection-specific fields are never sent on HTTP/2 (checked above).
+            "connection" | "proxy-connection" | "transfer-encoding" | "upgrade" | "keep-alive" => {
+                continue;
+            }
             "user-agent" => {
                 did_ua = true;
                 match vs.first() {
@@ -2504,7 +2710,7 @@ impl Transport {
         // Errors before the response may be retried on a fresh connection when the pooled
         // one was dead; timeouts are not.
         let rt_err = |e: Error| {
-            let err = h2_decline(e);
+            let err = h2_error(e);
             let retryable = !matches!(&err, Error::Go(t) if t.ends_with("i/o timeout"));
             RtErr { err, retryable }
         };
@@ -2578,6 +2784,7 @@ impl Transport {
             uncompressed: false,
             body: Body::empty(),
             request_url: String::new(),
+            trailer: Vec::new(),
         };
         let stream = |conn: Option<H2Conn>, remain: Option<u64>, missing: bool| H2Stream {
             conn,
@@ -2587,8 +2794,12 @@ impl Transport {
             pos: 0,
             remain,
             missing,
+            truncated: false,
         };
-        let h2pool = (!self.disable_keep_alives).then(|| self.pool.1.clone());
+        // `isConnectionCloseRequest`: the connection is not reused afterwards.
+        let close_req =
+            req.close || header_contains_token(req.header.values("Connection"), "close");
+        let h2pool = (!self.disable_keep_alives && !close_req).then(|| self.pool.1.clone());
         let mut body = Body {
             inner: BodyInner {
                 conn: None,
@@ -2642,6 +2853,22 @@ impl Transport {
     }
 }
 
+/// Writes `b` (then flushes), counting the bytes that left (`persistConn.nwrite`).
+fn write_counted(pc: &mut PConn, mut b: &[u8], written: &mut usize) -> io::Result<()> {
+    while !b.is_empty() {
+        match pc.sock.write(b) {
+            Ok(0) => return Err(io::Error::from(io::ErrorKind::WriteZero)),
+            Ok(n) => {
+                *written += n;
+                b = b.get(n..).unwrap_or_default();
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    pc.sock.flush()
+}
+
 fn write_error(sock: &(dyn Socket + Send), e: &io::Error) -> Error {
     if e.get_ref().is_some_and(|x| x.is::<tls::GoIoError>()) {
         return go_error_of(e);
@@ -2657,7 +2884,12 @@ fn write_request(req: &Request, using_proxy: bool, extra: &Header) -> Result<Vec
         req.host.clone()
     };
     if !host.is_ascii() {
-        return Err(unsupported("IDNA Host header (PunycodeHostPort)"));
+        // `httpguts.PunycodeHostPort`: the host (port split off when there is one) through
+        // `idna.ToASCII`.
+        host = match gonet::dial::split_host_port(&host) {
+            Ok((h, p)) => gonet::ip::join_host_port(&crate::proxy::idna_punycode(&h)?, &p),
+            Err(_) => crate::proxy::idna_punycode(&host)?,
+        };
     }
     if !valid_host_header(&host) {
         if !using_proxy {

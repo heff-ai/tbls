@@ -127,7 +127,21 @@ fn setup(root: &Path, case: &Value) -> (PathBuf, Vec<(String, String)>) {
     (work, env.into_iter().collect())
 }
 
+/// `os.CreateTemp`'s random digits (`TBLS_SCHEMA<digits>`) differ from run to run in Go too.
+fn norm_tmp(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find("TBLS_SCHEMA") {
+        out.push_str(&rest[..i + "TBLS_SCHEMA".len()]);
+        rest = rest[i + "TBLS_SCHEMA".len()..].trim_start_matches(|c: char| c.is_ascii_digit());
+        out.push_str("<N>");
+    }
+    out.push_str(rest);
+    out
+}
+
 fn stdout_value(s: &str) -> Value {
+    let s = &norm_tmp(s);
     match s.strip_prefix("RUN ") {
         Some(j) => serde_json::from_str(j.trim_end()).unwrap(),
         None => Value::String(s.to_string()),

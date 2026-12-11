@@ -273,7 +273,7 @@ impl Retryer {
                     store();
                     return Ok(v);
                 }
-                Err(OpError::Unsupported(u)) => return Err(OpError::Unsupported(u)),
+                Err(OpError::Unsupported(u)) => return Err(crate::client::failure(u)),
                 Err(OpError::Go(e)) => e,
             };
             let mut err = err;

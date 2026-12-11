@@ -17,10 +17,14 @@ pub fn html_escape_string(s: &str) -> String {
     out
 }
 
-/// Go `template.JSEscapeString`.
+/// Go `template.JSEscapeString` (Go's bytes: a byte that is not UTF-8 decodes as U+FFFD,
+/// which is printable, so it is written as is).
 pub fn js_escape_string(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
+    let mut rest = s;
+    while let Some((c, w, _)) = crate::gobytes::decode(rest) {
+        let raw = rest.get(..w).unwrap_or_default();
+        rest = rest.get(w..).unwrap_or_default();
         match c {
             '\\' => out.push_str("\\\\"),
             '\'' => out.push_str("\\'"),
@@ -33,7 +37,7 @@ pub fn js_escape_string(s: &str) -> String {
             c if c.is_ascii() => out.push(c),
             c => {
                 if gojson::quote::is_print(c).unwrap_or(false) {
-                    out.push(c);
+                    out.push_str(raw);
                 } else {
                     out.push_str(&format!("\\u{:04X}", c as u32));
                 }
@@ -46,7 +50,7 @@ pub fn js_escape_string(s: &str) -> String {
 /// Go `url.QueryEscape`.
 pub fn query_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
+    for &b in crate::gobytes::to_bytes(s).iter() {
         match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
                 out.push(b as char);

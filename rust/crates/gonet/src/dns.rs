@@ -13,7 +13,7 @@ use crate::dnsmsg::{
     TYPE_CNAME, TYPE_OPT, TYPE_SRV, TYPE_TXT, build_query,
 };
 use crate::ip::{Ip, parse_addr, sockaddr_string};
-use crate::{Error, Result, addrselect, unsupported};
+use crate::{Error, Result, addrselect};
 
 /// `net.DNSError`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -145,17 +145,17 @@ fn server_sockaddr(server: &str, t: &Transport) -> Result<(SocketAddr, String)> 
     if let Some((_, a)) = t.server_map.iter().find(|(s, _)| s == server) {
         return Ok((*a, sockaddr_string(a)));
     }
-    let (host, port) = crate::dial::split_host_port(server)
-        .map_err(|_| unsupported(format!("DNS server address {server:?}")))?;
-    let port: u16 = port
-        .parse()
-        .map_err(|_| unsupported(format!("DNS server port {server:?}")))?;
+    // Go keeps only IP-literal `nameserver` lines (`netip.ParseAddr`) and joins them with
+    // port 53, and windows' adapter list holds addresses: anything else cannot get here.
+    let bad = || Error::Go(format!("dial udp {server}: invalid DNS server address"));
+    let (host, port) = crate::dial::split_host_port(server).map_err(|_| bad())?;
+    let port: u16 = port.parse().map_err(|_| bad())?;
     match parse_addr(&host) {
         Some((ip, zone)) => Ok((
             crate::ip::socket_addr(&ip, &zone, port),
             crate::ip::addr_string(&ip, &zone, port),
         )),
-        None => Err(unsupported(format!("DNS server {server:?}"))),
+        None => Err(bad()),
     }
 }
 
@@ -164,13 +164,27 @@ fn remaining(d: Instant) -> Option<Duration> {
     (d > now).then(|| d - now)
 }
 
-/// The text of a socket I/O error inside a `net.OpError` (`read: ...`, `i/o timeout`).
-fn io_text(op: &str, e: &std::io::Error, timed_out: bool) -> Option<String> {
+/// The text of a socket I/O error inside a `net.OpError` (`read: ...`, `i/o timeout`):
+/// Go's `os.SyscallError` text for an OS error; an error without an OS code (none of the
+/// socket calls here returns one) keeps its own text after the system call name.
+fn io_text(op: &str, e: &std::io::Error, timed_out: bool) -> String {
     if timed_out {
-        return Some(I_O_TIMEOUT.to_string());
+        return I_O_TIMEOUT.to_string();
     }
-    e.raw_os_error()
-        .map(|n| format!("{}: {}", crate::io_syscall(op), crate::errno::errno_text(n)))
+    match e.raw_os_error() {
+        Some(n) => format!("{}: {}", crate::io_syscall(op), crate::errno::errno_text(n)),
+        None => format!("{}: {e}", crate::io_syscall(op)),
+    }
+}
+
+/// `udp <local>-><remote>` / `tcp ...` as `net.OpError` prints a connection's ends (Go
+/// caches both at connect time; a local address the OS no longer reports is left out, as Go
+/// leaves out a nil `Source`).
+fn conn_ends(net: &str, local: std::io::Result<SocketAddr>, remote: &SocketAddr) -> String {
+    match local {
+        Ok(l) => format!("{net} {}->{}", sockaddr_string(&l), sockaddr_string(remote)),
+        Err(_) => format!("{net} {}", sockaddr_string(remote)),
+    }
 }
 
 /// One exchange outcome: the response, or the error text for `DNSError.Err`.
@@ -192,39 +206,34 @@ fn check_response(id: u16, name: &str, qtype: u16, msg: &[u8]) -> bool {
 }
 
 /// `dnsPacketRoundTrip` on a connected UDP socket.
+#[allow(clippy::too_many_arguments)]
 fn udp_round_trip(
     s: &UdpSocket,
+    server: &SocketAddr,
     id: u16,
     name: &str,
     qtype: u16,
     req: &[u8],
     deadline: Instant,
 ) -> Result<Exchange> {
-    let ends = |s: &UdpSocket| -> Result<String> {
-        let l = s.local_addr().map_err(|e| unsupported(e.to_string()))?;
-        let r = s.peer_addr().map_err(|e| unsupported(e.to_string()))?;
-        Ok(format!(
-            "udp {}->{}",
-            sockaddr_string(&l),
-            sockaddr_string(&r)
-        ))
-    };
+    let ends = conn_ends("udp", s.local_addr(), server);
     if remaining(deadline).is_none() {
-        return Ok(Err(format!("write {}: {I_O_TIMEOUT}", ends(s)?)));
+        return Ok(Err(format!("write {ends}: {I_O_TIMEOUT}")));
     }
     if let Err(e) = s.send(req) {
-        return match io_text("write", &e, false) {
-            Some(t) => Ok(Err(format!("write {}: {t}", ends(s)?))),
-            None => Err(unsupported(format!("DNS write: {e}"))),
-        };
+        return Ok(Err(format!(
+            "write {ends}: {}",
+            io_text("write", &e, false)
+        )));
     }
     let mut b = vec![0u8; MAX_DNS_PACKET_SIZE];
     loop {
         let Some(left) = remaining(deadline) else {
-            return Ok(Err(format!("read {}: {I_O_TIMEOUT}", ends(s)?)));
+            return Ok(Err(format!("read {ends}: {I_O_TIMEOUT}")));
         };
-        s.set_read_timeout(Some(left))
-            .map_err(|e| unsupported(e.to_string()))?;
+        if let Err(e) = s.set_read_timeout(Some(left)) {
+            return Ok(Err(format!("read {ends}: {}", io_text("read", &e, false))));
+        }
         match s.recv(&mut b) {
             Ok(n) => {
                 let m = b.get(..n).unwrap_or_default();
@@ -239,10 +248,7 @@ fn udp_round_trip(
                 ) => {}
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
             Err(e) => {
-                return match io_text("read", &e, false) {
-                    Some(t) => Ok(Err(format!("read {}: {t}", ends(s)?))),
-                    None => Err(unsupported(format!("DNS read: {e}"))),
-                };
+                return Ok(Err(format!("read {ends}: {}", io_text("read", &e, false))));
             }
         }
     }
@@ -260,8 +266,9 @@ fn read_full(
         let Some(left) = remaining(deadline) else {
             return Ok(Err(format!("read {ends}: {I_O_TIMEOUT}")));
         };
-        s.set_read_timeout(Some(left))
-            .map_err(|e| unsupported(e.to_string()))?;
+        if let Err(e) = s.set_read_timeout(Some(left)) {
+            return Ok(Err(format!("read {ends}: {}", io_text("read", &e, false))));
+        }
         let Some(rest) = buf.get_mut(got..) else {
             break;
         };
@@ -280,10 +287,7 @@ fn read_full(
                         | std::io::ErrorKind::Interrupted
                 ) => {}
             Err(e) => {
-                return match io_text("read", &e, false) {
-                    Some(t) => Ok(Err(format!("read {ends}: {t}"))),
-                    None => Err(unsupported(format!("DNS read: {e}"))),
-                };
+                return Ok(Err(format!("read {ends}: {}", io_text("read", &e, false))));
             }
         }
     }
@@ -291,34 +295,38 @@ fn read_full(
 }
 
 /// `dnsStreamRoundTrip`.
+#[allow(clippy::too_many_arguments)]
 fn tcp_round_trip(
     s: &mut TcpStream,
+    server: &SocketAddr,
     id: u16,
     name: &str,
     qtype: u16,
     req: &[u8],
     deadline: Instant,
 ) -> Result<Exchange> {
-    let l = s.local_addr().map_err(|e| unsupported(e.to_string()))?;
-    let r = s.peer_addr().map_err(|e| unsupported(e.to_string()))?;
-    let ends = format!("tcp {}->{}", sockaddr_string(&l), sockaddr_string(&r));
+    let ends = conn_ends("tcp", s.local_addr(), server);
     let mut framed = Vec::with_capacity(req.len() + 2);
     framed.extend_from_slice(&u16::try_from(req.len()).unwrap_or(0).to_be_bytes());
     framed.extend_from_slice(req);
     let Some(left) = remaining(deadline) else {
         return Ok(Err(format!("write {ends}: {I_O_TIMEOUT}")));
     };
-    s.set_write_timeout(Some(left))
-        .map_err(|e| unsupported(e.to_string()))?;
+    if let Err(e) = s.set_write_timeout(Some(left)) {
+        return Ok(Err(format!(
+            "write {ends}: {}",
+            io_text("write", &e, false)
+        )));
+    }
     if let Err(e) = s.write_all(&framed) {
         let timed_out = matches!(
             e.kind(),
             std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
         );
-        return match io_text("write", &e, timed_out) {
-            Some(t) => Ok(Err(format!("write {ends}: {t}"))),
-            None => Err(unsupported(format!("DNS write: {e}"))),
-        };
+        return Ok(Err(format!(
+            "write {ends}: {}",
+            io_text("write", &e, timed_out)
+        )));
     }
     let mut lb = [0u8; 2];
     if let Err(t) = read_full(s, &mut lb, deadline, &ends)? {
@@ -372,7 +380,7 @@ fn exchange(
                 Ok(s) => s,
                 Err(text) => return Ok(Err(text)),
             };
-            match udp_round_trip(&s, id, name, qtype, &req, deadline)? {
+            match udp_round_trip(&s, &addr, id, name, qtype, &req, deadline)? {
                 Ok(m) => m,
                 Err(text) => return Ok(Err(text)),
             }
@@ -381,7 +389,7 @@ fn exchange(
                 Ok(s) => s,
                 Err(text) => return Ok(Err(text)),
             };
-            match tcp_round_trip(&mut s, id, name, qtype, &req, deadline)? {
+            match tcp_round_trip(&mut s, &addr, id, name, qtype, &req, deadline)? {
                 Ok(m) => m,
                 Err(text) => return Ok(Err(text)),
             }
@@ -528,7 +536,9 @@ fn try_one_name(
     }
     match last_err {
         Some(e) => Ok(Err(e)),
-        None => Err(unsupported("tryOneName without servers")),
+        // No server at all (Go's configuration always has one: `defaultNS`): Go returns a
+        // nil error with an empty parser, which its callers report as this text.
+        None => Ok(Err(DnsError::new(CANNOT_UNMARSHAL, name, ""))),
     }
 }
 
@@ -613,27 +623,13 @@ pub fn go_lookup_ip(
     deadline: Option<Instant>,
 ) -> std::result::Result<Vec<HostAddr>, LookupError> {
     // darwin: Go prefers libSystem's getaddrinfo (`goosPrefersCgo`; `GODEBUG=netdns=go` is
-    // ignored, D6), so the order is always cgo there. Other OSes than linux and darwin
-    // decline.
+    // ignored, D6), so the order is always cgo there.
     #[cfg(target_os = "macos")]
     {
-        let _ = (t, deadline);
-        if r.order == Order::Cgo {
-            return crate::darwin::cgo_lookup_ip(network, name);
-        }
-        return Err(LookupError::Unsupported(
-            "Go's own resolver on darwin is not reproduced".into(),
-        ));
+        let _ = (r, t, deadline);
+        crate::darwin::cgo_lookup_ip(network, name)
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
-    {
-        let _ = (t, deadline);
-        return Err(LookupError::Unsupported(format!(
-            "Go's resolver on this OS is not reproduced (lookup {name}, {:?})",
-            r.order
-        )));
-    }
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(not(target_os = "macos"))]
     go_lookup_ip_linux(r, t, network, name, deadline)
 }
 
@@ -656,9 +652,6 @@ fn go_lookup_ip_linux(
         if order == Order::Files {
             return Err(LookupError::Dns(DnsError::new(NO_SUCH_HOST, name, "")));
         }
-    }
-    if order == Order::Cgo {
-        return crate::cgo::cgo_lookup_ip(&r.sys, t, network, name);
     }
     if !is_domain_name(name) {
         return Err(LookupError::Dns(DnsError::new(NO_SUCH_HOST, name, "")));
@@ -699,7 +692,7 @@ fn go_lookup_ip_linux(
             for _ in &qtypes {
                 match rx.recv() {
                     Ok(x) => got.push((Instant::now(), x)),
-                    Err(_) => return Err(LookupError::Unsupported("DNS query thread died".into())),
+                    Err(_) => crate::thread_died(),
                 }
             }
             // Arrival order decides which error is kept. Answers that arrive close together
@@ -713,9 +706,7 @@ fn go_lookup_ip_linux(
             results.extend(got.into_iter().map(|(_, x)| x));
         }
         for (q, res) in results {
-            let res = res.map_err(|e| match e {
-                Error::Go(s) | Error::Unsupported(s) => LookupError::Unsupported(s),
-            })?;
+            let res = res.map_err(|e| setup_error(e, name))?;
             match res {
                 Err(e) => {
                     if last_err.is_none() || fqdn == rooted {
@@ -777,9 +768,28 @@ pub fn lookup_ip_addr(
         Err(mpsc::RecvTimeoutError::Timeout) => {
             Err(LookupError::Dns(DnsError::new(I_O_TIMEOUT, host, "")))
         }
-        Err(mpsc::RecvTimeoutError::Disconnected) => {
-            Err(LookupError::Unsupported("DNS lookup thread died".into()))
-        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => crate::thread_died(),
+    }
+}
+
+/// `getSystemDNSConfig()`: `resolv.conf` (unix) or the adapters' servers (windows).
+fn system_dns_config(sys: &System) -> DnsConfig {
+    #[cfg(windows)]
+    {
+        let _ = sys;
+        crate::windows::dns_read_config()
+    }
+    #[cfg(not(windows))]
+    {
+        dns_read_config(&sys.resolv_conf, sys.hostname.as_deref())
+    }
+}
+
+/// An exchange that could not even start (a server address Go would not have configured):
+/// a `*net.DNSError` with that text.
+fn setup_error(e: Error, name: &str) -> LookupError {
+    match e {
+        Error::Go(s) | Error::Unsupported(s) => LookupError::Dns(DnsError::new(s, name, "")),
     }
 }
 
@@ -792,25 +802,21 @@ pub fn lookup(
     name: &str,
     qtype: u16,
 ) -> std::result::Result<(Vec<u8>, String), LookupError> {
-    if !cfg!(target_os = "linux") {
-        // darwin answers SRV/TXT through libresolv's res_nsearch (cgoResSearch): not
-        // reproduced; windows through DnsQuery.
-        return Err(LookupError::Unsupported(format!(
-            "DNS {qtype} lookup of {name} off linux is not reproduced"
-        )));
-    }
+    // Go answers SRV, TXT, MX and NS with its own DNS client on every OS tbls is released
+    // for (`lookup_unix.go`: `goLookupSRV`, also on darwin; windows' `netgo` build:
+    // `preferGoOverWindows`), on the system's `dnsConfig`.
     if !is_domain_name(name) {
         return Err(LookupError::Dns(DnsError::new(NO_SUCH_HOST, name, "")));
     }
     // `GODEBUG` (`netdns=<n>` debug output, `netedns0=0`) is ignored (D6).
-    let cfg = dns_read_config(&sys.resolv_conf, sys.hostname.as_deref());
+    let cfg = system_dns_config(sys);
     let edns0 = true;
     let mut last: Option<DnsError> = None;
     for fqdn in cfg.name_list(name) {
         match try_one_name(t, &cfg, edns0, &fqdn, qtype, None, server_offset(&cfg)) {
             Ok(Ok(found)) => return Ok(found),
             Ok(Err(e)) => last = Some(e),
-            Err(Error::Go(s) | Error::Unsupported(s)) => return Err(LookupError::Unsupported(s)),
+            Err(e) => return Err(setup_error(e, name)),
         }
     }
     match last {
@@ -889,29 +895,13 @@ pub fn lookup_srv(
     Ok((cname, srvs))
 }
 
-/// `byPriorityWeight.sort`: `sort.Sort` by (priority, weight), then each priority group
-/// shuffled by weight. `sort.Sort` is an insertion sort up to 12 elements (stable); beyond
-/// that Go's pdqsort may reorder equal keys, which is not reproduced.
+/// `byPriorityWeight.sort`: `slices.SortFunc` by (priority, weight) (Go's pdqsort, so
+/// records with equal keys keep the order Go leaves them in), then each priority group
+/// shuffled by weight.
 fn sort_by_priority_weight(srvs: &mut [Srv]) -> std::result::Result<(), LookupError> {
-    let key = |s: &Srv| (s.priority, s.weight);
-    if srvs.len() > 12 {
-        let mut keys: Vec<_> = srvs.iter().map(key).collect();
-        keys.sort_unstable();
-        if keys.windows(2).any(|w| w.first() == w.get(1)) {
-            return Err(LookupError::Unsupported(
-                "more than 12 SRV records with equal priority and weight (pdqsort order)".into(),
-            ));
-        }
-    }
-    // Insertion sort (stable), as sort.Sort does for small inputs; with distinct keys any
-    // correct sort gives the same order.
-    for i in 1..srvs.len() {
-        let mut j = i;
-        while j > 0 && srvs.get(j).map(key) < srvs.get(j - 1).map(key) {
-            srvs.swap(j, j - 1);
-            j -= 1;
-        }
-    }
+    crate::gosort::sort_func(srvs, &|a: &Srv, b: &Srv| {
+        (a.priority, a.weight) < (b.priority, b.weight)
+    });
     let mut i = 0;
     for j in 1..srvs.len() {
         if srvs.get(i).map(|s| s.priority) != srvs.get(j).map(|s| s.priority) {
@@ -961,12 +951,25 @@ fn random_u64() -> u64 {
 }
 
 /// `Resolver.LookupTXT(ctx, name)`: one string per TXT record, its character-strings
-/// concatenated.
+/// concatenated. Go's strings keep any bytes; here a record that is not UTF-8 has its
+/// invalid sequences replaced (U+FFFD): use [`lookup_txt_bytes`] for Go's exact bytes.
 pub fn lookup_txt(
     sys: &System,
     t: &Transport,
     name: &str,
 ) -> std::result::Result<Vec<String>, LookupError> {
+    Ok(lookup_txt_bytes(sys, t, name)?
+        .into_iter()
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .collect())
+}
+
+/// [`lookup_txt`] with each record's bytes exactly as Go's string holds them.
+pub fn lookup_txt_bytes(
+    sys: &System,
+    t: &Transport,
+    name: &str,
+) -> std::result::Result<Vec<Vec<u8>>, LookupError> {
     let (msg, server) = lookup(sys, t, name, TYPE_TXT)?;
     let bad = || LookupError::Dns(DnsError::new(CANNOT_UNMARSHAL, name, &server));
     let Some((mut p, h)) = after_question(&msg) else {
@@ -989,16 +992,7 @@ pub fn lookup_txt(
             continue;
         }
         let parts = p.txt_resource().map_err(|_| bad())?;
-        let joined: Vec<u8> = parts.concat();
-        // Go's string(bytes) keeps invalid UTF-8; such text is not reproduced.
-        match String::from_utf8(joined) {
-            Ok(s) => txts.push(s),
-            Err(_) => {
-                return Err(LookupError::Unsupported(
-                    "a TXT record that is not UTF-8".into(),
-                ));
-            }
-        }
+        txts.push(parts.concat());
     }
     Ok(txts)
 }
@@ -1037,6 +1031,25 @@ mod tests {
             ]
         );
     }
+
+    /// More than 12 records with equal priority and zero weight: Go's pdqsort order (the
+    /// targets as Go 1.27.3's `byPriorityWeight.sort` leaves them; weights 0 are never
+    /// shuffled).
+    #[test]
+    fn srv_sort_many_equal_keys_in_go_order() {
+        let mut v: Vec<Srv> = (0..20)
+            .map(|i| srv(u16::from(i % 3 == 0), 0, &format!("h{i}.")))
+            .collect();
+        assert!(sort_by_priority_weight(&mut v).is_ok());
+        let names: Vec<String> = v
+            .iter()
+            .map(|s| String::from_utf8_lossy(&s.target).into_owned())
+            .collect();
+        assert_eq!(names.join(" "), GO_SRV_ORDER);
+    }
+
+    const GO_SRV_ORDER: &str =
+        "h10. h1. h2. h19. h4. h5. h17. h7. h16. h8. h14. h11. h13. h0. h12. h15. h9. h6. h18. h3.";
 
     #[test]
     fn domain_names() {

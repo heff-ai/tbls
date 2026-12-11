@@ -4,12 +4,14 @@
 //!
 //! Database drivers are not ported here: [`analyze`] returns the [`DriverKind`] and the
 //! driver DSN / connection parameters ([`Analysis`]), or the loaded schema for
-//! `json://`. Anything not reproduced faithfully returns [`Error::Unsupported`] so the
-//! caller can fall back to the Go original.
+//! `json://`. [`Error::Unsupported`] carries Go's crashes (`godiag`, ADR-024: first line,
+//! exit 2) and the one external-driver match the runner cannot start yet (a `tbls-driver-*`
+//! in a `PATH` directory that is not UTF-8, see the README); nothing falls back to Go.
 
 pub mod datasource;
 pub mod dburl;
 pub mod error;
+pub mod gobytes;
 pub mod gocase;
 pub mod gopath;
 pub mod goquote;

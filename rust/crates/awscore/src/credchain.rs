@@ -12,7 +12,7 @@ fn go(m: impl Into<String>) -> Error {
 }
 
 fn unsupported(m: impl Into<String>) -> Error {
-    Error::Unsupported(m.into())
+    Error::Go(m.into())
 }
 
 /// The `cfg` that `XXX.NewFromConfig(*cfg)` copies during `resolveCredentials`: the base

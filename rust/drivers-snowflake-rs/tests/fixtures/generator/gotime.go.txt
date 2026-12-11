@@ -1,0 +1,25 @@
+// Generator of ../gotime_ref.txt: go run (as main.go) | awk 'NR%10==1' > tests/fixtures/gotime_ref.txt
+package main
+
+import (
+	"fmt"
+	"math/rand"
+	"time"
+)
+
+func main() {
+	r := rand.New(rand.NewSource(7))
+	vals := []int64{0, 1, -1, 1 << 62, -(1 << 62), 9223372036854775807, -9223372036854775808, 253402300799, 253402300800, -62135596800, -62135596801, 1700000000}
+	for i := 0; i < 300; i++ {
+		vals = append(vals, r.Int63()-r.Int63(), r.Int63()>>uint(r.Intn(60)), -(r.Int63() >> uint(r.Intn(60))))
+	}
+	offs := []int{0, 3600, -3600, 9*3600 + 1800, -86400 * 1000, 6000000, -100000 * 60}
+	for _, s := range vals {
+		for _, ns := range []int64{0, 123456789, -5, 1999999999} {
+			for _, o := range offs {
+				fmt.Printf("U %d %d %d %s\n", s, ns, o, time.Unix(s, ns).In(time.FixedZone("z", o)).Format(time.RFC3339Nano))
+			}
+		}
+		fmt.Printf("A %d %s\n", s, time.Time{}.Add(time.Duration(s)).UTC().Format(time.RFC3339Nano))
+	}
+}

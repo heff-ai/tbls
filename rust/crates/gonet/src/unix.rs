@@ -108,15 +108,12 @@ fn dial_unix(name: &str) -> Result<std::result::Result<std::os::unix::net::UnixS
             return Ok(Err(einval()));
         }
         // Go copies the bytes as they are; the kernel reads `sun_path` as a C string
-        // (`unp_connect`, then `namei`), so a NUL ends the name. A leading NUL would leave an
-        // empty name (unreachable: callers pass absolute paths).
-        let path = until_nul(b);
-        if path.is_empty() {
-            return Err(crate::unsupported(
-                "a unix socket name that starts with NUL",
-            ));
+        // (`unp_connect`, then `namei`), so a NUL ends the name (a leading NUL leaves an
+        // empty path, which the kernel itself rejects).
+        match UnixAddr::new(until_nul(b)) {
+            Ok(a) => a,
+            Err(e) => return Ok(Err(text("connect", e))),
         }
-        UnixAddr::new(path).map_err(|e| crate::unsupported(format!("unix address: {e}")))?
     };
     #[cfg(not(target_os = "macos"))]
     let addr = {
@@ -126,18 +123,23 @@ fn dial_unix(name: &str) -> Result<std::result::Result<std::os::unix::net::UnixS
         }
         if abstract_ {
             let rest = b.get(1..).unwrap_or_default();
-            UnixAddr::new_abstract(rest)
-                .map_err(|e| crate::unsupported(format!("unix address: {e}")))?
+            match UnixAddr::new_abstract(rest) {
+                Ok(a) => a,
+                Err(e) => return Ok(Err(text("connect", e))),
+            }
         } else {
             if n == 0 {
-                // `net.Dial` answers `dial unix: missing address` before any system call.
-                return Err(crate::unsupported("an empty unix socket name"));
+                // `net.Dial` answers `dial unix: missing address` before any system call
+                // (no caller dials an empty name: drivers default the socket path).
+                return Ok(Err("missing address".to_string()));
             }
             // Go passes the bytes as they are; the kernel reads a pathname `sun_path` as a C
             // string (`unix_mkname_bsd`), so a NUL ends the name (the first byte is not NUL
             // here: that is the abstract namespace).
-            UnixAddr::new(until_nul(b))
-                .map_err(|e| crate::unsupported(format!("unix address: {e}")))?
+            match UnixAddr::new(until_nul(b)) {
+                Ok(a) => a,
+                Err(e) => return Ok(Err(text("connect", e))),
+            }
         }
     };
     #[cfg(not(target_os = "macos"))]
@@ -196,8 +198,10 @@ fn dial_unix(name: &str) -> Result<std::result::Result<std::os::unix::net::UnixS
         Err(e) => return Ok(Err(text("connect", e))),
     }
     let s = std::os::unix::net::UnixStream::from(fd);
-    s.set_nonblocking(false)
-        .map_err(|e| crate::unsupported(format!("dial unix {name}: {e}")))?;
+    if let Err(e) = s.set_nonblocking(false) {
+        let errno = Errno::from_raw(e.raw_os_error().unwrap_or(0));
+        return Ok(Err(text("fcntl", errno)));
+    }
     Ok(Ok(s))
 }
 

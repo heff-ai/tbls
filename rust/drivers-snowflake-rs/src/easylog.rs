@@ -77,7 +77,11 @@ pub fn init(logger: &Logger, input: &str) -> Result<()> {
         );
         return Ok(());
     }
-    logger.info("easy_logging.go:48", "Trying to initialize Easy Logging", None);
+    logger.info(
+        "easy_logging.go:48",
+        "Trying to initialize Easy Logging",
+        None,
+    );
     let fail = |logger: &Logger, src: &str, err: String| -> Error {
         logger.error(
             src,
@@ -448,7 +452,8 @@ fn get_log_path(logger: &Logger, log_path: &str) -> std::result::Result<String, 
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let md = std::fs::metadata(go_path(&with_go)).map_err(|e| path_error("stat", &with_go, &e))?;
+        let md =
+            std::fs::metadata(go_path(&with_go)).map_err(|e| path_error("stat", &with_go, &e))?;
         let perm = md.permissions().mode() & 0o777;
         if perm != 0o700 {
             logger.warn(
@@ -463,7 +468,8 @@ fn get_log_path(logger: &Logger, log_path: &str) -> std::result::Result<String, 
     Ok(with_go)
 }
 
-/// `os.MkdirAll(path, perm)`.
+/// `os.MkdirAll(path, perm)` (`perm` is only applied on Unix, as Go's).
+#[cfg_attr(not(unix), allow(clippy::only_used_in_recursion))]
 pub fn mkdir_all(path: &str, perm: u32) -> std::result::Result<(), String> {
     match std::fs::metadata(go_path(path)) {
         Ok(m) if m.is_dir() => return Ok(()),
@@ -492,6 +498,7 @@ pub fn mkdir_all(path: &str, perm: u32) -> std::result::Result<(), String> {
         mkdir_all(parent, perm)?;
     }
     let r = {
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut b = std::fs::DirBuilder::new();
         #[cfg(unix)]
         {

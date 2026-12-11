@@ -2,12 +2,11 @@
 //! `ParseFloat` (decimal syntax), `Unquote` and `UnquoteChar`.
 
 /// Outcome of a conversion: Go's error is only "failed" here (the parser maps it to its own
-/// texts), and `Unsupported` marks inputs this port does not reproduce.
+/// texts).
 #[derive(Debug, PartialEq)]
 pub(crate) enum Conv<T> {
     Ok(T),
     Err,
-    Unsupported(String),
 }
 
 /// Go `underscoreOK`.
@@ -421,8 +420,9 @@ pub(crate) fn unquote_char(s: &str, quote: u8) -> Option<(Unq, usize)> {
             return Some((Unq::Rune(c as char), 1));
         }
     } else {
-        let ch = s.chars().next()?;
-        return Some((Unq::Rune(ch), ch.len_utf8()));
+        // `utf8.DecodeRuneInString`: a byte that is not UTF-8 is U+FFFD.
+        let (ch, w, _) = crate::gobytes::decode(s)?;
+        return Some((Unq::Rune(ch), w));
     }
     if b.len() <= 1 {
         return None;
@@ -525,10 +525,9 @@ pub(crate) fn unquote(s: &str) -> Conv<String> {
                 }
                 rest = &rest[n..];
             }
-            match String::from_utf8(out) {
-                Ok(s) => Conv::Ok(s),
-                Err(_) => Conv::Unsupported(format!("string constant {s} is not valid UTF-8")),
-            }
+            // `\xNN` and octal escapes can make bytes that are not UTF-8: Go's string holds
+            // them (`gobytes` escapes).
+            Conv::Ok(crate::gobytes::from_bytes(&out))
         }
         _ => Conv::Err,
     }

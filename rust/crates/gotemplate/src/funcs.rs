@@ -120,16 +120,7 @@ fn basic_kind(v: &V<'_>) -> BKind {
 fn is_nil(v: &V<'_>) -> Result<bool, CallErr> {
     match v {
         None => Ok(true),
-        Some(v) => {
-            if let Data::Slice(Some(s)) = &v.data
-                && s.maybe_nil
-            {
-                return Err(CallErr::Unsupported(
-                    "comparing with nil an empty slice whose nil-ness is not known".into(),
-                ));
-            }
-            Ok(v.kind().nillable() && v.is_nil())
-        }
+        Some(v) => Ok(v.kind().nillable() && v.is_nil()),
     }
 }
 
@@ -318,7 +309,7 @@ pub(crate) fn lt(arg1: &V<'_>, arg2: &V<'_>) -> Result<bool, CallErr> {
         BKind::Bool | BKind::Complex => Err(go("invalid type for comparison")),
         BKind::Float => Ok(val(&arg1).float_val() < val(&arg2).float_val()),
         BKind::Int => Ok(val(&arg1).int_val() < val(&arg2).int_val()),
-        BKind::String => Ok(val(&arg1).str().as_bytes() < val(&arg2).str().as_bytes()),
+        BKind::String => Ok(crate::gobytes::go_cmp(val(&arg1).str(), val(&arg2).str()).is_lt()),
         BKind::Uint => Ok(val(&arg1).uint_val() < val(&arg2).uint_val()),
         BKind::Invalid => Err(go("invalid type for comparison")),
     }
@@ -359,6 +350,17 @@ fn can_be_nil(t: &Type) -> bool {
     }
 }
 
+/// The zero value of a struct type the caller described without `field_types`: the caller
+/// must list them for any struct type that can be a map element or a function parameter
+/// (tbls' data has neither: its maps hold strings and interfaces, and no function or
+/// method of tbls takes a struct). A caller bug, never a Go behaviour.
+pub(crate) fn no_field_types(t: &Type) -> CallErr {
+    CallErr::Go(format!(
+        "gotemplate: internal error: the zero value of {} needs its field types",
+        t.name
+    ))
+}
+
 /// Go `prepareArg`.
 fn prepare_arg<'a>(value: V<'a>, arg_type: &Type) -> Result<Val<'a>, CallErr> {
     let value = match value {
@@ -370,8 +372,7 @@ fn prepare_arg<'a>(value: V<'a>, arg_type: &Type) -> Result<Val<'a>, CallErr> {
                     arg_type.name
                 )));
             }
-            return Val::zero(arg_type)
-                .ok_or_else(|| CallErr::Unsupported(format!("zero value of {}", arg_type.name)));
+            return Val::zero(arg_type).ok_or_else(|| no_field_types(arg_type));
         }
     };
     if assignable(&value.ty, arg_type) {
@@ -442,9 +443,7 @@ pub(crate) fn index<'a>(item: &V<'a>, indexes: &[V<'a>]) -> CallResult<'a> {
                 match map_lookup(&item, &k)? {
                     Some(v) => item = v,
                     None => {
-                        item = Val::zero(&elem_t).ok_or_else(|| {
-                            CallErr::Unsupported(format!("zero value of {}", elem_t.name))
-                        })?;
+                        item = Val::zero(&elem_t).ok_or_else(|| no_field_types(&elem_t))?;
                     }
                 }
             }
@@ -503,20 +502,10 @@ pub(crate) fn slice<'a>(item: &V<'a>, indexes: &[V<'a>]) -> CallResult<'a> {
         Kind::Slice => match &item.data {
             Data::Slice(Some(s)) => match s.cap {
                 Some(c) => c,
-                None => {
-                    // The capacity Go's append left is not modeled.
-                    for i in indexes {
-                        if let Some(v) = i
-                            && (v.kind().is_int() || v.kind().is_uint())
-                            && v.int_val() > item.len() as i64
-                        {
-                            return Err(CallErr::Unsupported(
-                                "slice beyond the length of a slice with unknown capacity".into(),
-                            ));
-                        }
-                    }
-                    item.len()
-                }
+                // The data does not record the capacity: the one Go's `append` leaves when the
+                // slice is built element by element from nil (how tbls builds its slices).
+                None => crate::value::go_append_cap(s.items.len(), item.ty.elem.as_deref())
+                    .saturating_sub(s.off),
             },
             _ => 0,
         },
@@ -535,16 +524,15 @@ pub(crate) fn slice<'a>(item: &V<'a>, indexes: &[V<'a>]) -> CallResult<'a> {
     match &item.data {
         Data::Str(s) => {
             let (a, b) = (idx[0], idx[1]);
-            if b > s.len() {
+            if b > crate::gobytes::go_len(s) {
                 return Err(go("reflect.Value.Slice: string slice index out of bounds"));
             }
-            if !s.is_char_boundary(a) || !s.is_char_boundary(b) {
-                return Err(CallErr::Unsupported(
-                    "slicing a string inside a UTF-8 sequence".into(),
-                ));
-            }
+            // Byte offsets, possibly inside a UTF-8 sequence (Go's bytes, `gobytes`).
             // reflect keeps the flags (addressability) of a sliced string.
-            let mut v = Val::new(item.ty.clone(), Data::Str(s[a..b].into()));
+            let mut v = Val::new(
+                item.ty.clone(),
+                Data::Str(crate::gobytes::slice(s, a, b).into()),
+            );
             v.addr = item.addr;
             Ok(Some(v))
         }
@@ -555,18 +543,15 @@ pub(crate) fn slice<'a>(item: &V<'a>, indexes: &[V<'a>]) -> CallResult<'a> {
             } else {
                 cap - a
             };
-            if sl.off + b > sl.items.len() {
-                return Err(CallErr::Unsupported(
-                    "reslicing a slice beyond its known backing array".into(),
-                ));
-            }
+            // Up to the capacity: elements past those the data holds are the zero values
+            // `append` left in the backing array (`Val::index`).
             Ok(Some(Val::new(
                 item.ty.clone(),
                 Data::Slice(Some(Slice {
                     items: sl.items.clone(),
                     off: sl.off + a,
                     len: b - a,
-                    cap: sl.cap.map(|_| newcap),
+                    cap: Some(newcap),
                     maybe_nil: sl.maybe_nil && b - a == 0,
                 })),
             )))
@@ -603,7 +588,7 @@ pub(crate) fn printable_value<'a>(v: &V<'a>) -> Result<V<'a>, ()> {
         v = Some(indirect(x.clone()).0);
     }
     let Some(x) = v else {
-        return Ok(Some(Val::string("<no value>")));
+        return Ok(Some(Val::engine_string("<no value>")));
     };
     let has = |t: &crate::value::TypeInfo| {
         crate::value::method_set_has(t, "Error") || crate::value::method_set_has(t, "String")
@@ -653,23 +638,27 @@ pub(crate) fn call_builtin<'a>(name: &str, argv: &[V<'a>]) -> CallResult<'a> {
     let any_args =
         |a: &[V<'a>]| -> Vec<V<'a>> { a.iter().map(|v| indirect_interface(v.clone())).collect() };
     match name {
-        "html" => Ok(Some(Val::string(&html_escape_string(&eval_args(
+        "html" => Ok(Some(Val::engine_string(&html_escape_string(&eval_args(
             &any_args(argv),
         )?)))),
-        "js" => Ok(Some(Val::string(&js_escape_string(&eval_args(
+        "js" => Ok(Some(Val::engine_string(&js_escape_string(&eval_args(
             &any_args(argv),
         )?)))),
-        "urlquery" => Ok(Some(Val::string(&query_escape(&eval_args(&any_args(
+        "urlquery" => Ok(Some(Val::engine_string(&query_escape(&eval_args(
+            &any_args(argv),
+        )?)))),
+        "print" => Ok(Some(Val::engine_string(&crate::fmt::sprint(&any_args(
             argv,
-        ))?)))),
-        "print" => Ok(Some(Val::string(&crate::fmt::sprint(&any_args(argv))?))),
-        "println" => Ok(Some(Val::string(&crate::fmt::sprintln(&any_args(argv))?))),
+        ))?))),
+        "println" => Ok(Some(Val::engine_string(&crate::fmt::sprintln(&any_args(
+            argv,
+        ))?))),
         "printf" => {
             let format = argv[0]
                 .as_ref()
                 .map(|v| v.str().to_string())
                 .unwrap_or_default();
-            Ok(Some(Val::string(&crate::fmt::sprintf(
+            Ok(Some(Val::engine_string(&crate::fmt::sprintf(
                 &format,
                 &any_args(&argv[1..]),
             )?)))

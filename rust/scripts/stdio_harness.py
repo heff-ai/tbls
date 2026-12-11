@@ -146,8 +146,13 @@ def cases():
 # Mismatches whose fix belongs to a crate this harness's owner may not edit: reported as KNOWN
 # and counted apart (the exit status ignores them). Remove an entry once its crate is fixed.
 KNOWN = {
-    'mysql-log': 'drivers-mysql-rs src/proto.rs writes its log lines with eprintln!, which '
-                 'panics (exit 101) when stderr fails; Go drops the error (gostdio::print)',
+    # Wave 11 P1 (ADR-023, ADR-028): `out -t xlsx` under RLIMIT_FSIZE no longer declines. Go's
+    # excl stages every part in $TMPDIR, so the limit breaks it at random points (leftover
+    # `excl_N`, `EOF`/`XML syntax error` texts, truncated workbooks); the port writes the
+    # workbook in memory and reports EFBIG where it writes (`write <path>: file too large`,
+    # exit 1). Both fail; only these modes differ (output-xlsx-rs, ADR-028).
+    'out-xlsx': 'xlsx under RLIMIT_FSIZE: Go fails inside excl staging (ADR-023/028)',
+    'out-xlsx-o': 'xlsx under RLIMIT_FSIZE: Go fails inside excl staging (ADR-023/028)',
 }
 
 # Modes a case cannot run in: `completion -o /dev/stdout` opens the pipe O_RDWR (os.Create),

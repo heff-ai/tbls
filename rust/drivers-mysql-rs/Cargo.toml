@@ -25,6 +25,10 @@ gohttp = { path = "../crates/gohttp" }
 # Go's strconv.Quote with Go's printability tables.
 gojson = { path = "../crates/gojson" }
 regex = "1"
+# Go's writes to stderr (go-sql-driver's log lines).
+gostdio = { path = "../crates/gostdio" }
+# Go's time.Time and time.LoadLocation (loc, parseTime, the logger's local time), pure Rust.
+tbls-expr = { path = "../crates/tbls-expr" }
 sha1 = { version = "0.10", default-features = false }
 sha2 = { version = "0.10", default-features = false }
 rsa = { version = "0.9", default-features = false, features = ["std", "pem", "u64_digit"] }

@@ -1,5 +1,5 @@
 //! Debug aid: what the port answers for a tbls PostgreSQL DSN (`pg://...`): the table count,
-//! Go's error text, or why it declines.
+//! Go's error text, or Go's panic.
 fn main() {
     let Some(url) = std::env::args().nth(1) else {
         return;

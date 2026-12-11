@@ -244,7 +244,7 @@ fn json_syntax_error(b: &[u8]) -> Result<Option<String>, String> {
 }
 
 /// A Go `string` struct field of a JSON object (case-insensitive name, last match wins);
-/// `Err` for a value of another type (Go's type error text is not reproduced: decline).
+/// `Err` for a value of another type (`json: cannot unmarshal ...`, Go's type error).
 fn str_field(obj: &JValue, name: &str) -> Result<String, String> {
     let JValue::Obj(members) = obj else {
         return match obj {

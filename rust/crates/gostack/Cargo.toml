@@ -1,0 +1,35 @@
+[package]
+name = "gostack"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "How much stack the current thread has left, so ports of Go code that recurses (Go grows goroutine stacks up to 1 GB) stop exactly where the thread's stack ends, plus the large-stack thread the tbls front door runs commands on"
+license = "MIT"
+
+[lib]
+name = "gostack"
+
+[dependencies]
+
+# The thread's stack bounds come from the OS (pthread_getattr_np, pthread_get_stack*_np,
+# GetCurrentThreadStackLimits): OS bindings only, no C code.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_System_Threading"] }
+
+[lints.rust]
+unsafe_code = "deny"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"

@@ -5,8 +5,9 @@ routing (`Find`, `stripFlags`), pflag parsing and its error texts, help and usag
 checks, `version`, `completion` (and `-o FILE`), the `__complete` protocol, the root command
 (`--when`, `-c`, `--dsn`, unknown commands and flags) and external `tbls-<name>`
 subcommands. `answer`/`answer_os` cover a whole command line; `Outcome::Run` hands `doc out
-ls lint diff coverage` to `cmd-rs`; `Outcome::Decline` sends the command line to the Go
-original.
+ls lint diff coverage` to `cmd-rs`. `Outcome::Decline` is left only as the stop of a recorded
+Go crash (`godiag::crash`: an empty argv, a `--when` panic) or of another crate's loader; the
+front door prints the crash (exit 2) or, until app lift, hands anything else to the original.
 
 ## Arguments that are not UTF-8 (`answer_os`)
 
@@ -18,10 +19,12 @@ Go keeps `os.Args` and the environment as bytes. The front door passes the OS's 
   values handed on are `String`s in which each byte Go's `utf8.DecodeRune` rejects is the
   character U+10FF00+byte (`config_rs::argbytes`; lossless, ASCII untouched, so
   `filepath.Clean`/`Join`/`Abs`, `PickOption` and `strings.Split` on ASCII separators give
-  Go's answer on the escaped text). An argument (or one of those variables) that already holds
-  U+10FF80..U+10FFFF as UTF-8 declines, so in an escaped run every such character stands for
-  an argument byte; config-rs declines a config file or environment value holding one.
-  Windows declines arguments that are not UTF-8.
+  Go's answer on the escaped text). Since wave 11 the mapping is collision-free (a real
+  U+10FF80..U+10FFFF is carried as its four bytes' escapes), and a run is also escaped when an
+  argument, `TBLS_DSN`, `TBLS_DOC_PATH` or the working directory holds such a character or is
+  not UTF-8, so every Go string of the run shares one convention. On windows the arguments
+  are the UTF-8 of the UTF-16 words (an unpaired surrogate is U+FFFD, as Go's
+  `UTF16ToString`).
 
 Answered as Go's bytes in an escaped run (proved by `tests/probes/argv_bytes.py`):
 
@@ -39,12 +42,31 @@ Answered as Go's bytes in an escaped run (proved by `tests/probes/argv_bytes.py`
   run with argv bytes; `-c`/`--dsn` picked as bytes, `TBLS_DSN`/`TBLS_CONFIG_PATH` set to
   `cfg.DSN.URL`/`cfg.Path`'s bytes; `TBLS_SCHEMA` created under `TMPDIR`'s bytes; the
   schema-load warning keeps the path bytes; `exec: "<%q>"`/`fork/exec <bytes>` texts.
-- `--when` that is not UTF-8 declines (expr-lang reads runes), as does `__complete`.
+- `--when` of bytes (wave 11): evaluated on Go's bytes (`tbls_expr::is_allowed_to_execute_bytes`
+  with `os.Environ()` as bytes).
+- `__complete` of bytes (wave 11): prefixes compared on Go's bytes, `-<byte>=`/`--<bytes>`
+  flag names cut on bytes, pflag errors with the words' bytes, external `tbls-<name>
+  __complete` run through goexec with byte arguments; the `tbls-*` list is read at `PATH`'s
+  bytes (a `PATH` that is not UTF-8 no longer stops) and the child runs on every platform
+  (`goexec::run_spec`, no longer Linux only).
 
-`Outcome::Run` carries `Parsed { escaped: true, .. }`; cmd-rs decides per command which values
-it uses as bytes (see `cmd-rs/src/commands.rs`: `-c`, `--dsn`/DSN `json://<path>`, `out -o`,
-`out -t`, `ls` patterns, `doc` doc path, invalid `--er-format`, and `TBLS_DSN`/
-`TBLS_DOC_PATH`) and declines the rest.
+`Outcome::Run` carries `Parsed { escaped: true, .. }`; cmd-rs uses every value as Go's bytes
+(see `cmd-rs/README.md`).
+
+### Wave 11 (2026-12-11): no Go fallback
+
+Also closed: a program named `cobra.test` (cobra ignores the arguments: the root runs with
+none), an empty argv (Linux 5.18+ passes `[""]`; elsewhere Go panics in `filepath.Base(
+os.Args[0])`: `panic: runtime error: index out of range [0] with length 0`, exit 2), external
+subcommands on windows (goexec's `CreateProcessW` runner with Go's `EscapeArg` command line; a
+bare name found in the current directory is `exec.ErrDot` as on Unix), `TBLS_SCHEMA` create
+errors (`open <dir>/TBLS_SCHEMA<n>: <errno>` / `createtemp ...: file already exists`, Go's
+texts), `completion -o` and `BASH_COMP_DEBUG_FILE` write errors of any errno. `JsonOnlyLoader`
+(tests and `cobra-rs-probe` only, not linked into tbls) reads byte paths and still refuses
+driver data sources. Proof: `tests/probes/argv_bytes.py` (1,526 cases: 1,470 identical, 0
+declined, 56 known: the `*-dsn-sq-*` families, whose invalid-DSN error text datasource-rs prints
+with escape characters inside Go's `%#v` dump, see `KNOWN` in the harness),
+`tests/complete_cases.rs` (`PATH` that is not UTF-8), `complete::tests::escaped_words`.
 
 ### Proof (`tests/probes/argv_bytes.py`, 2026-12-11)
 

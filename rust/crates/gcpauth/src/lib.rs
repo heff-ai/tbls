@@ -13,7 +13,9 @@
 
 pub mod apiimpersonate;
 pub mod authlib;
+pub mod awssubject;
 pub mod duration;
+pub mod execsubject;
 pub mod external;
 pub mod gofs;
 pub mod gojson;
@@ -42,10 +44,6 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 pub(crate) fn go(s: impl Into<String>) -> Error {
     Error::Go(s.into())
-}
-
-pub(crate) fn unsupported(s: impl Into<String>) -> Error {
-    Error::Unsupported(s.into())
 }
 
 /// Process-wide state Go keeps in package variables (`metadata.OnGCE`'s `sync.Once`,
@@ -156,19 +154,140 @@ fn file_exists(p: &str) -> bool {
     std::fs::File::open(p).is_ok()
 }
 
-/// Client-certificate (mTLS), S2A and transport switches the Go clients honor that this
-/// crate does not reproduce.
+/// Go's standard logger (`log.Printf`): `2006/01/02 15:04:05 <msg>` in the local zone on
+/// stderr.
+fn std_log(msg: &str) {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_secs()).unwrap_or(0))
+        .unwrap_or(0);
+    let rfc = (internallog::default_time())();
+    // RFC 3339 local time `2006-01-02T15:04:05±hh:mm` → `2006/01/02 15:04:05`.
+    let stamp = rfc
+        .get(..19)
+        .map(|t| t.replacen('-', "/", 2).replacen('T', " ", 1))
+        .unwrap_or_else(|| secs.to_string());
+    goslog::Sink::Stderr.write(format!("{stamp} {msg}\n").as_bytes());
+}
+
+/// `compute.OnComputeEngine()` (DirectPath): the DMI product name is "Google" or "Google
+/// Compute Engine"; a read failure is logged as Go logs it.
+fn on_compute_engine(ctx: &Ctx) -> bool {
+    static ONCE: OnceLock<bool> = OnceLock::new();
+    *ONCE.get_or_init(|| match std::fs::read(&ctx.process.product_name_path) {
+        Ok(b) => {
+            let n = String::from_utf8_lossy(&b);
+            let n = n.trim();
+            n == "Google" || n == "Google Compute Engine"
+        }
+        Err(e) => {
+            let t = gofs::read_file(&ctx.process.product_name_path, None)
+                .err()
+                .map(|gofs::FsError::Go(t)| t)
+                .unwrap_or_else(|| e.to_string());
+            std_log(&format!("Failed to read manufacturer, vmOnGCE=false: {t}"));
+            false
+        }
+    })
+}
+
+/// `getMetadataMTLSAutoConfig` (EXPERIMENTAL_GOOGLE_API_USE_S2A): the S2A addresses from
+/// the metadata server, once per process; a failure is logged and the default transport is
+/// used.
+fn s2a_addresses(ctx: &Ctx) -> Option<(String, String)> {
+    static ONCE: OnceLock<Option<(String, String)>> = OnceLock::new();
+    ONCE.get_or_init(|| {
+        let r = metadata::get(
+            ctx,
+            "instance/platform-security/auto-mtls-configuration",
+            http::ClientProfile::Metadata,
+        );
+        let fail = |e: String| {
+            std_log(&format!("Getting MTLS config failed: {e}"));
+            None
+        };
+        let body = match r {
+            Ok(b) => b,
+            Err(e) => {
+                return fail(format!(
+                    "querying MTLS config from MDS endpoint failed: {}",
+                    e.text().unwrap_or_default()
+                ));
+            }
+        };
+        let node = match gojson::parse(body.as_bytes()) {
+            Ok(n) => n,
+            Err(e) => {
+                return fail(format!(
+                    "unmarshalling MTLS config from MDS endpoint failed: {e}"
+                ));
+            }
+        };
+        let gojson::Kind::Object(m) = &node.kind else {
+            return fail("returned MTLS config from MDS endpoint is invalid: {<nil>}".into());
+        };
+        let Some((_, s2a)) = m.iter().rev().find(|(k, _)| k.eq_ignore_ascii_case("s2a")) else {
+            return fail("returned MTLS config from MDS endpoint is invalid: {<nil>}".into());
+        };
+        let gojson::Kind::Object(a) = &s2a.kind else {
+            return fail("returned MTLS config from MDS endpoint is invalid: {<nil>}".into());
+        };
+        let get = |k: &str| {
+            a.iter()
+                .rev()
+                .find(|(n, _)| n.eq_ignore_ascii_case(k))
+                .and_then(|(_, v)| match &v.kind {
+                    gojson::Kind::String(s) => Some(s.clone()),
+                    _ => None,
+                })
+                .unwrap_or_default()
+        };
+        Some((get("plaintext_address"), get("mtls_address")))
+    })
+    .clone()
+}
+
+/// A client certificate source the clients would use (`GetClientCertificateProvider`):
+/// `GOOGLE_API_USE_CLIENT_CERTIFICATE` (default on for googleapis.com) and a
+/// `certificate_config.json` or `.secureConnect` metadata file.
+fn client_cert_source(ctx: &Ctx) -> bool {
+    let ud = client_universe(ctx);
+    let enabled = match ctx.env.lookup("GOOGLE_API_USE_CLIENT_CERTIFICATE") {
+        Some(v) => parse_bool(&v) == Some(true),
+        None => ud == "googleapis.com",
+    };
+    if !enabled {
+        return false;
+    }
+    let home = authlib::home_dir(ctx).unwrap_or_default();
+    let mut cfg = ctx.env.get("GOOGLE_API_CERTIFICATE_CONFIG");
+    if cfg.is_empty() {
+        cfg = authlib::clean_join(&[&home, ".config/gcloud/certificate_config.json"]);
+    }
+    let secure_connect =
+        authlib::clean_join(&[&home, ".secureConnect", "context_aware_metadata.json"]);
+    file_exists(&cfg) || file_exists(&secure_connect)
+}
+
+/// What the clients' transports do with client certificates, mTLS endpoints, S2A and
+/// DirectPath before any request (`GetHTTPTransportConfig` / `GetGRPCTransportCredsAndEndpoint`,
+/// Spanner's DirectPath): when none applies (the usual case, and every case off Google's
+/// own machines) the default transport is used, with Go's log lines where Go writes them.
+///
+/// OPEN (wave 11, P6): a client certificate (mTLS) towards the API endpoint, the mTLS
+/// endpoint (`GOOGLE_API_USE_MTLS_ENDPOINT=always`), an S2A address published by the
+/// metadata server, and DirectPath on Compute Engine need the API transports of
+/// drivers-bq-rs / drivers-spanner-rs (client certificate, other endpoint, S2A/ALTS) and
+/// are reported as not implemented in this build.
 fn transport_preflight(ctx: &Ctx, service: Service) -> Result<()> {
-    if env_true(ctx, "GOOGLE_API_GO_EXPERIMENTAL_DISABLE_NEW_AUTH_LIB") {
-        return Err(unsupported(
-            "GOOGLE_API_GO_EXPERIMENTAL_DISABLE_NEW_AUTH_LIB (old google.golang.org/api auth path)",
-        ));
-    }
-    if env_true(ctx, "EXPERIMENTAL_GOOGLE_API_USE_S2A") {
-        return Err(unsupported(
-            "EXPERIMENTAL_GOOGLE_API_USE_S2A (S2A transport)",
-        ));
-    }
+    // GOOGLE_API_GO_EXPERIMENTAL_DISABLE_NEW_AUTH_LIB selects the old google.golang.org/api
+    // auth path inside the Go clients, which obtains and sends the same credentials: an
+    // internal code-path switch (G), not reproduced.
+    let not_implemented = |what: &str| {
+        Err(go(format!(
+            "{what} is not implemented in this build of tbls"
+        )))
+    };
     let mtls = {
         let m = ctx.env.get("GOOGLE_API_USE_MTLS_ENDPOINT");
         if m.is_empty() {
@@ -177,34 +296,28 @@ fn transport_preflight(ctx: &Ctx, service: Service) -> Result<()> {
             m
         }
     };
+    let cert = client_cert_source(ctx);
+    if cert {
+        return not_implemented(
+            "a client certificate (mTLS) from certificate_config.json / .secureConnect",
+        );
+    }
     if mtls.eq_ignore_ascii_case("always") {
-        return Err(unsupported(
-            "GOOGLE_API_USE_MTLS_ENDPOINT=always (mTLS endpoint)",
-        ));
+        return not_implemented("GOOGLE_API_USE_MTLS_ENDPOINT=always (the mTLS endpoint)");
     }
-    let ud = client_universe(ctx);
-    let enabled = match ctx.env.lookup("GOOGLE_API_USE_CLIENT_CERTIFICATE") {
-        Some(v) => parse_bool(&v) == Some(true),
-        None => ud == "googleapis.com",
-    };
-    if enabled {
-        let home = ctx.env.get("HOME");
-        let mut cfg = ctx.env.get("GOOGLE_API_CERTIFICATE_CONFIG");
-        if cfg.is_empty() {
-            cfg = authlib::clean_join(&[&home, ".config/gcloud/certificate_config.json"]);
-        }
-        let secure_connect =
-            authlib::clean_join(&[&home, ".secureConnect", "context_aware_metadata.json"]);
-        if file_exists(&cfg) || file_exists(&secure_connect) {
-            return Err(unsupported(
-                "a client certificate source (certificate_config.json / .secureConnect): Go would use mTLS",
-            ));
-        }
+    let direct_path =
+        service == Service::Spanner && env_true(ctx, "GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS");
+    if env_true(ctx, "EXPERIMENTAL_GOOGLE_API_USE_S2A")
+        && !direct_path
+        && let Some((plain, mtls_addr)) = s2a_addresses(ctx)
+        && (!plain.is_empty() || !mtls_addr.is_empty())
+    {
+        return not_implemented("the S2A transport (EXPERIMENTAL_GOOGLE_API_USE_S2A)");
     }
-    if service == Service::Spanner && env_true(ctx, "GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS") {
-        return Err(unsupported(
-            "GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS (DirectPath/ALTS)",
-        ));
+    if direct_path && client_universe(ctx) == "googleapis.com" && on_compute_engine(ctx) {
+        return not_implemented(
+            "DirectPath (GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS on Compute Engine)",
+        );
     }
     Ok(())
 }
@@ -219,25 +332,27 @@ fn client_universe(ctx: &Ctx) -> String {
 }
 
 /// The impersonation client (`google.golang.org/api/transport/http`, old auth path).
+/// `GOOGLE_API_GO_EXPERIMENTAL_ENABLE_NEW_AUTH_LIB` only switches the Go library's internal
+/// auth path (G, not reproduced); S2A falls back to the default transport off Google's
+/// machines (see [`transport_preflight`] for what remains open).
 fn impersonation_preflight(ctx: &Ctx) -> Result<()> {
-    if env_true(ctx, "GOOGLE_API_GO_EXPERIMENTAL_ENABLE_NEW_AUTH_LIB") {
-        return Err(unsupported(
-            "GOOGLE_API_GO_EXPERIMENTAL_ENABLE_NEW_AUTH_LIB (new auth path for the impersonation client)",
-        ));
-    }
     if ctx
         .env
         .get("GOOGLE_API_USE_CLIENT_CERTIFICATE")
         .to_lowercase()
         == "true"
+        && client_cert_source(ctx)
     {
-        return Err(unsupported(
-            "GOOGLE_API_USE_CLIENT_CERTIFICATE=true for the impersonation client (mTLS)",
+        return Err(go(
+            "a client certificate (mTLS) for the impersonation client is not implemented in this build of tbls",
         ));
     }
-    if env_true(ctx, "EXPERIMENTAL_GOOGLE_API_USE_S2A") {
-        return Err(unsupported(
-            "EXPERIMENTAL_GOOGLE_API_USE_S2A (S2A transport)",
+    if env_true(ctx, "EXPERIMENTAL_GOOGLE_API_USE_S2A")
+        && let Some((plain, mtls_addr)) = s2a_addresses(ctx)
+        && (!plain.is_empty() || !mtls_addr.is_empty())
+    {
+        return Err(go(
+            "the S2A transport (EXPERIMENTAL_GOOGLE_API_USE_S2A) is not implemented in this build of tbls",
         ));
     }
     Ok(())
@@ -252,11 +367,8 @@ fn impersonation_preflight(ctx: &Ctx) -> Result<()> {
 /// text `gtransport.DialPool` returns (see the README for what `cloudspanner.NewClient`
 /// does around it).
 pub fn client_auth(service: Service, ctx: &Ctx) -> Result<ClientAuth> {
-    for k in ENV_KEYS {
-        if ctx.env.non_utf8(k) {
-            return Err(unsupported(format!("{k} is not valid UTF-8")));
-        }
-    }
+    // Values that are not UTF-8: read as text with U+FFFD, file paths as OS bytes.
+    let _ = ENV_KEYS;
     let scope = match service {
         Service::Bigquery => BIGQUERY_SCOPE,
         Service::Spanner => SPANNER_SCOPE,

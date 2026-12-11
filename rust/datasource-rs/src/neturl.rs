@@ -3,13 +3,14 @@
 //! `Values.Encode`, `QueryEscape`, `PathEscape`, `QueryUnescape`, `PathUnescape` and
 //! `Userinfo`, with Go's exact error messages.
 //!
-//! Go strings may hold any bytes; this port uses Rust `String`s and returns
-//! `Unsupported` when percent-decoding would produce invalid UTF-8.
+//! Go strings may hold any bytes; this port uses Rust `String`s in the escaped form of
+//! [`crate::gobytes`]: percent-decoding to bytes that are not UTF-8 keeps them (as Go does),
+//! and escaping works on the Go bytes, so `%FF` decodes and encodes back to `%FF`.
 
 use std::collections::BTreeMap;
 
 use crate::error::{Error, Result};
-use crate::goquote::{go_quote, go_quote_bytes};
+use crate::goquote::{go_quote_bytes, go_quote_go as go_quote};
 
 /// Go `url` encoding modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,9 +74,31 @@ fn escape_error(s: &[u8]) -> Error {
     }
 }
 
-/// Go `unescape(s, mode)`.
+/// Go `unescape(s, mode)` on Go strings in the escaped form of [`crate::gobytes`]: `s`'s
+/// escapes are its bytes, and decoded bytes that are not UTF-8 are kept as escapes (as Go
+/// keeps them).
 pub fn unescape(s: &str, mode: Mode) -> Result<String> {
-    let b = s.as_bytes();
+    let go = crate::gobytes::unescape(s);
+    match unescape_bytes(&go, mode)? {
+        None => Ok(s.to_string()),
+        Some(t) => Ok(crate::gobytes::escape(&t)),
+    }
+}
+
+/// Go `unescape(s, mode)` for callers that take UTF-8 text only (drivers-sqlite-rs and
+/// drivers-snowflake-rs handle the bytes themselves): `s` is taken as it is, and decoded bytes
+/// that are not UTF-8 are `Error::Unsupported` (the caller's signal to keep Go's bytes).
+pub fn unescape_utf8(s: &str, mode: Mode) -> Result<String> {
+    match unescape_bytes(s.as_bytes(), mode)? {
+        None => Ok(s.to_string()),
+        Some(t) => String::from_utf8(t)
+            .map_err(|_| Error::unsupported("percent-decoding produced bytes that are not UTF-8")),
+    }
+}
+
+/// Go `unescape`'s checks and decoding over Go's bytes `b`: `None` when `b` is returned as it
+/// is (no `%` and, in query components, no `+`).
+fn unescape_bytes(b: &[u8], mode: Mode) -> Result<Option<Vec<u8>>> {
     let mut n = 0;
     let mut has_plus = false;
     let mut i = 0;
@@ -114,7 +137,7 @@ pub fn unescape(s: &str, mode: Mode) -> Result<String> {
         }
     }
     if n == 0 && !has_plus {
-        return Ok(s.to_string());
+        return Ok(None);
     }
     let plus = if mode == Mode::QueryComponent {
         b' '
@@ -134,9 +157,7 @@ pub fn unescape(s: &str, mode: Mode) -> Result<String> {
         }
         i += 1;
     }
-    String::from_utf8(t).map_err(|_| {
-        Error::unsupported("percent-decoding produced invalid UTF-8 (Go keeps raw bytes)")
-    })
+    Ok(Some(t))
 }
 
 const UPPERHEX: &[u8; 16] = b"0123456789ABCDEF";
@@ -144,7 +165,7 @@ const UPPERHEX: &[u8; 16] = b"0123456789ABCDEF";
 /// Go `escape(s, mode)`.
 pub fn escape(s: &str, mode: Mode) -> String {
     let mut out = String::with_capacity(s.len());
-    for &c in s.as_bytes() {
+    for c in crate::gobytes::unescape(s) {
         if c == b' ' && mode == Mode::QueryComponent {
             out.push('+');
         } else if should_escape(c, mode) {
@@ -168,13 +189,23 @@ pub fn path_escape(s: &str) -> String {
     escape(s, Mode::PathSegment)
 }
 
-/// Go `url.QueryUnescape`.
+/// Go `url.QueryUnescape` for UTF-8-only callers ([`unescape_utf8`]; other crates).
 pub fn query_unescape(s: &str) -> Result<String> {
+    unescape_utf8(s, Mode::QueryComponent)
+}
+
+/// Go `url.QueryUnescape` on Go strings ([`unescape`]: bytes kept as `gobytes` escapes).
+pub fn query_unescape_go(s: &str) -> Result<String> {
     unescape(s, Mode::QueryComponent)
 }
 
-/// Go `url.PathUnescape`.
+/// Go `url.PathUnescape` for UTF-8-only callers ([`unescape_utf8`]).
 pub fn path_unescape(s: &str) -> Result<String> {
+    unescape_utf8(s, Mode::PathSegment)
+}
+
+/// Go `url.PathUnescape` on Go strings ([`unescape`]).
+pub fn path_unescape_go(s: &str) -> Result<String> {
     unescape(s, Mode::PathSegment)
 }
 
@@ -240,10 +271,20 @@ pub fn values_add(v: &mut Values, key: &str, value: &str) {
         .push(value.to_string());
 }
 
+/// The entries of `v` in Go's `slices.Sort` order of their keys (byte order of Go's
+/// strings: the `BTreeMap` order unless a key holds [`crate::gobytes`] escapes).
+pub fn values_sorted(v: &Values) -> Vec<(&String, &Vec<String>)> {
+    let mut entries: Vec<_> = v.iter().collect();
+    if entries.iter().any(|(k, _)| crate::gobytes::has_escapes(k)) {
+        entries.sort_by_cached_key(|(k, _)| crate::gobytes::unescape(k));
+    }
+    entries
+}
+
 /// `Values.Encode`.
 pub fn values_encode(v: &Values) -> String {
     let mut buf = String::new();
-    for (k, vs) in v {
+    for (k, vs) in values_sorted(v) {
         let ke = query_escape(k);
         for x in vs {
             if !buf.is_empty() {
@@ -258,7 +299,6 @@ pub fn values_encode(v: &Values) -> String {
 }
 
 /// Go `url.ParseQuery`: the values found and the first error (as Go's message), if any.
-/// `Unsupported` is returned (as the outer error) when a pair decodes to invalid UTF-8.
 pub fn parse_query(query: &str) -> Result<(Values, Option<String>)> {
     let mut m = Values::new();
     let mut err: Option<String> = None;
@@ -283,7 +323,7 @@ pub fn parse_query(query: &str) -> Result<(Values, Option<String>)> {
             continue;
         }
         let (k, v) = key.split_once('=').unwrap_or((key, ""));
-        let k = match query_unescape(k) {
+        let k = match query_unescape_go(k) {
             Ok(k) => k,
             Err(Error::Go(e)) => {
                 if err.is_none() {
@@ -293,7 +333,7 @@ pub fn parse_query(query: &str) -> Result<(Values, Option<String>)> {
             }
             Err(e) => return Err(e),
         };
-        let v = match query_unescape(v) {
+        let v = match query_unescape_go(v) {
             Ok(v) => v,
             Err(Error::Go(e)) => {
                 if err.is_none() {
@@ -321,7 +361,7 @@ pub fn query_key_order(query: &str) -> Vec<String> {
             continue;
         }
         let k = key.split_once('=').map_or(key, |(k, _)| k);
-        if let Ok(k) = query_unescape(k)
+        if let Ok(k) = query_unescape_go(k)
             && m.contains_key(&k)
             && !order.contains(&k)
         {
@@ -735,5 +775,32 @@ mod tests {
             parse("pg://[]/d").unwrap_err(),
             Error::go(r#"parse "pg://[]/d": invalid host: ParseAddr(""): unable to parse IP"#)
         );
+    }
+
+    /// Formerly declined: `%XX` escapes that decode to bytes which are not UTF-8 are kept
+    /// (Go's strings hold the bytes) and encode back as Go does (values printed by Go
+    /// 1.27.3: `url.ParseQuery(..).Encode()`, `url.Parse`, `%#v`).
+    #[test]
+    fn bytes_that_are_not_utf8() {
+        let (q, err) = parse_query("b=%FF&%FF=1&\u{1F600}=2&%80=3&a=%F4%8F%BF%BF").unwrap();
+        assert_eq!(err, None);
+        assert_eq!(
+            values_encode(&q),
+            "a=%F4%8F%BF%BF&b=%FF&%80=3&%F0%9F%98%80=2&%FF=1"
+        );
+        assert_eq!(values_get(&q, "b"), "\u{10FFFF}");
+        let u = parse("pg://u:p%FF@h/d%FFb?x=%E9").unwrap();
+        assert_eq!(crate::gobytes::unescape(&u.path), b"/d\xffb");
+        assert_eq!(u.user.as_ref().unwrap().string(), "u:p%FF");
+        assert_eq!(u.string(), "pg://u:p%FF@h/d%FFb?x=%E9");
+        assert_eq!(go_quote(&u.path).unwrap(), r#""/d\xffb""#);
+        assert_eq!(
+            crate::gocase::to_upper("a\u{10FFFF}\u{e9}"),
+            "A\u{FFFD}\u{c9}"
+        );
+        assert_eq!(query_unescape_go("a%FF+b").unwrap(), "a\u{10FFFF} b");
+        // The UTF-8-only helpers other crates call keep their contract.
+        assert!(query_unescape("a%FF").unwrap_err().is_unsupported());
+        assert_eq!(query_unescape("%C3%A9").unwrap(), "\u{e9}");
     }
 }

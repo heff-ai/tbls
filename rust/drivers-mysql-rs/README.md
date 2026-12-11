@@ -41,7 +41,8 @@ driver.analyze(&mut s)?;
 - `dsn::parse_dsn`, `dsn::Config`, `dsn::parse_duration`, `dsn::load_location`,
   `proto::Conn` (`connect`, `ping`, `exec`), `tls::register_dsn_tls`.
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
-  `err.Error()`; `Error::Unsupported(reason)` means: fall back to the Go original.
+  `err.Error()`; `Error::Unsupported(reason)` only carries a recorded Go panic (ADR-024) or
+  another crate's own `Unsupported` (`gohttp`, `gonet`).
 
 ## Connection (go-sql-driver/mysql v1.10.1)
 
@@ -91,8 +92,7 @@ driver.analyze(&mut s)?;
   a client certificate the server rejects) gives Go's `[mysql] ... packets.go:58 <error>`
   log line and `invalid connection`; `unsupported protocol version N...`,
   `MySQL server does not support required protocol 41+`.
-- go-sql-driver's log lines are kept until the operation ends: printed when the port
-  answers, dropped when it declines (Go prints them itself then).
+- go-sql-driver's log lines are kept until the operation ends, then printed (`gostdio`).
 - The SQL is `mysql.go`'s byte for byte (`queries.rs`; a unit test checks each string against
   `drivers/mysql/mysql.go`).
 - `database/sql`'s pool is modelled (`Pool` in `mysql.rs`; tbls sets no limits, so at most
@@ -102,8 +102,9 @@ driver.analyze(&mut s)?;
   connection until the loop ends, so `SHOW CREATE TABLE` / the view definition query run on
   a second connection, as in Go. A reused connection first gets `ResetSession`'s liveness
   check (`checkConnLiveness`, a non-blocking read on the raw socket, under TLS too).
-  `driver.ErrBadConn` (a prepared statement larger than `maxAllowedPacket`) closes the
-  connection and retries like `db.retry`: twice from the pool, then on a new connection.
+  `driver.ErrBadConn` (a prepared statement larger than `maxAllowedPacket`, a failed
+  liveness check, a write that sent nothing, `rejectReadOnly`) closes the connection and
+  retries like `db.retry`: twice from the pool, then on a new connection.
 - Rows are read eagerly and processed in the same order. A read error in the middle of a
   result set (the server or a proxy closes the connection) ends the rows like `rows.Next()`:
   the Go driver never checks `rows.Err()`, so the analysis goes on with the rows read so far,
@@ -111,8 +112,7 @@ driver.analyze(&mut s)?;
   `packets.go:... unexpected EOF` log line is printed when processing reaches it (not when
   processing an earlier row fails first). `QueryRow(SELECT version())` returns such an error
   (`Row.Scan` closes the rows). With two or more system variables Go builds the `SET` in random map order:
-  the port uses the DSN order and declines if the `SET` fails or two of them are
-  character-set/collation variables (where the order matters).
+  the port uses the names' byte order (ADR-026), one of Go's orders.
 - go-sql-driver requests MariaDB's `CACHE_METADATA` extended capability when the server has
   it (MariaDB 10.6+); this client does not (metadata is then always sent): no visible effect.
   The connection attribute `_client_name` is `tbls-drivers-mysql-rs` (Go:
@@ -145,37 +145,66 @@ driver.analyze(&mut s)?;
   def; RESTRICT and NO ACTION are omitted.
 - `reAI` / `reFK` use Go's ASCII `\d` / `\s`.
 
-## Unsupported (falls back to Go)
+## No fallback to Go (wave 11, P7)
 
-- `strict=...` in the DSN (go-sql-driver panics).
-- I/O timeouts: a `readTimeout`/`writeTimeout` below 1 ms (Go's deadline races the
-  syscall), and any read or write timeout that fires (Go's outcome depends on timing).
-- A pooled connection that fails `ResetSession`'s liveness check (the server closed it while
-  idle, or sent something): Go logs `closing bad idle connection: ...` and retries on
-  another connection; whether the close is seen before the next query is timing.
-- Write errors, read errors other than EOF / errno texts on plain TCP / Go-texted TLS errors
-  (gohttp), packets out of sequence (Go logs `[warn] unexpected sequence nr` and goes on),
-  malformed packets Go would panic on, zlib errors in compressed packets, LOCAL INFILE
-  requests, multiple result sets.
-- Networks `udp*`, `ip*`, `unixgram`, `unixpacket` (Go dials them and hangs or fails with
-  socket texts), and dial errors gonet declines (see `crates/gonet`).
-- TLS handshakes gohttp declines: e.g. MySQL 5.7's Docker image, which offers only DHE/RSA
-  key exchange, answers Go and rustls with a `handshake_failure` alert that gohttp does not
-  attribute (rustls' offer differs from Go's).
-- Several system variables whose `SET` fails, or two character-set/collation variables
-  (Go's random map order); `rejectReadOnly` with a read-only error (database/sql retries).
-- A prepared statement's execute packet larger than `maxAllowedPacket`, or an argument above
-  the long-data size (`COM_STMT_SEND_LONG_DATA`).
-- `loc` with `ZONEINFO` set, or with `GOROOT` set for a zone no source has.
-- Values that are not valid UTF-8 (MariaDB returns binary defaults as raw bytes; also a
-  `charset` that turns non-ASCII text into non-UTF-8 bytes), values Go would format (floats,
-  `time.Time` with `parseTime=true`), column or error texts that are not valid UTF-8.
-- Two different pre-releases with equal version numbers in the go-version comparison.
-- Rows referencing tables `information_schema.tables` did not list (Go dereferences nil).
-- Unix sockets on non-Unix platforms.
+Nothing declines to the Go original any more. What used to (and what happens now):
+
+- `strict` in the DSN, a short handshake scramble, an empty RSA seed, a constraint of a
+  table `information_schema.tables` did not list, a server key that is not RSA (`panic:
+  interface conversion: interface {} is *ecdsa.PublicKey, not *rsa.PublicKey`, and the
+  ed25519/ecdh/dsa variants), a packet shorter than what go-sql-driver slices from it: Go's
+  panic (ADR-024: first line, exit 2).
+- Timeouts: a deadline that passes is Go's `read tcp L->R: i/o timeout` (logged,
+  `invalid connection`); a `readTimeout`/`writeTimeout` below 1 µs fails at once (Go's
+  deadline has passed before its read or write starts).
+- Write errors as `writePacket`: nothing written yet is logged (`packets.go:155 ...`) and
+  `driver.ErrBadConn` for commands (`bad connection` while connecting); a partial write is
+  Go's `net.OpError` text; writes after the connection was closed are `use of closed network
+  connection`. `rejectReadOnly` errors close the connection (COM_QUIT) and are
+  `driver.ErrBadConn`.
+- database/sql's pool: an idle connection that fails `ResetSession`'s liveness check is logged
+  (`connection.go:803 closing bad idle connection: EOF`) and the query retried on another
+  connection (two attempts on idle or new connections, then a new one).
+- Packets out of sequence: `[warn] unexpected sequence nr` logged, then `commands out of
+  sync` errors as go-sql-driver; zlib errors with Go's texts; `LOCAL INFILE` requests
+  answered as go-sql-driver does (a file is sent only with `allowAllFiles=true`; otherwise
+  `local file 'x' is not registered`); further result sets (`multiStatements`) drained.
+- Values: floats (`strconv.FormatFloat` 'g' for float32/float64), `time.Time` with
+  `parseTime=true` (`loc` through `tbls_expr::gotime`, RFC 3339 into strings), binary
+  temporal values formatted as go-sql-driver does, conversion errors (`strconv.ParseInt:
+  ...`) ending the rows as `rows.Next` does, unknown field types (`unknown field type N`).
+- `SELECT @@max_allowed_packet` read as bytes (`EOF` without a row); `maxAllowedPacket` as
+  Go's `int` (a server value of 0 makes every packet too large, as in Go).
+- `SET NAMES` tries every charset in turn whatever the error; the DSN's system variables
+  are set in byte order of their names (ADR-026, D8: Go's map order is random).
+- Text that is not UTF-8 (values, column and table names, error messages, plugin names,
+  server key data) is carried as Go's bytes (ADR-018); the driver hands such answers out
+  when the command prints Go's bytes (`allow_go_bytes`, the same gate as
+  `drivers-sqlite-rs`). `tests/live.rs` checks `maria_binary` against Go's output this way.
+- `loc`: `time.LoadLocation` as Go (`ZONEINFO`, system zone directories, the tzdata the
+  reference build embeds), via `tbls_expr::gotime`.
+- Networks `udp*`, `ip*`, `unixgram`, `unixpacket`: Go dials them and then waits for a
+  handshake that never comes (or fails at the first read); the port answers at once with
+  `dial <net> <addr>: the MySQL protocol needs a stream network (tcp or unix)` (exit 1).
+- Unix sockets through `gonet::unix` on every platform (abstract `@` names, NUL bytes and
+  long names as Go reports them).
+- go-version pre-release comparison (`aquasecurity/go-version`: parts, `x` wildcard) and
+  segment overflow errors (`error parsing version: strconv.ParseUint: ...`).
+- `GODEBUG=fips140=only`: `mysql_native_password` panics as Go (`panic: crypto/sha1: use of
+  SHA-1 is not allowed in FIPS 140-only mode`); RSA-OAEP with SHA-1 fails with Go's
+  `crypto/rsa: use of hash functions other than SHA-2 or SHA-3 is not allowed in FIPS
+  140-only mode`. TLS under `fips140` is `crates/gohttp`'s.
+- go-sql-driver's log lines go to stderr through `gostdio` (a failing stderr is dropped as
+  Go's logger drops it).
 
 ## Proof
 
+- Wave 11 (2026-12-11): `tests/live.rs` 142 checks (`maria_binary` now compared with Go's
+  output under `allow_go_bytes`); Go `./tbls` vs `examples/analyze` through a fault-injecting
+  proxy in front of MySQL 8 (closes, resets, FIN after an answer, `rejectReadOnly` errors at
+  chosen commands): identical errors, log lines and connection counts (one reset case raced
+  FIN against RST in the proxy itself); `readTimeout`/`writeTimeout` 1 ns..2 ms and
+  `maxAllowedPacket` 200/1100 (with and without `compress`): identical.
 Differential against Go `./tbls` (2026-12-10), probe sources in `tests/probes/`:
 
 - `dsnprobe.go.txt` (go-sql-driver `ParseDSN` per line, a scratch module with
@@ -270,5 +299,5 @@ A constraint of a table `information_schema.tables` does not list (`tableMap[nam
 short handshake scramble (`authData[:20]` of the 8-byte copy: `slice bounds out of range
 [:20] with capacity 8`) and an empty RSA seed (`integer divide by zero`) are recorded crashes.
 A short auth-switch scramble is zero-padded (Go reads stale read-buffer bytes; the server
-rejects it either way). Still declined: a server key that is not RSA (Go's exact
-`interface conversion` text needs Go's x509 parse of the other key types).
+rejects it either way). A server key that is not RSA is Go's `interface conversion` panic
+(wave 11).

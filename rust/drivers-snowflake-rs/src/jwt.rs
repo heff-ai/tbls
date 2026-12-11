@@ -89,7 +89,11 @@ pub fn prepare_jwt_token(
     now: i64,
     expire_secs: i64,
 ) -> Result<String> {
-    lg.debug("auth.go:590", "preparing JWT for keypair authentication", None);
+    lg.debug(
+        "auth.go:590",
+        "preparing JWT for keypair authentication",
+        None,
+    );
     let key = parse_pkcs8_rsa(der)?;
     // x509.MarshalPKIXPublicKey of an RSA key cannot fail.
     let pub_der = key

@@ -5,37 +5,37 @@
 use std::sync::{Arc, OnceLock};
 
 use crate::gotime::days_from_civil;
-use crate::{Error, Result, pem, unsupported};
+use crate::{Error, Result, pem};
 
 pub use crate::verify::{VerifyOptions, verify, verify_chains};
 
 /// A DER element: tag, content and the whole TLV.
 #[derive(Clone, Copy)]
-struct Tlv<'a> {
-    tag: u8,
-    content: &'a [u8],
-    raw: &'a [u8],
+pub(crate) struct Tlv<'a> {
+    pub(crate) tag: u8,
+    pub(crate) content: &'a [u8],
+    pub(crate) raw: &'a [u8],
 }
 
 /// A strict DER reader (definite, minimal lengths; single-byte tags).
-struct Der<'a> {
+pub(crate) struct Der<'a> {
     data: &'a [u8],
 }
 
 impl<'a> Der<'a> {
-    fn new(data: &'a [u8]) -> Der<'a> {
+    pub(crate) fn new(data: &'a [u8]) -> Der<'a> {
         Der { data }
     }
 
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.data.is_empty()
     }
 
-    fn peek_tag(&self) -> Option<u8> {
+    pub(crate) fn peek_tag(&self) -> Option<u8> {
         self.data.first().copied()
     }
 
-    fn read(&mut self) -> Option<Tlv<'a>> {
+    pub(crate) fn read(&mut self) -> Option<Tlv<'a>> {
         let tag = *self.data.first()?;
         if tag & 0x1f == 0x1f {
             return None;
@@ -65,7 +65,7 @@ impl<'a> Der<'a> {
         Some(Tlv { tag, content, raw })
     }
 
-    fn expect(&mut self, tag: u8) -> Option<Tlv<'a>> {
+    pub(crate) fn expect(&mut self, tag: u8) -> Option<Tlv<'a>> {
         let t = self.read()?;
         (t.tag == tag).then_some(t)
     }
@@ -87,7 +87,7 @@ const TAG_OCTET_STRING: u8 = 0x04;
 const TAG_OID: u8 = 0x06;
 const TAG_UTC_TIME: u8 = 0x17;
 const TAG_GENERALIZED_TIME: u8 = 0x18;
-const TAG_SEQUENCE: u8 = 0x30;
+pub(crate) const TAG_SEQUENCE: u8 = 0x30;
 const TAG_SET: u8 = 0x31;
 
 /// `ExtKeyUsage` values (Go's numbering).
@@ -214,8 +214,20 @@ pub struct Certificate {
     pub subject_key_id: Vec<u8>,
     pub authority_key_id: Vec<u8>,
     pub has_name_constraints: bool,
+    /// The NameConstraints extension's subtrees (Go's `Permitted*`/`Excluded*` fields).
+    pub name_constraints: Option<crate::constraints::NameConstraints>,
     /// Policy mappings, policy constraints or inhibitAnyPolicy present.
     pub has_policy_constraints: bool,
+    /// `Policies` (certificatePolicies OIDs, content octets, in order).
+    pub policies: Vec<Vec<u8>>,
+    /// `PolicyMappings` (issuerDomainPolicy, subjectDomainPolicy).
+    pub policy_mappings: Vec<(Vec<u8>, Vec<u8>)>,
+    /// `RequireExplicitPolicy` when present (`Some(0)`: `RequireExplicitPolicyZero`).
+    pub require_explicit_policy: Option<i64>,
+    /// `InhibitPolicyMapping` when present.
+    pub inhibit_policy_mapping: Option<i64>,
+    /// `InhibitAnyPolicy` when present.
+    pub inhibit_any_policy: Option<i64>,
     pub unhandled_critical_extensions: bool,
     /// `Extensions`, in certificate order.
     pub extensions: Vec<Extension>,
@@ -223,9 +235,9 @@ pub struct Certificate {
     pub ocsp_server: Vec<String>,
     /// `IssuingCertificateURL` (authorityInfoAccess id-ad-caIssuers URIs).
     pub issuing_certificate_url: Vec<String>,
-    /// Set when Go's parser validates a part this one cannot (a P-224 point, an ML-DSA or
-    /// DSA key, time values in names): whether Go accepts the certificate is unknown, so
-    /// callers that would report a Go outcome decline (`CertPool` keeps such certificates).
+    /// Formerly a part Go validates that this parser could not; every such part is checked
+    /// now (P-224 points, ML-DSA and DSA keys, times in names), so this is always `None`
+    /// (kept for callers that read it).
     pub unverified: Option<&'static str>,
 }
 
@@ -241,7 +253,8 @@ pub struct Extension {
 /// `crypto/x509.ParseCertificate`'s failure: a short reason (the parse error texts are not
 /// reproduced, see [`parse_certificate`]).
 fn bad() -> Error {
-    unsupported("x509: certificate Go's parser and this one may judge differently")
+    // Go's parser rejects these too (differential corpora); its usual text.
+    Error::Go("x509: malformed certificate".into())
 }
 
 fn oid_is(t: &Tlv<'_>, oid: &[u8]) -> bool {
@@ -455,7 +468,13 @@ fn parse(der: &[u8]) -> Option<Certificate> {
         subject_key_id: Vec::new(),
         authority_key_id: Vec::new(),
         has_name_constraints: false,
+        name_constraints: None,
         has_policy_constraints: false,
+        policies: Vec::new(),
+        policy_mappings: Vec::new(),
+        require_explicit_policy: None,
+        inhibit_policy_mapping: None,
+        inhibit_any_policy: None,
         unhandled_critical_extensions: false,
         extensions: Vec::new(),
         ocsp_server: Vec::new(),
@@ -601,9 +620,22 @@ fn valid_integer(b: &[u8], int64: bool) -> bool {
     }
 }
 
+/// A minimal two's-complement INTEGER of at most 8 bytes as `ReadASN1Int64` reads it.
+fn int64(b: &[u8]) -> Option<i64> {
+    if !valid_integer(b, true) {
+        return None;
+    }
+    let neg = b.first().is_some_and(|x| x & 0x80 != 0);
+    let mut v: i64 = if neg { -1 } else { 0 };
+    for &x in b {
+        v = (v << 8) | i64::from(x);
+    }
+    Some(v)
+}
+
 /// `readASN1Any` + `parseASN1String` for a name attribute value: `None` when Go's parser
 /// rejects it; times (which Go parses) are recorded as a doubt.
-fn check_attribute_value(v: &Tlv<'_>, doubt: &mut Option<&'static str>) -> Option<()> {
+fn check_attribute_value(v: &Tlv<'_>, _doubt: &mut Option<&'static str>) -> Option<()> {
     let c = v.content;
     let ok = match v.tag {
         // T61String, OCTET STRING, NULL: any content.
@@ -647,10 +679,8 @@ fn check_attribute_value(v: &Tlv<'_>, doubt: &mut Option<&'static str>) -> Optio
         },
         0x06 => valid_oid(c),
         0x01 => c == [0x00] || c == [0xff],
-        0x17 | 0x18 => {
-            doubt.get_or_insert("x509: a time value in a name");
-            true
-        }
+        // UTCTime / GeneralizedTime: Go parses them as times.
+        0x17 | 0x18 => parse_time(v).is_some(),
         _ => true,
     };
     ok.then_some(())
@@ -661,7 +691,7 @@ fn check_public_key(
     oid: &[u8],
     params: &[u8],
     key: &[u8],
-    doubt: &mut Option<&'static str>,
+    _doubt: &mut Option<&'static str>,
 ) -> Option<()> {
     const P224: &[u8] = &[0x2b, 0x81, 0x04, 0x00, 0x21];
     const P256: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
@@ -692,10 +722,7 @@ fn check_public_key(
             P256 => p256::PublicKey::from_sec1_bytes(key).is_ok() && key.len() == 65,
             P384 => p384::PublicKey::from_sec1_bytes(key).is_ok() && key.len() == 97,
             P521 => p521::PublicKey::from_sec1_bytes(key).is_ok() && key.len() == 133,
-            P224 => {
-                doubt.get_or_insert("x509: a P-224 public key");
-                true
-            }
+            P224 => p224::PublicKey::from_sec1_bytes(key).is_ok() && key.len() == 57,
             // "x509: unsupported elliptic curve" (or invalid parameters).
             _ => false,
         };
@@ -707,9 +734,34 @@ fn check_public_key(
             return None;
         }
     } else if oid.starts_with(MLDSA) && matches!(oid.get(MLDSA.len()..), Some([0x11..=0x13])) {
-        doubt.get_or_insert("x509: an ML-DSA public key");
+        // ML-DSA-44/65/87: no parameters, a key of the parameter set's size.
+        let want = match oid.get(MLDSA.len()..) {
+            Some([0x11]) => 1312,
+            Some([0x12]) => 1952,
+            _ => 2592,
+        };
+        if !params.is_empty() || key.len() != want {
+            return None;
+        }
     } else if oid == OID_DSA {
-        doubt.get_or_insert("x509: a DSA public key");
+        // parsePublicKey: y and the parameters p, q, g must be positive INTEGERs.
+        let positive =
+            |b: &[u8]| b.first().is_some_and(|x| x & 0x80 == 0) && b.iter().any(|&x| x != 0);
+        let y = Der::new(key).expect(TAG_INTEGER)?;
+        let mut p = Der::new(params);
+        let seq = p.expect(TAG_SEQUENCE)?;
+        let mut q = Der::new(seq.content);
+        let (pp, qq, gg) = (
+            q.expect(TAG_INTEGER)?,
+            q.expect(TAG_INTEGER)?,
+            q.expect(TAG_INTEGER)?,
+        );
+        if ![y.content, pp.content, qq.content, gg.content]
+            .iter()
+            .all(|c| valid_integer(c, false) && positive(c))
+        {
+            return None;
+        }
     }
     Some(())
 }
@@ -739,9 +791,8 @@ fn policy_oid(b: &[u8], doubt: &mut Option<&'static str>) -> Option<()> {
         }
         start = x & 0x80 == 0;
     }
-    if !valid_oid(b) {
-        doubt.get_or_insert("x509: a policy OID with a large component");
-    }
+    // Larger components than `valid_oid` takes are fine for Go's `OID` type.
+    let _ = doubt;
     Some(())
 }
 
@@ -809,9 +860,9 @@ fn check_extension(
             let body = seq(value)?;
             let mut s = Der::new(&body);
             while !s.is_empty() {
+                // cryptobyte does not read high tag numbers: Go's parser fails.
                 if s.peek_tag().is_some_and(|t| t & 0x1f == 0x1f) {
-                    doubt.get_or_insert("x509: a high-tag-number subjectAltName");
-                    return Some(());
+                    return None;
                 }
                 let n = s.read()?;
                 match n.tag {
@@ -820,7 +871,14 @@ fn check_extension(
                         if !n.content.is_ascii() {
                             return None;
                         }
-                        doubt.get_or_insert("x509: a URI subjectAltName (url.Parse)");
+                        // `url.Parse`, then a host must be a valid domain name.
+                        let text = std::str::from_utf8(n.content).ok()?;
+                        let u = crate::url::parse(text).ok()?;
+                        if !u.host.is_empty()
+                            && !crate::constraints::domain_name_valid(&u.host, false)
+                        {
+                            return None;
+                        }
                     }
                     0x87 => match n.content.len() {
                         4 => {}
@@ -841,10 +899,7 @@ fn check_extension(
             }
             Some(())
         }
-        30 => {
-            doubt.get_or_insert("x509: name constraints (not parsed as Go does)");
-            Some(())
-        }
+        30 => crate::constraints::parse_name_constraints(value).map(|_| ()),
         31 => {
             let body = seq(value)?;
             let mut s = Der::new(&body);
@@ -1033,11 +1088,50 @@ fn parse_extension(
             }
             30 => {
                 out.has_name_constraints = true;
+                let (nc, unhandled) = crate::constraints::parse_name_constraints(value)?;
+                out.name_constraints = Some(nc);
+                return Some(!unhandled);
+            }
+            31 => return Some(true),
+            32 => {
+                let seq = Der::new(value).expect(TAG_SEQUENCE)?;
+                let mut s = Der::new(seq.content);
+                while !s.is_empty() {
+                    let pi = s.expect(TAG_SEQUENCE)?;
+                    let o = Der::new(pi.content).expect(TAG_OID)?;
+                    out.policies.push(o.content.to_vec());
+                }
                 return Some(true);
             }
-            31 | 32 => return Some(true),
-            33 | 36 | 54 => {
+            33 => {
                 out.has_policy_constraints = true;
+                let seq = Der::new(value).expect(TAG_SEQUENCE)?;
+                let mut s = Der::new(seq.content);
+                while !s.is_empty() {
+                    let m = s.expect(TAG_SEQUENCE)?;
+                    let mut x = Der::new(m.content);
+                    let a = x.expect(TAG_OID)?.content.to_vec();
+                    let b = x.expect(TAG_OID)?.content.to_vec();
+                    out.policy_mappings.push((a, b));
+                }
+                return Some(true);
+            }
+            36 => {
+                out.has_policy_constraints = true;
+                let seq = Der::new(value).expect(TAG_SEQUENCE)?;
+                let mut s = Der::new(seq.content);
+                if s.peek_tag() == Some(0x80) {
+                    out.require_explicit_policy = Some(int64(s.read()?.content)?);
+                }
+                if s.peek_tag() == Some(0x81) {
+                    out.inhibit_policy_mapping = Some(int64(s.read()?.content)?);
+                }
+                return Some(true);
+            }
+            54 => {
+                out.has_policy_constraints = true;
+                let v = Der::new(value).expect(TAG_INTEGER)?;
+                out.inhibit_any_policy = Some(int64(v.content)?);
                 return Some(true);
             }
             35 => {
@@ -1263,7 +1357,7 @@ pub(crate) fn system_roots() -> &'static std::result::Result<CertPool, Error> {
 fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
     match gosys::oserror::path_error_any(op, path, e) {
         Ok(t) => Error::Go(t),
-        Err(r) => unsupported(r),
+        Err(r) => Error::Go(r),
     }
 }
 
@@ -1329,7 +1423,8 @@ pub fn load_on_disk_roots(cert_file: &str, cert_dir: &str) -> std::result::Resul
     if !roots.is_empty() || first_err.is_none() {
         return Ok(roots);
     }
-    Err(first_err.unwrap_or_else(|| unsupported("unreachable")))
+    // `roots` is empty here, so some read failed and set `first_err`.
+    Err(first_err.unwrap_or_else(|| Error::Go("x509: failed to load system roots".into())))
 }
 
 /// `readUniqueDirectoryEntries`: entries sorted by name (`os.ReadDir`), without symlinks

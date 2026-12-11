@@ -5,7 +5,7 @@ use crate::filter::FilterOption;
 use crate::model::*;
 use crate::wildcard::go_wildcard_match;
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Go `strconv.Atoi` (base 10, optional sign, no underscores).
 fn go_atoi(s: &str) -> Option<i64> {
@@ -400,8 +400,10 @@ impl Schema {
     ///
     /// Go recurses; this walks the same pre-order with an explicit stack, so any distance Go
     /// completes is completed here (no depth limit). A negative distance never reaches 0, so
-    /// Go recurses until its goroutine stack overflows (fatal error, exit 2) as soon as the
-    /// table has a relation: that is reported as the same crash (D7).
+    /// Go follows every path from the table: it completes when no cycle of relations can be
+    /// reached (a relation linked one way only, e.g. without parent columns, ends a path) and
+    /// recurses until its goroutine stack overflows (fatal error, exit 2) when one can: that
+    /// is reported as the same crash (D7).
     pub fn collect_tables_and_relations(
         &self,
         t: TableId,
@@ -413,7 +415,7 @@ impl Schema {
         if distance == 0 {
             return Ok((tables, relations));
         }
-        if distance < 0 && !self.collect_edges(t).is_empty() {
+        if distance < 0 && self.reaches_cycle(t) {
             return Err(Error::unsupported(godiag::crash::stack_overflow()));
         }
         // Frames: the edges (relation, next table) of a visited table, the next edge to
@@ -456,6 +458,32 @@ impl Schema {
             }
         }
         Ok((u_tables, u_relations))
+    }
+
+    /// Whether following [`Self::collect_edges`] from `t` can reach a cycle (where Go's
+    /// recursion with a negative distance never ends). Iterative depth-first search.
+    fn reaches_cycle(&self, t: TableId) -> bool {
+        // 1: on the current path, 2: finished (no cycle reachable from it).
+        let mut state: HashMap<TableId, u8> = HashMap::new();
+        let mut stack = vec![(t, self.collect_edges(t), 0usize)];
+        state.insert(t, 1);
+        while let Some(frame) = stack.last_mut() {
+            let Some(&(_, next)) = frame.1.get(frame.2) else {
+                state.insert(frame.0, 2);
+                stack.pop();
+                continue;
+            };
+            frame.2 += 1;
+            match state.get(&next) {
+                Some(1) => return true,
+                Some(_) => {}
+                None => {
+                    state.insert(next, 1);
+                    stack.push((next, self.collect_edges(next), 0));
+                }
+            }
+        }
+        false
     }
 
     /// The relations `CollectTablesAndRelations` follows from `t`, in Go's order (per column:
@@ -972,6 +1000,56 @@ mod tests {
         match s.collect_tables_and_relations(a, -1, true) {
             Err(Error::Unsupported(r)) => assert!(r.contains("stack exceeds"), "{r}"),
             other => panic!("{other:?}"),
+        }
+    }
+
+    // With a negative distance Go follows every path; when no cycle of relations can be
+    // reached (a relation without parent columns is linked from the child only) the
+    // recursion ends and Go completes (`./tbls doc` with `er.distance: -1` writes the
+    // mermaid ER `"a" }o--|| "b"` for this schema).
+    #[test]
+    fn negative_distance_without_a_reachable_cycle_completes_as_go() {
+        let input = br#"{"tables":[{"name":"a","columns":[{"name":"id"},{"name":"b_id"}]},{"name":"b","columns":[{"name":"id"}]}],
+            "relations":[{"table":"a","columns":["b_id"],"parent_table":"b","parent_columns":[]}]}"#;
+        let s = Schema::load_json(input).unwrap();
+        let a = s.find_table_by_name("a").unwrap();
+        let b = s.find_table_by_name("b").unwrap();
+        let (tables, relations) = s.collect_tables_and_relations(a, -1, true).unwrap();
+        assert_eq!(tables, vec![a, b]);
+        assert_eq!(relations.len(), 1);
+        let (tables, relations) = s.collect_tables_and_relations(b, -1, true).unwrap();
+        assert_eq!(tables, vec![b]);
+        assert!(relations.is_empty());
+    }
+
+    /// A key given twice shortens a slice; decoding into its struct again reuses Go's backing
+    /// array past the length (`k2` merges into the stale `g2`). Go 1.27.3 probe:
+    /// `json.Unmarshal` into `schema.Schema` then `json.Marshal`.
+    #[test]
+    fn duplicate_keys_merge_into_the_backing_array_tail() {
+        let input = br#"{"name":"s","viewpoints":[{"name":"v","desc":"x","groups":[{"name":"g1","desc":"d1","tables":["a"]},{"name":"g2","desc":"d2","tables":["b"]}]}],"viewpoints":[{"name":"v","desc":"x","groups":[{"name":"h"}]}],"viewpoints":[{"name":"v","desc":"x","groups":[{"name":"k1"},{"name":"k2"}]}]}"#;
+        let s = Schema::unmarshal_json(input).unwrap();
+        assert_eq!(
+            String::from_utf8(s.marshal_json()).unwrap(),
+            r#"{"name":"s","tables":null,"viewpoints":[{"name":"v","desc":"x","groups":[{"name":"k1","desc":"d1","tables":["a"]},{"name":"k2","desc":"d2","tables":["b"]}]}]}"#
+        );
+    }
+
+    /// `null` in enums, labels, triggers and viewpoint groups: Go keeps the nil pointers and
+    /// `tbls out -t json` prints them as `null` (fixtures: Go's output for the same input).
+    #[test]
+    fn kept_nil_elements_print_as_null() {
+        for c in ["enums", "labels", "triggers", "groups"] {
+            let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/nil_elements");
+            let input = std::fs::read(format!("{dir}/{c}.json")).unwrap();
+            let want = std::fs::read_to_string(format!("{dir}/{c}.go.json")).unwrap();
+            let s = Schema::load_json(&input).unwrap();
+            assert!(s.holds_nil_elements(), "{c}");
+            assert_eq!(
+                String::from_utf8(s.to_json_output(false)).unwrap(),
+                want,
+                "{c}"
+            );
         }
     }
 

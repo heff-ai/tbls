@@ -19,8 +19,8 @@ pub mod stack;
 pub mod token;
 
 pub use encoder::{GoValue, marshal};
-pub use stack::set_stack_budget;
 
 /// Errors: the same type as `schema-rs` / `config-rs` (`Go(msg)` is exactly Go's
-/// `err.Error()`, `Unsupported(reason)` asks the caller to fall back to the Go original).
+/// `err.Error()`; `Unsupported(reason)` carries a Go crash recorded with `godiag::crash`,
+/// D7: Go's first line and exit 2, never a fallback).
 pub use schema_rs::{Error, Result};

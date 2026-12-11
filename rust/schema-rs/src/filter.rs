@@ -29,10 +29,24 @@ fn match_length(patterns: &[String], e: &str) -> (usize, bool) {
     (0, false)
 }
 
-/// Go `matchLabels`.
-fn match_labels(il: &[String], l: &Labels) -> bool {
-    l.iter()
-        .any(|ll| il.iter().any(|ill| go_wildcard_match(ill, &ll.name)))
+/// Go `matchLabels`. `nils`: the positions of `l` that are nil pointers in Go
+/// ([`crate::NilElements`]): reading `ll.Name` of one is Go's nil-pointer crash (D7).
+fn match_labels(
+    il: &[String],
+    l: &Labels,
+    nils: Option<&std::collections::BTreeSet<usize>>,
+) -> Result<bool> {
+    for (i, ll) in l.iter().enumerate() {
+        for ill in il {
+            if nils.is_some_and(|n| n.contains(&i)) {
+                return Err(crate::Error::unsupported(godiag::crash::nil_dereference()));
+            }
+            if go_wildcard_match(ill, &ll.name) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 impl Schema {
@@ -46,12 +60,16 @@ impl Schema {
     }
 
     /// Go `matchTableOrColumnLabels`.
-    fn match_table_or_column_labels(&self, il: &[String], t: TableId) -> bool {
-        if match_labels(il, &self.table(t).labels) {
-            return true;
+    fn match_table_or_column_labels(&self, il: &[String], t: TableId) -> Result<bool> {
+        if match_labels(il, &self.table(t).labels, self.nils.table_labels.get(&t))? {
+            return Ok(true);
         }
-        self.table_columns(t)
-            .any(|(_, c)| match_labels(il, &c.labels))
+        for (cid, c) in self.table_columns(t) {
+            if match_labels(il, &c.labels, self.nils.column_labels.get(&cid))? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Go `Filter`: drop the tables (and their relations) and the functions the option
@@ -90,7 +108,7 @@ impl Schema {
             let name = &self.table(t).name;
             let (li, mi) = match_length(&i, name);
             let (le, me) = match_length(&e, name);
-            let ml = self.match_table_or_column_labels(&opt.include_labels, t);
+            let ml = self.match_table_or_column_labels(&opt.include_labels, t)?;
             if mi {
                 if me && li < le {
                     excludes.push(t);

@@ -9,7 +9,7 @@
 
 use crate::error::{Error, Result};
 use crate::gopath::{self, FileKind};
-use crate::goquote::go_quote;
+use crate::goquote::go_quote_go as go_quote;
 use crate::neturl::{self, Url, Values, values_get, values_set};
 
 /// dburl transport bits.
@@ -628,7 +628,7 @@ fn with_defaults(raw_query: &str, defaults: &[(&str, &str)]) -> Result<String> {
             continue;
         }
         let (k, v) = part.split_once('=').unwrap_or((part, ""));
-        if let Ok(name) = neturl::query_unescape(k)
+        if let Ok(name) = neturl::query_unescape_go(k)
             && v.is_empty()
             && !default_of(&name).is_empty()
         {
@@ -771,7 +771,7 @@ fn gen_postgres(u: &mut DbUrl) -> Result<String> {
         u.host_port_db = Some(vec![host, port, dbname]);
     }
     let mut opts = Vec::new();
-    for (k, v) in &q {
+    for (k, v) in neturl::values_sorted(&q) {
         let val = quote_postgres(&v.join(","));
         if !val.is_empty() {
             opts.push(format!("{k}={val}"));

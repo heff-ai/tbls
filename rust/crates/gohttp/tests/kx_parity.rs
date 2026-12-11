@@ -268,3 +268,48 @@ fn handshakes_match_go() {
     assert_eq!(diff, 0);
     let _ = http::DEFAULT_USER_AGENT;
 }
+
+/// `GODEBUG=fips140=on|only|debug` (ADR-027 option a): the ClientHello offers exactly Go
+/// 1.27.3's FIPS 140-3 set (`fixtures/kx_hello_fips.json`, `GODEBUG=fips140=on kxprobe
+/// hello 0|303`): groups, key shares, versions and cipher suites equal Go's.
+#[test]
+fn client_hello_fips140_matches_go() {
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let go: Value = serde_json::from_str(
+        &std::fs::read_to_string(format!("{dir}/tests/fixtures/kx_hello_fips.json")).unwrap(),
+    )
+    .unwrap();
+    let exe = std::env::current_exe().unwrap();
+    for mode in ["fips140=on", "fips140=only", "fips140=debug"] {
+        for (key, max) in [("max0", 0u16), ("max303", tls::VERSION_TLS12)] {
+            let out = std::process::Command::new(&exe)
+                .args(["kx_hello_child", "--exact", "--ignored", "--nocapture"])
+                .env("GODEBUG", mode)
+                .env("GOHTTP_KX_CHILD_MAX", max.to_string())
+                .output()
+                .unwrap();
+            let text = String::from_utf8_lossy(&out.stdout);
+            let line = text
+                .lines()
+                .find_map(|l| l.strip_prefix("KXHELLO "))
+                .unwrap_or_else(|| panic!("no hello from the child: {text}"));
+            let rs: Value = serde_json::from_str(line).unwrap();
+            let g = &go[key];
+            let shares = |v: &Value| v.as_array().cloned().unwrap_or_default();
+            assert_eq!(rs["groups"], g["groups"], "{mode} {key} groups");
+            assert_eq!(
+                shares(&rs["key_shares"]),
+                shares(&g["key_shares"]),
+                "{mode} {key} shares"
+            );
+            assert_eq!(rs["versions"], g["versions"], "{mode} {key} versions");
+            // rustls signals secure renegotiation with the SCSV (0x00ff) where Go sends the
+            // renegotiation_info extension: not a cipher suite, left out of the comparison.
+            let suites: Vec<Value> = shares(&rs["suites"])
+                .into_iter()
+                .filter(|v| v.as_u64() != Some(0xff))
+                .collect();
+            assert_eq!(suites, shares(&g["suites"]), "{mode} {key} suites");
+        }
+    }
+}

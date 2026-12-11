@@ -40,12 +40,13 @@ use windows_sys::Win32::Networking::WinSock::{
 };
 use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 
+use crate::Result;
 use crate::conf::DnsConfig;
 use crate::ip::{Ip, join_host_port};
-use crate::{Result, unsupported};
 
-/// `WSAStartup(2.2)` once (Go's `syscall` package does it at init).
-fn startup() -> Result<()> {
+/// `WSAStartup(2.2)` once (Go's `net` package does it at init and reports a failure as
+/// `wsastartup: ...` on the first socket operation).
+fn startup() -> std::result::Result<(), String> {
     static DONE: OnceLock<i32> = OnceLock::new();
     let r = *DONE.get_or_init(|| {
         // SAFETY: `d` is a writable WSADATA.
@@ -55,7 +56,7 @@ fn startup() -> Result<()> {
     if r == 0 {
         Ok(())
     } else {
-        Err(unsupported(format!("WSAStartup failed: {r}")))
+        Err(syscall_text("wsastartup", r))
     }
 }
 
@@ -178,21 +179,18 @@ fn default_sockopts(
     Ok(())
 }
 
-fn set_nonblocking(s: SOCKET, on: bool) -> Result<()> {
+fn set_nonblocking(s: SOCKET, on: bool) -> std::result::Result<(), String> {
     let mut v: u32 = u32::from(on);
     // SAFETY: FIONBIO takes a u32 argument.
     if unsafe { ioctlsocket(s, FIONBIO, &mut v) } == SOCKET_ERROR {
-        return Err(unsupported(format!(
-            "ioctlsocket(FIONBIO): {}",
-            last_error()
-        )));
+        return Err(syscall_text("ioctlsocket", last_error()));
     }
     Ok(())
 }
 
 /// `select` for writability or failure of a connecting socket until `deadline`:
 /// `Ok(true)` when done, `Ok(false)` on timeout.
-fn wait_connect(s: SOCKET, deadline: Option<Instant>) -> Result<bool> {
+fn wait_connect(s: SOCKET, deadline: Option<Instant>) -> std::result::Result<bool, String> {
     loop {
         let mut w = FD_SET {
             fd_count: 1,
@@ -223,7 +221,7 @@ fn wait_connect(s: SOCKET, deadline: Option<Instant>) -> Result<bool> {
         // SAFETY: the sets hold one open socket; `tvp` is null or points to `tv`.
         let n = unsafe { select(0, std::ptr::null_mut(), &mut w, &mut e, tvp) };
         if n == SOCKET_ERROR {
-            return Err(unsupported(format!("select: {}", last_error())));
+            return Err(syscall_text("select", last_error()));
         }
         if n > 0 {
             return Ok(true);
@@ -231,7 +229,7 @@ fn wait_connect(s: SOCKET, deadline: Option<Instant>) -> Result<bool> {
     }
 }
 
-fn so_error(s: SOCKET) -> Result<i32> {
+fn so_error(s: SOCKET) -> std::result::Result<i32, String> {
     let mut v: i32 = 0;
     let mut len: i32 = 4;
     // SAFETY: `v` is a 4-byte buffer and `len` its size.
@@ -245,10 +243,7 @@ fn so_error(s: SOCKET) -> Result<i32> {
         )
     } == SOCKET_ERROR
     {
-        return Err(unsupported(format!(
-            "getsockopt(SO_ERROR): {}",
-            last_error()
-        )));
+        return Err(syscall_text("getsockopt", last_error()));
     }
     Ok(v)
 }
@@ -259,7 +254,9 @@ pub(crate) fn dial_tcp(
     deadline: Option<Instant>,
     ipv6only: bool,
 ) -> Result<std::result::Result<TcpStream, String>> {
-    startup()?;
+    if let Err(t) = startup() {
+        return Ok(Err(t));
+    }
     let s = match sys_socket(family(ra), SOCK_STREAM) {
         Ok(s) => s,
         Err(t) => return Ok(Err(t)),
@@ -277,7 +274,9 @@ pub(crate) fn dial_tcp(
     if unsafe { bind(s.0, la.as_ptr().cast::<SOCKADDR>(), la_len) } == SOCKET_ERROR {
         return Ok(Err(syscall_text("bind", last_error())));
     }
-    set_nonblocking(s.0, true)?;
+    if let Err(t) = set_nonblocking(s.0, true) {
+        return Ok(Err(t));
+    }
     let (sa, sa_len) = raw_addr(ra);
     // SAFETY: `sa` holds a socket address of `sa_len` bytes.
     if unsafe { connect(s.0, sa.as_ptr().cast::<SOCKADDR>(), sa_len) } == SOCKET_ERROR {
@@ -285,15 +284,22 @@ pub(crate) fn dial_tcp(
         if code != WSAEWOULDBLOCK {
             return Ok(Err(syscall_text("connectex", code)));
         }
-        if !wait_connect(s.0, deadline)? {
-            return Ok(Err("i/o timeout".into()));
+        match wait_connect(s.0, deadline) {
+            Ok(true) => {}
+            Ok(false) => return Ok(Err("i/o timeout".into())),
+            Err(t) => return Ok(Err(t)),
         }
-        let code = so_error(s.0)?;
+        let code = match so_error(s.0) {
+            Ok(c) => c,
+            Err(t) => return Ok(Err(t)),
+        };
         if code != 0 {
             return Ok(Err(syscall_text("connectex", code)));
         }
     }
-    set_nonblocking(s.0, false)?;
+    if let Err(t) = set_nonblocking(s.0, false) {
+        return Ok(Err(t));
+    }
     // SAFETY: the socket is open and connected; the stream takes ownership.
     let stream = unsafe { TcpStream::from_raw_socket(s.take() as RawSocket) };
     let _ = stream.set_nodelay(true);
@@ -327,7 +333,9 @@ fn wsa_ioctl_off(s: SOCKET, code: u32) -> std::result::Result<(), String> {
 /// `Dialer.DialContext("udp", addr)` on windows: the socket, or Go's text after
 /// `dial udp <addr>: `.
 pub(crate) fn dial_udp(ra: &SocketAddr) -> Result<std::result::Result<UdpSocket, String>> {
-    startup()?;
+    if let Err(t) = startup() {
+        return Ok(Err(t));
+    }
     let s = match sys_socket(family(ra), SOCK_DGRAM) {
         Ok(s) => s,
         Err(t) => return Ok(Err(t)),
@@ -370,7 +378,9 @@ pub(crate) fn dial_unix(name: &str) -> Result<std::result::Result<TcpStream, Str
     if n > sa.sun_path.len() || (n == sa.sun_path.len() && b.first() != Some(&b'@')) {
         return einval();
     }
-    startup()?;
+    if let Err(t) = startup() {
+        return Ok(Err(t));
+    }
     let s = match sys_socket(AF_UNIX, SOCK_STREAM) {
         Ok(s) => s,
         Err(t) => return Ok(Err(t)),

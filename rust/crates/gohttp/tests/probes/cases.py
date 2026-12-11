@@ -344,4 +344,14 @@ tlsc("y-tls-alpn-empty-noname", "127.0.0.1:{echo_tls}", alpn=[""], insecure=Fals
 http("x-socks4-scheme", Q + "/echo", proxy=px("socks4://127.0.0.1:{socks}"))
 http("x-expect-continue", P + "/echo", method="POST", body="data", headers=[["Expect", "100-continue"]])
 tlsc("x-tls-min10-max10", "127.0.0.1:{echo_tls}", min=0x0301, max=0x0301)
+# Wave 11 P5 (former declines): Trailer, 101, Expect: 100-continue, IDNA, other proxy schemes.
+for r in ["trailer-announced", "trailer-bad-key", "trailer-unchunked", "switching-101"]:
+    http("p5-raw-" + r, P + "/raw/" + r)
+http("p5-expect-100", P + "/raw/continue-100", method="POST", body="data", headers=[["Expect", "100-continue"]])
+http("p5-expect-final", P + "/raw/final-417", method="POST", body="data", headers=[["Expect", "100-continue"]])
+http("p5-expect-nobody", P + "/echo", headers=[["Expect", "100-continue"]])
+http("p5-idna-proxied", "http://b\u00fccher.test/echo", proxy=px("http://127.0.0.1:{proxy}"))
+http("p5-idna-host-override", P + "/echo", host="b\u00fccher.example:8080")
+http("p5-idna-badpunycode", P + "/echo", host="xn--a-\u00e9.example")
+http("p5-proxy-other-scheme", Q + "/echo", proxy=px("foo://127.0.0.1:{proxy}"))
 json.dump(cases, sys.stdout, indent=1)

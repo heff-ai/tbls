@@ -5,7 +5,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::Ctx;
-use crate::goquote::quote;
 use crate::http::{ClientProfile, HttpError, Request};
 
 const METADATA_IP: &str = "169.254.169.254";
@@ -24,14 +23,12 @@ pub enum MdError {
         timeout: bool,
         temporary: bool,
     },
-    Unsupported(String),
 }
 
 impl MdError {
     pub fn text(&self) -> crate::Result<String> {
         match self {
             MdError::NotDefined(t) | MdError::Go(t) | MdError::Do { text: t, .. } => Ok(t.clone()),
-            MdError::Unsupported(u) => Err(crate::Error::Unsupported(u.clone())),
         }
     }
 }
@@ -172,7 +169,7 @@ fn get_with(
             Err(HttpError::ReadBody(t)) | Err(HttpError::NewRequest(t)) => {
                 return Err(MdError::Go(t.clone()));
             }
-            Err(HttpError::Unsupported(u)) => return Err(MdError::Unsupported(u.clone())),
+            Err(HttpError::Unsupported(u)) => return Err(MdError::Go(u.clone())),
         };
         let should =
             code != 200 && ((500..=599).contains(&code) || code == 429 || (code == 0 && retryable));
@@ -201,19 +198,17 @@ fn get_with(
                 timeout,
                 temporary,
             }),
-            Err(_) => Err(MdError::Unsupported("metadata transport".into())),
+            Err(HttpError::ReadBody(t))
+            | Err(HttpError::NewRequest(t))
+            | Err(HttpError::Unsupported(t)) => Err(MdError::Go(t)),
             Ok(resp) => {
                 if resp.status_code == 404 {
-                    let q = quote(suffix).ok_or_else(|| {
-                        MdError::Unsupported("non-Latin-1 metadata suffix".into())
-                    })?;
+                    let q = crate::goquote::quote_str(suffix);
                     return Err(MdError::NotDefined(format!(
                         "metadata: GCE metadata {q} not defined"
                     )));
                 }
-                let body = String::from_utf8(resp.body).map_err(|_| {
-                    MdError::Unsupported("metadata response that is not UTF-8".into())
-                })?;
+                let body = String::from_utf8_lossy(&resp.body).into_owned();
                 if resp.status_code != 200 {
                     return Err(MdError::Go(format!(
                         "compute: Received {} `{}`",

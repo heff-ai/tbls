@@ -153,9 +153,8 @@ impl<'a> Encoder<'a> {
                 let doc = marshal(self.arena, inner)?;
                 match parse_document_body(self.arena, &doc)? {
                     Some(n) => Ok(n),
-                    None => Err(Error::Unsupported(
-                        "MarshalYAML output without a document body (Go dereferences nil)".into(),
-                    )),
+                    // Go dereferences the nil body: a nil-pointer panic (D7).
+                    None => Err(Error::Unsupported(godiag::crash::nil_dereference())),
                 }
             }
             GoValue::Crash(why) => Err(Error::Unsupported(why.clone())),

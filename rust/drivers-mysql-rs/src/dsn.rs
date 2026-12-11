@@ -2,11 +2,8 @@
 //! (`[user[:password]@][net[(addr)]]/dbname[?param1=value1&...]`), every DSN parameter with
 //! the driver's error texts, and `Config.normalize`.
 //!
-//! `Unsupported` (the caller falls back to the Go original) only for:
-//! - `strict` (go-sql-driver panics: a recorded crash, ADR-024);
-//! - `loc` with `ZONEINFO` set, or with `GOROOT` set for a name no zone source has, or a
-//!   zone file larger than Go's `maxFileSize`;
-//! - percent-decoding that yields bytes that are not UTF-8 (Go keeps raw bytes).
+//! `strict` makes go-sql-driver panic: recorded as Go's crash (ADR-024: `panic:` line,
+//! exit 2). Percent-decoding into bytes that are not UTF-8 is `gohttp::url`'s answer.
 
 use std::time::Duration;
 
@@ -578,69 +575,13 @@ pub fn parse_duration(orig: &str) -> std::result::Result<i64, String> {
     i64::try_from(d).map_err(|_| invalid())
 }
 
-/// The zone names in Go 1.27.3's embedded tzdata (`time/tzdata`, the `timetzdata` build tag
-/// of the reference and release builds).
-const EMBEDDED_ZONES: &str = include_str!("tznames.txt");
-
-/// Go `time.LoadLocation(name)`: `Ok` where Go returns a location, Go's error otherwise.
+/// Go `time.LoadLocation(name)` (`tbls_expr::gotime`: `ZONEINFO`, the system zone
+/// directories, then the tzdata the reference build embeds with `timetzdata`): `Ok` where Go
+/// returns a location, Go's error otherwise.
 pub fn load_location(name: &str) -> Result<()> {
-    if name.is_empty() || name == "UTC" || name == "Local" {
-        return Ok(());
-    }
-    if name.contains("..") || name.starts_with('/') || name.starts_with('\\') {
-        return Err(go("time: invalid location name"));
-    }
-    if std::env::var_os("ZONEINFO").is_some_and(|v| !v.is_empty()) {
-        return Err(Error::Unsupported(
-            "time.LoadLocation with ZONEINFO set".into(),
-        ));
-    }
-    let mut first_err: Option<String> = None;
-    for dir in [
-        "/usr/share/zoneinfo/",
-        "/usr/share/lib/zoneinfo/",
-        "/usr/lib/locale/TZ/",
-        "/etc/zoneinfo",
-    ] {
-        let path = format!("{dir}/{name}");
-        let err = if name.contains('\0') {
-            "invalid argument".to_string()
-        } else {
-            match std::fs::read(&path) {
-                Ok(data) => {
-                    if data.len() > 10 << 20 {
-                        return Err(Error::Unsupported(format!("zone file {path} too large")));
-                    }
-                    if data.starts_with(b"TZif") {
-                        return Ok(());
-                    }
-                    "malformed time zone information".to_string()
-                }
-                Err(e) => match e.raw_os_error() {
-                    Some(2) => continue, // ENOENT
-                    Some(n) => gonet::errno::errno_text(n).to_string(),
-                    None => {
-                        return Err(Error::Unsupported(format!("reading {path}: {e}")));
-                    }
-                },
-            }
-        };
-        if first_err.is_none() {
-            first_err = Some(err);
-        }
-    }
-    if EMBEDDED_ZONES.lines().any(|l| l == name) {
-        return Ok(());
-    }
-    if let Some(e) = first_err {
-        return Err(go(e));
-    }
-    if std::env::var_os("GOROOT").is_some() {
-        return Err(Error::Unsupported(
-            "time.LoadLocation reads $GOROOT/lib/time/zoneinfo.zip".into(),
-        ));
-    }
-    Err(go(format!("unknown time zone {name}")))
+    tbls_expr::gotime::load_location_named(&schema_rs::gostr::unescape(name))
+        .map(|_| ())
+        .map_err(go)
 }
 
 #[cfg(test)]

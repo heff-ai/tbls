@@ -56,7 +56,8 @@ impl<'a> ReadBuf<'a> {
 
     /// An unsigned 16-bit integer (sic, lib/pq's `int16`).
     pub(crate) fn int16(&mut self) -> Result<usize, String> {
-        self.fixed::<2>().map(|a| usize::from(u16::from_be_bytes(a)))
+        self.fixed::<2>()
+            .map(|a| usize::from(u16::from_be_bytes(a)))
     }
 
     /// `string()`: up to the NUL terminator.

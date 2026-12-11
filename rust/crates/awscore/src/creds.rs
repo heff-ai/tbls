@@ -221,24 +221,25 @@ impl Provider {
 }
 
 /// `logincreds.Provider.Retrieve` while the cached access token is valid; a refresh
-/// (`signin:CreateOAuth2Token` with a DPoP proof) is declined.
+/// (`signin:CreateOAuth2Token` with a DPoP proof) is not ported yet and fails with a
+/// meaningful error (feature-parity ledger, P6 open item).
 fn login_retrieve(rt: &Runtime, path: &str) -> OpResult<Credentials> {
     use gcpauth::gojson::{self, FieldDef, Kind as JKind, StructDef, Ty};
     let fail = |t: String| Err(OpError::Go(GoError::text(t)));
-    let b = match std::fs::File::open(path) {
+    let b = match std::fs::File::open(crate::env::os_path(path)) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return fail("load login token: token file not found, please reauthenticate".into());
         }
         Err(e) => match crate::awscfg::path_error("open", path, &e) {
             schema_rs::Error::Go(t) => return fail(format!("load login token: {t}")),
-            schema_rs::Error::Unsupported(u) => return Err(OpError::Unsupported(u)),
+            schema_rs::Error::Unsupported(u) => return Err(crate::client::failure(u)),
         },
         Ok(mut f) => {
             let mut b = Vec::new();
             if let Err(e) = std::io::Read::read_to_end(&mut f, &mut b) {
                 return match crate::awscfg::path_error("read", path, &e) {
                     schema_rs::Error::Go(t) => fail(format!("load login token: {t}")),
-                    schema_rs::Error::Unsupported(u) => Err(OpError::Unsupported(u)),
+                    schema_rs::Error::Unsupported(u) => Err(crate::client::failure(u)),
                 };
             }
             b
@@ -259,7 +260,7 @@ fn login_retrieve(rt: &Runtime, path: &str) -> OpResult<Credentials> {
             f("secretAccessKey", Ty::Str),
             f("sessionToken", Ty::Str),
             f("accountId", Ty::Str),
-            f("expiresAt", Ty::Raw),
+            f("expiresAt", Ty::Time),
         ],
     };
     static TOKEN: StructDef = StructDef {
@@ -275,46 +276,21 @@ fn login_retrieve(rt: &Runtime, path: &str) -> OpResult<Credentials> {
         ],
     };
     if let Err(t) = gojson::check_valid(&b) {
-        if t == gojson::UNSUPPORTED_SYNTAX {
-            return Err(OpError::Unsupported(
-                "a JSON syntax error text that is not reproduced".into(),
-            ));
-        }
         return fail(format!("load login token: {t}"));
     }
     if matches!(gojson::parse_valid(&b).kind, JKind::Null) {
-        return Err(OpError::Unsupported(
-            "a null login token (Go dereferences nil)".into(),
-        ));
+        return Err(OpError::Unsupported(godiag::crash::nil_dereference()));
     }
     let rec = match gojson::unmarshal_struct_ptr(&b, &TOKEN) {
         Ok(r) => r,
         Err(gojson::DecodeError::Go(t)) => return fail(format!("load login token: {t}")),
-        Err(gojson::DecodeError::Unsupported(u)) => return Err(OpError::Unsupported(u)),
+        Err(gojson::DecodeError::Unsupported(u)) => return Err(crate::client::failure(u)),
     };
     let invalid = |m: &str| fail(format!("validate login token: {m}"));
     let Some(at) = rec.rec("accessToken") else {
         return invalid("missing accessToken");
     };
-    let expires = match at.raw("expiresAt") {
-        None => None,
-        Some(raw) => match gojson::parse_valid(&raw).kind {
-            JKind::Null => None,
-            JKind::String(s) => match crate::endpointcreds::parse_rfc3339(&s) {
-                Some(n) => Some(n),
-                None => {
-                    return Err(OpError::Unsupported(format!(
-                        "a login expiresAt Go's time.Time may reject ({s})"
-                    )));
-                }
-            },
-            _ => {
-                return Err(OpError::Unsupported(
-                    "a non-string login expiresAt (time.Time.UnmarshalJSON)".into(),
-                ));
-            }
-        },
-    };
+    let expires = crate::endpointcreds::decoded_time(&at.str("expiresAt"));
     for (k, m) in [
         ("accessKeyId", "missing accessToken.accessKeyId"),
         ("secretAccessKey", "missing accessToken.secretAccessKey"),
@@ -338,9 +314,11 @@ fn login_retrieve(rt: &Runtime, path: &str) -> OpResult<Credentials> {
         }
     }
     if rt.now() >= expires {
-        return Err(OpError::Unsupported(
-            "an expired login session token: the refresh (signin CreateOAuth2Token with a DPoP proof) is not ported".into(),
-        ));
+        // OPEN (wave 11, P6): the refresh (signin CreateOAuth2Token with a DPoP proof) is
+        // not implemented yet; reported in the feature-parity ledger.
+        return Err(OpError::Go(GoError::text(
+            "refreshing an expired login session token is not implemented in this build of tbls",
+        )));
     }
     Ok(Credentials {
         access_key_id: at.str("accessKeyId"),

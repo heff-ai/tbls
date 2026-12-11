@@ -5,9 +5,9 @@
 //! - AWS: credentials and region from aws-sdk-go-v2's `LoadDefaultConfig` with
 //!   `WithEC2IMDSRegion` (`crates/awscore`), then a SigV4-signed STS `GetCallerIdentity`
 //!   request envelope (never sent; the regional endpoint from the STS endpoint rules or
-//!   `workloadIdentityHost`), base64 JSON. Role chaining (`workloadIdentityImpersonationPath`)
-//!   and the outbound token (`workloadIdentityAwsUseOutboundToken`, STS
-//!   `GetWebIdentityToken`) are declined.
+//!   `workloadIdentityHost`), base64 JSON. Role chaining (`workloadIdentityImpersonationPath`:
+//!   STS AssumeRole per role through awscore) and the outbound token
+//!   (`workloadIdentityAwsUseOutboundToken`, STS `GetWebIdentityToken`) are reproduced.
 //! - GCP: the metadata server's identity token (`http://metadata.google.internal`, no proxy),
 //!   or with an impersonation path the metadata access token and IAM Credentials
 //!   `generateIdToken`.
@@ -127,16 +127,9 @@ pub fn raw_url_b64_decode(s: &str) -> std::result::Result<Vec<u8>, String> {
 fn unmarshal_map(
     b: &[u8],
     type_name: &str,
+    root: &str,
 ) -> std::result::Result<Option<Vec<(String, Node)>>, Error> {
-    let node = match gojsonc::parse(b) {
-        Ok(n) => n,
-        Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-            return Err(unsupported(
-                "a JSON syntax error text Go quotes with Unicode tables",
-            ));
-        }
-        Err(m) => return Err(go(m)),
-    };
+    let node = gojsonc::parse(b).map_err(go)?;
     let entries = match node.kind {
         Kind::Null => return Ok(None),
         Kind::Object(o) => o,
@@ -147,16 +140,38 @@ fn unmarshal_map(
             )));
         }
     };
-    fn finite(n: &Node) -> bool {
+    // A number outside float64's range fails the decode into `any`: Go names the first
+    // one (in document order) with its path below the root type's name.
+    fn first_overflow(n: &Node, path: &mut Vec<String>) -> Option<String> {
         match &n.kind {
-            Kind::Number(s) => s.parse::<f64>().is_ok_and(f64::is_finite),
-            Kind::Array(a) => a.iter().all(finite),
-            Kind::Object(o) => o.iter().all(|(_, v)| finite(v)),
-            _ => true,
+            Kind::Number(s) if !s.parse::<f64>().is_ok_and(f64::is_finite) => Some(s.clone()),
+            Kind::Array(a) => a.iter().enumerate().find_map(|(i, v)| {
+                path.push(i.to_string());
+                let r = first_overflow(v, path);
+                if r.is_none() {
+                    path.pop();
+                }
+                r
+            }),
+            Kind::Object(o) => o.iter().find_map(|(k, v)| {
+                path.push(k.clone());
+                let r = first_overflow(v, path);
+                if r.is_none() {
+                    path.pop();
+                }
+                r
+            }),
+            _ => None,
         }
     }
-    if !entries.iter().all(|(_, v)| finite(v)) {
-        return Err(unsupported("a JWT claim number out of float64 range"));
+    for (k, v) in &entries {
+        let mut path = vec![k.clone()];
+        if let Some(lit) = first_overflow(v, &mut path) {
+            return Err(go(format!(
+                "json: cannot unmarshal number {lit} into Go struct field {root}.{} of type float64",
+                path.join(".")
+            )));
+        }
     }
     let mut out: Vec<(String, Node)> = Vec::new();
     for (k, v) in entries {
@@ -185,7 +200,7 @@ fn extract_claims(token: &str) -> Result<Option<Vec<(String, Node)>>> {
             "token is malformed: could not base64 decode header: {e}"
         ))
     })?;
-    let header = match unmarshal_map(&header, "map[string]interface {}") {
+    let header = match unmarshal_map(&header, "map[string]interface {}", "") {
         Ok(h) => h,
         Err(Error::Go(m)) => {
             return Err(wrap(format!(
@@ -199,7 +214,7 @@ fn extract_claims(token: &str) -> Result<Option<Vec<(String, Node)>>> {
             "token is malformed: could not base64 decode claim: {e}"
         ))
     })?;
-    let claims = match unmarshal_map(&claims, "jwt.MapClaims") {
+    let claims = match unmarshal_map(&claims, "jwt.MapClaims", "MapClaims") {
         Ok(c) => c,
         Err(Error::Go(m)) => {
             return Err(wrap(format!(
@@ -287,7 +302,8 @@ fn fetch_from_metadata(t: &dyn Transport, req: &HttpRequest) -> Result<String> {
             if r.body_err.is_some() {
                 return Ok(String::new());
             }
-            String::from_utf8(r.body).map_err(|_| unsupported("a non-UTF-8 metadata token"))
+            // string(body): the bytes as a Go string (ADR-018).
+            Ok(schema_rs::gostr::from_go_bytes(&r.body).into_owned())
         }
         Err(TransportError::Go { .. }) => Ok(String::new()),
         Err(TransportError::Unsupported(r)) => Err(unsupported(r)),
@@ -332,50 +348,52 @@ fn gcp_attestation(cfg: &Config, clients: &Clients) -> Result<Attestation> {
     })
 }
 
-/// `json.NewDecoder(resp.Body).Decode(&struct{ F string `json:"<name>"` })`: the field.
+/// `struct { AccessToken string `json:"access_token"` }`.
+static ACCESS_TOKEN_STRUCT: crate::gojson::StructDef = crate::gojson::StructDef {
+    name: "",
+    type_string: "struct { AccessToken string \"json:\\\"access_token\\\"\" }",
+    fields: &[("access_token", crate::gojson::GoType::Str)],
+};
+static ACCESS_TOKEN_TYPE: crate::gojson::GoType =
+    crate::gojson::GoType::Struct(&ACCESS_TOKEN_STRUCT);
+
+/// `struct { Token string `json:"token"` }`.
+static TOKEN_STRUCT: crate::gojson::StructDef = crate::gojson::StructDef {
+    name: "",
+    type_string: "struct { Token string \"json:\\\"token\\\"\" }",
+    fields: &[("token", crate::gojson::GoType::Str)],
+};
+static TOKEN_TYPE: crate::gojson::GoType = crate::gojson::GoType::Struct(&TOKEN_STRUCT);
+
+/// `json.NewDecoder(resp.Body).Decode(&struct{ F string `json:"<name>"` })`: the field
+/// (Go's syntax and type error texts; the body's read error once more bytes are needed).
 fn decode_anonymous_string_field(
     resp: &crate::transport::HttpResponse,
     name: &str,
 ) -> Result<String> {
-    let (start, end) = match gojsonc::decoder_first_value(&resp.body) {
-        Ok(r) => r,
+    let (t, def): (&'static crate::gojson::GoType, &crate::gojson::StructDef) = if name == "token" {
+        (&TOKEN_TYPE, &TOKEN_STRUCT)
+    } else {
+        (&ACCESS_TOKEN_TYPE, &ACCESS_TOKEN_STRUCT)
+    };
+    match gojsonc::decoder_first_value(&resp.body) {
         Err(m) if (m == "unexpected EOF" || m == "EOF") && resp.body_err.is_some() => {
             return Err(resp.body_err.clone().unwrap_or_else(|| go(m)));
         }
-        Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-            return Err(unsupported(
-                "a JSON syntax error text Go quotes with Unicode tables",
-            ));
-        }
-        Err(m) => return Err(go(m)),
-    };
-    let node = gojsonc::parse_valid(&resp.body[start..end]);
-    let mut out = String::new();
-    match node.kind {
-        Kind::Null => {}
-        Kind::Object(o) => {
-            // exact name first, then a case-insensitive match; later keys win.
-            for (k, v) in o {
-                if k == name || k.eq_ignore_ascii_case(name) {
-                    match v.kind {
-                        Kind::String(s) => out = s,
-                        Kind::Null => {}
-                        _ => {
-                            return Err(unsupported(
-                                "a type error into an anonymous struct (Go's text names no type)",
-                            ));
-                        }
-                    }
-                }
-            }
-        }
-        _ => {
-            return Err(unsupported(
-                "a type error into an anonymous struct (Go's text names no type)",
-            ));
-        }
+        _ => {}
     }
-    Ok(out)
+    let v = crate::gojson::decode_typed(&resp.body, t)?;
+    Ok(crate::gojson::field_str(&v, def, name))
+}
+
+/// `json.Unmarshal([]byte(tokenJSON), &struct{ AccessToken string })` (`extractTokenFromJSON`).
+fn unmarshal_access_token(json: &str) -> Result<String> {
+    let v = crate::gojson::unmarshal_typed(json.as_bytes(), &ACCESS_TOKEN_TYPE)?;
+    Ok(crate::gojson::field_str(
+        &v,
+        &ACCESS_TOKEN_STRUCT,
+        "access_token",
+    ))
 }
 
 /// `createGcpIdentityViaImpersonation`.
@@ -397,7 +415,10 @@ fn gcp_impersonated_token(cfg: &Config, t: &dyn Transport) -> Result<String> {
         .iter()
         .map(|p| format!("projects/-/serviceAccounts/{p}"))
         .collect();
-    let (target, delegates) = full.split_last().ok_or_else(|| unsupported("empty path"))?;
+    // Only called with a non-empty impersonation path.
+    let (target, delegates) = full
+        .split_last()
+        .ok_or_else(|| crate::errors::internal("an empty impersonation path"))?;
     // json.NewEncoder(payload).Encode(body): HTML-escaped, with a trailing newline.
     let mut w = crate::gojson::JsonWriter::new();
     w.begin_object();
@@ -522,15 +543,14 @@ fn azure_attestation(cfg: &Config, clients: &Clients) -> Result<Attestation> {
             }
         };
         if parsed.scheme != "http" && parsed.scheme != "https" {
-            let q = gojsonc::quote::quote(&parsed.scheme)
-                .ok_or_else(|| unsupported("%q of the endpoint scheme"))?;
+            let q = crate::gofmt::q(&parsed.scheme);
             return Err(fail(format!(
                 "identity endpoint must use http or https scheme, got {q}"
             )));
         }
         let host = parsed.hostname().to_string();
         if !is_loopback_or_link_local(&host) {
-            let q = gojsonc::quote::quote(&host).ok_or_else(|| unsupported("%q of the host"))?;
+            let q = crate::gofmt::q(&host);
             return Err(fail(format!(
                 "identity endpoint host {q} is not a permitted local metadata address"
             )));
@@ -550,20 +570,10 @@ fn azure_attestation(cfg: &Config, clients: &Clients) -> Result<Attestation> {
     if json.is_empty() {
         return Err(go("could not fetch Azure token"));
     }
-    let token = match gojsonc::check_valid(json.as_bytes()) {
-        Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-            return Err(unsupported(
-                "a JSON syntax error text Go quotes with Unicode tables",
-            ));
-        }
-        Err(m) => return Err(go(format!("failed to extract token from JSON: {m}"))),
-        Ok(()) => {
-            let resp = crate::transport::HttpResponse {
-                body: json.clone().into_bytes(),
-                ..Default::default()
-            };
-            decode_anonymous_string_field(&resp, "access_token")?
-        }
+    let token = match unmarshal_access_token(&json) {
+        Ok(t) => t,
+        Err(Error::Go(m)) => return Err(go(format!("failed to extract token from JSON: {m}"))),
+        Err(e) => return Err(e),
     };
     if token.is_empty() {
         return Err(go("no access token found in Azure response"));
@@ -599,7 +609,7 @@ fn sts_endpoint(cfg: &Config, region: &str) -> Result<(String, String)> {
         if !host.contains("://") {
             host = format!("https://{host}");
         }
-        let q = gojsonc::quote::quote(&host).ok_or_else(|| unsupported("%q of the host"))?;
+        let q = crate::gofmt::q(&host);
         let u = match datasource_rs::neturl::parse(&host) {
             Ok(u) => u,
             Err(e) => {
@@ -610,7 +620,7 @@ fn sts_endpoint(cfg: &Config, region: &str) -> Result<(String, String)> {
             }
         };
         if u.scheme != "https" && u.scheme != "http" {
-            let qs = gojsonc::quote::quote(&u.scheme).ok_or_else(|| unsupported("%q"))?;
+            let qs = crate::gofmt::q(&u.scheme);
             return Err(go(format!(
                 "workloadIdentityHost {q} must use https or http, got scheme {qs}"
             )));
@@ -639,7 +649,7 @@ fn sts_endpoint(cfg: &Config, region: &str) -> Result<(String, String)> {
         use_fips: false,
         endpoint: None,
     });
-    let q = gojsonc::quote::quote(region).ok_or_else(|| unsupported("%q of the region"))?;
+    let q = crate::gofmt::q(region);
     let ep = r.map_err(|e| {
         go(format!(
             "could not resolve an STS endpoint for region {q}: {e}"
@@ -647,7 +657,10 @@ fn sts_endpoint(cfg: &Config, region: &str) -> Result<(String, String)> {
     })?;
     let u = datasource_rs::neturl::parse(&ep.url).map_err(url_err)?;
     if u.host.is_empty() {
-        return Err(unsupported("an STS endpoint without a host"));
+        return Err(go(format!(
+            "resolved STS endpoint for region {q} has no host: {}",
+            crate::gofmt::q(&u.string())
+        )));
     }
     let base = datasource_rs::neturl::Url {
         scheme: u.scheme.clone(),
@@ -658,13 +671,191 @@ fn sts_endpoint(cfg: &Config, region: &str) -> Result<(String, String)> {
     Ok((u.host, base.string().trim_end_matches('/').to_string()))
 }
 
+/// `config.LoadDefaultConfig(WithRegion(region), WithCredentialsProvider(static creds),
+/// withStsBaseEndpoint(awsStsEndpointFor(...)))`: the STS client configuration of role
+/// chaining and of the outbound token (an explicit `workloadIdentityHost` becomes the base
+/// endpoint, with FIPS and dual-stack turned off).
+fn sts_client_cfg(
+    cfg: &Config,
+    region: &str,
+    creds: &awscore::awscfg::Credentials,
+    env: &awscore::env::Env,
+    rt: &awscore::rt::Runtime,
+) -> Result<awscore::awscfg::ClientCfg> {
+    let (_, base) = sts_endpoint(cfg, region)?;
+    let mut c = awscore::awscfg::load_default_config(region, env, rt)?;
+    c.region = region.to_string();
+    c.credentials = Some(Box::new(awscore::awscfg::CredSpec::Static {
+        creds: creds.clone(),
+        sources: Vec::new(),
+    }));
+    if !cfg.workload_identity_host.is_empty() {
+        c.base_endpoint = Some(base);
+        c.env.use_fips_endpoint = Some(false);
+        c.shared.use_fips_endpoint = Some(false);
+        c.env.use_dual_stack_endpoint = Some(false);
+        c.shared.use_dual_stack_endpoint = Some(false);
+        let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
+        if set("AWS_USE_FIPS_ENDPOINT") || set("AWS_USE_DUALSTACK_ENDPOINT") {
+            crate::log::global().warn(
+                "auth_wif.go:246",
+                "WorkloadIdentityHost is set; clearing FIPS/dualstack preferences to allow custom endpoint resolution",
+                None,
+            );
+        }
+    }
+    Ok(c)
+}
+
+/// `awsWebIdentityToken`: STS `GetWebIdentityToken` (audience `snowflakecomputing.com`,
+/// ES384) with the given credentials; "" when the response has no token.
+fn web_identity_token(
+    cfg: &Config,
+    region: &str,
+    creds: &awscore::awscfg::Credentials,
+    env: &awscore::env::Env,
+    rt: &awscore::rt::Runtime,
+) -> Result<String> {
+    use awscore::client::{Client, OpError, OpRequest, OpResponse, Svc};
+    use awscore::goerr::{GoError, Leaf};
+    let stscfg = sts_client_cfg(cfg, region, creds, env, rt)?;
+    let provider = awscore::creds::Provider::from_spec(
+        &awscore::awscfg::CredSpec::Static {
+            creds: creds.clone(),
+            sources: Vec::new(),
+        },
+        rt.now(),
+    )
+    .map_err(Error::from)?;
+    let client = Client::new(
+        Svc::Sts,
+        &stscfg,
+        Some(std::rc::Rc::new(provider)),
+        rt.now(),
+    )
+    .map_err(Error::from)?;
+    // The awsQuery body: keys sorted, values query-escaped.
+    let body = [
+        ("Action", "GetWebIdentityToken"),
+        ("Audience.member.1", SNOWFLAKE_AUDIENCE),
+        ("SigningAlgorithm", "ES384"),
+        ("Version", "2011-06-15"),
+    ]
+    .iter()
+    .map(|(k, v)| {
+        format!(
+            "{}={}",
+            gohttp::url::query_escape(k),
+            gohttp::url::query_escape(v)
+        )
+    })
+    .collect::<Vec<_>>()
+    .join("&");
+    let req = OpRequest {
+        op: "GetWebIdentityToken",
+        method: "POST",
+        path: "/".into(),
+        query: Vec::new(),
+        headers: vec![(
+            "Content-Type".into(),
+            "application/x-www-form-urlencoded".into(),
+        )],
+        body: body.into_bytes(),
+        anonymous: false,
+        resource_arn: None,
+        retry_codes: Vec::new(),
+    };
+    let de = |r: &OpResponse<'_>| -> awscore::client::OpResult<String> {
+        let text = String::from_utf8_lossy(r.body);
+        if !(200..300).contains(&r.status) {
+            // awsQuery error: <Error><Code>..</Code><Message>..</Message></Error>;
+            // modeled when the STS model knows the code.
+            let (code, message) = match awscore::xml::protocol_error_info(&text) {
+                Ok((c, m, _)) => (
+                    if c.is_empty() {
+                        "UnknownError".to_string()
+                    } else {
+                        c
+                    },
+                    m,
+                ),
+                Err(_) => ("UnknownError".to_string(), String::new()),
+            };
+            let modeled = awscore::schema::model()
+                .and_then(|m| m.query_error_shape("sts", &code))
+                .is_some();
+            let message = if message.is_empty() && !modeled {
+                code.clone()
+            } else {
+                message
+            };
+            return Err(OpError::Go(GoError::leaf(Leaf::Api {
+                code,
+                message,
+                modeled,
+            })));
+        }
+        Ok(
+            xml_element_text(&text, "GetWebIdentityTokenResult", "WebIdentityToken")
+                .unwrap_or_default(),
+        )
+    };
+    match client.invoke(rt, &req, &de) {
+        Ok(t) => Ok(t),
+        Err(e) => {
+            let e = Error::from(e);
+            if let Error::Go(m) = &e {
+                crate::log::global().debug(
+                    "auth_wif.go:345",
+                    &format!("failed to obtain AWS web identity token from STS: {m}"),
+                    None,
+                );
+            }
+            Err(e)
+        }
+    }
+}
+
+/// The text of `<child>` inside `<parent>` of an XML document (entities decoded).
+fn xml_element_text(doc: &str, parent: &str, child: &str) -> Option<String> {
+    let p0 = doc.find(&format!("<{parent}>"))?;
+    let rest = &doc[p0..];
+    let open = format!("<{child}>");
+    let c0 = rest.find(&open)? + open.len();
+    let c1 = rest[c0..].find(&format!("</{child}>"))? + c0;
+    let raw = &rest[c0..c1];
+    let mut out = String::with_capacity(raw.len());
+    let mut it = raw.split('&');
+    out.push_str(it.next().unwrap_or_default());
+    for part in it {
+        let (ent, tail) = part.split_once(';').unwrap_or((part, ""));
+        let c = match ent {
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            e if e.starts_with("#x") => u32::from_str_radix(&e[2..], 16)
+                .ok()
+                .and_then(char::from_u32),
+            e if e.starts_with('#') => e[1..].parse().ok().and_then(char::from_u32),
+            _ => None,
+        };
+        match c {
+            Some(c) => out.push(c),
+            None => {
+                out.push('&');
+                out.push_str(ent);
+                out.push(';');
+            }
+        }
+        out.push_str(tail);
+    }
+    Some(out)
+}
+
 fn aws_attestation(cfg: &Config) -> Result<Attestation> {
     use awscore::awscfg;
-    if !cfg.workload_identity_impersonation_path.is_empty() {
-        return Err(unsupported(
-            "AWS role chaining (workloadIdentityImpersonationPath: STS AssumeRole)",
-        ));
-    }
     let env = awscore::env::Env::process(&[]);
     let rt = awscore::rt::Runtime::system();
     // LoadDefaultConfig(ctx, WithEC2IMDSRegion()): the region from the environment and the
@@ -706,13 +897,52 @@ fn aws_attestation(cfg: &Config) -> Result<Attestation> {
         Err(Error::Go(_)) => return Err(not_created()),
         Err(e) => return Err(e),
     };
-    let creds = match &ccfg.credentials {
+    let mut creds = match &ccfg.credentials {
         Some(spec) => {
             let p = awscore::creds::Provider::from_spec(spec, rt.now()).map_err(Error::from)?;
             p.retrieve(&rt).map_err(Error::from)?
         }
         None => return Err(go("no AWS credentials were found")),
     };
+    // awsCredentialsViaRoleChaining: each role assumed with the previous credentials
+    // (`sts.AssumeRole`, session name `identity-federation-session`).
+    for role_arn in &cfg.workload_identity_impersonation_path {
+        let lg = crate::log::global();
+        lg.debug(
+            "auth_wif.go:286",
+            &format!("assuming role {role_arn}"),
+            None,
+        );
+        let stscfg = sts_client_cfg(cfg, &ccfg.region, &creds, &env, &rt)?;
+        let spec = awscfg::CredSpec::AssumeRole {
+            sts: Box::new(stscfg),
+            role_arn: role_arn.clone(),
+            role_session_name: "identity-federation-session".into(),
+            duration_seconds: None,
+            external_id: None,
+            sources: Vec::new(),
+        };
+        let p = awscore::creds::Provider::from_spec(&spec, rt.now()).map_err(Error::from)?;
+        creds = match p.retrieve(&rt) {
+            Ok(c) => c,
+            Err(e) => {
+                let e = Error::from(e);
+                if let Error::Go(m) = &e {
+                    lg.debug(
+                        "auth_wif.go:308",
+                        &format!("failed to assume role {role_arn}: {m}"),
+                        None,
+                    );
+                    lg.debug(
+                        "auth_wif.go:372",
+                        &format!("error while getting for aws credentials via role chaining. {m}"),
+                        None,
+                    );
+                }
+                return Err(e);
+            }
+        };
+    }
     if creds.access_key_id.is_empty() || creds.secret_access_key.is_empty() {
         return Err(go("no AWS credentials were found"));
     }
@@ -721,9 +951,14 @@ fn aws_attestation(cfg: &Config) -> Result<Attestation> {
         return Err(go("no AWS region was found"));
     }
     if cfg.workload_identity_aws_use_outbound_token == Bool::True {
-        return Err(unsupported(
-            "workloadIdentityAwsUseOutboundToken (STS GetWebIdentityToken)",
-        ));
+        let token = web_identity_token(cfg, &region, &creds, &env, &rt)?;
+        if token.is_empty() {
+            return Err(go("failed to obtain AWS web identity token from STS"));
+        }
+        return Ok(Attestation {
+            provider_type: "AWS".into(),
+            credential: token,
+        });
     }
     let (authority, base) = sts_endpoint(cfg, &region)?;
     let url = format!("{base}?Action=GetCallerIdentity&Version=2011-06-15");
@@ -806,6 +1041,60 @@ fn aws_attestation(cfg: &Config) -> Result<Attestation> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// JSON decode errors as recorded from Go 1.27.3.
+    #[test]
+    fn json_errors_match_go() {
+        let m = |b: &str, t: &str, r: &str| match unmarshal_map(b.as_bytes(), t, r) {
+            Err(Error::Go(m)) => m,
+            other => format!("{other:?}"),
+        };
+        assert_eq!(
+            m(r#"{"exp":1e999}"#, "jwt.MapClaims", "MapClaims"),
+            "json: cannot unmarshal number 1e999 into Go struct field MapClaims.exp of type float64"
+        );
+        assert_eq!(
+            m(r#"{"a":[1,{"b":-1e400}]}"#, "map[string]interface {}", ""),
+            "json: cannot unmarshal number -1e400 into Go struct field .a.1.b of type float64"
+        );
+        let d = |b: &str, name: &str| {
+            let r = crate::transport::HttpResponse {
+                body: b.as_bytes().to_vec(),
+                ..Default::default()
+            };
+            match decode_anonymous_string_field(&r, name) {
+                Ok(v) => v,
+                Err(Error::Go(m)) => m,
+                Err(e) => format!("{e:?}"),
+            }
+        };
+        assert_eq!(
+            d(r#"{"access_token":3}"#, "access_token"),
+            "json: cannot unmarshal number into Go struct field .access_token of type string"
+        );
+        assert_eq!(
+            d("[1]", "access_token"),
+            "json: cannot unmarshal array into Go value of type struct { AccessToken string \"json:\\\"access_token\\\"\" }"
+        );
+        assert_eq!(
+            d(r#""x""#, "token"),
+            "json: cannot unmarshal string into Go value of type struct { Token string \"json:\\\"token\\\"\" }"
+        );
+        assert_eq!(d(r#"{"ACCESS_TOKEN":"t"}"#, "access_token"), "t");
+    }
+
+    #[test]
+    fn xml_token() {
+        let doc = "<GetWebIdentityTokenResponse><GetWebIdentityTokenResult><WebIdentityToken>a&amp;b&#46;c</WebIdentityToken></GetWebIdentityTokenResult></GetWebIdentityTokenResponse>";
+        assert_eq!(
+            xml_element_text(doc, "GetWebIdentityTokenResult", "WebIdentityToken").unwrap(),
+            "a&b.c"
+        );
+        assert_eq!(
+            xml_element_text("<x/>", "GetWebIdentityTokenResult", "WebIdentityToken"),
+            None
+        );
+    }
 
     #[test]
     fn b64() {

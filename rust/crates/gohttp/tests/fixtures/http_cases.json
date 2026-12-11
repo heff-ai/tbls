@@ -8073,5 +8073,272 @@
   "min": 769,
   "max": 769,
   "state": false
+ },
+ {
+  "name": "p5-raw-trailer-announced",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/trailer-announced",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-raw-trailer-bad-key",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/trailer-bad-key",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-raw-trailer-unchunked",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/trailer-unchunked",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-raw-switching-101",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/raw/switching-101",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-expect-100",
+  "kind": "http",
+  "method": "POST",
+  "url": "http://127.0.0.1:{plain}/raw/continue-100",
+  "headers": [
+   [
+    "Expect",
+    "100-continue"
+   ]
+  ],
+  "body": "data",
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-expect-final",
+  "kind": "http",
+  "method": "POST",
+  "url": "http://127.0.0.1:{plain}/raw/final-417",
+  "headers": [
+   [
+    "Expect",
+    "100-continue"
+   ]
+  ],
+  "body": "data",
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-expect-nobody",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [
+   [
+    "Expect",
+    "100-continue"
+   ]
+  ],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-idna-proxied",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://b\u00fccher.test/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "http://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-idna-host-override",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "b\u00fccher.example:8080",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-idna-badpunycode",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://127.0.0.1:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": null,
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "xn--a-\u00e9.example",
+  "rht_ms": 0,
+  "no_force_h2": false
+ },
+ {
+  "name": "p5-proxy-other-scheme",
+  "kind": "http",
+  "method": "GET",
+  "url": "http://proxied.test:{plain}/echo",
+  "headers": [],
+  "body": null,
+  "timeout_ms": 0,
+  "roots": [
+   "ca.pem"
+  ],
+  "insecure": false,
+  "server_name": "",
+  "client_cert": null,
+  "proxy": {
+   "http": "foo://127.0.0.1:{proxy}",
+   "https": "",
+   "no": "",
+   "cgi": false
+  },
+  "disable_compression": false,
+  "disable_keep_alives": false,
+  "repeat": 1,
+  "host": "",
+  "rht_ms": 0,
+  "no_force_h2": false
  }
 ]

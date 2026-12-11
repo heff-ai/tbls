@@ -263,7 +263,12 @@ fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), Vec<u8>> {
         }
     }
     // `&PathError{Op: "createtemp", Path: prefix + "*", Err: ErrExist}`.
-    Err([b"createtemp ".as_slice(), &prefix, b"*: file already exists"].concat())
+    Err([
+        b"createtemp ".as_slice(),
+        &prefix,
+        b"*: file already exists",
+    ]
+    .concat())
 }
 
 /// The OS string of Go bytes (Unix); elsewhere they are UTF-8 here.
@@ -326,12 +331,17 @@ impl External {
         let mut schema_file = None;
         match loader.load(&mut cfg) {
             Err(schema_rs::Error::Go(m)) => {
-                // SchemaLoader contract: in an escaped run, escapes in the message stand for
-                // argument bytes.
+                // SchemaLoader contract: escapes in the message stand for Go's bytes (an
+                // escaped run's arguments, a database's text, ADR-018).
+                let text = if escaped || schema_rs::gostr::go_bytes_allowed() {
+                    config_rs::argbytes::unescape(&m)
+                } else {
+                    m.into_bytes()
+                };
                 warning = [
                     b"Warning: TBLS_SCHEMA is not set because the schema could not be loaded: "
                         .as_slice(),
-                    &bytes(&m, escaped),
+                    &text,
                     b"\n",
                 ]
                 .concat();
@@ -343,7 +353,13 @@ impl External {
                     Ok(v) => v,
                     Err(text) => return Err(print_error_bytes(env, &text)),
                 };
-                if let Err(e) = f.write_all(&s.to_json_output(true)) {
+                // ADR-018: a database's text that is not UTF-8 is written as Go's encoding/json
+                // writes those bytes.
+                let json = {
+                    let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
+                    s.to_json_output(true)
+                };
+                if let Err(e) = f.write_all(&json) {
                     // `return err` runs `defer os.Remove(tmpfile.Name())`, then printError
                     // prints the encoder's *PathError (`write <path>: <errno text>`, e.g.
                     // `file too large` past RLIMIT_FSIZE).
@@ -480,4 +496,3 @@ impl Drop for External {
         }
     }
 }
-

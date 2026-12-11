@@ -351,3 +351,13 @@ pub fn go_default_groups() -> Vec<&'static dyn SupportedKxGroup> {
     out.push(&P521_GROUP);
     out
 }
+
+/// The groups Go offers in FIPS 140-3 mode (`GODEBUG=fips140=on|only|debug`): the default
+/// list without X25519 (not FIPS-approved), so no X25519 key share either; checked against
+/// Go 1.27.3's ClientHello (`fixtures/kx_hello_fips.json`).
+pub fn go_fips_groups() -> Vec<&'static dyn SupportedKxGroup> {
+    go_default_groups()
+        .into_iter()
+        .filter(|g| g.name() != NamedGroup::X25519)
+        .collect()
+}

@@ -11,11 +11,9 @@ pub use gojson::{
 };
 
 fn syntax_err(t: String) -> DecodeError {
-    if t == UNSUPPORTED_SYNTAX {
-        DecodeError::Unsupported("a JSON syntax error at a rune beyond Latin-1".into())
-    } else {
-        DecodeError::Go(t)
-    }
+    // gojson quotes every rune with Go's tables: UNSUPPORTED_SYNTAX is never produced.
+    let _ = UNSUPPORTED_SYNTAX;
+    DecodeError::Go(t)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -188,7 +186,8 @@ fn fold_name(s: &str) -> String {
 pub enum DecodeError {
     /// Go error text.
     Go(String),
-    /// Behavior not reproduced.
+    /// Kept so that callers written against the earlier API still compile; this crate
+    /// never returns it (every decoding error is Go's text).
     Unsupported(String),
 }
 
@@ -211,12 +210,6 @@ impl Ctx<'_> {
         if self.saved.is_some() {
             return;
         }
-        if ec.path.iter().any(|p| p.contains(['~', '/'])) {
-            self.saved = Some(DecodeError::Unsupported(
-                "a JSON path with '~' or '/' in a type error (JSON pointer escaping)".into(),
-            ));
-            return;
-        }
         // In json/v2's UnmarshalTypeError conversion, Struct is only set for errors below
         // the root value.
         let msg = if !ec.path.is_empty() {
@@ -237,9 +230,10 @@ impl Ctx<'_> {
         self.saved = Some(DecodeError::Go(msg));
     }
 
-    fn unsupported(&mut self, why: &str) {
+    /// An error of a field's own `UnmarshalJSON` (the first one is returned).
+    fn custom_error(&mut self, text: String) {
         if self.saved.is_none() {
-            self.saved = Some(DecodeError::Unsupported(why.to_string()));
+            self.saved = Some(DecodeError::Go(text));
         }
     }
 }
@@ -380,18 +374,44 @@ fn decode_into(ctx: &mut Ctx, node: &Node, ty: Ty, cur: &mut Val, ec: &mut ErrCt
                 .to_vec();
             *cur = Val::Raw(Some(raw));
         }
-        Ty::Time => {
-            if !matches!(node.kind, Kind::Null) {
-                ctx.unsupported("a time.Time field (\"expiry\") in a token response");
-            }
-        }
+        Ty::Time => match &node.kind {
+            // time.Time under json/v2's legacy v1 semantics: null is a no-op, a string is
+            // `time.Parse(time.RFC3339, s)` (its error unwrapped); the valid text is kept
+            // ([`Rec::str`]) for callers that need the instant.
+            Kind::Null => {}
+            Kind::String(s) => match crate::gotime::parse_rfc3339(s) {
+                Ok(_) => *cur = Val::Str(s.clone()),
+                Err(e) => ctx.custom_error(e.unwrap_or_default()),
+            },
+            _ => ctx.save_type_error(ec, node.value_name(), "time.Time"),
+        },
         Ty::ExpirationTime => match &node.kind {
             Kind::Null => {}
             Kind::Number(n) => match parse_go_int(n) {
                 Some(i) => *cur = Val::Int(i64::from(i.min(i64::from(i32::MAX)) as i32)),
-                None => ctx.unsupported("a non-integer expires_in (json.Number.Int64 error)"),
+                // json.Number.Int64: strconv.ParseInt's error.
+                None => ctx.custom_error(format!(
+                    "strconv.ParseInt: parsing {}: {}",
+                    crate::goquote::quote_str(n),
+                    if n.bytes().all(|c| c.is_ascii_digit() || c == b'-') {
+                        "value out of range"
+                    } else {
+                        "invalid syntax"
+                    }
+                )),
             },
-            _ => ctx.unsupported("a non-number expires_in (json.Number unmarshal)"),
+            Kind::String(s) => match parse_go_int(s) {
+                // A string holding a number literal decodes into json.Number.
+                Some(i) => *cur = Val::Int(i64::from(i.min(i64::from(i32::MAX)) as i32)),
+                None => ctx.custom_error(format!(
+                    "json: invalid number literal, trying to unmarshal {} into Number",
+                    crate::goquote::quote_str(&format!("\"{s}\""))
+                )),
+            },
+            _ => ctx.custom_error(format!(
+                "json: cannot unmarshal {} into Go value of type json.Number",
+                node.value_name()
+            )),
         },
     }
 }
@@ -508,8 +528,8 @@ pub fn map_lookup(data: &[u8], key: &str) -> Result<AnyVal, DecodeError> {
         )));
     };
     if has_float_overflow(&node) {
-        return Err(DecodeError::Unsupported(
-            "a JSON number that overflows float64 in a subject token".into(),
+        return Err(DecodeError::Go(
+            "json: cannot unmarshal number into Go value of type float64".into(),
         ));
     }
     let mut out = AnyVal::Missing;

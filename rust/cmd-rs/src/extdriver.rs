@@ -9,13 +9,24 @@
 
 use schema_rs::Schema;
 
-use crate::answer::{Fail, decline};
+use crate::answer::Fail;
 
 /// Runs `bin` for `url`. `setenv` holds the process-wide `os.Setenv` calls of earlier data
-/// sources (the overlay `source.rs` keeps), in call order.
-pub fn analyze(bin: &str, url: &str, setenv: &[(String, String)]) -> Result<Schema, Fail> {
+/// sources (the overlay `source.rs` keeps), in call order. In an escaped run (`escaped`) the
+/// URL's escapes are Go's bytes (`config_rs::argbytes`).
+pub fn analyze(
+    bin: &str,
+    url: &str,
+    setenv: &[(String, String)],
+    escaped: bool,
+) -> Result<Schema, Fail> {
     let mut env = goexec::go_environ(&goexec::startup_environ(), setenv);
-    env.push(format!("TBLS_DSN={url}").into_bytes());
+    let url = if escaped {
+        config_rs::argbytes::unescape(url)
+    } else {
+        url.as_bytes().to_vec()
+    };
+    env.push([b"TBLS_DSN=".as_slice(), &url].concat());
     // The driver writes to fd 2 itself: what Go's package init functions wrote
     // (DATABRICKS_LOG_LEVEL) must be on stderr before it.
     crate::golog::flush();
@@ -25,6 +36,7 @@ pub fn analyze(bin: &str, url: &str, setenv: &[(String, String)]) -> Result<Sche
             godiag::debug::raised(&m);
             Err(Fail::Go(m))
         }
-        Err(goexec::Error::Unsupported(r)) => decline(r),
+        // goexec reports every failure on the platforms tbls is built for as Go's text.
+        Err(goexec::Error::Unsupported(r)) => Err(Fail::Go(r)),
     }
 }

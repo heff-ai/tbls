@@ -7,11 +7,10 @@
 //! signatures checked with `crates/gohttp` (`Certificate.CheckSignature`).
 //!
 //! What Go does at warn/debug level only (every download and validation failure) is not
-//! printed, as in Go at the default level. Declines: CRL DER this parser is not sure Go
-//! judges the same way (non-canonical times, T61/BMP strings, unusual name attributes, RSA-PSS
-//! parameters), `SNOWFLAKE_CRL_CACHE_VALIDITY_TIME` and `SNOWFLAKE_CRL_ON_DISK_CACHE_REMOVAL_DELAY`
-//! (`time.ParseDuration`). ADR-019: gosnowflake's `client_crl_stats` telemetry event (URL,
-//! size, timings of each download) is not produced.
+//! printed, as in Go at the default level. CRL DER is judged as Go 1.27.3's parser judges it
+//! (every time form it accepts, T61/BMP strings, name attributes); a signature algorithm
+//! gohttp cannot check is a shared crate's decline, passed through. ADR-019: gosnowflake's
+//! `client_crl_stats` telemetry event (URL, size, timings of each download) is not produced.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -143,7 +142,8 @@ impl Validator {
             timeout: if cfg.crl_http_client_timeout.is_zero() {
                 DEFAULT_TIMEOUT
             } else {
-                cfg.crl_http_client_timeout
+                // A negative timeout is none (http.Client).
+                cfg.crl_http_client_timeout.std()
             },
         });
         start_cleanup(None);
@@ -167,8 +167,9 @@ impl Validator {
             let mut certs = Vec::with_capacity(ch.len());
             for der in ch {
                 certs.push(gohttp::x509::parse_certificate(der).map_err(|e| match e {
+                    // gohttp parsed these same DER bytes to verify the chain.
                     gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => {
-                        unsupported(format!("re-parsing a verified certificate: {m}"))
+                        crate::errors::internal(format!("re-parsing a verified certificate: {m}"))
                     }
                 })?);
             }
@@ -338,7 +339,10 @@ impl Validator {
             return Ok(None);
         };
         let Ok(modified) = md.modified() else {
-            return Err(unsupported("a CRL file without a modification time"));
+            // Every platform tbls ships for records modification times (Go's ModTime).
+            return Err(crate::errors::internal(
+                "a CRL file without a modification time",
+            ));
         };
         if !self.memory_disabled {
             lock()
@@ -486,6 +490,7 @@ fn url_to_path(url: &str) -> String {
 }
 
 fn mkdir(p: &str, mode: u32) -> std::io::Result<()> {
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut b = std::fs::DirBuilder::new();
     #[cfg(unix)]
     {
@@ -543,7 +548,9 @@ fn init_cleaner(logger: &Logger) -> Result<()> {
         if v.is_empty() {
             return None;
         }
-        Some(crate::godur::parse_duration(&schema_rs::gostr::unescape(&v)))
+        Some(crate::godur::parse_duration(&schema_rs::gostr::unescape(
+            &v,
+        )))
     };
     let mut validity = DEFAULT_VALIDITY;
     if let Some(r) = parse("SNOWFLAKE_CRL_CACHE_VALIDITY_TIME") {
@@ -687,7 +694,11 @@ fn cleanup_disk() {
         let Ok(Some(crl)) = parse_revocation_list(&bytes) else {
             continue;
         };
-        if crl.next().saturating_add(c.removal_delay.div_euclid(1_000_000_000)) < now {
+        if crl
+            .next()
+            .saturating_add(c.removal_delay.div_euclid(1_000_000_000))
+            < now
+        {
             let _ = std::fs::remove_file(&path);
         }
     }
@@ -714,9 +725,13 @@ fn validate_crl(crl: &Crl, parent: &Certificate, url: &str) -> Result<bool> {
     }
     let mut holder = parent.clone();
     holder.signature_alg = crl.sig_alg.clone();
-    let algo = gohttp::ocsp::certificate_signature_algorithm(&holder).map_err(|e| match e {
-        gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => unsupported(m),
-    })?;
+    let algo = match gohttp::ocsp::certificate_signature_algorithm(&holder) {
+        Ok(a) => a,
+        // CheckSignatureFrom's error: the CRL does not verify.
+        Err(gohttp::Error::Go(_)) => return Ok(false),
+        // A shared crate's decline (gohttp), passed through.
+        Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
+    };
     match gohttp::ocsp::check_signature(parent, algo, &crl.raw_tbs, &crl.signature) {
         Ok(()) => {}
         Err(gohttp::Error::Go(_)) => return Ok(false),
@@ -728,40 +743,62 @@ fn validate_crl(crl: &Crl, parent: &Certificate, url: &str) -> Result<bool> {
         if id != IDP {
             continue;
         }
-        let decline = || unsupported("a CRL IDP extension encoding/asn1 may judge differently");
-        let Some((0x30, idp, rest)) = tlv(value) else {
-            return Err(decline());
+        // asn1.Unmarshal into issuingDistributionPoint{DistributionPoint
+        // distributionPointName `optional,tag:0`{FullName []asn1.RawValue `optional,tag:0`}}:
+        // a SEQUENCE (bytes after it ignored); a first element that is not [0] constructed
+        // leaves the optional field empty; later elements are ignored; malformed DER is an
+        // error ("failed to unmarshal IDP extension", a verification failure like a miss).
+        use crate::ocsp::go_tlv;
+        let Some((0, true, 16, idp, _)) = go_tlv(value) else {
+            return Ok(false);
         };
-        if !rest.is_empty() {
-            return Err(decline());
-        }
         let mut names: Vec<&[u8]> = Vec::new();
-        if let Some((0xa0, dpn, _)) = tlv(idp)
-            && let Some((0xa0, mut full, _)) = tlv(dpn)
-        {
-            while !full.is_empty() {
-                let Some((_, content, r)) = tlv(full) else {
-                    return Err(decline());
+        if !idp.is_empty() {
+            let Some((class, compound, tag, dpn, _)) = go_tlv(idp) else {
+                return Ok(false);
+            };
+            if (class, compound, tag) == (2, true, 0) && !dpn.is_empty() {
+                let Some((class, compound, tag, mut full, _)) = go_tlv(dpn) else {
+                    return Ok(false);
                 };
-                names.push(content);
-                full = r;
+                if (class, compound, tag) == (2, true, 0) {
+                    while !full.is_empty() {
+                        let Some((_, _, _, content, r)) = go_tlv(full) else {
+                            return Ok(false);
+                        };
+                        names.push(content);
+                        full = r;
+                    }
+                }
             }
-        } else if idp.first().is_some_and(|t| *t == 0xa0) {
-            return Err(decline());
         }
         return Ok(names.contains(&url.as_bytes()));
     }
     Ok(true)
 }
 
+/// What gosnowflake's connectivity diagnosis prints of an `x509.ParseRevocationList`
+/// result: the raw issuer Name, `ThisUpdate` and `NextUpdate` (Unix seconds, Go's zero time
+/// when absent) and the number of revoked certificate entries; `None` where Go's parser
+/// fails.
+pub(crate) fn diagnosis_summary(der: &[u8]) -> Result<Option<(Vec<u8>, i64, i64, usize)>> {
+    Ok(parse_revocation_list(der)?.map(|c| {
+        let next = c.next();
+        (c.raw_issuer, c.this_update, next, c.revoked.len())
+    }))
+}
+
 /// `Certificate.CRLDistributionPoints` from the extension (2.5.29.31).
-fn crl_distribution_points(cert: &Certificate) -> Result<Vec<String>> {
+pub(crate) fn crl_distribution_points(cert: &Certificate) -> Result<Vec<String>> {
     let mut out = Vec::new();
     for e in &cert.extensions {
         if e.id != [0x55, 0x1d, 0x1f] {
             continue;
         }
-        let decline = || unsupported("a CRL distribution points extension Go's parser judges");
+        // gohttp parsed this certificate; x509 would have rejected it for a malformed
+        // extension, so these cannot happen.
+        let decline =
+            || crate::errors::internal("a CRL distribution points extension x509 rejects");
         let Some((0x30, mut val, _)) = tlv(&e.value) else {
             return Err(decline());
         };
@@ -779,14 +816,12 @@ fn crl_distribution_points(cert: &Certificate) -> Result<Vec<String>> {
             let Some((0xa0, mut full, _)) = tlv(name) else {
                 return Err(decline());
             };
-            while let Some((tag, uri, r)) = tlv(full) {
-                if tag != 0x86 {
-                    break;
-                }
-                out.push(
-                    String::from_utf8(uri.to_vec())
-                        .map_err(|_| unsupported("a non-UTF-8 CRL distribution point"))?,
-                );
+            while full.first() == Some(&0x86) {
+                let Some((_, uri, r)) = tlv(full) else {
+                    return Err(decline());
+                };
+                // string(uri): the URI's bytes (ADR-018 Go-bytes string).
+                out.push(schema_rs::gostr::from_go_bytes(uri).into_owned());
                 full = r;
             }
         }
@@ -867,13 +902,6 @@ fn valid_integer(b: &[u8]) -> bool {
     }
 }
 
-fn digits(s: &[u8]) -> Option<i64> {
-    if s.is_empty() || !s.iter().all(u8::is_ascii_digit) {
-        return None;
-    }
-    std::str::from_utf8(s).ok()?.parse().ok()
-}
-
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
@@ -884,62 +912,98 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// `readASN1Time` for the canonical forms (`YYMMDDHHMMSSZ`, `YYYYMMDDHHMMSSZ`): Unix
-/// seconds; `Ok(None)` for a time Go certainly rejects; other forms decline.
+/// cryptobyte's `ReadASN1UTCTime` / `ReadASN1GeneralizedTime` as x509 uses them: Unix
+/// seconds and the rest, `Ok(None)` where Go fails. `time.Parse` with
+/// `060102150405Z0700` (UTCTime, falling back to `0601021504Z0700`) or
+/// `20060102150405Z0700`, then the round trip `Format(layout) == input`: so only canonical
+/// text is accepted (`Z`, or a non-zero `±hhmm` offset; no fractional seconds), and a
+/// UTCTime year from 2050 on is moved back a century.
 fn read_time(b: &[u8]) -> Result<Option<(i64, &[u8])>> {
     let Some((tag, c, rest)) = tlv(b) else {
         return Ok(None);
     };
-    let (y, body) = match (tag, c.len()) {
-        (0x17, 13) => {
-            let yy = digits(&c[..2]).unwrap_or(-1);
-            if yy < 0 {
-                return Err(unsupported("a UTCTime Go may parse differently"));
+    let two = |s: &[u8]| -> Option<i64> {
+        match s {
+            [a @ b'0'..=b'9', b @ b'0'..=b'9'] => {
+                Some(i64::from(a - b'0') * 10 + i64::from(b - b'0'))
             }
-            (if yy >= 50 { 1900 + yy } else { 2000 + yy }, &c[2..])
+            _ => None,
         }
-        (0x18, 15) => match digits(&c[..4]) {
-            Some(y) => (y, &c[4..]),
-            None => return Err(unsupported("a GeneralizedTime Go may parse differently")),
-        },
-        (0x17 | 0x18, _) => return Err(unsupported("a CRL time in a non-canonical form")),
+    };
+    // (year, body after the year) per layout; UTCTime tries seconds, then minutes.
+    let attempts: Vec<(i64, &[u8], bool, bool)> = match tag {
+        0x17 => {
+            let Some(yy) = c.get(..2).and_then(two) else {
+                return Ok(None);
+            };
+            // "06": 69..99 -> 19yy, 00..68 -> 20yy; then years >= 2050 go back 100 years.
+            let y = if yy >= 69 { 1900 + yy } else { 2000 + yy };
+            let y = if y >= 2050 { y - 100 } else { y };
+            vec![(y, &c[2..], true, true), (y, &c[2..], false, true)]
+        }
+        0x18 => {
+            let y = match c.get(..4) {
+                Some(d) if d.iter().all(u8::is_ascii_digit) => {
+                    d.iter().fold(0i64, |a, x| a * 10 + i64::from(x - b'0'))
+                }
+                _ => return Ok(None),
+            };
+            vec![(y, &c[4..], true, false)]
+        }
         _ => return Ok(None),
     };
-    if body.len() != 11 || body[10] != b'Z' {
-        return Err(unsupported("a CRL time in a non-canonical form"));
+    for (y, body, with_secs, utc) in attempts {
+        let n = if with_secs { 10 } else { 8 };
+        let Some(fields) = body.get(..n) else {
+            continue;
+        };
+        let f = |i: usize| two(&fields[i..i + 2]);
+        let (Some(mo), Some(d), Some(h), Some(mi)) = (f(0), f(2), f(4), f(6)) else {
+            continue;
+        };
+        let sec = if with_secs {
+            match f(8) {
+                Some(s) => s,
+                None => continue,
+            }
+        } else {
+            0
+        };
+        let zone = &body[n..];
+        let offset = match zone {
+            [b'Z'] => 0,
+            [sign @ (b'+' | b'-'), hh @ ..] if hh.len() == 4 => {
+                let (Some(oh), Some(om)) = (two(&hh[..2]), two(&hh[2..])) else {
+                    continue;
+                };
+                // Parse accepts hours up to 24 and minutes below 60; Format writes "Z" for
+                // a zero offset, so "+0000" does not round-trip.
+                if oh > 24 || om > 59 || (oh == 0 && om == 0) {
+                    continue;
+                }
+                let o = oh * 3600 + om * 60;
+                if *sign == b'-' { -o } else { o }
+            }
+            _ => continue,
+        };
+        // The year Parse validated the day against (before the century shift).
+        let parse_year = if utc && y < 1969 { y + 100 } else { y };
+        let pleap = (parse_year % 4 == 0 && parse_year % 100 != 0) || parse_year % 400 == 0;
+        let feb = if pleap { 29 } else { 28 };
+        let mdays = [31, feb, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        if !(1..=12).contains(&mo)
+            || d < 1
+            || d > mdays[(mo - 1) as usize]
+            || h > 23
+            || mi > 59
+            || sec > 59
+        {
+            continue;
+        }
+        let local = days_from_civil(y, mo, d) * 86_400 + h * 3600 + mi * 60 + sec;
+        return Ok(Some((local - offset, rest)));
     }
-    let f = |i: usize| digits(&body[i..i + 2]);
-    let (Some(mo), Some(d), Some(h), Some(mi), Some(s)) = (f(0), f(2), f(4), f(6), f(8)) else {
-        return Err(unsupported("a CRL time Go may parse differently"));
-    };
-    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    let mdays = [
-        31,
-        if leap { 29 } else { 28 },
-        31,
-        30,
-        31,
-        30,
-        31,
-        31,
-        30,
-        31,
-        30,
-        31,
-    ];
-    if !(1..=12).contains(&mo)
-        || d < 1
-        || d > mdays[(mo - 1) as usize]
-        || h > 23
-        || mi > 59
-        || s > 59
-    {
-        return Err(unsupported("a CRL time Go may parse differently"));
-    }
-    Ok(Some((
-        days_from_civil(y, mo, d) * 86_400 + h * 3600 + mi * 60 + s,
-        rest,
-    )))
+    Ok(None)
 }
 
 /// `parseExtension`: (OID content, critical, value), `None` where Go fails.
@@ -965,8 +1029,8 @@ fn parse_extension(b: &[u8]) -> Option<(Vec<u8>, bool, Vec<u8>)> {
     Some((oid.to_vec(), critical, val.to_vec()))
 }
 
-/// pkix string attribute values Go's `parseASN1String` accepts; `Ok(false)` where it
-/// certainly fails; T61/BMP strings decline.
+/// pkix string attribute values Go's `parseASN1String` accepts (`Ok(false)` where it
+/// fails), T61 and BMP strings included.
 fn valid_name(raw: &[u8]) -> Result<bool> {
     let Some((0x30, mut rdns, _)) = tlv(raw) else {
         return Ok(false);
@@ -1000,7 +1064,23 @@ fn valid_name(raw: &[u8]) -> Result<bool> {
                 0x0c => std::str::from_utf8(v).is_ok(),
                 0x16 => v.is_ascii(),
                 0x12 => v.iter().all(|&c| c.is_ascii_digit() || c == b' '),
-                0x14 | 0x1e => return Err(unsupported("a T61String/BMPString in a CRL issuer")),
+                // x509's parseASN1String: T61String is any bytes (Latin-1); BMPString
+                // an even length without noncharacters or surrogates.
+                0x14 => true,
+                0x1e => {
+                    let v = match v {
+                        [rest @ .., 0, 0] => rest,
+                        _ => v,
+                    };
+                    v.len() % 2 == 0
+                        && v.chunks_exact(2).all(|c| {
+                            let p = u16::from(c[0]) << 8 | u16::from(c[1]);
+                            !(p == 0xfffe
+                                || p == 0xffff
+                                || (0xfdd0..=0xfdef).contains(&p)
+                                || (0xd800..=0xdfff).contains(&p))
+                        })
+                }
                 _ => false,
             };
             if !ok {
@@ -1077,12 +1157,18 @@ fn parse_revocation_list(der: &[u8]) -> Result<Option<Crl>> {
     {
         return Ok(None);
     }
-    if pad != 0 {
-        return Err(unsupported(
-            "a CRL signature with padding bits (RightAlign)",
-        ));
-    }
-    let signature = bits[1..].to_vec();
+    // BitString.RightAlign: the bits shifted right by the padding.
+    let sig_bits = &bits[1..];
+    let signature = if pad == 0 || sig_bits.is_empty() {
+        sig_bits.to_vec()
+    } else {
+        let mut a = vec![0u8; sig_bits.len()];
+        a[0] = sig_bits[0] >> pad;
+        for i in 1..sig_bits.len() {
+            a[i] = (sig_bits[i - 1] << (8 - pad)) | (sig_bits[i] >> pad);
+        }
+        a
+    };
     // issuer
     let (tag, _, r) = need!(tlv(t));
     if tag != 0x30 {
@@ -1204,8 +1290,28 @@ mod tests {
         let bad = [
             0x17, 13, b'2', b'6', b'1', b'3', b'1', b'1', b'0', b'0', b'0', b'0', b'0', b'0', b'Z',
         ];
-        assert!(read_time(&bad).is_err());
+        // Month 13: time.Parse fails, so x509 rejects the CRL.
+        assert!(read_time(&bad).unwrap().is_none());
         assert!(read_time(&[0x02, 1, 0]).unwrap().is_none());
+        let t = |tag: u8, s: &str| {
+            let mut v = vec![tag, s.len() as u8];
+            v.extend_from_slice(s.as_bytes());
+            read_time(&v).unwrap().map(|(t, _)| t)
+        };
+        // A non-zero offset is canonical; "+0000" does not round-trip (Format writes "Z").
+        assert_eq!(t(0x17, "261211010000+0100"), Some(1_796_947_200));
+        assert_eq!(t(0x17, "261211000000+0000"), None);
+        // UTCTime minute precision is the fallback layout.
+        assert_eq!(t(0x17, "2612110000Z"), Some(1_796_947_200));
+        // 50..68 are 1950..1968; 69..99 are 1969..1999.
+        assert_eq!(t(0x17, "500101000000Z"), Some(-631_152_000));
+        assert_eq!(t(0x17, "690101000000Z"), Some(-31_536_000));
+        // GeneralizedTime: four-digit years, no fractional seconds.
+        assert_eq!(t(0x18, "20261211000000Z"), Some(1_796_947_200));
+        assert_eq!(t(0x18, "20261211000000.5Z"), None);
+        // Day 29 of February in a leap year only.
+        assert_eq!(t(0x18, "20230229000000Z"), None);
+        assert!(t(0x18, "20240229000000Z").is_some());
     }
 
     #[test]

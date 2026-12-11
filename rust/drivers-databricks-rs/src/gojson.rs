@@ -3,7 +3,7 @@
 //! field matching can be reproduced), invalid UTF-8 in strings becomes U+FFFD, numbers are
 //! kept as written, and anything after the top-level value except white space is an error.
 //! Syntax errors carry no Go text: callers either swallow them (as Go does there) or
-//! answer `Unsupported`.
+//! report Go's syntax error text (`syntax_error`).
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum JValue {

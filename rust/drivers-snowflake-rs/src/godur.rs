@@ -70,7 +70,7 @@ pub fn time_quote(s: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::from("\"");
     for &b in s {
-        if b >= 0x80 || b < b' ' {
+        if !(b' '..0x80).contains(&b) {
             out.push_str("\\x");
             out.push(HEX[(b >> 4) as usize] as char);
             out.push(HEX[(b & 0xf) as usize] as char);
@@ -225,5 +225,40 @@ mod parse_tests {
             parse_duration(b"x\xff"),
             Err("time: invalid duration \"x\\xff\"".into())
         );
+    }
+}
+
+/// A Go `time.Duration` (signed nanoseconds; Go's arithmetic wraps).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub struct GoDur(pub i64);
+
+impl GoDur {
+    pub const fn secs(s: i64) -> GoDur {
+        GoDur(s * 1_000_000_000)
+    }
+
+    pub fn is_zero(self) -> bool {
+        self.0 == 0
+    }
+
+    pub fn from_std(d: std::time::Duration) -> GoDur {
+        GoDur(i64::try_from(d.as_nanos()).unwrap_or(i64::MAX))
+    }
+
+    /// The duration as a timeout (`> 0` means one; zero or negative means none, as
+    /// `http.Client.Timeout` and gosnowflake's `> 0` checks treat it).
+    pub fn std(self) -> std::time::Duration {
+        std::time::Duration::from_nanos(self.0.max(0) as u64)
+    }
+
+    /// `Duration.String()`.
+    pub fn string(self) -> String {
+        duration_string(self.0)
+    }
+}
+
+impl std::fmt::Display for GoDur {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.string())
     }
 }

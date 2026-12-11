@@ -5,26 +5,9 @@ use schema_rs::{Error, Result};
 
 use crate::proto::{Rows, Value};
 
-/// Go `strconv.Quote` for the column names our queries return (ASCII printable, and
-/// alphanumeric non-ASCII characters); anything else is `Unsupported`.
-fn quote_column(name: &str) -> Result<String> {
-    let mut out = String::with_capacity(name.len() + 2);
-    out.push('"');
-    for c in name.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            ' '..='~' => out.push(c),
-            c if !c.is_ascii() && c.is_alphanumeric() => out.push(c),
-            _ => {
-                return Err(Error::Unsupported(format!(
-                    "column name {name:?} needs strconv.Quote escaping"
-                )));
-            }
-        }
-    }
-    out.push('"');
-    Ok(out)
+/// Go `%q` of a column name (`strconv.Quote` of Go's bytes).
+fn quote_column(name: &str) -> String {
+    gojson::quote::quote_bytes_str(&schema_rs::gostr::unescape(name))
 }
 
 /// One row being scanned (Go `rows.Scan(&a, &b, ...)`).
@@ -49,10 +32,11 @@ impl<'a> Scan<'a> {
         })
     }
 
+    /// Column `i` of the row: `i` < the destination count, which [`Scan::new`] checked
+    /// against the row width.
     fn value(&self, i: usize) -> Result<&Value> {
-        self.row
-            .get(i)
-            .ok_or_else(|| Error::Unsupported(format!("scan of missing column {i}")))
+        static NULL: Value = Value::Null;
+        Ok(self.row.get(i).unwrap_or(&NULL))
     }
 
     /// Scan into a Go `string`.
@@ -62,7 +46,7 @@ impl<'a> Scan<'a> {
                 let name = self.columns.get(i).map(String::as_str).unwrap_or("");
                 Err(Error::Go(format!(
                     "sql: Scan error on column index {i}, name {}: converting NULL to string is unsupported",
-                    quote_column(name)?
+                    quote_column(name)
                 )))
             }
             v => non_null_string(v),
@@ -78,18 +62,21 @@ impl<'a> Scan<'a> {
     }
 }
 
-/// `convertAssign` of a non-NULL driver value into a Go string.
+/// `convertAssign` of a non-NULL driver value into a Go string (`[]byte` as Go's bytes,
+/// numbers through `asString`, `time.Time` as RFC 3339 with nanoseconds).
 fn non_null_string(v: &Value) -> Result<String> {
-    match v {
-        Value::Bytes(b) => String::from_utf8(b.clone())
-            .map_err(|_| Error::Unsupported("value is not valid UTF-8".into())),
-        Value::Int(n) => Ok(n.to_string()),
-        Value::Uint(n) => Ok(n.to_string()),
-        Value::Other(what) => Err(Error::Unsupported(format!(
-            "scan of a {what} into a Go string"
-        ))),
-        Value::Null => Err(Error::Unsupported("NULL into a string".into())),
-    }
+    Ok(match v {
+        Value::Bytes(b) => crate::gobytes::go_value(b),
+        Value::Int(n) => n.to_string(),
+        Value::Uint(n) => n.to_string(),
+        Value::Float32(f) => crate::gobytes::format_float(f64::from(*f), 32),
+        Value::Float64(f) => crate::gobytes::format_float(*f, 64),
+        Value::Time(t) => {
+            crate::gobytes::go_value(&t.format(b"2006-01-02T15:04:05.999999999Z07:00"))
+        }
+        // `string` and `null_string` handle NULL before.
+        Value::Null => String::new(),
+    })
 }
 
 #[cfg(test)]
@@ -98,16 +85,11 @@ mod tests {
 
     #[test]
     fn quote() {
+        assert_eq!(quote_column("key_type"), "\"key_type\"");
         assert_eq!(
-            quote_column("key_type").ok().as_deref(),
-            Some("\"key_type\"")
+            quote_column("GROUP_CONCAT(s.column_name ORDER BY s.seq_in_index SEPARATOR ', ')"),
+            "\"GROUP_CONCAT(s.column_name ORDER BY s.seq_in_index SEPARATOR ', ')\""
         );
-        assert_eq!(
-            quote_column("GROUP_CONCAT(s.column_name ORDER BY s.seq_in_index SEPARATOR ', ')")
-                .ok()
-                .as_deref(),
-            Some("\"GROUP_CONCAT(s.column_name ORDER BY s.seq_in_index SEPARATOR ', ')\"")
-        );
-        assert!(quote_column("a\nb").is_err());
+        assert_eq!(quote_column("a\nb"), "\"a\\nb\"");
     }
 }

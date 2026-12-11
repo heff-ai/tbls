@@ -29,7 +29,12 @@ pub fn values_v(v: &Values) -> String {
     keys.sort();
     let parts: Vec<String> = keys
         .iter()
-        .map(|k| format!("{k}:{}", strings_v(v.get(*k).map(Vec::as_slice).unwrap_or(&[]))))
+        .map(|k| {
+            format!(
+                "{k}:{}",
+                strings_v(v.get(*k).map(Vec::as_slice).unwrap_or(&[]))
+            )
+        })
         .collect();
     format!("map[{}]", parts.join(" "))
 }
@@ -156,6 +161,16 @@ pub fn json_v(v: &serde_json::Value) -> String {
                 .collect();
             format!("map[{}]", parts.join(" "))
         }
+    }
+}
+
+/// `%q` / `strconv.Quote` of a Go string held as an ADR-018 Go-bytes string (raw bytes
+/// quoted as `\xNN`).
+pub fn q(s: &str) -> String {
+    if schema_rs::gostr::has_escapes(s) {
+        gojsonc::quote::quote_bytes_str(&schema_rs::gostr::unescape(s))
+    } else {
+        gojsonc::quote::quote_str(s)
     }
 }
 

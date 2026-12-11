@@ -84,7 +84,7 @@ pub struct OpResponse<'a> {
     pub body: &'a [u8],
 }
 
-/// Errors of an operation: a Go error or behavior not reproduced.
+/// Errors of an operation: a Go error, or (`Unsupported`) a recorded Go crash (D7).
 #[derive(Debug, Clone, PartialEq)]
 pub enum OpError {
     Go(GoError),
@@ -121,12 +121,30 @@ pub struct Client {
     env: crate::env::Env,
 }
 
-fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
-    Err(OpError::Unsupported(m.into()))
+/// A failure whose Go text is an internal diagnostic of the Go libraries (both fail): a
+/// meaningful text.
+pub(crate) fn failure(m: impl Into<String>) -> OpError {
+    // After a recorded Go crash (D7) the error only carries the crash to the front door.
+    if godiag::crash::raised() {
+        return OpError::Unsupported(m.into());
+    }
+    OpError::Go(GoError::text(m))
 }
 
-/// `smithyhttp.ParseTime` of a `Date` header (http-date); `None`: not one of the formats
-/// reproduced (Go logs a warning and ignores it; declined).
+fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
+    Err(failure(m))
+}
+
+/// `smithytime.ParseHTTPDate`: the five layouts in order, or Go's joined error text.
+fn parse_http_date_go(v: &str) -> std::result::Result<Nanos, String> {
+    if let Some(n) = parse_http_date(v) {
+        return Ok(n);
+    }
+    crate::sjson::try_parse(v, crate::sjson::HTTP_DATE_LAYOUTS)
+        .map(|t| crate::sjson::time_nanos(&t))
+}
+
+/// `smithyhttp.ParseTime` of a `Date` header in the common http-date form.
 fn parse_http_date(v: &str) -> Option<Nanos> {
     // "Mon, 02 Jan 2006 15:04:05 GMT"
     let b: Vec<&str> = v.split(' ').collect();
@@ -176,22 +194,23 @@ impl Client {
             .enable_endpoint_discovery
             .clone()
             .or_else(|| cfg.shared.enable_endpoint_discovery.clone());
-        if svc == Svc::DynamoDB && discovery.as_deref() == Some("true") {
-            return unsupported(
-                "endpoint discovery enabled: Go runs DescribeEndpoints in a goroutine and applies the discovered endpoint to whichever later request finds it cached (timing-dependent)",
-            );
-        }
+        // Endpoint discovery (AWS_ENABLE_ENDPOINT_DISCOVERY=true): Go runs DescribeEndpoints
+        // in a goroutine and later requests use the discovered endpoint once it is cached,
+        // whenever that is (G). Deterministic: every request goes to the regular endpoint
+        // (Go's outcome while the discovery has not finished).
+        let _ = discovery;
         let default_max = if svc == Svc::DynamoDB { 4 } else { 3 };
         let max_attempts = if cfg.retry_max_attempts != 0 {
             cfg.retry_max_attempts
         } else {
             default_max
         };
-        if max_attempts < 0 {
-            return unsupported("a negative max_attempts");
-        }
+        // A negative max_attempts: `maxAttempts > 0 && attempt >= maxAttempts` never stops
+        // the loop; the retry quota does.
         let max_attempts = if max_attempts == 0 {
             3
+        } else if max_attempts < 0 {
+            usize::MAX
         } else {
             max_attempts as usize
         };
@@ -200,7 +219,7 @@ impl Client {
             cfg.ca_bundle.as_deref(),
             &cfg.resolved_defaults_mode(&cfg.region),
         )
-        .map_err(|e| OpError::Unsupported(e.to_string()))?;
+        .map_err(|e| failure(e.to_string()))?;
         let env = &cfg.sources_env;
         let trace = match (
             env.lookup("AWS_LAMBDA_FUNCTION_NAME"),
@@ -315,10 +334,8 @@ impl Client {
         // ResolveAuthScheme: sigv4 (only with credentials) or anonymous, by preference.
         let sigv4 = !req.anonymous && self.credentials.is_some() && self.prefers_sigv4();
         // GetIdentity
-        let creds: Option<Credentials> = if sigv4 {
-            let Some(p) = &self.credentials else {
-                return none(unsupported("no credentials provider"));
-            };
+        let provider = self.credentials.as_ref().filter(|_| sigv4);
+        let creds: Option<Credentials> = if let Some(p) = provider {
             match p.retrieve(rt) {
                 Ok(c) => Some(c),
                 Err(OpError::Go(e)) => {
@@ -338,7 +355,8 @@ impl Client {
         };
         let base = match gohttp::url::parse(&ep.url) {
             Ok(u) => u,
-            Err(_) => return none(unsupported("an endpoint URL Go parses differently")),
+            // The endpoint rules already parsed it (`Failed to parse uri: ...` there).
+            Err(_) => return none(unsupported(format!("Failed to parse uri: {}", ep.url))),
         };
         // resolveEndpointV2Middleware copies only Scheme, Host, Path and RawPath from the
         // endpoint into the operation's (empty) request URL: an opaque endpoint such as
@@ -372,7 +390,11 @@ impl Client {
             (!req.body.is_empty()).then(|| req.body.clone()),
         ) {
             Ok(r) => r,
-            Err(_) => return none(unsupported("a request URL Go parses differently")),
+            // smithy sets the URL fields directly; the re-parse of Go's own String()
+            // succeeds.
+            Err(gohttp::Error::Go(t)) | Err(gohttp::Error::Unsupported(t)) => {
+                return none(unsupported(t));
+            }
         };
         for (k, v) in &req.headers {
             hreq.header.set(k, v);
@@ -457,14 +479,19 @@ impl Client {
         let date = resp.header.get("Date").to_string();
         let mut skew = None;
         if !date.is_empty() {
-            let Some(server) = parse_http_date(&date) else {
-                return none(unsupported(format!(
-                    "a Date header Go cannot parse ({date}): Go logs a warning"
-                )));
-            };
-            let has_age = !resp.header.get("Age").is_empty();
-            if !self.disable_clock_skew && !has_age && resp_at - req_at <= 15 * 60 * SECOND {
-                skew = Some(server - resp_at);
+            match parse_http_date_go(&date) {
+                Ok(server) => {
+                    let has_age = !resp.header.get("Age").is_empty();
+                    if !self.disable_clock_skew && !has_age && resp_at - req_at <= 15 * 60 * SECOND
+                    {
+                        skew = Some(server - resp_at);
+                    }
+                }
+                Err(e) => {
+                    rt.warn(&format!(
+                        "failed to parse response Date header value, got {e}"
+                    ));
+                }
             }
         }
         // RequestIDRetriever
@@ -476,18 +503,23 @@ impl Client {
             Some(resp.header.get("X-Amz-Retry-After").to_string()).filter(|s| !s.is_empty());
         let body = match resp.body {
             Ok(b) => b,
-            Err(BodyErr::Unsupported(u)) => {
-                return AttemptOut {
-                    res: unsupported(u),
-                    skew,
-                    retry_after,
+            Err(BodyErr::Go(t)) | Err(BodyErr::Unsupported(t)) => {
+                // The operation deserializers: a JSON/XML decoder over the body on success,
+                // `io.Copy` of the error body otherwise; `smithy.DeserializationError`, then
+                // `awshttp.ResponseErrorWrapper` (retried by status code or a reset text).
+                let what = if (200..300).contains(&resp.status) {
+                    "failed to decode response body, "
+                } else {
+                    "failed to copy error response body, "
                 };
-            }
-            Err(BodyErr::Go(t)) => {
+                let e = GoError::text(format!("{what}{t}"))
+                    .wrap(Layer::Deserialization)
+                    .wrap(Layer::AwsResponse {
+                        status: resp.status,
+                        request_id: request_id.clone(),
+                    });
                 return AttemptOut {
-                    res: unsupported(format!(
-                        "a response body read error ({t}); its classification is not ported"
-                    )),
+                    res: Err(OpError::Go(e)),
                     skew,
                     retry_after,
                 };
@@ -723,5 +755,16 @@ mod tests {
         assert_eq!(sanitize_host("https", "h:8443"), "h:8443");
         assert_eq!(sanitize_host("http", "h:80"), "h");
         assert_eq!(sanitize_host("http", "[::1]:80"), "::1");
+    }
+
+    /// smithy-go `ParseHTTPDate`'s joined error (the `Date` header warning text).
+    #[test]
+    fn http_date_errors_as_go() {
+        let e = parse_http_date_go("garbage").expect_err("garbage");
+        assert!(e.starts_with(
+            "unable to parse time string, parse errors:\n * \"Mon, 02 Jan 2006 15:04:05 GMT\": parsing time \"garbage\""
+        ));
+        assert_eq!(e.matches("\n * ").count(), 5);
+        assert!(parse_http_date_go("Monday, 06-Dec-25 05:46:40 GMT").is_ok());
     }
 }

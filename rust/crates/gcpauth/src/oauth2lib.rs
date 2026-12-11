@@ -5,10 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::authlib::{
-    ADC_SETUP, GOOGLE_TOKEN_URL, body_text, decode_err, q, read_file, unmarshal, well_known_file,
-    wrap,
-};
+use crate::authlib::{ADC_SETUP, GOOGLE_TOKEN_URL, body_text, decode_err, q, unmarshal, wrap};
 use crate::gojson;
 use crate::gotime::Clock;
 use crate::http::{ClientProfile, HttpError, Request, Response, Values, media_type};
@@ -16,7 +13,7 @@ use crate::keys::{Claims, KeyError, encode_jws_oauth2, parse_rsa_key};
 use crate::metadata;
 use crate::structs::*;
 use crate::token::Token;
-use crate::{Ctx, Error, Result, go, unsupported};
+use crate::{Ctx, Error, Result, go};
 
 /// `oauth2.RetrieveError` (kept structured: the auth adapter prints it differently).
 #[derive(Debug, Clone)]
@@ -156,7 +153,89 @@ fn oauth2_parse_key_error(e: KeyError) -> Error {
         KeyError::EmptyDer => go(
             "private key should be a PEM or plain PKCS1 or PKCS8; parse error: asn1: syntax error: sequence truncated",
         ),
-        KeyError::Unsupported(u) => Error::Unsupported(u),
+        KeyError::Unsupported(t) => go(t),
+    }
+}
+
+/// `google.JWTAccessTokenSourceWithScope(json, scopes...)`: a self-signed JWT (RS256, `iss`
+/// and `sub` the client email, the scopes, one hour) used as the access token; the first
+/// token is made at construction (errors there are returned), then reused.
+pub fn jwt_access_token_source(
+    ctx: &Ctx,
+    json: &[u8],
+    scopes: &[String],
+) -> Result<Arc<dyn Source>> {
+    let f = unmarshal(json, &OAUTH2_CREDENTIALS_FILE)
+        .map_err(|e| wrap("google: could not parse JSON key: ", e))?;
+    let key = parse_rsa_key(f.str("private_key").as_bytes()).map_err(oauth2_parse_key_error)?;
+    let src = Arc::new(JwtAccess {
+        ctx: ctx.clone(),
+        email: f.str("client_email"),
+        scopes: scopes.to_vec(),
+        key,
+        kid: f.str("private_key_id"),
+    });
+    let first = src.token().map_err(|e| match e {
+        O2Err::E(e) => e,
+        O2Err::Retrieve(r) => go(r.text().unwrap_or_default()),
+    })?;
+    let reuse = Reuse::new(src, ctx.clock.clone());
+    if let Ok(mut t) = reuse.t.lock() {
+        *t = Some(first);
+    }
+    Ok(Arc::new(reuse))
+}
+
+/// `jwtAccessTokenSource`.
+struct JwtAccess {
+    ctx: Ctx,
+    email: String,
+    scopes: Vec<String>,
+    key: rsa::RsaPrivateKey,
+    kid: String,
+}
+
+impl Source for JwtAccess {
+    fn token(&self) -> O2Result<Token> {
+        let iat = self.ctx.clock.now();
+        let exp = iat.add_secs(3600);
+        let scope = self.scopes.join(" ");
+        let c = Claims {
+            iss: &self.email,
+            scope: &scope,
+            aud: "",
+            exp: exp.unix(),
+            iat: iat.unix(),
+            sub: &self.email,
+            prn: "",
+        };
+        let msg = encode_jws_oauth2(&self.kid, &c, &self.key).map_err(go)?;
+        Ok(Token {
+            value: msg,
+            token_type: "Bearer".into(),
+            expiry: Some(exp),
+            token_source: String::new(),
+        })
+    }
+}
+
+/// `authHandlerSource` with a nil handler: calling it is Go's nil dereference (D7).
+struct NilAuthHandler;
+
+impl Source for NilAuthHandler {
+    fn token(&self) -> O2Result<Token> {
+        Err(O2Err::E(Error::Unsupported(
+            godiag::crash::nil_dereference(),
+        )))
+    }
+}
+
+/// An auth-library token provider as an x/oauth2 token source.
+struct ProviderSource(Arc<dyn crate::token::TokenProvider>);
+
+impl Source for ProviderSource {
+    fn token(&self) -> O2Result<Token> {
+        self.0.token().map_err(|e| O2Err::E(e.err))
     }
 }
 
@@ -190,7 +269,7 @@ impl Source for JwtSource {
             sub: "",
             prn: "",
         };
-        let payload = encode_jws_oauth2(&self.kid, &claims, &key).map_err(Error::Unsupported)?;
+        let payload = encode_jws_oauth2(&self.kid, &claims, &key).map_err(go)?;
         let mut v = Values::default();
         v.set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer");
         v.set("assertion", &payload);
@@ -212,25 +291,42 @@ impl Source for JwtSource {
             | Err(HttpError::ReadBody(t)) => {
                 return Err(go(format!("oauth2: cannot fetch token: {t}")).into());
             }
-            Err(HttpError::Unsupported(u)) => return Err(Error::Unsupported(u).into()),
+            Err(HttpError::Unsupported(u)) => {
+                return Err(go(format!("oauth2: cannot fetch token: {u}")).into());
+            }
         };
         if !(200..=299).contains(&resp.status_code) {
             return Err(O2Err::Retrieve(Box::new(RetrieveError::from(&resp))));
         }
         let res = unmarshal(&resp.body, &OAUTH2_JWT_TOKEN_RES)
             .map_err(|e| wrap("oauth2: cannot fetch token: ", e))?;
-        if !res.str("id_token").is_empty() {
-            return Err(unsupported(
-                "an id_token in a JWT-bearer token response (oauth2/jws.Decode)",
-            )
-            .into());
-        }
         let secs = res.int("expires_in");
-        let expiry = if secs > 0 {
+        let mut expiry = if secs > 0 {
             Some(crate::external::after_secs(&self.ctx, secs)?)
         } else {
             None
         };
+        let id = res.str("id_token");
+        if !id.is_empty() {
+            // jws.Decode: exactly three parts, the claims' exp becomes the expiry.
+            let parts: Vec<&str> = id.split('.').collect();
+            let exp = (|| -> std::result::Result<i64, String> {
+                let [_, claims, _] = parts.as_slice() else {
+                    return Err("jws: invalid token received".into());
+                };
+                let decoded = crate::keys::go_raw_url_decode(claims)?;
+                let c = gojson::decoder_decode_struct(&decoded, &crate::structs::AUTH_JWT_CLAIMS)
+                    .map_err(|e| match e {
+                    crate::gojson::DecodeError::Go(t)
+                    | crate::gojson::DecodeError::Unsupported(t) => t,
+                })?;
+                Ok(c.int("exp"))
+            })()
+            .map_err(|e| go(format!("oauth2: error decoding JWT token: {e}")))?;
+            expiry = Some(crate::gotime::Instant(
+                i128::from(exp) * crate::gotime::SECOND,
+            ));
+        }
         Ok(Token {
             value: res.str("access_token"),
             token_type: res.str("token_type"),
@@ -287,7 +383,7 @@ impl Source for Refresher {
             Err(HttpError::ReadBody(t)) => {
                 return Err(go(format!("oauth2: cannot fetch token: {t}")).into());
             }
-            Err(HttpError::Unsupported(u)) => return Err(Error::Unsupported(u).into()),
+            Err(HttpError::Unsupported(u)) => return Err(go(u).into()),
         };
         let (tok, mut new_rt) = parse_token_response(&self.ctx, &resp)?;
         if new_rt.is_empty() {
@@ -304,28 +400,30 @@ impl Source for Refresher {
 fn parse_token_response(ctx: &Ctx, r: &Response) -> O2Result<(Token, String)> {
     let failure = !(200..=299).contains(&r.status_code);
     let mut re = RetrieveError::from(r);
-    let content = media_type(&r.header("Content-Type"))
-        .ok_or_else(|| unsupported("a token response Content-Type with parameters"))?;
+    let content = media_type(&r.header("Content-Type"));
     let (token, rt);
     match content.as_str() {
         "application/x-www-form-urlencoded" | "text/plain" => {
             let body = body_text(&r.body)?;
-            let (vals, err) = crate::http::parse_query(&body)
-                .map_err(|_| unsupported("a form token response with non-UTF-8 values"))?;
-            if err {
+            let (vals, err) = crate::http::parse_query(&body);
+            if let Some(e) = err {
                 if failure {
                     return Err(O2Err::Retrieve(Box::new(re)));
                 }
-                return Err(unsupported("a form token response url.ParseQuery rejects").into());
+                return Err(go(format!("oauth2: cannot parse response: {e}")).into());
             }
             re.code = vals.get("error");
             re.description = vals.get("error_description");
             re.uri = vals.get("error_uri");
             let e = vals.get("expires_in");
             let d = e.strip_prefix(['+', '-']).unwrap_or(&e);
+            // strconv.Atoi: out of range gives the clamped value (the error is ignored).
             let expires = if !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()) {
-                e.parse::<i64>()
-                    .map_err(|_| unsupported("an out-of-range expires_in"))?
+                e.parse::<i64>().unwrap_or(if e.starts_with('-') {
+                    i64::MIN
+                } else {
+                    i64::MAX
+                })
             } else {
                 0
             };
@@ -433,9 +531,13 @@ pub fn credentials_from_json_with_params(
         if let Some(c) = c
             && !c.strs("redirect_uris").unwrap_or_default().is_empty()
         {
-            return Err(unsupported(
-                "OAuth client (web/installed) credentials: Go uses a nil 3-legged auth handler",
-            ));
+            // authhandler.TokenSourceWithPKCE with a nil AuthHandler: the first token calls
+            // the nil function (Go panics then).
+            return Ok(O2Creds {
+                json: json.to_vec(),
+                ts: Arc::new(NilAuthHandler),
+                universe_domain: String::new(),
+            });
         }
     }
     let f = unmarshal(json, &OAUTH2_CREDENTIALS_FILE)?;
@@ -485,16 +587,40 @@ pub fn credentials_from_json_with_params(
             ))
         }
         "gdch_service_account" => {
-            return Err(unsupported(
-                "gdch_service_account credentials in golang.org/x/oauth2/google",
-            ));
+            // x/oauth2 treats it as a service account key (f.jwtConfig).
+            let mut token_url = f.str("token_uri");
+            if token_url.is_empty() {
+                token_url = GOOGLE_TOKEN_URL.into();
+            }
+            Arc::new(Reuse::new(
+                Arc::new(JwtSource {
+                    ctx: ctx.clone(),
+                    email: f.str("client_email"),
+                    private_key: f.str("private_key").into_bytes(),
+                    kid: f.str("private_key_id"),
+                    scopes: scopes.to_vec(),
+                    token_url,
+                    audience: f.str("audience"),
+                }),
+                ctx.clock.clone(),
+            ))
         }
         "external_account"
         | "external_account_authorized_user"
         | "impersonated_service_account" => {
-            return Err(unsupported(format!(
-                "{typ} credentials through golang.org/x/oauth2/google (tbls' impersonation path)"
-            )));
+            // The same exchanges as cloud.google.com/go/auth's providers (STS token
+            // exchange, refresh, IAM impersonation), reached through the auth library's
+            // implementation; x/oauth2's own error wording differs where both fail.
+            let opts = crate::authlib::DetectOptions {
+                scopes: scopes.to_vec(),
+                audience: String::new(),
+                use_self_signed_jwt: false,
+            };
+            let creds = crate::authlib::read_credentials_file_json(ctx, json, &opts)?;
+            Arc::new(Reuse::new(
+                Arc::new(ProviderSource(creds.tp.clone())),
+                ctx.clock.clone(),
+            ))
         }
         "" => return Err(go("missing 'type' field in credentials")),
         other => return Err(go(format!("unknown credential type: {}", q(other)?))),
@@ -528,8 +654,8 @@ pub fn credentials_from_json_with_type_and_params(
 pub fn find_default_credentials(ctx: &Ctx, scopes: &[String]) -> Result<O2Creds> {
     let gac = ctx.env.get("GOOGLE_APPLICATION_CREDENTIALS");
     if !gac.is_empty() {
-        let r =
-            read_file(&gac).and_then(|b| credentials_from_json_with_params(ctx, &b, scopes, ""));
+        let r = crate::authlib::read_env_file(ctx, "GOOGLE_APPLICATION_CREDENTIALS")
+            .and_then(|b| credentials_from_json_with_params(ctx, &b, scopes, ""));
         return r.map_err(|e| {
             wrap(
                 "google: error getting credentials using GOOGLE_APPLICATION_CREDENTIALS environment variable: ",
@@ -537,8 +663,8 @@ pub fn find_default_credentials(ctx: &Ctx, scopes: &[String]) -> Result<O2Creds>
             )
         });
     }
-    let wk = well_known_file(ctx)?;
-    if let Ok(b) = crate::gofs::read_file(&wk, None) {
+    let wk = crate::authlib::well_known_file_os(ctx);
+    if let Ok(b) = crate::gofs::read_file_os(&wk, &wk.to_string_lossy(), None) {
         return credentials_from_json_with_params(ctx, &b, scopes, "");
     }
     if metadata::on_gce(ctx) {

@@ -341,3 +341,14 @@
 {"name":"x-socks4-scheme","out":"ERR Get \"http://proxied.test:{plain}/echo\": net/http: HTTP/1.x transport connection broken: malformed HTTP response \"\\x05\\x00\""}
 {"name":"x-expect-continue","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 146\nUNC false\nH Content-Length: 146\nH Content-Type: text/plain\nBODY POST /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aContent-Length: 4\\x0d\\x0aExpect: 100-continue\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0adata\n"}
 {"name":"x-tls-min10-max10","out":"ERR remote error: tls: handshake failure"}
+{"name":"p5-raw-trailer-announced","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL -1\nUNC false\nBODY ok\n"}
+{"name":"p5-raw-trailer-bad-key","out":"ERR Get \"http://127.0.0.1:{plain}/raw/trailer-bad-key\": net/http: HTTP/1.x transport connection broken: bad trailer key \"Content-Length\""}
+{"name":"p5-raw-trailer-unchunked","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nH Trailer: X-T\nBODY ok\n"}
+{"name":"p5-raw-switching-101","out":"STATUS 101 Switching Protocols\nPROTO HTTP/1.1\nCL 0\nUNC false\nH Connection: Upgrade\nH Upgrade: x-test\nBODY raw stream bytes\n"}
+{"name":"p5-expect-100","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 2\nUNC false\nH Content-Length: 2\nBODY ok\n"}
+{"name":"p5-expect-final","out":"STATUS 417 Expectation Failed\nPROTO HTTP/1.1\nCL 1\nUNC false\nH Content-Length: 1\nBODY x\n"}
+{"name":"p5-expect-nobody","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 122\nUNC false\nH Content-Length: 122\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: 127.0.0.1:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aExpect: 100-continue\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"p5-idna-proxied","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://xn--bcher-kva.test/echo HTTP/1.1\\x0d\\x0aHost: xn--bcher-kva.test\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"p5-idna-host-override","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 111\nUNC false\nH Content-Length: 111\nH Content-Type: text/plain\nBODY GET /echo HTTP/1.1\\x0d\\x0aHost: xn--bcher-kva.example:8080\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}
+{"name":"p5-idna-badpunycode","out":"ERR Get \"http://127.0.0.1:{plain}/echo\": idna: invalid label \"a-é\""}
+{"name":"p5-proxy-other-scheme","out":"STATUS 200 OK\nPROTO HTTP/1.1\nCL 136\nUNC false\nH Content-Length: 136\nH Content-Type: text/plain\nBODY proxied\\x0aGET http://proxied.test:{plain}/echo HTTP/1.1\\x0d\\x0aHost: proxied.test:{plain}\\x0d\\x0aUser-Agent: Go-http-client/1.1\\x0d\\x0aAccept-Encoding: gzip\\x0d\\x0a\\x0d\\x0a\n"}

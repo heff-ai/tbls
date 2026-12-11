@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Proxies in front of PostgreSQL 15 (127.0.0.1:55413) that break connections after startup.
+port: (mode, which connection numbers misbehave (None: all), at which client message)."""
+import socket, struct, sys, threading, time
+
+UP = ("127.0.0.1", 55413)
+MODES = {
+    46001: ("close", None, 1),      # every connection closes at its first query (Ping)
+    46002: ("close", {1}, 1),       # the first connection closes at Ping; later ones work
+    46003: ("fatal", {1}, 4),       # the first connection answers its 4th query with FATAL
+    46004: ("reset", {1}, 4),       # the first connection is reset at its 4th query
+    46005: ("close", None, 4),      # every connection closes at its 4th query
+    46006: ("fatal", {2}, 1),       # the second connection (per-table queries) gets FATAL
+    46007: ("close", {1, 2, 3}, 1), # three pings fail, the fourth connection would work
+    46008: ("close", {2, 3}, 1),    # per-table: second and third connections fail at once
+    46011: ("rewrite", {26: 20}, 0),     # oid columns described as int8
+    46012: ("rewrite", {19: 1184}, 0),   # name columns described as timestamptz
+    46013: ("rewrite", {25: 701}, 0),    # text columns described as float8
+    46014: ("rewrite", {16: 25}, 0),     # bool columns described as text
+    46015: ("rewrite", {19: 17}, 0),     # name columns described as bytea
+    46016: ("rewrite", {19: 23}, 0),     # name columns described as int4 (binary in extended)
+    46017: ("rewrite", {16: 1083}, 0),   # bool described as time
+    46018: ("rewrite", {25: 20}, 0),     # text described as int8 (binary in extended)
+    46019: ("rewrite", {25: 16}, 0),     # text described as bool
+    46020: ("rewrite", {19: 2950}, 0),   # name described as uuid (binary)
+    46021: ("rewrite", {25: 1114, 19: 1082}, 0), # timestamps/dates
+    46022: ("rewrite", {19: 1266}, 0),   # name as timetz
+    46023: ("rewrite-ext", {18: 16}, 0), # "char" as bool in prepared statements (empty value)
+    46024: ("rewrite-ext", {25: 20}, 0), # text as int8 in prepared statements (binary)
+    46025: ("rewrite-ext", {19: 21}, 0), # name as int2 in prepared statements (binary)
+    46026: ("rewrite-ext", {19: 2950}, 0), # name as uuid (binary, bad length)
+}
+COUNT = {p: 0 for p in MODES}
+LAST = {p: 0.0 for p in MODES}
+LOCK = threading.Lock()
+
+def pipe(a, b):
+    try:
+        while True:
+            d = a.recv(65536)
+            if not d:
+                break
+            b.sendall(d)
+    except OSError:
+        pass
+    try:
+        b.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+
+def recvn(c, n):
+    b = b""
+    while len(b) < n:
+        d = c.recv(n - len(b))
+        if not d:
+            return None
+        b += d
+    return b
+
+def rewrite_pipe(a, b, table, ext=False):
+    buf = b""
+    prev = b""
+    try:
+        while True:
+            d = a.recv(65536)
+            if not d:
+                break
+            buf += d
+            out = b""
+            while len(buf) >= 5:
+                n = struct.unpack("!i", buf[1:5])[0]
+                if len(buf) < 1 + n:
+                    break
+                m, buf = buf[:1 + n], buf[1 + n:]
+                prev_t = prev
+                t, prev = m[:1], (prev if m[:1] in (b"S", b"N") else m[:1])
+                if t == b"T" and (not ext or prev_t == b"t"):
+                    body = bytearray(m[5:])
+                    cnt = struct.unpack("!h", body[:2])[0]
+                    i = 2
+                    for _ in range(cnt):
+                        i = body.index(0, i) + 1
+                        oid = struct.unpack("!I", body[i + 6:i + 10])[0]
+                        if oid in table:
+                            body[i + 6:i + 10] = struct.pack("!I", table[oid])
+                        i += 18
+                    m = b"T" + struct.pack("!i", len(body) + 4) + bytes(body)
+                out += m
+            b.sendall(out)
+    except OSError:
+        pass
+    try:
+        b.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+
+def handle(c, port):
+    mode, which, at = MODES[port]
+    if mode in ("rewrite", "rewrite-ext"):
+        up = socket.create_connection(UP)
+        print(port, 0, False, flush=True)
+        threading.Thread(target=rewrite_pipe, args=(up, c, which, mode == "rewrite-ext"), daemon=True).start()
+        # startup has no type byte: forward it, then pass the rest through
+        pipe(c, up)
+        return
+    with LOCK:
+        if time.time() - LAST[port] > 1.5:
+            COUNT[port] = 0
+        LAST[port] = time.time()
+        COUNT[port] += 1
+        n = COUNT[port]
+    bad = which is None or n in which
+    print(port, n, bad, flush=True)
+    up = socket.create_connection(UP)
+    threading.Thread(target=pipe, args=(up, c), daemon=True).start()
+    try:
+        # startup packet
+        hdr = recvn(c, 4)
+        body = recvn(c, struct.unpack("!i", hdr)[0] - 4)
+        up.sendall(hdr + body)
+        q = 0
+        while True:
+            h = recvn(c, 5)
+            if h is None:
+                break
+            t = h[:1]
+            b = recvn(c, struct.unpack("!i", h[1:])[0] - 4)
+            if t in (b"Q", b"P"):
+                q += 1
+                if bad and q == at:
+                    if mode == "close":
+                        up.close(); c.close(); return
+                    if mode == "reset":
+                        up.close()
+                        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                        c.close(); return
+                    if mode == "fatal":
+                        e = b"SFATAL\x00VFATAL\x00C57P01\x00Mterminating connection due to administrator command\x00\x00"
+                        up.close()
+                        c.sendall(b"E" + struct.pack("!i", len(e) + 4) + e)
+                        time.sleep(0.1); c.close(); return
+            up.sendall(h + b)
+    except OSError:
+        pass
+
+def serve(port):
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("127.0.0.1", port)); s.listen(32)
+    while True:
+        c, _ = s.accept()
+        threading.Thread(target=handle, args=(c, port), daemon=True).start()
+
+for p in MODES:
+    threading.Thread(target=serve, args=(p,), daemon=True).start()
+while True:
+    time.sleep(3600)

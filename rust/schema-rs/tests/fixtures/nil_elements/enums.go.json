@@ -1,0 +1,25 @@
+{
+  "name": "s",
+  "tables": [
+    {
+      "name": "t",
+      "type": "T",
+      "columns": [
+        {
+          "name": "a",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    }
+  ],
+  "enums": [
+    {
+      "name": "e",
+      "values": [
+        "x"
+      ]
+    },
+    null
+  ]
+}

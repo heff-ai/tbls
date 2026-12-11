@@ -58,21 +58,28 @@ Schema.viewpoints.0.distance of type int`, `... into .columns.0 of type string` 
 `Table.UnmarshalJSON`, `number 1.5` for a non-integral int). Decoding keeps v1's legacy
 merge semantics for duplicate keys (see `src/json/decode.rs`).
 
-## Unsupported (after wave 11, P2)
+## No fallback to Go (wave 11, P2 and P2R)
 
-Closed: `null` elements of the slices Go's `Repair` walks (tables, columns, relations,
-functions, viewpoints, indexes, constraints) are Go's nil-dereference crash (D7, `godiag`)
-once decoding succeeds, as every Go command panics there; `CollectTablesAndRelations` has no
-depth limit (an explicit stack; any distance Go completes completes) and a negative distance
-with a relation is Go's stack-overflow crash (D7); the dead `yaml.rs` stubs (YAML goes through
-`output-yaml-rs` and `goyaml`) are deleted; `gojson` never reports an unsupported syntax text.
+`Error::Unsupported` is produced here only for Go crashes recorded with `godiag::crash` (D7):
+`null` elements of the slices Go's `Repair` walks (tables, columns, relations, functions,
+viewpoints, indexes, constraints) are Go's nil-dereference crash once decoding succeeds, as
+every Go command panics there; a negative distance (viewpoint or `er.distance`) from a
+table that reaches a cycle of relations is Go's stack-overflow crash (without a reachable
+cycle, e.g. a relation without parent columns, Go's recursion ends and so does this port's
+walk; `CollectTablesAndRelations` otherwise has no depth limit); a viewpoint's
+label filter that reads a nil label is Go's nil-dereference crash (`filter.rs`).
 
-Not yet closed: `null` elements of slices `Repair` does not walk (enums, schema/table/column
-labels, triggers, viewpoint groups): Go keeps the nil pointer and its JSON/YAML/config/xlsx
-outputs print it (`null`) while Markdown crashes; the model has no nil elements yet (a model
-and output change across `output-rs`, `output-md-rs`, `output-xlsx-rs`, `output-yaml-rs`); and a
-duplicate key whose array is longer than the slice it merges into inside a value decoded
-before (Go's backing array may hold elements this port dropped).
+`null` elements of slices `Repair` does not walk (enums, schema/table/column labels,
+triggers, viewpoint groups) are kept as in Go: the vectors hold a default element there and
+[`Schema::nil_elements`] lists the positions (`Schema::holds_nil_elements`). The JSON output
+prints them as `null` (`kept_nil_elements_print_as_null`, = `./tbls out -t json`); the other
+outputs must consult `nil_elements()` (Go: YAML/config print `null`, Markdown crashes on nil
+enums and labels, xlsx on nil triggers).
+
+A key given twice merges into Go's backing arrays: the elements a slice holds past its length
+are kept per JSON pointer (`Decoder::tails`) and decoded into when the struct is decoded
+again (`duplicate_keys_merge_into_the_backing_array_tail`). The dead `yaml.rs` stubs are
+deleted; `gojson` never reports an unsupported syntax text.
 
 ## Proof
 

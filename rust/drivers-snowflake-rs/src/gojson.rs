@@ -88,6 +88,16 @@ impl JsonWriter {
         write_go_bytes_string(&mut self.out, b);
     }
 
+    /// A Go string carried with ADR-018 escapes (bytes read from a file or the network):
+    /// its bytes as `json.Marshal` writes them.
+    pub fn string_go(&mut self, s: &str) {
+        if schema_rs::gostr::has_escapes(s) {
+            self.string_bytes(&schema_rs::gostr::unescape(s));
+        } else {
+            self.string(s);
+        }
+    }
+
     pub fn raw(&mut self, s: &str) {
         self.value_prefix();
         self.out.push_str(s);
@@ -266,7 +276,6 @@ impl Ctx {
         };
         self.first = Some(go(msg));
     }
-
 }
 
 /// Go's `foldName` comparison for ASCII keys (non-ASCII keys are compared exactly).
@@ -589,9 +598,7 @@ fn check_node(n: &gojsonc::Node, t: &GoType, ctx: &mut Ctx) {
                 // Go reports the first such literal at the interface's own path.
                 fn first_bad(n: &gojsonc::Node) -> Option<&str> {
                     match &n.kind {
-                        Kind::Number(l) if !l.parse::<f64>().is_ok_and(f64::is_finite) => {
-                            Some(l)
-                        }
+                        Kind::Number(l) if !l.parse::<f64>().is_ok_and(f64::is_finite) => Some(l),
                         Kind::Array(a) => a.iter().find_map(first_bad),
                         Kind::Object(o) => o.iter().find_map(|(_, v)| first_bad(v)),
                         _ => None,

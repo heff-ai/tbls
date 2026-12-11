@@ -67,30 +67,42 @@ caller (`cmd-rs`, `cobra-rs`) turns them into Go's bytes.
    to load config file: `.
 4. `MergedDict.Merge(Dict.Dump())`.
 
-Errors are `Error::Go(msg)` with Go's exact message, or `Error::Unsupported(reason)`
-where the port does not reproduce Go (the caller falls back to the Go binary).
+Errors are `Error::Go(msg)` with Go's exact message. `Error::Unsupported(reason)` remains
+only as the stop of a recorded Go crash (`godiag::crash`, ADR-024: the front door prints Go's
+first panic line and exits 2), never as "let Go answer".
 
-## What returns `Unsupported`
+## No Go fallback (wave 11, package P1)
 
-- Config decoding (see `rust/crates/goyaml/README.md`): where goccy/go-yaml panics or
-  overflows its stack (e.g. `labels: !!str x`, `[- a]`, an alias inside its own anchor in a
-  `dsn`/`format`/`dict` value), two or more duplicate keys from one merge map (Go's map order
-  decides the message), `fmt.Sprint` of a `!!timestamp` with a numeric zone offset, an alias
-  that would alias two fields' storage, nesting deeper than 200 levels.
-- Expansion: `${VAR:off:len}` cutting a multi-byte character or overflowing `int` (Go
-  panics), `strconv.Unquote` producing invalid UTF-8 while re-quoting.
-- `ModifySchema`: an error after a relation was attached to a column (Go leaves a
-  relation with a nil `ParentTable`), a missing key among two or more keys of a
-  `columnComments`/`columnLabels`/`indexComments`/`constraintComments`/`triggerComments`
-  map (Go's random map order decides what was applied and which key is reported).
-- `MaskedDSN`: IP-literal hosts, net/url error messages that would quote non-ASCII text.
-  (http(s) hosts with several colons are answered as Go 1.27 with `GODEBUG` unset:
-  `invalid port ":1:2" after host`; `urlstrictcolons=0` is ignored, D6.)
-- Lint: `unrelatedTable` when two or more unrelated tables would be listed (Go ranges over
-  a map, so their order in the message is random); with `allOrNothing` and no related table
-  the rule is silent and stays supported.
-- Environment values that are not UTF-8; Unicode case mappings Go and Rust disagree on
-  (pluralize).
+What used to return `Unsupported` and runs in Rust now:
+
+- Environment values that are not UTF-8 (and real U+10FF80..U+10FFFF): `process_env` returns
+  Go's bytes in the escape convention of `argbytes` (collision-free since wave 11: a real
+  character of the range is carried byte by byte); `TBLS_DSN`/`TBLS_DOC_PATH` are text
+  outside an escaped run (the front door starts one when they are not UTF-8).
+- `${VAR}` expansion of bytes: the expansion runs on Go's bytes (escape convention),
+  `${VAR:offset:length}` slices bytes (a cut through a character leaves bytes that are not
+  UTF-8), `strconv.Quote` re-quoting of bytes (`\xNN`), and the result is read as Go's lexer
+  does (`[]rune`, U+FFFD per invalid byte). A config file holding a real U+10FF80..U+10FFFF
+  in an escaped run is read normally.
+- `MaskedDSN` on Go's bytes (`gourl`, also for an escaped run's DSN), IP-literal hosts with a
+  port of `netip.ParseAddr` (zones, embedded IPv4, every Go error text), `strconv.Quote` of
+  non-ASCII text in net/url errors (`gojson::quote`).
+- go-pluralize case mapping: Go's simple `unicode.ToLower`/`ToUpper` (the multi-rune Rust
+  mappings: ß, ŉ, ligatures, the Greek with ypogegrammeni, U+0130) and `strings.Map`'s U+FFFD
+  for bytes that are not UTF-8; `restoreCase` slices bytes (`token[:1]`, `word[index-1:index]`)
+  as Go does. `word[index-1:index]` with index 0 is Go's panic (D7).
+- `ModifySchema` and `filter_tables` read names and patterns as Go's bytes (a
+  `schema_rs::gostr::Scope` for a schema holding text that is not UTF-8, ADR-018, and for an
+  escaped run's `--table`/`--include`/`--exclude`); lint's BigQuery label style counts Go's
+  bytes.
+- Internal invariants (constant regexes, the Format/Dict decoders) are `unreachable!` with
+  their reason instead of a stop.
+
+Proof: `tests/w11_p1.rs` (2,100 cases recorded from Go 1.27.3: go-pluralize on 2,057 words
+with the runes above, `MaskedDSN` of 43 URLs with IP literals and non-ASCII text; probe source
+`tests/fixtures/generator/w11_p1_probe.go.txt`), the existing differential suites
+(`differential.rs`, `corpus.rs` 43,658 configs, unchanged), and the front-door probe
+`rust/cmd-rs/tests/probes/w11_p1_probe.py`.
 
 ## Tests
 

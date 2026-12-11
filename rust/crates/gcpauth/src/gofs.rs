@@ -17,20 +17,40 @@ fn errno_text(e: &std::io::Error) -> Option<String> {
 pub enum FsError {
     /// Go's error text (`open p: no such file or directory`, `read p: is a directory`).
     Go(String),
-    /// An error whose Go text is not known.
-    Unsupported(String),
 }
 
-fn open(path: &str) -> Result<std::fs::File, FsError> {
-    std::fs::File::open(path).map_err(|e| match errno_text(&e) {
-        Some(t) => FsError::Go(format!("open {path}: {t}")),
-        None => FsError::Unsupported(format!("open {path}: {e}")),
+/// The text of an error Go's errno table does not name (the system's own description).
+fn other_text(e: &std::io::Error) -> String {
+    let s = e.to_string();
+    match s.find(" (os error") {
+        Some(i) => s[..i].to_lowercase(),
+        None => s,
+    }
+}
+
+fn open(path: &std::path::Path, display: &str) -> Result<std::fs::File, FsError> {
+    std::fs::File::open(path).map_err(|e| {
+        FsError::Go(format!(
+            "open {display}: {}",
+            errno_text(&e).unwrap_or_else(|| other_text(&e))
+        ))
     })
 }
 
 /// `os.ReadFile(path)`; `limit` reads at most that many bytes (`io.LimitReader`).
 pub fn read_file(path: &str, limit: Option<u64>) -> Result<Vec<u8>, FsError> {
-    let f = open(path)?;
+    read_file_os(std::path::Path::new(path), path, limit)
+}
+
+/// [`read_file`] of a path given as OS bytes (an environment value that is not UTF-8), shown
+/// as `display` in errors.
+pub fn read_file_os(
+    path: &std::path::Path,
+    display: &str,
+    limit: Option<u64>,
+) -> Result<Vec<u8>, FsError> {
+    let path_str = display;
+    let f = open(path, display)?;
     let mut buf = Vec::new();
     let r = match limit {
         Some(n) => f.take(n).read_to_end(&mut buf),
@@ -39,9 +59,11 @@ pub fn read_file(path: &str, limit: Option<u64>) -> Result<Vec<u8>, FsError> {
             f.read_to_end(&mut buf)
         }
     };
-    r.map_err(|e| match errno_text(&e) {
-        Some(t) => FsError::Go(format!("read {path}: {t}")),
-        None => FsError::Unsupported(format!("read {path}: {e}")),
+    r.map_err(|e| {
+        FsError::Go(format!(
+            "read {path_str}: {}",
+            errno_text(&e).unwrap_or_else(|| other_text(&e))
+        ))
     })?;
     Ok(buf)
 }
@@ -53,9 +75,20 @@ pub trait Env: Send + Sync {
     /// [`Env::non_utf8`] instead.
     fn lookup(&self, key: &str) -> Option<String>;
 
-    /// True when `key` is set to a value that is not valid UTF-8 (not reproduced).
+    /// True when `key` is set to a value that is not valid UTF-8 ([`Env::lookup`] then
+    /// returns it with U+FFFD; file paths are read with [`Env::lookup_os`]).
     fn non_utf8(&self, _key: &str) -> bool {
         false
+    }
+
+    /// The variables tbls `os.Setenv`s (in order), for `os.Environ()` of child processes.
+    fn setenv_overlay(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
+    /// `os.LookupEnv(key)` as OS bytes (paths that are not UTF-8).
+    fn lookup_os(&self, key: &str) -> Option<std::ffi::OsString> {
+        self.lookup(key).map(Into::into)
     }
 
     /// `os.Getenv(key)`.
@@ -76,7 +109,18 @@ impl Env for ProcessEnv {
         if let Some((_, v)) = self.overlay.iter().rev().find(|(k, _)| k == key) {
             return Some(v.clone());
         }
-        std::env::var_os(key).and_then(|v| v.into_string().ok())
+        std::env::var_os(key).map(|v| v.to_string_lossy().into_owned())
+    }
+
+    fn setenv_overlay(&self) -> Vec<(String, String)> {
+        self.overlay.clone()
+    }
+
+    fn lookup_os(&self, key: &str) -> Option<std::ffi::OsString> {
+        if let Some((_, v)) = self.overlay.iter().rev().find(|(k, _)| k == key) {
+            return Some(v.into());
+        }
+        std::env::var_os(key)
     }
 
     fn non_utf8(&self, key: &str) -> bool {

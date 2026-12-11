@@ -362,7 +362,11 @@ fn parse_ipv4_fields(input: &[u8], off: usize, end: usize) -> std::result::Resul
     for (i, &c) in s.iter().enumerate() {
         if c.is_ascii_digit() {
             if dig_len == 1 && val == 0 {
-                return Err(addr_error(input, "IPv4 field has octet with leading zero", None));
+                return Err(addr_error(
+                    input,
+                    "IPv4 field has octet with leading zero",
+                    None,
+                ));
             }
             val = val * 10 + u32::from(c - b'0');
             dig_len += 1;
@@ -425,7 +429,11 @@ fn parse_ipv6(input: &[u8]) -> std::result::Result<(), String> {
             };
             acc = (acc << 4) + u32::from(d);
             if off > 3 {
-                return Err(addr_error(input, "each group must have 4 or less digits", Some(s)));
+                return Err(addr_error(
+                    input,
+                    "each group must have 4 or less digits",
+                    Some(s),
+                ));
             }
             if acc > 0xFFFF {
                 return Err(addr_error(input, "IPv6 field has value >=2^16", Some(s)));
@@ -469,7 +477,11 @@ fn parse_ipv6(input: &[u8]) -> std::result::Result<(), String> {
             break;
         }
         if s.first() != Some(&b':') {
-            return Err(addr_error(input, "unexpected character, want colon", Some(s)));
+            return Err(addr_error(
+                input,
+                "unexpected character, want colon",
+                Some(s),
+            ));
         } else if s.len() == 1 {
             return Err(addr_error(
                 input,

@@ -19,9 +19,28 @@ serde_json = { version = "1", features = ["preserve_order"] }
 rsa = { version = "0.10", default-features = false, features = ["std", "encoding"] }
 sha2 = "0.11"
 getrandom = { version = "0.4", features = ["sys_rng"] }
+# Go's os.Stderr writes for AZURE_SDK_GO_LOGGING lines.
+gostdio = { path = "../gostdio" }
+# os.Environ() for the developer tools, errno and process-state texts.
+goexec = { path = "../goexec" }
+gosys = { path = "../gosys" }
+# Go's time.Parse (az / azd expiries, MSAL's expires_on dates, Retry-After dates).
+tbls-expr = { path = "../tbls-expr" }
+# id_token / client_info (base64url), PKCS#12 (SHA-1 MAC, 3DES, RC2), RS256 for ADFS.
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+sha1 = { version = "0.11", default-features = false, features = ["oid"] }
+hmac = "0.13"
+des = "0.9"
+cbc = "0.2"
+rc2 = "0.9"
+cipher = { version = "0.5", features = ["block-padding"] }
+
+[target.'cfg(windows)'.dependencies]
+# pkg/browser's OpenURL on windows (ShellExecuteW): raw-dylib OS bindings, no C.
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 unused_lifetimes = "warn"
 trivial_numeric_casts = "warn"
 

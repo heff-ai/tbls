@@ -763,9 +763,6 @@ impl Ctx {
 // ---------------------------------------------------------------------------------------
 // The parser (parser/parser.go, parser/node.go).
 
-/// Recursion limit of the parser (Go's goroutine stacks grow to 1 GB; Rust's do not).
-const MAX_DEPTH: usize = 200;
-
 struct Parser<'a> {
     a: &'a mut Arena,
     depth: usize,
@@ -866,10 +863,8 @@ impl Parser<'_> {
 
     fn enter(&mut self) -> Result<()> {
         self.depth += 1;
-        if crate::stack::too_deep(self.depth, MAX_DEPTH) {
-            return Err(Error::Unsupported(
-                "goccy/go-yaml re-parse nests deeper than this port recurses".into(),
-            ));
+        if crate::stack::too_deep() {
+            return Err(crate::stack::overflow());
         }
         Ok(())
     }
@@ -1922,10 +1917,8 @@ pub fn parse_tokens(a: &mut Arena, ids: &[TokId]) -> Result<Vec<Option<Node>>> {
         .iter()
         .filter(|&&id| matches!(a.get(id).typ, TT::DocumentHeader | TT::DocumentEnd))
         .count();
-    if crate::stack::too_many_documents(doc_markers, MAX_DEPTH) {
-        return Err(Error::Unsupported(
-            "goccy/go-yaml input with more document markers than this port recurses".into(),
-        ));
+    if crate::stack::too_many_documents(doc_markers) {
+        return Err(crate::stack::overflow());
     }
     let pts: Vec<PT> = ids.iter().map(|&id| new_pt(Some(id), None)).collect();
     let pts = create_literal_and_folded_token_groups(a, pts);
@@ -1981,10 +1974,16 @@ mod tests {
         parse_document_body(&mut a, doc)
     }
 
+    /// Past the thread's stack (2 MiB here) nesting reports Go's fatal stack overflow (Go
+    /// fails the same way past its 1 GB goroutine stack), never overflows.
     #[test]
-    fn deep_nesting_is_unsupported_not_a_crash() {
+    fn deep_nesting_past_the_stack_is_gos_stack_overflow() {
         let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
         assert!(matches!(parse(&deep), Err(Error::Unsupported(_))));
+        assert_eq!(
+            godiag::crash::peek(),
+            Some(godiag::crash::Crash::StackOverflow)
+        );
         // Go's parseMap recurses once per entry; the port loops, so wide maps parse.
         let keys: String = (0..100_000).map(|i| format!("k{i}:\n")).collect();
         assert!(parse(&keys).is_ok());
@@ -1994,17 +1993,17 @@ mod tests {
         assert!(parse(&shallow).is_ok());
     }
 
-    /// With a stack budget (a large-stack thread, as Go's growable stack) nesting and
-    /// document counts are limited only by that stack, so they parse and decode like Go.
+    /// On a large-stack thread (the front door's command thread, as Go's growable stack)
+    /// nesting and document counts are limited only by that stack, so they parse and decode
+    /// like Go.
     #[test]
-    fn deep_nesting_with_a_stack_budget() {
+    fn deep_nesting_on_a_large_stack() {
         std::thread::Builder::new()
             .stack_size(1 << 30)
             .spawn(|| {
-                crate::set_stack_budget((1 << 30) - (8 << 20));
-                let deep = format!("{}{}", "[".repeat(5_000), "]".repeat(5_000));
+                let deep = format!("{}{}", "[".repeat(10_000), "]".repeat(10_000));
                 assert!(parse(&deep).is_ok());
-                let docs = "---\na\n".repeat(5_000);
+                let docs = "---\na\n".repeat(10_000);
                 assert!(parse(&docs).is_ok());
                 let ty = crate::decode::Ty::Iface;
                 let mut v = ty.zero();
@@ -2032,5 +2031,29 @@ mod tests {
         );
         let mut a = Arena::new();
         assert!(parse_bytes(&mut a, "a:\n...\nc:\nd:\n").is_ok());
+    }
+    /// goccy/go-yaml re-indents a block sequence's lines with `s[diffLength:]`, which can
+    /// cut inside a rune: Go's `File.String()` (wanted here, less its last newline) then
+    /// holds the bytes that are left (probe of v1.19.2). They are carried as `schema_rs::gostr` escapes.
+    #[test]
+    fn block_sequence_string_cut_inside_a_rune_keeps_gos_bytes() {
+        for (src, want) in [
+            ("- >\n é>\n: >\n", &b"- >\n  \xa9>: >\n\n"[..]),
+            ("- |-\n é&x |\n: ", &b"- |-\n  \xa9&x |:\n"[..]),
+            (
+                "- - !!str : |-\n   é: #c  ",
+                &b"- - !!str : |-\n    \xa9: #c\n"[..],
+            ),
+        ] {
+            let mut a = Arena::new();
+            let docs = parse_bytes(&mut a, src).unwrap();
+            let body = docs[0].as_ref().unwrap().string(&a).unwrap();
+            let got = schema_rs::gostr::unescape(&body).into_owned();
+            assert_eq!(
+                &got[..],
+                want.strip_suffix(b"\n").unwrap_or(want),
+                "{src:?}"
+            );
+        }
     }
 }

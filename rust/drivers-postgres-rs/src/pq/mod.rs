@@ -91,3 +91,20 @@ pub(crate) fn go_bytes_gate(saw_values: bool, err: Option<&Error>) -> Result<boo
     }
     Ok(saw_values)
 }
+
+/// `GODEBUG=fips140=only` (crypto/internal/fips140only.Enabled): the last `fips140` setting
+/// of `GODEBUG` is `only`. Go then panics on non-approved algorithms: lib/pq's MD5 password
+/// hash (`crypto/md5`) and an HMAC key shorter than 112 bits (SCRAM with a short password).
+pub(crate) fn fips140_only() -> bool {
+    let Some(v) = std::env::var_os("GODEBUG") else {
+        return false;
+    };
+    let v = v.to_string_lossy();
+    v.split(',')
+        .rev()
+        .find_map(|kv| {
+            let (k, v) = kv.split_once('=')?;
+            (k == "fips140").then(|| v.split('#').next().unwrap_or_default().to_string())
+        })
+        .is_some_and(|m| m == "only")
+}

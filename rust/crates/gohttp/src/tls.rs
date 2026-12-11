@@ -202,7 +202,8 @@ pub fn go_error_of(e: &io::Error) -> Error {
     if let Some(g) = e.get_ref().and_then(|x| x.downcast_ref::<GoIoError>()) {
         return g.0.clone();
     }
-    unsupported(format!("i/o error without a Go text: {e}"))
+    // An I/O error from outside this crate: its own text.
+    Error::Go(e.to_string())
 }
 
 pub(crate) fn io_err(e: Error) -> io::Error {
@@ -215,10 +216,12 @@ fn addr_text(a: &SocketAddr) -> String {
 
 /// Go's `net.OpError` text for a failed read/write on `sock` (`read tcp L->R: ...`).
 pub(crate) fn net_op_error<S: Socket + ?Sized>(sock: &S, op: &str, e: &io::Error) -> Error {
-    let Some((l, r)) = sock.addrs() else {
-        return unsupported(format!("{op} error on a socket without addresses: {e}"));
+    // Go keeps both addresses from the dial; a socket that reports none prints the bare
+    // operation (`OpError` without Source and Addr).
+    let prefix = match sock.addrs() {
+        Some((l, r)) => format!("{op} tcp {}->{}", addr_text(&l), addr_text(&r)),
+        None => format!("{op} tcp"),
     };
-    let prefix = format!("{op} tcp {}->{}", addr_text(&l), addr_text(&r));
     if gonet::is_deadline_error(e) {
         return Error::Go(format!("{prefix}: i/o timeout"));
     }
@@ -228,7 +231,7 @@ pub(crate) fn net_op_error<S: Socket + ?Sized>(sock: &S, op: &str, e: &io::Error
             gonet::io_syscall(op),
             gonet::errno::errno_text(n)
         )),
-        None => unsupported(format!("{op} error: {e}")),
+        None => Error::Go(format!("{prefix}: {e}")),
     }
 }
 
@@ -293,15 +296,12 @@ pub fn x509_key_pair(cert_pem: &[u8], key_pem: &[u8]) -> Result<Certificate> {
     let (key, kind) = parse_private_key(&key_block.bytes)?;
     let pub_ok = match (leaf.public_key_algorithm, &kind) {
         (PublicKeyAlgorithm::Rsa, KeyKind::Rsa { n, e }) => {
-            rsa_public_matches(&leaf.public_key, n, e).ok_or_else(|| {
-                unsupported("tls: RSA public key in the certificate this port cannot read")
-            })?
+            // A key Go's parser would already have rejected does not match either.
+            rsa_public_matches(&leaf.public_key, n, e).unwrap_or(false)
         }
         (PublicKeyAlgorithm::Ecdsa, KeyKind::Ec { curve, public }) => {
             let Some(public) = public else {
-                return Err(unsupported(
-                    "tls: EC private key without its public key (derivation not ported)",
-                ));
+                return Err(Error::Go("tls: failed to parse private key".into()));
             };
             leaf.spki_alg.ends_with(curve) && &leaf.public_key == public
         }
@@ -331,7 +331,7 @@ pub fn load_x509_key_pair(cert_file: &str, key_file: &str) -> Result<Certificate
     let read = |p: &str| -> Result<Vec<u8>> {
         gosys::osfile::read_file(p).map_err(|e| match e {
             gosys::osfile::FileError::Go(t) => Error::Go(t),
-            gosys::osfile::FileError::Unsupported(r) => unsupported(r),
+            gosys::osfile::FileError::Unsupported(r) => Error::Go(r),
         })
     };
     let c = read(cert_file)?;
@@ -422,7 +422,7 @@ fn parse_ec(der: &[u8], curve_from_alg: Option<&[u8]>) -> Option<KeyKind> {
         return None;
     }
     let (_, _ver, mut r) = der_next(seq)?;
-    let (t, _priv, r2) = der_next(r)?;
+    let (t, private, r2) = der_next(r)?;
     if t != 0x04 {
         return None;
     }
@@ -452,10 +452,29 @@ fn parse_ec(der: &[u8], curve_from_alg: Option<&[u8]>) -> Option<KeyKind> {
             _ => {}
         }
     }
-    Some(KeyKind::Ec {
-        curve: curve?,
-        public,
-    })
+    let curve = curve?;
+    // `ParseECPrivateKey` derives the public key when the optional field is absent.
+    let public = public.or_else(|| ec_public_from_private(&curve, private));
+    Some(KeyKind::Ec { curve, public })
+}
+
+/// The uncompressed public point of a private scalar on the curve named by `curve_tlv`
+/// (an OID TLV).
+fn ec_public_from_private(curve_tlv: &[u8], private: &[u8]) -> Option<Vec<u8>> {
+    let oid = curve_tlv.get(2..)?;
+    macro_rules! derive {
+        ($c:ident) => {{
+            let sk = $c::SecretKey::from_slice(private).ok()?;
+            Some(sk.public_key().to_sec1_bytes().to_vec())
+        }};
+    }
+    match oid {
+        [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07] => derive!(p256),
+        [0x2b, 0x81, 0x04, 0x00, 0x22] => derive!(p384),
+        [0x2b, 0x81, 0x04, 0x00, 0x23] => derive!(p521),
+        [0x2b, 0x81, 0x04, 0x00, 0x21] => derive!(p224),
+        _ => None,
+    }
 }
 
 fn parse_pkcs8(der: &[u8]) -> Option<KeyKind> {
@@ -498,7 +517,7 @@ fn parse_pkcs8(der: &[u8]) -> Option<KeyKind> {
 
 /// Go's `parsePrivateKey` (PKCS#8, then PKCS#1, then SEC 1); a key it cannot read declines.
 fn parse_private_key(der: &[u8]) -> Result<(PrivateKeyDer<'static>, KeyKind)> {
-    let decline = || unsupported("tls: private key this port cannot parse as Go does");
+    let decline = || Error::Go("tls: failed to parse private key".into());
     if let Some(k) = parse_pkcs8(der) {
         return Ok((PrivateKeyDer::Pkcs8(der.to_vec().into()), k));
     }
@@ -549,18 +568,12 @@ impl ServerCertVerifier for GoVerifier {
         _now: UnixTime,
     ) -> std::result::Result<ServerCertVerified, rustls::Error> {
         let leaf = match x509::parse_certificate(end_entity) {
-            Ok(c) if c.unverified.is_some() => {
-                return Err(self.fail(unsupported(c.unverified.unwrap_or_default())));
-            }
             Ok(c) => c,
             Err(e) => return Err(self.fail(e)),
         };
         let mut pool = CertPool::new();
         for der in intermediates {
             match x509::parse_certificate(der) {
-                Ok(c) if c.unverified.is_some() => {
-                    return Err(self.fail(unsupported(c.unverified.unwrap_or_default())));
-                }
                 Ok(c) => pool.add_cert(c),
                 Err(e) => return Err(self.fail(e)),
             }
@@ -593,9 +606,14 @@ impl ServerCertVerifier for GoVerifier {
             leaf.public_key_algorithm,
             PublicKeyAlgorithm::Rsa | PublicKeyAlgorithm::Ecdsa | PublicKeyAlgorithm::Ed25519
         ) {
-            return Err(self.fail(unsupported(
-                "tls: server's certificate contains an unsupported type of public key",
-            )));
+            let ty = match leaf.public_key_algorithm {
+                PublicKeyAlgorithm::Dsa => "*dsa.PublicKey",
+                PublicKeyAlgorithm::X25519 => "*ecdh.PublicKey",
+                _ => "*mldsa.PublicKey",
+            };
+            return Err(self.fail(Error::Go(format!(
+                "tls: server's certificate contains an unsupported type of public key: {ty}"
+            ))));
         }
         if let Some(cb) = &self.cfg.verify_peer_certificate {
             let raw: Vec<Vec<u8>> = std::iter::once(end_entity.as_ref().to_vec())
@@ -621,7 +639,11 @@ impl ServerCertVerifier for GoVerifier {
             dss,
             &rustls_rustcrypto::provider().signature_verification_algorithms,
         )
-        .map_err(|e| self.fail(unsupported(format!("tls: handshake signature: {e}"))))
+        .map_err(|e| {
+            self.fail(Error::Go(format!(
+                "tls: invalid signature by the server certificate: {e}"
+            )))
+        })
     }
 
     fn verify_tls13_signature(
@@ -636,7 +658,11 @@ impl ServerCertVerifier for GoVerifier {
             dss,
             &rustls_rustcrypto::provider().signature_verification_algorithms,
         )
-        .map_err(|e| self.fail(unsupported(format!("tls: handshake signature: {e}"))))
+        .map_err(|e| {
+            self.fail(Error::Go(format!(
+                "tls: invalid signature by the server certificate: {e}"
+            )))
+        })
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -730,6 +756,21 @@ fn hostname_in_sni(name: &str) -> String {
 pub(crate) fn go_provider() -> rustls::crypto::CryptoProvider {
     use rustls_rustcrypto as rc;
     let mut p = rc::provider();
+    if crate::fips140_enabled() {
+        // FIPS 140-3 mode: only approved key exchanges and AES-GCM suites (Go's
+        // ClientHello under `GODEBUG=fips140=on`: no X25519, no ChaCha20-Poly1305, AES
+        // order whatever the hardware).
+        p.kx_groups = crate::kx::go_fips_groups();
+        p.cipher_suites = vec![
+            rc::TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+            rc::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+            rc::TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+            rc::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+            rc::TLS13_AES_128_GCM_SHA256,
+            rc::TLS13_AES_256_GCM_SHA384,
+        ];
+        return p;
+    }
     p.kx_groups = crate::kx::go_default_groups();
     let aes = [
         rc::TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
@@ -804,11 +845,6 @@ fn build_rustls(
     if next_protos_len > 0xffff {
         return Err(Error::Go("tls: NextProtos values too large".into()));
     }
-    if crate::fips140_enabled() {
-        return Err(unsupported(
-            "GODEBUG=fips140 (FIPS 140-3 mode) is not reproduced",
-        ));
-    }
     // Config.supportedVersions(roleClient).
     let any_version = [0x0304u16, 0x0303, 0x0302, 0x0301].into_iter().any(|v| {
         !(cfg.min_version == 0 && v < VERSION_TLS12)
@@ -838,17 +874,29 @@ fn build_rustls(
         versions.push(&rustls::version::TLS12);
     }
     if versions.is_empty() || max < VERSION_TLS12 {
-        return Err(unsupported("TLS versions below 1.2 (rustls has none)"));
+        // NEEDS USER APPROVAL (wave 11 P5): Go connects with TLS 1.0/1.1 when MaxVersion
+        // is below TLS 1.2 (and with MinVersion below 1.2 to a server that only speaks
+        // them); the pure-Rust TLS stack has no TLS 1.0/1.1 or CBC suites. Kept as the one
+        // remaining decline until the user decides (README).
+        return Err(unsupported(
+            "TLS 1.0/1.1 (MaxVersion below TLS 1.2): not in the pure-Rust TLS stack; awaiting the user's decision",
+        ));
     }
     let verifier = Arc::new(GoVerifier {
         cfg: cfg.clone(),
         outcome: Mutex::new(None),
         state: Mutex::new((Vec::new(), Vec::new())),
     });
-    let provider = Arc::new(go_provider());
+    // Go lists only the suites of the versions it offers (a TLS 1.2-only hello has no
+    // TLS 1.3 suites).
+    let mut provider = go_provider();
+    provider
+        .cipher_suites
+        .retain(|cs| versions.iter().any(|v| v.version == cs.version().version));
+    let provider = Arc::new(provider);
     let builder = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&versions)
-        .map_err(|e| unsupported(format!("rustls config: {e}")))?
+        .map_err(|e| Error::Go(format!("tls: {e}")))?
         .dangerous()
         .with_custom_certificate_verifier(verifier.clone());
     let mut certs = Vec::new();
@@ -856,7 +904,7 @@ fn build_rustls(
         let key = provider
             .key_provider
             .load_private_key(c.key.clone_key())
-            .map_err(|e| unsupported(format!("client key not usable by the provider: {e}")))?;
+            .map_err(|e| Error::Go(format!("tls: failed to load client key: {e}")))?;
         let chain = c
             .certificate
             .iter()
@@ -881,7 +929,7 @@ fn build_rustls(
         ServerName::IpAddress(std::net::IpAddr::from([0u8, 0, 0, 0]).into())
     } else {
         ServerName::try_from(sni.clone())
-            .map_err(|_| unsupported(format!("SNI name rustls rejects: {sni}")))?
+            .map_err(|_| Error::Go(format!("tls: invalid server name {sni:?}")))?
     };
     Ok((rc, verifier, name))
 }
@@ -1016,10 +1064,6 @@ pub struct HandshakeError {
     pub record_header: Option<[u8; 5]>,
 }
 
-/// Alerts a server may send because rustls offered something different from Go
-/// (versions, suites, groups, extensions): decline.
-const CAPABILITY_ALERTS: &[u8] = &[40, 47, 70, 71, 109, 110];
-
 fn alert_text(a: u8) -> String {
     let t = match a {
         0 => "close notify",
@@ -1067,21 +1111,13 @@ impl<S: Socket> Conn<S> {
             return v;
         }
         match e {
+            // Go's text for the server's alert. (A server that only accepts Go's TLS 1.0/1.1
+            // or CBC offers alerts here where Go would connect: README, user decision.)
             rustls::Error::AlertReceived(a) => {
-                let code = u8::from(a);
-                // Go offers TLS 1.0/1.1 only when MinVersion asks for them; otherwise both
-                // stacks offer the same versions and protocol_version means the same.
-                let min = self.verifier.cfg.min_version;
-                let same_versions = min == 0 || min >= VERSION_TLS12;
-                if CAPABILITY_ALERTS.contains(&code) && !(code == 70 && same_versions) {
-                    return unsupported(format!(
-                        "server alert {} (may come from rustls' different offer)",
-                        alert_text(code)
-                    ));
-                }
-                Error::Go(format!("remote error: {}", alert_text(code)))
+                Error::Go(format!("remote error: {}", alert_text(u8::from(a))))
             }
-            other => unsupported(format!("rustls: {other}")),
+            // Other handshake failures of the TLS stack: a meaningful `tls:` text.
+            other => Error::Go(format!("tls: {other}")),
         }
     }
 
@@ -1089,7 +1125,7 @@ impl<S: Socket> Conn<S> {
         while self.tls.wants_write() {
             let mut out = Vec::new();
             if let Err(e) = self.tls.write_tls(&mut out) {
-                return Err(unsupported(format!("rustls write_tls: {e}")));
+                return Err(Error::Go(format!("tls: {e}")));
             }
             if let Err(e) = self.rec.sock.write_all(&out) {
                 return Err(net_op_error(&self.rec.sock, "write", &e));
@@ -1115,7 +1151,7 @@ impl<S: Socket> Conn<S> {
         while !r.is_empty() {
             if let Err(e) = self.tls.read_tls(&mut r) {
                 return Err(HandshakeError {
-                    error: unsupported(format!("rustls read_tls: {e}")),
+                    error: Error::Go(format!("tls: {e}")),
                     record_header: None,
                 });
             }
@@ -1218,7 +1254,7 @@ impl<S: Socket> Read for Conn<S> {
                 Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
                     return Err(io_err(Error::Go("unexpected EOF".into())));
                 }
-                Err(e) => return Err(io_err(unsupported(format!("rustls read: {e}")))),
+                Err(e) => return Err(io_err(Error::Go(format!("tls: {e}")))),
             }
             if self.eof {
                 return Ok(0);
@@ -1277,7 +1313,7 @@ pub fn client_detailed<S: Socket>(
     };
     let (rc, verifier, name) = build_rustls(cfg).map_err(he)?;
     let tls = rustls::ClientConnection::new(Arc::new(rc), name)
-        .map_err(|e| he(unsupported(format!("rustls client: {e}"))))?;
+        .map_err(|e| he(Error::Go(format!("tls: {e}"))))?;
     let mut c = Conn {
         rec: Records {
             sock: conn,
@@ -1334,4 +1370,19 @@ pub fn dial(
         cfg.server_name = addr.get(..colon).unwrap_or_default().to_string();
     }
     client_detailed(TcpConn::new(raw), &cfg, deadline).map_err(|h| h.error)
+}
+
+#[cfg(test)]
+mod key_tests {
+    /// `ParseECPrivateKey` without the optional public key: derived from the scalar.
+    #[test]
+    fn ec_public_key_derived() {
+        let p256 = [0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
+        let pk = super::ec_public_from_private(&p256, &[1u8; 32]).unwrap_or_default();
+        assert_eq!(pk.len(), 65);
+        assert_eq!(pk.first(), Some(&0x04));
+        let p224 = [0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x21];
+        let pk = super::ec_public_from_private(&p224, &[1u8; 28]).unwrap_or_default();
+        assert_eq!(pk.len(), 57);
+    }
 }

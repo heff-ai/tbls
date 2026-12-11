@@ -6,9 +6,9 @@
 //! result decoding (`decode`, text and binary formats), exactly as lib/pq sends and reads them.
 //!
 //! [`Db`] is database/sql's `*sql.DB` as tbls uses it: a pool of these connections (at most
-//! two idle, the most recently used first), `Ping` and `Query` with database/sql's bounded
-//! retries when lib/pq reports `driver.ErrBadConn` (two attempts on a pooled or new
-//! connection, then one on a new connection; `driver: bad connection` when all fail).
+//! two idle, the most recently used first) and `Query` with database/sql's bounded retries
+//! when lib/pq reports `driver.ErrBadConn` (two attempts on a pooled or new connection, then
+//! one on a new connection; `driver: bad connection` when all fail). `Ping` is not retried.
 
 use gonet::unix::UnixStream;
 use std::io::{BufReader, Read, Write};
@@ -472,8 +472,9 @@ pub fn take_warnings() -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// lib/pq's `fmt.Fprintf(pqutil.WarnFD, ...)`: Go's write to stderr (gostdio), after the
+/// lib/pq's `fmt.Fprintf(pqutil.WarnFD, ...)` (only the unix permission warning uses it): Go's write to stderr (gostdio), after the
 /// init-time log lines Go prints first.
+#[cfg_attr(not(unix), allow(dead_code))]
 fn warn(msg: &str) {
     if let Ok(mut w) = WARNINGS.lock()
         && let Some(v) = w.as_mut()
@@ -482,10 +483,7 @@ fn warn(msg: &str) {
         return;
     }
     goslog::prelude::flush();
-    gostdio::print(
-        gostdio::Stream::Stderr,
-        &schema_rs::gostr::unescape(msg),
-    );
+    gostdio::print(gostdio::Stream::Stderr, &schema_rs::gostr::unescape(msg));
 }
 
 /// `bufio.Scanner.Text()` lines as lib/pq's `pgpass.splitFields` sees them: `for range`
@@ -574,9 +572,7 @@ fn gosys_path(p: &str) -> std::path::PathBuf {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
-        std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&schema_rs::gostr::unescape(
-            p,
-        )))
+        std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&schema_rs::gostr::unescape(p)))
     }
     #[cfg(not(unix))]
     {
@@ -725,19 +721,12 @@ impl Conn {
     /// [`Conn::open`] with an explicit environment.
     pub fn open_with_env(dsn: &str, env: &Env) -> Result<Conn> {
         let cfg = new_config(dsn, env)?;
-        // db.PingContext: `retry` with no idle connection: a new one each time.
-        for attempt in 0..3 {
-            let mut conn = Self::connect(&cfg, env)?;
-            conn.origin = Some(Box::new((cfg.clone(), env.clone())));
-            match conn.ping() {
-                Ok(()) => return Ok(conn),
-                Err(e) if attempt == 2 => return Err(e),
-                Err(Error::Unsupported(r)) => return Err(Error::Unsupported(r)),
-                // driver.ErrBadConn: the connection is closed, database/sql retries.
-                Err(_) => {}
-            }
-        }
-        Err(go(ERR_BAD_CONN))
+        // db.PingContext: `retry` covers getting the connection only (a new one: none is
+        // idle yet); a failing Ping is the answer.
+        let mut conn = Self::connect(&cfg, env)?;
+        conn.origin = Some(Box::new((cfg, env.clone())));
+        conn.ping()?;
+        Ok(conn)
     }
 
     /// lib/pq `conn.Ping`: any failure of `simpleQuery(";")` is `driver.ErrBadConn`.
@@ -965,9 +954,7 @@ impl Conn {
             b"in_hot_standby" | b"default_transaction_read_only" => {
                 let value = r.string()?;
                 let b = match std::str::from_utf8(value) {
-                    Ok(v) => crate::pq::strconv::parse_bool(v)
-                        .map_err(Fail::Err)?
-                        .ok(),
+                    Ok(v) => crate::pq::strconv::parse_bool(v).map_err(Fail::Err)?.ok(),
                     Err(_) => None,
                 };
                 if b.is_some() {
@@ -1027,9 +1014,7 @@ impl Conn {
             let certs = conn.peer_certificates();
             let Some((leaf, rest)) = certs.split_first() else {
                 // `certs[0]` of an empty slice.
-                return Err(crash(
-                    "runtime error: index out of range [0] with length 0",
-                ));
+                return Err(crash("runtime error: index out of range [0] with length 0"));
             };
             let mut opts = gohttp::x509::VerifyOptions {
                 roots: up.cfg.root_cas.clone(),
@@ -1090,14 +1075,23 @@ impl Conn {
         while n < b.len() {
             match self.r.get_mut().write(&b[n..]) {
                 Ok(0) => {
-                    let t = self.op_error("write", std::io::Error::from(std::io::ErrorKind::WriteZero));
-                    return Err(if n == 0 { Fail::SafeRetry(t) } else { Fail::Net(t) });
+                    let t =
+                        self.op_error("write", std::io::Error::from(std::io::ErrorKind::WriteZero));
+                    return Err(if n == 0 {
+                        Fail::SafeRetry(t)
+                    } else {
+                        Fail::Net(t)
+                    });
                 }
                 Ok(k) => n += k,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(e) => {
                     let t = self.op_error("write", e);
-                    return Err(if n == 0 { Fail::SafeRetry(t) } else { Fail::Net(t) });
+                    return Err(if n == 0 {
+                        Fail::SafeRetry(t)
+                    } else {
+                        Fail::Net(t)
+                    });
                 }
             }
         }
@@ -1293,6 +1287,12 @@ impl Conn {
             }
             5 => {
                 let salt = r.next(4)?;
+                if crate::pq::fips140_only() {
+                    // md5s: `h.Sum(nil)` of crypto/md5 under GODEBUG=fips140=only.
+                    return Err(Fail::Panic(
+                        "crypto/md5: use of MD5 is not allowed in FIPS 140-only mode".into(),
+                    ));
+                }
                 let mut inner = schema_rs::gostr::unescape(&cfg.password).into_owned();
                 inner.extend_from_slice(&schema_rs::gostr::unescape(&cfg.user));
                 let mut outer = scram::md5s(&inner).into_bytes();
@@ -1354,6 +1354,13 @@ impl Conn {
             sc.step(data);
             if let Some(e) = sc.err() {
                 return Err(Fail::Go(format!("pq: SCRAM-SHA-256 error: {e}")));
+            }
+            if want == 11 && password.len() < 14 && crate::pq::fips140_only() {
+                // saltPassword: `hmac.New(sha256.New, password)` under GODEBUG=fips140=only.
+                return Err(Fail::Panic(
+                    "crypto/hmac: use of keys shorter than 112 bits is not allowed in FIPS 140-only mode"
+                        .into(),
+                ));
             }
             if want == 11 {
                 let out = sc.out().to_vec();
@@ -1923,7 +1930,9 @@ impl Db {
             return Ok(c);
         }
         let Some(origin) = self.origin.as_deref() else {
-            return Err(crate::pq::internal("connection opened without a configuration"));
+            return Err(crate::pq::internal(
+                "connection opened without a configuration",
+            ));
         };
         let (cfg, env) = origin;
         let mut c = Conn::connect(cfg, env)?;

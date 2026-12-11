@@ -66,6 +66,8 @@ const DISTRUSTED_SPKI: &[&str] = &[
     "5c0660a2b164910d8ff589c18e14552e9e0ec237dcefe2cb736d41a4811f81a0",
     "43bffa19d6ef651451f6841e019931e96f6f2eaeff28ab4b6f1ce4576de2717b",
     "63ecefee431d49523bc1136c4e72d0206a477086caf606cd5cf025686c109cf8",
+    "ec4ffa1ad0ac88081314b7aaffef6a91f97cd57291bb5ba686c5415f5eb4f6b6",
+    "92c063d67e8f14db71d288e11266ffdaf69cbf115f7bab14f3bc2f68d25e0e30",
 ];
 
 fn distrusted(chain: &[Arc<Certificate>]) -> bool {
@@ -99,9 +101,11 @@ impl Drop for Chain {
     }
 }
 
+/// The failed CryptoAPI call's `syscall.Errno` text (Go returns the error as it is).
 fn last_error_text(call: &str) -> Error {
+    let _ = call;
     let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
-    Error::Unsupported(format!("{call} failed: {code}"))
+    Error::Go(gosys::errno::errno_text(i64::from(code)).unwrap_or_else(|| format!("errno {code}")))
 }
 
 fn create_context(der: &[u8]) -> Result<Ctx> {

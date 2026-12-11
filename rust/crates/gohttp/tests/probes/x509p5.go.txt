@@ -1,0 +1,166 @@
+package main
+
+import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"math/big"
+	"net"
+	"net/url"
+	"os"
+	"time"
+)
+
+var now = time.Date(2026, 6, 16, 3, 17, 24, 0, time.UTC)
+var serial int64 = 1
+
+type kp struct {
+	pub  crypto.PublicKey
+	priv crypto.Signer
+}
+
+func ec(c elliptic.Curve) kp { k, _ := ecdsa.GenerateKey(c, rand.Reader); return kp{&k.PublicKey, k} }
+func rs() kp                 { k, _ := rsa.GenerateKey(rand.Reader, 2048); return kp{&k.PublicKey, k} }
+
+func mk(t *x509.Certificate, k kp, parent *x509.Certificate, pk kp) *x509.Certificate {
+	serial++
+	t.SerialNumber = big.NewInt(serial)
+	t.NotBefore = now.Add(-time.Hour)
+	t.NotAfter = now.Add(time.Hour * 24 * 365)
+	if parent == nil {
+		parent = t
+		pk = k
+	}
+	der, err := x509.CreateCertificate(rand.Reader, t, parent, k.pub, pk.priv)
+	if err != nil {
+		panic(err)
+	}
+	c, err := x509.ParseCertificate(der)
+	if err != nil {
+		panic(err)
+	}
+	return c
+}
+
+func ca(name string) *x509.Certificate {
+	return &x509.Certificate{Subject: pkix.Name{CommonName: name}, IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+}
+
+type out struct {
+	Name   string   `json:"name"`
+	Leaf   string   `json:"leaf"`
+	Inters []string `json:"inters"`
+	Roots  []string `json:"roots"`
+	DNS    string   `json:"dns"`
+	Time   int64    `json:"time"`
+	Off    int      `json:"off"`
+	Expect string   `json:"expect"`
+}
+
+func b64(c *x509.Certificate) string { return base64.StdEncoding.EncodeToString(c.Raw) }
+
+func emit(name string, leaf *x509.Certificate, inters, roots []*x509.Certificate, dns string) {
+	ip, rp := x509.NewCertPool(), x509.NewCertPool()
+	o := out{Name: name, Leaf: b64(leaf), DNS: dns, Time: now.Unix(), Off: 0}
+	for _, c := range inters {
+		ip.AddCert(c)
+		o.Inters = append(o.Inters, b64(c))
+	}
+	for _, c := range roots {
+		rp.AddCert(c)
+		o.Roots = append(o.Roots, b64(c))
+	}
+	_, err := leaf.Verify(x509.VerifyOptions{DNSName: dns, Intermediates: ip, Roots: rp, CurrentTime: now})
+	if err != nil {
+		o.Expect = err.Error()
+	} else {
+		o.Expect = "OK"
+	}
+	b, _ := json.Marshal(o)
+	fmt.Println(string(b))
+}
+
+func main() {
+	_ = os.Stdout
+	rk := ec(elliptic.P256())
+	root := mk(ca("NC Root"), rk, nil, kp{})
+	type tc struct {
+		name    string
+		set     func(*x509.Certificate)
+		dns     []string
+		ips     []net.IP
+		emails  []string
+		uris    []string
+		want    string
+	}
+	u := func(s string) *url.URL { x, _ := url.Parse(s); return x }
+	cases := []tc{
+		{"nc-dns-permitted-ok", func(c *x509.Certificate) { c.PermittedDNSDomains = []string{"example.com"} }, []string{"a.example.com"}, nil, nil, nil, "a.example.com"},
+		{"nc-dns-not-permitted", func(c *x509.Certificate) { c.PermittedDNSDomains = []string{"example.com", ".example.org"} }, []string{"a.example.net"}, nil, nil, nil, "a.example.net"},
+		{"nc-dns-excluded", func(c *x509.Certificate) { c.ExcludedDNSDomains = []string{"bad.example.com", "x.org"} }, []string{"www.BAD.example.com"}, nil, nil, nil, "www.bad.example.com"},
+		{"nc-dns-dot-constraint", func(c *x509.Certificate) { c.PermittedDNSDomains = []string{".example.com"} }, []string{"example.com"}, nil, nil, nil, "example.com"},
+		{"nc-dns-wildcard-excluded", func(c *x509.Certificate) { c.ExcludedDNSDomains = []string{"a.example.com"} }, []string{"*.example.com"}, nil, nil, nil, "x.example.com"},
+		{"nc-ip-permitted", func(c *x509.Certificate) { _, n, _ := net.ParseCIDR("10.0.0.0/8"); c.PermittedIPRanges = []*net.IPNet{n} }, []string{"h.example.com"}, []net.IP{net.ParseIP("10.1.2.3").To4()}, nil, nil, "h.example.com"},
+		{"nc-ip-not-permitted", func(c *x509.Certificate) { _, n, _ := net.ParseCIDR("10.0.0.0/8"); c.PermittedIPRanges = []*net.IPNet{n} }, []string{"h.example.com"}, []net.IP{net.ParseIP("192.168.1.1").To4()}, nil, nil, "h.example.com"},
+		{"nc-ip-excluded-v6", func(c *x509.Certificate) { _, n, _ := net.ParseCIDR("2001:db8::/32"); c.ExcludedIPRanges = []*net.IPNet{n} }, []string{"h.example.com"}, []net.IP{net.ParseIP("2001:db8::5")}, nil, nil, "h.example.com"},
+		{"nc-email-permitted", func(c *x509.Certificate) { c.PermittedEmailAddresses = []string{"example.com"} }, []string{"h.example.com"}, nil, []string{"me@example.com"}, nil, "h.example.com"},
+		{"nc-email-not-permitted", func(c *x509.Certificate) { c.PermittedEmailAddresses = []string{"you@example.com"} }, []string{"h.example.com"}, nil, []string{"me@example.com"}, nil, "h.example.com"},
+		{"nc-uri-excluded", func(c *x509.Certificate) { c.ExcludedURIDomains = []string{".example.com"} }, []string{"h.example.org"}, nil, nil, []string{"https://api.example.com/x"}, "h.example.org"},
+		{"nc-uri-ip", func(c *x509.Certificate) { c.PermittedURIDomains = []string{"example.com"} }, []string{"h.example.org"}, nil, nil, []string{"https://10.0.0.1/x"}, "h.example.org"},
+		{"nc-mixed-ok", func(c *x509.Certificate) { c.PermittedDNSDomains = []string{"example.com"}; c.ExcludedDNSDomains = []string{"secret.example.com"} }, []string{"pub.example.com", "example.com"}, nil, nil, nil, "pub.example.com"},
+	}
+	for _, c := range cases {
+		ik := ec(elliptic.P256())
+		it := ca("NC Inter")
+		c.set(it)
+		inter := mk(it, ik, root, rk)
+		lk := ec(elliptic.P256())
+		lt := &x509.Certificate{Subject: pkix.Name{CommonName: "leaf"}, DNSNames: c.dns, IPAddresses: c.ips, EmailAddresses: c.emails, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, KeyUsage: x509.KeyUsageDigitalSignature}
+		for _, s := range c.uris {
+			lt.URIs = append(lt.URIs, u(s))
+		}
+		leaf := mk(lt, lk, inter, ik)
+		emit(c.name, leaf, []*x509.Certificate{inter}, []*x509.Certificate{root}, c.want)
+	}
+	// Name constraints on the root itself, two constrained levels.
+	{
+		rt := ca("NC Root2")
+		rt.PermittedDNSDomains = []string{"example.com"}
+		r2k := ec(elliptic.P256())
+		r2 := mk(rt, r2k, nil, kp{})
+		it := ca("NC Inter2")
+		it.ExcludedDNSDomains = []string{"b.example.com"}
+		ik := ec(elliptic.P256())
+		inter := mk(it, ik, r2, r2k)
+		for _, n := range []string{"a.example.com", "x.b.example.com", "a.example.net"} {
+			lk := ec(elliptic.P256())
+			leaf := mk(&x509.Certificate{Subject: pkix.Name{CommonName: "leaf"}, DNSNames: []string{n}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}, lk, inter, ik)
+			emit("nc-two-levels-"+n, leaf, []*x509.Certificate{inter}, []*x509.Certificate{r2}, n)
+		}
+	}
+	// RSA-PSS signed chain and a P-224 intermediate key.
+	{
+		prk := rs()
+		pt := ca("PSS Root")
+		pt.SignatureAlgorithm = x509.SHA256WithRSAPSS
+		proot := mk(pt, prk, nil, kp{})
+		for _, alg := range []x509.SignatureAlgorithm{x509.SHA256WithRSAPSS, x509.SHA384WithRSAPSS, x509.SHA512WithRSAPSS} {
+			lk := ec(elliptic.P256())
+			leaf := mk(&x509.Certificate{Subject: pkix.Name{CommonName: "leaf"}, DNSNames: []string{"pss.example.com"}, SignatureAlgorithm: alg, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}, lk, proot, prk)
+			emit("pss-"+alg.String(), leaf, nil, []*x509.Certificate{proot}, "pss.example.com")
+		}
+		qk := ec(elliptic.P224())
+		qt := ca("P224 Root")
+		qroot := mk(qt, qk, nil, kp{})
+		lk := ec(elliptic.P256())
+		leaf := mk(&x509.Certificate{Subject: pkix.Name{CommonName: "leaf"}, DNSNames: []string{"p224.example.com"}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}, lk, qroot, qk)
+		emit("p224-root", leaf, nil, []*x509.Certificate{qroot}, "p224.example.com")
+	}
+}

@@ -11,6 +11,8 @@ name = "awscore"
 crate-type = ["rlib"]
 
 [dependencies]
+# Go's time.Parse (http-date layouts, JSON timestamps).
+tbls-expr = { path = "../tbls-expr" }
 # Where Go panics: first line, exit 2 (ADR-024).
 godiag = { path = "../godiag" }
 # Go init-time stderr lines come first (goslog::prelude).

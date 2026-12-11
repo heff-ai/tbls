@@ -299,6 +299,32 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   goyaml scanner `bad(...)` invariants, output-rs data gaps (P3; `user_templates.rs` must count
   `o=None` address cases and decide how `dict.Dict` prints: Go shows `sync.Map` internals with a
   random seed).
+- Wave 11 package P2R (2026-12-11; tbls-expr, gotemplate, goyaml, gojson, schema-rs, new
+  `crates/gostack`, `app/src/main.rs`; ledger section P2R): no Go fallback left in these crates.
+  The front door runs every command on a 1 GiB `main` thread; goyaml/gotemplate check the
+  thread's real stack (`gostack`, no `set_stack_budget` any more) and report Go's stack overflow
+  past it (Go's `{{template}}` depth 100,000 and paren depth 10,000 apply). gotemplate strings
+  are Go's bytes (`gobytes`, `parse_go_bytes`, `execute_bytes`); unrecorded slice nil-ness/
+  capacity follow `append` from nil (`go_append_cap` = Go's growslice). goyaml keeps non-UTF-8
+  `!!binary` strings and rune-cutting re-indentation as `gostr` escapes; scanner `bad()` sites
+  proven unreachable. schema-rs keeps nil enum/label/trigger/group elements
+  (`Schema::nil_elements`, JSON prints `null`) and duplicate-key backing-array tails.
+  **P3 action:** consult `Schema::nil_elements()` in YAML/config (`null`), Markdown (crash on
+  nil enums/labels), xlsx (crash on nil triggers); drop output-rs's two template declines (use
+  `Template::parse_go_bytes` for non-UTF-8 template files and `execute_bytes`, which works
+  inside a `gostr::Scope`). **P1 action:** `cobra-rs` `--when` `Crash` arm and cmd-rs
+  `when` `decline(r)` are dead (tbls-expr never produces `Crash`); config-rs must treat goyaml
+  string escapes as Go bytes (argbytes convention).
+- Wave 11 P2R verifier (2026-12-11; ledger "P2R verifier"): goyaml now fails like go-yaml
+  past `maxDecodeDepth` (`exceeded max depth`, = `./tbls` at the boundaries; P2R had
+  dropped the cap and succeeded past it); the front door's command thread reserves up to
+  16 GiB (`gostack::LARGE_STACKS`; Rust frames are up to ~10x Go's, 1 GiB failed on nesting
+  Go completes) and gotemplate parses on the caller's thread or the largest grantable stack;
+  schema-rs crashes on a negative distance only when a relation cycle is reachable (Go
+  completes otherwise). **Blocking for app lift (P3):** until output-rs writes templates with
+  `execute_bytes` and output-yaml/md/xlsx consult `Schema::nil_elements()`, `"\xff"` template
+  constants and `null` enums/labels/triggers/groups give wrong output (they used to fall back
+  to Go).
 - Wave 11 package P4 (2026-12-11; sqlite-catalog, drivers-sqlite-rs; ledger section P4):
   no Go fallback left except the approval items. Locks (busy handler with `_busy_timeout`,
   RESERVED = journal not hot, live WAL readers), `unix-dotfile`, `modeof=`/`readonly_shm=`,
@@ -330,14 +356,79 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   SDK unmarshal errors end before Go's request dump (random traceparent). Open (shared
   crates): Go's `doc`/`diff`/`out -t xlsx` panic on an FK to a table that is not analyzed
   (schema-rs + outputs). Tests `tests/closures.rs`, `tests/u2m.rs`, replay fixtures updated.
+- Wave 11 P11 verifier (2026-12-11; drivers-databricks-rs): Arrow batches are now read as
+  Go's scanner reads them (lazily per row: decode errors, unhandled types, rowCount mismatches
+  and short CloudFetch files fail only that row's `rows.Next`, which tbls ignores, instead of
+  the query); arrow-go's recovered reader panics (corrupt LZ4/ZSTD, short compressed buffer,
+  nesting past 64) are errors, not recorded crashes; schemas deeper than 100,000 levels no
+  longer fail; nested JSON writes `\ufffd` for invalid bytes as Go. Tests:
+  `unreadable_batches_fail_the_row_not_the_query`, `arrow_reader_panics_are_recovered_errors`.
 
+- Wave 11 package P10 (2026-12-11; drivers-snowflake-rs; ledger section P10): no Go
+  fallback left (`Error::Unsupported` only for recorded Go crashes, D7, and declines passed
+  through from shared crates). New: gosnowflake's leveled logger with every driver line
+  (`tracing=...`), easy logging (`clientConfigFile` and the config-file search), the
+  connectivity diagnosis, SPCS tokens, `TOKENACCESSOR`, AWS WIF role chaining and outbound
+  token, the full Arrow type model, deterministic chunk downloads, Go's HTML entity table,
+  OCSP/CRL asn1/time/name semantics, Go's package-init `$HOME/.cache/snowflake`. Open
+  (shared crates): gohttp's asn1 decline in OCSP responses (GET fallback), dial and TLS-state
+  hooks for the diagnosis' remote-IP/certificate info lines (P5); awscore AssumeRole without
+  `DurationSeconds` (P6); cache-dir creation for non-Snowflake commands (P1).
 - Wave 11 package P12 (2026-12-11; drivers-bq-rs, drivers-spanner-rs, datasource-rs,
   datasource-http-rs, datasource-github-rs; ledger section P12): no Go fallback left except
-  Go-crash sites (godiag, D7) and two sites waiting for byte DSNs/paths in cmd-rs (P1):
-  `%FF` percent-decoding and a non-UTF-8 PATH directory. New: gh config in full YAML
+  Go-crash sites (godiag, D7) and one site waiting for a byte-path runner in cmd-rs (P1): a
+  `tbls-driver-*` in a non-UTF-8 PATH directory. Verifier: `%FF` percent-decoding kept as Go's
+  bytes (datasource-rs `gobytes`, ADR-018 escapes; Go-byte escaping, `%#v`/`%q` = `"\xff"`,
+  case mapping, key order), closing P1's `%#v` item; drivers must still write
+  `gobytes::unescape` bytes on the wire (`my://.../testdb%FF` succeeds in Go, fails in Rust:
+  drivers-mysql-rs, P7); `sq:` names with such bytes stay stopped until drivers-sqlite-rs opens
+  Go's bytes (P4). New: gh config in full YAML
   (vendored libyaml-safer with yaml.v3's scanner), GitHub App auth, BigQuery redirects and
   project detection, grpc-go WARNING/INFO logs and gax warnings for Spanner,
   `Analysis::HttpResource` / `GitHubContent` (cmd-rs should route them).
+- Wave 11 package P7 (2026-12-11; drivers-postgres-rs, drivers-mysql-rs; ledger section P7):
+  no Go fallback left except recorded Go crashes (D7) and the ADR-018 gate shared with
+  drivers-sqlite-rs (text that is not UTF-8 is carried as Go's bytes and handed out once
+  cmd-rs sets `allow_go_bytes`, P1). New: database/sql's pool and bounded `ErrBadConn`
+  retries for both drivers, lib/pq's full result decoding (text and binary formats,
+  timestamps through `tbls_expr::gotime`), lib/pq `readBuf` panics, cgo `getpwuid_r`,
+  go-sql-driver LOCAL INFILE / multi-results / long data / sequence and timeout texts,
+  `fips140=only` crashes, MySQL log lines through gostdio (stdio harness KNOWN entry
+  dropped). Probes: `drivers-postgres-rs/tests/probes/w11_*.txt`.
+
+- Wave 11 package P1 (2026-12-11; app, cmd-rs, cobra-rs, config-rs, cmdutil-rs, gosys,
+  goexec, gostdio, godiag, goslog; ledger section P1): no "let Go answer" left in these crates
+  except one cross-package stop. `golog::init` cannot fail (zerolog ConsoleWriter on a
+  terminal, Go's `time.Local` via `tbls_expr::gotime`); escapes are collision-free (a real
+  U+10FF80..U+10FFFF is carried byte by byte, `argbytes` = `gostr`), and a run is escaped when
+  argv, `TBLS_DSN`/`TBLS_DOC_PATH` or the working directory is not UTF-8 or holds such a
+  character; `--when`, `__complete`, patterns, `diff`/`out -t config` byte paths, `${VAR}`
+  bytes and byte slicing, non-UTF-8 environment values, IP-literal `MaskedDSN`
+  (`netip.ParseAddr`), go-pluralize simple case mapping and byte slicing, ADR-018 in every
+  command (`ls`/`lint`/`coverage` too), RLIMIT_FSIZE as an ordinary write error, gosys/goexec
+  texts total, goslog through `gostdio`. The front door's three aggregation sites go through
+  `units/cmd.rs` `unanswered` (Go until lift; `TBLS_RUST_NO_FALLBACK=1` already gives the
+  lift's `internal_error`, exit 1, never Go). Left for other packages: drivers-sqlite-rs must
+  open Go's bytes of a file name (P4, one line, then drop the stop in `cmd-rs/src/source.rs`),
+  output-xlsx-rs non-UTF-8 TMPDIR error text and output-md-rs write errors as `Unsupported` (P3;
+  cmd-rs already turns the latter into Go's `write <path>: <errno>`),
+  datasource-rs's dburl `%#v` dump of byte DSNs (P12, error text only). Proof:
+  `cmd-rs/tests/probes/w11_p1_probe.py` (88 vs `./tbls`, 86 identical; SQLite byte path, xlsx RLIMIT text),
+  `cobra-rs/tests/probes/argv_bytes.py` (1,526: 1,470 identical, 56 known, 0 declined),
+  `argv_bytes_adv.py` (1,257 identical), stdio harness RLIMIT modes (18 xlsx known),
+  config-rs `tests/w11_p1.rs` (2,100 Go-recorded).
+- Wave 11 package P6 (2026-12-11; crates/awscore, azidentity, gcpauth; ledger section P6): no
+  decline left; `Unsupported` only carries D7 crashes. Ported: Azure CLI / azd / PowerShell,
+  interactive browser, device code, Pipelines, on-behalf-of, every managed-identity source,
+  PKCS#12, ADFS/dSTS, regional authorities, `AZURE_SDK_GO_LOGGING`; GCP gdch, AWS- and
+  executable-sourced external accounts, EC/Ed25519 keys, x/oauth2 id_token; AWS 307/308
+  redirects, body read errors, `encoding/xml` syntax errors, json/v2 `time.Time` members,
+  non-UTF-8 env values (paths keep their bytes via U+10FF80..U+10FFFF, the same mapping as P1).
+  Open (meaningful errors): AWS login-session refresh (DPoP), Azure WS-Trust federated realms,
+  GCP mTLS/S2A/DirectPath/X.509 source/Regional Access Boundary (need gohttp client
+  certificates, P5). For others: drivers-dynamo-rs `tests/fixtures/aws/unsupported.txt` must
+  drop its two rows (P9; `login_session_expired` then differs until the refresh is ported),
+  drivers-mssql-rs wires the new azidentity constructors (P8).
 
 ## User-configurable logging (ADR-019), 2026-12-10
 

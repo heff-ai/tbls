@@ -35,7 +35,7 @@ the config; wired in `output-rs` (`src/tmpl.rs`) and `output-md-rs`). No depende
   lazy struct and pointer data (so a cyclic object graph is walked on demand), method
   implementations by the data itself (`StructData::call_method`).
 
-## What returns `Unsupported` (after wave 11, P2)
+## No fallback to Go (wave 11, P2 and P2R)
 
 Closed in wave 11: complex and imaginary constants (`1i`, `1+2i`, `fmt.Sscan` rules, printing
 `(0+1i)`, `eq`, complex parameters), hexadecimal float constants (`0x1p4`, Go's `atofHex`
@@ -56,19 +56,28 @@ by type name, deterministically, where Go uses addresses), `catchPanic` of a `St
 method (`%!v(PANIC=String method: ...)`), the zero value of a struct (when the type lists
 `field_types`), a parse or execution error in a template whose name holds `%` (Go splices
 the name into its format string and garbles it; both fail, this port prints the name as
-written), Go's `exceeded maximum template depth (100000)`, and nesting: parsing runs on its
-own thread sized by the text (no depth limit), execution checks the real stack position.
+written), Go's `exceeded maximum template depth (100000)`, and nesting: parsing runs on the
+caller's thread when it has room for an estimate sized by the text, else on a thread of that
+size (or the largest `gostack::LARGE_STACKS` size the OS grants); execution checks the real
+stack position.
 
-Still declined: `{{template}}` recursion past 300 and nesting past 7 MiB of stack unless the
-caller runs on a large-stack thread and calls `gotemplate::set_stack_budget(bytes)` (then
-Go's limits apply: the adversarial corpus on a 1 GiB thread is 2,840/2,840 identical,
-`tests/corpus.rs::adversarial_large_stack`; the front door must do this, P1); string constants
-that unquote to invalid UTF-8 and slicing a string inside a UTF-8 sequence (the value model
-holds Rust strings; needs byte strings and writers that turn escapes back into bytes);
-caller data gaps: slices whose nil-ness or capacity the data does not record, a struct type
-without `field_types` whose zero value is needed (no tbls map has struct elements and no tbls
-function or method takes a struct), and a method the data declares but does not implement
-(`output-rs`, P3).
+Closed in P2R (the engine no longer declines anything): execution and parsing recurse on the
+thread's stack and check its real bounds (`crates/gostack`); the front door runs commands on a
+thread of up to 16 GiB (Rust frames take up to ~10x Go's; Go runs 100,000 nested
+`{{if}}{{with}}` pairs in 1 GB, `closed_sites::go_depth_fits_the_command_thread`), so `{{template}}` recursion reaches Go's `exceeded maximum template depth
+(100000)` and other nesting is limited only by that stack, past which Go's `fatal error:
+stack overflow` is reported (godiag crash, exit 2). Strings are Go's bytes (`src/gobytes.rs`:
+bytes that are not UTF-8 are `schema_rs::gostr` escapes): `"\xff"` constants, slicing inside a
+UTF-8 sequence, `len`/`index`/`lt`, `printf` widths, precisions, `%q`/`%x`, `html`/`js`/
+`urlquery`, lexer errors (`U+FFFD`); `Template::parse_go_bytes` takes template text that is not
+UTF-8 and `execute_bytes` gives Go's bytes (`tests/bytes.rs`, 20 cases = Go). A slice whose
+nil-ness the data does not record (`maybe_nil`) is nil and one whose capacity it does not
+record has the capacity Go's `append` leaves (`value::go_append_cap`: `growslice` with size
+classes), with zero elements past the data (`append_capacity_is_gos`,
+`unrecorded_capacity_and_nil_ness_follow_append_from_nil`). Internal errors (never a
+fallback): the zero value of a struct type described without `field_types` (no tbls map or
+parameter has one), a caller's `String` method returning nothing. `Error::Unsupported` now
+carries only a recorded Go crash or a caller's own `CallErr::Unsupported`, passed on.
 
 Not modeled (no tbls value has them): channels, arrays, unsafe pointers, embedded struct
 fields (promoted fields/methods), `fmt.Formatter`/`GoStringer`, `html/template`.

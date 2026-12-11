@@ -212,13 +212,20 @@ fn every_case_matches_go() {
             let url = u[1].as_str().unwrap_or_default();
             let result = analyze(url, &mut Support::default());
             if u[2].as_str() == Some("unsupported") {
-                // Go's output is recorded, but this crate must decline (fall back to Go).
+                // Text that is not UTF-8: only answered when the command prints Go's bytes
+                // (ADR-018, `allow_go_bytes`); then the output must be Go's.
                 checks += 1;
                 if !matches!(result, Err(Error::Unsupported(_))) {
                     bad.push(format!(
                         "{name}{suffix}: expected Unsupported, got {result:?}"
                     ));
                 }
+                schema_rs::gostr::allow_go_bytes(true);
+                let result = analyze(url, &mut Support::default());
+                schema_rs::gostr::allow_go_bytes(false);
+                let (n, b) = compare(&format!("{name}{suffix}"), result);
+                checks += n;
+                bad.extend(b);
                 continue;
             }
             let (n, b) = compare(&format!("{name}{suffix}"), result);

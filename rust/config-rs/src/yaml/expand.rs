@@ -106,13 +106,17 @@ fn is_json_string(line: &[u8]) -> bool {
         return false;
     }
     let start = line.iter().position(|&c| c != b' ').unwrap_or(line.len());
-    let end = line.iter().rposition(|&c| c != b' ').map_or(start, |e| e + 1);
+    let end = line
+        .iter()
+        .rposition(|&c| c != b' ')
+        .map_or(start, |e| e + 1);
     let t = line.get(start..end).unwrap_or_default();
     if gojson::check_valid(t).is_err() {
         return false;
     }
     matches!(
-        t.iter().find(|c| !matches!(c, b' ' | b'\t' | b'\n' | b'\r')),
+        t.iter()
+            .find(|c| !matches!(c, b' ' | b'\t' | b'\n' | b'\r')),
         Some(b'[' | b'{')
     )
 }

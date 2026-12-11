@@ -4,8 +4,8 @@
 //! texts (`operation error ec2imds: ...`).
 //!
 //! The Go client's transport has a 250 ms dial timeout and a 500 ms `ResponseHeaderTimeout`
-//! (both reproduced through crates/gohttp). An exchange whose body is still not read after
-//! 2 s is abandoned and declined (Go's 5 s operation timeout may cut it short).
+//! (both reproduced through crates/gohttp). An exchange still running after the client's
+//! 5 s operation timeout ends with Go's `canceled, context deadline exceeded`.
 
 use std::cell::{Cell, RefCell};
 use std::sync::mpsc;
@@ -35,7 +35,7 @@ pub struct ImdsProvider {
 }
 
 fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
-    Err(OpError::Unsupported(m.into()))
+    Err(crate::client::failure(m))
 }
 
 /// `path.Join` of `/iam/security-credentials/` and a role name, then `appendURIPath`.
@@ -86,7 +86,8 @@ pub fn path_join(a: &str, b: &str) -> String {
 impl ImdsProvider {
     pub fn new(spec: &CredSpec) -> OpResult<ImdsProvider> {
         let CredSpec::Imds { cfg, sources } = spec else {
-            return unsupported("not an IMDS provider");
+            // (Callers pass the spec they matched on.)
+            return unsupported("internal error: not an IMDS provider");
         };
         let env = &cfg.env;
         let sh = &cfg.shared;
@@ -119,7 +120,7 @@ impl ImdsProvider {
         }
         let v1_disabled = env.ec2_imds_v1_disabled.or(sh.ec2_imds_v1_disabled);
         let mut http = HttpClient::new(&cfg.sources_env, cfg.ca_bundle.as_deref(), "legacy")
-            .map_err(|e| OpError::Unsupported(e.to_string()))?;
+            .map_err(|e| crate::client::failure(e.to_string()))?;
         http.set_dial_timeout(Duration::from_millis(250));
         http.set_response_header_timeout(Duration::from_millis(500));
         // ADR-019: the SDK's static name and version and the IMDS client's `ft/ec2-imds`;
@@ -152,12 +153,14 @@ impl ImdsProvider {
         std::thread::spawn(move || {
             let _ = tx.send(http.send(req));
         });
-        let r = match rx.recv_timeout(Duration::from_secs(2)) {
+        // The client's 5 s operation timeout (`defaultOperationTimeout`) ends a slow
+        // exchange (deterministically: the whole exchange, body included).
+        let r = match rx.recv_timeout(Duration::from_secs(5)) {
             Ok(r) => r,
             Err(_) => {
-                return unsupported(
-                    "an IMDS response body slower than 2 s (Go's 5 s operation timeout may apply)",
-                );
+                return Err(OpError::Go(GoError::text(
+                    "canceled, context deadline exceeded",
+                )));
             }
         };
         let resp = match r {
@@ -187,8 +190,12 @@ impl ImdsProvider {
         };
         u.path = path.to_string();
         u.raw_path = String::new();
-        let mut req = Request::new(method, &u.string(), None)
-            .map_err(|_| OpError::Unsupported("an IMDS URL Go builds differently".into()))?;
+        // smithy sets the URL fields directly; the re-parse of Go's own String() succeeds.
+        let mut req = Request::new(method, &u.string(), None).map_err(|e| {
+            OpError::Go(GoError::text(match e {
+                gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+            }))
+        })?;
         req.header.set("User-Agent", &self.ua);
         if ttl {
             req.header
@@ -215,9 +222,10 @@ impl ImdsProvider {
     fn body(resp: Response) -> Result<(u16, gohttp::http::Header, Vec<u8>), OpError> {
         match resp.body {
             Ok(b) => Ok((resp.status, resp.header, b)),
-            Err(BodyErr::Go(t)) | Err(BodyErr::Unsupported(t)) => {
-                unsupported(format!("an IMDS body read error ({t})"))
-            }
+            // `deserializeResponse` reads the whole body before the status check.
+            Err(BodyErr::Go(t)) | Err(BodyErr::Unsupported(t)) => Err(OpError::Go(GoError::text(
+                format!("read response body failed, {t}"),
+            ))),
         }
     }
 
@@ -258,8 +266,8 @@ impl ImdsProvider {
                         crate::awscfg::go_quote(&ttl_h).unwrap_or_default()
                     )))
                 })?;
-                let token = String::from_utf8(body)
-                    .map_err(|_| OpError::Unsupported("an IMDS token that is not UTF-8".into()))?;
+                // Header values are text here: invalid bytes become U+FFFD.
+                let token = String::from_utf8_lossy(&body).into_owned();
                 Ok((token, ttl))
             })();
             AttemptOut {
@@ -378,12 +386,14 @@ impl ImdsProvider {
                     }
                     return Err(e);
                 }
-                match identity_document_region(&body)? {
-                    Some(r) if !r.is_empty() => Ok(r),
-                    Some(_) => Err(OpError::Go(GoError::text(
+                match identity_document_region(&body) {
+                    Ok(r) if !r.is_empty() => Ok(r),
+                    Ok(_) => Err(OpError::Go(GoError::text(
                         "unable to get deserialized result for response, instance metadata did not return a region value",
                     ))),
-                    None => Err(OpError::Go(GoError::text("deserialization failed"))),
+                    Err(t) => Err(OpError::Go(GoError::text(format!(
+                        "unable to get deserialized result for response, deserialization failed, failed to decode instance identity document, {t}"
+                    )))),
                 }
             })();
             AttemptOut {
@@ -478,10 +488,9 @@ fn disabled_error() -> OpError {
     ))
 }
 
-/// The instance identity document's region: `Ok(None)` when Go's decode fails (the
-/// caller only needs to know that it failed).
-fn identity_document_region(body: &[u8]) -> OpResult<Option<String>> {
-    use gcpauth::gojson::{self, FieldDef, Kind, StructDef, Ty};
+/// The instance identity document's region, or the decode error text.
+fn identity_document_region(body: &[u8]) -> Result<String, String> {
+    use gcpauth::gojson::{self, FieldDef, StructDef, Ty};
     const fn f(name: &'static str, ty: Ty) -> FieldDef {
         FieldDef {
             name,
@@ -503,7 +512,7 @@ fn identity_document_region(body: &[u8]) -> OpResult<Option<String>> {
             f("billingProducts", Ty::StrSlice),
             f("instanceType", Ty::Str),
             f("accountId", Ty::Str),
-            f("pendingTime", Ty::Raw),
+            f("pendingTime", Ty::Time),
             f("imageId", Ty::Str),
             f("kernelId", Ty::Str),
             f("ramdiskId", Ty::Str),
@@ -512,22 +521,11 @@ fn identity_document_region(body: &[u8]) -> OpResult<Option<String>> {
     };
     let rec = match gojson::decoder_decode_struct(body, &DEF) {
         Ok(r) => r,
-        Err(gojson::DecodeError::Go(t)) if t != gojson::UNSUPPORTED_SYNTAX => return Ok(None),
-        Err(gojson::DecodeError::Go(_)) => return Ok(None),
-        Err(gojson::DecodeError::Unsupported(u)) => return unsupported(u),
-    };
-    if let Some(raw) = rec.raw("pendingTime") {
-        match gojson::parse_valid(&raw).kind {
-            Kind::Null => {}
-            Kind::String(s) => {
-                if crate::endpointcreds::parse_rfc3339(&s).is_none() {
-                    return unsupported(format!("a pendingTime Go's time.Time may accept ({s})"));
-                }
-            }
-            _ => return Ok(None),
+        Err(gojson::DecodeError::Go(t)) | Err(gojson::DecodeError::Unsupported(t)) => {
+            return Err(t);
         }
-    }
-    Ok(Some(rec.str("region")))
+    };
+    Ok(rec.str("region"))
 }
 
 /// `strconv.ParseInt(s, 10, 64)`: the error reason.
@@ -548,14 +546,15 @@ fn scan_lines(b: &[u8]) -> OpResult<Vec<String>> {
             Some(i) => (&rest[..i], &rest[i + 1..]),
             None => (rest, &rest[rest.len()..]),
         };
-        if line.len() > 64 * 1024 {
-            return unsupported("an IMDS role list line over bufio's 64KiB token limit");
+        if line.len() >= 64 * 1024 {
+            // bufio.Scanner's default buffer (64 KiB) holds no longer line: ErrTooLong.
+            return Err(OpError::Go(GoError::text(
+                "failed to read EC2 IMDS role, bufio.Scanner: token too long",
+            )));
         }
         let line = line.strip_suffix(b"\r").unwrap_or(line);
-        out.push(
-            String::from_utf8(line.to_vec())
-                .map_err(|_| OpError::Unsupported("a role name that is not UTF-8".into()))?,
-        );
+        // A role name only goes into the next request path: invalid bytes become U+FFFD.
+        out.push(String::from_utf8_lossy(line).into_owned());
         rest = next;
     }
     Ok(out)
@@ -565,14 +564,14 @@ type RoleCreds = (i64, String, String, String, String, String);
 
 /// `json.NewDecoder(r).Decode(&respCreds)` into `ec2RoleCredRespBody`.
 fn decode_role_creds(body: &[u8]) -> OpResult<RoleCreds> {
-    use gcpauth::gojson::{self, FieldDef, Kind, StructDef, Ty};
+    use gcpauth::gojson::{self, FieldDef, StructDef, Ty};
     static DEF: StructDef = StructDef {
         name: "ec2RoleCredRespBody",
         type_string: "ec2rolecreds.ec2RoleCredRespBody",
         fields: &[
             FieldDef {
                 name: "Expiration",
-                ty: Ty::Raw,
+                ty: Ty::Time,
                 embedded_in: None,
             },
             FieldDef {
@@ -604,26 +603,13 @@ fn decode_role_creds(body: &[u8]) -> OpResult<RoleCreds> {
     };
     let rec = match gojson::decoder_decode_struct(body, &DEF) {
         Ok(r) => r,
-        Err(gojson::DecodeError::Go(t)) if t != gojson::UNSUPPORTED_SYNTAX => {
+        Err(gojson::DecodeError::Go(t)) | Err(gojson::DecodeError::Unsupported(t)) => {
             return Err(OpError::Go(GoError::text(t)));
         }
-        Err(gojson::DecodeError::Go(t)) | Err(gojson::DecodeError::Unsupported(t)) => {
-            return unsupported(t);
-        }
     };
-    let exp = match rec.raw("Expiration") {
-        None => crate::sts::ZERO_TIME,
-        Some(raw) => match gojson::parse_valid(&raw).kind {
-            Kind::Null => crate::sts::ZERO_TIME,
-            Kind::String(s) => match crate::endpointcreds::parse_rfc3339(&s) {
-                Some(n) => n,
-                None => {
-                    return unsupported(format!("an Expiration Go's time.Time may reject ({s})"));
-                }
-            },
-            _ => return unsupported("a non-string Expiration (time.Time.UnmarshalJSON)"),
-        },
-    };
+    // ec2RoleCredRespBody.Expiration is a time.Time: absent or null is the zero time.
+    let exp =
+        crate::endpointcreds::decoded_time(&rec.str("Expiration")).unwrap_or(crate::sts::ZERO_TIME);
     Ok((
         exp,
         rec.str("AccessKeyID"),
@@ -660,5 +646,51 @@ mod tests {
         assert_eq!(scan_lines(b"a\r\nb\n").expect("lines"), vec!["a", "b"]);
         assert_eq!(scan_lines(b"").expect("lines"), Vec::<String>::new());
         assert_eq!(scan_lines(b"\n").expect("lines"), vec![""]);
+    }
+
+    /// bufio.Scanner's ErrTooLong (64 KiB lines) and lossy role names.
+    #[test]
+    fn role_list_limits_as_go() {
+        let long = vec![b'r'; 64 * 1024];
+        match scan_lines(&long) {
+            Err(OpError::Go(g)) => assert_eq!(
+                g.to_string(),
+                "failed to read EC2 IMDS role, bufio.Scanner: token too long"
+            ),
+            other => panic!("{other:?}"),
+        }
+        let ok = vec![b'r'; 64 * 1024 - 1];
+        assert_eq!(scan_lines(&ok).expect("fits").len(), 1);
+        assert_eq!(scan_lines(b"r\xff\n").expect("lossy"), vec!["r\u{FFFD}"]);
+    }
+
+    /// time.Time members under json/v2's legacy semantics.
+    #[test]
+    fn times_as_go() {
+        match decode_role_creds(br#"{"Code":"Success","Expiration":"tomorrow"}"#) {
+            Err(OpError::Go(g)) => assert_eq!(
+                g.to_string(),
+                "parsing time \"tomorrow\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"tomorrow\" as \"2006\""
+            ),
+            other => panic!("{other:?}"),
+        }
+        match decode_role_creds(br#"{"Expiration":5}"#) {
+            Err(OpError::Go(g)) => assert_eq!(
+                g.to_string(),
+                "json: cannot unmarshal number into Go struct field ec2RoleCredRespBody.Expiration of type time.Time"
+            ),
+            other => panic!("{other:?}"),
+        }
+        let ok = decode_role_creds(br#"{"Code":"Success","Expiration":"2030-01-02T03:04:05Z"}"#)
+            .expect("valid");
+        assert_eq!(ok.0, 1_893_553_445 * crate::rt::SECOND);
+        assert_eq!(
+            identity_document_region(br#"{"region":"r","pendingTime":"x"}"#),
+            Err("parsing time \"x\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"x\" as \"2006\"".into())
+        );
+        assert_eq!(
+            identity_document_region(br#"{"region":"r"}"#),
+            Ok("r".into())
+        );
     }
 }

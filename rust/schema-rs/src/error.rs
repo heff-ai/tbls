@@ -7,9 +7,10 @@ use std::fmt;
 pub enum Error {
     /// An error the Go original returns too. `Display` is exactly Go's `err.Error()`.
     Go(String),
-    /// Behavior this crate does not reproduce faithfully (the Go original would print a
-    /// message this crate cannot reproduce, or panic). The caller must fall back to the
-    /// Go original.
+    /// The Go original dies here (a panic or fatal error, recorded with `godiag::crash`:
+    /// the front door prints Go's first line and exits 2, D7). schema-rs produces it only
+    /// for such crashes; other crates still use it for their own stops (the app lift
+    /// renames it).
     Unsupported(String),
 }
 

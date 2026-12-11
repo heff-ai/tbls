@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use crate::auth::{self, LoginInput};
 use crate::config::{self, Bool, CertRevocationCheckMode, Config};
-use crate::errors::{Error, Result, SnowflakeError, go, unsupported};
+use crate::errors::{Error, Result, SnowflakeError, go};
 use crate::gojson::{self, JsonWriter, field, field_str};
 use crate::responses::{
     CHUNK, EXEC_RESPONSE, EXEC_RESPONSE_DATA, QUERY_CONTEXT, QUERY_CONTEXT_ENTRY,
@@ -71,6 +71,9 @@ pub struct Rows {
     pub close_event: Option<crate::log::LogEvent>,
     pub logger: crate::log::Logger,
     emitted: std::cell::Cell<usize>,
+    closed: std::cell::Cell<bool>,
+    /// `Rows.Columns`'s line (database/sql asks for the columns again for a Scan error).
+    pub columns_event: Option<crate::log::LogEvent>,
 }
 
 impl Rows {
@@ -94,7 +97,22 @@ impl Rows {
     /// The `rows.Next()` that returns false, then `Rows.Close`.
     pub fn finish(&self) {
         self.emit_while(|_| true);
+        self.close();
+    }
+
+    /// `Rows.Close` (database/sql calls the driver once).
+    pub fn close(&self) {
+        if self.closed.replace(true) {
+            return;
+        }
         if let Some(e) = &self.close_event {
+            self.logger.emit(e);
+        }
+    }
+
+    /// `rows.Columns()` called again (a Scan error names the column).
+    pub fn columns_again(&self) {
+        if let Some(e) = &self.columns_event {
             self.logger.emit(e);
         }
     }
@@ -106,9 +124,7 @@ impl Rows {
             return;
         }
         self.next_row(0);
-        if let Some(e) = &self.close_event {
-            self.logger.emit(e);
-        }
+        self.close();
     }
 }
 
@@ -130,7 +146,7 @@ struct Heartbeat {
 }
 
 /// `createTransport`'s revocation check: OCSP and CRL together fail.
-fn check_transport(cfg: &Config) -> Result<()> {
+pub(crate) fn check_transport(cfg: &Config) -> Result<()> {
     let ocsp = config::ocsp_enabled(cfg);
     let crl = cfg.cert_revocation_check_mode != CertRevocationCheckMode::Disabled;
     if ocsp && crl {
@@ -175,7 +191,11 @@ impl Conn {
             ),
             None,
         );
-        crate::transport::log_create_transport(lg, &cfg, crate::transport::TransportKind::Snowflake)?;
+        crate::transport::log_create_transport(
+            lg,
+            &cfg,
+            crate::transport::TransportKind::Snowflake,
+        )?;
         check_transport(&cfg)?;
         let transport: Arc<dyn crate::transport::Transport> = match &opts.transport {
             Some(t) => Arc::clone(t),
@@ -188,7 +208,11 @@ impl Conn {
         if crate::gofmt::to_lower(&cfg.host).ends_with(".snowflakecomputing.cn") {
             lg.info("driver.go:90", "Connecting to CHINA Snowflake domain", None);
         } else {
-            lg.info("driver.go:92", "Connecting to GLOBAL Snowflake domain", None);
+            lg.info(
+                "driver.go:92",
+                "Connecting to GLOBAL Snowflake domain",
+                None,
+            );
         }
         auth::apply_auth_defaults(&mut cfg);
         let env = crate::env::client_env()?;
@@ -358,7 +382,8 @@ impl Conn {
                         }
                     }
                     _ => {
-                        rest.logger.info("heartbeat.go:59", "stopping heartbeat", hsid);
+                        rest.logger
+                            .info("heartbeat.go:59", "stopping heartbeat", hsid);
                         return;
                     }
                 }
@@ -727,12 +752,11 @@ impl Conn {
             }
             Err(e) => return Err(e),
         };
-        self.rows(&d)
+        self.rows(&d, sid)
     }
 
-    fn rows(&mut self, d: &Value) -> Result<Rows> {
+    fn rows(&mut self, d: &Value, sid: Option<i64>) -> Result<Rows> {
         let lg = self.rest.logger.clone();
-        let sid = Some(self.rest.tokens().session_id);
         let rowtype: Vec<Column> = match field(d, &EXEC_RESPONSE_DATA, "rowtype") {
             Some(Value::Array(a)) => a
                 .iter()
@@ -791,12 +815,25 @@ impl Conn {
             }),
             logger: lg.clone(),
             emitted: std::cell::Cell::new(0),
+            closed: std::cell::Cell::new(false),
+            columns_event: lg.enabled(crate::log::DEBUG).then(|| crate::log::LogEvent {
+                level: crate::log::DEBUG,
+                source: "rows.go:147",
+                msg: "Rows.Columns".into(),
+                session_id: sid,
+            }),
         };
-        let dbg = lg.enabled(crate::log::TRACE.min(crate::log::DEBUG));
+        let dbg = lg.enabled(crate::log::DEBUG);
         // The first `Next` asks for the columns.
-        push_event(&lg, &mut out.events, 0, crate::log::DEBUG, "rows.go:147", || {
-            "Rows.Columns".into()
-        }, sid);
+        push_event(
+            &lg,
+            &mut out.events,
+            0,
+            crate::log::DEBUG,
+            "rows.go:147",
+            || "Rows.Columns".into(),
+            sid,
+        );
 
         // The first chunk: the response's rowset (JSON) or rowsetbase64 (Arrow, decoded by
         // ChunkDownloader.start at query time).
@@ -924,6 +961,7 @@ impl Conn {
                 &format!("chunks: {n}, total bytes: {total}"),
                 sid,
             );
+            #[allow(clippy::needless_range_loop)]
             for i in 0..n {
                 lg.debug(
                     "chunk_downloader.go:138",
@@ -965,9 +1003,20 @@ impl Conn {
                         let meta = metas.get(i).cloned().unwrap_or_default();
                         match cell {
                             None => {
-                                push_event(&lg, &mut out.events, pos, crate::log::DEBUG, "converter.go:969", || {
-                                    format!("snowflake data type: {}, raw value: nil", meta.r#type)
-                                }, None);
+                                push_event(
+                                    &lg,
+                                    &mut out.events,
+                                    pos,
+                                    crate::log::DEBUG,
+                                    "converter.go:969",
+                                    || {
+                                        format!(
+                                            "snowflake data type: {}, raw value: nil",
+                                            meta.r#type
+                                        )
+                                    },
+                                    None,
+                                );
                                 row.push(None);
                             }
                             Some(v) => {
@@ -997,7 +1046,15 @@ impl Conn {
                 break;
             }
             let pos = out.rows.len();
-            let got = match self.wait_chunk(&mut fetcher, k, pos, &mut out.events, &headers, chunk_header_given, &rowtype)? {
+            let got = match self.wait_chunk(
+                &mut fetcher,
+                k,
+                pos,
+                &mut out.events,
+                &headers,
+                chunk_header_given,
+                &rowtype,
+            )? {
                 Ok(b) => b,
                 Err(e) => {
                     out.err = Some(go(format!("checking for error: {e}")));
@@ -1005,18 +1062,36 @@ impl Conn {
                 }
             };
             // kick off the next download
-            self.schedule(&mut fetcher, &headers, chunk_header_given, &rowtype, Some((pos, &mut out.events)))?;
+            self.schedule(
+                &mut fetcher,
+                &headers,
+                chunk_header_given,
+                &rowtype,
+                Some((pos, &mut out.events)),
+            )?;
             batch = got;
             batch_converted = arrow;
             k += 1;
         }
         let pos = out.rows.len();
-        push_event(&lg, &mut out.events, pos, crate::log::DEBUG, "chunk_downloader.go:239", || {
-            "no more data".into()
-        }, sid);
-        push_event(&lg, &mut out.events, pos, crate::log::DEBUG, "rows.go:259", || {
-            format!("[queryId: {query_id}] Rows.HasNextResultSet: false")
-        }, sid);
+        push_event(
+            &lg,
+            &mut out.events,
+            pos,
+            crate::log::DEBUG,
+            "chunk_downloader.go:239",
+            || "no more data".into(),
+            sid,
+        );
+        push_event(
+            &lg,
+            &mut out.events,
+            pos,
+            crate::log::DEBUG,
+            "rows.go:259",
+            || format!("[queryId: {query_id}] Rows.HasNextResultSet: false"),
+            sid,
+        );
         Ok(out)
     }
 
@@ -1037,7 +1112,14 @@ impl Conn {
         if f.next_schedule < f.n {
             let idx = f.next_schedule;
             f.next_schedule += 1;
-            log_at(&f.lg, &mut sink, crate::log::INFO, "chunk_downloader.go:153", format!("schedule chunk: {}", idx + 1), f.sid);
+            log_at(
+                &f.lg,
+                &mut sink,
+                crate::log::INFO,
+                "chunk_downloader.go:153",
+                format!("schedule chunk: {}", idx + 1),
+                f.sid,
+            );
             let o = self.download(f, idx, headers, chunk_header_given, rowtype, &mut sink)?;
             f.outcomes[idx] = Some(o);
         } else {
@@ -1072,7 +1154,14 @@ impl Conn {
     ) -> Result<std::result::Result<Vec<Vec<Option<String>>>, String>> {
         let lg = f.lg.clone();
         let sid = f.sid;
-        log_at(&lg, sink, crate::log::INFO, "chunk_downloader.go:395", format!("download start chunk: {}", idx + 1), sid);
+        log_at(
+            &lg,
+            sink,
+            crate::log::INFO,
+            "chunk_downloader.go:395",
+            format!("download start chunk: {}", idx + 1),
+            sid,
+        );
         let timer = Instant::now();
         // The download's own lines (retries, conversions) go where the reader is.
         let (o, evs) = crate::log::collect(sink.is_some(), || {
@@ -1082,7 +1171,11 @@ impl Conn {
                 let mut keys: Vec<&String> = headers.iter().map(|(k, _)| k).collect();
                 keys.sort();
                 for k in keys {
-                    lg.debug("chunk_downloader.go:415", &format!("adding header: {k}"), sid);
+                    lg.debug(
+                        "chunk_downloader.go:415",
+                        &format!("adding header: {k}"),
+                        sid,
+                    );
                 }
             }
             self.fetch_chunk(
@@ -1152,30 +1245,56 @@ impl Conn {
         let sid = f.sid;
         loop {
             if let Some(Ok(rows)) = f.outcomes.get(k).cloned().flatten() {
-                push_event(&lg, events, pos, crate::log::DEBUG, "chunk_downloader.go:230", || {
-                    format!("ready: chunk {}", k + 1)
-                }, sid);
+                push_event(
+                    &lg,
+                    events,
+                    pos,
+                    crate::log::DEBUG,
+                    "chunk_downloader.go:230",
+                    || format!("ready: chunk {}", k + 1),
+                    sid,
+                );
                 return Ok(Ok(rows));
             }
-            push_event(&lg, events, pos, crate::log::DEBUG, "chunk_downloader.go:218", || {
-                format!("waiting for chunk idx: {}/{}", k + 1, f.n)
-            }, sid);
+            push_event(
+                &lg,
+                events,
+                pos,
+                crate::log::DEBUG,
+                "chunk_downloader.go:218",
+                || format!("waiting for chunk idx: {}/{}", k + 1, f.n),
+                sid,
+            );
             let Some((idx, e)) = f.errors.pop_front() else {
                 // Nothing downloads and nothing failed: Go waits for ever. Not reachable
                 // here: every scheduled download has finished with rows or an error.
-                return Err(crate::errors::internal("waiting for a chunk that is not downloading"));
+                return Err(crate::errors::internal(
+                    "waiting for a chunk that is not downloading",
+                ));
             };
             if f.error_counter >= 5 {
-                push_event(&lg, events, pos, crate::log::WARN, "chunk_downloader.go:179", || {
-                    format!("chunk idx: {idx}, err: {e}. no further retry")
-                }, sid);
+                push_event(
+                    &lg,
+                    events,
+                    pos,
+                    crate::log::WARN,
+                    "chunk_downloader.go:179",
+                    || format!("chunk idx: {idx}, err: {e}. no further retry"),
+                    sid,
+                );
                 return Ok(Err(e));
             }
             f.error_counter += 1;
             let counter = f.error_counter;
-            push_event(&lg, events, pos, crate::log::WARN, "chunk_downloader.go:191", || {
-                format!("chunk idx: {idx}, err: {e}. retrying ({counter}/5)...")
-            }, sid);
+            push_event(
+                &lg,
+                events,
+                pos,
+                crate::log::WARN,
+                "chunk_downloader.go:191",
+                || format!("chunk idx: {idx}, err: {e}. retrying ({counter}/5)..."),
+                sid,
+            );
             let mut sink = Some((pos, &mut *events));
             let o = self.download(f, idx, headers, chunk_header_given, rowtype, &mut sink)?;
             f.outcomes[idx] = Some(o);
@@ -1263,27 +1382,35 @@ impl Conn {
                 None => "peeking for gzip magic bytes: EOF".to_string(),
             }));
         }
-        let data = if body[0] == 0x1f && body[1] == 0x8b {
-            // gzip.NewReader reads the 10-byte header first.
-            if body.len() < 10 && resp.body_err.is_none() {
-                return Ok(Err("creating gzip reader: unexpected EOF".to_string()));
+        // A gzip body (gzip.NewReader over the buffered body): what it inflates before an
+        // error, and the error the decoder then reads (Go's gzip/flate texts; a body read
+        // error where the gzip stream needed more bytes).
+        let (data, gz_err): (Vec<u8>, Option<Error>) = if body[0] == 0x1f && body[1] == 0x8b {
+            let (out, err) = crate::transport::gunzip_go(body);
+            match err {
+                None => (out, resp.body_err.clone()),
+                Some(crate::transport::GzErr::Header(m)) => {
+                    let m = match (&resp.body_err, m == "unexpected EOF") {
+                        (Some(Error::Go(e)), true) => e.clone(),
+                        _ => m,
+                    };
+                    return Ok(Err(format!("creating gzip reader: {m}")));
+                }
+                Some(crate::transport::GzErr::Truncated) => (
+                    out,
+                    Some(
+                        resp.body_err
+                            .clone()
+                            .unwrap_or_else(|| go("unexpected EOF")),
+                    ),
+                ),
+                Some(crate::transport::GzErr::Data(m)) => (out, Some(go(m))),
             }
-            if body.len() >= 10 && body[2] != 8 {
-                return Ok(Err("creating gzip reader: gzip: invalid header".to_string()));
-            }
-            if resp.body_err.is_some() {
-                return Err(unsupported(
-                    "a gzip result chunk cut short (flate's errors)",
-                ));
-            }
-            crate::transport::gunzip(body).map_err(|e| {
-                unsupported(format!("gzip result chunk (Go's gzip/flate texts): {e}"))
-            })?
         } else {
-            body.clone()
+            (body.clone(), resp.body_err.clone())
         };
         if arrow {
-            let body_err = match &resp.body_err {
+            let body_err = match &gz_err {
                 None => None,
                 Some(Error::Go(m)) => Some(m.as_str()),
                 Some(u) => return Err(u.clone()),
@@ -1300,7 +1427,7 @@ impl Conn {
             return Ok(r);
         }
         let start = Instant::now();
-        let r = json_chunk_rows(&data, resp.body_err.as_ref())?;
+        let r = json_chunk_rows(&data, gz_err.as_ref())?;
         if r.is_ok() {
             log_decoded(&lg, row_count, size, start, idx, sid);
         }
@@ -1320,11 +1447,7 @@ impl Conn {
             Ok(s) => s,
             Err(m) => return Ok(Err(ArrowErr::Reader(m))),
         };
-        if stream.fields.len() != rowtype.len() {
-            return Err(unsupported(
-                "Arrow schema width differs from the row type (gosnowflake panics)",
-            ));
-        }
+        let lg = self.rest.logger.clone();
         let session = crate::convert::Session {
             timezone: self.param("timezone"),
         };
@@ -1336,14 +1459,49 @@ impl Conn {
                 scale: c.scale,
             })
             .collect();
-        let mut rows = Vec::new();
+        // decodeArrowChunk
+        lg.debug("arrow_chunk.go:24", "Arrow Decoder", None);
+        let mut rows: Vec<Vec<Option<String>>> = Vec::new();
         for batch in &stream.batches {
             let n = batch.first().map_or(0, crate::arrow::Column::len);
+            lg.debug(
+                "arrow_chunk.go:32",
+                &format!("rows in current record: {n}"),
+                None,
+            );
             let start = rows.len();
             rows.extend((0..n).map(|_| Vec::with_capacity(batch.len())));
-            for (col, meta) in batch.iter().zip(&metas) {
+            for (k, col) in batch.iter().enumerate() {
+                // rowType[colIdx]: Go indexes the row type with the record's columns.
+                let Some(meta) = metas.get(k) else {
+                    return Err(Error::Unsupported(godiag::crash::index_out_of_range(
+                        k,
+                        metas.len(),
+                    )));
+                };
+                // arrowToValues
+                if col.len() != n {
+                    return Ok(Err(ArrowErr::Decode(
+                        "array interface length mismatch".into(),
+                    )));
+                }
+                lg.debug(
+                    "converter.go:1574",
+                    &format!(
+                        "snowflake data type: {}, arrow data type: {}",
+                        meta.r#type,
+                        col.ty.go_string()
+                    ),
+                    None,
+                );
                 for r in 0..n {
-                    match crate::convert::arrow_cell(meta, col, r, &session) {
+                    let (res, evs) = crate::log::collect(true, || {
+                        crate::convert::arrow_cell(meta, col, r, &session)
+                    });
+                    for e in evs {
+                        lg.emit(&e);
+                    }
+                    match res {
                         Ok(cell) => rows[start + r].push(cell),
                         Err(Error::Go(m)) => return Ok(Err(ArrowErr::Decode(m))),
                         Err(e) => return Err(e),
@@ -1351,6 +1509,11 @@ impl Conn {
                 }
             }
         }
+        lg.debug(
+            "arrow_chunk.go:51",
+            &format!("The number of chunk rows: {}", rows.len()),
+            None,
+        );
         if let Some(e) = stream.err {
             return Ok(Err(ArrowErr::Decode(e)));
         }
@@ -1365,9 +1528,10 @@ enum ArrowErr {
     Decode(String),
 }
 
-/// `decodeChunk` for JSON: `[` + body + `]` decoded as `[][]*string` by `json.Decoder`
-/// (Go's syntax and type error texts; a body read error, when the decoder needs bytes past
-/// it, as `reading body: ...`), wrapped in `decoding json: `.
+/// `decodeChunk` for JSON: `[` + body + `]` decoded as `[][]*string` by `json.Decoder` in a
+/// loop until `io.EOF` (a later value replaces the rows), with Go's syntax and type error
+/// texts; a body read error (when the decoder needs bytes past it) is `reading body: ...`;
+/// all wrapped in `decoding json: `. A `null` row is a row without cells.
 fn json_chunk_rows(
     body: &[u8],
     read_err: Option<&Error>,
@@ -1379,76 +1543,87 @@ fn json_chunk_rows(
     if complete {
         wrapped.push(b']');
     }
-    let (start, end) = match gojsonc::decoder_first_value(&wrapped) {
-        Ok(r) => r,
-        Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-            return Err(unsupported(
-                "a JSON syntax error text Go quotes with Unicode tables",
-            ));
+    let read_err_text = || -> Result<String> {
+        match read_err {
+            Some(Error::Go(e)) => Ok(format!("decoding json: reading body: {e}")),
+            Some(u) => Err(u.clone()),
+            None => Ok("decoding json: unexpected EOF".to_string()),
         }
-        Err(m) if !complete && (m == "unexpected EOF" || m == "EOF") => {
-            return match read_err {
-                Some(Error::Go(e)) => Ok(Err(format!("decoding json: reading body: {e}"))),
-                Some(u) => Err(u.clone()),
-                None => Ok(Err(format!("decoding json: {m}"))),
-            };
-        }
-        Err(m) => return Ok(Err(format!("decoding json: {m}"))),
     };
-    if !complete
-        || wrapped[end..]
+    let mut out: Vec<Vec<Option<String>>> = Vec::new();
+    let mut pos = 0usize;
+    loop {
+        let rest = &wrapped[pos..];
+        if rest
             .iter()
-            .any(|c| !matches!(c, b' ' | b'\t' | b'\n' | b'\r'))
-    {
-        return Err(unsupported(
-            "data after a JSON result chunk's rows (a second Decode)",
-        ));
-    }
-    let node = gojsonc::parse_valid(&wrapped[start..end]);
-    let gojsonc::Kind::Array(rows) = node.kind else {
-        return Err(unsupported("JSON result chunk is not an array"));
-    };
-    let kind = |n: &gojsonc::Node| n.value_name();
-    let mut out = Vec::with_capacity(rows.len());
-    let mut first: Option<String> = None;
-    for (i, r) in rows.into_iter().enumerate() {
-        match r.kind {
-            gojsonc::Kind::Array(cells) => {
-                let mut row = Vec::with_capacity(cells.len());
-                for (j, c) in cells.iter().enumerate() {
-                    match &c.kind {
-                        gojsonc::Kind::Null => row.push(None),
-                        gojsonc::Kind::String(s) => row.push(Some(s.clone())),
-                        _ => {
-                            first.get_or_insert_with(|| {
-                                format!(
-                                    "json: cannot unmarshal {} into .{i}.{j} of type string",
-                                    kind(c)
-                                )
-                            });
-                            row.push(None);
+            .all(|c| matches!(c, b' ' | b'\t' | b'\n' | b'\r'))
+        {
+            // io.EOF (or the body's read error when it ended early).
+            if complete {
+                return Ok(Ok(out));
+            }
+            return Ok(Err(read_err_text()?));
+        }
+        let (start, end) = match gojsonc::decoder_first_value(rest) {
+            Ok(r) => r,
+            Err(m) if !complete && (m == "unexpected EOF" || m == "EOF") => {
+                return Ok(Err(read_err_text()?));
+            }
+            Err(m) => return Ok(Err(format!("decoding json: {m}"))),
+        };
+        let node = gojsonc::parse_valid(&rest[start..end]);
+        pos += end;
+        let kind = |n: &gojsonc::Node| n.value_name();
+        let top = kind(&node);
+        let rows = match node.kind {
+            gojsonc::Kind::Array(rows) => rows,
+            gojsonc::Kind::Null => Vec::new(),
+            _ => {
+                return Ok(Err(format!(
+                    "decoding json: json: cannot unmarshal {top} into Go value of type [][]*string"
+                )));
+            }
+        };
+        let mut value = Vec::with_capacity(rows.len());
+        let mut first: Option<String> = None;
+        for (i, r) in rows.into_iter().enumerate() {
+            match r.kind {
+                gojsonc::Kind::Array(cells) => {
+                    let mut row = Vec::with_capacity(cells.len());
+                    for (j, c) in cells.iter().enumerate() {
+                        match &c.kind {
+                            gojsonc::Kind::Null => row.push(None),
+                            gojsonc::Kind::String(s) => row.push(Some(s.clone())),
+                            _ => {
+                                first.get_or_insert_with(|| {
+                                    format!(
+                                        "json: cannot unmarshal {} into .{i}.{j} of type string",
+                                        kind(c)
+                                    )
+                                });
+                                row.push(None);
+                            }
                         }
                     }
+                    value.push(row);
                 }
-                out.push(row);
-            }
-            gojsonc::Kind::Null => {
-                return Err(unsupported("a null row in a JSON result chunk"));
-            }
-            _ => {
-                first.get_or_insert_with(|| {
-                    format!(
-                        "json: cannot unmarshal {} into .{i} of type []*string",
-                        kind(&r)
-                    )
-                });
+                // A null row: a nil []*string.
+                gojsonc::Kind::Null => value.push(Vec::new()),
+                _ => {
+                    first.get_or_insert_with(|| {
+                        format!(
+                            "json: cannot unmarshal {} into .{i} of type []*string",
+                            kind(&r)
+                        )
+                    });
+                }
             }
         }
+        if let Some(e) = first {
+            return Ok(Err(format!("decoding json: {e}")));
+        }
+        out = value;
     }
-    if let Some(e) = first {
-        return Ok(Err(format!("decoding json: {e}")));
-    }
-    Ok(Ok(out))
 }
 
 /// The chunk downloader's state (`snowflakeChunkDownloader`): the downloads made, the errors
@@ -1509,13 +1684,13 @@ fn log_at(
 
 /// `rows.Next(dest)` into database/sql's reused `dest`: the row's values, and the previous
 /// row's values (nil at first) where the row has fewer cells than the row type.
-fn fill_row(r: Vec<Option<String>>, prev: &mut Vec<Option<String>>) -> Vec<Option<String>> {
+fn fill_row(r: Vec<Option<String>>, prev: &mut [Option<String>]) -> Vec<Option<String>> {
     for (i, v) in r.into_iter().enumerate() {
         if let Some(slot) = prev.get_mut(i) {
             *slot = v;
         }
     }
-    prev.clone()
+    prev.to_vec()
 }
 
 /// `decodeChunk`'s line after a chunk decoded.
@@ -1636,7 +1811,14 @@ fn heartbeat_main(rest: &Rest) -> Result<()> {
         return Ok(());
     }
     rest.read_body_or_log(&resp, "heartbeat.go:121", sid)?;
-    rest.log_http_failure("heartbeat.go:124", "heartbeat.go:125", &resp, &url, sid, true);
+    rest.log_http_failure(
+        "heartbeat.go:124",
+        "heartbeat.go:125",
+        &resp,
+        &url,
+        sid,
+        true,
+    );
     Err(SnowflakeError::with_state(
         crate::errors::ERR_FAILED_TO_HEARTBEAT,
         crate::errors::SQL_STATE_CONNECTION_FAILURE,

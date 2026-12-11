@@ -27,7 +27,7 @@ pub struct SsoProvider {
 }
 
 fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
-    Err(OpError::Unsupported(m.into()))
+    Err(crate::client::failure(m))
 }
 
 fn go<T>(t: impl Into<String>) -> OpResult<T> {
@@ -74,15 +74,15 @@ fn load_cached_token(path: &str) -> OpResult<Token> {
         Err(schema_rs::Error::Unsupported(u)) => return unsupported(u),
     };
     if let Err(t) = gojson::check_valid(&b) {
-        if t == gojson::UNSUPPORTED_SYNTAX {
-            return unsupported("a JSON syntax error text that is not reproduced");
-        }
         return go(format!("failed to parse cached SSO token file, {t}"));
     }
     let mut t = Token::default();
     let node = gojson::parse_valid(&b);
-    // token.UnmarshalJSON: a document that is not an object is ignored (empty token).
-    if let Kind::Object(members) = node.kind {
+    // token.UnmarshalJSON: a document that is not an object, or one json.Unmarshal into a
+    // map[string]interface{} rejects (a number beyond float64), is ignored (empty token).
+    if let Kind::Object(members) = node.kind
+        && !members.iter().any(|(_, v)| overflows_float64(v))
+    {
         // Go ranges over a map and returns the first bad field it meets, so with more than one
         // the reported field differs between runs. The port takes them in the order the map
         // was filled (document order; a repeated key keeps its first slot and its last
@@ -111,15 +111,14 @@ fn load_cached_token(path: &str) -> OpResult<Token> {
                 "clientSecret" => as_str(&v).map(|s| t.client_secret = s),
                 "expiresAt" => match as_str(&v) {
                     Ok(s) => match crate::endpointcreds::parse_rfc3339(&s) {
-                        Some(n) => {
+                        Ok(n) => {
                             t.expires_at = Some(n);
                             Ok(())
                         }
-                        None => {
-                            return unsupported(format!(
-                                "an expiresAt Go's time.Parse may reject ({s})"
-                            ));
-                        }
+                        Err(e) => Err(format!(
+                            "field {}, expected RFC3339 timestamp: {e}",
+                            crate::awscfg::go_quote(&k).unwrap_or_default()
+                        )),
                     },
                     Err(e) => Err(e),
                 },
@@ -153,16 +152,31 @@ fn rfc3339(n: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z")
 }
 
+/// Whether a decoded `interface{}` value holds a number `float64` cannot hold.
+fn overflows_float64(n: &Node) -> bool {
+    match &n.kind {
+        Kind::Number(lit) => !lit.parse::<f64>().is_ok_and(f64::is_finite),
+        Kind::Array(a) => a.iter().any(overflows_float64),
+        Kind::Object(m) => m.iter().any(|(_, v)| overflows_float64(v)),
+        _ => false,
+    }
+}
+
 /// `json.Marshal` of a decoded `interface{}` value (maps with sorted keys).
 fn marshal_node(out: &mut String, n: &Node) -> OpResult<()> {
     match &n.kind {
         Kind::Null => out.push_str("null"),
         Kind::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Kind::Number(_) => {
-            return unsupported(
-                "a numeric unknown field in the SSO token cache (Go re-encodes float64)",
-            );
-        }
+        // An unknown field decoded into interface{}: a float64, re-encoded by json.Marshal
+        // (a number that overflows float64 already failed the decode in Go).
+        Kind::Number(lit) => match lit.parse::<f64>() {
+            Ok(f) if f.is_finite() => out.push_str(&goslog::any::format_float(f)),
+            _ => {
+                return unsupported(format!(
+                    "json: cannot unmarshal number {lit} into Go value of type float64"
+                ));
+            }
+        },
         Kind::String(s) => gojson::append_string(out, s),
         Kind::Array(a) => {
             out.push('[');
@@ -240,7 +254,7 @@ fn marshal_token(t: &Token) -> OpResult<String> {
 fn path_err(e: schema_rs::Error) -> OpError {
     match e {
         schema_rs::Error::Go(t) => OpError::Go(GoError::text(t)),
-        schema_rs::Error::Unsupported(u) => OpError::Unsupported(u),
+        schema_rs::Error::Unsupported(u) => crate::client::failure(u),
     }
 }
 
@@ -254,7 +268,7 @@ fn open_cache_tmp(name: &str, mode: u32) -> std::io::Result<std::fs::File> {
         .read(true)
         .write(true)
         .mode(mode)
-        .open(name)
+        .open(crate::env::os_path(name))
 }
 
 /// `os.OpenFile(name, O_CREATE|O_TRUNC|O_RDWR, mode)` on windows (`syscall.Open`): `OPEN_ALWAYS`
@@ -299,13 +313,6 @@ fn cache_file_mode(m: &std::fs::Metadata) -> u32 {
     }
 }
 
-/// Whether [`gosys::osfile::rename`] answers for the temporary file of `path` (`path.tmp-<ns>`,
-/// at most 20 more digits) and `path`.
-fn cache_rename_reproduced(path: &str) -> bool {
-    let tmp = format!("{path}.tmp-{}", i64::MAX);
-    gosys::osfile::rename_reproduced(&tmp, path)
-}
-
 /// `storeCachedToken`.
 fn store_cached_token(rt: &Runtime, path: &str, t: &Token, mode: u32) -> OpResult<()> {
     let tmp = format!("{path}.tmp-{}", rt.now());
@@ -319,26 +326,36 @@ fn store_cached_token(rt: &Runtime, path: &str, t: &Token, mode: u32) -> OpResul
             ));
         }
     };
-    if f.write_all(data.as_bytes()).is_err() {
-        return unsupported("a failed write of the SSO token cache");
+    if let Err(e) = f.write_all(data.as_bytes()) {
+        // f.Write's *PathError; Go then leaves the temporary file and reports the error.
+        return Err(prefix(
+            path_err(crate::awscfg::path_error("write", &tmp, &e)),
+            "failed to serialize cached SSO token, ",
+        ));
     }
     drop(f);
     // os.Rename (MoveFileExW on windows with Go's fixLongPath, gosys::osfile).
-    match gosys::osfile::rename(&tmp, path) {
-        Some(Ok(())) => {}
-        Some(Err(e)) => {
-            return Err(prefix(
-                unsupported_rename(&tmp, path, &e),
-                "failed to replace old cached SSO token file, ",
-            ));
-        }
-        None => return unsupported("os.Rename of a long path on windows (fixLongPath)"),
+    let renamed = if cfg!(windows) {
+        gosys::osfile::rename(&tmp, path).unwrap_or(Ok(()))
+    } else {
+        std::fs::rename(crate::env::os_path(&tmp), crate::env::os_path(path))
+    };
+    if let Err(e) = renamed {
+        return Err(prefix(
+            rename_error(&tmp, path, &e),
+            "failed to replace old cached SSO token file, ",
+        ));
     }
     Ok(())
 }
 
-fn unsupported_rename(from: &str, to: &str, e: &std::io::Error) -> OpError {
-    OpError::Unsupported(format!("rename {from} {to}: {e}"))
+/// `os.Rename`'s `*LinkError` text.
+fn rename_error(from: &str, to: &str, e: &std::io::Error) -> OpError {
+    let t = gosys::errno::io_errno_text(e).unwrap_or_else(|| e.to_string());
+    let (from, to) = (crate::env::shown(from), crate::env::shown(to));
+    OpError::Go(GoError::text(gosys::oserror::link_error_text(
+        "rename", &from, &to, &t,
+    )))
 }
 
 impl SsoProvider {
@@ -353,7 +370,8 @@ impl SsoProvider {
             sources,
         } = spec
         else {
-            return unsupported("not an SSO provider");
+            // (Callers pass the spec they matched on.)
+            return unsupported("internal error: not an SSO provider");
         };
         let home_ok = crate::awscfg::user_home_dir(&sso.sources_env).is_ok();
         Ok(SsoProvider {
@@ -390,18 +408,7 @@ impl SsoProvider {
         if t.client_secret.is_empty() || t.client_id.is_empty() || t.refresh_token.is_empty() {
             return go("cached SSO token is expired, or not present, and cannot be refreshed");
         }
-        // Where writing the refreshed token would decline, decline before the refresh request
-        // (the Go fallback would otherwise refresh a second time).
-        if !cache_rename_reproduced(&self.cached_token_filepath) {
-            return unsupported("os.Rename of a long path on windows (fixLongPath)");
-        }
-        // The same for the cached token's unknown fields (a number declines in
-        // `marshal_token`; the refresh changes only known fields).
-        if let Err(OpError::Unsupported(u)) = marshal_token(&t) {
-            return Err(OpError::Unsupported(u));
-        }
-        let model =
-            schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
+        let model = schema::model().ok_or_else(|| crate::client::failure(schema::BROKEN))?;
         let body = sjson::struct_of_strings(&[
             ("clientId", &t.client_id),
             ("clientSecret", &t.client_secret),
@@ -437,7 +444,7 @@ impl SsoProvider {
         t.access_token = out.str("accessToken").unwrap_or_default().to_string();
         t.expires_at = Some(rt.now() + expires_in * SECOND);
         t.refresh_token = out.str("refreshToken").unwrap_or_default().to_string();
-        let mode = match std::fs::metadata(&self.cached_token_filepath) {
+        let mode = match std::fs::metadata(crate::env::os_path(&self.cached_token_filepath)) {
             Ok(m) => cache_file_mode(&m),
             Err(e) => {
                 return Err(prefix(
@@ -469,7 +476,7 @@ impl SsoProvider {
                     ));
                 } else {
                     let cfg_home = crate::awscfg::user_home_dir(&self.sso_env())
-                        .map_err(|e| OpError::Unsupported(e.to_string()))?;
+                        .map_err(|e| crate::client::failure(e.to_string()))?;
                     sso_cache_file(&cfg_home, &self.start_url)
                 };
                 let t = load_cached_token(&path).map_err(|e| prefix(e, &format!("{INVALID}: ")))?;
@@ -479,8 +486,7 @@ impl SsoProvider {
                 t.access_token
             }
         };
-        let model =
-            schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
+        let model = schema::model().ok_or_else(|| crate::client::failure(schema::BROKEN))?;
         let mut query = vec![
             ("account_id".to_string(), self.account_id.clone()),
             ("role_name".to_string(), self.role_name.clone()),
@@ -510,9 +516,7 @@ impl SsoProvider {
         };
         let out = self.sso.invoke(rt, &req, &de)?;
         let Some(rc) = out.get("roleCredentials") else {
-            return unsupported(
-                "a GetRoleCredentials response without roleCredentials (Go dereferences nil)",
-            );
+            return Err(OpError::Unsupported(godiag::crash::nil_dereference()));
         };
         let s = |k: &str| rc.str(k).unwrap_or_default().to_string();
         Ok(Credentials {
@@ -564,5 +568,46 @@ mod tests {
             marshal_token(&t).expect("marshal"),
             "{\"accessToken\":\"a\\u003cb\",\"clientId\":\"c\",\"clientSecret\":\"s\",\"expiresAt\":\"1970-01-01T00:00:00Z\",\"region\":\"us-east-1\"}\n"
         );
+    }
+
+    /// A cached token whose expiresAt does not parse: Go's wrapped time.Parse error.
+    #[test]
+    fn cached_token_time_error_as_go() {
+        let dir = std::env::temp_dir().join(format!("awscore-sso-t-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let f = dir.join("t.json");
+        std::fs::write(&f, r#"{"accessToken":"a","expiresAt":"soon"}"#).expect("write");
+        let got = load_cached_token(f.to_str().unwrap_or_default());
+        let _ = std::fs::remove_dir_all(&dir);
+        match got {
+            Err(OpError::Go(g)) => assert_eq!(
+                g.to_string(),
+                "failed to parse cached SSO token file, field \"expiresAt\", expected RFC3339 timestamp: parsing time \"soon\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"soon\" as \"2006\""
+            ),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// A number beyond float64 makes json.Unmarshal into a map fail: Go's token
+    /// UnmarshalJSON then ignores the document.
+    #[test]
+    fn cached_token_overflow_is_ignored_as_go() {
+        let dir = std::env::temp_dir().join(format!("awscore-sso-o-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let f = dir.join("t.json");
+        std::fs::write(
+            &f,
+            r#"{"accessToken":"a","expiresAt":"2030-01-01T00:00:00Z","x":[1e999]}"#,
+        )
+        .expect("write");
+        let got = load_cached_token(f.to_str().unwrap_or_default());
+        let _ = std::fs::remove_dir_all(&dir);
+        match got {
+            Err(OpError::Go(g)) => assert_eq!(
+                g.to_string(),
+                "cached SSO token must contain accessToken and expiresAt fields"
+            ),
+            other => panic!("{other:?}"),
+        }
     }
 }

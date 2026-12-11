@@ -1,7 +1,7 @@
 //! Port of `drivers/mysql/mysql.go` and `drivers/mariadb/mariadb.go`.
 
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use regex::Regex;
 use schema_rs::{
@@ -31,7 +31,7 @@ static RE_AI: LazyLock<std::result::Result<Regex, regex::Error>> =
 
 fn re(r: &'static LazyLock<std::result::Result<Regex, regex::Error>>) -> Result<&'static Regex> {
     r.as_ref()
-        .map_err(|e| Error::Unsupported(format!("regex: {e}")))
+        .map_err(|e| Error::Go(format!("internal error: regex: {e}")))
 }
 
 /// Go's package-level `supportGeneratedColumn` and `supportCheckConstraint`. They start
@@ -61,10 +61,7 @@ static SUPPORT: Mutex<Support> = Mutex::new(Support {
 
 /// A snapshot of the process-wide flags [`Mysql::analyze`] uses.
 pub fn support() -> Result<Support> {
-    SUPPORT
-        .lock()
-        .map(|g| *g)
-        .map_err(|_| Error::Unsupported("support flags lock poisoned".into()))
+    Ok(*SUPPORT.lock().unwrap_or_else(PoisonError::into_inner))
 }
 
 /// The `drivers.Option`s of the MySQL driver.
@@ -106,7 +103,7 @@ impl Mysql {
 
     /// What `datasource.Analyze` does for a `mysql` dburl driver: `dburl.Open` (go-sql-driver
     /// `ParseDSN` of the driver DSN dburl generated, e.g. `root:pass@tcp(host:3306)/db`) and
-    /// `db.Ping()`, then `mysql.New`. See [`crate::dsn`] for the DSNs that are `Unsupported`.
+    /// `db.Ping()`, then `mysql.New`.
     pub fn open(driver_dsn: &str, opts: Options) -> Result<Self> {
         Ok(Self::new(connect(driver_dsn)?, opts))
     }
@@ -123,17 +120,13 @@ impl Mysql {
 
     /// Go `m.db`.
     fn pool(&self) -> Result<MutexGuard<'_, Pool>> {
-        self.pool
-            .lock()
-            .map_err(|_| Error::Unsupported("connection pool lock poisoned".into()))
+        Ok(self.pool.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     /// Go `Analyze`, with Go's process-wide `supportGeneratedColumn` /
     /// `supportCheckConstraint` flags (see [`Support`]).
     pub fn analyze(&self, s: &mut Schema) -> Result<()> {
-        let mut guard = SUPPORT
-            .lock()
-            .map_err(|_| Error::Unsupported("support flags lock poisoned".into()))?;
+        let mut guard = SUPPORT.lock().unwrap_or_else(PoisonError::into_inner);
         self.analyze_with_support(s, &mut guard)
     }
 
@@ -145,7 +138,19 @@ impl Mysql {
     /// second connection (a full go-sql-driver connect) at the first such query and reuses
     /// it afterwards: its errors (e.g. `max_user_connections`) and log lines happen there.
     /// The same second connection is opened at the same point and serves those queries.
+    ///
+    /// Text that is not UTF-8 in the catalog is carried as Go's bytes (ADR-018).
     pub fn analyze_with_support(&self, s: &mut Schema, support: &mut Support) -> Result<()> {
+        crate::gobytes::take_go_bytes();
+        let r = self.analyze_inner(s, support);
+        let saw = crate::gobytes::take_go_bytes();
+        if crate::gobytes::go_bytes_gate(saw, r.as_ref().err())? {
+            s.set_holds_go_bytes(true);
+        }
+        r
+    }
+
+    fn analyze_inner(&self, s: &mut Schema, support: &mut Support) -> Result<()> {
         let mut pool = self.pool()?;
         let d = info(&mut pool, self.maria_mode)?;
         let database_version = d.database_version.clone();
@@ -518,8 +523,10 @@ impl Mysql {
             .collect();
         let prefix = format!("{}.", s.name);
         for t in views {
-            let names = crate::ddl::parse_referenced_tables(s.table(t).def.clone())
-                .map_err(|e| Error::Unsupported(format!("ddl.ParseReferencedTables: {e}")))?;
+            let names =
+                crate::ddl::parse_referenced_tables(s.table(t).def.clone()).map_err(|e| {
+                    Error::Go(format!("internal error: ddl.ParseReferencedTables: {e}"))
+                })?;
             for rts in names {
                 let trimmed = rts.strip_prefix(&prefix).unwrap_or(&rts);
                 let rt = match s.find_table_by_name(trimmed) {
@@ -546,10 +553,15 @@ impl Mysql {
 
 /// `dburl.Open(url)` (go-sql-driver `ParseDSN`) + `db.Ping()`.
 fn connect(driver_dsn: &str) -> Result<Conn> {
-    let cfg = parse_dsn(driver_dsn)?;
-    let mut conn = Conn::connect(&cfg)?;
-    conn.ping()?;
-    Ok(conn)
+    let r = (|| {
+        let cfg = parse_dsn(driver_dsn)?;
+        let mut conn = Conn::connect(&cfg)?;
+        conn.ping()?;
+        Ok(conn)
+    })();
+    // ADR-018: an error text with Go's bytes (a server message that is not UTF-8).
+    crate::gobytes::go_bytes_gate(false, r.as_ref().err())?;
+    r
 }
 
 /// `defaultMaxIdleConns`.
@@ -609,7 +621,13 @@ impl Pool {
     fn query(&mut self, mut f: impl FnMut(&mut Conn) -> Result<Rows>) -> Result<(Conn, Rows)> {
         for attempt in 0..=MAX_BAD_CONN_RETRIES {
             let mut c = if attempt < MAX_BAD_CONN_RETRIES {
-                self.get()?
+                match self.get() {
+                    Ok(c) => c,
+                    // `ResetSession` found the idle connection dead: database/sql closed it
+                    // and retries.
+                    Err(Error::Go(t)) if t == ERR_BAD_CONN => continue,
+                    Err(e) => return Err(e),
+                }
             } else {
                 Conn::connect(&self.cfg)?
             };

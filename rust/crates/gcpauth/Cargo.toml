@@ -18,14 +18,28 @@ gohttp = ["dep:gohttp"]
 [dependencies]
 schema-rs = { path = "../../schema-rs" }
 gonet = { path = "../gonet" }
+# user.Current's home directory, filepath on windows.
+gosys = { path = "../gosys" }
+# Executable credential sources (ADR-020): Go's child setup and texts.
+goexec = { path = "../goexec" }
+# Go panics on the paths where Go crashes (D7).
+godiag = { path = "../godiag" }
 gojson = { path = "../gojson" }
 goslog = { path = "../goslog" }
+# Go's time.Parse (non-ASCII timestamps), crypto-free.
+tbls-expr = { path = "../tbls-expr" }
 gohttp = { path = "../gohttp", optional = true }
 # RS256 (RSASSA-PKCS1-v1_5 with SHA-256) for service-account JWTs: RustCrypto, pure Rust.
 rsa = { version = "0.9", default-features = false, features = ["std", "u64_digit"] }
 sha2 = { version = "0.10", default-features = false, features = ["oid"] }
 rand_core = { version = "0.6", default-features = false, features = ["getrandom"] }
 base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+# ECDSA keys internal.ParseKey accepts (service account keys on P-224/P-256/P-384/P-521,
+# gdch ES256): RustCrypto, pure Rust; P-256..P-521 the versions gohttp already uses.
+p224 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+p384 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+p521 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 
 [lints.rust]
 unsafe_code = "forbid"

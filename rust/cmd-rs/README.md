@@ -27,3 +27,35 @@ cross-cutting behaviour of the command layer.
   the verifier turned the `doc` decline into 5 `crashdoc` cases: 31 approved
   deviations (crash first line, one of Go's map orders, DEBUG), 3 identical, 1 expected
   decline, 0 mismatched).
+
+## Wave 11 package P1 (2026-12-11): no Go fallback in the command layer
+
+- Every command prints a database's text that is not UTF-8 as Go's bytes (ADR-018 applied:
+  `allow_go_bytes`, error texts as bytes): `out`, `doc`, `diff`, and now `ls` (go-runewidth
+  widths and `match_bytes` patterns on Go's bytes), `lint` and `coverage` (table and JSON).
+- Escaped runs (`config_rs::argbytes`, arguments/environment/working directory that are not
+  UTF-8): no per-flag guard any more. `--when` is evaluated on bytes
+  (`cmdutil::when_outcome_bytes`), `--table`/`--include`/`--exclude`/`--label` patterns are
+  bytes, `out -t config` and `diff` print byte DSNs and doc paths (`diff` walks a byte doc
+  path), `doc --base-url` of bytes, a `json://` doc path that reads as JSON text, external
+  drivers get `TBLS_DSN` as bytes. A schema with real U+10FF80..U+10FFFF text in such a run is
+  put into the escape convention first (`gobytes::to_go_bytes`) so file names keep its bytes.
+- `RLIMIT_FSIZE`: no decline for `doc` and `out -t xlsx`; EFBIG is an ordinary write error
+  (`write <path>: file too large`, exit 1) where the command writes. `-o` open/write errors
+  of every errno are Go's `*PathError` texts (`gosys`).
+- `golog::init` cannot fail: `DATABRICKS_LOG_LEVEL` with stdout on a terminal prints
+  zerolog's `ConsoleWriter` line, and the time is Go's `time.Local` from
+  `tbls_expr::gotime` (zoneinfo directories, Go's embedded tzdata, UTC when unreadable).
+- SQL Server/Azure AD environment values that are not UTF-8 are read with U+FFFD (Go would
+  send the bytes; no valid tenant, client id or secret holds such bytes).
+- Left (cross-package): a SQLite path that is not UTF-8 in an escaped run stops
+  (`source.rs`) until drivers-sqlite-rs opens Go's bytes of the file name
+  (`open.rs`: `parse_uri(&schema_rs::gostr::unescape(name))`); `doc` write errors are
+  `Unsupported` in output-md-rs (cmd-rs turns `write <path>: <io error>` into Go's text); the
+  SQLite stop reaches the front door's `unanswered` (Go until app lift).
+- Proof: `tests/probes/w11_p1_probe.py` (front door vs `./tbls`, 88 cases, 86 identical: golog JSON/
+  ConsoleWriter/zones, `__complete` and `--when` with bytes, real escape-range text,
+  `${VAR}` bytes, byte paths in `ls`/`diff`/`out -t config`/`doc`, a non-UTF-8 working
+  directory, `ls`/`lint`/`coverage`/`out`/`doc`/`diff` and byte patterns over the
+  `bytes_dbs.py` SQLite databases, RLIMIT_FSIZE writes); unit tests `golog::tests`,
+  `gobytes::tests`.

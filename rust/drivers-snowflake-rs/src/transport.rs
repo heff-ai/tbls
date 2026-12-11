@@ -1,16 +1,16 @@
 //! The HTTP round trip gosnowflake's `http.Client` makes, behind a trait.
 //!
-//! [`PlainHttp`] speaks HTTP/1.1 over `std::net` for `http://` URLs (local servers,
-//! `protocol=http`), the way Go's `http.Transport` does for what gosnowflake sends:
-//! header order, `Accept-Encoding: gzip` with transparent decompression, Go's dial error
-//! texts (through `gonet`) and `*url.Error` wrapping. `https://` needs TLS, which
-//! [`PlainHttp`] does not have: it answers `Unsupported` (see the crate README).
+//! [`GoHttp`] (on gohttp) is the transport tbls uses. [`PlainHttp`] is a test double for
+//! the replay suite: HTTP/1.1 over `std::net` for `http://` URLs, the way Go's
+//! `http.Transport` does for what gosnowflake sends (header order, `Accept-Encoding: gzip`
+//! with transparent decompression, Go's dial error texts through `gonet`, `*url.Error`
+//! wrapping). What it does not cover (TLS, proxies, other URL forms) is an internal error.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
-use crate::errors::{Error, Result, go, unsupported};
+use crate::errors::{Error, Result, go, internal, unsupported};
 
 /// One request as `http.NewRequest` + gosnowflake's headers build it.
 #[derive(Debug, Clone)]
@@ -35,7 +35,7 @@ pub struct HttpResponse {
     /// What reading the body gave before `body_err` (all of it when that is `None`).
     pub body: Vec<u8>,
     /// Reading the body failed after `body` (Go's `Read` error, as the caller sees it when
-    /// it reads that far): `Error::Go(text)` or `Error::Unsupported`.
+    /// it reads that far): `Error::Go(text)` (or a shared crate's decline, passed through).
     pub body_err: Option<Error>,
 }
 
@@ -62,7 +62,8 @@ pub enum TransportError {
     /// The `err.Error()` text of the `*url.Error` (`Post "<url>": <cause>`), and whether
     /// the cause is a timeout.
     Go { text: String, timeout: bool },
-    /// Not reproduced.
+    /// A decline passed through from a shared crate (gohttp / gonet `Unsupported`); this
+    /// crate creates none itself.
     Unsupported(String),
 }
 
@@ -110,7 +111,7 @@ pub struct Target {
 pub fn parse_target(url: &str) -> Result<Target> {
     let (scheme, rest) = url
         .split_once("://")
-        .ok_or_else(|| unsupported(format!("URL without a scheme: {url}")))?;
+        .ok_or_else(|| internal(format!("URL without a scheme: {url}")))?;
     let (authority, path) = match rest.find('/') {
         Some(i) => (&rest[..i], &rest[i..]),
         None => match rest.find('?') {
@@ -119,22 +120,20 @@ pub fn parse_target(url: &str) -> Result<Target> {
         },
     };
     if authority.contains('@') || authority.starts_with('[') {
-        return Err(unsupported(format!(
-            "URL host form not handled: {authority}"
-        )));
+        return Err(internal(format!("URL host form not handled: {authority}")));
     }
     let (host, port) = match authority.rsplit_once(':') {
         Some((h, p)) => (
             h.to_string(),
             p.parse::<u16>()
-                .map_err(|_| unsupported(format!("URL port not handled: {authority}")))?,
+                .map_err(|_| internal(format!("URL port not handled: {authority}")))?,
         ),
         None => (
             authority.to_string(),
             match scheme {
                 "http" => 80,
                 "https" => 443,
-                _ => return Err(unsupported(format!("URL scheme {scheme}"))),
+                _ => return Err(internal(format!("URL scheme {scheme}"))),
             },
         ),
     };
@@ -169,7 +168,7 @@ fn check_no_proxy(t: &Target) -> std::result::Result<(), TransportError> {
     }
     for k in ["HTTP_PROXY", "http_proxy", "REQUEST_METHOD"] {
         if std::env::var_os(k).is_some_and(|v| !v.is_empty()) {
-            return Err(TransportError::Unsupported(format!(
+            return Err(plain(format!(
                 "{k} is set: Go's ProxyFromEnvironment (with NO_PROXY) is not reproduced for http:// URLs"
             )));
         }
@@ -336,7 +335,11 @@ pub fn log_base_transport(
     );
     let min = min_tls_version()?;
     if min != 0 {
-        let name = if min == gohttp::tls::VERSION_TLS13 { "1.3" } else { "1.2" };
+        let name = if min == gohttp::tls::VERSION_TLS13 {
+            "1.3"
+        } else {
+            "1.2"
+        };
         lg.debug(
             "min_tls_version.go:66",
             &format!("Setting minimum TLS version to {name} (from SNOWFLAKE_MIN_TLS_VERSION)"),
@@ -395,16 +398,28 @@ pub fn log_create_transport(
         return Ok(());
     }
     if crl {
-        lg.debug("transport.go:203", "createTransport: will perform CRL validation", None);
+        lg.debug(
+            "transport.go:203",
+            "createTransport: will perform CRL validation",
+            None,
+        );
         log_base_transport(lg, Some(cfg), TransportKind::Crl)?;
         crate::crl::log_validator_setup(lg)?;
         return log_base_transport(lg, Some(cfg), kind);
     }
     if !ocsp {
-        lg.debug("transport.go:225", "createTransport: skipping OCSP validation", None);
+        lg.debug(
+            "transport.go:225",
+            "createTransport: skipping OCSP validation",
+            None,
+        );
         return log_base_transport(lg, Some(cfg), kind);
     }
-    lg.debug("transport.go:239", "createTransport: will perform OCSP validation", None);
+    lg.debug(
+        "transport.go:239",
+        "createTransport: will perform OCSP validation",
+        None,
+    );
     log_base_transport(lg, Some(cfg), kind)
 }
 
@@ -461,8 +476,44 @@ impl GoHttp {
     }
 }
 
-impl Transport for GoHttp {
-    fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError> {
+impl GoHttp {
+    /// The same transport without keep-alives (`DisableKeepAlives`): every request makes its
+    /// own connection, so a `VerifyPeerCertificate` hook sees each response's peer.
+    pub fn without_keep_alives(mut self) -> GoHttp {
+        self.transport.disable_keep_alives = true;
+        self
+    }
+
+    /// The transport's `Proxy` function for a request URL (`checkProxy`): the proxy URL,
+    /// `None` (direct, or no `Proxy` function), or Go's error text.
+    pub fn proxy_for(&self, url: &gohttp::url::Url) -> std::result::Result<Option<String>, String> {
+        let text = |e: gohttp::Error| match e {
+            gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => m,
+        };
+        let r = match &self.transport.proxy {
+            gohttp::http::Proxy::None => return Ok(None),
+            gohttp::http::Proxy::FromEnvironment => {
+                gohttp::proxy::env_proxy_func().proxy_for_url(url)
+            }
+            gohttp::http::Proxy::Config(c) => c.proxy_func().proxy_for_url(url),
+            gohttp::http::Proxy::Url(u) => return Ok(Some(u.clone())),
+        };
+        r.map(|p| p.map(|u| u.string())).map_err(text)
+    }
+
+    /// [`Transport::round_trip`] with the URL of the request that produced the response
+    /// (`resp.Request.URL`, after redirects).
+    pub fn round_trip_final(
+        &self,
+        req: &HttpRequest,
+    ) -> std::result::Result<(HttpResponse, String), TransportError> {
+        self.do_round_trip(req)
+    }
+
+    fn do_round_trip(
+        &self,
+        req: &HttpRequest,
+    ) -> std::result::Result<(HttpResponse, String), TransportError> {
         let map = |e: gohttp::Error| match e {
             gohttp::Error::Go(text) => {
                 let timeout = text.contains("Client.Timeout") || text.ends_with("i/o timeout");
@@ -505,13 +556,22 @@ impl Transport for GoHttp {
                 headers.push((k.to_string(), v.clone()));
             }
         }
-        Ok(HttpResponse {
-            status: resp.status_code,
-            status_text: resp.status.clone(),
-            headers,
-            body,
-            body_err,
-        })
+        Ok((
+            HttpResponse {
+                status: resp.status_code,
+                status_text: resp.status.clone(),
+                headers,
+                body,
+                body_err,
+            },
+            resp.request_url.clone(),
+        ))
+    }
+}
+
+impl Transport for GoHttp {
+    fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError> {
+        self.do_round_trip(req).map(|(r, _)| r)
     }
 }
 
@@ -580,11 +640,24 @@ fn timeout_error(req: &HttpRequest) -> TransportError {
     }
 }
 
+/// A request [`PlainHttp`] cannot make. [`PlainHttp`] is the test double of the replay
+/// suite (`tests/replay.rs`); tbls itself always uses [`GoHttp`] (gohttp: TLS, proxies,
+/// every URL form), so this is an internal error, never a decline to Go.
+fn plain(reason: impl Into<String>) -> TransportError {
+    TransportError::Go {
+        text: format!(
+            "internal error: snowflake driver: PlainHttp test transport: {}",
+            reason.into()
+        ),
+        timeout: false,
+    }
+}
+
 impl Transport for PlainHttp {
     fn round_trip(&self, req: &HttpRequest) -> std::result::Result<HttpResponse, TransportError> {
-        let t = parse_target(&req.url).map_err(|e| TransportError::Unsupported(e.to_string()))?;
+        let t = parse_target(&req.url).map_err(|e| plain(e.to_string()))?;
         if t.scheme != "http" {
-            return Err(TransportError::Unsupported(format!(
+            return Err(plain(format!(
                 "{}:// needs TLS, which this transport does not have",
                 t.scheme
             )));
@@ -612,7 +685,7 @@ impl Transport for PlainHttp {
                     timeout: m.ends_with("i/o timeout"),
                 });
             }
-            Err(gonet::Error::Unsupported(r)) => return Err(TransportError::Unsupported(r)),
+            Err(gonet::Error::Unsupported(r)) => return Err(plain(r)),
         };
         let remaining = |d: Option<Instant>| d.map(|d| d.saturating_duration_since(Instant::now()));
         let set_timeouts =
@@ -623,7 +696,7 @@ impl Transport for PlainHttp {
                     }
                     s.set_read_timeout(Some(r))
                         .and_then(|_| s.set_write_timeout(Some(r)))
-                        .map_err(|e| TransportError::Unsupported(format!("socket timeout: {e}")))?;
+                        .map_err(|e| plain(format!("socket timeout: {e}")))?;
                 }
                 Ok(())
             };
@@ -644,7 +717,7 @@ fn io_error(req: &HttpRequest, e: &std::io::Error) -> TransportError {
     ) {
         return timeout_error(req);
     }
-    TransportError::Unsupported(format!(
+    plain(format!(
         "I/O error on {} (Go's text names local addresses): {e}",
         req.url
     ))
@@ -666,7 +739,7 @@ fn read_line(
     }
     String::from_utf8(line)
         .map(Some)
-        .map_err(|_| TransportError::Unsupported("non-UTF-8 response header".into()))
+        .map_err(|_| plain("non-UTF-8 response header"))
 }
 
 fn read_response(
@@ -687,13 +760,13 @@ fn read_response(
     let proto = parts.next().unwrap_or("");
     let code = parts.next().unwrap_or("");
     if !proto.starts_with("HTTP/1.") || code.len() != 3 {
-        return Err(TransportError::Unsupported(format!(
+        return Err(plain(format!(
             "malformed HTTP status line: {status_line:?}"
         )));
     }
     let status: u16 = code
         .parse()
-        .map_err(|_| TransportError::Unsupported(format!("malformed status: {status_line:?}")))?;
+        .map_err(|_| plain(format!("malformed status: {status_line:?}")))?;
     let mut headers = Vec::new();
     loop {
         let Some(line) = read_line(r, req)? else {
@@ -706,14 +779,12 @@ fn read_response(
             break;
         }
         let Some((k, v)) = line.split_once(':') else {
-            return Err(TransportError::Unsupported(format!(
-                "malformed header {line:?}"
-            )));
+            return Err(plain(format!("malformed header {line:?}")));
         };
         headers.push((canonical_header_key(k.trim()), v.trim().to_string()));
     }
     if (100..200).contains(&status) {
-        return Err(TransportError::Unsupported("1xx responses".into()));
+        return Err(plain("1xx responses"));
     }
     let header = |n: &str| {
         headers
@@ -731,7 +802,7 @@ fn read_response(
             };
             let size_str = line.split(';').next().unwrap_or("").trim();
             let size = usize::from_str_radix(size_str, 16)
-                .map_err(|_| TransportError::Unsupported(format!("bad chunk size {line:?}")))?;
+                .map_err(|_| plain(format!("bad chunk size {line:?}")))?;
             if size == 0 {
                 // trailers
                 loop {
@@ -751,7 +822,7 @@ fn read_response(
     } else if let Some(cl) = header("Content-Length") {
         let n: usize = cl
             .parse()
-            .map_err(|_| TransportError::Unsupported(format!("bad Content-Length {cl:?}")))?;
+            .map_err(|_| plain(format!("bad Content-Length {cl:?}")))?;
         body.resize(n, 0);
         r.read_exact(&mut body)
             .map_err(|_| unexpected_eof_body(req))?;
@@ -760,7 +831,7 @@ fn read_response(
     }
     // Go's transport undoes gzip when it asked for it and removes the header.
     if header("Content-Encoding").is_some_and(|v| v.eq_ignore_ascii_case("gzip")) {
-        body = gunzip(&body).map_err(|e| TransportError::Unsupported(format!("gzip body: {e}")))?;
+        body = gunzip(&body).map_err(|e| plain(format!("gzip body: {e}")))?;
         headers.retain(|(k, _)| {
             !k.eq_ignore_ascii_case("Content-Encoding") && !k.eq_ignore_ascii_case("Content-Length")
         });
@@ -777,10 +848,136 @@ fn read_response(
 fn unexpected_eof_body(_req: &HttpRequest) -> TransportError {
     // Go returns the response and fails while the caller reads the body ("unexpected EOF"),
     // which the callers report differently: not reproduced.
-    TransportError::Unsupported("response body shorter than announced".into())
+    plain("response body shorter than announced")
 }
 
 /// Decode a gzip member (RFC 1952) with miniz_oxide.
+/// Why `gunzip_go` stopped: Go's `gzip.Reader` errors.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GzErr {
+    /// `gzip.NewReader` failed (`unexpected EOF`, `gzip: invalid header`).
+    Header(String),
+    /// The stream ended early (`io.ErrUnexpectedEOF`, or the body's read error).
+    Truncated,
+    /// Corrupt data or a bad trailer (`flate: corrupt input before offset N`,
+    /// `gzip: invalid checksum`, `gzip: invalid header` of a following member).
+    Data(String),
+}
+
+/// The gzip header's length, or Go's error (`Header`).
+fn gzip_header_len(data: &[u8]) -> std::result::Result<usize, GzErr> {
+    let eof = || GzErr::Header("unexpected EOF".into());
+    if data.len() < 10 {
+        return Err(if data.is_empty() {
+            GzErr::Header("EOF".into())
+        } else {
+            eof()
+        });
+    }
+    if data[0] != 0x1f || data[1] != 0x8b || data[2] != 8 {
+        return Err(GzErr::Header("gzip: invalid header".into()));
+    }
+    let flags = data[3];
+    let mut pos = 10usize;
+    if flags & 0x04 != 0 {
+        let xlen = data
+            .get(pos..pos + 2)
+            .map(|b| u16::from_le_bytes([b[0], b[1]]) as usize)
+            .ok_or_else(eof)?;
+        pos += 2 + xlen;
+        if pos > data.len() {
+            return Err(eof());
+        }
+    }
+    for bit in [0x08u8, 0x10] {
+        if flags & bit != 0 {
+            let end = data
+                .get(pos..)
+                .and_then(|s| s.iter().position(|&b| b == 0))
+                .ok_or_else(eof)?;
+            pos += end + 1;
+        }
+    }
+    if flags & 0x02 != 0 {
+        if pos + 2 > data.len() {
+            return Err(eof());
+        }
+        pos += 2;
+    }
+    Ok(pos)
+}
+
+/// Go's multistream `gzip.Reader` reading `data` to the end: the bytes it inflates, and
+/// the error that ends the read (`None`: a clean end).
+pub fn gunzip_go(data: &[u8]) -> (Vec<u8>, Option<GzErr>) {
+    use miniz_oxide::inflate::TINFLStatus;
+    use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
+    let mut out_all = Vec::new();
+    let mut pos = 0usize;
+    let mut first = true;
+    loop {
+        let hl = match gzip_header_len(&data[pos..]) {
+            Ok(n) => n,
+            Err(GzErr::Header(m)) if !first => {
+                if m == "EOF" {
+                    return (out_all, None);
+                }
+                return (out_all, Some(GzErr::Data(m)));
+            }
+            Err(e) => return (out_all, Some(e)),
+        };
+        first = false;
+        let payload = &data[pos + hl..];
+        let mut d = DecompressorOxide::new();
+        let mut out = vec![0u8; payload.len().saturating_mul(4).max(1024)];
+        let mut in_pos = 0usize;
+        let mut out_pos = 0usize;
+        let status = loop {
+            let flags = inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
+            let (status, n_in, n_out) =
+                decompress(&mut d, &payload[in_pos..], &mut out, out_pos, flags);
+            in_pos += n_in;
+            out_pos += n_out;
+            if status == TINFLStatus::HasMoreOutput {
+                let n = out.len() * 2;
+                out.resize(n, 0);
+                continue;
+            }
+            break status;
+        };
+        out.truncate(out_pos);
+        let crc_ok_out = out.clone();
+        out_all.extend_from_slice(&out);
+        match status {
+            TINFLStatus::Done => {}
+            TINFLStatus::NeedsMoreInput | TINFLStatus::FailedCannotMakeProgress => {
+                return (out_all, Some(GzErr::Truncated));
+            }
+            _ => {
+                return (
+                    out_all,
+                    Some(GzErr::Data(format!(
+                        "flate: corrupt input before offset {}",
+                        pos + hl + in_pos
+                    ))),
+                );
+            }
+        }
+        let Some(trailer) = payload.get(in_pos..in_pos + 8) else {
+            return (out_all, Some(GzErr::Truncated));
+        };
+        let crc = u32::from_le_bytes([trailer[0], trailer[1], trailer[2], trailer[3]]);
+        let isize = u32::from_le_bytes([trailer[4], trailer[5], trailer[6], trailer[7]]);
+        if crc32(&crc_ok_out) != crc || (crc_ok_out.len() as u32) != isize {
+            return (out_all, Some(GzErr::Data("gzip: invalid checksum".into())));
+        }
+        pos += hl + in_pos + 8;
+        if pos >= data.len() {
+            return (out_all, None);
+        }
+    }
+}
+
 pub fn gunzip(data: &[u8]) -> std::result::Result<Vec<u8>, String> {
     if data.len() < 18 || data[0] != 0x1f || data[1] != 0x8b || data[2] != 8 {
         return Err("not a gzip stream".into());

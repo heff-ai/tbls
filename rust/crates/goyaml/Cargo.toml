@@ -15,6 +15,9 @@ name = "goyaml"
 schema-rs = { path = "../../schema-rs" }
 # Where goccy/go-yaml panics: Go's first line and exit 2 instead of a decline (ADR-024).
 godiag = { path = "../godiag" }
+# The thread's real stack bounds: nesting goes as deep as the stack (the front door's command
+# thread has 1 GiB, as Go's goroutines grow to 1 GB), then Go's stack overflow.
+gostack = { path = "../gostack" }
 # Go's `time.Parse`/`Time.String` with `time.Local` from TZ (YAML timestamps), pure Rust.
 tbls-expr = { path = "../tbls-expr" }
 

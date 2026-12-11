@@ -15,8 +15,9 @@
 //! - `env`, `rt`, `ini`: the environment, the runtime hooks (clock, random reader, sleeping,
 //!   logging) and the SDK's INI parser.
 //!
-//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly Go's `err.Error()`,
-//! `Unsupported(reason)` means the caller must decline.
+//! Errors are [`schema_rs::Error`]: `Go(msg)` is Go's `err.Error()` (or, for Go-internal
+//! diagnostics, a meaningful text); `Unsupported` only carries a recorded Go crash (D7,
+//! `godiag::crash`). No path declines to Go.
 //!
 //! Extracted from drivers-dynamo-rs (which re-exports every module); the differential proofs
 //! live there (`tests/aws.rs`).

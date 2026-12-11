@@ -1,6 +1,7 @@
 //! gosnowflake `restful.go` and `retry.go`: URLs, headers, the retry loop and the REST
 //! calls (query, renew, close session).
 
+use crate::godur::GoDur;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -96,12 +97,12 @@ pub struct Rest {
     pub protocol: String,
     pub host: String,
     pub port: i64,
-    pub login_timeout: Duration,
-    pub request_timeout: Duration,
+    pub login_timeout: GoDur,
+    pub request_timeout: GoDur,
     pub max_retry_count: i64,
     /// `Client.Timeout` (ClientTimeout) and `JWTClient.Timeout` (JWTClientTimeout).
-    pub client_timeout: Duration,
-    pub jwt_client_timeout: Duration,
+    pub client_timeout: GoDur,
+    pub jwt_client_timeout: GoDur,
     pub transport: Arc<dyn Transport>,
     pub tokens: Mutex<Tokens>,
     pub rand: Rand,
@@ -182,9 +183,9 @@ impl Rest {
         url: Url,
         headers: &[(String, String)],
         body: &dyn Fn() -> Result<Vec<u8>>,
-        timeout: Duration,
+        timeout: GoDur,
         max_retry_count: i64,
-        client_timeout: Duration,
+        client_timeout: GoDur,
         cfg: RetryCfg,
         sid: Option<i64>,
     ) -> Result<HttpResponse> {
@@ -216,12 +217,12 @@ pub fn retry_execute(
     mut url: Url,
     headers: &[(String, String)],
     body: &dyn Fn() -> Result<Vec<u8>>,
-    timeout: Duration,
+    timeout: GoDur,
     max_retry_count: i64,
-    client_timeout: Duration,
+    client_timeout: GoDur,
     cfg: RetryCfg,
 ) -> Result<HttpResponse> {
-    let mut total_timeout = timeout.as_nanos() as i128;
+    let mut total_timeout = i128::from(timeout.0);
     let mut retry_counter: i64 = 0;
     let mut sleep = Duration::from_secs(1);
     let client_start_time = now_millis().to_string();
@@ -231,22 +232,23 @@ pub fn retry_execute(
     let is_query = url.path.starts_with(QUERY_REQUEST_PATH);
     lg.debug(
         "retry.go:298",
-        &format!(
-            "retryHTTP.totalTimeout: {}",
-            crate::gofmt::dur_std(timeout)
-        ),
+        &format!("retryHTTP.totalTimeout: {}", timeout),
         sid,
     );
     loop {
         let timer = Instant::now();
-        lg.debug("retry.go:309", &format!("retry count: {retry_counter}"), sid);
+        lg.debug(
+            "retry.go:309",
+            &format!("retry count: {retry_counter}"),
+            sid,
+        );
         let b = body()?;
         let req = HttpRequest {
             method: method.to_string(),
             url: url.string(),
             headers: headers.to_vec(),
             body: b,
-            timeout: client_timeout,
+            timeout: client_timeout.std(),
         };
         let (res, err) = match transport.round_trip(&req) {
             Ok(r) => {
@@ -294,16 +296,14 @@ pub fn retry_execute(
         if total_timeout > 0 {
             total_timeout -= sleep.as_nanos() as i128;
         }
-        if (!timeout.is_zero() && total_timeout <= 0) || retry_counter > max_retry_count {
+        if (timeout.0 > 0 && total_timeout <= 0) || retry_counter > max_retry_count {
             if let Some(e) = err {
                 return Err(go(e));
             }
             if let Some(r) = res {
                 return Err(go(format!(
                     "timeout after {} and {} attempts. HTTP Status: {}. Hanging?",
-                    crate::godur::duration_string(timeout.as_nanos() as i64),
-                    retry_counter,
-                    r.status
+                    timeout, retry_counter, r.status
                 )));
             }
         }
@@ -375,7 +375,7 @@ pub fn retry_execute(
             &format!(
                 "sleeping {}. to timeout: {}. retrying",
                 crate::gofmt::dur_std(sleep),
-                crate::gofmt::dur(i64::try_from(total_timeout).unwrap_or(i64::MAX))
+                crate::gofmt::dur(i64::try_from(total_timeout).unwrap_or(i64::MIN))
             ),
             sid,
         );
@@ -415,7 +415,7 @@ impl Rest {
         url: Url,
         headers: &[(String, String)],
         body: Vec<u8>,
-        timeout: Duration,
+        timeout: GoDur,
         cfg: RetryCfg,
         sid: Option<i64>,
     ) -> Result<HttpResponse> {
@@ -437,7 +437,7 @@ impl Rest {
         &self,
         url: Url,
         headers: &[(String, String)],
-        timeout: Duration,
+        timeout: GoDur,
         sid: Option<i64>,
     ) -> Result<HttpResponse> {
         self.execute(
@@ -461,7 +461,7 @@ impl Rest {
         params: &mut Values,
         headers: &mut Vec<(String, String)>,
         body: &[u8],
-        timeout: Duration,
+        timeout: GoDur,
         request_id: &str,
         cfg: RetryCfg,
         truncated_retry: bool,
@@ -582,7 +582,7 @@ impl Rest {
         &self,
         url: Url,
         headers: &[(String, String)],
-        timeout: Duration,
+        timeout: GoDur,
         sid: Option<i64>,
     ) -> Result<Value> {
         let resp = match self.get(url, headers, timeout, sid) {
@@ -612,7 +612,7 @@ impl Rest {
     }
 
     /// `renewExpiredSessionToken`.
-    pub fn renew_expired_session_token(&self, timeout: Duration, expired: &str) -> Result<()> {
+    pub fn renew_expired_session_token(&self, timeout: GoDur, expired: &str) -> Result<()> {
         let cur = self.tokens();
         if expired == cur.token || cur.token.is_empty() {
             return self.renew_session(timeout);
@@ -621,7 +621,7 @@ impl Rest {
     }
 
     /// `renewRestfulSession`.
-    pub fn renew_session(&self, timeout: Duration) -> Result<()> {
+    pub fn renew_session(&self, timeout: GoDur) -> Result<()> {
         let mut params = Values::new();
         values_set(&mut params, "requestId", new_uuid());
         values_set(&mut params, "request_guid", new_uuid());
@@ -642,7 +642,8 @@ impl Rest {
         w.string("RENEW");
         w.end_object();
         let sid = Some(t.session_id);
-        self.logger.info("restful.go:410", "start renew session", sid);
+        self.logger
+            .info("restful.go:410", "start renew session", sid);
         let resp = self.post(
             full.clone(),
             &headers,
@@ -681,7 +682,8 @@ impl Rest {
                 &field_str(&data, &RENEW_SESSION_RESPONSE_MAIN, "masterToken"),
                 gojson::field_i64(&data, &RENEW_SESSION_RESPONSE_MAIN, "sessionId"),
             );
-            self.logger.info("restful.go:444", "successfully renewed session", sid);
+            self.logger
+                .info("restful.go:444", "successfully renewed session", sid);
             return Ok(());
         }
         self.read_body_or_log(&resp, "restful.go:449", sid)?;
@@ -699,7 +701,7 @@ impl Rest {
     }
 
     /// `closeSession`.
-    pub fn close_session(&self, timeout: Duration, sid: Option<i64>) -> Result<()> {
+    pub fn close_session(&self, timeout: GoDur, sid: Option<i64>) -> Result<()> {
         self.logger.info("restful.go:342", "close session", sid);
         let mut params = Values::new();
         values_set(&mut params, "delete", "true".to_string());
@@ -719,7 +721,7 @@ impl Rest {
             full.clone(),
             &headers,
             Vec::new(),
-            Duration::from_secs(5),
+            GoDur::secs(5),
             RetryCfg::Nil,
             sid,
         )?;
@@ -793,7 +795,11 @@ impl Rest {
         sid: Option<i64>,
         debug: bool,
     ) {
-        let level = if debug { crate::log::DEBUG } else { crate::log::INFO };
+        let level = if debug {
+            crate::log::DEBUG
+        } else {
+            crate::log::INFO
+        };
         if !self.logger.enabled(level) {
             return;
         }
@@ -811,7 +817,10 @@ impl Rest {
         self.logger.log(
             level,
             src_headers,
-            &format!("Header names: {}", crate::gofmt::header_names(&resp.headers)),
+            &format!(
+                "Header names: {}",
+                crate::gofmt::header_names(&resp.headers)
+            ),
             sid,
         );
     }

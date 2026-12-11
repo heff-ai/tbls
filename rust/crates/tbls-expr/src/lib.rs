@@ -54,9 +54,9 @@ pub enum Outcome {
     /// Go returned an error; this is exactly `err.Error()` (bytes that are not UTF-8 are
     /// replaced by U+FFFD here; [`is_allowed_to_execute_bytes`] gives Go's exact bytes).
     Error(String),
-    /// Go's process crashes here (a panic outside `recover`): the crash is recorded with
-    /// `godiag::crash` and this is its reason text; the front door prints Go's `panic:`
-    /// line and exits 2 (D7). Never a fallback to the Go original.
+    /// Never produced (kept so callers' matches compile): expr-lang recovers every panic of
+    /// an evaluation into an error, so `cmdutil.IsAllowedToExecute` never crashes the Go
+    /// process; this port's own invariants are internal errors ([`Outcome::Error`]).
     Unsupported(String),
 }
 
@@ -67,7 +67,7 @@ pub enum BytesOutcome {
     Bool(bool),
     /// Go returned an error: exactly the bytes of `err.Error()`.
     Error(Vec<u8>),
-    /// Go's process crashes (recorded with `godiag::crash`; see [`Outcome::Unsupported`]).
+    /// Never produced (see [`Outcome::Unsupported`]).
     Crash(String),
 }
 
@@ -191,12 +191,8 @@ fn internal(what: &str) -> Outcome {
     Outcome::Error(format!("tbls-expr: internal error: {what}"))
 }
 
-/// The outcome of a stage that stopped early: a recorded Go crash, a Go error text, or an
-/// internal error.
+/// The outcome of a stage that stopped early: a Go error text, or an internal error.
 fn stop(reason: String) -> Outcome {
-    if reason.starts_with("Go crashes here (") {
-        return Outcome::Unsupported(reason);
-    }
     if let Some(e) = reason.strip_prefix(GO_ERROR) {
         return Outcome::Error(e.to_string());
     }

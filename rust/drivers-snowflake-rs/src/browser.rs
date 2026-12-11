@@ -24,7 +24,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use crate::errors::{Error, Result, go, unsupported};
+use crate::errors::{Error, Result, go};
 use crate::log::Logger;
 
 /// `url.ParseRequestURI(raw)`: the scheme, or Go's `*url.Error` text.
@@ -139,7 +139,7 @@ fn run_cmd(prog: &str, url: &str) -> Result<()> {
     let path = match goexec::command_path(prog, &path_env) {
         Ok(p) => p,
         Err(goexec::Error::Go(t)) => return Err(go(t)),
-        Err(goexec::Error::Unsupported(u)) => return Err(unsupported(u)),
+        Err(goexec::Error::Unsupported(u)) => return Err(crate::errors::unsupported(u)),
     };
     let argv = vec![prog.as_bytes().to_vec(), url.as_bytes().to_vec()];
     let env = goexec::go_environ(&goexec::startup_environ(), &[]);
@@ -160,11 +160,11 @@ fn run_cmd(prog: &str, url: &str) -> Result<()> {
         },
         Err(goexec::StartError::Go(t)) => Err(go(t)),
         Err(goexec::StartError::Errno(n)) => {
-            let t = gosys::errno::errno_text(i64::from(n))
-                .ok_or_else(|| unsupported(format!("errno {n} text")))?;
+            // syscall.Errno.Error() of a number without a table entry: "errno N".
+            let t = gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
             Err(go(format!("fork/exec {path}: {t}")))
         }
-        Err(goexec::StartError::Unsupported(u)) => Err(unsupported(u)),
+        Err(goexec::StartError::Unsupported(u)) => Err(crate::errors::unsupported(u)),
     }
 }
 
@@ -217,29 +217,75 @@ fn os_open_url(url: &str) -> Result<()> {
     let e = std::io::Error::last_os_error();
     match gosys::errno::io_errno_text(&e) {
         Some(t) => Err(go(t)),
-        None => Err(unsupported(format!("ShellExecute: {e}"))),
+        None => Err(go(format!(
+            "winapi error #{}",
+            e.raw_os_error().unwrap_or(0)
+        ))),
     }
 }
 
 #[cfg(not(any(unix, windows)))]
 fn os_open_url(_url: &str) -> Result<()> {
-    Err(unsupported("opening a browser on this platform"))
+    Err(go(format!(
+        "openBrowser: unsupported operating system: {}",
+        std::env::consts::OS
+    )))
 }
 
 fn listen_error(addr: &str, e: &std::io::Error) -> Error {
     match gosys::errno::io_errno_text(e) {
         Some(t) => go(format!("listen tcp {addr}: bind: {t}")),
-        None => unsupported(format!("listen {addr}: {e}")),
+        // Errors without an errno (none are known for bind) keep the OS text.
+        None => go(format!("listen tcp {addr}: bind: {e}")),
     }
 }
 
 /// `createLocalTCPListener(port)`.
-pub fn create_local_tcp_listener(port: u16) -> Result<TcpListener> {
+pub fn create_local_tcp_listener(port: i64, logger: &Logger) -> Result<TcpListener> {
+    logger.debug(
+        "authexternalbrowser.go:57",
+        &format!("creating local TCP listener on port {port}"),
+        None,
+    );
+    if !(0..=65535).contains(&port) {
+        let e = format!("listen tcp: address {port}: invalid port");
+        logger.warn(
+            "authexternalbrowser.go:60",
+            &format!("error while setting up 0.0.0.0 listener: {e}"),
+            None,
+        );
+        return Err(go(e));
+    }
     let all = format!("0.0.0.0:{port}");
-    let l = TcpListener::bind(&all).map_err(|e| listen_error(&all, &e))?;
+    let l = TcpListener::bind(&all).map_err(|e| {
+        let e = listen_error(&all, &e);
+        if let Error::Go(m) = &e {
+            logger.warn(
+                "authexternalbrowser.go:60",
+                &format!("error while setting up 0.0.0.0 listener: {m}"),
+                None,
+            );
+        }
+        e
+    })?;
+    logger.debug(
+        "authexternalbrowser.go:63",
+        "Closing 0.0.0.0 tcp listener",
+        None,
+    );
     drop(l);
     let local = format!("127.0.0.1:{port}");
-    TcpListener::bind(&local).map_err(|e| listen_error(&local, &e))
+    TcpListener::bind(&local).map_err(|e| {
+        let e = listen_error(&local, &e);
+        if let Error::Go(m) = &e {
+            logger.warn(
+                "authexternalbrowser.go:71",
+                &format!("error while setting up listener: {m}"),
+                None,
+            );
+        }
+        e
+    })
 }
 
 /// Runs `f` on its own thread and waits until `deadline` (Go's goroutine + `select` on a
@@ -719,9 +765,11 @@ pub fn receive_external_browser_callback(
 ) -> Result<Callback> {
     listener
         .set_nonblocking(true)
-        .map_err(|e| unsupported(format!("listener: {e}")))?;
+        // A bound TCP listener can always be made non-blocking.
+        .map_err(|e| crate::errors::internal(format!("listener: {e}")))?;
     let (tx, rx) = mpsc::channel::<String>();
     let mut conns: Vec<TcpStream> = Vec::new();
+    let mut temp_delay = Duration::ZERO;
     let result = loop {
         if let Ok(t) = rx.try_recv() {
             break Callback::Token(t);
@@ -759,9 +807,37 @@ pub fn receive_external_browser_callback(
                 });
             }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                temp_delay = Duration::ZERO;
                 std::thread::sleep(Duration::from_millis(5));
             }
-            Err(e) => return Err(unsupported(format!("accept: {e}"))),
+            Err(e) => match accept_failure(&e) {
+                // The poller retries these itself (EINTR, ECONNABORTED).
+                AcceptFailure::Retry => {}
+                // net/http's Serve: a temporary error is logged on the standard logger and
+                // retried after 5ms, doubling up to 1s.
+                AcceptFailure::Temporary => {
+                    temp_delay = if temp_delay.is_zero() {
+                        Duration::from_millis(5)
+                    } else {
+                        (temp_delay * 2).min(Duration::from_secs(1))
+                    };
+                    std_log(&format!(
+                        "http: Accept error: {}; retrying in {}",
+                        accept_error_text(&listener, &e),
+                        crate::godur::GoDur::from_std(temp_delay)
+                    ));
+                    std::thread::sleep(temp_delay);
+                }
+                // Any other error ends Serve, whose error the callback returns.
+                AcceptFailure::Permanent => {
+                    let text = accept_error_text(&listener, &e);
+                    drop(listener);
+                    for c in conns {
+                        let _ = c.shutdown(std::net::Shutdown::Both);
+                    }
+                    return Err(go(text));
+                }
+            },
         }
     };
     // server.Close(): the listener and every open connection.
@@ -773,14 +849,84 @@ pub fn receive_external_browser_callback(
 }
 
 /// The accepted connection and what was read from it (or the read error's text).
+/// How Go treats an accept error.
+enum AcceptFailure {
+    /// Retried inside the poller without a trace (EINTR, ECONNABORTED).
+    Retry,
+    /// `net.Error.Temporary()` (EMFILE, ENFILE, EAGAIN, ETIMEDOUT, ...).
+    Temporary,
+    Permanent,
+}
+
+fn accept_failure(e: &std::io::Error) -> AcceptFailure {
+    use std::io::ErrorKind;
+    match e.kind() {
+        ErrorKind::Interrupted | ErrorKind::ConnectionAborted => return AcceptFailure::Retry,
+        ErrorKind::TimedOut | ErrorKind::WouldBlock => return AcceptFailure::Temporary,
+        _ => {}
+    }
+    #[cfg(unix)]
+    {
+        use nix::errno::Errno;
+        if let Some(n) = e.raw_os_error()
+            && [Errno::EMFILE, Errno::ENFILE, Errno::ETIMEDOUT, Errno::EAGAIN]
+                .iter()
+                .any(|x| *x as i32 == n)
+        {
+            return AcceptFailure::Temporary;
+        }
+    }
+    #[cfg(windows)]
+    if matches!(e.kind(), std::io::ErrorKind::ConnectionReset) {
+        return AcceptFailure::Temporary;
+    }
+    AcceptFailure::Permanent
+}
+
+/// Go's `(*TCPListener).Accept` error text: `accept tcp <laddr>: accept4: <errno text>`.
+fn accept_error_text(listener: &TcpListener, e: &std::io::Error) -> String {
+    let addr = listener
+        .local_addr()
+        .map(|a| a.to_string())
+        .unwrap_or_default();
+    let sys = if cfg!(any(target_os = "macos", target_os = "ios")) {
+        "accept"
+    } else if cfg!(windows) {
+        "acceptex"
+    } else {
+        "accept4"
+    };
+    let t = gosys::errno::io_errno_text(e).unwrap_or_else(|| e.to_string());
+    format!("accept tcp {addr}: {sys}: {t}")
+}
+
+/// Go's standard logger (`log.Printf`, which net/http's server uses without an
+/// `ErrorLog`): `2006/01/02 15:04:05 <msg>` in the local zone on stderr.
+fn std_log(msg: &str) {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_secs()).unwrap_or(0))
+        .unwrap_or(0);
+    let stamp = gohttp::gotime::format_local_rfc3339(secs)
+        .ok()
+        .and_then(|s| s.get(..19).map(|t| t.replacen('-', "/", 2).replacen('T', " ", 1)))
+        .unwrap_or_default();
+    goslog::Sink::Stderr.write(format!("{stamp} {msg}\n").as_bytes());
+}
+
 pub type SocketRead = (TcpStream, std::result::Result<Vec<u8>, String>);
 
 /// `handleOAuthSocket`'s read: the bytes of the first connection (read until a read returns
 /// fewer than 8192 bytes, or EOF), with the connection kept for the response.
-pub fn oauth_socket_read(listener: &TcpListener, deadline: Instant) -> Result<Option<SocketRead>> {
+pub fn oauth_socket_read(
+    listener: &TcpListener,
+    deadline: Instant,
+    logger: &Logger,
+) -> Result<Option<SocketRead>> {
     listener
         .set_nonblocking(true)
-        .map_err(|e| unsupported(format!("listener: {e}")))?;
+        // A bound TCP listener can always be made non-blocking.
+        .map_err(|e| crate::errors::internal(format!("listener: {e}")))?;
     let mut conn = loop {
         if Instant::now() >= deadline {
             return Ok(None);
@@ -790,7 +936,21 @@ pub fn oauth_socket_read(listener: &TcpListener, deadline: Instant) -> Result<Op
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(5));
             }
-            Err(e) => return Err(unsupported(format!("accept: {e}"))),
+            Err(e) if matches!(accept_failure(&e), AcceptFailure::Retry) => {}
+            // `AcceptTCP` failing: handleOAuthSocket logs it and returns; the sign-in then
+            // waits for its timeout, as in Go.
+            Err(e) => {
+                logger.warn(
+                    "auth_oauth.go:296",
+                    &format!(
+                        "error creating socket. {}",
+                        accept_error_text(listener, &e)
+                    ),
+                    None,
+                );
+                std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
+                return Ok(None);
+            }
         }
     };
     let _ = conn.set_nonblocking(false);
@@ -819,8 +979,7 @@ pub fn oauth_socket_read(listener: &TcpListener, deadline: Instant) -> Result<Op
                 return Ok(None);
             }
             Err(e) => {
-                let t = gosys::errno::io_errno_text(&e)
-                    .ok_or_else(|| unsupported(format!("read: {e}")))?;
+                let t = gosys::errno::io_errno_text(&e).unwrap_or_else(|| e.to_string());
                 let local = conn.local_addr().map(|a| a.to_string()).unwrap_or_default();
                 let remote = conn.peer_addr().map(|a| a.to_string()).unwrap_or_default();
                 return Ok(Some((

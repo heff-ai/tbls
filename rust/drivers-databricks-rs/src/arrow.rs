@@ -43,9 +43,26 @@ fn malformed<T>(msg: &str) -> Result<T> {
     )))
 }
 
-/// Deepest type nesting read (Go's own limit is its 1 GB goroutine stack; deeper streams
-/// are a Go stack overflow).
+/// Deepest schema nesting this reader parses. arrow-go reads deeper schemas (its limit is
+/// the 1 GB goroutine stack, past 1,000,000 levels), but it loads no record batch nested
+/// more than [`MAX_NESTING`] levels, so a deeper schema only matters as "not too deep for
+/// Go" (no batch) or "nested type limit reached" (a batch): [`read_records`].
 const MAX_DEPTH: usize = 100_000;
+
+/// arrow-go v12 `kMaxNestingDepth`: `arrayLoaderContext.loadChild` panics with
+/// `arrow/ipc: nested type limit reached` below 64 child levels (the reader recovers it).
+const MAX_NESTING: usize = 64;
+
+thread_local! {
+    /// Set by [`read_field`] when a schema is nested deeper than [`MAX_DEPTH`].
+    static TOO_DEEP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A panic inside arrow-go's `Reader.next` / `NewReader`: recovered by the reader as
+/// `arrow/ipc: unknown error while reading: <panic value>` (an error, not a crash).
+fn recovered<T>(panic_value: &str) -> Result<T> {
+    malformed(&format!("unknown error while reading: {panic_value}"))
+}
 
 // ---------------------------------------------------------------------------------------
 // Flatbuffers
@@ -205,10 +222,11 @@ pub struct Field {
 
 fn read_field(t: Table<'_>, depth: usize) -> Option<Field> {
     if depth > MAX_DEPTH {
+        TOO_DEEP.with(|d| d.set(true));
         return None;
     }
-    let name = t.string(0).unwrap_or_default();
-    let name = String::from_utf8(name).ok()?;
+    // A Go string: bytes that are not UTF-8 are kept (ADR-018 escapes).
+    let name = go_string(&t.string(0).unwrap_or_default());
     let nullable = t.bool_or(1, false);
     let tt = t.u8_or(2, 0);
     let dictionary = t.field(4).is_some();
@@ -336,6 +354,20 @@ fn next_message<'a>(b: &'a [u8], pos: &mut usize) -> Result<Option<Msg<'a>>> {
     }))
 }
 
+/// Internal marker of [`read_schema`] for a schema nested deeper than [`MAX_DEPTH`].
+const TOO_DEEP_MARK: &str = "\u{0}arrow schema nested too deep";
+
+/// `ipc.NewReader(bytes).Schema()` as `NewArrowRowScanner` reads the server's Arrow schema
+/// when it makes the row scanner: Ok when arrow-go reads it (a schema nested deeper than
+/// this reader parses included), Go's error otherwise.
+pub fn check_schema(b: &[u8]) -> Result<()> {
+    with_big_stack(|| match read_schema(b) {
+        Ok(_) => Ok(()),
+        Err(Error::Go(m)) if m == TOO_DEEP_MARK => Ok(()),
+        Err(e) => Err(e),
+    })
+}
+
 /// `ipc.NewReader(bytes).Schema()`: the schema of an IPC stream.
 pub fn read_schema(b: &[u8]) -> Result<(Vec<Field>, usize)> {
     let mut pos = 0;
@@ -355,6 +387,9 @@ pub fn read_schema(b: &[u8]) -> Result<(Vec<Field>, usize)> {
     let mut out = Vec::new();
     for f in fields {
         let Some(f) = read_field(f, 0) else {
+            if TOO_DEEP.with(|d| d.replace(false)) {
+                return Err(Error::Go(TOO_DEEP_MARK.into()));
+            }
             return malformed("bad schema field");
         };
         out.push(f);
@@ -504,8 +539,9 @@ impl<'a> BatchCtx<'a> {
     }
 
     fn column(&mut self, f: &Field, depth: usize) -> Result<Column> {
-        if depth > MAX_DEPTH {
-            return Err(Error::Unsupported(godiag::crash::stack_overflow()));
+        if depth > MAX_NESTING {
+            // loadChild with ctx.max == 0.
+            return recovered("arrow/ipc: nested type limit reached");
         }
         if f.dictionary {
             return Err(unhandled(f));
@@ -678,11 +714,16 @@ impl<'a> BatchCtx<'a> {
                 if kv.len() != 2 || entries.dictionary {
                     return malformed("map entries shape");
                 }
+                // loadMap -> loadChild(entries struct) -> loadStruct -> loadChild(key/item):
+                // the entries struct is one nesting level of its own.
+                if depth + 1 > MAX_NESTING {
+                    return recovered("arrow/ipc: nested type limit reached");
+                }
                 let (n, _enulls) = self.node()?;
                 // The entries struct's own validity buffer.
                 self.buffer()?;
-                let keys = self.column(&kv[0], depth + 1)?;
-                let items = self.column(&kv[1], depth + 1)?;
+                let keys = self.column(&kv[0], depth + 2)?;
+                let items = self.column(&kv[1], depth + 2)?;
                 if offsets
                     .last()
                     .is_some_and(|&e| usize::try_from(e).unwrap_or(usize::MAX) > n)
@@ -721,7 +762,22 @@ pub struct Record {
 
 /// `getArrowRecords`: every record batch of an IPC stream (schema message first).
 pub fn read_records(stream: &[u8]) -> Result<(Vec<Field>, Vec<Record>)> {
-    let (fields, pos) = read_schema(stream)?;
+    let (fields, pos) = match read_schema(stream) {
+        Ok(x) => x,
+        Err(Error::Go(m)) if m == TOO_DEEP_MARK => {
+            // arrow-go reads the schema; a record batch then fails in loadChild (nested
+            // far more than 64 levels), and a stream without one holds no records.
+            let mut pos = 0;
+            next_message(stream, &mut pos)?;
+            while let Some(m) = next_message(stream, &mut pos)? {
+                if m.header_type == 3 {
+                    return recovered("arrow/ipc: nested type limit reached");
+                }
+            }
+            return Ok((Vec::new(), Vec::new()));
+        }
+        Err(e) => return Err(e),
+    };
     // Go's scanner makes its value containers from the schema: a type it does not handle
     // fails there, before any value is read.
     check_handled(&fields)?;
@@ -814,11 +870,9 @@ fn decompress_buffers(body: &[u8], bufs: &[(i64, i64)], codec: u8) -> Result<Pla
             return malformed("buffer outside the body");
         };
         let Some((head, rest)) = raw.split_first_chunk::<8>() else {
-            // body[:8] of a shorter slice.
-            return Err(Error::Unsupported(godiag::crash::slice_bounds(format!(
-                "[:8] with capacity {}",
-                raw.len()
-            ))));
+            // binary.Read of the uint64 length from a shorter section: io.ErrUnexpectedEOF,
+            // a panic that Reader.next recovers.
+            return recovered("unexpected EOF");
         };
         let size = i64::from_le_bytes(*head);
         if size == -1 {
@@ -836,7 +890,8 @@ fn decompress_buffers(body: &[u8], bufs: &[(i64, i64)], codec: u8) -> Result<Pla
                 zstd_read_exact(rest, &mut plain)
             };
             if let Err(t) = r {
-                return Err(Error::Unsupported(godiag::crash::panic(t)));
+                // panic(err) in ipcSource.buffer, recovered by Reader.next.
+                return recovered(&t);
             }
             out.extend_from_slice(&plain);
         }
@@ -1225,7 +1280,7 @@ fn complex_value(
             }
             let mut r = String::from("{");
             for (j, (name, child)) in names.iter().zip(children).enumerate() {
-                r.push_str(&marshal_string(name));
+                r.push_str(&marshal_go_bytes(&schema_rs::gostr::unescape(name)));
                 r.push(':');
                 if child.is_null(i) {
                     r.push_str("null");
@@ -1256,7 +1311,7 @@ fn scalar_json(
         ColData::Bool(v) => Ok(v.get(i).copied().unwrap_or(false).to_string()),
         ColData::Int(v) => Ok(v.get(i).copied().unwrap_or(0).to_string()),
         // json.Marshal of a Go string: each invalid byte becomes U+FFFD.
-        ColData::Utf8(v) => Ok(marshal_string(&go_lossy(v.get(i).ok_or("index")?))),
+        ColData::Utf8(v) => Ok(marshal_go_bytes(v.get(i).ok_or("index")?)),
         ColData::F32(v) => {
             let f = f64::from(*v.get(i).ok_or("index")?);
             if !f.is_finite() {
@@ -1321,18 +1376,26 @@ fn unsupported_float(f: f64) -> String {
     format!("json: unsupported value: {v}")
 }
 
-/// A Go string's bytes as `encoding/json` reads them: each byte `utf8.DecodeRune` rejects
-/// is U+FFFD.
-fn go_lossy(b: &[u8]) -> String {
+/// `json.Marshal` (and sql-go's `jsonfmt`) of a Go string's bytes: each byte
+/// `utf8.DecodeRune` rejects is written as the escape `\ufffd`.
+fn marshal_go_bytes(b: &[u8]) -> String {
     if let Ok(s) = std::str::from_utf8(b) {
-        return s.to_string();
+        return marshal_string(s);
     }
-    let mut out = String::with_capacity(b.len());
+    let mut out = String::with_capacity(b.len() + 8);
+    out.push('"');
     let mut i = 0;
     while i < b.len() {
         let (c, n) = gojsonc::decode_rune(&b[i..]);
-        out.push(c);
-        i += n.max(1);
+        if c == '\u{FFFD}' && n <= 1 {
+            out.push_str("\\ufffd");
+            i += 1;
+        } else {
+            let q = marshal_string(c.encode_utf8(&mut [0u8; 4]));
+            out.push_str(&q[1..q.len() - 1]);
+            i += n;
+        }
     }
+    out.push('"');
     out
 }

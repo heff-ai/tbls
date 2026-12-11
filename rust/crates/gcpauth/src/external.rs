@@ -14,17 +14,15 @@ use crate::gojson::Rec;
 use crate::http::{ClientProfile, HttpError, Request, Values};
 use crate::structs::STS_TOKEN_RESPONSE;
 use crate::token::{TResult, TokErr, Token, TokenProvider, auth_cache};
-use crate::{Ctx, Error, Result, go, unsupported};
+use crate::{Ctx, Result, go};
 
 const BODY_LIMIT: usize = 1 << 20;
 
 /// `secs` seconds after `now` as Go's `time.Now().Add(time.Duration(secs) * time.Second)`
-/// computes it (no int64 overflow reproduced).
+/// computes it: the product wraps around as Go's int64 `Duration` does.
 pub fn after_secs(ctx: &Ctx, secs: i64) -> Result<crate::gotime::Instant> {
-    if secs.unsigned_abs() > 9_223_372_036 {
-        return Err(unsupported("a token lifetime that overflows time.Duration"));
-    }
-    Ok(ctx.clock.now().add_secs(secs))
+    let d = secs.wrapping_mul(1_000_000_000);
+    Ok(ctx.clock.now().add_nanos(i128::from(d)))
 }
 
 struct StsResponse {
@@ -175,6 +173,8 @@ impl TokenProvider for AuthorizedUser {
 // ---- external_account -----------------------------------------------------------------
 
 enum Subject {
+    Aws(Box<crate::awssubject::AwsSource>),
+    Executable(Box<crate::execsubject::ExecSource>),
     File {
         path: String,
         format: Option<(String, String)>,
@@ -228,9 +228,9 @@ fn is_go_space(c: char) -> bool {
 }
 
 fn apply_format(raw: Vec<u8>, format: &Option<(String, String)>) -> Result<String> {
-    let to_s = |b: Vec<u8>| {
-        String::from_utf8(b).map_err(|_| unsupported("a subject token that is not UTF-8"))
-    };
+    // string(content): bytes that are not UTF-8 travel in the form body as their own
+    // percent escapes in Go; the token text here keeps them as U+FFFD.
+    let to_s = |b: Vec<u8>| -> Result<String> { Ok(String::from_utf8_lossy(&b).into_owned()) };
     match format {
         None => to_s(raw),
         Some((typ, field)) => match typ.as_str() {
@@ -246,6 +246,8 @@ fn apply_format(raw: Vec<u8>, format: &Option<(String, String)>) -> Result<Strin
 impl Subject {
     fn token(&self, ctx: &Ctx) -> TResult<String> {
         match self {
+            Subject::Aws(a) => a.subject_token(ctx),
+            Subject::Executable(e) => Ok(e.subject_token(ctx)?),
             Subject::File { path, format } => {
                 let b = match crate::gofs::read_file(path, Some(1 << 20)) {
                     Ok(b) => b,
@@ -261,9 +263,6 @@ impl Subject {
                             "credentials: failed to read credential file: {t}"
                         ))
                         .into());
-                    }
-                    Err(crate::gofs::FsError::Unsupported(u)) => {
-                        return Err(Error::Unsupported(u).into());
                     }
                 };
                 Ok(apply_format(trim_space(&b).to_vec(), format)?)
@@ -451,11 +450,13 @@ pub fn handle_external_account(
         let d = v.strip_prefix(['+', '-']).unwrap_or(v);
         if !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()) {
             match v.parse::<i64>() {
-                Ok(1) => {
-                    return Err(unsupported(
-                        "external_account with an AWS credential source (SigV4-signed GetCallerIdentity)",
-                    ));
-                }
+                Ok(1) => Subject::Aws(Box::new(crate::awssubject::AwsSource {
+                    region_url: cs.str("region_url"),
+                    regional_cred_verification_url: cs.str("regional_cred_verification_url"),
+                    cred_verification_url: cs.str("url"),
+                    imdsv2_session_token_url: cs.str("imdsv2_session_token_url"),
+                    target_resource: audience.clone(),
+                })),
                 Ok(n) => {
                     return Err(go(format!(
                         "credentials: aws version '{n}' is not supported in the current build"
@@ -463,26 +464,26 @@ pub fn handle_external_account(
                 }
                 Err(_) => return Err(go("credentials: unable to parse credential source")),
             }
+        } else {
+            return Err(go("credentials: unable to parse credential source"));
         }
-        return Err(go("credentials: unable to parse credential source"));
     } else if !cs.str("file").is_empty() {
         Subject::File {
             path: cs.str("file"),
             format,
         }
     } else if !cs.str("url").is_empty() {
+        // req.Header.Add(key, val) for each map entry: Go's map order is random; the keys are
+        // taken in sorted order (D8), names that are not tokens are kept as they are (the
+        // transport then rejects them as Go's does).
+        let mut entries = cs.map("headers").unwrap_or_default();
+        entries.sort();
         let mut headers: Vec<(String, String)> = Vec::new();
-        for (k, v) in cs.map("headers").unwrap_or_default() {
-            let ck = canonical_header_key(&k)
-                .ok_or_else(|| unsupported("an unusual credential_source header name"))?;
-            if headers.iter().any(|(h, _)| *h == ck) {
-                return Err(unsupported(
-                    "credential_source headers that differ only in case (Go map order)",
-                ));
-            }
+        for (k, v) in entries {
+            let ck = canonical_header_key(&k).unwrap_or(k);
             headers.push((ck, v));
         }
-        headers.sort();
+        headers.sort_by(|a, b| a.0.cmp(&b.0));
         Subject::Url {
             url: cs.str("url"),
             headers,
@@ -500,9 +501,14 @@ pub fn handle_external_account(
                 "credentials: invalid `timeout_millis` field — executable timeout must be between 5 and 120 seconds",
             ));
         }
-        return Err(unsupported(
-            "external_account with an executable credential source (runs an external program)",
-        ));
+        Subject::Executable(Box::new(crate::execsubject::ExecSource {
+            command: ex.str("command"),
+            timeout_millis: t,
+            output_file: ex.str("output_file"),
+            audience: audience.clone(),
+            subject_token_type: stt.clone(),
+            impersonation_url: f.str("service_account_impersonation_url"),
+        }))
     } else if let Some(c) = cs.rec("certificate") {
         let def = c.bool("use_default_certificate_config");
         let loc = c.str("certificate_config_location");
@@ -516,8 +522,10 @@ pub fn handle_external_account(
                 "credentials: \"certificate\" object cannot specify both a certificate_config_location and use_default_certificate_config=true",
             ));
         }
-        return Err(unsupported(
-            "external_account with an X.509 certificate credential source (mTLS)",
+        // OPEN (wave 11, P6): the X.509 workload certificate source needs an mTLS client
+        // for the token exchange; not implemented yet.
+        return Err(go(
+            "credentials: an external_account X.509 certificate credential source is not implemented in this build of tbls",
         ));
     } else {
         return Err(go("credentials: unable to parse credential source"));

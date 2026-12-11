@@ -496,7 +496,7 @@ fn format_unmarshal(text: &str, dst: &mut Val) -> DResult<()> {
     let mut s = ty.zero();
     unmarshal(text, &ty, &mut s)?;
     let (Val::Struct(src), Val::Struct(d)) = (s, dst) else {
-        return Err(DecErr::Unsupported("internal: Format value".into()));
+        unreachable!("Format decodes into the zero value of its struct type");
     };
     let mut src = src.into_iter();
     for slot in d.iter_mut().take(4) {
@@ -609,15 +609,11 @@ fn dict_unmarshal(text: &str, dst: &mut Val) -> DResult<()> {
     let mut m = Val::Map(Some(BTreeMap::new()));
     unmarshal(text, &ty, &mut m)?;
     if let Val::Map(Some(entries)) = m {
-        let target = match dst {
-            Val::Map(Some(t)) => t,
-            other => {
-                *other = Val::Map(Some(BTreeMap::new()));
-                match other {
-                    Val::Map(Some(t)) => t,
-                    _ => return Err(DecErr::Unsupported("internal: Dict value".into())),
-                }
-            }
+        if !matches!(dst, Val::Map(Some(_))) {
+            *dst = Val::Map(Some(BTreeMap::new()));
+        }
+        let Val::Map(Some(target)) = dst else {
+            unreachable!("dst was just made a map");
         };
         for (k, v) in entries {
             target.insert(k, v);

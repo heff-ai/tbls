@@ -50,8 +50,15 @@ windows `chkStat` (exists, not a directory). The callers still decline on window
 (`datasource-rs` external drivers, `cobra-rs` subcommands other than `.exe`/`.com` under an
 absolute `PATH` entry): their owners can now drop those declines.
 
-Not reproduced (declines, nothing started): platforms without Go tables in `gosys`, a wait
-status that is neither exited nor signaled. `DEBUG=1` declines before the driver runs (Go's error would carry stack traces), so
+Wave 11 (no Go fallback): every failure is Go's text. posix_spawn file actions, attributes,
+the signal mask and descriptor moves failing (resource errors Go meets in `syscall.forkExec`)
+are `fork/exec <path>: <errno>`; a NUL in the path or an argument is `fork/exec <path>:
+invalid argument`, in the environment `exec: environment variable contains NUL`; `waitpid`/
+`waitid` errors are `wait: <errno>`; a failed read of the driver's stdout is `read |0:
+<errno>`; windows converts path, arguments and environment with U+FFFD for bytes that are not
+UTF-8 (Go's `UTF16FromString`) instead of stopping. A wait status is exited or signaled
+(no `WUNTRACED`); a bare command name is a caller bug (`debug_assert!`). Only
+`cfg(not(any(unix, windows)))` keeps `Unsupported` (no tbls target). `DEBUG=1` declines before the driver runs (Go's error would carry stack traces), so
 the fallback does not run the driver twice.
 
 `unsafe` is confined to `src/sys.rs`: `sigaddset` for real-time signals (nix's `Signal` has no

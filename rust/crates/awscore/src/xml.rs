@@ -1,9 +1,8 @@
 //! The parts of Go's `encoding/xml` decoder (tokens of well-formed documents, entity and
 //! character references, CDATA, `\r\n` normalization) and of smithy-go's XML protocol code
 //! (`ExtractElement`, `GetProtocolErrorInfo`, `NewShapeDeserializerAtElement` and the shape
-//! deserializer's struct/scalar reads) that awsQuery responses of STS need. A document Go
-//! would report a syntax error for is declined (`Unsupported`), as are aggregate shapes the
-//! STS outputs do not have.
+//! deserializer's struct/scalar reads) that awsQuery responses of STS need. Malformed
+//! documents get Go's `*xml.SyntaxError` texts (`XML syntax error on line N: ...`).
 
 use crate::schema::{Member, Model, Shape, Ty};
 use crate::sjson::Val;
@@ -23,7 +22,7 @@ pub enum Tok {
     Other(&'static str),
 }
 
-/// Errors: a Go text, or a document this port does not tokenize like Go.
+/// Errors: a Go text (`Unsupported` is kept for callers and never produced).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum XErr {
     /// `io.EOF` at the end of the document.
@@ -40,10 +39,16 @@ pub struct Decoder<'a> {
     pending_end: Option<String>,
 }
 
-fn unsup<T>(m: &str) -> Result<T, XErr> {
-    Err(XErr::Unsupported(format!(
-        "an XML document Go's decoder may reject ({m})"
-    )))
+/// `*xml.SyntaxError`: `XML syntax error on line <n>: <msg>`, the line counted up to `at`.
+fn syntax<T>(s: &str, at: usize, m: &str) -> Result<T, XErr> {
+    let line = 1 + s
+        .as_bytes()
+        .get(..at.min(s.len()))
+        .unwrap_or_default()
+        .iter()
+        .filter(|b| **b == b'\n')
+        .count();
+    Err(XErr::Go(format!("XML syntax error on line {line}: {m}")))
 }
 
 fn is_name_char(c: char) -> bool {
@@ -71,15 +76,30 @@ impl<'a> Decoder<'a> {
         self.s.get(self.i..).unwrap_or_default()
     }
 
-    fn name(&mut self) -> Result<String, XErr> {
+    fn err<T>(&self, m: &str) -> Result<T, XErr> {
+        syntax(self.s, self.i, m)
+    }
+
+    /// The error at the end of the input (`mustgetc`).
+    fn eof<T>(&self, m: &str) -> Result<T, XErr> {
+        syntax(self.s, self.s.len(), m)
+    }
+
+    fn name(&mut self, what: &str) -> Result<String, XErr> {
         let r = self.rest();
         let n: usize = r
             .char_indices()
             .find(|(_, c)| !is_name_char(*c))
             .map(|(i, _)| i)
             .unwrap_or(r.len());
-        if n == 0 || r.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '.') {
-            return unsup("an element name");
+        if n == 0 {
+            if r.is_empty() {
+                return self.eof("unexpected EOF");
+            }
+            return self.err(what);
+        }
+        if r.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '.') {
+            return self.err(&format!("invalid XML name: {}", &r[..n]));
         }
         self.i += n;
         Ok(r[..n].to_string())
@@ -99,56 +119,77 @@ impl<'a> Decoder<'a> {
         let r = self.rest();
         if r.is_empty() {
             if !self.stack.is_empty() {
-                return unsup("an unclosed element");
+                return self.eof("unexpected EOF");
             }
             return Err(XErr::Eof);
         }
         if let Some(after) = r.strip_prefix("<?") {
             let Some(end) = after.find("?>") else {
-                return unsup("an unterminated processing instruction");
+                return self.eof("unexpected EOF");
             };
             self.i += 2 + end + 2;
             return Ok(Tok::Other("xml.ProcInst"));
         }
         if let Some(after) = r.strip_prefix("<!--") {
-            let Some(end) = after.find("-->") else {
-                return unsup("an unterminated comment");
-            };
-            if after[..end].contains("--") {
-                return unsup("a comment with --");
+            if let Some(dd) = after.find("--")
+                && after.as_bytes().get(dd + 2) != Some(&b'>')
+            {
+                return syntax(
+                    self.s,
+                    self.i + 4 + dd + 2,
+                    "invalid sequence \"--\" not allowed in comments",
+                );
             }
+            let Some(end) = after.find("-->") else {
+                return self.eof("unexpected EOF");
+            };
             self.i += 4 + end + 3;
             return Ok(Tok::Other("xml.Comment"));
         }
         if let Some(after) = r.strip_prefix("<![CDATA[") {
             let Some(end) = after.find("]]>") else {
-                return unsup("an unterminated CDATA section");
+                return self.eof("unexpected EOF in CDATA section");
             };
-            if self.stack.is_empty() {
-                return unsup("CDATA outside the root element");
-            }
+            let text = &after[..end];
+            check_chars(self.s, self.i + 9 + end, text)?;
             self.i += 9 + end + 3;
-            return Ok(Tok::Text(normalize_newlines(&after[..end])));
+            return Ok(Tok::Text(normalize_newlines(text)));
         }
-        if r.starts_with("<!") {
-            return unsup("a directive");
+        if let Some(after) = r.strip_prefix("<!") {
+            if after.starts_with('-') {
+                return syntax(self.s, self.i + 3, "invalid sequence <!- not part of <!--");
+            }
+            if after.starts_with('[') {
+                return syntax(self.s, self.i + 3, "invalid <![ sequence");
+            }
+            self.i += 2 + directive_len(after)
+                .ok_or_else(|| syntax::<()>(self.s, self.s.len(), "unexpected EOF").unwrap_err())?;
+            return Ok(Tok::Other("xml.Directive"));
         }
         if let Some(after) = r.strip_prefix("</") {
             self.i += 2;
             let _ = after;
-            let n = self.name()?;
+            let n = self.name("expected element name after </")?;
             self.skip_space();
             if !self.rest().starts_with('>') {
-                return unsup("an end tag");
+                if self.rest().is_empty() {
+                    return self.eof("unexpected EOF");
+                }
+                return self.err(&format!("invalid characters between </{n} and >"));
             }
             self.i += 1;
             match self.stack.pop() {
-                Some(open) if open == n => Ok(Tok::End { local: local(&n) }),
-                _ => unsup("mismatched end tag"),
+                Some(open) if local(&open) == local(&n) => Ok(Tok::End { local: local(&n) }),
+                Some(open) => self.err(&format!(
+                    "element <{}> closed by </{}>",
+                    local(&open),
+                    local(&n)
+                )),
+                None => self.err(&format!("unexpected end element </{}>", local(&n))),
             }
         } else if r.starts_with('<') {
             self.i += 1;
-            let n = self.name()?;
+            let n = self.name("expected element name after <")?;
             let mut attrs = Vec::new();
             loop {
                 self.skip_space();
@@ -170,41 +211,44 @@ impl<'a> Decoder<'a> {
                         attrs,
                     });
                 }
-                let an = self.name()?;
+                let an = self.name("expected attribute name in element")?;
                 self.skip_space();
                 if !self.rest().starts_with('=') {
-                    return unsup("an attribute without a value");
+                    if self.rest().is_empty() {
+                        return self.eof("unexpected EOF");
+                    }
+                    return self.err("attribute name without = in element");
                 }
                 self.i += 1;
                 self.skip_space();
                 let q = match self.rest().chars().next() {
                     Some(c @ ('"' | '\'')) => c,
-                    _ => return unsup("an unquoted attribute"),
+                    None => return self.eof("unexpected EOF"),
+                    _ => return self.err("unquoted or missing attribute value in element"),
                 };
                 self.i += 1;
                 let r = self.rest();
+                if let Some(lt) = r.find('<')
+                    && r.find(q).is_none_or(|e| lt < e)
+                {
+                    return syntax(self.s, self.i + lt, "unescaped < inside quoted string");
+                }
                 let Some(end) = r.find(q) else {
-                    return unsup("an unterminated attribute");
+                    return self.eof("unexpected EOF");
                 };
                 let raw = &r[..end];
-                if raw.contains('<') {
-                    return unsup("'<' in an attribute");
-                }
-                let v = unescape(raw)?;
+                let v = unescape(self.s, self.i, raw)?;
                 self.i += end + 1;
-                if attrs.iter().any(|(k, _): &(String, String)| *k == an) {
-                    return unsup("a duplicate attribute");
-                }
+                // encoding/xml keeps repeated attributes.
                 attrs.push((an, v));
             }
         } else {
             let end = r.find('<').unwrap_or(r.len());
             let raw = &r[..end];
+            // Go returns text outside the root as CharData too.
+            let text = unescape(self.s, self.i, raw)?;
             self.i += end;
-            if self.stack.is_empty() && !raw.trim().is_empty() {
-                // Go returns text outside the root as CharData too.
-            }
-            Ok(Tok::Text(normalize_newlines(&unescape(raw)?)))
+            Ok(Tok::Text(normalize_newlines(&text)))
         }
     }
 }
@@ -214,47 +258,178 @@ fn normalize_newlines(s: &str) -> String {
 }
 
 /// Entity and character references.
-fn unescape(s: &str) -> Result<String, XErr> {
-    if !s.contains('&') {
-        if s.contains(']') && s.contains("]]>") {
-            return unsup("]]> in text");
-        }
-        return Ok(s.to_string());
-    }
-    let mut out = String::new();
+/// `Decoder.text`: entity and character references and `]]>` (errors where the reader
+/// meets them), then the character range of the result (`invalid UTF-8`, `illegal character
+/// code`, reported at the end of the text), with Go's errors (`doc`/`at`: the document and
+/// the offset of `s` in it, for line numbers).
+fn unescape(doc: &str, at: usize, s: &str) -> Result<String, XErr> {
+    let mut out = String::with_capacity(s.len());
     let mut rest = s;
-    while let Some(i) = rest.find('&') {
+    let mut off = at;
+    loop {
+        let amp = rest.find('&');
+        let cdata_end = rest.find("]]>");
+        if let Some(k) = cdata_end
+            && amp.is_none_or(|a| k < a)
+        {
+            return syntax(doc, off + k + 3, "unescaped ]]> not in CDATA section");
+        }
+        let Some(i) = amp else {
+            out.push_str(rest);
+            break;
+        };
         out.push_str(&rest[..i]);
         let after = &rest[i + 1..];
-        let Some(semi) = after.find(';') else {
-            return unsup("an unterminated entity");
+        let (len, text) = if let Some(num) = after.strip_prefix('#') {
+            let (hex, digits) = match num.strip_prefix('x') {
+                Some(h) => (true, h),
+                None => (false, num),
+            };
+            let n = digits
+                .bytes()
+                .take_while(|c| c.is_ascii_digit() || hex && c.is_ascii_hexdigit())
+                .count();
+            let len = 1 + usize::from(hex) + n;
+            let text = if after[len..].starts_with(';') {
+                u64::from_str_radix(&digits[..n], if hex { 16 } else { 10 })
+                    .ok()
+                    .filter(|v| *v <= 0x10_FFFF)
+                    // string(rune(n)): surrogates become U+FFFD.
+                    .map(|v| char::from_u32(v as u32).unwrap_or('\u{FFFD}'))
+            } else {
+                None
+            };
+            (len, text)
+        } else {
+            let len = after
+                .char_indices()
+                .find(|(_, c)| !(is_name_char(*c) || !c.is_ascii()))
+                .map(|(k, _)| k)
+                .unwrap_or(after.len());
+            let text = if after[len..].starts_with(';') {
+                match &after[..len] {
+                    "lt" => Some('<'),
+                    "gt" => Some('>'),
+                    "amp" => Some('&'),
+                    "apos" => Some('\''),
+                    "quot" => Some('"'),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            (len, text)
         };
-        let ent = &after[..semi];
-        let c = match ent {
-            "lt" => '<',
-            "gt" => '>',
-            "amp" => '&',
-            "apos" => '\'',
-            "quot" => '"',
-            _ => {
-                let n = if let Some(h) = ent.strip_prefix("#x") {
-                    u32::from_str_radix(h, 16).ok()
-                } else if let Some(d) = ent.strip_prefix('#') {
-                    d.parse::<u32>().ok()
+        let semi = after[len..].starts_with(';');
+        let consumed = len + usize::from(semi);
+        if off + i + 1 + len == doc.len() {
+            return syntax(doc, doc.len(), "unexpected EOF");
+        }
+        match text {
+            Some(c) => out.push(c),
+            None => {
+                let ent = &after[..len];
+                let m = if semi {
+                    format!("invalid character entity &{ent};")
                 } else {
-                    None
+                    format!("invalid character entity &{ent} (no semicolon)")
                 };
-                match n.and_then(char::from_u32) {
-                    Some(c) if c != '\u{0}' => c,
-                    _ => return unsup("an unknown entity"),
+                return syntax(doc, off + i + 1 + consumed, &m);
+            }
+        }
+        off += i + 1 + consumed;
+        rest = &after[consumed..];
+    }
+    check_chars(doc, at + s.len(), &out)?;
+    Ok(out)
+}
+
+/// Stands for a byte sequence that is not UTF-8 in [`decoder_text`] (a noncharacter that
+/// real responses do not carry).
+const INVALID: char = '\u{10FFFF}';
+
+/// A response body as the tokenizer reads it: each invalid UTF-8 sequence becomes
+/// [`INVALID`], which text and attribute values report as Go's `invalid UTF-8` when the
+/// decoder reaches it (Go never reads what lies after the part it decodes).
+pub fn decoder_text(b: &[u8]) -> std::borrow::Cow<'_, str> {
+    match std::str::from_utf8(b) {
+        Ok(s) => std::borrow::Cow::Borrowed(s),
+        Err(_) => {
+            let mut out = String::with_capacity(b.len());
+            for chunk in b.utf8_chunks() {
+                out.push_str(chunk.valid());
+                if !chunk.invalid().is_empty() {
+                    out.push(INVALID);
                 }
             }
-        };
-        out.push(c);
-        rest = &after[semi + 1..];
+            std::borrow::Cow::Owned(out)
+        }
     }
-    out.push_str(rest);
-    Ok(out)
+}
+
+/// `isInCharacterRange` over text: Go's `illegal character code U+XXXX` (and `invalid
+/// UTF-8` for [`INVALID`]).
+fn check_chars(doc: &str, at: usize, s: &str) -> Result<(), XErr> {
+    match s
+        .char_indices()
+        .find(|(_, c)| *c == INVALID || !in_character_range(*c))
+    {
+        None => Ok(()),
+        Some((_, INVALID)) => syntax(doc, at, "invalid UTF-8"),
+        Some((_, c)) => syntax(
+            doc,
+            at,
+            &format!("illegal character code U+{:04X}", u32::from(c)),
+        ),
+    }
+}
+
+fn in_character_range(c: char) -> bool {
+    let r = u32::from(c);
+    r == 0x09
+        || r == 0x0A
+        || r == 0x0D
+        || (0x20..=0xD7FF).contains(&r)
+        || (0xE000..=0xFFFD).contains(&r)
+        || (0x10000..=0x10FFFF).contains(&r)
+}
+
+/// The length of a directive after `<!` up to and including its `>` (Go's nesting, quote and
+/// comment rules); `None` at the end of the input.
+fn directive_len(s: &str) -> Option<usize> {
+    let b = s.as_bytes();
+    let (mut i, mut depth, mut inquote) = (0usize, 0i64, 0u8);
+    loop {
+        let c = *b.get(i)?;
+        i += 1;
+        if inquote == 0 && c == b'>' && depth == 0 {
+            return Some(i);
+        }
+        if c == inquote {
+            inquote = 0;
+        } else if inquote != 0 {
+        } else if c == b'\'' || c == b'"' {
+            inquote = c;
+        } else if c == b'>' {
+            depth -= 1;
+        } else if c == b'<' {
+            if b.get(i..i + 3) == Some(b"!--".as_slice()) {
+                i += 3;
+                let (mut b0, mut b1) = (0u8, 0u8);
+                loop {
+                    let c = *b.get(i)?;
+                    i += 1;
+                    if b0 == b'-' && b1 == b'-' && c == b'>' {
+                        break;
+                    }
+                    (b0, b1) = (b1, c);
+                }
+            } else {
+                // A partial `<!-` match is re-read from its first differing byte.
+                depth += 1;
+            }
+        }
+    }
 }
 
 /// `GetProtocolErrorInfo`: (code, message); `Err(Eof)` when there is no `<Error>` element.
@@ -419,18 +594,19 @@ impl<'a> Deser<'a> {
 
     fn read_member(&mut self, m: &'a Member) -> Result<Val, XErr> {
         let Some(t) = self.model.shape(&m.target) else {
-            return Err(XErr::Unsupported(format!("unknown shape {}", m.target)));
+            return Err(XErr::Go(format!("unknown shape {}", m.target)));
         };
         let bits = match t.ty {
             Ty::Structure => return self.read_struct(t),
             Ty::String | Ty::Enum => return Ok(Val::Str(self.chardata()?)),
             Ty::Timestamp => {
+                // smithytime.ParseDateTime (its error unwrapped by the deserializer).
                 let text = self.chardata()?;
                 return match parse_date_time(&text) {
                     Some(n) => Ok(Val::Int(n)),
-                    None => Err(XErr::Unsupported(format!(
-                        "a date-time Go may parse differently ({text})"
-                    ))),
+                    None => crate::sjson::try_parse(&text, crate::sjson::DATE_TIME_LAYOUTS)
+                        .map(|t| Val::Int(crate::sjson::time_nanos(&t)))
+                        .map_err(XErr::Go),
                 };
             }
             Ty::Byte => 8,
@@ -438,7 +614,7 @@ impl<'a> Deser<'a> {
             Ty::Integer | Ty::IntEnum => 32,
             Ty::Long => 64,
             _ => {
-                return Err(XErr::Unsupported(format!("an XML {:?} member", t.ty)));
+                return Err(XErr::Go(format!("an XML {:?} member", t.ty)));
             }
         };
         let text = self.chardata()?;
@@ -539,7 +715,7 @@ pub fn parse_date_time(s: &str) -> Option<i64> {
     }
     let days = crate::rt::days_from_civil(y, mo as u32, d as u32);
     // Unix nanoseconds in an i64 cover 1677-09-21..2262-04-11: a date outside that range
-    // is None (callers decline it) rather than an overflow.
+    // is None (callers then use Go's general parser, clamped) rather than an overflow.
     (days * 86_400 + h * 3600 + mi * 60 + sec - offset)
         .checked_mul(crate::rt::SECOND)?
         .checked_add(nanos)
@@ -586,5 +762,92 @@ mod tests {
         assert_eq!(parse_date_time("yesterday"), None);
         assert_eq!(parse_date_time("0001-01-01T00:00:00Z"), None);
         assert_eq!(parse_date_time("9999-12-31T23:59:59Z"), None);
+    }
+
+    /// Go 1.27 `encoding/xml` token streams and errors (probed with `xml.NewDecoder`).
+    #[test]
+    fn syntax_errors_as_go() {
+        let run = |b: &[u8]| -> Vec<String> {
+            let text = decoder_text(b);
+            let mut d = Decoder::new(&text);
+            let mut out = Vec::new();
+            loop {
+                match d.token() {
+                    Err(XErr::Eof) => break,
+                    Err(XErr::Go(t)) | Err(XErr::Unsupported(t)) => {
+                        out.push(format!("ERR:{t}"));
+                        break;
+                    }
+                    Ok(Tok::Start { .. }) => out.push("S".into()),
+                    Ok(Tok::End { .. }) => out.push("E".into()),
+                    Ok(Tok::Text(_)) => out.push("T".into()),
+                    Ok(Tok::Other(k)) => out.push(k.into()),
+                }
+            }
+            out
+        };
+        let e = |m: &str| format!("ERR:XML syntax error on line 1: {m}");
+        let cases: Vec<(&[u8], Vec<String>)> = vec![
+            (
+                b"<a></b>",
+                vec!["S".into(), e("element <a> closed by </b>")],
+            ),
+            (
+                b"<!DOCTYPE x [<!ENTITY y \"z\">]><a/>",
+                vec!["xml.Directive".into(), "S".into(), "E".into()],
+            ),
+            (
+                b"<a>x &foo; y</a>",
+                vec!["S".into(), e("invalid character entity &foo;")],
+            ),
+            (b"<a>\xff</a>", vec!["S".into(), e("invalid UTF-8")]),
+            (b"<a>", vec!["S".into(), e("unexpected EOF")]),
+            (b"<a x='1' x='2'/>", vec!["S".into(), "E".into()]),
+            (b"</a>", vec![e("unexpected end element </a>")]),
+            (
+                b"<a>\n<b x=1/></a>",
+                vec![
+                    "S".into(),
+                    "T".into(),
+                    "ERR:XML syntax error on line 2: unquoted or missing attribute value in element"
+                        .into(),
+                ],
+            ),
+            (
+                b"<a>x &amp y</a>",
+                vec![
+                    "S".into(),
+                    e("invalid character entity &amp (no semicolon)"),
+                ],
+            ),
+            (
+                b"<a>]]></a>",
+                vec!["S".into(), e("unescaped ]]> not in CDATA section")],
+            ),
+            (
+                b"<a>\x01</a>",
+                vec!["S".into(), e("illegal character code U+0001")],
+            ),
+            (
+                b"<a><!-- x -- y --></a>",
+                vec![
+                    "S".into(),
+                    e("invalid sequence \"--\" not allowed in comments"),
+                ],
+            ),
+            (b"<a x='<'/>", vec![e("unescaped < inside quoted string")]),
+            (
+                b"<a>&#0;</a>",
+                vec!["S".into(), e("illegal character code U+0000")],
+            ),
+            (b"<1a/>", vec![e("invalid XML name: 1a")]),
+            (
+                b"<![CDATA[x]]><a/>",
+                vec!["T".into(), "S".into(), "E".into()],
+            ),
+        ];
+        for (input, want) in cases {
+            assert_eq!(run(input), want, "{}", String::from_utf8_lossy(input));
+        }
     }
 }

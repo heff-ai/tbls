@@ -43,6 +43,11 @@ goexec = { path = "../crates/goexec" }
 gostdio = { path = "../crates/gostdio" }
 # Go panics as ordinary error paths (D7): the front door prints Go's first line, exit 2.
 godiag = { path = "../crates/godiag" }
+# Go's time.LoadLocation (ZONEINFO, system zoneinfo, embedded tzdata) and time.Local.
+tbls-expr = { path = "../crates/tbls-expr" }
+# Arrow IPC body compression (LZ4 frame, ZSTD), pure Rust.
+lz4_flex = { version = "0.11", default-features = false, features = ["std", "frame", "safe-decode", "checked-decode"] }
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 # gzip result chunks (pure-Rust inflate).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 

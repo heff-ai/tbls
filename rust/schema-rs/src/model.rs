@@ -385,6 +385,38 @@ pub(crate) struct Arena {
     pub(crate) relations: Vec<Relation>,
 }
 
+/// Elements of `[]*T` slices that are nil pointers in Go (a JSON `null` element that Go's
+/// `Repair` does not dereference): the model's vectors hold a default element at each of
+/// these positions, and every output must treat it as Go treats the nil pointer (JSON and
+/// YAML print `null`; see `research/feature-parity-ledger.md`, P2R).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct NilElements {
+    /// Positions in `Schema.enums`.
+    pub enums: std::collections::BTreeSet<usize>,
+    /// Positions in `Schema.labels`.
+    pub schema_labels: std::collections::BTreeSet<usize>,
+    /// Positions in a table's `labels`.
+    pub table_labels: std::collections::BTreeMap<TableId, std::collections::BTreeSet<usize>>,
+    /// Positions in a table's `triggers`.
+    pub table_triggers: std::collections::BTreeMap<TableId, std::collections::BTreeSet<usize>>,
+    /// Positions in a column's `labels`.
+    pub column_labels: std::collections::BTreeMap<ColumnId, std::collections::BTreeSet<usize>>,
+    /// Positions in a viewpoint's `groups`, by the viewpoint's position in `Schema.viewpoints`.
+    pub viewpoint_groups: std::collections::BTreeMap<usize, std::collections::BTreeSet<usize>>,
+}
+
+impl NilElements {
+    /// Whether any element is nil.
+    pub fn is_empty(&self) -> bool {
+        self.enums.is_empty()
+            && self.schema_labels.is_empty()
+            && self.table_labels.values().all(|s| s.is_empty())
+            && self.table_triggers.values().all(|s| s.is_empty())
+            && self.column_labels.values().all(|s| s.is_empty())
+            && self.viewpoint_groups.values().all(|s| s.is_empty())
+    }
+}
+
 /// Go `schema.Schema`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Schema {
@@ -409,12 +441,28 @@ pub struct Schema {
     pub(crate) arena: Arena,
     /// Text that is not UTF-8 is carried with escapes (see [`crate::gostr`]).
     pub(crate) go_bytes: bool,
+    pub(crate) nils: NilElements,
 }
 
 impl Schema {
     /// An empty schema (Go `&schema.Schema{}`).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The elements that are nil pointers in Go ([`NilElements`]).
+    pub fn nil_elements(&self) -> &NilElements {
+        &self.nils
+    }
+
+    /// Whether some `[]*T` element is a nil pointer in Go ([`NilElements`]).
+    pub fn holds_nil_elements(&self) -> bool {
+        !self.nils.is_empty()
+    }
+
+    /// Mutable [`NilElements`] (for a caller that rearranges the vectors).
+    pub fn nil_elements_mut(&mut self) -> &mut NilElements {
+        &mut self.nils
     }
 
     /// Whether the schema's strings hold Go bytes that are not UTF-8, carried as escape

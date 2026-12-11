@@ -1,0 +1,50 @@
+package main
+
+import (
+	"bytes"
+	"encoding/hex"
+	"fmt"
+	"text/template"
+)
+
+func main() {
+	ts := []string{
+		`{{"\xff"}}`,
+		`{{len "\xff\xfe"}}`,
+		`{{slice "é" 0 1}}|{{len (slice "é" 1)}}`,
+		`{{printf "%q" (slice "é" 0 1)}}`,
+		`{{printf "%x %X" "\xffa" "\xc3"}}`,
+		`{{printf "%.1s|%5s|%-4s|" "\xffab" "\xff" "\xc3\xa9"}}`,
+		`{{index "\xffé" 0}} {{index "\xffé" 2}}`,
+		`{{lt "\x80" "😀"}} {{eq "\xff" "\xff"}} {{ne (slice "é" 0 1) "\xc3"}}`,
+		`{{html "<\xff>"}}|{{js "\xff'é"}}|{{urlquery "\xff é"}}`,
+		`{{printf "%#q" "\xff"}}|{{printf "%#q" "ok"}}|{{printf "%+q" "é\xff"}}`,
+		`{{print "a\xffb" 1}}|{{println "\xff"}}`,
+		`{{range $i, $c := "a\xffé"}}{{$i}}={{$c}};{{end}}`,
+		"x\xffy{{1}}",
+		`{{"\xff" | printf "%v"}}`,
+		`{{"é\xff" | len}}{{if "\xff"}}T{{end}}`,
+		`{{index . "\xff"}}`,
+		`{{printf "%s" .}}`,
+		"{{`\xff`}}",
+		"{{\"a\xffb\"}}",
+		"{{ 1 \xff }}",
+	}
+	for _, t := range ts {
+		var out bytes.Buffer
+		tm, err := template.New("t").Parse(t)
+		if err == nil {
+			data := map[string]string{"\xff": "v\xfe"}
+			var d any = data
+			if t == `{{printf "%s" .}}` {
+				d = "\xff\xfe"
+			}
+			err = tm.Execute(&out, d)
+		}
+		e := ""
+		if err != nil {
+			e = err.Error()
+		}
+		fmt.Printf("%s\t%s\t%s\n", hex.EncodeToString([]byte(t)), hex.EncodeToString(out.Bytes()), hex.EncodeToString([]byte(e)))
+	}
+}

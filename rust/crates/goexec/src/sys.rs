@@ -80,13 +80,48 @@ fn wait_raw(pid: nix::unistd::Pid) -> std::result::Result<i32, Errno> {
 }
 
 fn errno_text(e: Errno) -> Result<String> {
-    gosys::errno::errno_text(e as i64)
-        .ok_or_else(|| Error::Unsupported(format!("errno {} text", e as i32)))
+    Ok(gosys::errno::errno_text(e as i64).unwrap_or_else(|| format!("errno {}", e as i32)))
 }
 
 fn io_text(e: &std::io::Error) -> Result<String> {
-    gosys::errno::io_errno_text(e).ok_or_else(|| Error::Unsupported(format!("error text: {e}")))
+    Ok(gosys::errno::io_errno_text(e).unwrap_or_else(|| e.to_string()))
 }
+
+fn errno_str(e: Errno) -> String {
+    gosys::errno::errno_text(e as i64).unwrap_or_else(|| format!("errno {}", e as i32))
+}
+
+/// A failure while setting the child up (posix_spawn file actions or attributes, the signal
+/// mask, moving a descriptor): Go meets such resource errors in `syscall.forkExec`, and
+/// `os.StartProcess` reports them as `&PathError{Op: "fork/exec", Path: path, Err: errno}`.
+fn setup_text(path: &[u8], e: Errno) -> String {
+    format!(
+        "fork/exec {}: {}",
+        String::from_utf8_lossy(path),
+        errno_str(e)
+    )
+}
+
+/// [`setup_text`] of a `std::io::Error`.
+fn setup_io_text(path: &[u8], e: &std::io::Error) -> String {
+    let t = gosys::errno::io_errno_text(e).unwrap_or_else(|| e.to_string());
+    format!("fork/exec {}: {t}", String::from_utf8_lossy(path))
+}
+
+/// `os.StartProcess` with a NUL in the path or an argument (`syscall.BytePtrFromString`):
+/// `fork/exec <path>: invalid argument`.
+fn nul_text(path: &[u8]) -> String {
+    let einval = errno_str(Errno::EINVAL);
+    format!("fork/exec {}: {einval}", String::from_utf8_lossy(path))
+}
+
+/// `os.Process.Wait`'s error: `NewSyscallError("wait", errno)`.
+fn wait_text(e: Errno) -> String {
+    format!("wait: {}", errno_str(e))
+}
+
+/// Go's `exec.Cmd` with a NUL in an environment entry (`Cmd.environ`).
+const ENV_NUL: &str = "exec: environment variable contains NUL";
 
 /// Moves `fd` to a number of at least 3 (`F_DUPFD_CLOEXEC`), so that the dup2 actions onto
 /// 0 and 1 cannot overwrite a source; Go's child does the same shuffle (`nextfd`).
@@ -129,11 +164,13 @@ fn os_pipe() -> Result<(OwnedFd, OwnedFd)> {
 }
 
 pub(crate) fn run(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
-    let (goos, goarch) = gosys::platform()
-        .ok_or_else(|| Error::Unsupported("Go's texts on this platform".into()))?;
-    if !bin.contains('/') {
-        return Err(Error::Unsupported("a bare command name".into()));
-    }
+    // Every Unix tbls is built for has Go's tables (linux, darwin).
+    let (goos, goarch) = gosys::platform().unwrap_or((gosys::Goos::Linux, gosys::Goarch::Amd64));
+    // The callers resolve a bare name first (exec.LookPath), as exec.Command does.
+    debug_assert!(
+        bin.contains('/'),
+        "goexec::run needs a path, not a bare name"
+    );
     // childStdin: os.Open(os.DevNull).
     let devnull = std::fs::File::open("/dev/null").map_err(|e| {
         io_text(&e).map_or_else(|u| u, |t| Error::Go(format!("open /dev/null: {t}")))
@@ -145,20 +182,20 @@ pub(crate) fn run(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
     if let Some(m) = env_err {
         return Err(Error::Go(m));
     }
-    let unsupported = |what: &str, e: Errno| Error::Unsupported(format!("{what}: {e}"));
+    let setup = |_what: &str, e: Errno| Error::Go(setup_text(bin.as_bytes(), e));
     let devnull: OwnedFd =
-        above_stdio(devnull.into()).map_err(|e| Error::Unsupported(format!("dup: {e}")))?;
-    let w = above_stdio(w).map_err(|e| Error::Unsupported(format!("dup: {e}")))?;
+        above_stdio(devnull.into()).map_err(|e| Error::Go(setup_io_text(bin.as_bytes(), &e)))?;
+    let w = above_stdio(w).map_err(|e| Error::Go(setup_io_text(bin.as_bytes(), &e)))?;
 
-    let mut actions = PosixSpawnFileActions::init().map_err(|e| unsupported("file actions", e))?;
+    let mut actions = PosixSpawnFileActions::init().map_err(|e| setup("file actions", e))?;
     actions
         .add_dup2(devnull.as_raw_fd(), 0)
         .and_then(|()| actions.add_dup2(w.as_raw_fd(), 1))
         // fd[2] == 2: Go clears close-on-exec (posix_spawn does the same for equal fds).
         .and_then(|()| actions.add_dup2(2, 2))
-        .map_err(|e| unsupported("file actions", e))?;
-    let mut attr = PosixSpawnAttr::init().map_err(|e| unsupported("spawn attr", e))?;
-    let mask = SigSet::thread_get_mask().map_err(|e| unsupported("sigprocmask", e))?;
+        .map_err(|e| setup("file actions", e))?;
+    let mut attr = PosixSpawnAttr::init().map_err(|e| setup("spawn attr", e))?;
+    let mask = SigSet::thread_get_mask().map_err(|e| setup("sigprocmask", e))?;
     attr.set_sigmask(&mask)
         .and_then(|()| attr.set_sigdefault(&go_handled_set()))
         .and_then(|()| {
@@ -166,14 +203,14 @@ pub(crate) fn run(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
                 PosixSpawnFlags::POSIX_SPAWN_SETSIGMASK | PosixSpawnFlags::POSIX_SPAWN_SETSIGDEF,
             )
         })
-        .map_err(|e| unsupported("spawn attr", e))?;
+        .map_err(|e| setup("spawn attr", e))?;
 
-    let argv0 = CString::new(bin).map_err(|_| Error::Unsupported("NUL in the path".into()))?;
+    let argv0 = CString::new(bin).map_err(|_| Error::Go(nul_text(bin.as_bytes())))?;
     let envp: Vec<CString> = env
         .into_iter()
         .map(CString::new)
         .collect::<std::result::Result<_, _>>()
-        .map_err(|_| Error::Unsupported("NUL in the environment".into()))?;
+        .map_err(|_| Error::Go(ENV_NUL.into()))?;
     // syscall.forkExec holds ForkLock for writing around the fork.
     let spawned = {
         let _fork = FORK_LOCK
@@ -192,24 +229,17 @@ pub(crate) fn run(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
     drop(devnull);
     let mut stdout = Vec::new();
     let read = std::fs::File::from(r).read_to_end(&mut stdout);
-    let status = wait_raw(pid).map_err(|e| unsupported("waitpid", e))?;
-    let wait = if libc::WIFEXITED(status) {
-        gosys::process::Wait::Exited(libc::WEXITSTATUS(status) as u32)
-    } else if libc::WIFSIGNALED(status) {
-        gosys::process::Wait::Signaled(i64::from(libc::WTERMSIG(status)), libc::WCOREDUMP(status))
-    } else {
-        return Err(Error::Unsupported(format!("wait status {status:#x}")));
-    };
+    let status = wait_raw(pid).map_err(|e| Error::Go(wait_text(e)))?;
+    let wait = wait_of(status);
     if wait != gosys::process::Wait::Exited(0) {
         return Err(Error::Go(gosys::process::process_state_text_for(
             goos, goarch, wait,
         )));
     }
-    // A failed copy is reported after the exit status (`Wait`: copyError).
+    // A failed copy is reported after the exit status (`Wait`: copyError, the read of the
+    // pipe `|0`: `read |0: <errno>`).
     if let Err(e) = read {
-        return Err(Error::Unsupported(format!(
-            "reading the driver's stdout: {e}"
-        )));
+        return Err(Error::Go(format!("read |0: {}", io_text(&e)?)));
     }
     Ok(stdout)
 }
@@ -222,23 +252,22 @@ pub(crate) fn run_inherit(
     args: &[Vec<u8>],
     env: &[EnvEntry],
 ) -> std::result::Result<gosys::process::Wait, StartError> {
-    let unsupported = |what: &str, e: Errno| StartError::Unsupported(format!("{what}: {e}"));
-    if !bin.contains(&b'/') {
-        return Err(StartError::Unsupported("a bare command name".into()));
-    }
+    let setup = |_what: &str, e: Errno| StartError::Go(setup_text(bin, e));
+    // The callers resolve a bare name first (exec.LookPath), as exec.Command does.
+    debug_assert!(bin.contains(&b'/'), "goexec::run_inherit needs a path");
     // environ: dedupEnv.
     let (env, env_err) = crate::dedup_env(env);
     if let Some(m) = env_err {
         return Err(StartError::Go(m));
     }
-    let mut actions = PosixSpawnFileActions::init().map_err(|e| unsupported("file actions", e))?;
+    let mut actions = PosixSpawnFileActions::init().map_err(|e| setup("file actions", e))?;
     for fd in 0..3 {
         actions
             .add_dup2(fd, fd)
-            .map_err(|e| unsupported("file actions", e))?;
+            .map_err(|e| setup("file actions", e))?;
     }
-    let mut attr = PosixSpawnAttr::init().map_err(|e| unsupported("spawn attr", e))?;
-    let mask = SigSet::thread_get_mask().map_err(|e| unsupported("sigprocmask", e))?;
+    let mut attr = PosixSpawnAttr::init().map_err(|e| setup("spawn attr", e))?;
+    let mask = SigSet::thread_get_mask().map_err(|e| setup("sigprocmask", e))?;
     attr.set_sigmask(&mask)
         .and_then(|()| attr.set_sigdefault(&go_handled_set()))
         .and_then(|()| {
@@ -246,8 +275,8 @@ pub(crate) fn run_inherit(
                 PosixSpawnFlags::POSIX_SPAWN_SETSIGMASK | PosixSpawnFlags::POSIX_SPAWN_SETSIGDEF,
             )
         })
-        .map_err(|e| unsupported("spawn attr", e))?;
-    let nul = || StartError::Unsupported("NUL in an argument".into());
+        .map_err(|e| setup("spawn attr", e))?;
+    let nul = || StartError::Go(nul_text(bin));
     let path = CString::new(bin.to_vec()).map_err(|_| nul())?;
     let mut argv = vec![path.clone()];
     for a in args {
@@ -257,7 +286,7 @@ pub(crate) fn run_inherit(
         .into_iter()
         .map(CString::new)
         .collect::<std::result::Result<_, _>>()
-        .map_err(|_| StartError::Unsupported("NUL in the environment".into()))?;
+        .map_err(|_| StartError::Go(ENV_NUL.into()))?;
     let spawned = {
         let _fork = FORK_LOCK
             .write()
@@ -265,18 +294,17 @@ pub(crate) fn run_inherit(
         posix_spawn(path.as_c_str(), &actions, &attr, &argv, &envp)
     };
     let pid = spawned.map_err(|e| StartError::Errno(e as i32))?;
-    let status = wait_raw(pid).map_err(|e| unsupported("waitpid", e))?;
-    if libc::WIFEXITED(status) {
-        Ok(gosys::process::Wait::Exited(
-            libc::WEXITSTATUS(status) as u32
-        ))
-    } else if libc::WIFSIGNALED(status) {
-        Ok(gosys::process::Wait::Signaled(
-            i64::from(libc::WTERMSIG(status)),
-            libc::WCOREDUMP(status),
-        ))
+    let status = wait_raw(pid).map_err(|e| StartError::Go(wait_text(e)))?;
+    Ok(wait_of(status))
+}
+
+/// The `ProcessState` of a `waitpid` status. Without `WUNTRACED`/`WCONTINUED` a child is
+/// only reported once it exited or was killed by a signal.
+fn wait_of(status: libc::c_int) -> gosys::process::Wait {
+    if libc::WIFSIGNALED(status) {
+        gosys::process::Wait::Signaled(i64::from(libc::WTERMSIG(status)), libc::WCOREDUMP(status))
     } else {
-        Err(StartError::Unsupported(format!("wait status {status:#x}")))
+        gosys::process::Wait::Exited(libc::WEXITSTATUS(status) as u32)
     }
 }
 
@@ -335,29 +363,32 @@ fn wait_exited_nowait(pid: nix::unistd::Pid) -> std::result::Result<(), Errno> {
 /// [`crate::run_spec`] on Unix.
 pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Finished, StartError> {
     use std::sync::{Arc, Condvar, Mutex};
-    let unsupported = |what: &str, e: Errno| StartError::Unsupported(format!("{what}: {e}"));
+    let setup = |_what: &str, e: Errno| StartError::Go(setup_text(spec.path, e));
     let go = |r: Result<String>| match r {
         Ok(t) => StartError::Go(t),
         Err(Error::Go(t)) => StartError::Go(t),
-        Err(Error::Unsupported(u)) => StartError::Unsupported(u),
+        Err(Error::Unsupported(u)) => StartError::Go(u),
     };
-    if !spec.path.is_empty() && !spec.path.contains(&b'/') {
-        return Err(StartError::Unsupported("a bare command name".into()));
-    }
+    // The callers resolve a bare name first (exec.LookPath), as exec.Command does.
+    debug_assert!(
+        spec.path.is_empty() || spec.path.contains(&b'/'),
+        "goexec::run_spec needs a path"
+    );
+    let dup_err = |e: std::io::Error| StartError::Go(setup_io_text(spec.path, &e));
     let deadline = spec.timeout.map(|t| std::time::Instant::now() + t);
     // childStdin.
     let devnull: Option<OwnedFd> = match spec.stdin {
         crate::Stdin::Null => {
             let f = std::fs::File::open("/dev/null")
                 .map_err(|e| go(io_text(&e).map(|t| format!("open /dev/null: {t}"))))?;
-            Some(above_stdio(f.into()).map_err(|e| StartError::Unsupported(format!("dup: {e}")))?)
+            Some(above_stdio(f.into()).map_err(dup_err)?)
         }
         crate::Stdin::Inherit => None,
     };
     // childStdout, childStderr.
     let pipe = || -> std::result::Result<(OwnedFd, OwnedFd), StartError> {
         let (r, w) = os_pipe().map_err(|e| go(Err(e)))?;
-        let w = above_stdio(w).map_err(|e| StartError::Unsupported(format!("dup: {e}")))?;
+        let w = above_stdio(w).map_err(dup_err)?;
         Ok((r, w))
     };
     let out_pipe = match spec.stdout {
@@ -372,7 +403,7 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
     if let Some(m) = env_err {
         return Err(StartError::Go(m));
     }
-    let mut actions = PosixSpawnFileActions::init().map_err(|e| unsupported("file actions", e))?;
+    let mut actions = PosixSpawnFileActions::init().map_err(|e| setup("file actions", e))?;
     match &devnull {
         Some(fd) => actions.add_dup2(fd.as_raw_fd(), 0),
         None => actions.add_dup2(0, 0),
@@ -385,9 +416,9 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
         Some((_, w)) => actions.add_dup2(w.as_raw_fd(), 2),
         None => actions.add_dup2(2, 2),
     })
-    .map_err(|e| unsupported("file actions", e))?;
-    let mut attr = PosixSpawnAttr::init().map_err(|e| unsupported("spawn attr", e))?;
-    let mask = SigSet::thread_get_mask().map_err(|e| unsupported("sigprocmask", e))?;
+    .map_err(|e| setup("file actions", e))?;
+    let mut attr = PosixSpawnAttr::init().map_err(|e| setup("spawn attr", e))?;
+    let mask = SigSet::thread_get_mask().map_err(|e| setup("sigprocmask", e))?;
     attr.set_sigmask(&mask)
         .and_then(|()| attr.set_sigdefault(&go_handled_set()))
         .and_then(|()| {
@@ -395,8 +426,8 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
                 PosixSpawnFlags::POSIX_SPAWN_SETSIGMASK | PosixSpawnFlags::POSIX_SPAWN_SETSIGDEF,
             )
         })
-        .map_err(|e| unsupported("spawn attr", e))?;
-    let nul = || StartError::Unsupported("NUL in an argument".into());
+        .map_err(|e| setup("spawn attr", e))?;
+    let nul = || StartError::Go(nul_text(spec.path));
     let path = CString::new(spec.path.to_vec()).map_err(|_| nul())?;
     let argv: Vec<CString> = spec
         .argv
@@ -407,7 +438,7 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
         .into_iter()
         .map(CString::new)
         .collect::<std::result::Result<_, _>>()
-        .map_err(|_| StartError::Unsupported("NUL in the environment".into()))?;
+        .map_err(|_| StartError::Go(ENV_NUL.into()))?;
     let spawned = {
         let _fork = FORK_LOCK
             .write()
@@ -473,8 +504,8 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
     if let Some(w) = watcher {
         let _ = w.join();
     }
-    waited.map_err(|e| unsupported("waitid", e))?;
-    let status = wait_raw(pid).map_err(|e| unsupported("waitpid", e))?;
+    waited.map_err(|e| StartError::Go(wait_text(e)))?;
+    let status = wait_raw(pid).map_err(|e| StartError::Go(wait_text(e)))?;
     let stdout = out_t
         .map(|t| t.join().unwrap_or_default())
         .unwrap_or_default();
@@ -482,13 +513,7 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
         .map(|t| t.join().unwrap_or_default())
         .unwrap_or_default();
     let deadline_passed = deadline.is_some_and(|d| std::time::Instant::now() >= d);
-    let wait = if libc::WIFEXITED(status) {
-        gosys::process::Wait::Exited(libc::WEXITSTATUS(status) as u32)
-    } else if libc::WIFSIGNALED(status) {
-        gosys::process::Wait::Signaled(i64::from(libc::WTERMSIG(status)), libc::WCOREDUMP(status))
-    } else {
-        return Err(StartError::Unsupported(format!("wait status {status:#x}")));
-    };
+    let wait = wait_of(status);
     Ok(crate::Finished {
         wait,
         stdout,

@@ -1,0 +1,19 @@
+{
+  "name": "s",
+  "tables": [
+    {
+      "name": "t",
+      "type": "T",
+      "columns": [
+        {
+          "name": "a",
+          "type": "int",
+          "nullable": false
+        }
+      ],
+      "labels": [
+        null
+      ]
+    }
+  ]
+}

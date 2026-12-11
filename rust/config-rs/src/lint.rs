@@ -611,12 +611,14 @@ pub fn check_label_style_big_query(label: &str) -> bool {
     let Some((k, v)) = label.split_once(':') else {
         return false;
     };
-    if k.is_empty() || k.len() > 63 {
+    // `len` counts Go's bytes; the regexps read each invalid byte as U+FFFD (allowed).
+    if k.is_empty() || schema_rs::gostr::go_bytes(k).len() > 63 {
         return false;
     }
-    if v.len() > 63 {
+    if schema_rs::gostr::go_bytes(v).len() > 63 {
         return false;
     }
+    let (k, v) = (schema_rs::gostr::go_lossy(k), schema_rs::gostr::go_lossy(v));
     let mut kc = k.chars();
     match kc.next() {
         Some(c) if !bq_forbidden_first(c) => {}

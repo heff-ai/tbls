@@ -73,10 +73,7 @@ impl<'a> Row<'a> {
         match self.val(i) {
             Value::Nil => Ok(None),
             Value::Bytes(b) | Value::Str(b) => Ok(Some(b)),
-            v => Err(self.scan_err(
-                i,
-                &format!("pq: cannot convert {} to {dest}", v.go_type()),
-            )),
+            v => Err(self.scan_err(i, &format!("pq: cannot convert {} to {dest}", v.go_type()))),
         }
     }
 

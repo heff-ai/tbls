@@ -117,6 +117,11 @@ pub(crate) fn post_auth_saml(rest: &Rest, body: Vec<u8>) -> Result<Value> {
     let mut params = Values::new();
     params.insert("requestId".to_string(), vec![new_uuid()]);
     let full = rest.full_url(AUTHENTICATOR_REQUEST_PATH, Some(&params));
+    rest.logger.info(
+        "authokta.go:226",
+        &format!("fullURL: {}", full.string()),
+        None,
+    );
     let resp = rest.post(
         full.clone(),
         &headers,
@@ -183,8 +188,22 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
     let cfg = input.cfg;
     let okta_url = parse_url(&cfg.okta_url)?;
     let headers = okta_headers();
+    let lg = &rest.logger;
+    lg.info(
+        "authokta.go:63",
+        "step 1: query GS to obtain IDP token and SSO url",
+        None,
+    );
+    // newAuthRequestClientEnvironment
+    lg.trace("auth.go:378", "minicore disabled at compile time", None);
+    let body = saml_request_body(input);
+    lg.info(
+        "authokta.go:86",
+        &format!("PARAMS for Auth: &map[], {}", restful_v(rest)),
+        None,
+    );
     // step 1: postAuthSAML
-    let respd = post_auth_saml(rest, saml_request_body(input))?;
+    let respd = post_auth_saml(rest, body)?;
     if !field_bool(&respd, &AUTH_RESPONSE, "success") {
         rest.logger
             .error("authokta.go:92", "Authentication FAILED", None);
@@ -199,6 +218,11 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
         .into());
     }
     // step 2: the token and SSO URLs must have the authenticator's prefix.
+    lg.info(
+        "authokta.go:104",
+        "step 2: validate Token and SSO URL has the same prefix as oktaURL",
+        None,
+    );
     let data = field(&respd, &AUTH_RESPONSE, "data")
         .cloned()
         .unwrap_or(Value::Null);
@@ -230,6 +254,11 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
         .into());
     }
     // step 3: postAuthOKTA
+    lg.info(
+        "authokta.go:121",
+        "step 3: query IDP token url to authenticate and retrieve access token",
+        None,
+    );
     let mut w = JsonWriter::new();
     w.begin_object();
     w.key("username");
@@ -237,6 +266,7 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
     w.key("password");
     w.string(&cfg.password);
     w.end_object();
+    lg.info("authokta.go:284", &format!("fullURL: {token_url_s}"), None);
     let target = parse_url(&token_url_s)?;
     let resp = rest.post(
         target,
@@ -261,6 +291,19 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
         }
     } else {
         rest.read_body_or_log(&resp, "authokta.go:309", None)?;
+        lg.info(
+            "authokta.go:312",
+            &format!("HTTP: {}, URL: {token_url_s}", resp.status),
+            None,
+        );
+        lg.info(
+            "authokta.go:313",
+            &format!(
+                "Header names: {}",
+                crate::gofmt::header_names(&resp.headers)
+            ),
+            None,
+        );
         return Err(SnowflakeError::with_state(
             ERR_FAILED_TO_AUTH_OKTA,
             SQL_STATE_CONNECTION_REJECTED,
@@ -272,6 +315,11 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
         .into());
     };
     // step 4: getSSO
+    lg.info(
+        "authokta.go:134",
+        "step 4: query IDP URL snowflake app to get SAML response",
+        None,
+    );
     let session = field_str(&respa, &AUTH_OKTA_RESPONSE, "sessionToken");
     let one_time = if session.is_empty() {
         field_str(&respa, &AUTH_OKTA_RESPONSE, "cookieToken")
@@ -286,6 +334,11 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
     q.insert("onetimetoken".to_string(), vec![one_time]);
     let mut sso_full = parse_url(&sso_url_s)?;
     sso_full.raw_query = neturl::values_encode(&q);
+    lg.info(
+        "authokta.go:335",
+        &format!("fullURL: {}", sso_full.string()),
+        None,
+    );
     let resp = rest.get(
         sso_full.clone(),
         &[("accept".to_string(), "*/*".to_string())],
@@ -294,6 +347,19 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
     )?;
     rest.read_body_or_log(&resp, "authokta.go:347", None)?;
     if resp.status != 200 {
+        lg.info(
+            "authokta.go:353",
+            &format!("HTTP: {}, URL: {} ", resp.status, sso_full.string()),
+            None,
+        );
+        lg.info(
+            "authokta.go:354",
+            &format!(
+                "Header names: {}",
+                crate::gofmt::header_names(&resp.headers)
+            ),
+            None,
+        );
         return Err(SnowflakeError::with_state(
             ERR_FAILED_TO_GET_SSO,
             SQL_STATE_CONNECTION_REJECTED,
@@ -308,8 +374,18 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
     let bd = resp.body;
     // step 5: the form's post-back URL must be Snowflake's.
     if cfg.disable_saml_url_check != crate::config::Bool::True {
+        lg.info(
+            "authokta.go:162",
+            "step 5: validate post_back_url matches Snowflake URL",
+            None,
+        );
         let tgt = post_back_url(&bd)?;
         let orig = rest.base_url();
+        lg.info(
+            "authokta.go:169",
+            &format!("tgtURL: {}, origURL: {}", tgt.string(), orig.string()),
+            None,
+        );
         if !is_prefix_equal(&tgt, &orig) {
             return Err(SnowflakeError::with_state(
                 ERR_CODE_SSO_URL_NOT_MATCH,
@@ -324,6 +400,26 @@ pub fn authenticate_by_saml(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> 
         }
     }
     Ok(bd)
+}
+
+/// `%v` of the `*snowflakeRestful` (its pointers print as Go's addresses: fixed ones here).
+pub fn restful_v(rest: &Rest) -> String {
+    let p = crate::gofmt::POINTER;
+    let mut s = format!(
+        "&{{{} {} {} {} {} {} {p} {p} {p} <nil> <nil>",
+        rest.host,
+        rest.port,
+        rest.protocol,
+        rest.login_timeout,
+        rest.request_timeout,
+        rest.max_retry_count
+    );
+    for _ in 0..12 {
+        s.push(' ');
+        s.push_str(p);
+    }
+    s.push('}');
+    s
 }
 
 /// `postBackURL`.
@@ -348,8 +444,8 @@ fn post_back_url(html: &[u8]) -> Result<Url> {
             bytes_v(&html[idx + 8..])
         )));
     };
-    let raw = String::from_utf8(html[idx + 8..idx + 8 + end].to_vec())
-        .map_err(|_| unsupported("a non-UTF-8 SAML form action"))?;
+    // string(bytes): a Go string (ADR-018).
+    let raw = schema_rs::gostr::from_go_bytes(&html[idx + 8..idx + 8 + end]).into_owned();
     parse_url(&html_unescape(&raw)?)
 }
 
@@ -361,72 +457,176 @@ const REPLACEMENT_TABLE: [char; 32] = [
     '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}', '\u{009D}', '\u{017E}', '\u{0178}',
 ];
 
-/// `html.UnescapeString`: numeric character references (decimal and hex, `;` optional) and
-/// the named entities `amp`, `lt`, `gt`, `quot`, `apos` with their `;`; other named entities
-/// (Go's table of 2,231) are declined.
+/// `html.UnescapeString` (`html/escape.go`, `unescapeEntity` with `attribute` false) over
+/// the Go string's bytes, with Go's entity tables ([`crate::htmlentity`]).
 fn html_unescape(s: &str) -> Result<String> {
-    if !s.contains('&') {
+    let b = schema_rs::gostr::unescape(s);
+    if !b.contains(&b'&') {
         return Ok(s.to_string());
     }
-    let mut out = String::new();
-    let mut rest = s;
-    while let Some(i) = rest.find('&') {
-        out.push_str(&rest[..i]);
-        let r = &rest[i + 1..];
-        if let Some(num) = r.strip_prefix('#') {
-            let (hex, digits) = match num.strip_prefix(['x', 'X']) {
-                Some(h) => (true, h),
-                None => (false, num),
-            };
-            let n = digits
-                .find(|c: char| {
-                    !(if hex {
-                        c.is_ascii_hexdigit()
-                    } else {
-                        c.is_ascii_digit()
-                    })
-                })
-                .unwrap_or(digits.len());
-            if n == 0 {
-                return Err(unsupported("a malformed numeric HTML character reference"));
+    let mut out: Vec<u8> = Vec::with_capacity(b.len());
+    let mut src = 0usize;
+    let push_rune = |out: &mut Vec<u8>, x: u32| {
+        let c = char::from_u32(x).unwrap_or('\u{FFFD}');
+        let mut buf = [0u8; 4];
+        out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+    };
+    let entity = |name: &[u8]| -> Option<u32> {
+        let name = std::str::from_utf8(name).ok()?;
+        crate::htmlentity::ENTITY
+            .binary_search_by(|(k, _)| k.cmp(&name))
+            .ok()
+            .map(|i| crate::htmlentity::ENTITY[i].1)
+    };
+    let entity2 = |name: &[u8]| -> Option<(u32, u32)> {
+        let name = std::str::from_utf8(name).ok()?;
+        crate::htmlentity::ENTITY2
+            .binary_search_by(|(k, _, _)| k.cmp(&name))
+            .ok()
+            .map(|i| {
+                (
+                    crate::htmlentity::ENTITY2[i].1,
+                    crate::htmlentity::ENTITY2[i].2,
+                )
+            })
+    };
+    while src < b.len() {
+        if b[src] != b'&' {
+            out.push(b[src]);
+            src += 1;
+            continue;
+        }
+        let t = &b[src..];
+        if t.len() <= 1 {
+            out.push(b'&');
+            src += 1;
+            continue;
+        }
+        let mut i = 1usize;
+        if t[i] == b'#' {
+            if t.len() <= 3 {
+                out.push(b'&');
+                src += 1;
+                continue;
             }
-            let v =
-                u32::from_str_radix(&digits[..n], if hex { 16 } else { 10 }).unwrap_or(u32::MAX);
-            let c = if (0x80..=0x9F).contains(&v) {
-                REPLACEMENT_TABLE[(v - 0x80) as usize]
-            } else if v == 0 || v > 0x10FFFF {
-                '\u{FFFD}'
+            i += 1;
+            let mut hex = false;
+            if t[i] == b'x' || t[i] == b'X' {
+                hex = true;
+                i += 1;
+            }
+            // `x` is a rune (int32): the arithmetic wraps as Go's does.
+            let mut x: i32 = 0;
+            while i < t.len() {
+                let c = t[i];
+                i += 1;
+                let d = match c {
+                    b'0'..=b'9' => Some(i32::from(c - b'0')),
+                    b'a'..=b'f' if hex => Some(i32::from(c - b'a') + 10),
+                    b'A'..=b'F' if hex => Some(i32::from(c - b'A') + 10),
+                    _ => None,
+                };
+                if let Some(d) = d {
+                    x = x.wrapping_mul(if hex { 16 } else { 10 }).wrapping_add(d);
+                    continue;
+                }
+                if c != b';' {
+                    i -= 1;
+                }
+                break;
+            }
+            if i <= 3 {
+                out.push(b'&');
+                src += 1;
+                continue;
+            }
+            let v = if (0x80..=0x9F).contains(&x) {
+                REPLACEMENT_TABLE[(x - 0x80) as usize] as u32
+            } else if x <= 0 || (0xD800..=0xDFFF).contains(&x) || x > 0x10FFFF {
+                0xFFFD
             } else {
-                char::from_u32(v).unwrap_or('\u{FFFD}')
+                x as u32
             };
-            out.push(c);
-            let after = &digits[n..];
-            rest = after.strip_prefix(';').unwrap_or(after);
+            push_rune(&mut out, v);
+            src += i;
             continue;
         }
-        let named = [
-            ("amp;", '&'),
-            ("lt;", '<'),
-            ("gt;", '>'),
-            ("quot;", '"'),
-            ("apos;", '\''),
-        ];
-        if let Some((e, c)) = named.iter().find(|(e, _)| r.starts_with(e)) {
-            out.push(*c);
-            rest = &r[e.len()..];
-            continue;
+        while i < t.len() {
+            let c = t[i];
+            i += 1;
+            if c.is_ascii_alphanumeric() {
+                continue;
+            }
+            if c != b';' {
+                i -= 1;
+            }
+            break;
         }
-        return Err(unsupported(
-            "an HTML entity html.UnescapeString maps with its tables",
-        ));
+        let name = &t[1..i];
+        if !name.is_empty() {
+            if let Some(x) = entity(name) {
+                push_rune(&mut out, x);
+                src += i;
+                continue;
+            }
+            if let Some((x, y)) = entity2(name) {
+                push_rune(&mut out, x);
+                push_rune(&mut out, y);
+                src += i;
+                continue;
+            }
+            let max = (name.len() - 1).min(crate::htmlentity::LONGEST_WITHOUT_SEMICOLON);
+            let mut matched = false;
+            for j in (2..=max).rev() {
+                if let Some(x) = entity(&name[..j]) {
+                    push_rune(&mut out, x);
+                    src += j + 1;
+                    matched = true;
+                    break;
+                }
+            }
+            if matched {
+                continue;
+            }
+        }
+        out.extend_from_slice(&t[..i]);
+        src += i;
     }
-    out.push_str(rest);
-    Ok(out)
+    Ok(schema_rs::gostr::from_go_bytes(&out).into_owned())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `html.UnescapeString` outputs recorded from Go 1.27.3.
+    #[test]
+    fn html_unescape_matches_go() {
+        let cases = [
+            ("a&amp;b", "a&b"),
+            ("&lt;&gt", "<>"),
+            ("&notit;", "\u{ac}it;"),
+            ("&notin;", "\u{2209}"),
+            ("&#65;&#x42;&#X43", "ABC"),
+            ("&#;", "&#;"),
+            ("&#x;", "\u{fffd}"),
+            ("&#128;", "\u{20ac}"),
+            ("&#0;", "\u{fffd}"),
+            ("&#55296;", "\u{fffd}"),
+            ("&#99999999999;", "\u{fffd}"),
+            ("&AElig", "\u{c6}"),
+            ("&NotEqualTilde;", "\u{2242}\u{338}"),
+            ("&bogus;", "&bogus;"),
+            ("&", "&"),
+            ("&#", "&#"),
+            ("&#1", "&#1"),
+            ("&ampx", "&x"),
+            ("a&amp=b", "a&=b"),
+        ];
+        for (input, want) in cases {
+            assert_eq!(html_unescape(input).unwrap(), want, "{input}");
+        }
+    }
 
     #[test]
     fn post_back() {

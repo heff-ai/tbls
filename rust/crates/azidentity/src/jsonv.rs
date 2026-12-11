@@ -102,7 +102,10 @@ mod tests {
 
     #[test]
     fn fields() {
-        let m = object(br#"{"A":"x","b":1,"c":null}"#, "T").ok().flatten().unwrap_or_default();
+        let m = object(br#"{"A":"x","b":1,"c":null}"#, "T")
+            .ok()
+            .flatten()
+            .unwrap_or_default();
         assert_eq!(string(&m, "T", "a").as_deref(), Ok("x"));
         assert_eq!(int64(&m, "T", "b"), Ok(1));
         assert_eq!(string(&m, "T", "c").as_deref(), Ok(""));

@@ -8,7 +8,7 @@
 //! character to more than one character in Rust (Go uses simple case mapping), paths
 //! where Go would slice inside a multi-byte character, and paths where Go would panic.
 
-use crate::error::{Result, unsupported};
+use crate::error::Result;
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -336,68 +336,99 @@ fn new_client() -> Option<Client> {
 }
 
 fn client() -> Result<&'static Client> {
-    CLIENT
-        .as_ref()
-        .ok_or_else(|| unsupported("internal: pluralize rules failed to compile"))
+    let Some(c) = CLIENT.as_ref() else {
+        unreachable!("go-pluralize's rules are constant regexes that compile (unit tests)");
+    };
+    Ok(c)
+}
+
+/// `unicode.ToLower`: Rust's single-rune mapping (Go's simple mapping), except U+0130
+/// (Rust: `i` + U+0307, Go: `i`). Checked rune by rune against Go 1.27 for every scalar
+/// value (the same table as `azidentity::gostr`).
+fn to_lower_rune(c: char) -> char {
+    if c == '\u{130}' {
+        return 'i';
+    }
+    let mut l = c.to_lowercase();
+    match (l.next(), l.next()) {
+        (Some(x), None) => x,
+        _ => c,
+    }
+}
+
+/// `unicode.ToUpper`: Rust's mapping where it is a single rune, else Go's simple mapping
+/// (the Greek with ypogegrammeni / prosgegrammeni map to their title-case forms; every other
+/// rune whose full upper case is several runes, such as ß or the ligatures, is unchanged).
+fn to_upper_rune(c: char) -> char {
+    let mut u = c.to_uppercase();
+    if let (Some(x), None) = (u.next(), u.next()) {
+        return x;
+    }
+    let v = c as u32;
+    let mapped = match v {
+        0x1F80..=0x1F87 | 0x1F90..=0x1F97 | 0x1FA0..=0x1FA7 => v + 8,
+        0x1FB3 => 0x1FBC,
+        0x1FC3 => 0x1FCC,
+        0x1FF3 => 0x1FFC,
+        _ => v,
+    };
+    char::from_u32(mapped).unwrap_or(c)
+}
+
+/// Go `strings.Map(mapping, s)` over Go's bytes `s`: each byte that is not UTF-8 is
+/// `utf8.RuneError`, written as U+FFFD (the result is always UTF-8).
+fn go_map(s: &[u8], f: fn(char) -> char) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while let Some(rest) = s.get(i..).filter(|r| !r.is_empty()) {
+        let (c, w) = crate::argbytes::decode_rune(rest);
+        out.push(c.map_or('\u{FFFD}', f));
+        i += w;
+    }
+    out
+}
+
+/// Go `strings.ToLower` of Go's bytes (simple case mapping per rune; ASCII fast path).
+fn go_to_lower_bytes(s: &[u8]) -> String {
+    if s.is_ascii() {
+        return String::from_utf8_lossy(s).to_ascii_lowercase();
+    }
+    go_map(s, to_lower_rune)
+}
+
+/// Go `strings.ToUpper` of Go's bytes.
+fn go_to_upper_bytes(s: &[u8]) -> String {
+    if s.is_ascii() {
+        return String::from_utf8_lossy(s).to_ascii_uppercase();
+    }
+    go_map(s, to_upper_rune)
 }
 
 /// Go `strings.ToLower` (simple case mapping per character).
 pub(crate) fn go_to_lower(s: &str) -> Result<String> {
-    if s.is_ascii() {
-        return Ok(s.to_ascii_lowercase());
-    }
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        if c == '\u{130}' {
-            out.push('i');
-            continue;
-        }
-        let mut it = c.to_lowercase();
-        match (it.next(), it.next()) {
-            (Some(l), None) => out.push(l),
-            _ => {
-                return Err(unsupported(format!(
-                    "lower-casing {c:?} (Go uses simple case mapping)"
-                )));
-            }
-        }
-    }
-    Ok(out)
+    Ok(go_to_lower_bytes(s.as_bytes()))
 }
 
 /// Go `strings.ToUpper` (simple case mapping per character).
 pub(crate) fn go_to_upper(s: &str) -> Result<String> {
-    if s.is_ascii() {
-        return Ok(s.to_ascii_uppercase());
-    }
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        let mut it = c.to_uppercase();
-        match (it.next(), it.next()) {
-            (Some(u), None) => out.push(u),
-            _ => {
-                return Err(unsupported(format!(
-                    "upper-casing {c:?} (Go uses simple case mapping)"
-                )));
-            }
-        }
-    }
-    Ok(out)
+    Ok(go_to_upper_bytes(s.as_bytes()))
 }
 
-/// Go `restoreCase`.
-fn restore_case(word: &str, token: &str) -> Result<String> {
-    if word == token {
+/// Go `restoreCase(word, token)` on Go's bytes of `word` (go-pluralize may pass it a single
+/// byte cut out of a multi-byte character, `word[index-1:index]`).
+fn restore_case(word: &[u8], token: &str) -> Result<String> {
+    if word == token.as_bytes() {
         return Ok(token.to_string());
     }
-    if word == go_to_lower(word)? {
+    if word == go_to_lower_bytes(word).as_bytes() {
         return go_to_lower(token);
     }
-    if word == go_to_upper(word)? {
+    if word == go_to_upper_bytes(word).as_bytes() {
         return go_to_upper(token);
     }
-    // `word[:1] == strings.ToUpper(word[:1])` on the first byte.
-    let b0 = word.as_bytes()[0];
+    // `word[:1] == strings.ToUpper(word[:1])`: a first byte that is not UTF-8 alone maps to
+    // U+FFFD, so only an ASCII byte that is not a lower-case letter matches.
+    let b0 = word.first().copied().unwrap_or(0);
     if b0 < 0x80 && !b0.is_ascii_lowercase() {
         let Some(&t0) = token.as_bytes().first() else {
             // `token[:1]` of "": Go panics (ADR-024). No built-in rule yields an empty
@@ -406,14 +437,12 @@ fn restore_case(word: &str, token: &str) -> Result<String> {
                 "[:1] with length 0",
             )));
         };
-        if t0 >= 0x80 {
-            return Err(unsupported(
-                "go-pluralize slices a multi-byte character (token[:1])",
-            ));
-        }
-        let mut s = String::new();
-        s.push(t0.to_ascii_uppercase() as char);
-        s.push_str(&go_to_lower(&token[1..])?);
+        // `strings.ToUpper(token[:1]) + strings.ToLower(token[1:])` on bytes: a cut through
+        // a multi-byte character leaves bytes that are not UTF-8, each read as U+FFFD.
+        let mut s = go_to_upper_bytes(&[t0]);
+        s.push_str(&go_to_lower_bytes(
+            token.as_bytes().get(1..).unwrap_or_default(),
+        ));
         return Ok(s);
     }
     go_to_lower(token)
@@ -468,19 +497,16 @@ fn replace(word: &str, rule: &Rule) -> Result<String> {
     let repl = if m0.as_str().is_empty() {
         let index = m0.start();
         if index == 0 {
-            return Err(unsupported(
-                "go-pluralize would panic (word[index-1:index])",
-            ));
+            // `word[index-1:index]` with index 0: Go panics (ADR-024).
+            return Err(crate::Error::Unsupported(godiag::crash::slice_bounds(
+                "[-1:]",
+            )));
         }
-        let b = word.as_bytes()[index - 1];
-        if b >= 0x80 {
-            return Err(unsupported(
-                "go-pluralize slices a multi-byte character (word[index-1:index])",
-            ));
-        }
-        restore_case(&(b as char).to_string(), &result)?
+        // One byte, possibly cut out of a multi-byte character (Go slices bytes).
+        let b = word.as_bytes().get(index - 1).copied().unwrap_or(0);
+        restore_case(&[b], &result)?
     } else {
-        restore_case(m0.as_str(), &result)?
+        restore_case(m0.as_str().as_bytes(), &result)?
     };
     Ok(rule
         .expression
@@ -512,10 +538,10 @@ fn replace_word(
 ) -> Result<String> {
     let token = go_to_lower(word)?;
     if keep_map.contains_key(&token) {
-        return restore_case(word, &token);
+        return restore_case(word.as_bytes(), &token);
     }
     if let Some(r) = replace_map.get(&token) {
-        return restore_case(word, r);
+        return restore_case(word.as_bytes(), r);
     }
     sanitize_word(c, &token, word, rules)
 }

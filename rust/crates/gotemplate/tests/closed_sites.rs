@@ -199,7 +199,7 @@ fn percent_in_template_name_is_a_go_error() {
 }
 
 #[test]
-fn deep_nesting_parses_and_executes_with_a_stack_budget() {
+fn deep_nesting_parses_and_executes_on_a_large_stack() {
     // Go has no nesting limit (its stack grows) and allows 100,000 template invocations.
     let n = 20_000;
     let text = format!("{}x{}", "{{if 1}}".repeat(n), "{{end}}".repeat(n));
@@ -208,7 +208,6 @@ fn deep_nesting_parses_and_executes_with_a_stack_budget() {
         "a".repeat(5_000)
     );
     let run = move || {
-        gotemplate::set_stack_budget(usize::MAX);
         let t = Template::new("t").parse(&text).unwrap();
         let (out, err) = t.execute(None);
         assert!(err.is_none(), "{err:?}");
@@ -226,10 +225,34 @@ fn deep_nesting_parses_and_executes_with_a_stack_budget() {
         .unwrap();
 }
 
+/// Go parses and executes 100,000 nested `{{if 1}}{{with 2}}` pairs (200,000 levels) in its
+/// 1 GB stack (`text/template` probe, go1.27.3: output `x`; 300,000 pairs overflow Go's
+/// stack). On the front door's command thread (`gostack::run_on_large_stack`, up to 16 GiB
+/// reserved) the port completes the same depth, the parse included.
+#[test]
+fn go_depth_fits_the_command_thread() {
+    let n = 100_000;
+    let text = format!(
+        "{}x{}",
+        "{{if 1}}{{with 2}}".repeat(n),
+        "{{end}}{{end}}".repeat(n)
+    );
+    let r = gostack::run_on_large_stack(move || {
+        let t = Template::new("t")
+            .parse(&text)
+            .map_err(|e| format!("{e:?}"))?;
+        let (out, err) = t.execute(None);
+        match err {
+            None => Ok(out),
+            Some(e) => Err(format!("{e:?}")),
+        }
+    });
+    assert_eq!(r, Ok(String::from("x")));
+}
+
 #[test]
 fn template_depth_limit_is_gos() {
     let run = move || {
-        gotemplate::set_stack_budget(usize::MAX);
         let t = Template::new("t")
             .parse("{{define \"r\"}}{{template \"r\" .}}{{end}}{{template \"r\" .}}")
             .unwrap();
@@ -243,7 +266,7 @@ fn template_depth_limit_is_gos() {
         }
     };
     std::thread::Builder::new()
-        .stack_size(4 << 30)
+        .stack_size(1 << 30)
         .spawn(run)
         .unwrap()
         .join()
@@ -251,14 +274,20 @@ fn template_depth_limit_is_gos() {
 }
 
 #[test]
-fn nesting_beyond_the_default_budget_is_not_run_on_a_small_stack() {
+fn nesting_past_the_threads_stack_is_gos_stack_overflow() {
+    // Go grows its stack to 1 GB; past the thread's real stack this port reports Go's fatal
+    // `stack overflow` (first line, exit 2) instead of overflowing.
     let n = 10_000;
     let text = format!("{}x{}", "{{if 1}}".repeat(n), "{{end}}".repeat(n));
-    // The default budget assumes an 8 MiB thread (a main thread).
     let run = move || {
         let t = Template::new("t").parse(&text).unwrap();
         let (_, err) = t.execute(None);
         assert!(matches!(err, Some(Error::Unsupported(_))), "{err:?}");
+        let crash = godiag::crash::take().unwrap();
+        assert_eq!(
+            String::from_utf8(crash.stderr()).unwrap(),
+            "runtime: goroutine stack exceeds 1000000000-byte limit\nfatal error: stack overflow\n"
+        );
     };
     std::thread::Builder::new()
         .stack_size(8 << 20)
@@ -266,4 +295,63 @@ fn nesting_beyond_the_default_budget_is_not_run_on_a_small_stack() {
         .unwrap()
         .join()
         .unwrap();
+}
+
+/// A slice whose capacity and nil-ness the data does not record (how `output-rs` passes
+/// tbls' schema slices): the capacity is the one Go's `append` leaves, an empty one is nil
+/// (Go 1.27.3 probe: `s` built with `append` from nil to `[a b c]`, and a nil `[]string`).
+#[test]
+fn unrecorded_capacity_and_nil_ness_follow_append_from_nil() {
+    use gotemplate::value::Slice;
+    use std::rc::Rc;
+    let st = types::slice(&types::string());
+    let mk = |items: Vec<Val<'static>>| {
+        let len = items.len();
+        Val::new(
+            st.clone(),
+            Data::Slice(Some(Slice {
+                items: Rc::new(items),
+                off: 0,
+                len,
+                cap: None,
+                maybe_nil: len == 0,
+            })),
+        )
+    };
+    let abc = mk(vec![Val::string("a"), Val::string("b"), Val::string("c")]);
+    for (t, want_o, want_e) in [
+        (
+            r#"{{len (slice . 0 4)}}|{{printf "%q" (index (slice . 0 4) 3)}}"#,
+            "4|\"\"",
+            None,
+        ),
+        (
+            "{{slice . 0 5}}",
+            "",
+            Some(
+                "template: t:1:2: executing \"t\" at <slice . 0 5>: error calling slice: index out of range: 5",
+            ),
+        ),
+        ("{{slice . 1 2 4}}", "[b]", None),
+        (r#"{{printf "%#v" (slice . 3 3)}}"#, "[]string{}", None),
+    ] {
+        let (out, err) = Template::new("t")
+            .parse(t)
+            .unwrap()
+            .execute(Some(abc.clone()));
+        assert_eq!(out, want_o, "{t}");
+        assert_eq!(err.map(|e| e.to_string()).as_deref(), want_e, "{t}");
+    }
+    let empty = mk(Vec::new());
+    for (t, want) in [
+        (r#"{{printf "%#v" .}}"#, "[]string(nil)"),
+        ("{{eq . nil}}", "true"),
+    ] {
+        let (out, err) = Template::new("t")
+            .parse(t)
+            .unwrap()
+            .execute(Some(empty.clone()));
+        assert!(err.is_none(), "{t}: {err:?}");
+        assert_eq!(out, want, "{t}");
+    }
 }

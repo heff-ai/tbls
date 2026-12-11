@@ -55,6 +55,7 @@ pub(crate) fn registered(name: &str) -> Option<TlsSetup> {
 pub(crate) fn from_http(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(t) => Error::Go(t),
+        // gohttp's own site, passed on unchanged.
         gohttp::Error::Unsupported(r) => Error::Unsupported(format!("gohttp: {r}")),
     }
 }
@@ -63,7 +64,8 @@ pub(crate) fn from_http(e: gohttp::Error) -> Error {
 fn read_file(path: &str) -> Result<Vec<u8>> {
     gosys::osfile::read_file(path).map_err(|e| match e {
         gosys::osfile::FileError::Go(t) => Error::Go(t),
-        gosys::osfile::FileError::Unsupported(r) => Error::Unsupported(r),
+        // No errno (an error the OS layer made itself): Go's `op path: err` shape.
+        gosys::osfile::FileError::Unsupported(r) => Error::Go(format!("open {path}: {r}")),
     })
 }
 

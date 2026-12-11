@@ -2,23 +2,23 @@
 //! `DetermineAuthenticatorType`, account validation, OCSP mode (v2.4.0).
 
 use std::collections::BTreeMap;
-use std::time::Duration;
 
 use crate::errors::{
     ERR_CODE_FAILED_TO_PARSE_AUTHENTICATOR, ERR_CODE_FAILED_TO_PARSE_HOST,
     ERR_CODE_FAILED_TO_PARSE_PORT, ERR_CODE_INVALID_ACCOUNT_IDENTIFIER,
     ERR_CODE_MISSING_TLS_CONFIG, ERR_CODE_PRIVATE_KEY_PARSE_ERROR, Error, Result, SnowflakeError,
     err_empty_account, err_empty_oauth_parameters, err_empty_password, err_empty_token,
-    err_empty_username, err_host_with_scheme, err_wif_non_snowflake_host, unsupported,
+    err_empty_username, err_host_with_scheme, err_wif_non_snowflake_host,
 };
+use crate::godur::GoDur;
 use crate::gostrconv::{atoi, parse_bool, parse_int};
 
-pub const DEFAULT_CLIENT_TIMEOUT: Duration = Duration::from_secs(900);
-pub const DEFAULT_JWT_CLIENT_TIMEOUT: Duration = Duration::from_secs(10);
-pub const DEFAULT_LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
-pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(0);
-pub const DEFAULT_JWT_TIMEOUT: Duration = Duration::from_secs(60);
-pub const DEFAULT_EXTERNAL_BROWSER_TIMEOUT: Duration = Duration::from_secs(120);
+pub const DEFAULT_CLIENT_TIMEOUT: GoDur = GoDur::secs(900);
+pub const DEFAULT_JWT_CLIENT_TIMEOUT: GoDur = GoDur::secs(10);
+pub const DEFAULT_LOGIN_TIMEOUT: GoDur = GoDur::secs(300);
+pub const DEFAULT_REQUEST_TIMEOUT: GoDur = GoDur::secs(0);
+pub const DEFAULT_JWT_TIMEOUT: GoDur = GoDur::secs(60);
+pub const DEFAULT_EXTERNAL_BROWSER_TIMEOUT: GoDur = GoDur::secs(120);
 const DEFAULT_MAX_RETRY_COUNT: i64 = 7;
 pub const DEFAULT_DOMAIN: &str = ".snowflakecomputing.com";
 pub const CN_DOMAIN: &str = ".snowflakecomputing.cn";
@@ -146,15 +146,15 @@ pub struct Config {
     pub single_authentication_prompt: Bool,
     pub passcode: String,
     pub passcode_in_password: bool,
-    pub login_timeout: Duration,
-    pub request_timeout: Duration,
-    pub jwt_expire_timeout: Duration,
-    pub client_timeout: Duration,
-    pub jwt_client_timeout: Duration,
-    pub external_browser_timeout: Duration,
+    pub login_timeout: GoDur,
+    pub request_timeout: GoDur,
+    pub jwt_expire_timeout: GoDur,
+    pub client_timeout: GoDur,
+    pub jwt_client_timeout: GoDur,
+    pub external_browser_timeout: GoDur,
     /// `CloudStorageTimeout` in nanoseconds (Go's default is `-1`).
     pub cloud_storage_timeout_ns: i64,
-    pub cleanup_timeout: Duration,
+    pub cleanup_timeout: GoDur,
     pub max_retry_count: i64,
     pub application: String,
     pub disable_ocsp_checks: bool,
@@ -187,7 +187,7 @@ pub struct Config {
     pub crl_in_memory_cache_disabled: bool,
     pub crl_on_disk_cache_disabled: bool,
     pub crl_download_max_size: i64,
-    pub crl_http_client_timeout: Duration,
+    pub crl_http_client_timeout: GoDur,
     pub connection_diagnostics_enabled: bool,
     pub connection_diagnostics_allowlist_file: String,
     pub proxy_host: String,
@@ -203,7 +203,7 @@ fn sub(s: &str, a: usize, b: usize) -> Result<&str> {
     // Every split point of the DSN parser is an ASCII byte, so these are char boundaries;
     // anything else is a bug, reported instead of panicking.
     s.get(a..b)
-        .ok_or_else(|| unsupported(format!("DSN slice {a}..{b} out of range")))
+        .ok_or_else(|| crate::errors::internal(format!("DSN slice {a}..{b} out of range")))
 }
 
 fn query_unescape(s: &str) -> Result<String> {
@@ -220,22 +220,10 @@ fn go_quote(s: &str) -> Result<String> {
     })
 }
 
-/// `time.Duration(v * int64(time.Second))` (`parseTimeout`); negative values are not
-/// representable here.
-fn seconds(v: i64) -> Result<Duration> {
-    if v < 0 {
-        return Err(unsupported("negative timeout in the DSN"));
-    }
-    let ns = (v as i128) * 1_000_000_000;
-    if ns > i64::MAX as i128 {
-        // Go's int64 multiplication wraps silently.
-        return Err(unsupported("timeout overflows time.Duration"));
-    }
-    Ok(Duration::from_secs(v.unsigned_abs()))
-}
-
-fn parse_timeout(value: &str) -> Result<Duration> {
-    seconds(parse_int(value)?)
+/// `time.Duration(v * int64(time.Second))` (`parseTimeout`; the multiplication wraps as
+/// Go's int64 does, and negative values are kept).
+fn parse_timeout(value: &str) -> Result<GoDur> {
+    Ok(GoDur(parse_int(value)?.wrapping_mul(1_000_000_000)))
 }
 
 fn record_account_shape(shape: &mut Option<Shape>, raw: &str) {
@@ -847,9 +835,7 @@ pub fn fill_missing_config_parameters_logged(
         let h = normalize_host(&cfg.host);
         // os.Getenv: Go's bytes (escaped where they are not UTF-8).
         let raw = std::env::var_os("SNOWFLAKE_WIF_ALLOWED_HOST_SUFFIXES")
-            .map(|v| {
-                schema_rs::gostr::from_go_bytes(v.as_encoded_bytes()).into_owned()
-            })
+            .map(|v| schema_rs::gostr::from_go_bytes(v.as_encoded_bytes()).into_owned())
             .unwrap_or_default();
         let extra: Vec<String> = if raw.trim().is_empty() {
             Vec::new()
@@ -1067,7 +1053,11 @@ pub fn validate(c: &Config) -> Result<()> {
     if !c.tmp_dir_path.is_empty() {
         // os.Stat(TmpDirPath): its *PathError.
         if let Err(e) = std::fs::metadata(crate::easylog::go_path(&c.tmp_dir_path)) {
-            return Err(Error::Go(crate::easylog::path_error("stat", &c.tmp_dir_path, &e)));
+            return Err(Error::Go(crate::easylog::path_error(
+                "stat",
+                &c.tmp_dir_path,
+                &e,
+            )));
         }
     }
     if c.workload_identity_provider.eq_ignore_ascii_case("azure")

@@ -177,16 +177,24 @@ fn unhex(c: u8) -> Option<u8> {
     }
 }
 
-/// Go `url.QueryUnescape` (None on a bad escape; the bytes are returned as they are).
-fn query_unescape(s: &str) -> Option<Vec<u8>> {
+/// Go `url.QueryUnescape`: the bytes, or the `url.EscapeError` text.
+fn query_unescape(s: &str) -> Result<Vec<u8>, String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
         match b.get(i).copied() {
             Some(b'%') => {
-                let h = unhex(*b.get(i + 1)?)?;
-                let l = unhex(*b.get(i + 2)?)?;
+                let (Some(h), Some(l)) = (
+                    b.get(i + 1).copied().and_then(unhex),
+                    b.get(i + 2).copied().and_then(unhex),
+                ) else {
+                    let bad = b.get(i..(i + 3).min(b.len())).unwrap_or_default();
+                    return Err(format!(
+                        "invalid URL escape {}",
+                        crate::goquote::quote_str(&String::from_utf8_lossy(bad))
+                    ));
+                };
                 out.push(h << 4 | l);
                 i += 3;
             }
@@ -201,80 +209,137 @@ fn query_unescape(s: &str) -> Option<Vec<u8>> {
             None => break,
         }
     }
-    Some(out)
+    Ok(out)
 }
 
-/// Go `url.ParseQuery`: the values, and whether an error occurred (the first error is
-/// returned by Go, but parsing continues; callers here only test for its presence).
-/// Err(()) when an unescaped key or value is not UTF-8 (not reproduced).
-pub fn parse_query(q: &str) -> Result<(Values, bool), NonUtf8> {
+/// Go `url.ParseQuery`: the values (bytes that are not UTF-8 kept as U+FFFD), and the first
+/// error's text (Go parses on after an error).
+pub fn parse_query(q: &str) -> (Values, Option<String>) {
     let mut vals: Vec<(String, Vec<String>)> = Vec::new();
-    let mut err = false;
+    let mut err: Option<String> = None;
+    if q.matches('&').count() + 1 > 10000 {
+        return (
+            Values(vals),
+            Some("number of URL query parameters exceeded limit".into()),
+        );
+    }
     for part in q.split('&') {
         if part.is_empty() {
             continue;
         }
         if part.contains(';') {
-            err = true;
+            err.get_or_insert_with(|| "invalid semicolon separator in query".into());
             continue;
         }
         let (k, v) = part.split_once('=').unwrap_or((part, ""));
-        let (Some(k), Some(v)) = (query_unescape(k), query_unescape(v)) else {
-            err = true;
-            continue;
+        let k = match query_unescape(k) {
+            Ok(k) => k,
+            Err(e) => {
+                err.get_or_insert(e);
+                continue;
+            }
         };
-        let (Ok(k), Ok(v)) = (String::from_utf8(k), String::from_utf8(v)) else {
-            return Err(NonUtf8);
+        let v = match query_unescape(v) {
+            Ok(v) => v,
+            Err(e) => {
+                err.get_or_insert(e);
+                continue;
+            }
         };
+        let k = String::from_utf8_lossy(&k).into_owned();
+        let v = String::from_utf8_lossy(&v).into_owned();
         if let Some(e) = vals.iter_mut().find(|(n, _)| *n == k) {
             e.1.push(v);
         } else {
             vals.push((k, vec![v]));
         }
     }
-    if vals.len() > 10000 {
-        return Err(NonUtf8);
-    }
-    Ok((Values(vals), err))
+    (Values(vals), err)
 }
 
-fn is_token(s: &str) -> bool {
-    !s.is_empty()
-        && s.bytes()
-            .all(|c| c > 0x20 && c < 0x7f && !b"()<>@,;:\\\"/[]?=".contains(&c))
-}
-
-/// `mime.ParseMediaType(v)`'s media type, as the token parsers use it (an error gives "").
-/// None when `v` has parameters beyond simple unique `; key=token` pairs or non-ASCII
-/// text (Go's parameter grammar is not reproduced).
-pub fn media_type(v: &str) -> Option<String> {
-    if !v.is_ascii() {
-        return None;
-    }
-    let (base, params) = v.split_once(';').unwrap_or((v, ""));
-    let lower = base.trim().to_ascii_lowercase();
+/// `mime.ParseMediaType(v)`'s media type as the token readers use it (`content, _, _ :=`):
+/// "" when the type itself is invalid or a parameter name repeats; parameter syntax errors
+/// keep the type.
+pub fn media_type(v: &str) -> String {
+    let (base, mut params) = v.split_once(';').unwrap_or((v, ""));
+    let lower = base.trim().to_lowercase();
     // checkMediaTypeDisposition: token, optionally "/" token.
     let ok = match lower.split_once('/') {
         Some((a, b)) => is_token(a) && is_token(b),
         None => is_token(&lower),
     };
     if !ok {
-        return Some(String::new());
+        return String::new();
     }
     let mut seen: Vec<String> = Vec::new();
-    for p in params.split(';') {
-        let p = p.trim();
-        if p.is_empty() {
-            continue;
+    loop {
+        params = params.trim_start();
+        if params.is_empty() {
+            break;
         }
-        let (k, val) = p.split_once('=')?;
-        let k = k.trim().to_ascii_lowercase();
-        if !is_token(&k) || !is_token(val.trim()) || k.contains('*') || seen.contains(&k) {
-            return None;
+        let rest = params.strip_prefix(';').unwrap_or(params).trim_start();
+        // consumeMediaParam: token "=" (token | quoted-string).
+        let key_end = rest
+            .char_indices()
+            .find(|(_, c)| !is_token_char(*c))
+            .map_or(rest.len(), |(i, _)| i);
+        let key = &rest[..key_end];
+        let after = rest[key_end..].trim_start();
+        if key.is_empty() || !after.starts_with('=') {
+            if params.trim() == ";" {
+                break;
+            }
+            return lower;
+        }
+        let after = after[1..].trim_start();
+        let consumed = if let Some(q) = after.strip_prefix('"') {
+            let mut end = None;
+            let mut esc = false;
+            for (i, c) in q.char_indices() {
+                if esc {
+                    esc = false;
+                } else if c == '\\' {
+                    esc = true;
+                } else if c == '"' {
+                    end = Some(i + 1);
+                    break;
+                }
+            }
+            match end {
+                Some(e) => 1 + e,
+                None => return lower,
+            }
+        } else {
+            let n = after
+                .char_indices()
+                .find(|(_, c)| !is_token_char(*c))
+                .map_or(after.len(), |(i, _)| i);
+            if n == 0 {
+                return lower;
+            }
+            n
+        };
+        let k = key.to_ascii_lowercase();
+        let base_key = k.split('*').next().unwrap_or_default().to_string();
+        if seen.contains(&k) || (k.ends_with('*') && seen.contains(&base_key)) {
+            return String::new();
         }
         seen.push(k);
+        params = &after[consumed..];
+        let t = params.trim_start();
+        if !t.is_empty() && !t.starts_with(';') {
+            return lower;
+        }
     }
-    Some(lower)
+    lower
+}
+
+fn is_token(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(is_token_char)
+}
+
+fn is_token_char(c: char) -> bool {
+    c.is_ascii() && c > ' ' && c != '\x7f' && !"()<>@,;:\\\"/[]?=".contains(c)
 }
 
 #[cfg(test)]
@@ -293,13 +358,22 @@ mod tests {
         v.set("scope", "a b");
         v.set("assertion", "x/y+z");
         assert_eq!(v.encode(), "assertion=x%2Fy%2Bz&scope=a+b");
-        let (p, err) = parse_query("access_token=a%20b&x=1&x=2").unwrap_or_default();
-        assert!(!err);
+        let (p, err) = parse_query("access_token=a%20b&x=1&x=2");
+        assert!(err.is_none());
         assert_eq!(p.get("access_token"), "a b");
         assert_eq!(
-            media_type("application/json; charset=utf-8").as_deref(),
-            Some("application/json")
+            parse_query("a=%zz&b;c").1.as_deref(),
+            Some("invalid URL escape \"%zz\"")
         );
-        assert_eq!(media_type("").as_deref(), Some(""));
+        assert_eq!(
+            media_type("application/json; charset=utf-8"),
+            "application/json"
+        );
+        assert_eq!(
+            media_type("application/x-www-form-urlencoded; charset=utf-8; charset=x"),
+            ""
+        );
+        assert_eq!(media_type("text/plain; bad"), "text/plain");
+        assert_eq!(media_type(""), "");
     }
 }

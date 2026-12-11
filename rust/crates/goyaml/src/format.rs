@@ -15,13 +15,6 @@ use crate::{Error, Result};
 /// Go `anchorNodeMap`: anchor name to its value node (`None` while being resolved).
 pub type AnchorNodes<'n> = HashMap<String, Option<&'n Node>>;
 
-/// Recursion limit (Go recurses without one, e.g. on an alias inside its own anchor).
-const MAX_DEPTH: usize = 1000;
-
-fn unsupported(why: &str) -> Error {
-    Error::Unsupported(format!("goccy/go-yaml format: {why}"))
-}
-
 /// Go `getFirstToken`.
 pub fn first_token(n: &Node) -> Option<TokId> {
     match n {
@@ -209,8 +202,8 @@ impl Formatter<'_, '_> {
 
     fn node(&mut self, n: Option<&Node>) -> Result<String> {
         self.depth += 1;
-        if crate::stack::too_deep(self.depth, MAX_DEPTH) {
-            return Err(unsupported("nesting deeper than this port recurses"));
+        if crate::stack::too_deep() {
+            return Err(crate::stack::overflow());
         }
         let r = self.node_inner(n);
         self.depth -= 1;

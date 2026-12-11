@@ -82,7 +82,6 @@
 )]
 
 pub mod addrselect;
-pub mod cgo;
 pub mod conf;
 #[cfg(target_os = "macos")]
 mod darwin;
@@ -90,7 +89,9 @@ pub mod dial;
 pub mod dns;
 pub mod dnsmsg;
 pub mod errno;
-pub mod glibc;
+pub mod gosort;
+pub mod port;
+
 pub mod ip;
 pub mod unix;
 #[cfg(windows)]
@@ -121,18 +122,22 @@ impl std::error::Error for Error {}
 /// Result with [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
 
-pub(crate) fn unsupported(s: impl Into<String>) -> Error {
-    Error::Unsupported(s.into())
-}
+// Go's dialer and resolver are reproduced for the platforms tbls is released for (linux and
+// darwin on amd64/arm64, windows on amd64; arm64 windows shares its code): elsewhere the
+// crate does not build, so no dial or lookup can meet an unreproduced platform.
+#[cfg(not(all(
+    any(target_os = "linux", target_os = "macos", windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+)))]
+compile_error!(
+    "gonet reproduces Go's net package for linux, darwin and windows on amd64/arm64 only"
+);
 
-/// Go's dialer and resolver are reproduced for linux, darwin and windows (amd64, arm64);
-/// elsewhere every dial and lookup declines.
-pub(crate) fn check_platform() -> Result<()> {
-    if cfg!(any(target_os = "linux", target_os = "macos", windows)) && gosys::platform().is_some() {
-        Ok(())
-    } else {
-        Err(unsupported("Go's net package on this OS is not reproduced"))
-    }
+/// A helper thread of a dial or lookup ended without an answer: it panicked (the panic
+/// message is already printed). Re-raise that panic in the caller, as if the work had run
+/// on the caller's thread.
+pub(crate) fn thread_died() -> ! {
+    std::panic::resume_unwind(Box::new("gonet: a dial or lookup thread panicked"))
 }
 
 /// The system call names Go's `net.OpError` gives socket reads and writes

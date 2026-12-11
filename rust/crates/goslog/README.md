@@ -29,7 +29,9 @@ the user turns on is a feature, not telemetry). Pure Rust; depends on `crates/go
   `Sink::Stderr`, the front door's final output, and the drivers' own stderr writers
   (snowflake, databricks, postgres, mysql, awscore, gonet's glibc warnings, cobra-rs
   completion). A command that falls back to the original before writing anything discards it.
-- `sink`: stderr (one write per line) or a test buffer.
+- `sink`: stderr (one write per line) or a test buffer. Since wave 11 the sink and the
+  prelude write through `gostdio::print` (Go's `os.Stderr`: errors dropped, EPIPE on fd 2
+  kills with SIGPIPE, partial writes and EAGAIN as Go).
 
 Timestamps are supplied by the caller (`internallog::TimeFn`; gcpauth formats local time
 with `crates/gohttp`'s zone rules), so this crate needs no time-zone code.

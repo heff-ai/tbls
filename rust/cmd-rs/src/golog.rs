@@ -57,7 +57,13 @@ pub fn init_lines(value: Option<&[u8]>, now: &tbls_expr::gotime::Time, console: 
         ("info", format!("setting log level to {name}").into_bytes())
     };
     let kitchen = String::from_utf8_lossy(&now.format(b"3:04PM")).into_owned();
-    console_line(level, &kitchen, &msg, drivers_databricks_rs::zlog::no_color()).into_bytes()
+    console_line(
+        level,
+        &kitchen,
+        &msg,
+        drivers_databricks_rs::zlog::no_color(),
+    )
+    .into_bytes()
 }
 
 /// zerolog's `colorize` (`NO_COLOR` disables).
@@ -84,7 +90,10 @@ fn console_line(level: &str, kitchen: &str, msg: &[u8], no_color: bool) -> Strin
         text.push(c.unwrap_or('\u{FFFD}'));
         i += w;
     }
-    let mut parts = vec![colorize(kitchen, 90, no_color), colorize(short, color, no_color)];
+    let mut parts = vec![
+        colorize(kitchen, 90, no_color),
+        colorize(short, color, no_color),
+    ];
     if !text.is_empty() {
         parts.push(colorize(&text, 1, no_color));
     }
@@ -114,7 +123,7 @@ mod tests {
     use tbls_expr::gotime::{ClockReading, local_for_tz, now, set_context};
 
     fn clock() -> ClockReading {
-        // 2026-12-11T06:07:08Z
+        // 2026-12-12T06:07:08Z
         ClockReading {
             sec: 1_797_055_628,
             nsec: 0,
@@ -132,7 +141,7 @@ mod tests {
         let t = at("Asia/Tokyo");
         assert_eq!(
             super::init_lines(Some(b"debug"), &t, false),
-            b"{\"level\":\"info\",\"time\":\"2026-12-11T15:07:08+09:00\",\"message\":\"setting log level to debug\"}\n"
+            b"{\"level\":\"info\",\"time\":\"2026-12-12T15:07:08+09:00\",\"message\":\"setting log level to debug\"}\n"
         );
         assert_eq!(super::init_lines(Some(b"warn"), &t, false), b"");
         assert_eq!(super::init_lines(None, &t, false), b"");
@@ -140,7 +149,7 @@ mod tests {
         let t = at("No/Such_Zone");
         assert_eq!(
             super::init_lines(Some(b"x\xff"), &t, false),
-            b"{\"level\":\"error\",\"time\":\"2026-12-11T06:07:08Z\",\"message\":\"log level x\\ufffd not recognized\"}\n"
+            b"{\"level\":\"error\",\"time\":\"2026-12-12T06:07:08Z\",\"message\":\"log level x\\ufffd not recognized\"}\n"
         );
     }
 
@@ -152,7 +161,12 @@ mod tests {
             "\x1b[90m1:07AM\x1b[0m \x1b[32mINF\x1b[0m \x1b[1msetting log level to trace\x1b[0m\n"
         );
         assert_eq!(
-            super::console_line("error", "1:07AM", b"log level \xf0\x9f\x98 not recognized", true),
+            super::console_line(
+                "error",
+                "1:07AM",
+                b"log level \xf0\x9f\x98 not recognized",
+                true
+            ),
             "1:07AM ERR log level \u{FFFD}\u{FFFD}\u{FFFD} not recognized\n"
         );
         let line = String::from_utf8(super::init_lines(Some(b"-3"), &t, true)).unwrap_or_default();

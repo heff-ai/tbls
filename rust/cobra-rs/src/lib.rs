@@ -135,7 +135,12 @@ impl SchemaLoader for JsonOnlyLoader {
         let dsn = datasource_rs::Dsn::new(c.dsn.url.clone());
         let mut s = match datasource_rs::analyze(&dsn).map_err(ds_err)? {
             datasource_rs::Analysis::Schema(json) => *json,
-            _ => return Err(only_json()),
+            // A driver: not this test loader's (the probe reports the case as not covered).
+            _ => {
+                return Err(schema_rs::Error::Unsupported(
+                    "cobra-rs JsonOnlyLoader runs no driver".into(),
+                ));
+            }
         };
         c.modify_schema(&mut s)?;
         Ok(s)
@@ -235,9 +240,8 @@ pub fn answer(argv: &[String], env: &Env, loader: &mut dyn SchemaLoader) -> Outc
 /// the working directory (`os.Getwd`) is not UTF-8 or holds such a character, so that
 /// every Go string of the run shares one convention.
 pub fn answer_os(argv: &[std::ffi::OsString], env: &Env, loader: &mut dyn SchemaLoader) -> Outcome {
-    let needs = |b: &[u8]| {
-        std::str::from_utf8(b).is_err() || config_rs::argbytes::bytes_hold_escapes(b)
-    };
+    let needs =
+        |b: &[u8]| std::str::from_utf8(b).is_err() || config_rs::argbytes::bytes_hold_escapes(b);
     let words: Vec<Vec<u8>> = argv.iter().map(|a| os_bytes(a)).collect();
     let escaped = words.iter().any(|w| needs(w))
         || ["TBLS_DSN", "TBLS_DOC_PATH"]

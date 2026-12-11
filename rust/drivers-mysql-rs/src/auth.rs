@@ -1,18 +1,36 @@
 //! Authentication helpers of go-sql-driver/mysql v1.10.1 (`auth.go`), in pure Rust
 //! (RustCrypto `sha1`, `sha2`, `rsa`).
 
-use rand_core::OsRng;
-use rsa::pkcs8::DecodePublicKey;
-use rsa::{Oaep, RsaPublicKey};
+use rand_core::{OsRng, RngCore};
+use rsa::BigUint;
+use rsa::pkcs1::der::Decode;
 use schema_rs::{Error, Result};
 use sha1::{Digest, Sha1};
 use sha2::Sha256;
 
+/// An RSA public key as Go's `*rsa.PublicKey` holds it (any size Go accepts).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RsaPublicKey {
+    n: BigUint,
+    e: BigUint,
+}
+
+/// A Go panic (ADR-024): recorded for the front door, carried up as `Unsupported`.
+fn crash(v: &str) -> Error {
+    Error::Unsupported(godiag::crash::panic(v))
+}
+
 /// `scramblePassword` (mysql_native_password): `SHA1(password) XOR
 /// SHA1(scramble + SHA1(SHA1(password)))`; nil for an empty password.
-pub(crate) fn scramble_password(scramble: &[u8], password: &str) -> Vec<u8> {
+pub(crate) fn scramble_password(scramble: &[u8], password: &str) -> Result<Vec<u8>> {
     if password.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
+    }
+    if crate::gobytes::fips140_only() {
+        // `crypt.Sum(nil)` of crypto/sha1 under GODEBUG=fips140=only.
+        return Err(crash(
+            "crypto/sha1: use of SHA-1 is not allowed in FIPS 140-only mode",
+        ));
     }
     let stage1 = Sha1::digest(password.as_bytes());
     let hash = Sha1::digest(stage1);
@@ -23,7 +41,7 @@ pub(crate) fn scramble_password(scramble: &[u8], password: &str) -> Vec<u8> {
     for (o, s) in out.iter_mut().zip(stage1.iter()) {
         *o ^= s;
     }
-    out
+    Ok(out)
 }
 
 /// `scrambleSHA256Password` (caching_sha2_password): `XOR(SHA256(password),
@@ -46,11 +64,55 @@ pub(crate) fn scramble_sha256_password(scramble: &[u8], password: &str) -> Vec<u
 }
 
 /// `x509.ParsePKIXPublicKey(block.Bytes).(*rsa.PublicKey)` of a PEM block's bytes (the key
-/// the server sends after a public-key request). A key Go would reject (with an x509 text) or
-/// that is not RSA (Go panics on the type assertion) is `Unsupported`.
+/// the server sends after a public-key request): x509's errors for keys it rejects, Go's
+/// type-assertion panic for a key that is not RSA (ADR-024).
 pub(crate) fn parse_pkix_rsa(der: &[u8]) -> Result<RsaPublicKey> {
-    RsaPublicKey::from_public_key_der(der)
-        .map_err(|e| Error::Unsupported(format!("server public key: {e}")))
+    use rsa::pkcs8::spki::SubjectPublicKeyInfoRef;
+    let go = |t: &str| Error::Go(t.to_string());
+    let spki = match SubjectPublicKeyInfoRef::from_der(der) {
+        Ok(s) => s,
+        Err(e) if matches!(e.kind(), rsa::pkcs1::der::ErrorKind::TrailingData { .. }) => {
+            return Err(go("x509: trailing data after ASN.1 of public-key"));
+        }
+        Err(e) => {
+            if rsa::pkcs1::RsaPublicKey::from_der(der).is_ok() {
+                return Err(go(
+                    "x509: failed to parse public key (use ParsePKCS1PublicKey instead for this key format)",
+                ));
+            }
+            return Err(Error::Go(format!("asn1: structure error: {e}")));
+        }
+    };
+    let key = spki.subject_public_key.raw_bytes();
+    let not_rsa = |t: &str| {
+        crash(&format!(
+            "interface conversion: interface {{}} is {t}, not *rsa.PublicKey"
+        ))
+    };
+    match spki.algorithm.oid.to_string().as_str() {
+        "1.2.840.113549.1.1.1" => {
+            if spki.algorithm.parameters.is_none() {
+                return Err(go("x509: RSA key missing NULL parameters"));
+            }
+            let k = rsa::pkcs1::RsaPublicKey::from_der(key)
+                .map_err(|_| go("x509: invalid RSA public key"))?;
+            let n = BigUint::from_bytes_be(k.modulus.as_bytes());
+            let e = BigUint::from_bytes_be(k.public_exponent.as_bytes());
+            if n == BigUint::from(0u8) {
+                return Err(go("x509: RSA modulus is not a positive number"));
+            }
+            if e == BigUint::from(0u8) {
+                return Err(go("x509: RSA public exponent is not a positive number"));
+            }
+            Ok(RsaPublicKey { n, e })
+        }
+        "1.2.840.10045.2.1" => Err(not_rsa("*ecdsa.PublicKey")),
+        "1.3.101.112" if key.len() != 32 => Err(go("x509: wrong Ed25519 public key size")),
+        "1.3.101.112" => Err(not_rsa("ed25519.PublicKey")),
+        "1.3.101.110" => Err(not_rsa("*ecdh.PublicKey")),
+        "1.2.840.10040.4.1" => Err(not_rsa("*dsa.PublicKey")),
+        _ => Err(go("x509: unknown public key algorithm")),
+    }
 }
 
 /// `pwHash`: the pre-4.1 password hash.
@@ -122,7 +184,8 @@ pub(crate) fn auth_ed25519(scramble: &[u8], password: &str) -> Vec<u8> {
     out
 }
 
-/// `encryptPassword`: RSA-OAEP (SHA-1) of `password + "\0"` XORed with the seed.
+/// `encryptPassword`: RSA-OAEP (SHA-1) of `password + "\0"` XORed with the seed, with the
+/// checks of Go's `rsa.EncryptOAEP` and their texts.
 pub(crate) fn encrypt_password(
     password: &str,
     seed: &[u8],
@@ -134,14 +197,106 @@ pub(crate) fn encrypt_password(
             "runtime error: integer divide by zero",
         )));
     }
-    let mut plain: Vec<u8> = password.as_bytes().to_vec();
+    let mut plain: Vec<u8> = schema_rs::gostr::unescape(password).into_owned();
     plain.push(0);
     for (i, p) in plain.iter_mut().enumerate() {
         *p ^= seed[i % seed.len()];
     }
-    pub_key
-        .encrypt(&mut OsRng, Oaep::new::<Sha1>(), &plain)
-        .map_err(|e| Error::Unsupported(format!("RSA-OAEP encryption: {e}")))
+    encrypt_oaep_sha1(pub_key, &plain).map_err(Error::Go)
+}
+
+/// Go `rsa.EncryptOAEP(sha1.New(), rand.Reader, pub, msg, nil)`.
+fn encrypt_oaep_sha1(pub_key: &RsaPublicKey, msg: &[u8]) -> std::result::Result<Vec<u8>, String> {
+    let bits = pub_key.n.bits();
+    let e = &pub_key.e;
+    let one = BigUint::from(1u8);
+    // checkPublicKeySize
+    if bits < 1024 {
+        return Err(format!(
+            "crypto/rsa: {bits}-bit keys are insecure (see https://go.dev/pkg/crypto/rsa#hdr-Minimum_key_size)"
+        ));
+    }
+    let e_odd = e % BigUint::from(2u8) == one;
+    if crate::gobytes::fips140_only() {
+        // checkFIPS140OnlyPublicKey, then the hash (SHA-1 is not approved).
+        if bits < 2048 {
+            return Err("crypto/rsa: use of keys smaller than 2048 bits is not allowed in FIPS 140-only mode".into());
+        }
+        if bits % 2 == 1 {
+            return Err(
+                "crypto/rsa: use of keys with odd size is not allowed in FIPS 140-only mode".into(),
+            );
+        }
+        if *e <= BigUint::from(1u32 << 16) {
+            return Err(
+                "crypto/rsa: use of public exponent <= 2¹⁶ is not allowed in FIPS 140-only mode"
+                    .into(),
+            );
+        }
+        if !e_odd {
+            return Err(
+                "crypto/rsa: use of even public exponent is not allowed in FIPS 140-only mode"
+                    .into(),
+            );
+        }
+        return Err("crypto/rsa: use of hash functions other than SHA-2 or SHA-3 is not allowed in FIPS 140-only mode".into());
+    }
+    // checkPublicKey
+    if &pub_key.n % BigUint::from(2u8) != one {
+        return Err("crypto/rsa: public modulus is even".into());
+    }
+    if *e < BigUint::from(2u8) {
+        return Err("crypto/rsa: public exponent too small or negative".into());
+    }
+    if !e_odd {
+        return Err("crypto/rsa: public exponent is even".into());
+    }
+    if *e > BigUint::from((1u64 << 31) - 1) {
+        return Err("crypto/rsa: public exponent too large".into());
+    }
+    let k = bits.div_ceil(8);
+    let h_len = 20;
+    if msg.len() + 2 * h_len + 2 > k {
+        return Err("crypto/rsa: message too long for RSA key size".into());
+    }
+    // EME-OAEP encoding (label empty).
+    let l_hash = Sha1::digest(b"");
+    let mut db = vec![0u8; k - h_len - 1];
+    db[..h_len].copy_from_slice(&l_hash);
+    let n_db = db.len();
+    db[n_db - msg.len() - 1] = 1;
+    db[n_db - msg.len()..].copy_from_slice(msg);
+    let mut seed = vec![0u8; h_len];
+    OsRng.fill_bytes(&mut seed);
+    let mgf1 = |seed: &[u8], len: usize| -> Vec<u8> {
+        let mut out = Vec::with_capacity(len + h_len);
+        let mut counter = 0u32;
+        while out.len() < len {
+            let mut h = Sha1::new();
+            h.update(seed);
+            h.update(counter.to_be_bytes());
+            out.extend_from_slice(&h.finalize());
+            counter += 1;
+        }
+        out.truncate(len);
+        out
+    };
+    for (d, m) in db.iter_mut().zip(mgf1(&seed, n_db)) {
+        *d ^= m;
+    }
+    for (s, m) in seed.iter_mut().zip(mgf1(&db, h_len)) {
+        *s ^= m;
+    }
+    let mut em = Vec::with_capacity(k);
+    em.push(0);
+    em.extend_from_slice(&seed);
+    em.extend_from_slice(&db);
+    let c = BigUint::from_bytes_be(&em)
+        .modpow(e, &pub_key.n)
+        .to_bytes_be();
+    let mut out = vec![0u8; k - c.len()];
+    out.extend_from_slice(&c);
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -162,7 +317,7 @@ mod tests {
             70, 114, 92, 94, 1, 38, 11, 116, 63, 114, 23, 101, 126, 103, 26, 95, 81, 17, 24, 21,
         ];
         assert_eq!(
-            scramble_password(&native, "secret"),
+            scramble_password(&native, "secret").unwrap(),
             [
                 53, 177, 140, 159, 251, 189, 127, 53, 109, 252, 172, 50, 211, 192, 240, 164, 26,
                 48, 207, 45
@@ -176,7 +331,7 @@ mod tests {
             hex(&scramble_sha256_password(&scramble, "secret2")),
             "abc3934a012cf342e876071c8ee202de51785b430258a7a0138bc79c4d800bc6"
         );
-        assert!(scramble_password(&scramble, "").is_empty());
+        assert!(scramble_password(&scramble, "").unwrap().is_empty());
         let old = [9, 8, 7, 6, 5, 4, 3, 2];
         for (p, want) in [
             (" pass", "47575c5a435b4251"),
@@ -197,5 +352,64 @@ mod tests {
             ]
         );
         assert!(scramble_sha256_password(&scramble, "").is_empty());
+    }
+
+    /// RSA-OAEP (SHA-1) as Go's `rsa.EncryptOAEP`: the server can decrypt it; Go's checks.
+    #[test]
+    fn oaep_like_go() {
+        use rsa::traits::PublicKeyParts;
+        let key = rsa::RsaPrivateKey::new(&mut OsRng, 1024).expect("key");
+        let pk = RsaPublicKey {
+            n: key.n().clone(),
+            e: key.e().clone(),
+        };
+        let seed = b"0123456789abcdefghij";
+        let c = encrypt_password("secret", seed, &pk).expect("encrypt");
+        let plain = key.decrypt(rsa::Oaep::new::<Sha1>(), &c).expect("decrypt");
+        let mut want = b"secret\0".to_vec();
+        for (i, p) in want.iter_mut().enumerate() {
+            *p ^= seed[i % seed.len()];
+        }
+        assert_eq!(plain, want);
+        let long = "x".repeat(200);
+        assert_eq!(
+            encrypt_password(&long, seed, &pk),
+            Err(Error::Go(
+                "crypto/rsa: message too long for RSA key size".into()
+            ))
+        );
+        let small = rsa::RsaPrivateKey::new(&mut OsRng, 512).expect("key");
+        let pk = RsaPublicKey {
+            n: small.n().clone(),
+            e: small.e().clone(),
+        };
+        assert_eq!(
+            encrypt_password("p", seed, &pk),
+            Err(Error::Go("crypto/rsa: 512-bit keys are insecure (see https://go.dev/pkg/crypto/rsa#hdr-Minimum_key_size)".into()))
+        );
+    }
+
+    /// `x509.ParsePKIXPublicKey` + `.(*rsa.PublicKey)`: RSA keys parse, other key types are
+    /// Go's type-assertion panic, garbage is an error.
+    #[test]
+    fn pkix_keys_like_go() {
+        use rsa::pkcs8::EncodePublicKey;
+        let key = rsa::RsaPrivateKey::new(&mut OsRng, 1024).expect("key");
+        let der = rsa::RsaPublicKey::from(&key)
+            .to_public_key_der()
+            .expect("der");
+        assert!(parse_pkix_rsa(der.as_bytes()).is_ok());
+        // An Ed25519 SubjectPublicKeyInfo.
+        let mut ed = vec![
+            0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
+        ];
+        ed.extend_from_slice(&[7u8; 32]);
+        match parse_pkix_rsa(&ed) {
+            Err(Error::Unsupported(r)) => assert!(r.contains(
+                "interface conversion: interface {} is ed25519.PublicKey, not *rsa.PublicKey"
+            )),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(parse_pkix_rsa(b"\x30\x00"), Err(Error::Go(_))));
     }
 }

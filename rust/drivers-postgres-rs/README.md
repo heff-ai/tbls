@@ -39,13 +39,13 @@ driver.analyze(&mut s)?;
   `redshift.New`), `enable_rs_mode()` (Go `EnableRsMode`), `rs_mode()`.
 - `Postgres::analyze(&mut Schema)` (Go `Analyze`), `Postgres::info()` (Go `Info`).
 - `Conn::open(dsn)`, `Conn::open_with_env(dsn, &pq::config::Env)`, `Conn::query(sql, args)`
-  (lib/pq `conn.query`: simple protocol without arguments, extended protocol with them),
-  `Conn::open_another()` (database/sql's second pooled connection: `Connector.Connect`
-  again with the same configuration, without a Ping).
+  (lib/pq `conn.query`: simple protocol without arguments, extended protocol with them).
+- `pq::conn::Db`: database/sql's pool (`from_conn`, `query`, `query_held`, `release`).
 - `pq::conn::defer_warnings()` / `take_warnings()`: collect lib/pq's stderr warnings instead
-  of printing them (for a caller that may still decline).
+  of printing them.
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
-  `err.Error()`; `Error::Unsupported(reason)` means: fall back to the Go original.
+  `err.Error()`; `Error::Unsupported(reason)` only carries a recorded Go panic (ADR-024) or
+  another crate's own `Unsupported`.
 
 ## lib/pq behavior kept
 
@@ -144,56 +144,80 @@ lib/pq's per-OS code (`internal/pqutil`) is reproduced for linux, darwin and win
 - File errors: `gosys::osfile` (`open`/`read`/`stat` texts of the running OS); socket errors
   name `wsarecv`/`wsasend` on windows.
 
-## Unsupported (falls back to Go)
+## No fallback to Go (wave 11, P7)
 
-- Whatever `crates/gohttp` declines: notably the error text of an encrypted client key
-  (`tls: failed to parse private key: asn1: structure error: ...`; lib/pq has no
-  `sslpassword`, so Go fails too, with `encoding/asn1`'s text), TLS below 1.2, server
-  renegotiation (PostgreSQL 9.5+ never asks).
-- `load_balance_hosts=random` with several hosts (Go shuffles them at random); several
-  unknown settings in one service file (Go names one picked by map order); a service file
-  line of 64 KiB or more, or one that is not UTF-8; `hostaddr` with an IPv6 zone.
-- `$HOME` unset and the uid not in `/etc/passwd` (Go's cgo `os/user` asks NSS).
-- After connecting: I/O errors and FATAL errors (lib/pq returns `driver.ErrBadConn` and
-  database/sql retries on new connections), a failing `Ping`, a `target_session_attrs` query
-  that fails; protocol surprises (malformed messages, a message longer than 64 MiB that
-  arrives whole, multiple result sets).
-- GSSAPI/SSPI (lib/pq's own errors are reproduced; tbls does not register a GSS provider).
-- Values lib/pq would decode as non-text types into string destinations, non-UTF-8 text; an
-  empty `bool` value (lib/pq's `textDecode` reads `s[0]` in `rows.Next` and Go panics).
-- database/sql's second pooled connection reaching another server than the first (see below).
-- Server error texts that are not UTF-8 (a server whose `lc_messages` is in a legacy encoding
-  before `client_encoding` applies): Go prints the raw bytes.
-- Two or more run-time parameters (unknown DSN keys) when the startup fails: Go sends them in
-  map order, so the parameter the server rejects first is random (`pq: unrecognized
-  configuration parameter "..."`); two run-time parameters whose names differ only in case
-  (the server keeps the last, at random).
-- `target_session_attrs=prefer-standby` when no host connects: lib/pq's `goto restartAll`
-  checks the configured value, not the reset one, so Go retries every host forever.
+Nothing declines to the Go original any more. What used to (and what happens now):
 
-stderr: the `.pgpass` warning is printed when lib/pq prints it, except that the warnings of a
-connection attempt that declines are dropped (the Go original prints its own). If cmd-rs
-declines after the analysis (an output it does not port), the Go original prints them again
-(verified: `doc` with an ER diagram graphviz-pure rejects prints 4 warnings, Go 2). `pq::conn::
-defer_warnings()` / `take_warnings()` let a caller collect the warnings and print them only
-when it answers (not wired in cmd-rs yet).
+- After the connection is established, lib/pq's `handleError` and database/sql's pool are
+  modelled (`pq::conn::Db`): `EOF` / `unexpected EOF`, a write that sent nothing
+  (`safeRetryError`) and FATAL server errors are `driver.ErrBadConn`, and `db.Query` retries
+  (two attempts on the most recently used idle connection or a new one, then one on a new
+  connection; `driver: bad connection` when all fail); other I/O errors are Go's
+  `net.OpError` texts (`read tcp L->R: read: connection reset by peer`, `read unix
+  @->/path: ...`) and the connection is dropped. `db.Ping` is not retried (any failure of
+  lib/pq's `Ping` is `driver: bad connection`). At most two idle connections, the most
+  recently returned first; the per-table queries run on the pool's second connection while
+  the table list holds the first, as in Go (with several hosts it may be another server,
+  which then answers them, as Go asks it).
+- Result values are decoded as lib/pq's `decode` does (`pq::value`): text and binary
+  formats (lib/pq asks for `bytea`, `int2/4/8` and `uuid` in binary in prepared statements,
+  `disable_prepared_binary_result` turns that off), `bool`, integers, floats, `bytea`
+  (hex/escape), `timestamp[tz]`/`date` (`pqtime.Parse`, the session `TimeZone` through
+  `tbls_expr::gotime`), `time`/`timetz`, then database/sql's `convertAssign` into `string`,
+  `sql.NullString`, `uint64`, `bool` and `pq.Array` with Go's texts. A decode error ends the
+  rows (`rows.Next` returns it; tbls never checks `rows.Err()`); a value lib/pq panics on (an
+  empty `bool`, a binary integer shorter than its width) is Go's panic where Go's loop
+  reaches it (`Rows::end`, ADR-024).
+- Malformed messages: lib/pq's `readBuf` is reproduced (`pq::buf`, the 512-byte scratch
+  capacity included), so a short message is Go's panic text (`runtime error: index out of
+  range [3] with length 1`, `pq: invalid message format; expected string terminator`,
+  slice bounds), exit 2; unexpected messages have lib/pq's texts (`pq: unexpected Bind
+  response "(D) DataRow"`, ...); a message longer than 64 MiB is read like any other;
+  multiple result sets end the rows and are drained.
+- Text that is not UTF-8 (server messages in a legacy encoding, catalog values, `.pgpass`,
+  service files, `PG*` variables) is carried as Go's bytes (ADR-018, `schema_rs::gostr`);
+  the driver hands such answers out when the command prints Go's bytes
+  (`allow_go_bytes`, set by cmd-rs: the same gate as `drivers-sqlite-rs`). `.pgpass` lines
+  are read as lib/pq's `splitFields` sees them (U+FFFD per invalid byte).
+- Fixed orders where Go's map order is random (ADR-026, D8): run-time parameters in the
+  startup packet in byte order; the first unknown service-file setting in byte order.
+  `load_balance_hosts=random` shuffles the hosts at random (the documented behaviour).
+- `target_session_attrs=prefer-standby` with no host reachable: Go retries for ever; the
+  port stops after the second round and reports its errors (deterministic).
+- `hostaddr` with an IPv6 zone is dialed (`[fe80::1%eth0]:5432`, gonet); TLS over a UNIX
+  socket when the server answers `S`; a `.pgpass` or service-file line of 64 KiB or more
+  ends the scan as `bufio.Scanner` does (`.pgpass`: no password; service file:
+  `pq: bufio.Scanner: token too long` unless the service was complete before it).
+- User lookups: the reference build has cgo, so `user.Current()` is `getpwuid_r` (NSS) on
+  linux too (`pq::passwd`, Go's buffer sizes and `user: unknown userid N`).
+- `GODEBUG=fips140=only`: lib/pq's MD5 password hash and SCRAM with a password shorter
+  than 14 bytes panic as in Go (`panic: crypto/md5: use of MD5 is not allowed in FIPS
+  140-only mode`, `panic: crypto/hmac: use of keys shorter than 112 bits is not allowed in
+  FIPS 140-only mode`, exit 2). TLS under `fips140` is `crates/gohttp`'s.
+- GSSAPI/SSPI: lib/pq's own errors (tbls registers no GSS provider in the reference build).
+- `.pgpass` warnings go to stderr through `gostdio` when lib/pq prints them (every
+  connection, the pool's new ones included).
+- `Unsupported` is only returned for a recorded Go panic (ADR-024) or when `gohttp`,
+  `gonet`, `gosys` or `datasource-rs` answers `Unsupported` themselves (their own sites).
 
-database/sql's pool: Go runs the per-table queries on a second pooled connection while the
-table list is still open. The port opens that connection where Go does (the first table) and
-keeps it open, so its `.pgpass` warnings and its errors are Go's (a role with
-`CONNECTION LIMIT 1` fails with `pq: too many connections for role "..." (53300)`), but it
-reads every result on the first connection (the server answers are the same). With several
-hosts that second connection can reach another server (lib/pq moves on when the first host
-admits one connection of the role, or fails over): Go then asks the other server with the
-first one's table oids. The port declines when the second connection's host (index in the
-host list, peer address or socket path) differs from the first's.
-
-Not modeled: which pooled connection runs which query. A server that ends an idle
-connection while Go's pool holds it (`idle_session_timeout`) makes Go reconnect (and print
-the `.pgpass` warning once more) where the port's busy connection never idles.
+Known difference: Go's `read unix` texts name the peer as the server bound its socket
+(`getpeername`); the port names the path it dialed (the same for PostgreSQL, whose socket
+paths are absolute). A shared-crate change would make it exact (`gonet::unix::UnixStream`
+exposing the peer name).
 
 ## Proof
 
+- Wave 11 (2026-12-11, `tests/probes/w11_*.txt`): Go `./tbls` vs the front door through
+  fault-injecting proxies in front of PostgreSQL 15 (`w11_proxy.py.txt`, `w11_cmp.sh.txt`:
+  connections closed, reset or answered with FATAL at chosen queries; RowDescription types
+  rewritten so lib/pq decodes ints, floats, bool, bytea, uuid, timestamps, times and reads
+  binary formats): 25 cases identical in stdout, stderr (a panic's first line), exit code and
+  number of connections, 0 fallbacks; environment and file cases (`w11_cmp2.sh.txt`: `.pgpass`
+  and service files with long lines or bytes that are not UTF-8, several unknown service
+  settings, `hostaddr` with zones, `load_balance_hosts=random`, uid not in `/etc/passwd`
+  with `setpriv`): identical; TLS over a UNIX socket (`w11_unix_tls.py.txt`): identical but
+  for the peer name noted above. `tests/live.rs` (117 cases) and the offline suites
+  unchanged.
 - Differential against Go `./tbls` through the front door (2026-12-10), `tests/probes/`:
   `run.py.txt` runs both binaries with a clean environment and a fresh `$HOME` per case and
   compares stdout, stderr and exit code (ephemeral ports and the random SCRAM nonce

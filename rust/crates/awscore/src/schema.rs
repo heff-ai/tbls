@@ -162,6 +162,10 @@ fn load() -> Option<Model> {
     Some(Model { shapes, errors })
 }
 
+/// The internal error for embedded model data that does not load (unreachable: the data is
+/// compiled in and covered by the tests).
+pub const BROKEN: &str = "internal error: the embedded AWS service models did not load";
+
 /// The embedded model (`None` only if the embedded data is broken).
 pub fn model() -> Option<&'static Model> {
     static M: OnceLock<Option<Model>> = OnceLock::new();

@@ -57,9 +57,9 @@ impl Item {
             ItemType::Error => self.val.clone(),
             t if t > ItemType::Keyword => format!("<{}>", self.val),
             _ => {
-                if self.val.len() > 10 {
-                    let cut: String = self.val.chars().take(10).collect();
-                    format!("{}...", go_quote(&cut))
+                if crate::gobytes::go_len(&self.val) > 10 {
+                    let cut = crate::gobytes::truncate_runes(&self.val, 10);
+                    format!("{}...", go_quote(cut))
                 } else {
                     go_quote(&self.val)
                 }
@@ -199,8 +199,9 @@ impl<'s> Lexer<'s> {
             self.at_eof = true;
             return EOF;
         }
-        let c = inp[self.pos..].chars().next().unwrap_or('\0');
-        self.pos += c.len_utf8();
+        // `utf8.DecodeRuneInString`: a byte that is not UTF-8 (a `gobytes` escape) is U+FFFD.
+        let (c, w, _) = crate::gobytes::decode(&inp[self.pos..]).unwrap_or(('\0', 1, 1));
+        self.pos += w;
         if c == '\n' {
             self.line += 1;
         }
@@ -215,8 +216,19 @@ impl<'s> Lexer<'s> {
 
     fn backup(&mut self) {
         if !self.at_eof && self.pos > 0 {
-            let c = self.inp()[..self.pos].chars().next_back().unwrap_or('\0');
-            self.pos -= c.len_utf8();
+            let before = &self.inp()[..self.pos];
+            let c = before.chars().next_back().unwrap_or('\0');
+            // The rune `next` returned: a real character of the escape range is four escapes.
+            let mut w = c.len_utf8();
+            if crate::gobytes::has_escapes(&c.to_string()) && before.len() >= 4 * w {
+                let start = before.len() - 4 * w;
+                if let Some(run) = before.get(start..)
+                    && crate::gobytes::decode(run).is_some_and(|(_, rw, _)| rw == run.len())
+                {
+                    w = run.len();
+                }
+            }
+            self.pos -= w;
             if c == '\n' {
                 self.line -= 1;
             }

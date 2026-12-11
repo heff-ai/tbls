@@ -17,12 +17,11 @@ pub struct Tree {
 
 /// Stack reserved for parsing (the OS commits it lazily) on top of [`STACK_PER_LEVEL`] per
 /// possible nesting level (every `(` and every left delimiter may open one). Go grows its
-/// stack instead; the parse runs on a thread with this stack, so no depth is refused.
+/// stack instead; the parse runs on the caller's thread when that much is left there, else
+/// on a thread with this stack (or the largest of `gostack::LARGE_STACKS` the OS grants), so
+/// no depth Go parses in its 1 GB is refused.
 const STACK_BASE: usize = 64 << 20;
 const STACK_PER_LEVEL: usize = 64 << 10;
-
-/// Nesting allowed when no thread can be started and the parse runs on the caller's stack.
-const CALLER_STACK_NESTING: usize = 2000;
 
 #[derive(Default)]
 struct TreeState {
@@ -42,8 +41,6 @@ struct Parser<'s, 'f> {
     delims: Delims,
     funcs: &'f BTreeSet<String>,
     tree_set: BTreeMap<String, Tree>,
-    /// Nesting this thread's stack holds (see [`STACK_BASE`]).
-    max_nesting: usize,
 }
 
 type PResult<T> = Result<T, Error>;
@@ -220,7 +217,6 @@ impl<'s> Parser<'s, '_> {
         let name = match strconv::unquote(&name.val) {
             Conv::Ok(s) => s,
             Conv::Err => return Err(self.errorf("invalid syntax".into())),
-            Conv::Unsupported(r) => return Err(Error::Unsupported(r)),
         };
         self.expect(ItemType::RightDelim, context)?;
         let (root, end) = self.item_list()?;
@@ -236,7 +232,7 @@ impl<'s> Parser<'s, '_> {
 
     fn item_list(&mut self) -> PResult<(List, Node)> {
         self.st.nesting += 1;
-        if self.st.nesting > self.max_nesting {
+        if !gostack::has_room(STACK_PER_LEVEL) {
             return Err(stack_exhausted());
         }
         let mut list = List {
@@ -551,7 +547,6 @@ impl<'s> Parser<'s, '_> {
             ItemType::String | ItemType::RawString => match strconv::unquote(&token.val) {
                 Conv::Ok(s) => Ok(s),
                 Conv::Err => Err(self.errorf("invalid syntax".into())),
-                Conv::Unsupported(r) => Err(Error::Unsupported(r)),
             },
             _ => Err(self.unexpected(token, context)),
         }
@@ -683,7 +678,7 @@ impl<'s> Parser<'s, '_> {
                 if self.st.stack_depth >= 10000 {
                     return Err(self.errorf("max expression depth exceeded".into()));
                 }
-                if self.st.stack_depth >= self.max_nesting {
+                if !gostack::has_room(STACK_PER_LEVEL) {
                     return Err(stack_exhausted());
                 }
                 self.st.stack_depth += 1;
@@ -698,7 +693,6 @@ impl<'s> Parser<'s, '_> {
                     text: s,
                 })),
                 Conv::Err => Err(self.errorf("invalid syntax".into())),
-                Conv::Unsupported(r) => Err(Error::Unsupported(r)),
             },
             _ => {
                 self.backup();
@@ -791,7 +785,6 @@ impl<'s> Parser<'s, '_> {
                     }
                 }
                 Conv::Err => {}
-                Conv::Unsupported(r) => return Err(Error::Unsupported(r)),
             }
         }
         if !n.is_int && !n.is_uint && !n.is_float {
@@ -971,14 +964,13 @@ fn new_variable(pos: usize, ident: &str) -> VarNode {
     }
 }
 
-/// Go `parse.Parse(name, text, "", "", funcs, builtins)`: the trees by name.
-/// Only when no parsing thread could be started (see [`STACK_BASE`]).
+/// The thread's stack is used up (Go's goroutine would have grown to 1 GB): Go's fatal
+/// `stack overflow` (D7: its first line and exit code 2, recorded with `godiag::crash`).
 fn stack_exhausted() -> Error {
-    Error::Go(
-        "template: internal error: no thread with a large enough stack for this nesting".into(),
-    )
+    Error::Unsupported(godiag::crash::stack_overflow())
 }
 
+/// Go `parse.Parse(name, text, "", "", funcs, builtins)`: the trees by name.
 pub fn parse(
     name: &str,
     text: &str,
@@ -989,24 +981,34 @@ pub fn parse(
     let opener = if left.is_empty() { "{{" } else { left };
     let levels = text.matches('(').count() + text.matches(opener).count();
     let stack = STACK_BASE.saturating_add(levels.saturating_mul(STACK_PER_LEVEL));
+    // Enough stack left on the caller's thread (the front door's command thread): no thread.
+    if gostack::has_room(stack) {
+        return parse_on_stack(name, text, left, right, funcs);
+    }
+    // Else the full estimate, then the largest the OS grants (a reservation larger than
+    // memory may be refused) as long as it beats what the caller has left.
+    let here = gostack::remaining();
+    let sizes = std::iter::once(stack).chain(
+        gostack::LARGE_STACKS
+            .iter()
+            .copied()
+            .filter(|&s| s < stack && s > here),
+    );
     std::thread::scope(|scope| {
-        for size in [stack, STACK_BASE] {
+        for size in sizes {
             let worker = std::thread::Builder::new()
                 .name("gotemplate-parse".into())
                 .stack_size(size)
                 .spawn_scoped(scope, move || {
-                    let nesting = if size == stack {
-                        usize::MAX
-                    } else {
-                        CALLER_STACK_NESTING
-                    };
-                    parse_on_stack(name, text, left, right, funcs, nesting)
+                    parse_on_stack(name, text, left, right, funcs)
                 });
             if let Ok(h) = worker {
                 return h.join().unwrap_or_else(|p| std::panic::resume_unwind(p));
             }
         }
-        parse_on_stack(name, text, left, right, funcs, CALLER_STACK_NESTING)
+        // No thread could be started: parse on the caller's stack (nesting is then checked
+        // against its real bounds).
+        parse_on_stack(name, text, left, right, funcs)
     })
 }
 
@@ -1016,7 +1018,6 @@ fn parse_on_stack(
     left: &str,
     right: &str,
     funcs: &BTreeSet<String>,
-    max_nesting: usize,
 ) -> Result<BTreeMap<String, Tree>, Error> {
     let delims = Delims {
         left: if left.is_empty() {
@@ -1043,7 +1044,6 @@ fn parse_on_stack(
         delims,
         funcs,
         tree_set: BTreeMap::new(),
-        max_nesting,
     };
     let root = p.parse()?;
     p.add(name, root)?;

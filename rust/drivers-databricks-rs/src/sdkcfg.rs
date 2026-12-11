@@ -488,8 +488,8 @@ impl Config {
             .any(|(i, at)| !at.auth.is_empty() && !self.is_zero(i))
     }
 
-    /// `configFileLoader.Configure`. `Err(Ok(text))` is a Go error, `Err(Err(reason))` a
-    /// decline.
+    /// `configFileLoader.Configure`. `Err(Ok(text))` is a Go error (`Err(Err(_))` is not
+    /// produced).
     pub fn load_file(&mut self, env: &dyn Env) -> Result<(), Result<String, String>> {
         if self.get("profile").is_empty()
             && (self.any_auth()

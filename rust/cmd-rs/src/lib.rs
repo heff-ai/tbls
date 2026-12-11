@@ -6,6 +6,7 @@ pub mod cmdutil;
 pub mod commands;
 pub mod extdriver;
 pub mod flags;
+pub mod gobytes;
 pub mod golog;
 pub mod port;
 pub mod source;

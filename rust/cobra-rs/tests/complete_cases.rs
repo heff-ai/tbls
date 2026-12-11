@@ -150,8 +150,8 @@ fn recorded_go_completions() {
     );
 }
 
-/// A `PATH` that is valid UTF-8 but holds U+FFFD is answered (Go: `zz\ttbls-zz`); one that is
-/// not UTF-8 is declined (`Env.path` is its lossy text).
+/// A `PATH` that is valid UTF-8 but holds U+FFFD, and one that is not UTF-8, are both
+/// answered (Go: `zz\ttbls-zz`; the directories are read at `PATH`'s bytes).
 #[cfg(unix)]
 #[test]
 fn path_with_replacement_character() {
@@ -163,7 +163,7 @@ fn path_with_replacement_character() {
     let _ = std::fs::remove_dir_all(&base);
     for (dir, want) in [
         (&b"u\xef\xbf\xbd"[..], Some(&b"zz\ttbls-zz\n:4\n"[..])),
-        (&b"u\xff"[..], None),
+        (&b"u\xff"[..], Some(&b"zz\ttbls-zz\n:4\n"[..])),
     ] {
         let d = base.join(OsStr::from_bytes(dir));
         std::fs::create_dir_all(&d).unwrap();

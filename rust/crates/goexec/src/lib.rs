@@ -207,9 +207,11 @@ pub fn run_capture_stdout(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
                 None => Ok(f.stdout),
             },
             Err(StartError::Go(t)) => Err(Error::Go(t)),
-            Err(StartError::Errno(n)) => gosys::errno::errno_text(i64::from(n))
-                .map(|t| Err(Error::Go(format!("fork/exec {bin}: {t}"))))
-                .unwrap_or_else(|| Err(Error::Unsupported(format!("errno {n} text")))),
+            Err(StartError::Errno(n)) => {
+                let t =
+                    gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
+                Err(Error::Go(format!("fork/exec {bin}: {t}")))
+            }
             Err(StartError::Unsupported(r)) => Err(Error::Unsupported(r)),
         }
     }
@@ -553,6 +555,33 @@ mod win;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Wave 11 P1: a NUL in the path, an argument or the environment is Go's error, not a
+    /// stop (`fork/exec <path>: invalid argument`, `exec: environment variable contains NUL`).
+    #[cfg(unix)]
+    #[test]
+    fn nul_bytes_are_go_errors() {
+        let argv = vec![b"/bin/true".to_vec(), b"a\0b".to_vec()];
+        let spec = Spec {
+            path: b"/bin/true",
+            argv: &argv,
+            env: &[],
+            stdin: Stdin::Null,
+            stdout: Stdout::Capture,
+            stderr: Stderr::Capture,
+            timeout: None,
+        };
+        let r = run_spec(&spec);
+        assert!(
+            matches!(&r, Err(StartError::Go(t)) if t == "fork/exec /bin/true: invalid argument"),
+            "{r:?}"
+        );
+        let r = run_inherit(b"/bin/tr\0ue", &[], &[]);
+        assert!(
+            matches!(&r, Err(StartError::Go(t)) if t.ends_with(": invalid argument")),
+            "{r:?}"
+        );
+    }
 
     fn e(s: &str) -> EnvEntry {
         s.as_bytes().to_vec()

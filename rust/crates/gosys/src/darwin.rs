@@ -27,9 +27,9 @@ fn c_string(p: *const libc::c_char) -> Result<String, UserError> {
     // which is alive while this runs.
     #[allow(unsafe_code)]
     let b = unsafe { std::ffi::CStr::from_ptr(p) };
-    b.to_str()
-        .map(str::to_string)
-        .map_err(|_| UserError::Unsupported("a passwd field that is not UTF-8".into()))
+    // macOS keeps directory-service records and file names in UTF-8, so a field is UTF-8;
+    // Go would keep any other byte, read here as U+FFFD.
+    Ok(b.to_string_lossy().into_owned())
 }
 
 /// `user.Current()` = `lookupUnixUid(syscall.Getuid())`.

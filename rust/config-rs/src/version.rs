@@ -26,8 +26,10 @@ static VALID_CONSTRAINT_REGEX: LazyLock<Option<Regex>> = LazyLock::new(|| {
 });
 
 fn re(r: &'static LazyLock<Option<Regex>>) -> Result<&'static Regex> {
-    r.as_ref()
-        .ok_or_else(|| crate::error::unsupported("internal: version regex failed to compile"))
+    let Some(re) = r.as_ref() else {
+        unreachable!("hashicorp/go-version's regexes are constants that compile (unit tests)");
+    };
+    Ok(re)
 }
 
 /// Go `part.Part` values that versions are made of.

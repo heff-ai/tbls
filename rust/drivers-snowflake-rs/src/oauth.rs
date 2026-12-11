@@ -24,7 +24,7 @@ use serde_json::Value;
 use crate::config::{Bool, Config};
 use crate::errors::{Error, Result, go, unsupported};
 use crate::gojson::GoType::{Any, Str};
-use crate::gojson::{GoType, StructDef, field, field_str};
+use crate::gojson::{GoType, StructDef, field_str};
 use crate::transport::{HttpRequest, HttpResponse, Transport, TransportError};
 
 /// `internal.tokenJSON` (`expires_in` is an `expirationTime` with its own `UnmarshalJSON`:
@@ -66,16 +66,18 @@ fn check_redirect_uri(cfg: &Config) -> Result<()> {
     })?;
     let p = u.port();
     if !p.is_empty() && p.parse::<i64>().is_err() {
-        return Err(unsupported(
-            "oauthRedirectURI port out of range (strconv.Atoi)",
-        ));
+        // url.Parse leaves only digits in a port: strconv.Atoi can only overflow.
+        return Err(go(format!(
+            "strconv.Atoi: parsing {}: value out of range",
+            crate::gofmt::q(p)
+        )));
     }
     Ok(())
 }
 
 /// `strconv.Quote` (`%q`).
 fn quote(s: &str) -> Result<String> {
-    gojsonc::quote::quote(s).ok_or_else(|| unsupported("%q of a rune Go's tables are needed for"))
+    Ok(crate::gofmt::q(s))
 }
 
 /// `url.Values.Encode` of (key, value) pairs (keys sorted, one value each).
@@ -108,14 +110,63 @@ fn consume_token(s: &str) -> (&str, &str) {
     (&s[..i], &s[i..])
 }
 
+/// mime's `consumeMediaParam`: (lowercased name, value, rest), `None` for a parse error.
+fn consume_media_param(v: &str) -> Option<(String, String, String)> {
+    let rest = v
+        .trim_start_matches(char::is_whitespace)
+        .strip_prefix(';')?;
+    let rest = rest.trim_start_matches(char::is_whitespace);
+    let (param, rest) = consume_token(rest);
+    let param = crate::gofmt::to_lower(param);
+    if param.is_empty() {
+        return None;
+    }
+    let rest = rest
+        .trim_start_matches(char::is_whitespace)
+        .strip_prefix('=')?;
+    let rest = rest.trim_start_matches(char::is_whitespace);
+    let (value, rest2) = consume_value(rest);
+    if value.is_empty() && rest2.len() == rest.len() {
+        return None;
+    }
+    Some((param, value, rest2.to_string()))
+}
+
+/// mime's `consumeValue`: a token or a quoted string.
+fn consume_value(v: &str) -> (String, &str) {
+    if !v.starts_with('"') {
+        let (t, r) = consume_token(v);
+        return (t.to_string(), r);
+    }
+    let b = v.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 1;
+    while i < b.len() {
+        let r = b[i];
+        if r == b'"' {
+            return (String::from_utf8_lossy(&out).into_owned(), &v[i + 1..]);
+        }
+        if r == b'\\' && i + 1 < b.len() && "()<>@,;:\\\"/[]?=".as_bytes().contains(&b[i + 1]) {
+            out.push(b[i + 1]);
+            i += 2;
+            continue;
+        }
+        if r == b'\r' || r == b'\n' {
+            return (String::new(), v);
+        }
+        out.push(r);
+        i += 1;
+    }
+    (String::new(), v)
+}
+
 /// `mime.ParseMediaType(v)`'s media type as `doTokenRoundTrip` uses it (errors give "").
-/// Parameters other than simple distinct `key=token` pairs are not reproduced.
 fn media_type(v: &str) -> Result<String> {
     let (base, params) = match v.split_once(';') {
         Some((b, p)) => (b, Some(p)),
         None => (v, None),
     };
-    let mt = crate::okta::go_trim_space(&base.to_ascii_lowercase()).to_string();
+    let mt = crate::okta::go_trim_space(&crate::gofmt::to_lower(base)).to_string();
     let (typ, rest) = consume_token(&mt);
     if typ.is_empty() {
         return Ok(String::new());
@@ -129,26 +180,99 @@ fn media_type(v: &str) -> Result<String> {
             return Ok(String::new());
         }
     }
+    // The parameters: a parse error still returns the media type
+    // (ErrInvalidMediaParameter); only differing duplicate names return "".
     if let Some(p) = params {
-        let mut seen: Vec<String> = Vec::new();
-        for part in p.split(';') {
-            let part = crate::okta::go_trim_space(part);
-            let Some((k, val)) = part.split_once('=') else {
-                return Err(unsupported("Content-Type parameters mime parses specially"));
-            };
-            let k = k.to_ascii_lowercase();
-            if k.is_empty()
-                || !k.chars().all(is_token_char)
-                || val.is_empty()
-                || !val.chars().all(is_token_char)
-                || seen.contains(&k)
-            {
-                return Err(unsupported("Content-Type parameters mime parses specially"));
+        let mut v = format!(";{p}");
+        let mut plain: Vec<(String, String)> = Vec::new();
+        let mut starred: Vec<(String, Vec<(String, String)>)> = Vec::new();
+        loop {
+            v = v.trim_start_matches(char::is_whitespace).to_string();
+            if v.is_empty() {
+                break;
             }
-            seen.push(k);
+            let Some((key, value, rest)) = consume_media_param(&v) else {
+                break;
+            };
+            let map = match key.split_once('*') {
+                Some((base, _)) => {
+                    if !starred.iter().any(|(b, _)| *b == base) {
+                        starred.push((base.to_string(), Vec::new()));
+                    }
+                    let i = starred.iter().position(|(b, _)| *b == base).unwrap_or(0);
+                    &mut starred[i].1
+                }
+                None => &mut plain,
+            };
+            if map.iter().any(|(k, val)| *k == key && *val != value) {
+                return Ok(String::new());
+            }
+            map.retain(|(k, _)| *k != key);
+            map.push((key, value));
+            v = rest;
         }
     }
     Ok(mt)
+}
+
+/// `expirationTime.UnmarshalJSON` of each `expires_in` member in document order: the
+/// first error (`json.Unmarshal` into `json.Number`, then `Number.Int64`).
+fn expires_in_error(node: &gojsonc::Node) -> Option<String> {
+    let gojsonc::Kind::Object(members) = &node.kind else {
+        return None;
+    };
+    let parse_int = |lit: &str| -> Option<String> {
+        if lit.parse::<i64>().is_ok() {
+            return None;
+        }
+        let digits = lit.strip_prefix('-').unwrap_or(lit);
+        let reason = if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+            "value out of range"
+        } else {
+            "invalid syntax"
+        };
+        Some(format!(
+            "strconv.ParseInt: parsing {}: {reason}",
+            crate::gofmt::q(lit)
+        ))
+    };
+    for (k, v) in members {
+        if !k.eq_ignore_ascii_case("expires_in") {
+            continue;
+        }
+        let err = match &v.kind {
+            gojsonc::Kind::Null => None,
+            gojsonc::Kind::Number(lit) => parse_int(lit),
+            gojsonc::Kind::String(sv) => {
+                if sv.trim() == sv.as_str()
+                    && gojsonc::check_valid(sv.as_bytes()).is_ok()
+                    && matches!(
+                        gojsonc::parse(sv.as_bytes()).map(|n| n.kind),
+                        Ok(gojsonc::Kind::Number(_))
+                    )
+                {
+                    parse_int(sv)
+                } else {
+                    Some(format!(
+                        "json: cannot unmarshal string {} into Go value of type json.Number: invalid syntax",
+                        crate::gofmt::q(sv)
+                    ))
+                }
+            }
+            other => Some(format!(
+                "json: cannot unmarshal {} into Go value of type json.Number",
+                match other {
+                    gojsonc::Kind::Bool(_) => "bool",
+                    gojsonc::Kind::Array(_) => "array",
+                    _ => "object",
+                }
+            )),
+        };
+        if err.is_some() {
+            return err;
+        }
+    }
+    None
 }
 
 /// What `doTokenRoundTrip` returns.
@@ -186,8 +310,8 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
             }
             return Ok(s);
         }
-        let text = String::from_utf8(body.to_vec())
-            .map_err(|_| unsupported("a non-UTF-8 token response body in an error text"))?;
+        let text = schema_rs::gostr::from_go_bytes(body).into_owned();
+
         Ok(format!(
             "oauth2: cannot fetch token: {}\nResponse: {text}",
             resp.status_text
@@ -195,8 +319,9 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
     };
     let (access, refresh, code, desc, uri) = match media_type(ct)?.as_str() {
         "application/x-www-form-urlencoded" | "text/plain" => {
-            let text = std::str::from_utf8(body)
-                .map_err(|_| unsupported("a non-UTF-8 form token response"))?;
+            // url.ParseQuery(string(body)): the bytes as a Go string (ADR-018).
+            let text = schema_rs::gostr::from_go_bytes(body).into_owned();
+            let text: &str = &text;
             let (vals, err) = gohttp::url::parse_query(text).map_err(|e| match e {
                 gohttp::Error::Go(m) => go(m),
                 gohttp::Error::Unsupported(r) => unsupported(r),
@@ -219,22 +344,19 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
             )
         }
         _ => {
-            let parsed = match gojsonc::check_valid(body) {
-                Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
-                    return Err(unsupported(
-                        "a JSON syntax error text Go quotes with Unicode tables",
-                    ));
-                }
+            // json.Unmarshal(body, &tokenJSON): syntax errors first, then an
+            // `expirationTime.UnmarshalJSON` error (it aborts the decode), then the first
+            // type error.
+            let parsed = match gojsonc::parse(body) {
                 Err(m) => Err(m),
-                Ok(()) => {
-                    let v: Value = serde_json::from_slice(body)
-                        .map_err(|_| unsupported("token JSON serde_json rejects"))?;
-                    match crate::gojson::check_type(&v, &TOKEN_JSON_TYPE) {
-                        Ok(()) => Ok(v),
+                Ok(node) => match expires_in_error(&node) {
+                    Some(m) => Err(m),
+                    None => match crate::gojson::unmarshal_typed(body, &TOKEN_JSON_TYPE) {
+                        Ok(v) => Ok(v),
                         Err(Error::Go(m)) => Err(m),
                         Err(u) => return Err(u),
-                    }
-                }
+                    },
+                },
             };
             let v = match parsed {
                 Ok(v) => v,
@@ -245,16 +367,6 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
                     return Ok(RoundTrip::Err(format!("oauth2: cannot parse json: {m}")));
                 }
             };
-            // expirationTime.UnmarshalJSON: only null and integers are reproduced.
-            match field(&v, &TOKEN_JSON, "expires_in") {
-                None | Some(Value::Null) => {}
-                Some(Value::Number(n)) if n.is_i64() || n.is_u64() => {}
-                Some(_) => {
-                    return Err(unsupported(
-                        "expires_in that is not an integer (expirationTime.UnmarshalJSON)",
-                    ));
-                }
-            }
             (
                 field_str(&v, &TOKEN_JSON, "access_token"),
                 field_str(&v, &TOKEN_JSON, "refresh_token"),
@@ -378,7 +490,7 @@ pub fn authenticate_by_client_credentials(
 }
 
 /// `newOauthClient`'s port: the explicit port of `oauthRedirectURI` (0 = a free port).
-fn redirect_port(cfg: &Config) -> Result<u16> {
+fn redirect_port(cfg: &Config) -> Result<i64> {
     if cfg.oauth_redirect_uri.is_empty() {
         return Ok(0);
     }
@@ -390,8 +502,13 @@ fn redirect_port(cfg: &Config) -> Result<u16> {
     if p.is_empty() {
         return Ok(0);
     }
-    p.parse::<u16>()
-        .map_err(|_| unsupported("an oauthRedirectURI port outside 0-65535 (net.Listen)"))
+    // Any number strconv.Atoi accepts (net.Listen rejects one outside 0-65535 later).
+    p.parse::<i64>().map_err(|_| {
+        go(format!(
+            "strconv.Atoi: parsing {}: value out of range",
+            crate::gofmt::q(p)
+        ))
+    })
 }
 
 /// The OAuth transport (`transportTypeOAuth`): the injected one, or gohttp's.
@@ -510,14 +627,16 @@ fn do_code_flow(
     // oauth2.GenerateVerifier (32 random bytes) and a UUID state.
     let mut vb = [0u8; 32];
     if let Err(e) = getrandom::getrandom(&mut vb) {
-        return fail(unsupported(format!("no OS random source: {e}")));
+        // crypto/rand never fails on the platforms tbls ships for.
+        return fail(crate::errors::internal(format!("no OS random source: {e}")));
     }
     let verifier = base64_raw_url(&vb);
     // createState: NewUUID().String() (crypto/rand, which never fails in Go 1.24+: a failing
     // OS source must not give a predictable all-zero state, so it fails the login here).
     let mut sb = [0u8; 16];
     if let Err(e) = getrandom::getrandom(&mut sb) {
-        return fail(unsupported(format!("no OS random source: {e}")));
+        // crypto/rand never fails on the platforms tbls ships for.
+        return fail(crate::errors::internal(format!("no OS random source: {e}")));
     }
     sb[8] = (sb[8] | 0x40) & 0x7f;
     sb[6] = (sb[6] & 0x0f) | (4 << 4);
@@ -541,7 +660,7 @@ fn do_code_flow(
     if let Err(e) = crate::browser::open_browser(&url, &logger) {
         return fail(e);
     }
-    let (conn, bytes) = match crate::browser::oauth_socket_read(&listener, deadline) {
+    let (conn, bytes) = match crate::browser::oauth_socket_read(&listener, deadline, &logger) {
         Ok(Some(x)) => x,
         Ok(None) => return fail(go("authentication via browser timed out")),
         Err(e) => return fail(e),
@@ -672,12 +791,13 @@ pub fn authenticate_by_authorization_code(
             return Err(crate::errors::SnowflakeError::new(260018, "").into());
         }
     }
-    let listener = crate::browser::create_local_tcp_listener(port)?;
+    let listener = crate::browser::create_local_tcp_listener(port, &rest.logger)?;
+    // A bound listener always has its address.
     let callback_port = listener
         .local_addr()
-        .map_err(|e| unsupported(format!("listener address: {e}")))?
+        .map_err(|e| crate::errors::internal(format!("listener address: {e}")))?
         .port();
-    let deadline = std::time::Instant::now() + cfg.external_browser_timeout;
+    let deadline = std::time::Instant::now() + cfg.external_browser_timeout.std();
     let owned = cfg.clone();
     let logger = rest.logger.clone();
     let res = crate::browser::with_deadline(deadline, move || {
@@ -788,6 +908,70 @@ pub fn refresh_token(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `mime.ParseMediaType`'s media type as recorded from Go 1.27.3.
+    #[test]
+    fn media_type_matches_go() {
+        let cases = [
+            ("application/json; charset=utf-8", "application/json"),
+            ("text/plain;a=1;a=2", ""),
+            ("text/plain;a=1;a=1", "text/plain"),
+            ("TEXT/Plain ; x", "text/plain"),
+            (
+                "application/x-www-form-urlencoded;bad",
+                "application/x-www-form-urlencoded",
+            ),
+            ("text/plain; a=\"q\\\"x\"", "text/plain"),
+            ("text/plain;;", "text/plain"),
+            ("a/b; c*0=1; c*0=2", ""),
+        ];
+        for (input, want) in cases {
+            assert_eq!(media_type(input).unwrap(), want, "{input}");
+        }
+    }
+
+    /// `expirationTime.UnmarshalJSON` errors as recorded from Go 1.27.3.
+    #[test]
+    fn expires_in_matches_go() {
+        let e = |v: &str| {
+            let body = format!("{{\"access_token\":\"x\",\"expires_in\":{v}}}");
+            expires_in_error(&gojsonc::parse(body.as_bytes()).unwrap())
+        };
+        assert_eq!(
+            e("1.5").unwrap(),
+            "strconv.ParseInt: parsing \"1.5\": invalid syntax"
+        );
+        assert_eq!(e("\"3600\""), None);
+        assert_eq!(
+            e("\"abc\"").unwrap(),
+            "json: cannot unmarshal string \"abc\" into Go value of type json.Number: invalid syntax"
+        );
+        assert_eq!(
+            e("true").unwrap(),
+            "json: cannot unmarshal bool into Go value of type json.Number"
+        );
+        assert_eq!(
+            e("1e99").unwrap(),
+            "strconv.ParseInt: parsing \"1e99\": invalid syntax"
+        );
+        assert_eq!(
+            e("[1]").unwrap(),
+            "json: cannot unmarshal array into Go value of type json.Number"
+        );
+        assert_eq!(e("-5"), None);
+        assert_eq!(
+            e("99999999999999999999").unwrap(),
+            "strconv.ParseInt: parsing \"99999999999999999999\": value out of range"
+        );
+        assert_eq!(
+            e("\"1.5\"").unwrap(),
+            "strconv.ParseInt: parsing \"1.5\": invalid syntax"
+        );
+        assert_eq!(
+            e("{}").unwrap(),
+            "json: cannot unmarshal object into Go value of type json.Number"
+        );
+    }
 
     #[test]
     fn media_types() {

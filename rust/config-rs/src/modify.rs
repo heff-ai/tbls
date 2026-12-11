@@ -1,7 +1,7 @@
 //! Port of `Config.ModifySchema` and its helpers (`config/config.go`).
 
 use crate::config::{AdditionalComment, AdditionalRelation, Config};
-use crate::error::{Result, Wrap, go_err, unsupported};
+use crate::error::{Result, Wrap, go_err};
 use crate::naming::{NamingStrategy, select_naming_strategy};
 use regex::Regex;
 use schema_rs::{
@@ -21,6 +21,10 @@ impl Config {
     /// driver's dictionary, and `include`/`exclude` and the viewpoints' (and groups')
     /// `tables` are normalized in place by the filters.
     pub fn modify_schema(&mut self, s: &mut Schema) -> Result<()> {
+        // Go's bytes in names, patterns and sort order: a database's text that is not UTF-8
+        // (ADR-018) and an escaped run's arguments (`crate::argbytes`) are escapes that
+        // stand for bytes.
+        let _go_bytes = schema_rs::gostr::Scope::new(self.escaped || s.holds_go_bytes());
         if !self.name.is_empty() {
             s.name = self.name.clone();
         }
@@ -145,6 +149,8 @@ impl Config {
     /// Go `FilterTables`: filter tables with `include:`, `exclude:`, the include labels
     /// and `distance:`. `include`/`exclude` are normalized in place, as in Go.
     pub fn filter_tables(&mut self, s: &mut Schema) -> Result<()> {
+        // See `modify_schema`: patterns and names as Go's bytes.
+        let _go_bytes = schema_rs::gostr::Scope::new(self.escaped || s.holds_go_bytes());
         let mut opt = FilterOption {
             include: std::mem::take(&mut self.include),
             exclude: std::mem::take(&mut self.exclude),
@@ -278,31 +284,12 @@ fn merge_additional_relations(s: &mut Schema, relations: &[AdditionalRelation]) 
     Ok(())
 }
 
-/// Go `%q` for the strings this module quotes: ASCII printable text only.
+/// Go `%q` (`strconv.Quote`) of the strings this module quotes (Go's bytes: escapes of a
+/// database's text that is not UTF-8 are bytes inside a `schema_rs::gostr::Scope`).
 fn go_quote_ascii(s: &str) -> Result<String> {
-    let mut out = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{7}' => out.push_str("\\a"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\u{b}' => out.push_str("\\v"),
-            ' '..='~' => out.push(c),
-            c if (c as u32) < 0x80 => out.push_str(&format!("\\x{:02x}", c as u32)),
-            _ => {
-                return Err(unsupported(
-                    "%q of non-ASCII text (strconv.Quote needs unicode.IsPrint)",
-                ));
-            }
-        }
-    }
-    out.push('"');
-    Ok(out)
+    Ok(gojson::quote::quote_bytes_str(&schema_rs::gostr::go_bytes(
+        s,
+    )))
 }
 
 /// Go iterates a `map[string]...` (YAML `columnComments` & co.) in random order, applying
@@ -448,9 +435,9 @@ fn upper_contains(s: &str, sub: &str) -> bool {
 
 /// Go `detectCardinality`.
 fn detect_cardinality(s: &mut Schema) -> Result<()> {
-    let re = MATCH_FULL_TOKENS
-        .as_ref()
-        .ok_or_else(|| unsupported("internal: matchFullTokens regex failed to compile"))?;
+    let Some(re) = MATCH_FULL_TOKENS.as_ref() else {
+        unreachable!("matchFullTokens is a constant regex that compiles (unit tests)");
+    };
     for rid in s.relations.clone() {
         let r = s.relation(rid);
         if r.cardinality == Cardinality::Unknown {

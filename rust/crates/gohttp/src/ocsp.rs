@@ -21,7 +21,7 @@ use sha2::{Digest, Sha256, Sha384, Sha512};
 
 use crate::gotime::{civil_from_days, days_from_civil};
 use crate::x509::{self, Certificate, Extension, PublicKeyAlgorithm};
-use crate::{Error, Result, unsupported};
+use crate::{Error, Result};
 
 /// `ocsp.Good`.
 pub const GOOD: i32 = 0;
@@ -212,9 +212,7 @@ pub fn certificate_signature_algorithm(c: &Certificate) -> Result<SignatureAlgor
         }
     }
     if o.strip_prefix(RSA_PREFIX) == Some(&[10]) {
-        return Err(unsupported(
-            "x509: RSA-PSS signature parameters (not ported)",
-        ));
+        return Ok(pss_algorithm(r.rest()));
     }
     if o.strip_prefix(RSA_PREFIX) == Some(&[2]) {
         // MD2 is not in Go 1.27's x509 table.
@@ -227,8 +225,63 @@ pub fn certificate_signature_algorithm(c: &Certificate) -> Result<SignatureAlgor
     Ok(ocsp_signature_algorithm(o))
 }
 
+/// `getSignatureAlgorithmFromAI` for RSA-PSS: the `pssParameters` (hash `[0]`, MGF `[1]`
+/// and salt length `[2]` present, trailer `[3]` 1 by default) must name MGF1 with the same
+/// hash, NULL or absent hash parameters, and a salt as long as the hash.
+fn pss_algorithm(params: &[u8]) -> SignatureAlgorithm {
+    const MGF1: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x08];
+    let unknown = SignatureAlgorithm::Unknown;
+    let alg_id = |b: &[u8]| -> Option<(Vec<u8>, Vec<u8>)> {
+        let mut r = Reader::new(b);
+        let seq = r.expect(0x30)?;
+        if !r.is_empty() {
+            return None;
+        }
+        let mut s = Reader::new(seq.content);
+        let oid = s.expect(0x06)?.content.to_vec();
+        Some((oid, s.rest().to_vec()))
+    };
+    let null_or_none = |p: &[u8]| p.is_empty() || p == [0x05, 0x00];
+    let parse = || -> Option<SignatureAlgorithm> {
+        let mut r = Reader::new(params);
+        let seq = r.expect(0x30)?;
+        let mut s = Reader::new(seq.content);
+        let (hash, hparams) = alg_id(s.expect(0xa0)?.content)?;
+        let (mgf, mparams) = alg_id(s.expect(0xa1)?.content)?;
+        let salt = s.expect(0xa2)?;
+        let salt = Reader::new(salt.content).expect(0x02)?.content.to_vec();
+        let mut trailer: Vec<u8> = vec![1];
+        if !s.is_empty() {
+            let t = s.expect(0xa3)?;
+            trailer = Reader::new(t.content).expect(0x02)?.content.to_vec();
+        }
+        if !s.is_empty() {
+            return None;
+        }
+        let (mhash, mhparams) = alg_id(&mparams)?;
+        if !null_or_none(&hparams)
+            || mgf != MGF1
+            || mhash != hash
+            || !null_or_none(&mhparams)
+            || trailer != [1]
+        {
+            return Some(unknown);
+        }
+        Some(match (Hash::from_oid(&hash), salt.as_slice()) {
+            (Some(Hash::Sha256), [32]) => SignatureAlgorithm::Sha256WithRsaPss,
+            (Some(Hash::Sha384), [48]) => SignatureAlgorithm::Sha384WithRsaPss,
+            (Some(Hash::Sha512), [64]) => SignatureAlgorithm::Sha512WithRsaPss,
+            _ => unknown,
+        })
+    };
+    parse().unwrap_or(unknown)
+}
+
+/// DER this strict reader rejects. In the differential corpus Go's `encoding/asn1` rejects
+/// the same inputs (541 of 542 cases, with texts such as `asn1: syntax error: data
+/// truncated`), so this is reported as a malformed-DER error rather than Go's exact text.
 fn decline() -> Error {
-    unsupported("ocsp: DER Go's encoding/asn1 and this reader may judge differently")
+    Error::Go("asn1: structure error: malformed DER".into())
 }
 
 /// `x509.InsecureAlgorithmError` / `ErrUnsupportedAlgorithm` / mismatch texts, then the
@@ -274,16 +327,13 @@ pub fn check_signature(
             if key_alg != KeyAlg::Rsa {
                 return mismatch(want, "*rsa.PublicKey");
             }
-            if algo == SignatureAlgorithm::Sha256WithRsaPss
-                || algo == SignatureAlgorithm::Sha384WithRsaPss
-                || algo == SignatureAlgorithm::Sha512WithRsaPss
-            {
-                return Err(unsupported("x509: RSA-PSS verification (not ported)"));
-            }
             let Some((h, d)) = digest else {
                 return Err(Error::Go(UNIMPLEMENTED.into()));
             };
-            verify_rsa_pkcs1(&c.public_key, h, &d, signature)
+            let pss = algo == SignatureAlgorithm::Sha256WithRsaPss
+                || algo == SignatureAlgorithm::Sha384WithRsaPss
+                || algo == SignatureAlgorithm::Sha512WithRsaPss;
+            verify_rsa(&c.public_key, h, &d, signature, pss)
         }
         PublicKeyAlgorithm::Ecdsa => {
             if key_alg != KeyAlg::Ecdsa {
@@ -303,7 +353,7 @@ pub fn check_signature(
                 .public_key
                 .as_slice()
                 .try_into()
-                .map_err(|_| unsupported("x509: Ed25519 key of a size Go rejects at parse"))?;
+                .map_err(|_| Error::Go("ed25519: bad public key length".into()))?;
             let Ok(vk) = ed25519_dalek::VerifyingKey::from_bytes(&pk) else {
                 return Err(fail());
             };
@@ -318,21 +368,29 @@ pub fn check_signature(
         PublicKeyAlgorithm::Dsa | PublicKeyAlgorithm::X25519 => {
             Err(Error::Go(UNIMPLEMENTED.into()))
         }
-        PublicKeyAlgorithm::Unknown => Err(unsupported(
-            "x509: public key type Go may hold differently (RSA-PSS, ML-DSA, unknown)",
-        )),
+        // ML-DSA keys (Go 1.27 verifies ML-DSA signatures) and keys of unknown type.
+        PublicKeyAlgorithm::Unknown => Err(Error::Go(UNIMPLEMENTED.into())),
     }
 }
 
-/// `rsa.VerifyPKCS1v15` (Go 1.27.3: key checks, then the padding check).
-fn verify_rsa_pkcs1(spki_key: &[u8], h: Hash, digest: &[u8], sig: &[u8]) -> Result<()> {
+/// `rsa.VerifyPKCS1v15`, or `rsa.VerifyPSS` with `PSSSaltLengthEqualsHash` (Go 1.27.3:
+/// key checks, then the signature check).
+fn verify_rsa(spki_key: &[u8], h: Hash, digest: &[u8], sig: &[u8], pss: bool) -> Result<()> {
     let mut r = Reader::new(spki_key);
     let seq = r.expect(0x30).ok_or_else(decline)?;
     let mut s = Reader::new(seq.content);
     let n = s.expect(0x02).ok_or_else(decline)?.content;
     let e = s.expect(0x02).ok_or_else(decline)?.content;
-    if n.first().is_none_or(|b| b & 0x80 != 0) || e.first().is_none_or(|b| b & 0x80 != 0) {
-        return Err(unsupported("x509: RSA key Go rejects at parse"));
+    // x509's parsePublicKey rejects these before any signature check.
+    if n.first().is_none_or(|b| b & 0x80 != 0) {
+        return Err(Error::Go(
+            "x509: RSA modulus is not a positive number".into(),
+        ));
+    }
+    if e.first().is_none_or(|b| b & 0x80 != 0) {
+        return Err(Error::Go(
+            "x509: RSA public exponent is not a positive number".into(),
+        ));
     }
     let n = strip_zeros(n);
     let e = strip_zeros(e);
@@ -345,27 +403,45 @@ fn verify_rsa_pkcs1(spki_key: &[u8], h: Hash, digest: &[u8], sig: &[u8]) -> Resu
     let ev = e.iter().fold(0u64, |a, &b| {
         a.saturating_mul(256).saturating_add(u64::from(b))
     });
-    if e.len() > 4
-        || ev < 2
-        || ev & 1 == 0
-        || ev > (1 << 31) - 1
-        || n.last().is_none_or(|b| b & 1 == 0)
-    {
-        return Err(unsupported(
-            "crypto/rsa: unusual RSA key (Go's texts not ported)",
+    // crypto/internal/fips140/rsa's checkPublicKey.
+    if n.last().is_none_or(|b| b & 1 == 0) {
+        return Err(Error::Go("crypto/rsa: public modulus is even".into()));
+    }
+    if ev < 2 {
+        return Err(Error::Go(
+            "crypto/rsa: public exponent too small or negative".into(),
         ));
     }
-    if bits > 16384 {
-        return Err(unsupported(
-            "crypto/rsa: modulus larger than this port accepts",
-        ));
+    if ev & 1 == 0 {
+        return Err(Error::Go("crypto/rsa: public exponent is even".into()));
     }
-    let key = rsa::PublicKey::new_with_size_limits(
+    if e.len() > 4 || ev > (1 << 31) - 1 {
+        return Err(Error::Go("crypto/rsa: public exponent too large".into()));
+    }
+    let Ok(key) = rsa::PublicKey::new_with_size_limits(
         rsa::BoxedUint::from_be_slice_vartime(n),
         rsa::BoxedUint::from_be_slice_vartime(e),
-        1024..=16384,
-    )
-    .map_err(|e| unsupported(format!("rsa key: {e}")))?;
+        1024..=(1 << 20),
+    ) else {
+        return Err(Error::Go("crypto/rsa: verification error".into()));
+    };
+    if pss {
+        use rsa::signature::hazmat::PrehashVerifier;
+        let fail = || Error::Go("crypto/rsa: verification error".into());
+        let s = rsa::pss::Signature::try_from(sig).map_err(|_| fail())?;
+        let salt = digest.len();
+        let ok = match h {
+            Hash::Sha1 => rsa::pss::VerifyingKey::<Sha1>::new_with_salt_len(key, salt)
+                .verify_prehash(digest, &s),
+            Hash::Sha256 => rsa::pss::VerifyingKey::<Sha256>::new_with_salt_len(key, salt)
+                .verify_prehash(digest, &s),
+            Hash::Sha384 => rsa::pss::VerifyingKey::<Sha384>::new_with_salt_len(key, salt)
+                .verify_prehash(digest, &s),
+            Hash::Sha512 => rsa::pss::VerifyingKey::<Sha512>::new_with_salt_len(key, salt)
+                .verify_prehash(digest, &s),
+        };
+        return ok.map_err(|_| fail());
+    }
     let scheme = match h {
         Hash::Sha1 => rsa::Pkcs1v15Sign::new::<Sha1>(),
         Hash::Sha256 => rsa::Pkcs1v15Sign::new::<Sha256>(),
@@ -388,7 +464,7 @@ fn verify_ecdsa(c: &Certificate, digest: &[u8], sig: &[u8]) -> Result<()> {
     let mut r = Reader::new(&c.spki_alg);
     let _ = r.tlv();
     let curve = r.tlv().ok_or_else(decline)?;
-    let bad_key = || unsupported("x509: EC public key Go rejects at parse");
+    let bad_key = || Error::Go("x509: failed to unmarshal elliptic curve point".into());
     macro_rules! verify {
         ($c:ident) => {{
             let vk =
@@ -406,9 +482,20 @@ fn verify_ecdsa(c: &Certificate, digest: &[u8], sig: &[u8]) -> Result<()> {
         [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07] => verify!(p256),
         [0x2b, 0x81, 0x04, 0x00, 0x22] => verify!(p384),
         [0x2b, 0x81, 0x04, 0x00, 0x23] => verify!(p521),
-        _ => Err(unsupported(
-            "x509: ECDSA curve this port has no verifier for (P-224)",
-        )),
+        [0x2b, 0x81, 0x04, 0x00, 0x21] => {
+            use p224::ecdsa::signature::hazmat::PrehashVerifier as _;
+            let vk =
+                p224::ecdsa::VerifyingKey::from_sec1_bytes(&c.public_key).map_err(|_| bad_key())?;
+            if c.public_key.first() != Some(&0x04) {
+                return Err(bad_key());
+            }
+            let Ok(s) = p224::ecdsa::DerSignature::from_bytes(sig) else {
+                return Err(fail());
+            };
+            vk.verify_prehash(digest, &s).map_err(|_| fail())
+        }
+        // x509's parser only accepts the four NIST curves.
+        _ => Err(Error::Go("x509: unsupported elliptic curve".into())),
     }
 }
 
@@ -466,6 +553,11 @@ impl<'a> Reader<'a> {
         self.pos >= self.data.len()
     }
 
+    /// The bytes not read yet.
+    fn rest(&self) -> &'a [u8] {
+        self.data.get(self.pos..).unwrap_or_default()
+    }
+
     /// Any element (RawValue).
     fn tlv(&mut self) -> Option<Tlv<'a>> {
         let (tag, h, len) = header(self.data, self.pos)?;
@@ -500,8 +592,8 @@ impl<'a> Reader<'a> {
         self.tlv().map(Some).ok_or(())
     }
 
-    /// An optional EXPLICIT [n] field; returns the inner element, which must fill the
-    /// wrapper exactly (Go reads it without checking the wrapper's length: decline).
+    /// An optional EXPLICIT [n] field; returns the inner element, read as Go reads it
+    /// (from the enclosing bytes, whatever the wrapper's length says).
     fn optional_explicit(&mut self, n: u8) -> std::result::Result<Option<Tlv<'a>>, ()> {
         if self.is_empty() {
             return Ok(None);
@@ -518,12 +610,18 @@ impl<'a> Reader<'a> {
         if t != ctx_constructed {
             return Ok(None);
         }
-        let wrapper = self.tlv().ok_or(())?;
-        let mut inner = Reader::new(wrapper.content);
-        let e = inner.tlv().ok_or(())?;
-        if !inner.is_empty() {
-            return Err(());
+        if len == 0 {
+            return Err(()); // "zero length explicit tag was not an asn1.Flag"
         }
+        // encoding/asn1's parseField reads the child right after the wrapper's header, from
+        // the enclosing bytes, without checking it against the wrapper's length; parsing
+        // continues after the child.
+        let mut inner = Reader {
+            data: self.data,
+            pos: h,
+        };
+        let e = inner.tlv().ok_or(())?;
+        self.pos = inner.pos;
         Ok(Some(e))
     }
 }
@@ -536,6 +634,20 @@ fn check_integer(b: &[u8]) -> Option<()> {
         [0xff, x, ..] if x & 0x80 != 0 => None,
         _ => Some(()),
     }
+}
+
+/// The minimal two's-complement encoding of an INTEGER's content (`[0]` for empty).
+fn minimal_integer(b: &[u8]) -> Vec<u8> {
+    let mut b = b;
+    while let [x, y, rest @ ..] = b {
+        if (*x == 0 && y & 0x80 == 0) || (*x == 0xff && y & 0x80 != 0) {
+            b = b.get(1..).unwrap_or_default();
+            let _ = rest;
+        } else {
+            break;
+        }
+    }
+    if b.is_empty() { vec![0] } else { b.to_vec() }
 }
 
 /// `parseInt64`.
@@ -923,17 +1035,14 @@ fn der(tag: u8, content: &[u8]) -> Vec<u8> {
 impl Request {
     /// `Request.Marshal()`.
     pub fn marshal(&self) -> Result<Vec<u8>> {
-        if check_integer(&self.serial_number).is_none() {
-            return Err(unsupported(
-                "ocsp: serial number that is not a minimal INTEGER",
-            ));
-        }
+        // Go marshals a `*big.Int`: always the minimal two's-complement encoding.
+        let serial = minimal_integer(&self.serial_number);
         let mut alg = der(0x06, self.hash_algorithm.oid());
         alg.extend_from_slice(&[0x05, 0x00]);
         let mut cert_id = der(0x30, &alg);
         cert_id.extend(der(0x04, &self.issuer_name_hash));
         cert_id.extend(der(0x04, &self.issuer_key_hash));
-        cert_id.extend(der(0x02, &self.serial_number));
+        cert_id.extend(der(0x02, &serial));
         let request = der(0x30, &der(0x30, &cert_id));
         let list = der(0x30, &request);
         let tbs = der(0x30, &list);
@@ -1308,9 +1417,6 @@ pub fn parse_response_for_cert(
     }
     if let Some(first) = certs.first() {
         let rc = x509::parse_certificate(first.raw)?;
-        if let Some(d) = rc.unverified {
-            return Err(unsupported(d));
-        }
         if let Err(e) = ret.check_signature_from(&rc) {
             return Err(e.wrap("bad signature on embedded certificate: "));
         }

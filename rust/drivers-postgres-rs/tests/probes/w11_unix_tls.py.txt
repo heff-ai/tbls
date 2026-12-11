@@ -1,0 +1,18 @@
+import socket, os, threading, time, sys
+p = sys.argv[1]
+mode = sys.argv[2]
+try: os.unlink(p)
+except OSError: pass
+s = socket.socket(socket.AF_UNIX); s.bind(p); s.listen(8)
+def h(c):
+    try:
+        c.recv(8); c.sendall(b"S")
+        if mode == "close":
+            time.sleep(0.2); c.close(); return
+        if mode == "garbage":
+            c.recv(4096); c.sendall(b"HTTP/1.1 400 Bad\r\n\r\n"); time.sleep(0.2); c.close(); return
+        if mode == "alert":
+            c.recv(4096); c.sendall(bytes([21,3,3,0,2,2,40])); time.sleep(0.2); c.close(); return
+    except OSError: pass
+while True:
+    c,_ = s.accept(); threading.Thread(target=h, args=(c,), daemon=True).start()

@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use gojsonc::{Kind, Node};
 
 use crate::config::Config;
-use crate::errors::{Result, unsupported};
+use crate::errors::{Result, internal};
 
 /// `tokenType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,7 +74,7 @@ pub trait Store {
 pub fn storage() -> Option<Box<dyn Store>> {
     #[cfg(target_os = "linux")]
     {
-        FileCache::open().map(|c| Box::new(c) as Box<dyn Store>)
+        LINUX_STORAGE.clone().map(|c| Box::new(c) as Box<dyn Store>)
     }
     #[cfg(any(target_os = "macos", windows))]
     {
@@ -84,6 +84,21 @@ pub fn storage() -> Option<Box<dyn Store>> {
     {
         None
     }
+}
+
+/// gosnowflake's package-level `credentialsStorage = newSecureStorageManager()`: computed
+/// once, when the driver package initializes (Go creates the cache directory, e.g.
+/// `$HOME/.cache/snowflake`, at that point even for runs that never cache a token). Its
+/// debug lines are written at the init-time level `error`, so they never show.
+#[cfg(target_os = "linux")]
+static LINUX_STORAGE: std::sync::LazyLock<Option<FileCache>> =
+    std::sync::LazyLock::new(FileCache::open);
+
+/// Runs gosnowflake's package initialization of the credential storage (see
+/// [`storage`]); called when the Snowflake driver starts.
+pub fn package_init() {
+    #[cfg(target_os = "linux")]
+    std::sync::LazyLock::force(&LINUX_STORAGE);
 }
 
 /// Kept for callers that check before using the cache: every platform tbls ships for is
@@ -160,22 +175,9 @@ pub fn oauth_refresh_token_spec(cfg: &Config) -> Spec {
     }
 }
 
-/// `strings.ToLower` (Unicode simple case mapping; a rune whose Rust lowercase is not a
-/// single rune is declined).
+/// `strings.ToLower` (Go's Unicode tables, [`crate::gofmt::to_lower`]).
 fn go_lower(s: &str) -> Result<String> {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        let mut l = c.to_lowercase();
-        match (l.next(), l.next()) {
-            (Some(x), None) => out.push(x),
-            _ => {
-                return Err(unsupported(
-                    "strings.ToLower of a rune with a special mapping",
-                ));
-            }
-        }
-    }
-    Ok(out)
+    Ok(crate::gofmt::to_lower(s))
 }
 
 /// `normalizeURL`.
@@ -334,14 +336,15 @@ impl FileCache {
     pub fn open() -> Option<FileCache> {
         None
     }
+    // Unreachable: `open` never returns a cache off Unix.
     pub fn get(&self, _spec: &Spec) -> Result<String> {
-        Err(unsupported("credential cache"))
+        Err(internal("file credential cache off Unix"))
     }
     pub fn set(&self, _spec: &Spec, _value: &str) -> Result<()> {
-        Err(unsupported("credential cache"))
+        Err(internal("file credential cache off Unix"))
     }
     pub fn delete(&self, _spec: &Spec) -> Result<()> {
-        Err(unsupported("credential cache"))
+        Err(internal("file credential cache off Unix"))
     }
 }
 
@@ -562,6 +565,11 @@ mod fsimpl {
 
         pub fn set(&self, spec: &Spec, value: &str) -> Result<()> {
             if value.is_empty() {
+                crate::log::global().debug(
+                    "secure_storage_manager.go:357",
+                    "no token provided",
+                    None,
+                );
                 return Ok(());
             }
             let Some(key) = spec.build_key()? else {
@@ -597,8 +605,19 @@ mod fsimpl {
                         end: 0,
                     },
                 ));
-                if let Err(e) = write_cache(f, &entries) {
-                    fail = Some(e);
+                let name = self.file.to_string_lossy().into_owned();
+                match write_cache(f, &name, &entries) {
+                    Ok(Ok(())) => crate::log::global().debug(
+                        "secure_storage_manager.go:379",
+                        &format!("Set credential succeeded. Key: {key}, file location: {name}"),
+                        None,
+                    ),
+                    Ok(Err(e)) => crate::log::global().warn(
+                        "secure_storage_manager.go:377",
+                        &format!("Set credential failed. Unable to write cache. {e}"),
+                        None,
+                    ),
+                    Err(e) => fail = Some(e),
                 }
             });
             fail.map_or(Ok(()), Err)
@@ -628,8 +647,19 @@ mod fsimpl {
                         t.retain(|(n, _)| *n != key);
                     }
                 }
-                if let Err(e) = write_cache(f, &entries) {
-                    fail = Some(e);
+                let name = self.file.to_string_lossy().into_owned();
+                match write_cache(f, &name, &entries) {
+                    Ok(Ok(())) => crate::log::global().debug(
+                        "secure_storage_manager.go:574",
+                        &format!("Deleted credential succeeded. Key: {key}, file location: {name}"),
+                        None,
+                    ),
+                    Ok(Err(e)) => crate::log::global().warn(
+                        "secure_storage_manager.go:572",
+                        &format!("Set credential failed. Unable to write cache. {e}"),
+                        None,
+                    ),
+                    Err(e) => fail = Some(e),
                 }
             });
             fail.map_or(Ok(()), Err)
@@ -699,16 +729,34 @@ fn dedup(o: Vec<(String, Node)>) -> Vec<(String, Node)> {
 }
 
 /// `writeTemporaryCacheFile`: `json.Marshal(map[string]any)` over the file's contents.
-fn write_cache(f: &mut File, entries: &[(String, Node)]) -> Result<()> {
+/// `Ok(Err(text))` is Go's error (the callers warn and go on).
+fn write_cache(
+    f: &mut File,
+    file_name: &str,
+    entries: &[(String, Node)],
+) -> Result<std::result::Result<(), String>> {
     let mut out = String::new();
     marshal_object(&mut out, entries)?;
-    f.seek(SeekFrom::Start(0))
-        .map_err(|e| unsupported(format!("credential cache seek: {e}")))?;
-    f.set_len(0)
-        .map_err(|e| unsupported(format!("credential cache truncate: {e}")))?;
-    f.write_all(out.as_bytes())
-        .map_err(|e| unsupported(format!("credential cache write: {e}")))?;
-    Ok(())
+    let name = || file_name.to_string();
+    if let Err(e) = f.seek(SeekFrom::Start(0)) {
+        return Ok(Err(format!(
+            "cannot seek to the beginning of a cache file. {}",
+            crate::easylog::path_error("seek", &name(), &e)
+        )));
+    }
+    if let Err(e) = f.set_len(0) {
+        return Ok(Err(format!(
+            "error while truncating credentials cache. {}",
+            crate::easylog::path_error("truncate", &name(), &e)
+        )));
+    }
+    if let Err(e) = f.write_all(out.as_bytes()) {
+        return Ok(Err(format!(
+            "failed to write the credential cache file: {}",
+            crate::easylog::path_error("write", &name(), &e)
+        )));
+    }
+    Ok(Ok(()))
 }
 
 fn marshal_object(out: &mut String, o: &[(String, Node)]) -> Result<()> {
@@ -733,9 +781,10 @@ fn marshal(out: &mut String, n: &Node) -> Result<()> {
         Kind::Null => out.push_str("null"),
         Kind::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         Kind::Number(s) => {
+            // `read_cache` only keeps files whose numbers are finite float64s.
             let f: f64 = s
                 .parse()
-                .map_err(|_| unsupported("credential cache number"))?;
+                .map_err(|_| internal("credential cache number checked on read"))?;
             out.push_str(&format_json_float(f));
         }
         Kind::String(s) => write_string(out, s, true),

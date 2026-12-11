@@ -616,7 +616,11 @@ pub fn abs(path: &[u8]) -> Result<Vec<u8>, OsError> {
         return Ok(latin1(Unix.join(&[&wd, &text])));
     }
     let path = String::from_utf8_lossy(path).into_owned();
-    let path = if path.is_empty() { ".".to_string() } else { path };
+    let path = if path.is_empty() {
+        ".".to_string()
+    } else {
+        path
+    };
     #[cfg(windows)]
     {
         match crate::winapi::full_path(&path) {
@@ -633,5 +637,41 @@ pub fn abs(path: &[u8]) -> Result<Vec<u8>, OsError> {
             Ok(full) => Ok(Windows.clean(&full.to_string_lossy()).into_bytes()),
             Err(e) => Err(OsError::Go(errno_of(&e))),
         }
+    }
+}
+
+#[cfg(test)]
+mod w11_tests {
+    #[cfg(unix)]
+    #[test]
+    fn abs_and_getwd_keep_go_bytes() {
+        // filepath.Abs of an absolute path that is not UTF-8: Clean on the bytes.
+        assert_eq!(
+            super::abs(b"/a/\xff/../b\xfe/./c").ok(),
+            Some(b"/a/b\xfe/c".to_vec())
+        );
+        // A relative path joins os.Getwd (bytes as well).
+        let wd = super::getwd().unwrap_or_default();
+        let mut want = wd.clone();
+        want.extend_from_slice(b"/x\xff");
+        assert_eq!(super::abs(b"x\xff").ok(), Some(want));
+    }
+
+    #[test]
+    fn errno_texts_are_total() {
+        // Every errno has a Go text (`errno N` past the table), so PathError texts never fail.
+        assert!(crate::errno::errno_text(123_456).is_some());
+        let e = std::io::Error::other("custom");
+        assert_eq!(
+            crate::oserror::path_error("open", "p", &e, &[])
+                .ok()
+                .as_deref(),
+            Some("open p: custom")
+        );
+        let nul = std::io::Error::from(std::io::ErrorKind::InvalidInput);
+        assert_eq!(
+            crate::errno::io_errno_text(&nul).as_deref(),
+            crate::errno::errno_text(crate::errno::consts::EINVAL).as_deref()
+        );
     }
 }

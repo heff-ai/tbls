@@ -116,7 +116,9 @@ fn get_idp_url_proof_key(
 fn generate_proof_key() -> Result<String> {
     use base64::Engine;
     let mut b = [0u8; 32];
-    getrandom::getrandom(&mut b).map_err(|e| unsupported(format!("no OS random source: {e}")))?;
+    // crypto/rand never fails on the platforms tbls ships for.
+    getrandom::getrandom(&mut b)
+        .map_err(|e| crate::errors::internal(format!("no OS random source: {e}")))?;
     Ok(base64::engine::general_purpose::STANDARD.encode(b))
 }
 
@@ -141,11 +143,12 @@ pub fn authenticate_by_external_browser(
     input: &LoginInput,
 ) -> Result<(Vec<u8>, Vec<u8>)> {
     let cfg = input.cfg;
-    let deadline = Instant::now() + cfg.external_browser_timeout;
-    let listener = crate::browser::create_local_tcp_listener(0)?;
+    let deadline = Instant::now() + cfg.external_browser_timeout.std();
+    let listener = crate::browser::create_local_tcp_listener(0, &rest.logger)?;
     let port = listener
         .local_addr()
-        .map_err(|e| unsupported(format!("listener address: {e}")))?
+        // A bound listener always has its address.
+        .map_err(|e| crate::errors::internal(format!("listener address: {e}")))?
         .port();
     let (login_url, proof_key) = if cfg.disable_console_login == Bool::True {
         get_idp_url_proof_key(rest, input, cfg.authenticator.as_str(), port)?

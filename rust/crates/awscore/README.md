@@ -67,13 +67,23 @@ masking and checked for leaks; quoting and spaces; `;`, `$(...)`, globs; fake `s
 signals), 91 in all, plus `--slow` (the 60 s timeout) identical. `drivers-dynamo-rs` `tests/aws.rs` case
 `credential_process_unsupported` now answers Go's recorded error.
 
-## Unsupported
+## No declines (wave 11, P6)
 
-See `drivers-dynamo-rs/README.md` ("Unsupported"): endpoint discovery, login-session refresh, IMDS
-bodies slower than 2 s (Go's 5 s operation timeout may apply), and the listed text cases.
-Timestamps (`xml::parse_date_time`, `endpointcreds::parse_rfc3339`) are Unix nanoseconds in an
-`i64`: a date outside 1677-09-21..2262-04-11 (e.g. a `0001-01-01T00:00:00Z` expiration) is
-declined rather than overflowing.
+No path declines to Go: `Unsupported` only carries a recorded Go crash (D7, `godiag::crash`).
+Closed this wave: 307/308 redirects (`limitedRedirect`; bodiless requests only, as smithy's
+requests have no `GetBody`); response body read errors (`failed to decode response body` /
+`failed to copy error response body`, IMDS `read response body failed`, endpointcreds
+`failed to deserialize json response` / `read response`); `Date` header parse warnings and
+JSON/XML `date-time`/`http-date` timestamps (smithy's layouts and joined errors); `time.Time`
+members (`Ty::Time`: json/v2 legacy semantics, Go's parse/type texts, instants clamped to
+`i64` nanoseconds); `encoding/xml` syntax errors (`XML syntax error on line N: ...`),
+directives, repeated attributes, CDATA outside the root, invalid UTF-8 / illegal characters;
+a section without a name (sorted, D8); `HOME` unknown (`""`); non-UTF-8 environment values
+(paths keep their bytes through `env::os_path`, texts show U+FFFD) and bodies (U+FFFD);
+endpoint discovery (deterministic: the regular endpoint); negative `max_attempts`; SSO cache
+numbers beyond `float64` (document ignored, as Go). Open (an error with a meaningful text,
+not a decline): refreshing an expired `aws login` session (`signin:CreateOAuth2Token` with a
+DPoP proof) — see `rust/research/feature-parity-ledger.md` (P6).
 
 ## Platforms
 

@@ -1,8 +1,11 @@
 //! A minimal synchronous HTTP/2 client (RFC 9113) for gRPC (Spanner): one request at a time
 //! on a connection, over TLS (ALPN `h2`) or cleartext with prior knowledge (`h2c`, the Spanner
 //! emulator). Flow control, SETTINGS, PING, GOAWAY, RST_STREAM and CONTINUATION are handled;
-//! server push is disabled. Protocol violations by the server decline (`Unsupported`): Go's
-//! `x/net/http2` / grpc-go texts for them are the gRPC layer's to reproduce.
+//! server push is disabled. Protocol violations by the server end the request with
+//! x/net/http2's texts (`connection error: PROTOCOL_ERROR`, `stream error: stream ID 1;
+//! REFUSED_STREAM; received from peer`, `http2: server sent GOAWAY and closed the
+//! connection; ...`); [`retryable`] tells which of them Go's transport retries on a new
+//! connection (`canRetryError`).
 
 mod hpack;
 mod hpack_tables;
@@ -11,7 +14,7 @@ use std::io;
 use std::time::Duration;
 
 use crate::tls::{self, Socket, go_error_of, net_op_error};
-use crate::{Error, Result, unsupported};
+use crate::{Error, Result};
 
 pub use hpack::{Decoder, HpackError, encode as hpack_encode};
 
@@ -67,9 +70,68 @@ impl Response {
     }
 }
 
-/// A stream reset or connection shutdown by the peer.
-fn h2_error(what: &str, code: u32) -> Error {
-    unsupported(format!("http2: {what} (error code {code})"))
+/// `http2.ErrCode.String()`.
+pub fn code_name(code: u32) -> String {
+    match code {
+        0x0 => "NO_ERROR".into(),
+        0x1 => "PROTOCOL_ERROR".into(),
+        0x2 => "INTERNAL_ERROR".into(),
+        0x3 => "FLOW_CONTROL_ERROR".into(),
+        0x4 => "SETTINGS_TIMEOUT".into(),
+        0x5 => "STREAM_CLOSED".into(),
+        0x6 => "FRAME_SIZE_ERROR".into(),
+        0x7 => "REFUSED_STREAM".into(),
+        0x8 => "CANCEL".into(),
+        0x9 => "COMPRESSION_ERROR".into(),
+        0xa => "CONNECT_ERROR".into(),
+        0xb => "ENHANCE_YOUR_CALM".into(),
+        0xc => "INADEQUATE_SECURITY".into(),
+        0xd => "HTTP_1_1_REQUIRED".into(),
+        c => format!("unknown error code 0x{c:x}"),
+    }
+}
+
+const PROTOCOL_ERROR: u32 = 0x1;
+const FRAME_SIZE_ERROR: u32 = 0x6;
+const COMPRESSION_ERROR: u32 = 0x9;
+
+/// `http2.ConnectionError(code)`: the server broke the protocol.
+fn conn_error(code: u32) -> Error {
+    Error::Go(format!("connection error: {}", code_name(code)))
+}
+
+/// `http2.StreamError{StreamID, Code, Cause}` raised by the client for a malformed
+/// response.
+fn stream_error(sid: u32, code: u32, cause: &str) -> Error {
+    if cause.is_empty() {
+        Error::Go(format!(
+            "stream error: stream ID {sid}; {}",
+            code_name(code)
+        ))
+    } else {
+        Error::Go(format!(
+            "stream error: stream ID {sid}; {}; {cause}",
+            code_name(code)
+        ))
+    }
+}
+
+/// `errClientConnGotGoAway`: the server's GOAWAY did not cover this stream.
+const GOT_GOAWAY: &str = "http2: Transport received Server's graceful shutdown GOAWAY";
+
+/// Whether Go's HTTP/2 transport retries the request on a new connection after this error
+/// (`canRetryError`: a GOAWAY that did not cover the stream, a stream refused or reset
+/// with PROTOCOL_ERROR by the peer).
+pub fn retryable(e: &Error) -> bool {
+    match e {
+        Error::Go(t) => {
+            t == GOT_GOAWAY
+                || (t.starts_with("stream error: stream ID ")
+                    && (t.ends_with("; REFUSED_STREAM; received from peer")
+                        || t.ends_with("; PROTOCOL_ERROR; received from peer")))
+        }
+        Error::Unsupported(_) => false,
+    }
 }
 
 /// An HTTP/2 client connection.
@@ -82,6 +144,8 @@ pub struct Conn<S: Socket> {
     conn_send_window: i64,
     decoder: Decoder,
     goaway: Option<(u32, u32)>,
+    /// The debug data of the GOAWAY received.
+    goaway_debug: Vec<u8>,
     /// Frames of the current stream read while its request body was being sent.
     pending: std::collections::VecDeque<Frame>,
     stream_ended: bool,
@@ -115,6 +179,7 @@ impl<S: Socket> Conn<S> {
             conn_send_window: 65_535,
             decoder: Decoder::default(),
             goaway: None,
+            goaway_debug: Vec::new(),
             pending: std::collections::VecDeque::new(),
             stream_ended: false,
             trailers: Vec::new(),
@@ -159,7 +224,18 @@ impl<S: Socket> Conn<S> {
         let mut chunk = [0u8; 16 * 1024];
         while self.rbuf.len() < n {
             match self.sock.read(&mut chunk) {
-                Ok(0) => return Err(Error::Go("unexpected EOF".into())),
+                Ok(0) => {
+                    // After a GOAWAY, Go reports the shutdown (`GoAwayError`).
+                    if let Some((last, code)) = self.goaway {
+                        return Err(Error::Go(format!(
+                            "http2: server sent GOAWAY and closed the connection; \
+                             LastStreamID={last}, ErrCode={}, debug={}",
+                            code_name(code),
+                            gojson::quote::quote_bytes_str(&self.goaway_debug)
+                        )));
+                    }
+                    return Err(Error::Go("unexpected EOF".into()));
+                }
                 Ok(k) => self
                     .rbuf
                     .extend_from_slice(chunk.get(..k).unwrap_or_default()),
@@ -176,12 +252,11 @@ impl<S: Socket> Conn<S> {
             .rbuf
             .get(..9)
             .and_then(|b| b.try_into().ok())
-            .ok_or_else(|| unsupported("http2: frame header"))?;
+            .ok_or_else(|| Error::Go("unexpected EOF".into()))?;
         let len = (usize::from(h[0]) << 16) | (usize::from(h[1]) << 8) | usize::from(h[2]);
         if len > (1 << 20) {
-            return Err(unsupported(
-                "http2: frame larger than our SETTINGS_MAX_FRAME_SIZE",
-            ));
+            // `ErrFrameTooLarge`.
+            return Err(Error::Go("http2: frame too large".into()));
         }
         self.fill(9 + len)?;
         let payload = self.rbuf.get(9..9 + len).unwrap_or_default().to_vec();
@@ -202,8 +277,8 @@ impl<S: Socket> Conn<S> {
                     return Ok(true);
                 }
                 for s in f.payload.chunks(6) {
-                    let [a, b, c, d, e, g] = <[u8; 6]>::try_from(s)
-                        .map_err(|_| unsupported("http2: bad SETTINGS frame"))?;
+                    let [a, b, c, d, e, g] =
+                        <[u8; 6]>::try_from(s).map_err(|_| conn_error(FRAME_SIZE_ERROR))?;
                     let id = u16::from_be_bytes([a, b]);
                     let v = u32::from_be_bytes([c, d, e, g]);
                     match id {
@@ -245,9 +320,11 @@ impl<S: Socket> Conn<S> {
                     .map(u32::from_be_bytes)
                     .unwrap_or(0);
                 self.goaway = Some((last, code));
+                self.goaway_debug = f.payload.get(8..).unwrap_or_default().to_vec();
                 Ok(true)
             }
-            PUSH_PROMISE => Err(unsupported("http2: PUSH_PROMISE although push is disabled")),
+            // Push is disabled in our SETTINGS.
+            PUSH_PROMISE => Err(conn_error(PROTOCOL_ERROR)),
             _ => Ok(false),
         }
     }
@@ -258,27 +335,23 @@ impl<S: Socket> Conn<S> {
         let mut p: &[u8] = &first.payload;
         let mut pad = 0usize;
         if first.flags & PADDED != 0 {
-            let (&n, rest) = p
-                .split_first()
-                .ok_or_else(|| unsupported("http2: bad padding"))?;
+            let (&n, rest) = p.split_first().ok_or_else(|| conn_error(PROTOCOL_ERROR))?;
             pad = usize::from(n);
             p = rest;
         }
         if first.flags & PRIORITY != 0 {
-            p = p
-                .get(5..)
-                .ok_or_else(|| unsupported("http2: bad priority"))?;
+            p = p.get(5..).ok_or_else(|| conn_error(FRAME_SIZE_ERROR))?;
         }
         let mut block = p
             .get(..p.len().saturating_sub(pad))
-            .ok_or_else(|| unsupported("http2: bad padding"))?
+            .ok_or_else(|| conn_error(PROTOCOL_ERROR))?
             .to_vec();
         let end_stream = first.flags & END_STREAM != 0;
         let mut flags = first.flags;
         while flags & END_HEADERS == 0 {
             let f = self.read_frame()?;
             if f.typ != CONTINUATION || f.stream != first.stream {
-                return Err(unsupported("http2: expected CONTINUATION"));
+                return Err(conn_error(PROTOCOL_ERROR));
             }
             block.extend_from_slice(&f.payload);
             flags = f.flags;
@@ -286,12 +359,13 @@ impl<S: Socket> Conn<S> {
         let fields = self
             .decoder
             .decode(&block)
-            .map_err(|e| unsupported(format!("http2: {}", e.0)))?;
+            .map_err(|_| conn_error(COMPRESSION_ERROR))?;
         let mut out = Vec::with_capacity(fields.len());
         for (n, v) in fields {
+            // Go's strings hold any bytes; invalid UTF-8 is kept as U+FFFD here.
             out.push((
-                String::from_utf8(n).map_err(|_| unsupported("http2: non-UTF-8 header name"))?,
-                String::from_utf8(v).map_err(|_| unsupported("http2: non-UTF-8 header value"))?,
+                String::from_utf8_lossy(&n).into_owned(),
+                String::from_utf8_lossy(&v).into_owned(),
             ));
         }
         Ok((out, end_stream))
@@ -306,8 +380,10 @@ impl<S: Socket> Conn<S> {
     /// windows allow) and returns the stream id. Frames for the stream that arrive while
     /// the body is being sent are kept for [`Conn::read_head`] / [`Conn::read_data`].
     pub fn send_request(&mut self, req: &Request) -> Result<u32> {
-        if let Some((_, code)) = self.goaway {
-            return Err(h2_error("connection received GOAWAY", code));
+        if self.goaway.is_some() {
+            // A connection that got a GOAWAY takes no new streams: Go picks another
+            // connection (retried).
+            return Err(Error::Go(GOT_GOAWAY.into()));
         }
         let sid = self.next_stream;
         self.next_stream += 2;
@@ -383,7 +459,14 @@ impl<S: Socket> Conn<S> {
         if let Some((last, code)) = self.goaway
             && sid > last
         {
-            return Err(h2_error("stream refused by GOAWAY", code));
+            // `setGoAway`: the first stream with an error code is not retried.
+            if sid == 1 && code != 0 {
+                return Err(Error::Go(format!(
+                    "http2: Transport received GOAWAY from server ErrCode:{}",
+                    code_name(code)
+                )));
+            }
+            return Err(Error::Go(GOT_GOAWAY.into()));
         }
         Ok(())
     }
@@ -428,20 +511,34 @@ impl<S: Socket> Conn<S> {
         loop {
             let f = self.next_stream_frame(sid)?;
             if f.typ != HEADERS {
-                return Err(unsupported("http2: DATA before response HEADERS"));
+                return Err(stream_error(sid, PROTOCOL_ERROR, ""));
             }
             let (fields, end) = self.header_block(&f)?;
             let status_raw = fields
                 .iter()
                 .find(|(k, _)| k == ":status")
                 .map(|(_, v)| v.clone())
-                .ok_or_else(|| unsupported("http2: response without :status"))?;
-            let status = status_raw
-                .parse::<u16>()
-                .map_err(|_| unsupported("http2: malformed :status"))?;
+                .ok_or_else(|| {
+                    stream_error(
+                        sid,
+                        PROTOCOL_ERROR,
+                        "malformed response from server: missing status pseudo header",
+                    )
+                })?;
+            let status = status_raw.parse::<u16>().map_err(|_| {
+                stream_error(
+                    sid,
+                    PROTOCOL_ERROR,
+                    "malformed response from server: malformed non-numeric status pseudo header",
+                )
+            })?;
             if (100..200).contains(&status) {
                 if end {
-                    return Err(unsupported("http2: 1xx response with END_STREAM"));
+                    return Err(stream_error(
+                        sid,
+                        PROTOCOL_ERROR,
+                        "1xx informational response with END_STREAM flag",
+                    ));
                 }
                 continue;
             }
@@ -470,12 +567,12 @@ impl<S: Socket> Conn<S> {
                 DATA => {
                     let mut p: &[u8] = &f.payload;
                     if f.flags & PADDED != 0 {
-                        let (&n, rest) = p
-                            .split_first()
-                            .ok_or_else(|| unsupported("http2: bad padding"))?;
-                        p = rest
-                            .get(..rest.len().saturating_sub(usize::from(n)))
-                            .ok_or_else(|| unsupported("http2: bad padding"))?;
+                        let (&n, rest) =
+                            p.split_first().ok_or_else(|| conn_error(PROTOCOL_ERROR))?;
+                        if usize::from(n) > rest.len() {
+                            return Err(conn_error(PROTOCOL_ERROR));
+                        }
+                        p = rest.get(..rest.len() - usize::from(n)).unwrap_or_default();
                     }
                     let data = p.to_vec();
                     let n = f.payload.len() as u32;
@@ -497,7 +594,7 @@ impl<S: Socket> Conn<S> {
                 HEADERS => {
                     let (fields, end) = self.header_block(&f)?;
                     if !end {
-                        return Err(unsupported("http2: trailers without END_STREAM"));
+                        return Err(conn_error(PROTOCOL_ERROR));
                     }
                     self.trailers = fields;
                     self.stream_ended = true;
@@ -553,14 +650,18 @@ fn rst_error(f: &Frame) -> Error {
         .and_then(|b| <[u8; 4]>::try_from(b).ok())
         .map(u32::from_be_bytes)
         .unwrap_or(0);
-    h2_error("stream reset by the server", code)
+    let sid = f.stream;
+    Error::Go(format!(
+        "stream error: stream ID {sid}; {}; received from peer",
+        code_name(code)
+    ))
 }
 
 fn window_increment(p: &[u8]) -> Result<u32> {
     let b: [u8; 4] = p
         .get(..4)
         .and_then(|b| b.try_into().ok())
-        .ok_or_else(|| unsupported("http2: bad WINDOW_UPDATE"))?;
+        .ok_or_else(|| conn_error(FRAME_SIZE_ERROR))?;
     Ok(u32::from_be_bytes(b) & 0x7fff_ffff)
 }
 
@@ -590,7 +691,10 @@ pub fn dial_tls(
     cfg.next_protos = vec!["h2".into()];
     let c = tls::dial("tcp", addr, &cfg, timeout)?;
     if c.negotiated_protocol().as_deref() != Some("h2") {
-        return Err(unsupported("server did not negotiate h2"));
+        // grpc-go's ALPN enforcement.
+        return Err(Error::Go(
+            "credentials: cannot check peer: missing selected ALPN property".into(),
+        ));
     }
     Conn::handshake(c)
 }
@@ -614,23 +718,56 @@ pub fn grpc_frame(msg: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Splits a gRPC response body into messages (compressed messages decline).
+/// Splits a gRPC response body into messages. A compressed message (flag 1) is gzip, the
+/// only compressor grpc-go has registered here; a body cut inside a message is grpc-go's
+/// `unexpected EOF`.
 pub fn grpc_unframe(mut body: &[u8]) -> Result<Vec<Vec<u8>>> {
     let mut out = Vec::new();
     while !body.is_empty() {
         let h: [u8; 5] = body
             .get(..5)
             .and_then(|b| b.try_into().ok())
-            .ok_or_else(|| unsupported("grpc: truncated message header"))?;
-        if h[0] != 0 {
-            return Err(unsupported("grpc: compressed message"));
-        }
+            .ok_or_else(|| Error::Go("unexpected EOF".into()))?;
         let n = u32::from_be_bytes([h[1], h[2], h[3], h[4]]) as usize;
         let m = body
             .get(5..5 + n)
-            .ok_or_else(|| unsupported("grpc: truncated message"))?;
-        out.push(m.to_vec());
+            .ok_or_else(|| Error::Go("unexpected EOF".into()))?;
+        match h[0] {
+            0 => out.push(m.to_vec()),
+            1 => out.push(gunzip(m).ok_or_else(|| {
+                Error::Go(
+                    "grpc: failed to decompress the received message: gzip: invalid header".into(),
+                )
+            })?),
+            f => {
+                return Err(Error::Go(format!(
+                    "grpc: received unexpected payload format {f}"
+                )));
+            }
+        }
         body = body.get(5 + n..).unwrap_or_default();
     }
     Ok(out)
+}
+
+/// A gzip member's data (RFC 1952 header, raw deflate, trailer not checked).
+fn gunzip(b: &[u8]) -> Option<Vec<u8>> {
+    if b.get(..3)? != [0x1f, 0x8b, 8] {
+        return None;
+    }
+    let flg = *b.get(3)?;
+    let mut i = 10usize;
+    if flg & 4 != 0 {
+        let xlen = usize::from(u16::from_le_bytes([*b.get(10)?, *b.get(11)?]));
+        i = 12 + xlen;
+    }
+    for bit in [8u8, 16] {
+        if flg & bit != 0 {
+            i += b.get(i..)?.iter().position(|&c| c == 0)? + 1;
+        }
+    }
+    if flg & 2 != 0 {
+        i += 2;
+    }
+    miniz_oxide::inflate::decompress_to_vec(b.get(i..)?).ok()
 }

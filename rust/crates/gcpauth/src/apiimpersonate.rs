@@ -15,7 +15,7 @@ use crate::http::{ClientProfile, HttpError, Request};
 use crate::oauth2lib::{self, O2Creds, O2Err, Source};
 use crate::structs::API_GENERATE_ACCESS_TOKEN_RESP;
 use crate::token::Token;
-use crate::{Ctx, Error, Result, go, unsupported};
+use crate::{Ctx, Error, Result, go};
 
 const IAM_CREDENTIALS_ENDPOINT: &str = "https://iamcredentials.googleapis.com";
 
@@ -36,6 +36,72 @@ fn escaped_path(p: &str) -> String {
         }
     }
     out
+}
+
+/// `URL.String()` of `IAM_CREDENTIALS_ENDPOINT + raw` after `url.Parse`, from the path on:
+/// the escaped path, `?query`, `#fragment`; Err(the bad escape) when `%` is not followed by
+/// two hex digits in the path or fragment.
+fn url_string_of(raw: &str) -> std::result::Result<String, String> {
+    let check = |s: &str| -> std::result::Result<Vec<u8>, String> {
+        let b = s.as_bytes();
+        let mut out = Vec::new();
+        let mut i = 0;
+        while let Some(&c) = b.get(i) {
+            if c == b'%' {
+                let h = b.get(i + 1).copied().filter(u8::is_ascii_hexdigit);
+                let l = b.get(i + 2).copied().filter(u8::is_ascii_hexdigit);
+                match (h, l) {
+                    (Some(h), Some(l)) => {
+                        let v = |c: u8| (c as char).to_digit(16).unwrap_or(0) as u8;
+                        out.push(v(h) << 4 | v(l));
+                        i += 3;
+                    }
+                    _ => {
+                        let bad = b.get(i..(i + 3).min(b.len())).unwrap_or_default();
+                        return Err(String::from_utf8_lossy(bad).into_owned());
+                    }
+                }
+            } else {
+                out.push(c);
+                i += 1;
+            }
+        }
+        Ok(out)
+    };
+    let (rest, frag) = match raw.split_once('#') {
+        Some((r, f)) => (r, Some(f)),
+        None => (raw, None),
+    };
+    if let Some(f) = frag {
+        check(f)?;
+    }
+    let (path, query) = match rest.split_once('?') {
+        Some((p, q)) => (p, Some(q)),
+        None => (rest, None),
+    };
+    let decoded = check(path)?;
+    let unreserved = |c: u8| c.is_ascii_alphanumeric() || b"-_.~".contains(&c);
+    let path_ok = |c: u8| unreserved(c) || b"$&+,/:;=@".contains(&c);
+    let valid_encoded = path
+        .bytes()
+        .all(|c| path_ok(c) || c == b'%' || b"!'()*[]".contains(&c));
+    let mut out = if valid_encoded && !path.contains('%') {
+        path.to_string()
+    } else if valid_encoded {
+        // RawPath kept when it is a valid encoding of the decoded path.
+        path.to_string()
+    } else {
+        escaped_path(&String::from_utf8_lossy(&decoded))
+    };
+    if let Some(q) = query {
+        out.push('?');
+        out.push_str(q);
+    }
+    if let Some(f) = frag {
+        out.push('#');
+        out.push_str(f);
+    }
+    Ok(out)
 }
 
 /// The `*url.Error` text `http.Client.Do` returns when a RoundTripper fails.
@@ -62,14 +128,19 @@ pub fn old_client(ctx: &Ctx) -> Result<OldClient> {
             &scopes,
             GOOGLE_TOKEN_URL,
         )?;
-        // isSelfSignedJWTFlow: only for non-default universes here.
+        // isSelfSignedJWTFlow: for a universe other than googleapis.com, a service account
+        // signs its own JWT with the scopes (selfSignedJWTTokenSource).
         let ud = ctx.env.get("GOOGLE_CLOUD_UNIVERSE_DOMAIN");
-        if !ud.is_empty() && ud != "googleapis.com" {
-            return Err(unsupported(
-                "GOOGLE_CLOUD_UNIVERSE_DOMAIN with impersonation (self-signed JWT base credentials)",
-            ));
+        let is_sa = crate::gojson::unmarshal_struct(&found.json, &crate::structs::OAUTH2_TYPE_ONLY)
+            .map_err(crate::authlib::decode_err)?
+            .str("type")
+            == "service_account";
+        if !ud.is_empty() && ud != "googleapis.com" && is_sa {
+            let ts = oauth2lib::jwt_access_token_source(ctx, &found.json, &scopes)?;
+            oauth2lib::O2Creds { ts, ..c }
+        } else {
+            c
         }
-        c
     } else {
         found
     };
@@ -107,17 +178,23 @@ impl Impersonated {
                 q(&raw)?
             )));
         }
-        if self.target.contains(['%', '?', '#']) {
-            return Err(unsupported(
-                "a GOOGLE_IMPERSONATE_SERVICE_ACCOUNT with '%', '?' or '#' (URL parsing)",
-            ));
-        }
         let path = format!(
             "/v1/projects/-/serviceAccounts/{}:generateAccessToken",
             self.target
         );
         let url = format!("{IAM_CREDENTIALS_ENDPOINT}{path}");
-        let url_string = format!("{IAM_CREDENTIALS_ENDPOINT}{}", escaped_path(&path));
+        // http.NewRequest's url.Parse: '#' starts the fragment, '?' the query, '%' escapes
+        // (a bad one is the request's error).
+        let url_string = match url_string_of(&path) {
+            Ok(s) => format!("{IAM_CREDENTIALS_ENDPOINT}{s}"),
+            Err(bad) => {
+                return Err(go(format!(
+                    "impersonate: unable to create request: parse {}: invalid URL escape {}",
+                    q(&url)?,
+                    q(&bad)?
+                )));
+            }
+        };
         // oauth2.Transport: the base token first.
         let base = match self.client.creds.ts.token() {
             Ok(t) => t,
@@ -167,7 +244,11 @@ impl Impersonated {
             Err(HttpError::ReadBody(t)) => {
                 return Err(go(format!("impersonate: unable to read body: {t}")));
             }
-            Err(HttpError::Unsupported(u)) => return Err(Error::Unsupported(u)),
+            Err(HttpError::Unsupported(u)) => {
+                return Err(go(format!(
+                    "impersonate: unable to generate access token: {u}"
+                )));
+            }
         };
         if !(200..=299).contains(&resp.status_code) {
             return Err(go(format!(
@@ -178,9 +259,11 @@ impl Impersonated {
         }
         let r = unmarshal(&resp.body, &API_GENERATE_ACCESS_TOKEN_RESP)
             .map_err(|e| wrap("impersonate: unable to parse response: ", e))?;
-        let expiry = parse_rfc3339(&r.str("expireTime")).map_err(|e| match e {
-            Some(t) => go(format!("impersonate: unable to parse expiry: {t}")),
-            None => unsupported("a non-ASCII expireTime"),
+        let expiry = parse_rfc3339(&r.str("expireTime")).map_err(|e| {
+            go(format!(
+                "impersonate: unable to parse expiry: {}",
+                e.unwrap_or_default()
+            ))
         })?;
         Ok(Token {
             value: r.str("accessToken"),

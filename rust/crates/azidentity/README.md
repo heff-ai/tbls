@@ -1,6 +1,7 @@
 # azidentity
 
-Pure-Rust port (no C, no FFI, no external programs; ADR-011) of the Microsoft Entra ID
+Pure-Rust port (no C; external programs and the browser only where Go runs them, ADR-020;
+the Windows browser opener uses `windows-sys`' `ShellExecuteW`) of the Microsoft Entra ID
 (Azure AD) token acquisition tbls reaches through go-mssqldb v1.11.2's `azuread` connector
 (`azuresql://`, `ms://...?fedauth=...`):
 
@@ -41,23 +42,23 @@ let mut cred = azidentity::new_client_secret_credential("tenant", "client-id", "
 let token = cred.get_token("https://database.windows.net//.default")?;
 ```
 
-## Declines (`Error::Unsupported`, the caller falls back to Go)
+## No declines (wave 11, P6)
 
-- Anything that runs a program or a browser (ADR-020, awaiting the user's approval): the
-  default chain reaching `AzureCLICredential` (then `AzureDeveloperCLICredential`,
-  `AzurePowerShellCredential`); the connector's `ActiveDirectoryAzCli`,
-  `ActiveDirectoryAzureDeveloperCli`, `ActiveDirectoryInteractive`,
-  `ActiveDirectoryDeviceCode` (decided in `drivers-mssql-rs/src/azuread.rs`).
-- Not ported: `ActiveDirectoryAzurePipelines`, `ActiveDirectoryOnBehalfOf`; managed
-  identity on Service Fabric, Azure Arc (incl. the `/opt/azcmagent/bin/himds` check), Azure ML
-  and Cloud Shell; PKCS#12 certificates and non-RSA keys; ADFS / dSTS authorities; regional
-  authorities (`AZURE_REGIONAL_AUTHORITY_NAME`); WS-Trust (federated user realms).
-- `AZURE_SDK_GO_LOGGING=all` (azcore's log lines on stderr: user-configurable logging,
-  ADR-019, to implement).
-- Responses whose decoding Go judges with texts not reproduced: an empty instance discovery
-  body, 200 bodies that are not a JSON object or have fields of unexpected types, `expires_on` dates, `id_token` / `client_info`
-  values, non-UTF-8 bodies; a request that runs past 25 s (MSAL's 30 s context); a failed or
-  slow IMDS probe (its text depends on Go's 1 s deadline).
+`Error::Unsupported` is kept for callers and never constructed. Ported this wave: Azure CLI,
+Azure Developer CLI and Azure PowerShell credentials (`devtools.rs`, azidentity's
+`shellExec`: `/bin/sh -c` / `cmd.exe /c`, 10 s timeout, Go's exit-code and stderr texts),
+interactive browser (PKCE, loopback redirect, `pkg/browser` openers) and device code
+(`public.rs`), Azure Pipelines, on-behalf-of (secret, certificate, assertion), managed
+identity on Service Fabric, Azure Arc (challenge file), Azure ML and Cloud Shell (`mi.rs`),
+PKCS#12 certificates (`pkcs12.rs`, x/crypto `ToPEM`: 3DES / RC2-40, SHA-1 MAC), ADFS and dSTS
+authorities, regional authorities (`AZURE_REGIONAL_AUTHORITY_NAME`, IMDS region detection),
+`AZURE_SDK_GO_LOGGING=all` (`azlog.rs`), MSAL's full token-response decoding (`expires_on`
+forms, `id_token` / `client_info`, type errors), azcore's 30 s request deadline and
+`Retry-After` forms, the 1 s IMDS probe texts. Open: WS-Trust sign-in for federated user
+realms (`wstrust.rs`: MEX + WS-Trust 1.3 + SAML grant) — an error with a meaningful text;
+see `rust/research/feature-parity-ledger.md` (P6). The mssql connector arms that reach the
+new credentials (`ActiveDirectoryAzCli`, `...AzureDeveloperCli`, `...Interactive`,
+`...DeviceCode`, `...AzurePipelines`, `...OnBehalfOf`) are wired in `drivers-mssql-rs` (P8).
 
 ## Go's own nondeterminism kept out
 

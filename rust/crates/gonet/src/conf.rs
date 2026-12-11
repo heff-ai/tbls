@@ -64,105 +64,21 @@ pub struct System {
     pub nsswitch_conf: FileState,
     /// `/etc/hosts`.
     pub hosts: FileState,
-    /// `os.Stat("/etc/mdns.allow")`.
-    pub mdns_allow: StatState,
     /// `os.Hostname()` (`None`: it failed).
     pub hostname: Option<String>,
-    /// `LOCALDOMAIN` is set (even empty; read only with [`System::cgo_resolver`]).
-    pub localdomain_defined: bool,
-    /// `RES_OPTIONS`.
-    pub res_options: String,
-    /// `HOSTALIASES`.
-    pub hostaliases: String,
-    /// `/etc/resolv.conf` is a directory (glibc fails to read it).
-    pub resolv_conf_is_dir: bool,
-    /// `/etc/nsswitch.conf` is a directory.
-    pub nsswitch_conf_is_dir: bool,
-    /// `/etc/host.conf` (or `$RESOLV_HOST_CONF`), read by glibc.
-    pub host_conf: FileState,
-    /// `/etc/gai.conf`, read by glibc's `getaddrinfo` sorting.
-    pub gai_conf: FileState,
     /// `/etc/services`.
     pub services: FileState,
-    /// The file `$HOSTALIASES` names (`None`: the variable is unset).
-    pub hostaliases_file: Option<FileState>,
-    /// `/etc/mdns.allow` (nss-mdns reads it; `None`: it cannot be opened).
-    pub mdns_allow_file: Option<FileState>,
-    /// `/var/run/nscd/socket` exists (glibc would ask nscd first).
-    pub nscd_socket: bool,
-    /// The environment variables glibc's resolver reads (name, raw bytes).
-    pub env: Vec<(String, Vec<u8>)>,
-    /// NSS module availability decided by the caller (tests) instead of a library search.
-    pub module_override: Vec<(Vec<u8>, crate::glibc::conf::Module)>,
-    /// Non-default switch (Linux): behave as a `go build` with cgo and without the `netgo`
-    /// tag, which sends some lookups to glibc's `getaddrinfo` (reproduced by
-    /// [`crate::glibc`]). `false` (the default) is tbls' released Linux binaries
-    /// (goreleaser: `-tags netgo`, ADR-021): Go's own resolver and service table for every
-    /// lookup. darwin always takes the system resolver (its releases are cgo without
-    /// `netgo`), whatever this says.
-    pub cgo_resolver: bool,
 }
-
-/// The environment variables glibc's resolver and NSS read.
-const GLIBC_ENV: [&str; 10] = [
-    "LOCALDOMAIN",
-    "RES_OPTIONS",
-    "HOSTALIASES",
-    "RESOLV_HOST_CONF",
-    "RESOLV_MULTI",
-    "RESOLV_REORDER",
-    "RESOLV_ADD_TRIM_DOMAINS",
-    "RESOLV_OVERRIDE_TRIM_DOMAINS",
-    "LD_LIBRARY_PATH",
-    "LOCPATH",
-];
 
 impl System {
     /// The running system's files and environment.
     pub fn load() -> System {
-        let var = |k: &str| {
-            std::env::var_os(k)
-                .map(|v| v.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        };
-        let mdns_allow = match std::fs::metadata("/etc/mdns.allow") {
-            Ok(_) => StatState::Exists,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => StatState::NotExist,
-            Err(_) => StatState::Other,
-        };
-        let env: Vec<(String, Vec<u8>)> = GLIBC_ENV
-            .iter()
-            .filter_map(|k| std::env::var_os(k).map(|v| (k.to_string(), os_bytes(v))))
-            .collect();
-        let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
-        let host_conf_path = get("RESOLV_HOST_CONF")
-            .map(|v| String::from_utf8_lossy(&v).into_owned())
-            .unwrap_or_else(|| "/etc/host.conf".to_string());
-        let is_dir = |p: &str| std::fs::metadata(p).is_ok_and(|m| m.is_dir());
         System {
             resolv_conf: FileState::read("/etc/resolv.conf"),
             nsswitch_conf: FileState::read("/etc/nsswitch.conf"),
             hosts: FileState::read(&hosts_path()),
-            mdns_allow,
             hostname: os_hostname(),
-            localdomain_defined: std::env::var_os("LOCALDOMAIN").is_some(),
-            res_options: var("RES_OPTIONS"),
-            hostaliases: var("HOSTALIASES"),
-            resolv_conf_is_dir: is_dir("/etc/resolv.conf"),
-            nsswitch_conf_is_dir: is_dir("/etc/nsswitch.conf"),
-            host_conf: FileState::read(&host_conf_path),
-            gai_conf: FileState::read("/etc/gai.conf"),
             services: FileState::read("/etc/services"),
-            hostaliases_file: get("HOSTALIASES")
-                .map(|p| FileState::read(&String::from_utf8_lossy(&p))),
-            mdns_allow_file: match FileState::read("/etc/mdns.allow") {
-                FileState::Data(d) => Some(FileState::Data(d)),
-                _ => None,
-            },
-            nscd_socket: std::fs::symlink_metadata("/var/run/nscd/socket").is_ok(),
-            env,
-            module_override: Vec::new(),
-            cgo_resolver: false,
         }
     }
 
@@ -173,31 +89,9 @@ impl System {
             resolv_conf: FileState::text(resolv_conf),
             nsswitch_conf: FileState::text(nsswitch_conf),
             hosts: FileState::text(hosts),
-            mdns_allow: StatState::NotExist,
             hostname: Some("host".into()),
-            localdomain_defined: false,
-            res_options: String::new(),
-            hostaliases: String::new(),
-            resolv_conf_is_dir: false,
-            nsswitch_conf_is_dir: false,
-            host_conf: FileState::text("multi on\n"),
-            gai_conf: FileState::NotExist,
             services: FileState::NotExist,
-            hostaliases_file: None,
-            mdns_allow_file: None,
-            nscd_socket: false,
-            env: Vec::new(),
-            module_override: Vec::new(),
-            cgo_resolver: false,
         }
-    }
-
-    /// The raw value of an environment variable glibc reads.
-    pub fn env_bytes(&self, name: &str) -> Option<Vec<u8>> {
-        self.env
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, v)| v.clone())
     }
 }
 
@@ -530,30 +424,6 @@ pub struct NssSource {
     pub criteria: Vec<Criterion>,
 }
 
-impl NssSource {
-    /// `nssSource.standardCriteria`.
-    fn standard_criteria(&self) -> bool {
-        let n = self.criteria.len();
-        self.criteria
-            .iter()
-            .enumerate()
-            .all(|(i, (neg, status, action))| {
-                if *neg {
-                    return false;
-                }
-                let def: &[u8] = match status.as_slice() {
-                    b"success" => b"return",
-                    b"notfound" | b"unavail" | b"tryagain" => b"continue",
-                    _ => return false,
-                };
-                if i == n - 1 && action == b"return" {
-                    return true;
-                }
-                action == def
-            })
-    }
-}
-
 /// `nssConf`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NssConf {
@@ -687,19 +557,6 @@ pub fn hosts_path() -> String {
     }
 }
 
-/// The bytes of an environment value (Unix: raw; elsewhere its UTF-8, lossily).
-fn os_bytes(v: std::ffi::OsString) -> Vec<u8> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStringExt;
-        v.into_vec()
-    }
-    #[cfg(not(unix))]
-    {
-        v.to_string_lossy().into_owned().into_bytes()
-    }
-}
-
 /// `hostLookupOrder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Order {
@@ -731,8 +588,7 @@ pub struct Resolv {
 /// `conf.lookupOrder` with a nil `*Resolver` (drivers use the default resolver), for tbls'
 /// released binaries: on Linux a `netgo` build (`cgoAvailable` false, so
 /// `mustUseGoResolver`), on darwin a cgo build (`goosPrefersCgo`). `GODEBUG` is not read
-/// (D6: `netdns=go|cgo|<n>` and `netedns0` are ignored, as with `GODEBUG` unset). With
-/// [`System::cgo_resolver`] it is a cgo build on Linux instead.
+/// (D6: `netdns=go|cgo|<n>` and `netedns0` are ignored, as with `GODEBUG` unset).
 // windows returns before reading resolv.conf.
 #[cfg_attr(windows, allow(unreachable_code))]
 pub fn lookup_order(sys: &System, hostname: &str) -> (Order, DnsConfig) {
@@ -748,27 +604,9 @@ pub fn lookup_order(sys: &System, hostname: &str) -> (Order, DnsConfig) {
         // darwin always prefers the system resolver (`goosPrefersCgo`).
         return (Order::Cgo, dns);
     }
-    let can_use_cgo;
-    let fallback;
-    if !sys.cgo_resolver {
-        fallback = Order::FilesDns;
-        can_use_cgo = false;
-    } else {
-        let prefer_cgo =
-            sys.localdomain_defined || !sys.res_options.is_empty() || !sys.hostaliases.is_empty();
-        if prefer_cgo || hostname.contains('\\') || hostname.contains('%') {
-            return (Order::Cgo, dns);
-        }
-        fallback = Order::Cgo;
-        can_use_cgo = true;
-    }
-    if can_use_cgo && matches!(dns.err, Some(ConfErr::Other)) {
-        return (Order::Cgo, dns);
-    }
-    if can_use_cgo && dns.unknown_opt {
-        return (Order::Cgo, dns);
-    }
-    let hostname = hostname.strip_suffix('.').unwrap_or(hostname);
+    let fallback = Order::FilesDns;
+    // The host name only matters to a cgo build's choices (`myhostname`, mdns).
+    let _ = hostname;
     let nss = parse_nss_conf(&sys.nsswitch_conf);
     let empty = Vec::new();
     let srcs = nss.sources.get(b"hosts".as_slice()).unwrap_or(&empty);
@@ -784,9 +622,6 @@ pub fn lookup_order(sys: &System, hostname: &str) -> (Order, DnsConfig) {
     for (i, src) in srcs.iter().enumerate() {
         let s = src.source.as_slice();
         if s == b"files" || s == b"dns" {
-            if can_use_cgo && !src.standard_criteria() {
-                return (Order::Cgo, dns);
-            }
             if s == b"files" {
                 files_source = true;
             } else {
@@ -798,32 +633,6 @@ pub fn lookup_order(sys: &System, hostname: &str) -> (Order, DnsConfig) {
                 first = s;
             }
             continue;
-        }
-        if can_use_cgo {
-            if !hostname.is_empty() && s == b"myhostname" {
-                if is_localhost(hostname)
-                    || hostname.eq_ignore_ascii_case("_gateway")
-                    || hostname.eq_ignore_ascii_case("_outbound")
-                {
-                    return (Order::Cgo, dns);
-                }
-                match &sys.hostname {
-                    Some(hn) if !hostname.eq_ignore_ascii_case(hn) => {}
-                    _ => return (Order::Cgo, dns),
-                }
-                continue;
-            } else if !hostname.is_empty() && s.starts_with(b"mdns") {
-                if has_suffix_fold(hostname, ".local") {
-                    return (Order::Cgo, dns);
-                }
-                match sys.mdns_allow {
-                    StatState::NotExist => {}
-                    StatState::Exists | StatState::Other => return (Order::Cgo, dns),
-                }
-                continue;
-            } else {
-                return (Order::Cgo, dns);
-            }
         }
         if !has_dns_source_checked {
             has_dns_source_checked = true;
@@ -847,13 +656,6 @@ pub fn lookup_order(sys: &System, hostname: &str) -> (Order, DnsConfig) {
         (false, false) => fallback,
     };
     (order, dns)
-}
-
-fn is_localhost(h: &str) -> bool {
-    h.eq_ignore_ascii_case("localhost")
-        || h.eq_ignore_ascii_case("localhost.localdomain")
-        || has_suffix_fold(h, ".localhost")
-        || has_suffix_fold(h, ".localhost.localdomain")
 }
 
 /// One `/etc/hosts` address: the IP and its zone.
@@ -978,64 +780,6 @@ mod tests {
         );
         assert_eq!(o("", "hosts files dns\n", "db"), Order::FilesDns);
         assert_eq!(o("", NSS, "a%b"), Order::FilesDns);
-        let mut env = System::with_files("", NSS, "");
-        env.localdomain_defined = true;
-        env.res_options = "ndots:3".into();
-        env.hostaliases = "/tmp/aliases".into();
-        assert_eq!(lookup_order(&env, "db").0, Order::FilesDns);
-    }
-
-    #[test]
-    fn orders_cgo_build() {
-        // The non-default switch: a cgo build without `netgo`.
-        let o = |rc: &str, nss: &str, host: &str| {
-            let mut sys = System::with_files(rc, nss, "");
-            sys.cgo_resolver = true;
-            lookup_order(&sys, host).0
-        };
-        assert_eq!(o("", NSS, "x"), Order::FilesDns);
-        assert_eq!(o("", "hosts: dns files\n", "x"), Order::DnsFiles);
-        assert_eq!(o("", "hosts: files\n", "x"), Order::Files);
-        assert_eq!(o("", "hosts: dns\n", "x"), Order::Dns);
-        assert_eq!(o("", "passwd: files\n", "x"), Order::FilesDns);
-        assert_eq!(o("options foo\n", NSS, "x"), Order::Cgo);
-        // Criteria count only for files and dns.
-        assert_eq!(
-            o(
-                "",
-                "hosts: files mdns4_minimal [NOTFOUND=return] dns\n",
-                "x"
-            ),
-            Order::FilesDns
-        );
-        assert_eq!(
-            o("", "hosts: files mdns4_minimal dns\n", "x"),
-            Order::FilesDns
-        );
-        assert_eq!(
-            o("", "hosts: files mdns4_minimal dns\n", "x.local"),
-            Order::Cgo
-        );
-        assert_eq!(
-            o("", "hosts: files myhostname dns\n", "localhost"),
-            Order::Cgo
-        );
-        assert_eq!(o("", "hosts: files myhostname dns\n", "HOST"), Order::Cgo);
-        assert_eq!(
-            o("", "hosts: files myhostname dns\n", "db"),
-            Order::FilesDns
-        );
-        assert_eq!(o("", "hosts: files resolve dns\n", "db"), Order::Cgo);
-        assert_eq!(
-            o("", "hosts: files dns [!UNAVAIL=return]\n", "db"),
-            Order::Cgo
-        );
-        assert_eq!(
-            o("", "hosts: files [SUCCESS=return] dns\n", "db"),
-            Order::FilesDns
-        );
-        assert_eq!(o("", "hosts files dns\n", "db"), Order::Cgo);
-        assert_eq!(o("", NSS, "a%b"), Order::Cgo);
     }
 
     #[test]

@@ -128,6 +128,20 @@ Tests: `tests/closures.rs` (`dsn_driver_options`, `user_agent_entry_and_native_d
 | drivers-databricks-rs | driver.rs:420, 432 (G) | FK to a table that is not analyzed | out json/yaml/md/dot/plantuml/mermaid/config identical to Go (dangling relation kept on the column, not listed); Go's `doc`/`diff`/`out -t xlsx` panic on the nil table — needs schema-rs + output crates to raise the D7 crash (reported) |
 | drivers-databricks-rs | sdk.rs:281, sdkauth.rs:574..604 (G) | request-dump texts | deterministic: Go's error text without the `Request log` dump (random traceparent); front-door harness strips Go's dump |
 
+### P11 verifier (wave 11)
+
+Re-checked against databricks-sql-go v1.19.0 / arrow-go v12.0.1 sources and Go probes (arrow-go reader over corrupt LZ4/ZSTD bodies; schemas nested 1,000 to 2,000,000 levels). Tests in `tests/closures.rs`.
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| drivers-databricks-rs | sqlgo.rs:2074 (T in inventory) | Arrow batch row count differs from the declared `rowCount` | was an error; Go succeeds (rows past the declared count are never scanned; missing rows fail only that row's `rows.Next`, unchecked by tbls): implemented as Go (rows concatenated across batches, cut at `CountRows`, deferred row error) — `unreadable_batches_fail_the_row_not_the_query` |
+| drivers-databricks-rs | sqlgo.rs make_scanner (new) | batch decode errors / unhandled types at query time | was an error of the query; Go reads batches lazily in `loadBatchFor`, so tbls goes on without the rows: implemented (deferred to the row; batches past the last declared row not read; schema still read when the scanner is made) — `unreadable_batches_fail_the_row_not_the_query` |
+| drivers-databricks-rs | sqlgo.rs cloud_fetch_rows (new) | CloudFetch file with fewer rows than its link / download or decode error | was an error of the query; implemented as a deferred row error as Go |
+| drivers-databricks-rs | arrow.rs:747, 759 (A in inventory) | compressed buffer shorter than its length prefix, corrupt LZ4/ZSTD frame | was a recorded Go crash (exit 2); arrow-go's `Reader.next` recovers it: error `arrow/ipc: unknown error while reading: <cause>` (exit 1) — `arrow_reader_panics_are_recovered_errors` |
+| drivers-databricks-rs | arrow.rs:449 (F) | nesting | corrected: record loading has arrow-go's 64-level limit (`nested type limit reached`, error); schemas deeper than 100,000 levels no longer crash or fail ("bad schema field"): no batch = no rows (Go reads them up to about 1,000,000 levels), a batch = the nesting error — `arrow_reader_panics_are_recovered_errors` |
+| drivers-databricks-rs | arrow.rs read_field (new) | Arrow field name that is not UTF-8 | was "bad schema field"; implemented (ADR-018 bytes; JSON `\ufffd` as Go) |
+| drivers-databricks-rs | arrow.rs:836 (A) | nested JSON of strings that are not UTF-8 | corrected: Go writes the escape `\ufffd` per invalid byte (was a raw U+FFFD) |
+
 ### P2 verifier (wave 11)
 
 Re-checked against the Go source (text/template, fmt, goccy/go-yaml v1.19.2) and Go 1.27 probes; tests in `crates/gotemplate/tests/closed_sites.rs` unless noted.
@@ -155,7 +169,7 @@ Re-checked against the Go source (text/template, fmt, goccy/go-yaml v1.19.2) and
 
 ## P12: cloud and remote sources (drivers-bq-rs, drivers-spanner-rs, datasource-rs, datasource-http-rs, datasource-github-rs; wave 11, 2026-12-11)
 
-Status keys as in P2. No row needs user approval. Two sites wait for byte-string plumbing in crates P12 does not own (marked BLOCKED).
+Status keys as in P2. No row needs user approval. One site waits for a byte-path runner in cmd-rs (P1, marked BLOCKED); the verifier closed the `%FF` site.
 
 | crate | inventory site | behaviour | status |
 |---|---|---|---|
@@ -168,8 +182,8 @@ Status keys as in P2. No row needs user approval. Two sites wait for byte-string
 | datasource-rs | datasource.rs:549,672,775 | non-ASCII DSN keys/values (dynamodb env names, sqlserver keys/`encrypt`) | implemented (`src/gocase.rs`, Go's simple case mapping), test `gocase::as_go`, `dynamodb_non_ascii_key`, dsn corpus 6,536 records 0 mismatches |
 | datasource-rs | (T) neturl bracketed hosts, path errors, PATH not UTF-8, windows LookPath | Go's `netip` texts, gosys errno words, byte-wise PATH search, `safeexec.LookPath` | implemented, neturl tests, `non_utf8_path_entries_are_searched` |
 | datasource-rs | (X) http/github analysis | `http(s)://`, `github://` routed by the caller | implemented as `Analysis::HttpResource` / `GitHubContent` |
-| datasource-rs | neturl.rs:138 | percent-decoding to bytes that are not UTF-8 (`%FF`) | BLOCKED: needs byte DSNs end to end (cmd-rs P1, the drivers); reported |
-| datasource-rs | datasource.rs `Found::Bytes` | `tbls-driver-*` in a PATH directory that is not UTF-8 | BLOCKED: cmd-rs/goexec run UTF-8 paths (P1); reported |
+| datasource-rs | neturl.rs:138 | percent-decoding to bytes that are not UTF-8 (`%FF`); `%#v`/`%q` of byte DSNs (P1's open item) | implemented by the verifier: `src/gobytes.rs` (ADR-018 escapes), Go-byte escaping/quoting/case mapping/key order; tests `neturl::bytes_that_are_not_utf8`, `gobytes::round_trips`, `esc` (0 unsupported), dsn corpus (135 records no longer declined, 0 mismatches); front door vs `./tbls`: `pg://...?application_name=a%FFb` same schema JSON, `%#v` texts identical. Driver wire bytes: see P12 verifier note |
+| datasource-rs | datasource.rs `Found::Bytes` | `tbls-driver-*` in a PATH directory that is not UTF-8 | BLOCKED: found (collision-free `gobytes` escapes now), but cmd-rs `extdriver` runs `goexec::run_capture_stdout(&str)`; needs `goexec::run_spec` with `gobytes::unescape(bin)` (P1); reported |
 | datasource-http-rs | (G) lib.rs | colliding canonical headers, read-split syntax errors, value then body failure, write/TLS-alert and timeout races, unsolicited bytes | implemented deterministically (one of Go's outcomes, D8), tests `read_failure`, `colliding_header_keys_are_sent_in_key_order` |
 | drivers-bq-rs | api.rs:73 | universe domain with any characters | implemented (`resolve_relative` = `googleapi.ResolveRelative`, Go's panic for an unparsable base), test `resolve_relative_as_go` |
 | drivers-bq-rs | api.rs:411 | HTTP redirects | implemented (<= 10 hops, Referer, auth on each hop), replay test `redirects_and_project_detection` |
@@ -179,3 +193,192 @@ Status keys as in P2. No row needs user approval. Two sites wait for byte-string
 | drivers-spanner-rs | env.rs:186 | proxies of any scheme, without port, configuration errors | implemented (CONNECT, :443, grpc-go's delegating_resolver error) |
 | drivers-spanner-rs | (T, Go succeeds) env.rs | DirectPath (public endpoint off GCE), location API, auto tagging, universe endpoint, gax `gcp.client.request` warnings, any local zone, empty emulator host | implemented, scripted replay 78 identical 0 declined |
 | drivers-spanner-rs | (T) grpc.rs/rows.rs/proto.rs | grpc-go statuses for transport anomalies, wrong value kinds, malformed protobuf | implemented (Go's texts), scripted replay `SCRIPTED_DECLINED` empty |
+
+P12 verifier note (2026-12-11): DSN values holding Go bytes reach the drivers as `gobytes` escapes (as argument bytes already did). Checked against `./tbls` on the live containers: `pg://...?application_name=a%FFb` succeeds identically; `my://root:mypass@localhost:33308/testdb%FF` succeeds in Go but fails in Rust (`Unknown database 'testdb?'`) because drivers-mysql-rs writes the escape's UTF-8 instead of byte 0xFF in the handshake; `pg://.../testdb%FF` and `my://...?x=%FF` fail in both with different server texts. Open for the driver owners (P7 mysql/postgres; same for mssql, clickhouse, snowflake): write `datasource_rs::gobytes::unescape(..)` bytes for user, password, database and parameter values; cmd-rs (P1) should print a run whose analysis holds escapes as Go's bytes (ADR-018), as it does for escaped runs. `sq:` file names holding such bytes stay `Unsupported` in datasource-rs (test `percent_decoded_bytes_in_driver_dsns`): drivers-sqlite-rs would otherwise create a file under another name than Go's (lift with P4's byte open).
+
+## P7: PostgreSQL + MySQL (drivers-postgres-rs, drivers-mysql-rs; wave 11, 2026-12-11)
+
+Proof: Go `./tbls` vs the front door through fault-injecting proxies in front of PostgreSQL 15
+(`drivers-postgres-rs/tests/probes/w11_proxy.py.txt`, `w11_cmp.sh.txt`: connection closes,
+resets and FATAL at chosen queries, RowDescription types rewritten so lib/pq decodes and
+reads binary formats), environment/file cases (`w11_cmp2.sh.txt`), the crates' live suites
+(PostgreSQL 117 cases, MySQL 142 checks incl. `maria_binary` with Go's bytes) and unit tests.
+No row needs user approval: everything is implemented in pure Rust (`getpwuid_r` through
+`libc`, an OS binding).
+
+| crate | file:line (inventory) | Go behaviour | status |
+|---|---|---|---|
+| drivers-postgres-rs | pq/scan.rs:70 (F) | lib/pq decodes bool, int2/4/8, float4/8, bytea, timestamp[tz], date, time[tz] before `Scan` (`convertAssign` into string/uint64/bool/arrays) | implemented (`pq/value.rs`); tests `value::tests::decodes_like_lib_pq`, `converts_like_database_sql`, `scan::tests::decoded_types_into_strings`, `bool_scans_like_database_sql`; proxy probes 46011-46022 identical to Go |
+| drivers-postgres-rs | pq/conn.rs:1616 (F) | prepared statements read bytea/int/uuid columns in binary format (`decideColumnFormats`, `disable_prepared_binary_result`) | implemented (format codes sent, `binaryDecode`); proxy probes 46016, 46024-46026 identical (46024: Go's panic first line, exit 2) |
+| drivers-postgres-rs | pq/conn.rs:570 (F) | `hostaddr` with an IPv6 zone is dialed | implemented (gonet zone); probes `hostaddr=fe80::1%lo`, `::1%lo` identical |
+| drivers-postgres-rs | pq/conn.rs:1003 (F) | TLS over a UNIX socket when the server answers `S` | implemented (`Plain::Unix` under gohttp TLS); unix fake server: 2 of 3 identical, 1 differs only in the peer name of `read unix @->...` (Go prints getpeername; needs `gonet::unix` to expose it) |
+| drivers-postgres-rs | pq/conn.rs:133, 712, 142 (G/T) | database/sql retries on `driver.ErrBadConn` (FATAL, EOF, nothing written); OpError texts otherwise | implemented (`pq::conn::Db`); probes 46001, 46003-46008 identical incl. connection counts |
+| drivers-postgres-rs | pq/conn.rs:736 (G) | per-table queries on the pool's second connection (another server with several hosts) | implemented: queries run there as in Go; `tests/second_conn_offline.rs` `second_connection_on_another_host_answers` |
+| drivers-postgres-rs | pq/conn.rs:752 (D8) | `load_balance_hosts=random` shuffles hosts | implemented (random order, `rand.Shuffle`); probe identical output |
+| drivers-postgres-rs | pq/conn.rs:764, 860; config.rs:862 (D8) | run-time parameters / unknown service settings in map order | implemented: byte order (one of Go's orders); probe `unknown setting "aaa"` identical |
+| drivers-postgres-rs | pq/conn.rs:792 (G) | `prefer-standby` with no host: Go retries for ever | deterministic: error after the second round |
+| drivers-postgres-rs | pq/conn.rs:486, 490; config.rs:551, 555 (T, Go succeeds) | `.pgpass` / service file lines of 64 KiB+ and bytes that are not UTF-8 | implemented (`bufio.Scanner` stop; U+FFFD per byte in `splitFields`; Go bytes); 6 probes identical |
+| drivers-postgres-rs | config.rs:245 (T, Go succeeds) | `PG*`/`HOME`/`USER` values that are not UTF-8 | implemented (Go bytes, ADR-018 gate shared with sqlite: needs cmd-rs `allow_go_bytes`, P1) |
+| drivers-postgres-rs | config.rs:440 (T, Go succeeds) | empty/NUL run-time parameter names | implemented (sent as lib/pq writes them) |
+| drivers-postgres-rs | config.rs:453-463 (T, Go succeeds) | `user.Current()` via cgo `getpwuid_r` (NSS) | implemented (`pq/passwd.rs`); probes as uid 4242 (`user: unknown userid 4242`) and 65534 identical |
+| drivers-postgres-rs | pq/array.rs:171, scan.rs:79, conn.rs:130 etc. (D3) | values, error texts, protocol text that are not UTF-8 | implemented (Go bytes; ADR-018 gate) |
+| drivers-postgres-rs | D7 rows (array dims 0, readBuf, empty bool, BackendKeyData, verify-ca without certs) | Go panics | implemented: Go's first line, exit 2; tests `buf::tests::panics_like_go`, `conn::tests::malformed_server_errors_panic_like_go`; probe 46023 |
+| drivers-postgres-rs | (wave 9) fips140=only | lib/pq MD5 / short-key SCRAM HMAC panic | implemented (D7 first line, exit 2) |
+| drivers-mysql-rs | goversion.rs:40, 99 (F) | go-version segment errors and pre-release comparison (`x` wildcard) | implemented; test `goversion::tests::parse_and_compare` |
+| drivers-mysql-rs | unixsock.rs:23, 35, 147 (F/T/P) | unix sockets with NUL/`@` names, other platforms | implemented through `gonet::unix` |
+| drivers-mysql-rs | goscan.rs:85, 88; proto.rs:270, 1346 (D3/T) | values, names, error texts that are not UTF-8; floats; `time.Time` | implemented; live `maria_binary` = Go's output with `allow_go_bytes`; tests `text_values_like_go`, `gobytes::tests::floats_like_go` |
+| drivers-mysql-rs | proto.rs:1288, 1298 (G) | database/sql retries after `ResetSession` / closed connections | implemented (log line + retry) |
+| drivers-mysql-rs | proto.rs:443, 1092 (G/T) | read/write timeouts | implemented (Go's `i/o timeout` texts; sub-µs deadlines fail at once) |
+| drivers-mysql-rs | proto.rs:645, 657 (D8) | system variables in map order | implemented: byte order |
+| drivers-mysql-rs | proto.rs:1326 (T, Go succeeds) | `LOCAL INFILE` (file sent with `allowAllFiles=true`) | implemented (`handle_in_file_request`) |
+| drivers-mysql-rs | proto.rs:1321, 1415 (X) | multiple result sets | implemented anyway (NextResultSet, discardResults) |
+| drivers-mysql-rs | proto.rs:1697, 1703 (X/T) | long data parameters, execute packet too large | implemented (`COM_STMT_SEND_LONG_DATA`, `ErrPktTooLarge`) |
+| drivers-mysql-rs | proto.rs:1177 (T) | packets out of sequence | implemented (`[warn]` log, `commands out of sync`) |
+| drivers-mysql-rs | proto.rs:1153 (T) | zlib errors | implemented (Go's zlib/flate texts; byte offset approximate) |
+| drivers-mysql-rs | dsn.rs:593-638 (T) | `loc` with `ZONEINFO`/`GOROOT` | implemented (`tbls_expr::gotime::load_location_named`) |
+| drivers-mysql-rs | auth.rs:53, 144 (T/D7) | non-RSA server key (panic), OAEP errors | implemented (Go's `interface conversion` panic; Go's rsa checks); tests `pkix_keys_like_go`, `oaep_like_go` |
+| drivers-mysql-rs | proto.rs:473, 476 (T) | `udp`/`ip`/`unixgram`/`unixpacket` networks (Go waits for a handshake that never comes) | meaningful error, exit 1 (deterministic) |
+| drivers-mysql-rs | (wave 9) fips140=only | `mysql_native_password` SHA-1 panic, RSA-OAEP SHA-1 error | implemented |
+
+## P2R: residue of P2 (tbls-expr, gotemplate, goyaml, gojson, schema-rs, new crates/gostack; front-door thread in app/src/main.rs; wave 11, 2026-12-11)
+
+Closes every row the P2 sections above leave OPEN. No row needs user approval. Tests named below (`cargo test` in the crate); Go answers from Go 1.27.3 probes (`text/template`, goccy/go-yaml v1.19.2, tbls' `schema` package, `./tbls`).
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| app + crates/gostack | (front door) | Go grows goroutine stacks to 1 GB | implemented: `app/src/main.rs` runs the command on a 1 GiB `main` thread (256/64 MiB, then the caller's thread if none can start); `gostack::has_room` reads the thread's real bounds (pthread_getattr_np / pthread_get_stack*_np / GetCurrentThreadStackLimits) — gostack tests `the_large_thread_has_about_a_gib`, `recursion_stops_at_the_end_of_the_stack` |
+| gotemplate | exec.rs:405 | `{{template}}` recursion past 300 | implemented: Go's 100,000 limit always (`exceeded maximum template depth (100000)`); `set_stack_budget` removed — closed_sites `template_depth_limit_is_gos`, corpus `adversarial_large_stack` (2,840/2,840, 0 declined) |
+| gotemplate | parse.rs:235,682 | template / parenthesis nesting | implemented: Go's `max expression depth exceeded` (10,000 parens); other nesting is limited only by the stack: past it Go's `fatal error: stack overflow` (godiag crash, exit 2) — `deep_nesting_parses_and_executes_on_a_large_stack`, `nesting_past_the_threads_stack_is_gos_stack_overflow` |
+| gotemplate | funcs.rs:534, strconv.rs:530 | slicing a string inside a UTF-8 sequence; `"\xff"` constants; template text and data that are not UTF-8 | implemented: byte strings in the value model (`gobytes`: `schema_rs::gostr` escapes; len/index/slice/eq/lt/printf `%s %q %x %.Ns %Ns`/html/js/urlquery/print/range errors/lexer `U+FFFD`), `Template::parse_go_bytes`, `execute_bytes`, `Val::go_bytes_string` — tests/bytes.rs (20 cases = Go byte for byte) |
+| gotemplate | fmt.rs:1058, funcs.rs:127 | nil-ness of empty slices the data does not record | implemented: such a slice is nil (`append` from nil, how tbls builds slices; `Val::is_nil`); exact when the caller sets `maybe_nil: false` — `unrecorded_capacity_and_nil_ness_follow_append_from_nil` |
+| gotemplate | funcs.rs:505,551 | slicing past the length with an unrecorded capacity | implemented: Go's `append` capacity (`growslice`: `nextslicecap`, size classes, malloc headers; `value::go_append_cap`, 44 probe values) and the zero elements `append` leaves — `append_capacity_is_gos`, `unrecorded_capacity_and_nil_ness_follow_append_from_nil` |
+| gotemplate | exec.rs:724, funcs.rs:366,438 | zero value of a struct type without `field_types` | unreachable for tbls (no map with struct elements, no struct parameter in tbls' funcs/methods): internal error naming the type (caller bug), never a fallback |
+| gotemplate | fmt.rs:806, 1060 | float formatting error; `String` method returning no value | unreachable (`format_float_bits` never fails; Go methods always return a string): internal errors |
+| gotemplate | funcs.rs:173,189; fmt.rs:786,1053 | uncomparable comparisons; float32/complex64; byte slices | implemented by the P2 verifier (above); re-run green |
+| goyaml | decode.rs:756, format.rs:211, parser.rs:870,1925 | nesting / document count past the port's recursion | implemented: limited only by the thread's stack (1 GiB at the front door), then Go's stack overflow (godiag, exit 2) — `deep_nesting_on_a_large_stack` (10,000 levels/documents), `deep_nesting_past_the_stack_is_gos_stack_overflow` |
+| goyaml | scanner.rs:199 (`bad`, 8 sites) | scanner invariants | unreachable, proofs in the `bad` doc comment (notSpaceCharPos/obuf/source bounds, `removeRightSpaceFromBuf` only outside multi-line, `idx+1 < len` for a found tab, multi-line readers only in `scanMultiLine`); "no progress" is a Go hang (G): deterministic internal error |
+| goyaml | decode.rs:1224 (now 1065) | `!!binary` that is not UTF-8 into a string | implemented: Go's bytes as `gostr` escapes — `closed_declines` (`/w==` -> `\xff`, = Go) |
+| goyaml | ast.rs:468 | block sequence re-indentation cutting a rune | implemented: Go's bytes as escapes — `block_sequence_string_cut_inside_a_rune_keeps_gos_bytes` (3 fuzz-found inputs = Go) |
+| goyaml | encoder.rs:156 | `MarshalYAML` output without a body | Go dereferences nil: godiag nil-dereference crash (D7) |
+| goyaml | decode.rs:1338 | merge-key duplicate keys | implemented earlier (D8, deterministic); unchanged |
+| schema-rs | json/decode.rs:327 (nil kept) | `null` in enums / schema, table, column labels / triggers / viewpoint groups | implemented in schema-rs: decoded (`Schema::nil_elements`, `holds_nil_elements`), JSON output prints `null` — `kept_nil_elements_print_as_null` (4 fixtures = `./tbls out -t json`); viewpoint label filtering over a nil label is Go's nil-dereference crash (`filter.rs` `match_labels`), json_errors corpus 12,433 identical, 0 mismatched. OUTPUTS (P3) must consult `nil_elements()`: Go prints `null` in YAML/config, crashes in Markdown (enums, labels) and xlsx (triggers) |
+| schema-rs | json/decode.rs:273 | a key given twice merging into a slice's backing-array tail | implemented: tails kept per JSON pointer (`Decoder::tails`) — `duplicate_keys_merge_into_the_backing_array_tail` (= Go) |
+| tbls-expr | lib.rs `stop` | `Outcome::Unsupported` / `BytesOutcome::Crash` | never produced (expr-lang recovers every panic); the dead "Go crashes here" branch removed; variants kept for callers (cmd-rs, cobra-rs) |
+
+### P2R verifier (wave 11)
+
+Re-checked every P2R line against the Go source (goccy/go-yaml v1.19.2, text/template, `schema/schema.go`) and differentially against `./tbls`; fixes below.
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| goyaml | decode.rs:756 (`step_in`) | go-yaml's `maxDecodeDepth` (10000): Go fails with `exceeded max depth` (P2R had dropped the old cap and silently succeeded past it) | implemented: every `stepIn` counts, `getArrayNode`'s transient level included, the level is left again on error (Go's deferred `stepOut`, `castToTime` swallows the error) — `decode::tests::exceeded_max_depth_as_go` (Go probe: `[`x9999 ok / 10000 fails into interface{}, `{a:` 4999/5000, `[]interface{}` 9998/9999); end to end `tbls doc -c` = `./tbls` at the exact boundaries (flow/block sequences and maps, merge keys: `failed to load config file: exceeded max depth`, exit 1) |
+| app + gostack | (front door) | recursion Go completes in its 1 GB stack | implemented: the command thread reserves the largest of 16/8/4/2/1 GiB, 256/64 MiB the OS grants (Rust frames are up to ~10x Go's; 1 GiB was not enough: Go parses and runs 100,000 nested `{{if}}{{with}}` pairs, the port failed with Go's stack-overflow crash) — gotemplate `closed_sites::go_depth_fits_the_command_thread` |
+| gotemplate | parse.rs:235,682 | parse thread for deep templates | implemented: parses on the caller's thread when it has the room, else on a thread of the estimate or the largest `gostack::LARGE_STACKS` size the OS grants (the estimate alone was refused above memory and fell back to 64 MiB) — same test |
+| schema-rs | schema.rs:417 (A, D7) | `CollectTablesAndRelations` with a negative distance (`er.distance: -1`) | implemented: Go's recursion ends when no cycle of relations is reachable (a relation without parent columns is linked one way); only a reachable cycle is Go's stack-overflow crash (it was: any relation) — `negative_distance_without_a_reachable_cycle_completes_as_go`; `./tbls doc` with such a schema: identical Markdown |
+
+Not closable in these crates (outputs, P3): templates with Go bytes and `null` elements now succeed in the engine/model but output-rs/output-yaml-rs/output-md-rs/output-xlsx-rs still write placeholders (see the P2R report). Until P3 uses `Template::execute_bytes` and `Schema::nil_elements()`, these differ from `./tbls` (before P2R they fell back to Go): `{{ "a\xffb" }}` in a custom template (Go writes byte 0xFF, Rust U+10FFFF), `tbls out -t yaml` of `null` enums/labels/triggers/viewpoint groups (Go `- null`), `tbls out -t md` of `null` enums/labels (Go crashes).
+
+## P1 Core CLI, config, process (app, cmd-rs, cobra-rs, config-rs, cmdutil-rs, crates/gosys, goexec, gostdio, godiag, goslog; wave 11, 2026-12-11)
+
+Front-door proof: `rust/cmd-rs/tests/probes/w11_p1_probe.py` (vs `./tbls`, Rust run with
+`TBLS_RUST_NO_FALLBACK=1`: 88 cases, 86 identical; the 2 others are listed below: a SQLite byte path (P4) and
+xlsx under RLIMIT_FSIZE (ADR-028 text)), `rust/cobra-rs/tests/probes/argv_bytes.py` (1,526
+cases: 1,470 identical, 0 declined, 56 known: datasource-rs dburl dump text), `argv_bytes_adv.py`
+(1,257 cases, 0 declined, 0 mismatched), `rust/scripts/stdio_harness.py` RLIMIT_FSIZE modes (792:
+774 identical, 18 known = xlsx, ADR-023/028), config-rs `tests/w11_p1.rs` (2,100 Go-recorded cases).
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| app | units/cmd.rs:25 | `golog::init` failing (DATABRICKS_LOG_LEVEL on a terminal, unreadable zone) | implemented: `golog::init` is infallible — w11_p1_probe `golog-*` (6 cases incl. `script` pty) |
+| app | units/cmd.rs:35 | loader message holding U+10FF80..U+10FFFF in an escaped run | implemented: collision-free escapes (`argbytes`), messages pass through — argv_bytes `utf8-escape-range-*`, w11_p1_probe `real-*` |
+| app | units/cmd.rs:46 | loader message that is not UTF-8 | implemented: `Error::Go(escape_bytes(..))`, cobra-rs unescapes the warning — argv_bytes `ext-*` families |
+| cmd-rs | commands.rs:22 | `--when` that is not UTF-8 | implemented: `when_outcome_bytes` (tbls-expr bytes API, `os.Environ()` bytes) — w11_p1_probe `when-*` |
+| cmd-rs | commands.rs:38/43 | flags/arguments that are not UTF-8 (`escaped_guard`) | implemented: guard removed, every value used as Go's bytes — argv_bytes (all families), w11_p1_probe `sqlite-table-*`, `real-out-bytesarg` |
+| cmd-rs | commands.rs:137 | `out -t config` with a byte DSN/doc path | implemented: schema put into the escape convention (`gobytes::to_go_bytes`), output-yaml-rs quotes Go's bytes — w11_p1_probe `out-config-bytes`, `cfg-env-bytes` |
+| cmd-rs | commands.rs:407 | user templates in an escaped run | implemented: guard removed (template errors are text, unescaped as the run's convention) — argv_bytes `doc-*` |
+| cmd-rs | commands.rs:421 | schema holding U+10FF80..U+10FFFF in an escaped run | implemented: `gobytes::to_go_bytes` escapes that text byte by byte (file names keep its bytes) — argv_bytes_adv (`x\u{10FF80}y` schema), `gobytes::tests` |
+| cmd-rs | commands.rs:594 | `diff` with a byte DSN/doc path | implemented: masked DSN on bytes (`gourl`), doc path walked at Go's bytes — w11_p1_probe `diff-bytes*` |
+| cmd-rs | golog.rs:22 | ConsoleWriter on a terminal | implemented (`golog::console_line`, `NO_COLOR`) — `golog::tests::console_writer_lines`, w11_p1_probe `golog-console*` |
+| cmd-rs | golog.rs:27 | unreadable local zone | implemented: `tbls_expr::gotime` Local (TZ, /etc/localtime, zoneinfo dirs, embedded tzdata, UTC) — `golog::tests::json_lines_in_local_time`, w11_p1_probe `golog-badzone`, `golog-tzfile` |
+| cmd-rs | source.rs:185 | SQL Server/Azure env value that is not UTF-8 | implemented: read with U+FFFD (no valid tenant/id/secret holds such bytes; Go sends the bytes and fails too) — no Go-success case exists |
+| cmd-rs | source.rs:224/227 | DSN that is not UTF-8 (non-json, dsn.tls) | implemented for every source except SQLite file paths: the DSN goes through datasource-rs and the drivers with its escapes — argv_bytes `*-dsn-*`; **SQLite path of bytes: still stops** (drivers-sqlite-rs opens the name's UTF-8; one-line change in P4's `open.rs`: `parse_uri(&schema_rs::gostr::unescape(name))`, then drop the stop in `source.rs`) |
+| cmd-rs | source.rs:255 | doc path that reads as JSON text | implemented (Go's `AnalyzeJSONStringOrFile` of the path bytes) — w11_p1_probe `docpath-json-text` |
+| cmd-rs | (wave 9) commands.rs | ls/lint/coverage over a schema holding text that is not UTF-8; `--table`/`--include` bytes on it | implemented (ADR-018 applied to every command; Scope + `unescape_buffer`; config-rs filters in a Scope) — w11_p1_probe `sqlite-*` (4 databases x 12 commands) |
+| cmd-rs | (wave 9) commands.rs:192/412 | RLIMIT_FSIZE with `doc` / `out -t xlsx` | implemented in cmd-rs (EFBIG is a write error); `out -o` = Go — w11_p1_probe `fsize-out-json`, `fsize-doc` (cmd-rs turns output-md-rs's `write <path>: <io error>` into Go's text, `commands::write_error_tests`); xlsx text differs as ADR-028 documents (Go fails while staging) |
+| cmd-rs | (wave 9) commands.rs:220 | xlsx `-o` write failure | implemented: Go's `write <path>: <errno>` |
+| cmd-rs | (wave 9) commands.rs:200 | xlsx temp-dir error with a non-UTF-8 TMPDIR | cmd-rs maps escaped texts to `Fail::GoBytes`; **output-xlsx-rs `dir_text` returns `Unsupported` for such a TMPDIR on its error path (P3: escape the dir text)**; the success path works |
+| cobra-rs | cli.rs:177 (G) | empty argv | deterministic: Go's `panic: runtime error: index out of range [0] with length 0`, exit 2 (Linux 5.18+ passes `[""]`, so only other systems) |
+| cobra-rs | cli.rs:180 (G) | program named `cobra.test` | implemented: arguments ignored as cobra does |
+| cobra-rs | cli.rs:185 | `__complete` with bytes | implemented — `complete::tests::escaped_words`, w11_p1_probe `complete-*` (7) |
+| cobra-rs | cli.rs:382 | root `--when` with bytes | implemented — w11_p1_probe `when-root` |
+| cobra-rs | complete.rs:378 | PATH not UTF-8 in completion | implemented (PATH bytes, goexec on every OS) — `complete_cases::path_with_replacement_character` |
+| cobra-rs | lib.rs:236 | argument holding U+10FF80..U+10FFFF | implemented (collision-free escaped run) — argv_bytes `utf8-escape-range-arg` |
+| cobra-rs | external.rs (Windows) | subcommands not `.exe`/`.com` or relative | implemented natively (goexec CreateProcessW runner, ErrDot for a bare name); needs a live Windows check |
+| config-rs | config.rs:290/300/311 | environment values not UTF-8 / holding U+10FF80.. | implemented (`process_env` returns Go's bytes as escapes) — w11_p1_probe `cfg-env-*`, `when-env` |
+| config-rs | config.rs:533 | escaped run with a config file holding U+10FF80.. | implemented (the file is read normally; expansion runs in the escape convention) — argv_bytes `utf8-escape-range-config` |
+| config-rs | gourl.rs:295 | IP-literal URL host | implemented (`netip.ParseAddr` port with Go's error texts) — `tests/w11_p1.rs` (43 URLs) |
+| config-rs | gourl.rs:494 | URL.String not UTF-8 | implemented (`gourl` on bytes) — `tests/w11_p1.rs`, w11_p1_probe `diff-bytes` |
+| config-rs | pluralize.rs:359/379 | Go's simple case mapping | implemented (verified table of Go 1.27's `unicode.ToLower/ToUpper`) — `tests/w11_p1.rs` (2,057 words) |
+| config-rs | pluralize.rs:410/478 | byte slicing (`token[:1]`, `word[index-1:index]`) | implemented (bytes, `strings.Map` U+FFFD) — `tests/w11_p1.rs` |
+| config-rs | interpolate.rs:158 | `${VAR:off:len}` cutting a character | implemented (bytes) — w11_p1_probe `cfg-env-cut` |
+| config-rs | expand.rs (quote_once) | `strconv.Unquote` yielding bytes | implemented (`strconv.Quote` of bytes) |
+| gosys | filepath.rs:557-607, oserror.rs:45 | getwd/abs of bytes, errno without text | implemented (bytes; every errno text total) — `filepath::w11_tests`, w11_p1_probe `cwd-bytes*` |
+| goexec | sys.rs, win.rs | setup/NUL/wait failures, Windows non-UTF-8 | Go's texts (`fork/exec <path>: <errno>`, `wait: ...`, `read \|0: ...`) — `tests::nul_bytes_are_go_errors` |
+| goslog | sink.rs, prelude.rs | stderr writes | through `gostdio::print` (Go's os.Stderr semantics) |
+
+## P10 Snowflake (drivers-snowflake-rs; wave 11b, 2026-12-11)
+
+Status keys as above; NEEDS USER APPROVAL: none. Tests are in `rust/drivers-snowflake-rs` (unit tests `src/*`, `tests/*`); differential runs against Go `./tbls`: 55 replay cases at `tracing=trace` and 16 easy-logging cases (scratch harness, see the crate README "Logging").
+
+| crate | inventory site | behaviour | status |
+|---|---|---|---|
+| drivers-snowflake-rs | auth.rs:444 | SPCS token (`SNOWFLAKE_RUNNING_INSIDE_SPCS`, `/snowflake/session/spcs_token` as `SPCS_TOKEN`) | implemented (`auth::spcs_token`, login body), replay suite |
+| drivers-snowflake-rs | auth.rs:645 | `TOKENACCESSOR` | implemented: Go's info line, then the nil-dereference crash (D7, exit 2) |
+| drivers-snowflake-rs | conn.rs:88,91,106 | easy logging (`clientConfigFile`, `SF_CLIENT_CONFIG_FILE`, `sf_client_config.json` in exe dir / `$HOME`) | implemented (`src/easylog.rs`), `tests/logging.rs::easy_logging_config_file`, 16 differential cases (files and lines identical but for the ADR-019 telemetry request and `%p`) |
+| drivers-snowflake-rs | conn.rs:130 | `connectionDiagnosticsEnabled` (diagnosis, exit 0) | implemented (`src/diagnosis.rs`: allowlist, DNS, HTTP/HTTPS checks, Go's error/info lines), `diagnosis::tests::missing_allowlist`; remote-IP and certificate-detail info lines need gohttp hooks (P5, reported) |
+| drivers-snowflake-rs | conn.rs:148 | `tracing=trace/debug/info/warn` | implemented (`src/log.rs` + lines at Go's sources across the crate), `tests/logging.rs`, replay at trace: identical but goroutine order (multiset-equal) and Go's random backoff |
+| drivers-snowflake-rs | convert.rs:372 | `strings.ToUpper` of a non-ASCII column type | implemented (`gofmt::to_upper`, Go case tables), gofmt unit tests |
+| drivers-snowflake-rs | convert.rs:394,454,460 | DECFLOAT with a null field, `DataType.String()` of decimal/struct, MAP in Arrow | implemented (`arrow.rs` type model, `convert::arrow_cell`), replay arrow cases |
+| drivers-snowflake-rs | credcache.rs:136 | `strings.ToLower` with special mappings | implemented (`gofmt::to_lower`) |
+| drivers-snowflake-rs | ocsp.rs:183,453 | OCSP cache-server / PrivateLink retry URL needing escapes | implemented (`url.URL.String()` via gohttp::url), `ocsp::tests::ocsp_host_urls` |
+| drivers-snowflake-rs | ocsp.rs:217 | `strings.ToLower` of a non-ASCII cache server URL | implemented (`gofmt::to_lower`) |
+| drivers-snowflake-rs | rest.rs:468 | `getResultUrl` needing escapes | implemented (full URL escaped like Go) |
+| drivers-snowflake-rs | transport.rs:122,130,172 | host/port forms, `HTTP_PROXY` for http:// | unreachable in tbls: only the test double `PlainHttp` had them; tbls uses `GoHttp` (gohttp: every URL form, proxies); internal error in the double |
+| drivers-snowflake-rs | wif.rs:664 (T row, Go succeeds on AWS) | WIF AWS role chaining (`workloadIdentityImpersonationPath`) | implemented (awscore AssumeRole provider per role; sends `DurationSeconds=900`, Go omits it: same credentials use) |
+| drivers-snowflake-rs | wif.rs:724 (T row, Go succeeds on AWS) | `workloadIdentityAwsUseOutboundToken` (STS GetWebIdentityToken) | implemented (`wif::web_identity_token`, awscore client + awsQuery), `wif::tests::xml_token` |
+| drivers-snowflake-rs | okta.rs:380,408 | HTML entities / malformed numeric references | implemented (Go's entity table, `unescapeEntity` port), `okta::tests::html_unescape_matches_go` |
+| drivers-snowflake-rs | oauth.rs:126,135,240 | Content-Type parameters, `expires_in` via `json.Number` | implemented, `oauth::tests::media_type_matches_go`, `expires_in_matches_go` |
+| drivers-snowflake-rs | non-UTF-8 env / tokens / keychain / SAML / form bodies (config.rs:848, wif.rs:290, keyring.rs:54, okta.rs:341, oauth.rs:178,187) | Go strings with raw bytes | implemented (ADR-018 Go-bytes strings) |
+| drivers-snowflake-rs | Go `credentialsStorage` package init (not inventoried) | `$HOME/.cache/snowflake` (0700) created when the driver starts | implemented (`credcache::package_init` in `Db::open`), easy-logging differential file trees; for non-Snowflake commands this is P1's (init of every Go tbls run) |
+| drivers-snowflake-rs | ocsp.rs:544 (G) | GET fallback after an asn1 error in an OCSP response | OPEN in gohttp (P5): gohttp declines the asn1 error (passed through); needs typed asn1 errors with Go texts from gohttp |
+
+## P6: cloud credentials (crates/awscore, crates/azidentity, crates/gcpauth; wave 11b, 2026-12-11)
+
+Status keys as above; NEEDS USER APPROVAL: none (every open item is implementable in pure Rust; they are OPEN, each an error with a meaningful text, not a decline). Tests: `cargo test` in each crate (gcpauth with `--features gohttp`: `tests/go_oracle.rs` 182 Go-recorded scenarios, 0 mismatches); awscore through `drivers-dynamo-rs/tests/aws.rs` (155 Go-recorded cases identical).
+
+| crate | inventory site | behaviour | status |
+|---|---|---|---|
+| awscore | creds.rs:341 | expired `aws login` session: refresh via signin `CreateOAuth2Token` with a DPoP proof | OPEN: signin service model, endpoint rules, ES256 DPoP and cache write not ported; error `refreshing an expired login session token is not implemented in this build of tbls` (dynamo fixture `login_session_expired`) |
+| awscore | http.rs:107 | 307/308 redirects (`limitedRedirect`) | implemented (bodiless requests followed, bodies returned as Go without `GetBody`; Location errors) — `http::tests::redirects_as_go` |
+| awscore | sjson.rs:675 | `date-time` / `http-date` JSON timestamps | implemented (smithy layouts, joined errors) — `client::tests::http_date_errors_as_go`, `sjson::try_parse` |
+| awscore | (not inventoried) client.rs endpoint discovery, body read errors, Date warning, negative `max_attempts`; xml.rs directives / repeated attributes / CDATA outside root / syntax errors; time.Time members; non-UTF-8 env/bodies; HOME unknown; nameless section; SSO float overflow | Go succeeds or fails with its texts | implemented — `xml::tests::syntax_errors_as_go`, `imds::tests::{times_as_go,role_list_limits_as_go}`, `sso::tests::{cached_token_time_error_as_go,cached_token_overflow_is_ignored_as_go}`, `awscfg::tests::{section_without_name_as_go,home_dir_never_fails}`, `env::tests::non_utf8_values_keep_their_bytes_for_paths`; endpoint discovery is G (deterministic: regular endpoint) |
+| azidentity | cert.rs:23, cert.rs:38 | PKCS#12 certificates (with / without password) | implemented (`pkcs12.rs`, x/crypto `ToPEM`) — `pkcs12::tests::*` |
+| azidentity | creds.rs:304 | `AZURE_REGIONAL_AUTHORITY_NAME` (incl. TryAutoDetect via `REGION_NAME` / IMDS) | implemented (`msal.rs` region) — `msal::tests::with_tenant_rebuilds_the_authority` |
+| azidentity | msal.rs:293 | ADFS / dSTS authorities | implemented (`AuthorityType`, tenant checks, ADFS assertion RS256/x5t) — `msal::tests::with_tenant_rebuilds_the_authority` |
+| azidentity | msal.rs:586 | `expires_on` date forms | implemented — `msal::tests::token_responses` |
+| azidentity | pipeline.rs:93, 104 | `retry-after-ms` / `Retry-After` (seconds or HTTP date) | implemented — `pipeline::tests::retry_after_as_go` |
+| azidentity | (not inventoried) Azure CLI / azd / PowerShell credentials; interactive browser; device code; Azure Pipelines; on-behalf-of; MI Service Fabric / Arc / ML / Cloud Shell; `AZURE_SDK_GO_LOGGING=all` | approved D1/ADR-020 flows and Go-succeeds paths | implemented — `devtools::tests::*`, `public::tests::*`, `mi::tests::*`, `azlog::tests::*`, `creds::tests::default_chain_selection` |
+| azidentity | (not inventoried) UsernamePassword with a federated user realm | WS-Trust 1.3 (MEX discovery, RST, SAML bearer grant) | OPEN (`wstrust.rs`): error `problem getting mex doc from federated url(...): WS-Trust sign-in for federated accounts is not implemented in this build` |
+| gcpauth | apiimpersonate.rs:68 | `GOOGLE_CLOUD_UNIVERSE_DOMAIN` with impersonation (self-signed JWT base) | implemented — go_oracle scenarios |
+| gcpauth | apiimpersonate.rs:183, authlib.rs:832 | non-ASCII `expireTime` | implemented (Go's general parser text) — `gotime::tests::rfc3339` |
+| gcpauth | authlib.rs:154 | `GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED` (Regional Access Boundary lookups and header) | OPEN: error `... (Regional Access Boundary) is not implemented in this build of tbls` |
+| gcpauth | authlib.rs:311, oauth2lib.rs:488 | gdch_service_account | implemented (format checks, then Go's `credentials: STSAudience must be set for the GDCH auth flows` on tbls' path; x/oauth2 JWT source) — go_oracle (gdch cases now match Go) |
+| gcpauth | external.rs:474 | external_account, AWS source | implemented (`awssubject.rs`: IMDSv2, SigV4) — `awssubject::tests::*` |
+| gcpauth | external.rs:522 | external_account, executable source | implemented (`execsubject.rs`) — `execsubject::tests::*` |
+| gcpauth | external.rs:538 | external_account, X.509 source (mTLS to STS) | OPEN: needs client certificates in `crates/gohttp` (P5); error `... X.509 certificate credential source is not implemented in this build of tbls` |
+| gcpauth | keys.rs:157, 164, 166 | EC / Ed25519 / multi-prime and every x509 parse text | implemented — `keys::tests::{ec_keys_sign_as_go,ed25519_and_x25519_as_go,empty_key_texts}` |
+| gcpauth | lib.rs:168, 181, 199, 205, 234, 239 | S2A, `GOOGLE_API_USE_MTLS_ENDPOINT=always`, client certificate sources, DirectPath on Compute Engine, mTLS impersonation client | OPEN: need client certificates / ALTS in `crates/gohttp` and the BigQuery/Spanner transports (P5, P12); errors `<feature> is not implemented in this build of tbls`; off-GCE DirectPath and absent certificate sources follow Go's normal path |
+| gcpauth | oauth2lib.rs:223 | id_token in a JWT-bearer response (`jws.Decode`) | implemented — go_oracle scenarios |
+| gcpauth | oauth2lib.rs:436 | OAuth client (web/installed) files: nil 3-legged handler | implemented (Go's nil-dereference crash, D7) |
+| gcpauth | oauth2lib.rs:495 | external_account / impersonated / authorized-user through x/oauth2 | implemented (auth-lib providers) — go_oracle scenarios |
+| drivers-mssql-rs | azuread.rs:346, 352 | connector arms for the new azidentity credentials | shared-crate change for P8: call `azidentity::new_azure_cli_credential`, `new_azure_developer_cli_credential`, `new_interactive_browser_credential`, `new_device_code_credential`, `new_azure_pipelines_credential`, `new_on_behalf_of_credential_with_*` |

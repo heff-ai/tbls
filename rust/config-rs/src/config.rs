@@ -566,7 +566,8 @@ impl Config {
             // Error texts quote the URL with strconv.Quote: plain text.
             return crate::gourl::masked_dsn(&b).map(|m| crate::argbytes::escape_bytes(&m));
         }
-        crate::gourl::masked_dsn(self.dsn.url.as_bytes())
-            .map(|m| String::from_utf8(m).unwrap_or_else(|e| crate::argbytes::escape_bytes(e.as_bytes())))
+        crate::gourl::masked_dsn(self.dsn.url.as_bytes()).map(|m| {
+            String::from_utf8(m).unwrap_or_else(|e| crate::argbytes::escape_bytes(e.as_bytes()))
+        })
     }
 }

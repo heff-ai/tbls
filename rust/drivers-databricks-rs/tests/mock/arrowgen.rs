@@ -207,6 +207,52 @@ fn message(header_type: u8, header: Obj, body_len: i64) -> Vec<u8> {
     out
 }
 
+/// A stream whose one column is `levels` nested lists of int32 (each element named "c"),
+/// and, with `batch`, one empty record batch (every buffer the same 8 zero bytes).
+#[allow(dead_code)]
+pub fn deep_list_stream(levels: usize, batch: bool) -> Vec<u8> {
+    let mut f = Obj::Table(vec![
+        (0, Fv::Ref(Obj::Str("c".into()))),
+        (1, Fv::Bool(true)),
+        (2, Fv::U8(2)),
+        (
+            3,
+            Fv::Ref(Obj::Table(vec![(0, Fv::I32(32)), (1, Fv::Bool(true))])),
+        ),
+        (5, Fv::Ref(Obj::Tables(vec![]))),
+    ]);
+    for _ in 0..levels {
+        f = Obj::Table(vec![
+            (0, Fv::Ref(Obj::Str("c".into()))),
+            (1, Fv::Bool(true)),
+            (2, Fv::U8(12)),
+            (3, Fv::Ref(Obj::Table(vec![]))),
+            (5, Fv::Ref(Obj::Tables(vec![f]))),
+        ]);
+    }
+    let mut out = message(
+        1,
+        Obj::Table(vec![(0, Fv::I16(0)), (1, Fv::Ref(Obj::Tables(vec![f])))]),
+        0,
+    );
+    if batch {
+        let nodes = vec![0u8; 16 * (levels + 1)];
+        let mut bufs = Vec::new();
+        for _ in 0..2 * (levels + 1) {
+            bufs.extend_from_slice(&0i64.to_le_bytes());
+            bufs.extend_from_slice(&8i64.to_le_bytes());
+        }
+        let header = Obj::Table(vec![
+            (0, Fv::I64(0)),
+            (1, Fv::Ref(Obj::Structs(nodes, 16))),
+            (2, Fv::Ref(Obj::Structs(bufs, 16))),
+        ]);
+        out.extend(message(3, header, 8));
+        out.extend_from_slice(&[0u8; 8]);
+    }
+    out
+}
+
 /// The schema message (no end-of-stream marker), as Databricks sends `arrowSchema`.
 pub fn schema_message(cols: &[(String, Ty)]) -> Vec<u8> {
     let fields = cols.iter().map(|(n, t)| field(n, *t)).collect();

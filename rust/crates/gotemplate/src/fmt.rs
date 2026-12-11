@@ -40,10 +40,12 @@ pub(crate) struct Printer {
     good_arg_num: bool,
     erroring: bool,
     unsupported: Option<String>,
+    internal: Option<String>,
 }
 
+/// Go `utf8.RuneCountInString` (engine form, `gobytes`).
 fn utf8_count(s: &str) -> i64 {
-    s.chars().count() as i64
+    crate::gobytes::rune_count(s) as i64
 }
 
 /// `%#U` of `u` (used by the template lexer's error messages).
@@ -60,6 +62,10 @@ fn is_print(c: char) -> bool {
 
 /// Go `strconv.Quote` / `QuoteToASCII` / `QuoteRune` family.
 pub fn quote_with(s: &str, quote: char, ascii_only: bool) -> String {
+    if quote == '"' && crate::gobytes::has_escapes(s) {
+        // Go's bytes that are not UTF-8: `\xNN`.
+        return quote_bytes(&crate::gobytes::to_bytes(s), ascii_only);
+    }
     let mut out = String::with_capacity(s.len() + 2);
     out.push(quote);
     for c in s.chars() {
@@ -153,6 +159,18 @@ fn truncate_bytes(b: &[u8], n: i64) -> &[u8] {
 }
 
 fn can_backquote(s: &str) -> bool {
+    if crate::gobytes::has_escapes(s) {
+        // Go's `CanBackquote` rejects bytes that are not UTF-8.
+        let b = crate::gobytes::to_bytes(s);
+        return match std::str::from_utf8(&b) {
+            Ok(t) => can_backquote_valid(t),
+            Err(_) => false,
+        };
+    }
+    can_backquote_valid(s)
+}
+
+fn can_backquote_valid(s: &str) -> bool {
     for c in s.chars() {
         if c.len_utf8() > 1 {
             if c == '\u{feff}' {
@@ -489,18 +507,31 @@ impl Printer {
             good_arg_num: true,
             erroring: false,
             unsupported: None,
+            internal: None,
         }
     }
 
+    /// A caller's data said it cannot produce a value (`CallErr::Unsupported` from a
+    /// `StructData` or method of the caller): passed on unchanged.
     fn unsupported(&mut self, why: impl Into<String>) {
         if self.unsupported.is_none() {
             self.unsupported = Some(why.into());
         }
     }
 
+    /// An invariant of this port failed (never a Go behaviour): an internal error.
+    fn internal(&mut self, why: impl Into<String>) {
+        if self.internal.is_none() {
+            self.internal = Some(why.into());
+        }
+    }
+
     fn finish(self) -> Result<String, CallErr> {
-        match self.unsupported {
-            Some(u) => Err(CallErr::Unsupported(u)),
+        if let Some(u) = self.unsupported {
+            return Err(CallErr::Unsupported(u));
+        }
+        match self.internal {
+            Some(i) => Err(CallErr::Go(format!("gotemplate: internal error: {i}"))),
             None => Ok(self.buf),
         }
     }
@@ -640,6 +671,9 @@ impl Printer {
     }
 
     fn truncate_string<'s>(&self, s: &'s str) -> &'s str {
+        if self.f.prec_present && crate::gobytes::has_escapes(s) {
+            return crate::gobytes::truncate_runes(s, self.prec.max(0) as usize);
+        }
         if self.f.prec_present {
             let mut n = self.prec;
             for (i, _) in s.char_indices() {
@@ -713,7 +747,7 @@ impl Printer {
 
     /// Go `fmtBytes`: `[]byte` (and byte slices of other types for `%s %q %x %X`).
     fn fmt_bytes(&mut self, value: &Val<'_>, verb: char, type_string: &str) {
-        let is_nil = matches!(value.data, Data::Slice(None));
+        let is_nil = value.is_nil();
         let b: Vec<u8> = (0..value.len())
             .map(|i| match value.index(i).data {
                 Data::Uint(u) => u as u8,
@@ -724,12 +758,6 @@ impl Printer {
         match verb {
             'v' | 'd' => {
                 if self.f.sharp_v {
-                    if let Data::Slice(Some(s)) = &value.data
-                        && s.maybe_nil
-                    {
-                        self.unsupported("%#v of an empty slice whose nil-ness is not known");
-                        return;
-                    }
                     self.buf.push_str(type_string);
                     if is_nil {
                         self.buf.push_str("(nil)");
@@ -802,8 +830,9 @@ impl Printer {
         let prec = if self.f.prec_present { self.prec } else { prec };
         let s = match format_float_bits(v, verb, prec, size) {
             Ok(s) => s,
+            // `format_float_bits` never fails for the verbs that reach here.
             Err(e) => {
-                self.unsupported(e);
+                self.internal(e);
                 return;
             }
         };
@@ -979,8 +1008,8 @@ impl Printer {
                 }
             }
             's' => self.fmt_s(v),
-            'x' => self.fmt_sbx(v.as_bytes(), LDIGITS),
-            'X' => self.fmt_sbx(v.as_bytes(), UDIGITS),
+            'x' => self.fmt_sbx(&crate::gobytes::to_bytes(v), LDIGITS),
+            'X' => self.fmt_sbx(&crate::gobytes::to_bytes(v), UDIGITS),
             'q' => self.fmt_q(v),
             _ => self.bad_verb(arg, verb),
         }
@@ -1057,7 +1086,9 @@ impl Printer {
                     let s = s.str().to_string();
                     self.fmt_string(Some(arg), &s, verb);
                 }
-                Ok(None) => self.unsupported(format!("{name} method returned an invalid value")),
+                // A caller's `String`/`Error` implementation returned no value (Go's methods
+                // always return a string): a caller bug.
+                Ok(None) => self.internal(format!("{name} method returned an invalid value")),
                 // Go `catchPanic`: `%!v(PANIC=String method: msg)`.
                 Err(CallErr::Go(e)) => {
                     self.buf.push_str("%!");
@@ -1229,7 +1260,7 @@ impl Printer {
                     self.print_value(&v, verb, depth + 1);
                 }
             },
-            Data::Slice(s) => {
+            Data::Slice(_) => {
                 if matches!(verb, 's' | 'q' | 'x' | 'X')
                     && value
                         .ty
@@ -1242,12 +1273,8 @@ impl Printer {
                     return;
                 }
                 if self.f.sharp_v {
-                    if s.as_ref().is_some_and(|s| s.maybe_nil) {
-                        self.unsupported("%#v of an empty slice whose nil-ness is not known");
-                        return;
-                    }
                     self.buf.push_str(&value.ty.name.clone());
-                    if s.is_none() {
+                    if value.is_nil() {
                         self.buf.push_str("(nil)");
                         return;
                     }
@@ -1623,7 +1650,7 @@ fn fmtsort_compare(a: &Val<'_>, b: &Val<'_>) -> std::cmp::Ordering {
         (Data::Complex(r1, i1), Data::Complex(r2, i2)) => {
             fcmp(*r1, *r2).then_with(|| fcmp(*i1, *i2))
         }
-        (Data::Str(x), Data::Str(y)) => x.as_bytes().cmp(y.as_bytes()),
+        (Data::Str(x), Data::Str(y)) => crate::gobytes::go_cmp(x, y),
         (Data::Ptr(x), Data::Ptr(y)) => match (x, y) {
             (None, None) => Equal,
             (None, Some(_)) => Less,

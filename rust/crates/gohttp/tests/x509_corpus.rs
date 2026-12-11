@@ -82,3 +82,21 @@ fn x509_verify_matches_go() {
     assert!(diffs.is_empty());
     assert!(same > 0);
 }
+
+/// Wave 11 P5 (former declines): name constraints (DNS, IP, e-mail, URI, two constrained
+/// levels), RSA-PSS chains and a P-224 root, with Go 1.27.3's verdicts
+/// (`probes/x509p5.go.txt`, fresh keys each run).
+#[test]
+fn x509_p5_cases_match_go() {
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let (same, declined, diffs) = run(&format!("{dir}/tests/fixtures/x509_p5_corpus.jsonl"));
+    eprintln!(
+        "x509 P5 corpus: {same} identical, {declined} declined, {} different",
+        diffs.len()
+    );
+    for d in &diffs {
+        eprintln!("{d}");
+    }
+    assert!(diffs.is_empty());
+    assert_eq!(declined, 0);
+}

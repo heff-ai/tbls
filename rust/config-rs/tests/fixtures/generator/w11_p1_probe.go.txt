@@ -1,0 +1,61 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"strings"
+
+	"github.com/gertd/go-pluralize"
+)
+
+// Reads one JSON string per line: "p:<word>" (Plural/Singular) or "u:<url>" (MaskedDSN as tbls does).
+func masked(dsn string) (string, error) {
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return dsn, err
+	}
+	tmp := "-----tbls-----"
+	if _, set := u.User.Password(); set {
+		u.User = url.UserPassword(u.User.Username(), tmp)
+	}
+	return strings.Replace(u.String(), tmp, "*****", 1), nil
+}
+
+func main() {
+	c := pluralize.NewClient()
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	enc := json.NewEncoder(os.Stdout)
+	for sc.Scan() {
+		var in string
+		if err := json.Unmarshal(sc.Bytes(), &in); err != nil {
+			panic(err)
+		}
+		out := map[string]any{"in": in}
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					out["panic"] = fmt.Sprint(r)
+				}
+			}()
+			switch in[:2] {
+			case "p:":
+				w := in[2:]
+				out["plural"] = []byte(c.Plural(w))
+				out["singular"] = []byte(c.Singular(w))
+				out["upper"] = []byte(strings.ToUpper(w))
+				out["lower"] = []byte(strings.ToLower(w))
+			case "u:":
+				m, err := masked(in[2:])
+				out["masked"] = []byte(m)
+				if err != nil {
+					out["err"] = []byte(err.Error())
+				}
+			}
+		}()
+		enc.Encode(out)
+	}
+}

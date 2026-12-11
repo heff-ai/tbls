@@ -17,8 +17,10 @@ pub static FILE_ENCRYPTION: StructDef = StructDef {
     ],
 };
 static FILE_ENCRYPTION_TYPE: GoType = Struct(&FILE_ENCRYPTION);
-static FILE_ENCRYPTION_SLICE: GoType =
-    Slice(&FILE_ENCRYPTION_TYPE, "[]gosnowflake.snowflakeFileEncryption");
+static FILE_ENCRYPTION_SLICE: GoType = Slice(
+    &FILE_ENCRYPTION_TYPE,
+    "[]gosnowflake.snowflakeFileEncryption",
+);
 
 pub static NAME_VALUE_PARAMETER: StructDef = StructDef {
     name: "nameValueParameter",

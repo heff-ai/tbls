@@ -18,8 +18,8 @@ fn escaping_matches_go() {
         m.insert("path_escape".into(), json!(neturl::path_escape(s)));
         let mut skip = false;
         for (name, r) in [
-            ("query_unescape", neturl::query_unescape(s)),
-            ("path_unescape", neturl::path_unescape(s)),
+            ("query_unescape", neturl::query_unescape_go(s)),
+            ("path_unescape", neturl::path_unescape_go(s)),
         ] {
             match r {
                 Ok(v) => {
@@ -58,6 +58,7 @@ fn escaping_matches_go() {
         mismatches.len()
     );
     assert!(mismatches.is_empty());
-    // only the inputs decoding to invalid UTF-8 (%FF, x=%e9) are unsupported
-    assert_eq!(unsupported, 2);
+    // Formerly the inputs decoding to invalid UTF-8 (%FF, x=%e9) were unsupported: the
+    // bytes are kept now (`gobytes`), as Go keeps them.
+    assert_eq!(unsupported, 0);
 }

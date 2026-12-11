@@ -8,12 +8,11 @@
 //! directory), in fail-open or fail-closed mode, with Go's error texts and error-level log
 //! lines. OCSP parsing and signatures are `crates/gohttp`'s port of `x/crypto/ocsp`.
 //!
-//! Not reproduced (declines): OCSP responses Go's `encoding/asn1` rejects (gosnowflake then
-//! retries with GET; gohttp declines those bytes), a cache server answer that is not a JSON
-//! object of arrays (Go logs its decoder's error text), cache keys with unusual DER or an
-//! unknown hash (Go logs `%#v` of the algorithm), a PrivateLink retry URL needing escaping,
-//! certificate subjects with attributes other than the ones `pkix.Name` names (in the
-//! `no OCSP server is attached` text), FIPS 140 mode (SHA-256 requests).
+//! An OCSP response Go's `encoding/asn1` rejects is retried with GET as gosnowflake does
+//! (gohttp reports such bytes as `Unsupported` with its own reason, which the warn line shows
+//! in place of asn1's text). Cache server answers, cache keys (including unknown hashes,
+//! logged with `%#v`), PrivateLink retry URLs and certificate subjects follow Go. FIPS 140
+//! mode (SHA-256 requests) needs `GODEBUG=fips140`, which tbls ignores (D6).
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
@@ -61,6 +60,7 @@ enum Code {
     MissedCache,
     CacheExpired,
     FailedDecodeResponse,
+    FailedComposeRequest,
 }
 
 /// `ocspStatus`: the code and `err.Error()`.
@@ -172,17 +172,22 @@ fn b64_encode(b: &[u8]) -> String {
     b64().encode(b)
 }
 
-/// `url.URL{Scheme: "http", Host: "ocsp." + host, Path: path}.String()` for hosts that need
-/// no escaping.
-fn ocsp_host_url(host: &str, path: &str) -> Result<String> {
-    let h = format!("ocsp.{host}");
-    if !h
-        .bytes()
-        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-' | b'_' | b':' | b'[' | b']'))
-    {
-        return Err(unsupported("an OCSP cache server host url.URL escapes"));
+/// `ocspCacheServerURLForHost` / the prefix of `ocspRetryURLTemplateForHost`:
+/// `url.URL{Scheme: "http", Host: "ocsp." + host, Path: path}.String()` (the host
+/// percent-escaped the way `net/url` does).
+fn ocsp_host_url(host: &str, path: &str) -> String {
+    gohttp::url::Url {
+        scheme: "http".into(),
+        host: format!("ocsp.{host}"),
+        path: path.into(),
+        ..Default::default()
     }
-    Ok(format!("http://{h}{path}"))
+    .string()
+}
+
+/// `checkIsPrivateLink` (for the connectivity diagnosis).
+pub(crate) fn is_private_link_host(host: &str) -> bool {
+    is_private_link(host)
 }
 
 /// `checkIsPrivateLink`.
@@ -201,26 +206,64 @@ impl Validator {
         }
         let private_link = is_private_link(&cfg.host);
         let mut retry_url = None;
-        let cache_server_url = if let Ok(u) = std::env::var("SF_OCSP_RESPONSE_CACHE_SERVER_URL") {
-            u
-        } else if std::env::var_os("SF_OCSP_RESPONSE_CACHE_SERVER_URL").is_some() {
-            return Err(unsupported("a non-UTF-8 SF_OCSP_RESPONSE_CACHE_SERVER_URL"));
-        } else if private_link {
-            retry_url = Some(ocsp_host_url(&cfg.host, "/retry/")?.to_lowercase());
-            ocsp_host_url(&cfg.host, &format!("/{CACHE_FILE_BASE_NAME}"))?
-        } else if !cfg.host.ends_with(".snowflakecomputing.com") {
-            ocsp_host_url(&cfg.host, &format!("/{CACHE_FILE_BASE_NAME}"))?
-        } else {
-            format!("{DEFAULT_CACHE_SERVER_HOST}/{CACHE_FILE_BASE_NAME}")
-        };
-        if !cache_server_url.is_ascii() {
-            return Err(unsupported(
-                "strings.ToLower of a non-ASCII cache server URL",
-            ));
-        }
+        let lg = |line: u32, msg: String| logger.debug(&format!("ocsp.go:{line}"), &msg, None);
+        lg(179, "initializing OCSP module".into());
+        let cache_server_url =
+            if let Some(u) = std::env::var_os("SF_OCSP_RESPONSE_CACHE_SERVER_URL") {
+                let u = schema_rs::gostr::from_go_bytes(&u.into_encoded_bytes()).into_owned();
+                lg(
+                    181,
+                    format!(
+                        "OCSP Cache Server already set by user for {}: {u}",
+                        cfg.host
+                    ),
+                );
+                u
+            } else if private_link {
+                let u = ocsp_host_url(&cfg.host, &format!("/{CACHE_FILE_BASE_NAME}"));
+                lg(
+                    184,
+                    format!(
+                        "Using PrivateLink host ({}), setting up OCSP cache server to {u}",
+                        cfg.host
+                    ),
+                );
+                // The template is `strings.ReplaceAll(u.String(), "%", "%%") + "%v/%v"`, filled
+                // by `fmt.Sprintf` later: the prefix (lowered) followed by the two values.
+                let prefix = ocsp_host_url(&cfg.host, "/retry/");
+                lg(
+                    186,
+                    format!(
+                        "Using PrivateLink retry proxy {}%v/%v",
+                        prefix.replace('%', "%%")
+                    ),
+                );
+                retry_url = Some(crate::gofmt::to_lower(&prefix));
+                u
+            } else if !cfg.host.ends_with(".snowflakecomputing.com") {
+                let u = ocsp_host_url(&cfg.host, &format!("/{CACHE_FILE_BASE_NAME}"));
+                lg(
+                    189,
+                    format!(
+                        "Using not global host ({}), setting up OCSP cache server to {u}",
+                        cfg.host
+                    ),
+                );
+                u
+            } else {
+                let u = format!("{DEFAULT_CACHE_SERVER_HOST}/{CACHE_FILE_BASE_NAME}");
+                lg(
+                    192,
+                    format!(
+                        "OCSP Cache Server not set by user for {}, setting it up to {u}",
+                        cfg.host
+                    ),
+                );
+                u
+            };
         Ok(Some(Arc::new(Validator {
             fail_closed: cfg.ocsp_fail_open == OcspFailOpen::False,
-            cache_server_url: cache_server_url.to_lowercase(),
+            cache_server_url: crate::gofmt::to_lower(&cache_server_url),
             retry_url,
             proxy: DsnProxy::from_config(cfg),
             logger: logger.clone(),
@@ -254,8 +297,9 @@ impl Validator {
             let mut certs = Vec::with_capacity(ch.len());
             for der in ch {
                 let c = gohttp::x509::parse_certificate(der).map_err(|e| match e {
+                    // gohttp parsed these same DER bytes to verify the chain.
                     gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => {
-                        unsupported(format!("re-parsing a verified certificate: {m}"))
+                        crate::errors::internal(format!("re-parsing a verified certificate: {m}"))
                     }
                 })?;
                 certs.push(c);
@@ -302,7 +346,7 @@ impl Validator {
         let n = chain.len().saturating_sub(1);
         let mut cached = true;
         for j in 0..n {
-            let (status, _, _) = validate_with_cache(st, &chain[j], &chain[j + 1])?;
+            let (status, _) = validate_with_cache(st, &chain[j], &chain[j + 1])?;
             if !status.valid() {
                 cached = false;
                 break;
@@ -347,9 +391,9 @@ impl Validator {
             u,
             &[],
             &|| Ok(Vec::new()),
-            CACHE_SERVER_TIMEOUT,
+            crate::godur::GoDur::from_std(CACHE_SERVER_TIMEOUT),
             MAX_RETRY_COUNT,
-            CACHE_SERVER_TIMEOUT,
+            crate::godur::GoDur::from_std(CACHE_SERVER_TIMEOUT),
             RetryCfg::Nil,
         );
         let res = match res {
@@ -367,17 +411,9 @@ impl Validator {
         if res.status != 200 {
             return Ok(());
         }
-        let body = match &res.body_err {
-            None => res.body.as_slice(),
-            Some(_) => {
-                return Err(unsupported(
-                    "an OCSP cache server body that fails to read (json.Decoder's error text)",
-                ));
-            }
-        };
-        let map = match decode_cache_json(body) {
+        let map = match decode_cache_json(&res.body, res.body_err.as_ref()) {
             Ok(m) => m,
-            Err(Some(text)) => {
+            Err(Error::Go(text)) => {
                 self.logger.error(
                     "ocsp.go:489",
                     &format!("failed to decode OCSP cache. {text}"),
@@ -385,11 +421,7 @@ impl Validator {
                 );
                 return Ok(());
             }
-            Err(None) => {
-                return Err(unsupported(
-                    "an OCSP cache server answer Go's json decoder rejects with a type error (its text)",
-                ));
-            }
+            Err(e) => return Err(e),
         };
         for (k, v) in map {
             let Some(value) = cache_value(&v) else {
@@ -416,10 +448,13 @@ impl Validator {
         subject: &Certificate,
         issuer: &Certificate,
     ) -> Result<Status> {
-        let (status, req, key) = validate_with_cache(st, subject, issuer)?;
+        let (status, req_key) = validate_with_cache(st, subject, issuer)?;
         if status.valid() {
             return Ok(status);
         }
+        let Some((req, key)) = req_key else {
+            return Ok(status);
+        };
         let test_url = std::env::var("SF_OCSP_TEST_RESPONDER_URL").unwrap_or_default();
         let no_url = std::env::var("SF_OCSP_TEST_NO_OCSP_RESPONDER_URL")
             .is_ok_and(|v| v.eq_ignore_ascii_case("true"));
@@ -451,9 +486,6 @@ impl Validator {
             }
         };
         if let Some(prefix) = &self.retry_url {
-            if prefix.contains('%') {
-                return Err(unsupported("a PrivateLink OCSP retry URL with escapes"));
-            }
             let full = format!("{prefix}{}/{}", full_ocsp_url(&u), b64_encode(&req));
             if let Ok(u0) = datasource_rs::neturl::parse(&full) {
                 u = u0;
@@ -490,7 +522,6 @@ impl Validator {
         subject: &Certificate,
         issuer: &Certificate,
     ) -> Result<(Option<xocsp::Response>, Vec<u8>, Status)> {
-        let multiplier = if self.fail_closed { 3 } else { 1 };
         let headers = vec![
             (
                 "Content-Type".to_string(),
@@ -501,57 +532,131 @@ impl Validator {
                 "application/ocsp-response".to_string(),
             ),
         ];
+        let bytes = match self.ocsp_request(&u, &headers, Some(req), "ocsp.go:542", "StatusCode from OCSP Server: {}\n")? {
+            Ok(b) => b,
+            Err(status) => return Ok((None, Vec::new(), status)),
+        };
+        match xocsp::parse_response_for_cert(&bytes, Some(subject), Some(issuer)) {
+            Ok(r) => {
+                self.logger.debug(
+                    "ocsp.go:580",
+                    &format!("OCSP Status from server: {}", print_status(&r)),
+                    None,
+                );
+                Ok((Some(r), bytes, Status::ok(Code::Success)))
+            }
+            // An `encoding/asn1` error (StructuralError / SyntaxError): gohttp does not
+            // reproduce asn1's texts and reports such bytes as `Unsupported` with its own
+            // reason, which stands in for Go's text in the warn line. gosnowflake then retries
+            // the request with GET.
+            Err(gohttp::Error::Unsupported(r)) => {
+                self.logger.warn(
+                    "ocsp.go:565",
+                    &format!("error when parsing ocsp response: {r}"),
+                    None,
+                );
+                self.logger
+                    .warn("ocsp.go:566", "performing GET fallback request to OCSP", None);
+                self.fallback_get(&u, &headers, subject, issuer)
+            }
+            Err(gohttp::Error::Go(m)) => {
+                self.logger.warn(
+                    "ocsp.go:573",
+                    &format!("OCSP response did not validate: {m}"),
+                    None,
+                );
+                Ok((None, Vec::new(), Status::new(Code::FailedParseResponse, m)))
+            }
+        }
+    }
+
+    /// `fallbackRetryOCSPToGETRequest`.
+    fn fallback_get(
+        &self,
+        u: &datasource_rs::neturl::Url,
+        headers: &[(String, String)],
+        subject: &Certificate,
+        issuer: &Certificate,
+    ) -> Result<(Option<xocsp::Response>, Vec<u8>, Status)> {
+        let bytes = match self.ocsp_request(
+            u,
+            headers,
+            None,
+            "ocsp.go:617",
+            "GET fallback StatusCode from OCSP Server: {}",
+        )? {
+            Ok(b) => b,
+            Err(status) => return Ok((None, Vec::new(), status)),
+        };
+        match xocsp::parse_response_for_cert(&bytes, Some(subject), Some(issuer)) {
+            Ok(r) => {
+                self.logger.debug(
+                    "ocsp.go:639",
+                    &format!("GET fallback OCSP Status from server: {}", print_status(&r)),
+                    None,
+                );
+                Ok((Some(r), bytes, Status::ok(Code::Success)))
+            }
+            Err(gohttp::Error::Go(m) | gohttp::Error::Unsupported(m)) => {
+                Ok((None, bytes, Status::new(Code::FailedParseResponse, m)))
+            }
+        }
+    }
+
+    /// One `newRetryHTTP(...)` to the responder (POST with `body`, else GET), its status-code
+    /// debug line (`fmt` holds `{}` for the code) and the body, or the failure status.
+    fn ocsp_request(
+        &self,
+        u: &datasource_rs::neturl::Url,
+        headers: &[(String, String)],
+        body: Option<&[u8]>,
+        source: &str,
+        fmt: &str,
+    ) -> Result<std::result::Result<Vec<u8>, Status>> {
+        let multiplier = if self.fail_closed { 3 } else { 1 };
         let t = self.transport()?;
-        let body = req.to_vec();
+        let payload = body.map(<[u8]>::to_vec).unwrap_or_default();
         let res = match crate::rest::retry_execute(
             &t,
             &self.rand,
             &self.logger,
             None,
-            "POST",
-            u,
-            &headers,
-            &|| Ok(body.clone()),
-            RESPONDER_TIMEOUT * multiplier,
+            if body.is_some() { "POST" } else { "GET" },
+            u.clone(),
+            headers,
+            &|| Ok(payload.clone()),
+            crate::godur::GoDur::from_std(RESPONDER_TIMEOUT * multiplier),
             MAX_RETRY_COUNT,
-            RESPONDER_TIMEOUT,
+            crate::godur::GoDur::from_std(RESPONDER_TIMEOUT),
             RetryCfg::Nil,
         ) {
             Ok(r) => r,
-            Err(Error::Go(m)) => return Ok((None, Vec::new(), Status::new(Code::FailedSubmit, m))),
+            Err(Error::Go(m)) => return Ok(Err(Status::new(Code::FailedSubmit, m))),
             Err(e) => return Err(e),
         };
+        self.logger
+            .debug(source, &fmt.replacen("{}", &res.status.to_string(), 1), None);
         if res.status != 200 {
-            return Ok((
-                None,
-                Vec::new(),
-                Status::new(
-                    Code::FailedResponse,
-                    format!("HTTP code is not OK. {}: {}", res.status, res.status_text),
-                ),
-            ));
+            return Ok(Err(Status::new(
+                Code::FailedResponse,
+                format!("HTTP code is not OK. {}: {}", res.status, res.status_text),
+            )));
         }
-        let bytes = match &res.body_err {
-            None => res.body.clone(),
-            Some(Error::Go(m)) => {
-                return Ok((
-                    None,
-                    Vec::new(),
-                    Status::new(Code::FailedExtractResponse, m),
-                ));
-            }
-            Some(e) => return Err(e.clone()),
-        };
-        match xocsp::parse_response_for_cert(&bytes, Some(subject), Some(issuer)) {
-            Ok(r) => Ok((Some(r), bytes, Status::ok(Code::Success))),
-            // asn1 errors (gosnowflake's GET fallback) decline in gohttp.
-            Err(gohttp::Error::Unsupported(r)) => Err(unsupported(format!(
-                "{r} (gosnowflake would retry the OCSP request with GET)"
-            ))),
-            Err(gohttp::Error::Go(m)) => {
-                Ok((None, Vec::new(), Status::new(Code::FailedParseResponse, m)))
-            }
+        match &res.body_err {
+            None => Ok(Ok(res.body.clone())),
+            Some(Error::Go(m)) => Ok(Err(Status::new(Code::FailedExtractResponse, m))),
+            Some(e) => Err(e.clone()),
         }
+    }
+}
+
+/// `printStatus`.
+fn print_status(r: &xocsp::Response) -> String {
+    match r.status {
+        xocsp::GOOD => "Good".into(),
+        xocsp::REVOKED => "Revoked".into(),
+        xocsp::UNKNOWN => "Unknown".into(),
+        n => n.to_string(),
     }
 }
 
@@ -583,12 +688,12 @@ fn create_cache_dir(st: &mut State) -> Result<()> {
     if !st.cache_server_enabled {
         return Ok(());
     }
+    // os.Getenv: the variable's bytes (ADR-018 Go-bytes strings; paths are rebuilt from
+    // them with `easylog::go_path`).
     let env = |k: &str| -> Result<String> {
-        match std::env::var(k) {
-            Ok(v) => Ok(v),
-            Err(std::env::VarError::NotPresent) => Ok(String::new()),
-            Err(_) => Err(unsupported(format!("a non-UTF-8 {k}"))),
-        }
+        Ok(std::env::var_os(k)
+            .map(|v| schema_rs::gostr::from_go_bytes(&v.into_encoded_bytes()).into_owned())
+            .unwrap_or_default())
     };
     let mut dir = env("SF_OCSP_RESPONSE_CACHE_DIR")?;
     if dir.is_empty() {
@@ -607,7 +712,8 @@ fn create_cache_dir(st: &mut State) -> Result<()> {
             _ => gosys::filepath::join(&[&env("HOME")?, ".cache", "snowflake"]),
         };
     }
-    if matches!(std::fs::metadata(&dir), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+    if matches!(std::fs::metadata(crate::easylog::go_path(&dir)), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+    {
         let _ = mkdir_all(&dir);
     }
     st.cache_file_name = gosys::filepath::join(&[&dir, CACHE_FILE_BASE_NAME]);
@@ -623,7 +729,11 @@ fn mkdir_all(dir: &str) -> std::io::Result<()> {
         use std::os::unix::fs::DirBuilderExt;
         b.mode(0o777);
     }
-    b.create(if dir.is_empty() { "." } else { dir })
+    b.create(crate::easylog::go_path(if dir.is_empty() {
+        "."
+    } else {
+        dir
+    }))
 }
 
 /// `initOCSPCache`.
@@ -634,7 +744,7 @@ fn init_cache(st: &mut State) -> Result<()> {
     st.response_cache.clear();
     st.parsed_cache.clear();
     // os.OpenFile(name, O_CREATE|O_RDONLY, 0666)
-    let data = match std::fs::read(&st.cache_file_name) {
+    let data = match std::fs::read(crate::easylog::go_path(&st.cache_file_name)) {
         Ok(d) => d,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let mut c = std::fs::OpenOptions::new();
@@ -645,15 +755,27 @@ fn init_cache(st: &mut State) -> Result<()> {
                 c.mode(0o666);
             }
             // Go opens with O_CREATE|O_RDONLY: the file is created empty.
-            if c.open(&st.cache_file_name).is_err() {
+            if c.open(crate::easylog::go_path(&st.cache_file_name))
+                .is_err()
+            {
                 return Ok(());
             }
             Vec::new()
         }
         Err(_) => return Ok(()),
     };
-    let Ok(map) = decode_cache_json(&data) else {
-        return Ok(());
+    let map = match decode_cache_json(&data, None) {
+        Ok(m) => m,
+        Err(e) => {
+            if let Error::Go(m) = &e {
+                crate::log::global().debug(
+                    "ocsp.go:971",
+                    &format!("failed to read. Ignored. {m}\n"),
+                    None,
+                );
+            }
+            return Ok(());
+        }
     };
     for (k, v) in map {
         let Some(value) = cache_value(&v) else {
@@ -678,66 +800,64 @@ enum AnyVal {
     Other,
 }
 
-/// `json.NewDecoder(r)` + `Decode(&map[string][]any)` until EOF: the merged map, or `Err`
-/// when Go's decoder fails: `Err(Some(text))` with Go's text for a syntax error in the first
-/// value, `Err(None)` for the others (type errors, later values: texts not reproduced).
+/// `map[string][]any`, the type gosnowflake decodes OCSP cache documents into.
+static CACHE_JSON_TYPE: crate::gojson::GoType = crate::gojson::GoType::Map(
+    &crate::gojson::GoType::Slice(&crate::gojson::GoType::Any, "[]interface {}"),
+    "map[string][]interface {}",
+);
+
+/// `json.NewDecoder(r)` + `Decode(&map[string][]any)` until EOF: the merged map, or the
+/// error Go's decoder returns (`Error::Go` with Go's text: a syntax error, a type error, or
+/// `read_err` — the body's read error — once the decoder needs bytes past `data`).
 fn decode_cache_json(
     data: &[u8],
-) -> std::result::Result<BTreeMap<String, Option<Vec<AnyVal>>>, Option<String>> {
+    read_err: Option<&Error>,
+) -> std::result::Result<BTreeMap<String, Option<Vec<AnyVal>>>, Error> {
     let mut out: BTreeMap<String, Option<Vec<AnyVal>>> = BTreeMap::new();
     let mut pos = 0usize;
     loop {
-        let rest = &data[pos..];
+        let rest = data.get(pos..).unwrap_or_default();
         let (start, end) = match gojsonc::decoder_first_value(rest) {
             Ok(r) => r,
-            Err(e) if e == "EOF" => break,
-            Err(e) if pos == 0 && e != gojsonc::UNSUPPORTED_SYNTAX => return Err(Some(e)),
-            Err(_) => return Err(None),
+            Err(e) if e == "EOF" || e == "unexpected EOF" => match read_err {
+                Some(re) => return Err(re.clone()),
+                None if e == "EOF" => break,
+                None => return Err(Error::Go(e)),
+            },
+            Err(e) => return Err(Error::Go(e)),
         };
-        let node = gojsonc::parse(&rest[start..end]).map_err(|_| None)?;
+        let value = rest.get(start..end).unwrap_or_default();
+        crate::gojson::decode_typed(value, &CACHE_JSON_TYPE)?;
+        let node = gojsonc::parse_valid(value);
         match node.kind {
             gojsonc::Kind::Null => out.clear(),
             gojsonc::Kind::Object(members) => {
                 for (k, v) in members {
                     let val = match v.kind {
-                        gojsonc::Kind::Null => None,
-                        gojsonc::Kind::Array(items) => {
-                            let mut vals = Vec::with_capacity(items.len());
-                            for it in items {
-                                check_numbers(&it).map_err(|()| None)?;
-                                vals.push(match it.kind {
+                        gojsonc::Kind::Array(items) => Some(
+                            items
+                                .into_iter()
+                                .map(|it| match it.kind {
                                     gojsonc::Kind::Number(n) => {
-                                        AnyVal::Number(n.parse::<f64>().map_err(|_| None)?)
+                                        AnyVal::Number(n.parse::<f64>().unwrap_or(f64::NAN))
                                     }
                                     gojsonc::Kind::String(s) => AnyVal::String(s),
                                     _ => AnyVal::Other,
-                                });
-                            }
-                            Some(vals)
-                        }
-                        _ => return Err(None),
+                                })
+                                .collect(),
+                        ),
+                        // `null` (the type check rejected every other kind).
+                        _ => None,
                     };
                     out.insert(k, val);
                 }
             }
-            _ => return Err(None),
+            // The type check accepts only an object or null at the top.
+            _ => {}
         }
         pos += end;
     }
     Ok(out)
-}
-
-/// Numbers decoded into `any` must fit a float64.
-fn check_numbers(n: &gojsonc::Node) -> std::result::Result<(), ()> {
-    match &n.kind {
-        gojsonc::Kind::Number(s) => match s.parse::<f64>() {
-            Ok(f) if f.is_finite() => Ok(()),
-            _ => Err(()),
-        },
-        gojsonc::Kind::Array(items) => items.iter().try_for_each(check_numbers),
-        gojsonc::Kind::Object(m) => m.iter().try_for_each(|(_, v)| check_numbers(v)),
-        _ => Ok(()),
-    }
 }
 
 /// `extractTsAndOcspRespBase64`.
@@ -796,74 +916,207 @@ fn encode_cert_id_key(k: &CertIdKey) -> String {
     b64_encode(&der(0x30, &c))
 }
 
-/// One DER TLV at the start of `b`: (tag, content, rest); definite minimal lengths only.
-fn tlv(b: &[u8]) -> Option<(u8, &[u8], &[u8])> {
-    let tag = *b.first()?;
-    let l0 = *b.get(1)?;
-    let (len, hdr) = if l0 < 0x80 {
-        (usize::from(l0), 2)
+/// (class, compound, tag, content, rest) of one DER element.
+pub(crate) type Tlv<'a> = (u8, bool, u32, &'a [u8], &'a [u8]);
+
+/// One DER element header as Go's `encoding/asn1` reads it (`parseTagAndLength`):
+/// (class, compound, tag, content, rest), `None` where Go returns an error.
+pub(crate) fn go_tlv(b: &[u8]) -> Option<Tlv<'_>> {
+    let b0 = *b.first()?;
+    let class = b0 >> 6;
+    let compound = b0 & 0x20 != 0;
+    let mut tag = u32::from(b0 & 0x1f);
+    let mut off = 1usize;
+    if tag == 0x1f {
+        // High-tag-number form: base-128, minimal, at most 31 bits, and >= 31.
+        tag = 0;
+        let mut n = 0;
+        loop {
+            let c = *b.get(off)?;
+            off += 1;
+            if n == 0 && c == 0x80 {
+                return None;
+            }
+            n += 1;
+            if n > 4 {
+                return None;
+            }
+            tag = (tag << 7) | u32::from(c & 0x7f);
+            if c & 0x80 == 0 {
+                break;
+            }
+        }
+        if tag > i32::MAX as u32 || tag < 0x1f {
+            return None;
+        }
+    }
+    // Length octets (DER: no indefinite form, no leading zeros, long form only from 128).
+    let l0 = *b.get(off)?;
+    off += 1;
+    let len = if l0 < 0x80 {
+        usize::from(l0)
     } else {
         let n = usize::from(l0 & 0x7f);
         if n == 0 || n > 4 {
             return None;
         }
-        let bytes = b.get(2..2 + n)?;
-        if bytes[0] == 0 {
+        let bytes = b.get(off..off + n)?;
+        off += n;
+        if bytes.first() == Some(&0) {
             return None;
         }
         let len = bytes.iter().fold(0usize, |a, &x| (a << 8) | usize::from(x));
-        if len < 0x80 {
+        if len < 0x80 || len > i32::MAX as usize {
             return None;
         }
-        (len, 2 + n)
+        len
     };
-    let content = b.get(hdr..hdr + len)?;
-    Some((tag, content, &b[hdr + len..]))
+    let content = b.get(off..off.checked_add(len)?)?;
+    let rest = b.get(off + len..)?;
+    Some((class, compound, tag, content, rest))
+}
+
+/// `asn1.ObjectIdentifier` parsing (`parseObjectIdentifier`): `None` where Go errors.
+fn parse_oid(b: &[u8]) -> Option<Vec<i64>> {
+    if b.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut off = 0usize;
+    let mut first = true;
+    while off < b.len() {
+        let mut v: i64 = 0;
+        let mut n = 0;
+        loop {
+            let c = *b.get(off)?;
+            if n == 0 && c == 0x80 {
+                return None;
+            }
+            off += 1;
+            n += 1;
+            if n > 5 {
+                return None;
+            }
+            v = (v << 7) | i64::from(c & 0x7f);
+            if c & 0x80 == 0 {
+                break;
+            }
+        }
+        if v > i64::from(i32::MAX) {
+            return None;
+        }
+        if first {
+            if v < 80 {
+                out.push(v / 40);
+                out.push(v % 40);
+            } else {
+                out.push(2);
+                out.push(v - 80);
+            }
+            first = false;
+        } else {
+            out.push(v);
+        }
+    }
+    Some(out)
+}
+
+/// `%#v` of a `[]uint8` (`[]uint8(nil)` / `[]uint8{0x5, 0x0}`).
+fn sharp_bytes(b: Option<&[u8]>) -> String {
+    match b {
+        None => "[]uint8(nil)".into(),
+        Some(b) => format!(
+            "[]uint8{{{}}}",
+            b.iter()
+                .map(|x| format!("{x:#x}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
 }
 
 /// `decodeCertIDKey`: `Ok(None)` where Go returns an error (the entry is skipped).
+/// `asn1.Unmarshal` into `certID`: a SEQUENCE of AlgorithmIdentifier (an OID and an
+/// optional parameter of any type; later elements ignored), two OCTET STRINGs and a
+/// minimally encoded INTEGER (elements after it ignored); bytes after the SEQUENCE are an
+/// error. An unknown hash OID is logged (`%#v` of the AlgorithmIdentifier) and falls back
+/// to SHA-1.
 fn decode_cert_id_key(s: &str) -> Result<Option<CertIdKey>> {
     let Some(b) = b64_decode(s) else {
         return Ok(None);
     };
-    let decline =
-        || unsupported("an OCSP cache key whose DER Go's encoding/asn1 may judge differently");
-    let Some((0x30, seq, rest)) = tlv(&b) else {
-        return Err(decline());
+    let Some((0, true, 16, seq, rest)) = go_tlv(&b) else {
+        return Ok(None);
     };
     if !rest.is_empty() {
         // "extra bytes after ASN.1 certID structure"
         return Ok(None);
     }
-    let Some((0x30, alg, r)) = tlv(seq) else {
-        return Err(decline());
+    let Some((0, true, 16, alg, r)) = go_tlv(seq) else {
+        return Ok(None);
     };
-    let Some((0x06, oid, params)) = tlv(alg) else {
-        return Err(decline());
+    let Some((0, false, 6, oid, params)) = go_tlv(alg) else {
+        return Ok(None);
     };
-    if !(params.is_empty() || params == [0x05, 0x00]) {
-        return Err(decline());
-    }
-    let hash = [Hash::Sha1, Hash::Sha256, Hash::Sha384, Hash::Sha512]
+    let Some(oid_v) = parse_oid(oid) else {
+        return Ok(None);
+    };
+    let param = if params.is_empty() {
+        None
+    } else {
+        match go_tlv(params) {
+            Some((class, compound, tag, content, rest)) => {
+                let full = &params[..params.len() - rest.len()];
+                Some((class, compound, tag, content, full))
+            }
+            None => return Ok(None),
+        }
+    };
+    let hash = match [Hash::Sha1, Hash::Sha256, Hash::Sha384, Hash::Sha512]
         .into_iter()
         .find(|h| hash_oid(*h) == oid)
-        .ok_or_else(|| unsupported("an OCSP cache key with an unknown hash (Go logs %#v of it)"))?;
-    let Some((0x04, name_hash, r)) = tlv(r) else {
-        return Err(decline());
+    {
+        Some(h) => h,
+        None => {
+            let (class, compound, tag, bytes, full) = match param {
+                Some((c, k, t, b, f)) => (c, k, t, Some(b), Some(f)),
+                None => (0, false, 0, None, None),
+            };
+            crate::log::global().error(
+                "ocsp.go:278",
+                &format!(
+                    "no valid hash algorithm is found for the oid. Falling back to SHA1: \
+                     pkix.AlgorithmIdentifier{{Algorithm:asn1.ObjectIdentifier{{{}}}, \
+                     Parameters:asn1.RawValue{{Class:{class}, Tag:{tag}, IsCompound:{compound}, \
+                     Bytes:{}, FullBytes:{}}}}}",
+                    oid_v
+                        .iter()
+                        .map(i64::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    sharp_bytes(bytes),
+                    sharp_bytes(full),
+                ),
+                None,
+            );
+            Hash::Sha1
+        }
     };
-    let Some((0x04, key_hash, r)) = tlv(r) else {
-        return Err(decline());
+    let Some((0, false, 4, name_hash, r)) = go_tlv(r) else {
+        return Ok(None);
     };
-    let Some((0x02, serial, r)) = tlv(r) else {
-        return Err(decline());
+    let Some((0, false, 4, key_hash, r)) = go_tlv(r) else {
+        return Ok(None);
     };
-    if !r.is_empty()
-        || serial.is_empty()
+    let Some((0, false, 2, serial, _)) = go_tlv(r) else {
+        return Ok(None);
+    };
+    if serial.is_empty()
         || (serial.len() > 1
             && ((serial[0] == 0 && serial[1] & 0x80 == 0)
                 || (serial[0] == 0xff && serial[1] & 0x80 != 0)))
     {
-        return Err(decline());
+        return Ok(None);
     }
     Ok(Some(CertIdKey {
         hash,
@@ -873,22 +1126,50 @@ fn decode_cert_id_key(s: &str) -> Result<Option<CertIdKey>> {
     }))
 }
 
-/// `validateWithCache`: the cache status, the OCSP request and its key.
+/// An OCSP request and its cache key.
+type RequestAndKey = (Vec<u8>, CertIdKey);
+
+/// `validateWithCache`: the cache status, the OCSP request and its key (`None` when Go
+/// returns a nil request or key: the status is then final).
 fn validate_with_cache(
     st: &mut State,
     subject: &Certificate,
     issuer: &Certificate,
-) -> Result<(Status, Vec<u8>, CertIdKey)> {
-    let req = xocsp::create_request(subject, issuer, None).map_err(|e| match e {
-        gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => unsupported(format!(
-            "ocsp.CreateRequest failing ({m}): gosnowflake logs it"
-        )),
-    })?;
-    let r = xocsp::parse_request(&req).map_err(|e| match e {
-        gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => {
-            unsupported(format!("ocsp.ParseRequest of our own request: {m}"))
+) -> Result<(Status, Option<RequestAndKey>)> {
+    let req = match xocsp::create_request(subject, issuer, None) {
+        Ok(r) => r,
+        Err(gohttp::Error::Go(_)) => {
+            crate::log::global().error(
+                "ocsp.go:834",
+                "failed to create OCSP request from the certificates.\n",
+                None,
+            );
+            return Ok((
+                Status::new(
+                    Code::FailedComposeRequest,
+                    "failed to create a OCSP request",
+                ),
+                None,
+            ));
         }
-    })?;
+        // A shared crate's decline, passed through.
+        Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
+    };
+    let r = match xocsp::parse_request(&req) {
+        Ok(r) => r,
+        Err(gohttp::Error::Go(_)) => {
+            crate::log::global().error(
+                "ocsp.go:842",
+                "failed to extract CertID from OCSP Request.\n",
+                None,
+            );
+            return Ok((
+                Status::new(Code::FailedComposeRequest, "failed to extract cert ID Key"),
+                None,
+            ));
+        }
+        Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
+    };
     let key = CertIdKey {
         hash: r.hash_algorithm,
         name_hash: r.issuer_name_hash,
@@ -896,7 +1177,7 @@ fn validate_with_cache(
         serial: r.serial_number,
     };
     let status = check_response_cache(st, &key, subject, issuer)?;
-    Ok((status, req, key))
+    Ok((status, Some((req, key))))
 }
 
 /// `checkOCSPResponseCache`.
@@ -963,9 +1244,8 @@ fn extract_cache_value(
                 format!("failed to parse OCSP Respose. subject: {subject_name}, err: {m}"),
             ));
         }
-        Err(gohttp::Error::Unsupported(r)) => {
-            return Err(unsupported(format!("a cached OCSP response: {r}")));
-        }
+        // A shared crate's decline (gohttp), passed through.
+        Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
     };
     let status = validate_ocsp(&resp);
     if certs.is_some() {
@@ -1039,13 +1319,11 @@ fn validate_ocsp(r: &xocsp::Response) -> Status {
 
 /// `encoding/json.Marshal` of a float64 (`ts`).
 fn json_float(f: f64) -> Result<String> {
-    let a = f.abs();
-    if !f.is_finite() || (a != 0.0 && !(1e-6..1e21).contains(&a)) {
-        return Err(unsupported(
-            "a cache timestamp json.Marshal writes in exponent form",
-        ));
+    if !f.is_finite() {
+        // Timestamps come from decoded JSON numbers or the clock: always finite.
+        return Err(crate::errors::internal("a non-finite OCSP cache timestamp"));
     }
-    Ok(format!("{f}"))
+    Ok(crate::credcache::format_json_float(f))
 }
 
 /// `writeOCSPCacheFile` (with its `.lck` directory).
@@ -1055,18 +1333,19 @@ fn write_cache_file(st: &State) -> Result<()> {
     }
     let lock = format!("{}.lck", st.cache_file_name);
     let mkdir = |p: &str| -> std::io::Result<()> {
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut b = std::fs::DirBuilder::new();
         #[cfg(unix)]
         {
             use std::os::unix::fs::DirBuilderExt;
             b.mode(0o600);
         }
-        b.create(p)
+        b.create(crate::easylog::go_path(p))
     };
     match mkdir(&lock) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-            let Ok(md) = std::fs::metadata(&lock) else {
+            let Ok(md) = std::fs::metadata(crate::easylog::go_path(&lock)) else {
                 return Ok(());
             };
             let young = md
@@ -1111,7 +1390,7 @@ fn write_cache_file(st: &State) -> Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         o.mode(0o644);
     }
-    if let Ok(mut f) = o.open(&st.cache_file_name) {
+    if let Ok(mut f) = o.open(crate::easylog::go_path(&st.cache_file_name)) {
         use std::io::Write;
         let _ = f.write_all(j.as_bytes());
     }
@@ -1121,107 +1400,319 @@ fn write_cache_file(st: &State) -> Result<()> {
 
 /// `os.RemoveAll`.
 fn remove_all(p: &str) -> std::io::Result<()> {
-    match std::fs::symlink_metadata(p) {
-        Ok(m) if m.is_dir() => std::fs::remove_dir_all(p),
-        Ok(_) => std::fs::remove_file(p),
+    let p = crate::easylog::go_path(p);
+    match std::fs::symlink_metadata(&p) {
+        Ok(m) if m.is_dir() => std::fs::remove_dir_all(&p),
+        Ok(_) => std::fs::remove_file(&p),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e),
     }
 }
 
-/// `pkix.Name.String()` of a subject made of the attributes `pkix.Name` parses (C, ST, L,
-/// STREET, POSTALCODE, O, OU, CN, SERIALNUMBER) with string values; others decline.
-pub(crate) fn name_string(raw: &[u8]) -> Result<String> {
-    let decline = || unsupported("pkix.Name.String() of this certificate subject");
-    let Some((0x30, mut rdns, rest)) = tlv(raw) else {
-        return Err(decline());
+/// One parsed RDNSequence: RDN sets of (attribute type OID, Go string value bytes).
+pub(crate) type RdnSequence = Vec<Vec<(Vec<i64>, Vec<u8>)>>;
+
+/// x509's `parseName` (`crypto/x509/parser.go`): the RDNSequence, or Go's error text.
+pub(crate) fn parse_name(raw: &[u8]) -> std::result::Result<RdnSequence, String> {
+    const BAD: &str = "x509: invalid RDNSequence";
+    let Some((0, true, 16, mut rdns, _)) = go_tlv(raw) else {
+        return Err(BAD.into());
     };
-    if !rest.is_empty() {
-        return Err(decline());
-    }
-    // attribute index in ToRDNSequence order -> values in input order
-    const ORDER: [(u8, &str); 9] = [
-        (6, "C"),
-        (8, "ST"),
-        (7, "L"),
-        (9, "STREET"),
-        (17, "POSTALCODE"),
-        (10, "O"),
-        (11, "OU"),
-        (3, "CN"),
-        (5, "SERIALNUMBER"),
-    ];
-    let mut vals: Vec<Vec<String>> = vec![Vec::new(); ORDER.len()];
+    let mut out = Vec::new();
     while !rdns.is_empty() {
-        let Some((0x31, mut set, r)) = tlv(rdns) else {
-            return Err(decline());
+        let Some((0, true, 17, mut set, r)) = go_tlv(rdns) else {
+            return Err(BAD.into());
         };
         rdns = r;
+        let mut rdn = Vec::new();
         while !set.is_empty() {
-            let Some((0x30, atv, r2)) = tlv(set) else {
-                return Err(decline());
+            let Some((0, true, 16, atv, r2)) = go_tlv(set) else {
+                return Err(format!("{BAD}: invalid attribute"));
             };
             set = r2;
-            let Some((0x06, oid, r3)) = tlv(atv) else {
-                return Err(decline());
+            let oid = match go_tlv(atv) {
+                Some((0, false, 6, oid, r3)) => parse_oid(oid).map(|o| (o, r3)),
+                _ => None,
             };
-            let Some((tag, val, r4)) = tlv(r3) else {
-                return Err(decline());
+            let Some((oid, r3)) = oid else {
+                return Err(format!("{BAD}: invalid attribute type"));
             };
-            if !r4.is_empty() || oid.len() != 3 || oid[0] != 0x55 || oid[1] != 0x04 {
-                return Err(decline());
+            let Some((class, compound, tag, val, _)) = go_tlv(r3) else {
+                return Err(format!("{BAD}: invalid attribute value"));
+            };
+            let value = parse_asn1_string(class, compound, tag, val)
+                .map_err(|e| format!("{BAD}: invalid attribute value: {e}"))?;
+            rdn.push((oid, value));
+        }
+        out.push(rdn);
+    }
+    Ok(out)
+}
+
+/// x509's `parseASN1String`: the Go string's bytes.
+fn parse_asn1_string(
+    class: u8,
+    compound: bool,
+    tag: u32,
+    v: &[u8],
+) -> std::result::Result<Vec<u8>, String> {
+    let printable = |c: u8| {
+        c.is_ascii_alphanumeric()
+            || (b'\''..=b')').contains(&c)
+            || (b'+'..=b'/').contains(&c)
+            || matches!(c, b' ' | b':' | b'=' | b'?' | b'*' | b'&')
+    };
+    match (class, compound, tag) {
+        // T61String: read as Latin-1.
+        (0, false, 20) => Ok(v
+            .iter()
+            .map(|&b| char::from(b))
+            .collect::<String>()
+            .into_bytes()),
+        (0, false, 19) if v.iter().all(|&c| printable(c)) => Ok(v.to_vec()),
+        (0, false, 19) => Err("invalid PrintableString".into()),
+        (0, false, 12) if std::str::from_utf8(v).is_ok() => Ok(v.to_vec()),
+        (0, false, 12) => Err("invalid UTF-8 string".into()),
+        (0, false, 30) => {
+            if !v.len().is_multiple_of(2) {
+                return Err("invalid BMPString".into());
             }
-            // PrintableString, UTF8String, IA5String
-            if !matches!(tag, 0x13 | 0x0c | 0x16) {
-                return Err(decline());
+            let v = match v {
+                [rest @ .., 0, 0] => rest,
+                _ => v,
+            };
+            let units: Vec<u16> = v
+                .chunks_exact(2)
+                .map(|c| u16::from(c[0]) << 8 | u16::from(c[1]))
+                .collect();
+            // UCS-2: noncharacters and surrogates are rejected.
+            if units.iter().any(|&p| {
+                p == 0xfffe
+                    || p == 0xffff
+                    || (0xfdd0..=0xfdef).contains(&p)
+                    || (0xd800..=0xdfff).contains(&p)
+            }) {
+                return Err("invalid BMPString".into());
             }
-            let s = std::str::from_utf8(val).map_err(|_| decline())?;
-            let i = ORDER
-                .iter()
-                .position(|(t, _)| *t == oid[2])
-                .ok_or_else(decline)?;
-            // pkix.Name.FillFromRDNSequence keeps only the first SERIALNUMBER and CN.
-            if (oid[2] == 3 || oid[2] == 5) && !vals[i].is_empty() {
-                continue;
-            }
-            vals[i].push(s.to_string());
+            Ok(char::decode_utf16(units)
+                .map(|r| r.unwrap_or('\u{fffd}'))
+                .collect::<String>()
+                .into_bytes())
+        }
+        (0, false, 22) if v.is_ascii() => Ok(v.to_vec()),
+        (0, false, 22) => Err("invalid IA5String".into()),
+        (0, false, 18) if v.iter().all(|&c| c.is_ascii_digit() || c == b' ') => Ok(v.to_vec()),
+        (0, false, 18) => Err("invalid NumericString".into()),
+        _ => {
+            // cryptobyte's Tag: class and constructed bits on the low tag byte.
+            let t = (u32::from(class) << 6) | if compound { 0x20 } else { 0 } | tag;
+            Err(format!("unsupported string type: {t}"))
         }
     }
-    let esc = |v: &str| -> String {
-        let chars: Vec<char> = v.chars().collect();
-        let mut out = String::new();
-        for (k, &c) in chars.iter().enumerate() {
-            let e = match c {
-                ',' | '+' | '"' | '\\' | '<' | '>' | ';' => true,
-                ' ' => k == 0 || k == chars.len() - 1,
-                '#' => k == 0,
-                _ => false,
-            };
-            if e {
-                out.push('\\');
-            }
-            out.push(c);
+}
+
+/// `pkix.Name.String()` of a DER Name (`x509` parses it, `FillFromRDNSequence`, then
+/// `String`: attributes outside the standard nine are listed last, the standard ones in
+/// `ToRDNSequence` order, multi-valued per type, CN and SERIALNUMBER last one wins).
+/// Callers pass names gohttp already parsed, so a parse error is internal.
+pub(crate) fn name_string(raw: &[u8]) -> Result<String> {
+    let rdns = parse_name(raw).map_err(|e| crate::errors::internal(format!("pkix.Name: {e}")))?;
+    Ok(rdn_names_string(&rdns))
+}
+
+/// `pkix.Name.String()` over a parsed RDNSequence.
+pub(crate) fn rdn_names_string(rdns: &RdnSequence) -> String {
+    // ToRDNSequence order: C, ST, L, STREET, POSTALCODE, O, OU, then CN, SERIALNUMBER.
+    const ORDER: [u8; 9] = [6, 8, 7, 9, 17, 10, 11, 3, 5];
+    let std_attr = |oid: &[i64]| -> Option<u8> {
+        match oid {
+            [2, 5, 4, x] => ORDER.iter().copied().find(|o| i64::from(*o) == *x),
+            _ => None,
         }
-        out
     };
-    // RDNSequence.String(): last RDN first.
-    let mut parts = Vec::new();
-    for (i, (_, name)) in ORDER.iter().enumerate().rev() {
-        if vals[i].is_empty() {
+    let mut fields: Vec<Vec<&[u8]>> = vec![Vec::new(); ORDER.len()];
+    let mut seq: Vec<Vec<(Vec<i64>, Vec<u8>)>> = Vec::new();
+    for rdn in rdns {
+        for (oid, v) in rdn {
+            match std_attr(oid) {
+                Some(t) => {
+                    let i = ORDER.iter().position(|o| *o == t).unwrap_or(0);
+                    if t == 3 || t == 5 {
+                        fields[i] = vec![v.as_slice()];
+                    } else {
+                        fields[i].push(v.as_slice());
+                    }
+                }
+                None => seq.push(vec![(oid.clone(), v.clone())]),
+            }
+        }
+    }
+    for (i, t) in ORDER.iter().enumerate() {
+        let vals = &fields[i];
+        if vals.is_empty() || ((*t == 3 || *t == 5) && vals.iter().all(|v| v.is_empty())) {
             continue;
         }
-        let atvs: Vec<String> = vals[i]
-            .iter()
-            .map(|v| format!("{name}={}", esc(v)))
-            .collect();
-        parts.push(atvs.join("+"));
+        seq.push(
+            vals.iter()
+                .map(|v| (vec![2, 5, 4, i64::from(*t)], v.to_vec()))
+                .collect(),
+        );
     }
-    Ok(parts.join(","))
+    let type_name = |oid: &[i64]| -> Option<&'static str> {
+        match oid {
+            [2, 5, 4, 6] => Some("C"),
+            [2, 5, 4, 10] => Some("O"),
+            [2, 5, 4, 11] => Some("OU"),
+            [2, 5, 4, 3] => Some("CN"),
+            [2, 5, 4, 5] => Some("SERIALNUMBER"),
+            [2, 5, 4, 7] => Some("L"),
+            [2, 5, 4, 8] => Some("ST"),
+            [2, 5, 4, 9] => Some("STREET"),
+            [2, 5, 4, 17] => Some("POSTALCODE"),
+            _ => None,
+        }
+    };
+    let mut s = String::new();
+    for (i, rdn) in seq.iter().rev().enumerate() {
+        if i > 0 {
+            s.push(',');
+        }
+        for (j, (oid, v)) in rdn.iter().enumerate() {
+            if j > 0 {
+                s.push('+');
+            }
+            let oid_string = oid.iter().map(i64::to_string).collect::<Vec<_>>().join(".");
+            // Go 1.27: parsed values are strings, so an unknown type is written as its
+            // dotted OID with the escaped string (never as hex DER).
+            let type_name = type_name(oid).map_or(oid_string, str::to_string);
+            s.push_str(&type_name);
+            s.push('=');
+            // `for k, c := range valueString` (invalid bytes as U+FFFD) into []rune.
+            let mut k = 0usize;
+            while k < v.len() {
+                let (c, n) = gojsonc::decode_rune(&v[k..]);
+                let esc = match c {
+                    ',' | '+' | '"' | '\\' | '<' | '>' | ';' => true,
+                    ' ' => k == 0 || k == v.len() - 1,
+                    '#' => k == 0,
+                    _ => false,
+                };
+                if esc {
+                    s.push('\\');
+                }
+                s.push(c);
+                k += n.max(1);
+            }
+        }
+    }
+    s
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `pkix.Name.String()` of a parsed Name, recorded from Go 1.27.3 (last CN wins,
+    /// non-standard attributes last as dotted OID = escaped string, multi-valued O).
+    #[test]
+    fn name_string_matches_go() {
+        let der: Vec<u8> = (0..)
+            .step_by(2)
+            .take_while(|i| *i < 136)
+            .map(|i| {
+                u8::from_str_radix(
+                    &"3042310d300b060355040a1304412c20423115300806022a030c02762a3009060355040313022078310d300b060355040313046c617374310b3009060355040a0c022343"[i..i + 2],
+                    16,
+                )
+                .unwrap()
+            })
+            .collect();
+        assert_eq!(
+            name_string(&der).unwrap(),
+            "CN=last,O=A\\, B+O=\\#C,1.2.3=v*"
+        );
+    }
+
+    /// `decodeCertIDKey`: Go's asn1 leniency (parameters of any type, trailing elements
+    /// ignored) and its errors (skipped entries).
+    #[test]
+    fn cert_id_keys() {
+        let b64 = |h: &str| {
+            let v: Vec<u8> = (0..h.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+                .collect();
+            b64_encode(&v)
+        };
+        let oid = "06052b0e03021a";
+        let seq = |body: &str| format!("30{:02x}{body}", body.len() / 2);
+        let alg = |body: &str| format!("30{:02x}{body}", body.len() / 2);
+        let ok = seq(&format!("{}0401aa0401bb020101", alg(&format!("{oid}0500"))));
+        assert!(decode_cert_id_key(&b64(&ok)).unwrap().is_some());
+        let params_int = seq(&format!(
+            "{}0401aa0401bb020101",
+            alg(&format!("{oid}020105"))
+        ));
+        assert!(decode_cert_id_key(&b64(&params_int)).unwrap().is_some());
+        let extra = seq(&format!(
+            "{}0401aa0401bb0201010500",
+            alg(&format!("{oid}0500"))
+        ));
+        assert!(decode_cert_id_key(&b64(&extra)).unwrap().is_some());
+        let nonmin = seq(&format!(
+            "{}0401aa0401bb02020001",
+            alg(&format!("{oid}0500"))
+        ));
+        assert!(decode_cert_id_key(&b64(&nonmin)).unwrap().is_none());
+        let utf8 = seq(&format!("{}0c01aa0401bb020101", alg(&format!("{oid}0500"))));
+        assert!(decode_cert_id_key(&b64(&utf8)).unwrap().is_none());
+        // An unknown hash OID falls back to SHA-1 (Go logs it at error level).
+        let unknown = seq(&format!("{}0401aa0401bb020101", alg("06022a030500")));
+        assert_eq!(
+            decode_cert_id_key(&b64(&unknown)).unwrap().unwrap().hash,
+            Hash::Sha1
+        );
+    }
+
+    /// The OCSP cache server document decoded like `json.Decoder` into
+    /// `map[string][]any` (texts recorded from Go 1.27.3).
+    #[test]
+    fn cache_json_matches_go() {
+        let e = |s: &str| match decode_cache_json(s.as_bytes(), None) {
+            Err(Error::Go(m)) => m,
+            other => format!("{other:?}"),
+        };
+        assert_eq!(
+            e(r#"{"a":[1,"x"]} {"b":[2]} x"#),
+            "invalid character 'x' looking for beginning of value"
+        );
+        assert_eq!(
+            e(r#"{"a":[1]} {"b":3}"#),
+            "json: cannot unmarshal number into Go struct field .b of type []interface {}"
+        );
+        assert_eq!(
+            e(r#"{"a":[1]} [1]"#),
+            "json: cannot unmarshal array into Go value of type map[string][]interface {}"
+        );
+        assert_eq!(e(r#"{"a":[1]} {"b"#), "unexpected EOF");
+        let m = decode_cache_json(br#"{"a":[1]} null {"c":[1]}"#, None).unwrap();
+        assert_eq!(m.keys().collect::<Vec<_>>(), vec!["c"]);
+        let read = Error::Go("read tcp: connection reset by peer".into());
+        assert_eq!(
+            decode_cache_json(br#"{"a":[1]} {"b"#, Some(&read)).unwrap_err(),
+            read
+        );
+    }
+
+    /// `ocspCacheServerURLForHost`: the host escaped by `url.URL.String`.
+    #[test]
+    fn ocsp_host_urls() {
+        assert_eq!(
+            ocsp_host_url("acct.privatelink.snowflakecomputing.com", "/retry/"),
+            "http://ocsp.acct.privatelink.snowflakecomputing.com/retry/"
+        );
+        assert_eq!(ocsp_host_url("a/b?c", "/x"), "http://ocsp.a%2Fb%3Fc/x");
+    }
 
     #[test]
     fn validity() {

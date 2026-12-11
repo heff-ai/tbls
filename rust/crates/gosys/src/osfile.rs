@@ -93,7 +93,8 @@ fn fix_long_path_unchanged(path: &str) -> bool {
 pub enum FileError {
     /// Go's error text (`open <path>: ...`, `read <path>: ...`), exactly.
     Go(String),
-    /// Not reproduced (the caller declines).
+    /// Kept for the callers' matches: never produced since wave 11 (every errno has Go's
+    /// text, `oserror::path_error_any`).
     Unsupported(String),
 }
 
@@ -107,10 +108,8 @@ impl FileError {
 }
 
 fn path_err(op: &str, path: &str, e: &std::io::Error) -> FileError {
-    match crate::oserror::path_error_any(op, path, e) {
-        Ok(t) => FileError::Go(t),
-        Err(r) => FileError::Unsupported(r),
-    }
+    let (Ok(t) | Err(t)) = crate::oserror::path_error_any(op, path, e);
+    FileError::Go(t)
 }
 
 /// windows: Go opens files with `FILE_FLAG_BACKUP_SEMANTICS`, so `os.Open` of a directory

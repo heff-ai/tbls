@@ -10,7 +10,7 @@ use sha2::Digest;
 
 use crate::gotime::{local_offset, now, rfc3339};
 use crate::x509::{CertPool, Certificate, ExtKeyUsage, PublicKeyAlgorithm, system_roots};
-use crate::{Error, Result, unsupported};
+use crate::{Error, Result};
 
 /// `x509.VerifyOptions` (the fields the TLS client sets).
 #[derive(Debug, Clone, Default)]
@@ -147,21 +147,22 @@ pub fn verify_chains(c: &Certificate, opts: &VerifyOptions) -> Result<Vec<Vec<Ar
     };
     let any_key_usage = key_usages.contains(&ExtKeyUsage::Any);
     let mut incompatible = 0usize;
+    let mut invalid_policies = 0usize;
+    let mut constraints_hint: Option<String> = None;
     let mut valid = 0usize;
     let mut chains = Vec::new();
     for chain in &candidate_chains {
-        let n = chain.len().saturating_sub(1);
-        if chain.len() > 1 && chain.iter().take(n).any(|c| c.has_policy_constraints) {
-            return Err(unsupported(
-                "x509: certificate policy mappings/constraints in a candidate chain",
-            ));
+        if !crate::policies::policies_valid(chain) {
+            invalid_policies += 1;
+            continue;
         }
         if !any_key_usage && !check_chain_for_key_usage(chain, &key_usages) {
             incompatible += 1;
             continue;
         }
-        if chain.iter().any(|c| c.has_name_constraints) {
-            return Err(unsupported("x509: name constraints in a candidate chain"));
+        if let Err(detail) = crate::constraints::check_chain_constraints(chain) {
+            constraints_hint.get_or_insert(detail);
+            continue;
         }
         if contains_distrusted_spki_hash(chain) {
             continue;
@@ -170,12 +171,32 @@ pub fn verify_chains(c: &Certificate, opts: &VerifyOptions) -> Result<Vec<Vec<Ar
         chains.push(chain.clone());
     }
     if valid == 0 {
+        if let Some(d) = constraints_hint {
+            return Err(Error::Go(format!(
+                "x509: a root or intermediate certificate is not authorized to sign for this name: {d}"
+            )));
+        }
+        let mut details = Vec::new();
         if incompatible > 0 {
-            return Err(Error::Go(
-                "x509: certificate specifies an incompatible key usage".into(),
+            if invalid_policies == 0 {
+                return Err(Error::Go(
+                    "x509: certificate specifies an incompatible key usage".into(),
+                ));
+            }
+            details.push(format!(
+                "{incompatible} candidate chains with incompatible key usage"
             ));
         }
-        return Err(Error::Go("x509: no valid chains built".into()));
+        if invalid_policies > 0 {
+            details.push(format!(
+                "{invalid_policies} candidate chains with invalid policies"
+            ));
+        }
+        return Err(Error::Go(if details.is_empty() {
+            "x509: no valid chains built".into()
+        } else {
+            format!("x509: no valid chains built: {}", details.join(", "))
+        }));
     }
     Ok(chains)
 }
@@ -398,24 +419,9 @@ fn build_chains(
     Err(VErr::Go(s))
 }
 
-/// `strconv.Quote` for printable ASCII (anything else declines).
+/// `strconv.Quote` (Go's printability tables).
 fn go_quote(s: &str) -> std::result::Result<String, VErr> {
-    let mut out = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            '\r' => out.push_str("\\r"),
-            ' '..='~' => out.push(c),
-            _ => {
-                return Err(VErr::Unsupported("strconv.Quote of non-ASCII text".into()));
-            }
-        }
-    }
-    out.push('"');
-    Ok(out)
+    Ok(gojson::quote::quote_str(s))
 }
 
 enum SigHash {
@@ -514,8 +520,11 @@ fn check_signature_from(
         PublicKeyAlgorithm::Ed25519 => (PublicKeyAlgorithm::Ed25519, "ed25519.PublicKey"),
         PublicKeyAlgorithm::Dsa => (PublicKeyAlgorithm::Dsa, "*dsa.PublicKey"),
         PublicKeyAlgorithm::X25519 => (PublicKeyAlgorithm::X25519, "*ecdh.PublicKey"),
+        // Checked above (Go: algorithm unimplemented).
         PublicKeyAlgorithm::Unknown => {
-            return Err(VErr::Unsupported("unknown parent key".into()));
+            return Ok(Err(
+                "x509: cannot verify signature: algorithm unimplemented".into(),
+            ));
         }
     };
     if matches!(have, PublicKeyAlgorithm::Dsa | PublicKeyAlgorithm::X25519) {
@@ -529,7 +538,9 @@ fn check_signature_from(
             PublicKeyAlgorithm::Rsa => "RSA",
             PublicKeyAlgorithm::Ecdsa => "ECDSA",
             PublicKeyAlgorithm::Ed25519 => "Ed25519",
-            _ => return Err(VErr::Unsupported("signature key type".into())),
+            PublicKeyAlgorithm::Dsa => "DSA",
+            // ML-DSA signature algorithms (Go's `pubKeyAlgo` ML-DSA).
+            _ => "ML-DSA",
         };
         return Ok(Err(format!(
             "x509: signature algorithm specifies an {want} public key, but have public key of type {type_name}"
@@ -551,10 +562,17 @@ fn check_signature_from(
             && AsRef::<[u8]>::as_ref(&a.signature_alg_id()) == sig_alg.as_slice()
     });
     let Some(alg) = alg else {
-        return Err(VErr::Unsupported(
-            "x509: signature algorithm / key pair not implemented by the RustCrypto provider"
-                .into(),
-        ));
+        // Pairs the rustls provider does not list (RSA-PSS with NULL hash parameters,
+        // P-224, SHA-1 or mixed curve/hash ECDSA, ...): Go's `checkSignature` as ported for
+        // OCSP.
+        let algo = crate::ocsp::certificate_signature_algorithm(c).map_err(VErr::from)?;
+        return Ok(
+            match crate::ocsp::check_signature(parent, algo, &c.raw_tbs, &c.signature) {
+                Ok(()) => Ok(()),
+                Err(crate::Error::Go(t)) => Err(t),
+                Err(e) => return Err(VErr::from(e)),
+            },
+        );
     };
     match alg.verify_signature(&parent.public_key, &c.raw_tbs, &c.signature) {
         Ok(()) => Ok(Ok(())),
@@ -562,11 +580,7 @@ fn check_signature_from(
             PublicKeyAlgorithm::Rsa => "crypto/rsa: verification error".into(),
             PublicKeyAlgorithm::Ecdsa => "x509: ECDSA verification failure".into(),
             PublicKeyAlgorithm::Ed25519 => "x509: Ed25519 verification failure".into(),
-            _ => {
-                return Err(VErr::Unsupported(
-                    "x509: signature failure for an unusual key type".into(),
-                ));
-            }
+            _ => "x509: cannot verify signature: algorithm unimplemented".into(),
         })),
     }
 }
@@ -642,10 +656,8 @@ pub fn verify_hostname(c: &Certificate, h: &str) -> Result<()> {
     } else {
         h
     };
-    if let Some((ip, zone)) = gonet::ip::parse_addr(candidate_ip) {
-        if !zone.is_empty() {
-            return Err(unsupported("VerifyHostname with an IPv6 zone"));
-        }
+    // `net.ParseIP` rejects a zone: such a name is matched as a host name below.
+    if let Some((ip, _)) = gonet::ip::parse_addr(candidate_ip).filter(|(_, z)| z.is_empty()) {
         if c.ip_addresses.iter().any(|a| a.to16() == ip.to16()) {
             return Ok(());
         }
