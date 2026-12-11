@@ -45,7 +45,12 @@ impl ImageFormat {
 /// message (`aglasterr`, e.g. a DOT syntax error of a user template); graphviz-pure's own
 /// text when it wrote none.
 fn gv_error(e: GraphvizError) -> Error {
-    Error::Go(e.to_string())
+    // Graphviz's messages end with a newline (`syntax error in line 1 near '}'\n`).
+    let mut m = e.to_string();
+    if !m.ends_with('\n') {
+        m.push('\n');
+    }
+    Error::Go(m)
 }
 
 /// [`gv_error`] with the messages Graphviz wrote before it failed.
@@ -77,19 +82,53 @@ fn layout(
     dot: &Decoded,
     fix_labels: bool,
 ) -> std::result::Result<(graphviz_pure_core::Graph, usize), GraphvizError> {
+    let (r, log) = layout_logged(dot, fix_labels);
+    LAYOUT_LOG.with(|l| *l.borrow_mut() = log);
+    r
+}
+
+thread_local! {
+    /// The messages of the last [`layout`] on this thread (parse and layout only).
+    static LAYOUT_LOG: std::cell::RefCell<Vec<diag::RawMessage>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The messages of the last [`layout`]: what Graphviz writes before tbls closes it. The
+/// label fix and graphviz-pure's renderer (which lays HTML labels out again and would repeat
+/// their messages) come after and are not included.
+fn take_layout_log() -> Vec<diag::RawMessage> {
+    LAYOUT_LOG.with(|l| std::mem::take(&mut *l.borrow_mut()))
+}
+
+#[allow(clippy::type_complexity)]
+fn layout_logged(
+    dot: &Decoded,
+    fix_labels: bool,
+) -> (
+    std::result::Result<(graphviz_pure_core::Graph, usize), GraphvizError>,
+    Vec<diag::RawMessage>,
+) {
     graphviz_pure_render::reset_render_state();
-    let mut g = decoded::parse_dot(dot)?;
-    let engine = match g.graph_attrs.get("layout") {
-        Some(name) if !name.trim().is_empty() => LayoutEngine::parse(name.trim())?,
-        _ => LayoutEngine::Dot,
-    };
-    decoded::layout_graph_in_run(&mut g, engine, &mut LayoutOptions::default())?;
-    let moved = if fix_labels {
-        labels::keep_labels_off_tables(&mut g)
-    } else {
-        0
-    };
-    Ok((g, moved))
+    let (r, log) = diag::capture_raw(
+        || -> std::result::Result<graphviz_pure_core::Graph, GraphvizError> {
+            let mut g = decoded::parse_dot(dot)?;
+            let engine = match g.graph_attrs.get("layout") {
+                Some(name) if !name.trim().is_empty() => LayoutEngine::parse(name.trim())?,
+                _ => LayoutEngine::Dot,
+            };
+            decoded::layout_graph_in_run(&mut g, engine, &mut LayoutOptions::default())?;
+            Ok(g)
+        },
+    );
+    let r = r.map(|mut g| {
+        let moved = if fix_labels {
+            labels::keep_labels_off_tables(&mut g)
+        } else {
+            0
+        };
+        (g, moved)
+    });
+    (r, log)
 }
 
 fn text(s: String) -> String {
@@ -117,12 +156,11 @@ fn svg_decoded(
     dot: &Decoded,
     fix_labels: bool,
 ) -> (Result<String>, Vec<diag::RawMessage>) {
-    let ((r, _diagnostics), log) = diag::capture_raw(|| {
-        diag::capture(|| -> std::result::Result<String, GraphvizError> {
-            let (g, _) = layout(dot, fix_labels)?;
-            decoded::render_graph_named(&g, OutputFormat::Svg, "svg")
-        })
+    let (r, _diagnostics) = diag::capture(|| -> std::result::Result<String, GraphvizError> {
+        let (g, _) = layout(dot, fix_labels)?;
+        decoded::render_graph_named(&g, OutputFormat::Svg, "svg")
     });
+    let log = take_layout_log();
     let r = r.map_err(|e| gv_error_from(e, &log));
     (r, log)
 }
@@ -196,7 +234,7 @@ pub(crate) fn raster_svg(
     // Layout, label fix and rendering (which lays the HTML labels out again) all measure
     // text with the fonts the image is drawn with.
     let measurer = Rc::new(Measurer::new(fonts));
-    let ((r, _diagnostics), log) = diag::capture_raw(|| diag::capture(|| {
+    let (r, _diagnostics) = diag::capture(|| {
         with_text_measurer(
             measurer,
             || -> std::result::Result<(RasterSvg, graphviz_pure_core::Graph), GraphvizError> {
@@ -228,7 +266,8 @@ pub(crate) fn raster_svg(
                 ))
             },
         )
-    }));
+    });
+    let log = take_layout_log();
     let r = r.map_err(|e| gv_error_from(e, &log));
     (r, log)
 }

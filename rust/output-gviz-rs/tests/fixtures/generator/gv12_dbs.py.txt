@@ -1,0 +1,50 @@
+import sys
+sys.path.insert(0, sys.argv[2])
+from mk import mk
+out = sys.argv[1]
+S = {"ZZA": b"\xff"}
+mk(out+"/e1.db", 'CREATE TABLE p (id INTEGER PRIMARY KEY, "yZZA" int); CREATE TABLE q (id INTEGER PRIMARY KEY, "zZZA" int); CREATE TABLE c (id INTEGER PRIMARY KEY, p_id INTEGER REFERENCES p(id), q_id INTEGER REFERENCES q(id));', S)
+mk(out+"/e2.db", 'CREATE TABLE q (id INTEGER PRIMARY KEY, "zZZA" int); CREATE TABLE p (id INTEGER PRIMARY KEY, "yZZA" int); CREATE TABLE c (id INTEGER PRIMARY KEY, q_id INTEGER REFERENCES q(id), p_id INTEGER REFERENCES p(id));', S)
+mk(out+"/e3.db", 'CREATE TABLE p (id INTEGER PRIMARY KEY, "yZZA" int); CREATE TABLE c (id INTEGER PRIMARY KEY, "xZZA" int, p_id INTEGER REFERENCES p(id)); CREATE TABLE d (id INTEGER PRIMARY KEY, c_id INTEGER REFERENCES c(id), p_id INTEGER REFERENCES p(id));', S)
+mk(out+"/e4.db", 'CREATE TABLE a (id INTEGER PRIMARY KEY); CREATE TABLE "bZZA" (id INTEGER PRIMARY KEY); CREATE TABLE "日本" (id INTEGER PRIMARY KEY);', S)
+mk(out+"/e5.db", 'CREATE TABLE "日本" (id INTEGER PRIMARY KEY); CREATE TABLE "bZZA" (id INTEGER PRIMARY KEY);', S)
+mk(out+"/e6.db", 'CREATE TABLE "bZZA" (id INTEGER PRIMARY KEY); CREATE TABLE "x" (id INTEGER PRIMARY KEY, "日" int);', S)
+mk(out+"/e7.db", 'CREATE TABLE "x" (id INTEGER PRIMARY KEY, b_id int REFERENCES "bZZA"(id)); CREATE TABLE "bZZA" (id INTEGER PRIMARY KEY);', S)
+mk(out+"/e8.db", 'CREATE TABLE "日本" (id INTEGER PRIMARY KEY, "xZZA" int); CREATE TABLE ok (id INTEGER PRIMARY KEY);', S)
+mk(out+"/e9.db", 'CREATE TABLE "bZZA" (id INTEGER PRIMARY KEY); CREATE TABLE "cZZA" (id INTEGER PRIMARY KEY, "日" int, b_id int REFERENCES "bZZA"(id));', S)
+mk(out+"/e10.db", 'CREATE TABLE "b" (id INTEGER PRIMARY KEY); CREATE TABLE "c" (id INTEGER PRIMARY KEY, "xZZA" int, b_id int REFERENCES "b"(id));', S)
+import sys, random
+sys.path.insert(0, sys.argv[2])
+from mk import mk
+out = sys.argv[1]
+rng = random.Random(20261211)
+BAD = ["\xff", "\xe2\x82", "\x80", "\xed\xa0\x80", "\xc0\xaf"]
+names = []
+for k in range(40):
+    ntab = rng.randint(1, 5)
+    tabs = []
+    subst = {}
+    sql = []
+    for t in range(ntab):
+        tn = f"t{t}"
+        if rng.random() < 0.3:
+            m = f"ZQ{len(subst)}Z"; subst[m] = rng.choice(BAD).encode('latin-1'); tn = f"t{t}{m}"
+        cols = ["id INTEGER PRIMARY KEY"]
+        for c in range(rng.randint(0, 3)):
+            cn = f"c{c}"
+            if rng.random() < 0.25:
+                m = f"ZQ{len(subst)}Z"; subst[m] = rng.choice(BAD).encode('latin-1'); cn = f"c{c}{m}"
+            cols.append(f'"{cn}" TEXT')
+        if tabs and rng.random() < 0.8:
+            for _ in range(rng.randint(1, 2)):
+                p = rng.choice(tabs)
+                fk = f"fk{len(cols)}"
+                if rng.random() < 0.2:
+                    m = f"ZQ{len(subst)}Z"; subst[m] = rng.choice(BAD).encode('latin-1'); fk = f"fk{len(cols)}{m}"
+                cols.append(f'"{fk}" INTEGER REFERENCES "{p}"(id)')
+        sql.append(f'CREATE TABLE "{tn}" ({", ".join(cols)});')
+        tabs.append(tn)
+    if rng.random() < 0.3:
+        sql.append('CREATE TABLE "日本" (id INTEGER PRIMARY KEY);')
+    rng.shuffle(sql) if rng.random() < 0.2 else None
+    mk(f"{out}/r{k:02d}.db", "\n".join(sql), subst)

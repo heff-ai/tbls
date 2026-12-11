@@ -1,0 +1,28 @@
+digraph "e2.db" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "q" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">q</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="zÿ" align="left">zÿ <font color="#666666">[INT]</font></td></tr>
+              </table>>];
+  "p" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">p</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="yÿ" align="left">yÿ <font color="#666666">[INT]</font></td></tr>
+              </table>>];
+  "c" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">c</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="q_id" align="left">q_id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="p_id" align="left">p_id <font color="#666666">[INTEGER]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "c":"p_id" -> "p":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (p_id) REFERENCES p (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE</td></tr></table>>];
+  "c":"q_id" -> "q":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (q_id) REFERENCES q (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE</td></tr></table>>];
+}

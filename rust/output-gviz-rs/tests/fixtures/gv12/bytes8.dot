@@ -1,0 +1,42 @@
+digraph "bytes8.db" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "tÿ" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">tÿ</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="câ‚" align="left">câ‚ <font color="#666666">[TEXT€]</font></td></tr>
+                 <tr><td port="name" align="left">name <font color="#666666">[TEXT]</font></td></tr>
+                 <tr><td port="wô¿¿" align="left">wô¿¿ <font color="#666666">[INT]</font></td></tr>
+              </table>>];
+  "u€" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">u€</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="t_id" align="left">t_id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="ví €" align="left">ví € <font color="#666666">[VARCHAR(10)]</font></td></tr>
+              </table>>];
+  "uÃ©" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">uÃ©</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="label" align="left">label <font color="#666666">[TEXT]</font></td></tr>
+              </table>>];
+  "aô¿¿" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">aô¿¿</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="ÿÿÿ" align="left">ÿÿÿ <font color="#666666">[TEXT]</font></td></tr>
+                 <tr><td port="nâ‚nâ‚" align="left">nâ‚nâ‚ <font color="#666666">[TEXT]</font></td></tr>
+                 <tr><td port="z" align="left">z <font color="#666666">[TEXT]</font></td></tr>
+              </table>>];
+  "vÿ" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">vÿ</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[view]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="aliasâ‚" align="left">aliasâ‚ <font color="#666666">[TEXT€]</font></td></tr>
+                 <tr><td port="lit" align="left">lit <font color="#666666">[]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "u€":"t_id" -> "tÿ":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (t_id) REFERENCES tÿ (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE</td></tr></table>>];
+}

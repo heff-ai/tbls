@@ -1005,6 +1005,22 @@ mod tests {
     }
 
     #[test]
+    fn query_bytes_like_go() {
+        assert_eq!(go_runes_text(b"a\xffb"), "a\u{fffd}b");
+        assert_eq!(go_runes_text(b"\xe2\x82"), "\u{fffd}\u{fffd}");
+        let q = lenient_query("app+name=%ff%fe&x=1&bad%zz=2&;=3");
+        assert_eq!(
+            q.get("app name"),
+            Some(&vec!["\u{fffd}\u{fffd}".to_string()])
+        );
+        assert_eq!(q.get("x"), Some(&vec!["1".to_string()]));
+        assert_eq!(q.len(), 2);
+        // Go's int64 wrap of huge second counts; DialTimeout < 0 means no deadline.
+        assert_eq!(go_seconds(18_446_744_073_709_551_615), -1_000_000_000);
+        assert_eq!(positive_or_zero(go_seconds(9_223_372_037)), Duration::ZERO);
+    }
+
+    #[test]
     fn ado_and_odbc_strings_like_go() {
         // Expected maps printed by go-mssqldb v1.11.2 msdsn.Parse (Config.Parameters).
         assert_eq!(

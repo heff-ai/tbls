@@ -1,0 +1,39 @@
+digraph "r36.db" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "t0À¯" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">t0À¯</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="c0" align="left">c0 <font color="#666666">[TEXT]</font></td></tr>
+                 <tr><td port="c1" align="left">c1 <font color="#666666">[TEXT]</font></td></tr>
+              </table>>];
+  "t1" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">t1</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="c0" align="left">c0 <font color="#666666">[TEXT]</font></td></tr>
+                 <tr><td port="c1" align="left">c1 <font color="#666666">[TEXT]</font></td></tr>
+                 <tr><td port="c2" align="left">c2 <font color="#666666">[TEXT]</font></td></tr>
+                 <tr><td port="fk4À¯" align="left">fk4À¯ <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="fk5" align="left">fk5 <font color="#666666">[INTEGER]</font></td></tr>
+              </table>>];
+  "t2" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">t2</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+              </table>>];
+  "t3ÿ" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">t3ÿ</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="fk1" align="left">fk1 <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="fk2" align="left">fk2 <font color="#666666">[INTEGER]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "t1":"fk5" -> "t0À¯":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (fk5) REFERENCES t0À¯ (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE</td></tr></table>>];
+  "t1":"fk4À¯" -> "t0À¯":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (fk4À¯) REFERENCES t0À¯ (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE</td></tr></table>>];
+  "t3ÿ":"fk2" -> "t0À¯":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (fk2) REFERENCES t0À¯ (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE</td></tr></table>>];
+  "t3ÿ":"fk1" -> "t2":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (fk1) REFERENCES t2 (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE</td></tr></table>>];
+}

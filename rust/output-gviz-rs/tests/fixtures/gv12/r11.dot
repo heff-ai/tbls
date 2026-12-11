@@ -1,0 +1,26 @@
+digraph "r11.db" {
+  // Config
+  graph [rankdir=TB, layout=dot, fontname="Arial"];
+  node [shape=record, fontsize=14, margin=0.6, fontname="Arial"];
+  edge [fontsize=10, labelfloat=false, splines=none, fontname="Arial"];
+
+  // Tables
+  "t0" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">t0</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="c0" align="left">c0 <font color="#666666">[TEXT]</font></td></tr>
+                 <tr><td port="c1" align="left">c1 <font color="#666666">[TEXT]</font></td></tr>
+              </table>>];
+  "t1" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">t1</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+                 <tr><td port="fk1" align="left">fk1 <font color="#666666">[INTEGER]</font></td></tr>
+              </table>>];
+  "日本" [shape=none, label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+                 <tr><td bgcolor="#EFEFEF"><font face="Arial Bold" point-size="18">日本</font>&nbsp;&nbsp;&nbsp;&nbsp;<font color="#666666">[table]</font></td></tr>
+                 <tr><td port="id" align="left">id <font color="#666666">[INTEGER]</font></td></tr>
+              </table>>];
+
+  // Relations
+  "t1":"fk1" -> "t0":"id" [dir=back, arrowtail=crow,  taillabel=<<table cellpadding="5" border="0" cellborder="0"><tr><td>FOREIGN KEY (fk1) REFERENCES t0 (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE</td></tr></table>>];
+}

@@ -1089,6 +1089,111 @@ mod tests {
         assert!(ucs22str(&[0x41]).is_err());
     }
 
+    fn sess(ae: bool) -> SessionState {
+        SessionState {
+            packet_size: 4096,
+            routed: None,
+            always_encrypted: ae,
+        }
+    }
+
+    fn us(b: &mut Vec<u8>, s: &str) {
+        b.extend_from_slice(&(s.encode_utf16().count() as u16).to_le_bytes());
+        b.extend_from_slice(&ucs2(s));
+    }
+
+    fn bv(b: &mut Vec<u8>, s: &str) {
+        b.push(s.encode_utf16().count() as u8);
+        b.extend_from_slice(&ucs2(s));
+    }
+
+    #[test]
+    fn long_len_and_variant_columns() {
+        // COLMETADATA: ntext, text (Latin1 collation), image, sql_variant; then a row.
+        let mut m = vec![0x81];
+        m.extend_from_slice(&4u16.to_le_bytes());
+        for (id, coll) in [(0x63u8, true), (0x23, true), (0x22, false)] {
+            m.extend_from_slice(&0u32.to_le_bytes()); // user type
+            m.extend_from_slice(&0u16.to_le_bytes()); // flags
+            m.push(id);
+            m.extend_from_slice(&0x7FFF_FFFFu32.to_le_bytes());
+            if coll {
+                m.extend_from_slice(&[0x09, 0x04, 0xD0, 0x00, 0x34]); // Latin1_General
+            }
+            m.push(1); // table name parts
+            us(&mut m, "t");
+            bv(&mut m, &format!("c{id}"));
+        }
+        m.extend_from_slice(&0u32.to_le_bytes());
+        m.extend_from_slice(&0u16.to_le_bytes());
+        m.push(0x62);
+        m.extend_from_slice(&8016u32.to_le_bytes());
+        bv(&mut m, "v");
+        // ROW
+        m.push(0xD1);
+        let text = |m: &mut Vec<u8>, data: &[u8]| {
+            m.push(16);
+            m.extend_from_slice(&[0; 16]);
+            m.extend_from_slice(&[0; 8]);
+            m.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            m.extend_from_slice(data);
+        };
+        text(&mut m, &ucs2("日本"));
+        text(&mut m, b"abc");
+        text(&mut m, &[1, 2]);
+        // sql_variant holding an int (base type 0x38, no properties)
+        m.extend_from_slice(&6u32.to_le_bytes());
+        m.extend_from_slice(&[0x38, 0]);
+        m.extend_from_slice(&(-7i32).to_le_bytes());
+        // RETURNVALUE (an int output parameter), then DONE
+        m.push(0xAC);
+        m.extend_from_slice(&1u16.to_le_bytes());
+        bv(&mut m, "@o");
+        m.push(1);
+        m.extend_from_slice(&0u32.to_le_bytes());
+        m.extend_from_slice(&0u16.to_le_bytes());
+        m.extend_from_slice(&[0x26, 4, 4]);
+        m.extend_from_slice(&5i32.to_le_bytes());
+        m.push(0xFD);
+        m.extend_from_slice(&0u16.to_le_bytes());
+        m.extend_from_slice(&0u16.to_le_bytes());
+        m.extend_from_slice(&0u64.to_le_bytes());
+        let toks = parse_response(&m, &mut sess(false)).expect("parsed");
+        let rows = query_result(toks).expect("rows");
+        assert_eq!(
+            rows.rows,
+            vec![vec![
+                Value::Str("日本".into()),
+                Value::Str("abc".into()),
+                Value::Other("[]uint8"),
+                Value::Int(-7)
+            ]]
+        );
+    }
+
+    #[test]
+    fn always_encrypted_metadata() {
+        // FEATUREEXTACK with COLUMNENCRYPTION version 1 turns it on.
+        let mut ack = vec![0xAE, 0x04];
+        ack.extend_from_slice(&1u32.to_le_bytes());
+        ack.extend_from_slice(&[1, 0xFF]);
+        let mut st = sess(false);
+        parse_response(&ack, &mut st).expect("ack");
+        assert!(st.always_encrypted);
+        // COLMETADATA with an empty CEK table and one plain int column.
+        let mut m = vec![0x81];
+        m.extend_from_slice(&1u16.to_le_bytes());
+        m.extend_from_slice(&0u16.to_le_bytes()); // CEK table
+        m.extend_from_slice(&0u32.to_le_bytes());
+        m.extend_from_slice(&0u16.to_le_bytes());
+        m.push(0x38);
+        bv(&mut m, "id");
+        m.push(0xD1);
+        m.extend_from_slice(&9i32.to_le_bytes());
+        let rows = query_result(parse_response(&m, &mut st).expect("parsed")).expect("rows");
+        assert_eq!(rows.rows, vec![vec![Value::Int(9)]]);
+    }
+
     #[test]
     fn errors_print_like_go() {
         let e = vec![

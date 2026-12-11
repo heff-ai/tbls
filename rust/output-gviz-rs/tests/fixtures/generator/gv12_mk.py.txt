@@ -1,0 +1,23 @@
+import sqlite3, sys
+def mk(path, sql, subst):
+    import os
+    if os.path.exists(path): os.remove(path)
+    con = sqlite3.connect(path); con.executescript(sql); con.commit()
+    con.execute("PRAGMA writable_schema = 1")
+    for k, v in subst.items():
+        for col in ("sql", "name", "tbl_name"):
+            con.execute(f"UPDATE sqlite_master SET {col} = CAST(replace(CAST({col} AS BLOB), CAST(? AS BLOB), ?) AS TEXT) WHERE {col} IS NOT NULL", (k, v))
+    con.commit(); con.close()
+if __name__ == "__main__":
+    out = sys.argv[1]
+    S = {"ZZA": b"\xff", "ZZB": b"\xe2\x82"}
+    # 1: lone broken table, no edges
+    mk(out+"/lone.db", 'CREATE TABLE "tZZA" (id INTEGER PRIMARY KEY); CREATE TABLE ok (id INTEGER PRIMARY KEY);', S)
+    # 2: broken column only in child, edge child->parent
+    mk(out+"/child.db", 'CREATE TABLE p (id INTEGER PRIMARY KEY); CREATE TABLE c (id INTEGER PRIMARY KEY, "xZZA" int, p_id INTEGER REFERENCES p(id));', S)
+    # 3: broken parent only
+    mk(out+"/parent.db", 'CREATE TABLE p (id INTEGER PRIMARY KEY, "yZZA" int); CREATE TABLE c (id INTEGER PRIMARY KEY, p_id INTEGER REFERENCES p(id));', S)
+    # 4: two edges
+    mk(out+"/two.db", 'CREATE TABLE p (id INTEGER PRIMARY KEY, "yZZA" int); CREATE TABLE q (id INTEGER PRIMARY KEY); CREATE TABLE c (id INTEGER PRIMARY KEY, p_id INTEGER REFERENCES p(id), q_id INTEGER REFERENCES q(id)); CREATE TABLE d (id INTEGER PRIMARY KEY, c_id INTEGER REFERENCES c(id));', S)
+    # 5: broken comment (default) only
+    mk(out+"/dflt.db", "CREATE TABLE p (id INTEGER PRIMARY KEY, v TEXT DEFAULT 'aZZA'); CREATE TABLE c (id INTEGER PRIMARY KEY, p_id INTEGER REFERENCES p(id));", S)

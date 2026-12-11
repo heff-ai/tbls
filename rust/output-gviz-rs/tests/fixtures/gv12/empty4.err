@@ -1,0 +1,4 @@
+not well-formed (invalid token) in line 4 
+... <tr><td port="xÿ" align="left"> ...
+in label of node c
+
