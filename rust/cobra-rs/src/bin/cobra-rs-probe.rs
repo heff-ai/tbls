@@ -8,10 +8,21 @@ use std::process::ExitCode;
 use cobra_rs::{Done, Env, JsonOnlyLoader, Outcome, Value};
 
 fn print(done: &Done) -> ExitCode {
-    let mut err = std::io::stderr().lock();
-    let _ = err.write_all(&done.stderr).and_then(|()| err.flush());
-    let mut out = std::io::stdout().lock();
-    let _ = out.write_all(&done.stdout).and_then(|()| out.flush());
+    let err = || {
+        let mut err = std::io::stderr().lock();
+        let _ = err.write_all(&done.stderr).and_then(|()| err.flush());
+    };
+    let out = || {
+        let mut out = std::io::stdout().lock();
+        let _ = out.write_all(&done.stdout).and_then(|()| out.flush());
+    };
+    if done.stdout_first {
+        out();
+        err();
+    } else {
+        err();
+        out();
+    }
     ExitCode::from(done.code)
 }
 

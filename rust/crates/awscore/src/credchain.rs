@@ -244,13 +244,13 @@ pub fn sso_cache_path(cfg: &ClientCfg, key: &str) -> Result<String> {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    Ok(std::path::Path::new(&home)
-        .join(".aws")
-        .join("sso")
-        .join("cache")
-        .join(format!("{h}.json"))
-        .to_string_lossy()
-        .into_owned())
+    Ok(gosys::filepath::join(&[
+        &home,
+        ".aws",
+        "sso",
+        "cache",
+        &format!("{h}.json"),
+    ]))
 }
 
 fn resolve_sso(
@@ -369,21 +369,13 @@ fn login_provider(cfg: &ClientCfg, session: &str, sources: Vec<&'static str>) ->
     if dir.is_empty() {
         let home = crate::awscfg::user_home_dir(&cfg.sources_env)
             .map_err(|_| go("user home dir is blank"))?;
-        dir = std::path::Path::new(&home)
-            .join(".aws")
-            .join("login")
-            .join("cache")
-            .to_string_lossy()
-            .into_owned();
+        dir = gosys::filepath::join(&[&home, ".aws", "login", "cache"]);
     }
     let h: String = sha2::Sha256::digest(session.as_bytes())
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    let path = std::path::Path::new(&dir)
-        .join(format!("{h}.json"))
-        .to_string_lossy()
-        .into_owned();
+    let path = gosys::filepath::join(&[&dir, &format!("{h}.json")]);
     Ok(cached(CredSpec::Login { path, sources }, 0))
 }
 

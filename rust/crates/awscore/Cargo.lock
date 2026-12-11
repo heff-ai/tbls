@@ -55,8 +55,11 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "gcpauth",
+ "getrandom 0.2.17",
  "gohttp",
  "gonet",
+ "goslog",
+ "gosys",
  "hmac 0.12.1",
  "schema-rs",
  "serde_json",
@@ -436,6 +439,7 @@ dependencies = [
  "base64",
  "gojson",
  "gonet",
+ "goslog",
  "rand_core 0.6.4",
  "rsa 0.9.10",
  "schema-rs",
@@ -515,9 +519,17 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "goslog",
  "gosys",
  "libc",
  "nix",
+]
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
 ]
 
 [[package]]

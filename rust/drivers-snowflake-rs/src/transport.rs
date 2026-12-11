@@ -29,6 +29,8 @@ pub struct HttpRequest {
 #[derive(Debug, Clone, Default)]
 pub struct HttpResponse {
     pub status: u16,
+    /// `resp.Status` (`"200 OK"`, as the server's status line gave it).
+    pub status_text: String,
     pub headers: Vec<(String, String)>,
     /// What reading the body gave before `body_err` (all of it when that is `None`).
     pub body: Vec<u8>,
@@ -368,6 +370,7 @@ impl Transport for GoHttp {
         }
         Ok(HttpResponse {
             status: resp.status_code,
+            status_text: resp.status.clone(),
             headers,
             body,
             body_err,
@@ -627,6 +630,7 @@ fn read_response(
     }
     Ok(HttpResponse {
         status,
+        status_text: String::new(),
         headers,
         body,
         body_err: None,

@@ -41,7 +41,7 @@ pub fn connect(
 ) -> Result<Vec<Column>, Error> {
     let lower = module.to_ascii_lowercase();
     let decl = match lower.as_str() {
-        "fts3" | "fts4" => fts3(&tab.name, module, args)?,
+        "fts3" | "fts4" => fts3(schema, &tab.name, module, args)?,
         "fts4aux" => fts4aux(args)?,
         "fts5" => fts5(schema, &tab.name, args, reader)?,
         "fts5vocab" => fts5vocab(args)?,
@@ -491,12 +491,15 @@ fn fts3_tokenizer(spec: &str, module: &str) -> Result<(), Error> {
         }
         "porter" => Ok(()),
         "unicode61" => {
+            // unicodeCreate: tokenchars= and separators= take any characters.
             for a in &args {
                 if !matches!(
                     a.as_slice(),
                     b"remove_diacritics=0" | b"remove_diacritics=1" | b"remove_diacritics=2"
-                ) {
-                    return Err(unsupported(module, "unicode61 tokenizer arguments"));
+                ) && !a.starts_with(b"tokenchars=")
+                    && !a.starts_with(b"separators=")
+                {
+                    return Err(module_error("unknown tokenizer"));
                 }
             }
             Ok(())
@@ -535,7 +538,7 @@ fn fts3_prefix_ok(param: &str) -> bool {
     true
 }
 
-fn fts3(table: &str, module: &str, args: &[String]) -> Result<String, Error> {
+fn fts3(schema: &Schema, table: &str, module: &str, args: &[String]) -> Result<String, Error> {
     let is_fts4 = module.as_bytes().get(3) == Some(&b'4');
     let mut tokenizer_seen = false;
     let mut cols: Vec<&str> = Vec::new();
@@ -588,14 +591,28 @@ fn fts3(table: &str, module: &str, args: &[String]) -> Result<String, Error> {
             cols.push(z);
         }
     }
-    if content.is_some() {
+    let mut content_cols: Vec<String> = Vec::new();
+    if let Some(ct) = &content {
         compress = None;
         uncompress = None;
         if cols.is_empty() {
-            return Err(unsupported(
-                module,
-                "content= without columns reads the content table",
-            ));
+            // fts3ContentColumns: the column names of `SELECT * FROM 'main'.'<content>'`.
+            let Some(t) = schema.find_table(ct) else {
+                return Err(module_error(format!("no such table: main.{ct}")));
+            };
+            if !matches!(t.kind, TabKind::Ordinary) {
+                return Err(unsupported(
+                    module,
+                    "content= without columns reads a view or virtual table",
+                ));
+            }
+            content_cols.extend(t.cols.iter().map(|c| c.name.clone()));
+            if let Some(lid) = &languageid
+                && let Some(j) = content_cols.iter().position(|c| stricmp(c, lid))
+            {
+                content_cols.remove(j);
+            }
+            cols = content_cols.iter().map(String::as_str).collect();
         }
     }
     let mut names: Vec<String> = Vec::new();
@@ -710,7 +727,7 @@ fn fts5(
     let mut content_none = false;
     let mut content_seen = false;
     let mut tokenize_seen = false;
-    let mut trigram_args: Option<usize> = None;
+    let mut trigram_args: Option<Vec<String>> = None;
     let (mut contentless_delete, mut contentless_unindexed, mut columnsize) = (false, false, true);
     let mut content_rowid_seen = false;
     for orig in args {
@@ -801,7 +818,7 @@ fn fts5(
                 let words = fts5_tokenize_words(&arg)
                     .ok_or_else(|| module_error("parse error in tokenize directive"))?;
                 if words.first().is_some_and(|w| stricmp(w, "trigram")) {
-                    trigram_args = Some(words.len() - 1);
+                    trigram_args = Some(words.get(1..).unwrap_or_default().to_vec());
                 }
             } else if is("content") {
                 if content_seen {
@@ -873,8 +890,11 @@ fn fts5(
     if cols.is_empty() {
         return Err(unsupported(M, "no columns"));
     }
-    if trigram_args.is_some_and(|n| n > 0) {
-        return Err(unsupported(M, "trigram tokenizer arguments"));
+    // sqlite3Fts5TokenizerPreload: a trigram tokenizer is created by xConnect (fts5TriCreate).
+    if let Some(args) = &trigram_args
+        && !trigram_args_ok(args)
+    {
+        return Err(module_error("error in tokenizer constructor"));
     }
     // sqlite3Fts5ConfigLoad: the %_config table must answer `SELECT k, v` with version 4 or 5.
     let cfg_name = format!("{table}_config");
@@ -917,6 +937,36 @@ fn fts5(
     }
     sql.push_str(&format!(", {} HIDDEN, rank HIDDEN)", q(table)));
     Ok(sql)
+}
+
+/// `fts5TriCreate`: pairs of `case_sensitive 0|1` and `remove_diacritics 0|1|2`, and
+/// diacritics are only removed from case-folded text.
+fn trigram_args_ok(args: &[String]) -> bool {
+    if args.len() % 2 == 1 {
+        return false;
+    }
+    let (mut fold, mut fold_param) = (true, false);
+    for pair in args.chunks(2) {
+        let (Some(k), Some(v)) = (pair.first(), pair.get(1)) else {
+            return false;
+        };
+        if stricmp(k, "case_sensitive") {
+            match v.as_str() {
+                "0" => fold = true,
+                "1" => fold = false,
+                _ => return false,
+            }
+        } else if stricmp(k, "remove_diacritics") {
+            match v.as_str() {
+                "0" => fold_param = false,
+                "1" | "2" => fold_param = true,
+                _ => return false,
+            }
+        } else {
+            return false;
+        }
+    }
+    !(fold_param && !fold)
 }
 
 /// The words of a `tokenize=` value (`fts5ConfigParseSpecial`), or None on a parse error.
@@ -1090,7 +1140,9 @@ mod tests {
 
     #[test]
     fn fts3_declarations() {
+        let schema = Schema::default();
         let d = fts3(
+            &schema,
             "f3",
             "fts3",
             &["a TEXT".into(), "\"b c\"".into(), "tokenize=simple".into()],
@@ -1100,6 +1152,7 @@ mod tests {
             Some("CREATE TABLE x('a', 'b c',  'f3' HIDDEN, docid HIDDEN, '__langid' HIDDEN)")
         );
         let d = fts3(
+            &schema,
             "f4",
             "fts4",
             &[
@@ -1111,9 +1164,39 @@ mod tests {
         );
         assert!(d.is_ok_and(|s| s.ends_with("'lid' HIDDEN)")));
         assert!(
-            matches!(fts3("f", "fts4", &["foo=1".into()]), Err(Error::Sqlite(m)) if m == "unrecognized parameter: foo=1")
+            matches!(fts3(&schema, "f", "fts4", &["foo=1".into()]), Err(Error::Sqlite(m)) if m == "unrecognized parameter: foo=1")
         );
         assert!(fts3_prefix_ok("2,3") && !fts3_prefix_ok("x"));
+        assert!(
+            matches!(fts3(&schema, "f", "fts4", &["content=nope".into()]), Err(Error::Sqlite(m)) if m == "no such table: main.nope")
+        );
+        assert!(
+            matches!(fts3(&schema, "f", "fts4", &["tokenize=unicode61 \"x=1\"".into()]), Err(Error::Sqlite(m)) if m == "unknown tokenizer")
+        );
+        assert!(
+            fts3(
+                &schema,
+                "f",
+                "fts4",
+                &[
+                    "a".into(),
+                    "tokenize=unicode61 \"tokenchars=.\" \"separators=x\"".into()
+                ]
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn trigram_arguments() {
+        let ok = |a: &[&str]| trigram_args_ok(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert!(ok(&[]));
+        assert!(ok(&["case_sensitive", "1"]));
+        assert!(ok(&["CASE_SENSITIVE", "0", "remove_diacritics", "2"]));
+        assert!(!ok(&["case_sensitive"]));
+        assert!(!ok(&["case_sensitive", "1", "remove_diacritics", "1"]));
+        assert!(!ok(&["case_sensitive", "01"]));
+        assert!(!ok(&["foo", "1"]));
     }
 
     #[test]

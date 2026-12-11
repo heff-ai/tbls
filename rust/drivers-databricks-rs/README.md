@@ -167,7 +167,10 @@ compared.
   GET, ADR-019; the harness leaves Go's 894 flag GETs out and checks the front door sent none,
   and drops Go's `RoundTripper ...` lines when the scenario's flag GET fails with a 5xx):
   1,321 steps, 1,255 identical, 66 declined, 0 different.
-  @@FRONTDOOR@@
+  SDK fixtures (2026-12-10, `--only` the 85 `sdk_*` cases that need no plain-HTTP proxy or
+  Azure/IMDS TLS names, plus the renamed `sdk_m2m_chain_fallthrough`): 1,118 steps, 1,118
+  identical (4 first failed because Go panicked on a full disk, identical on re-run),
+  0 declined, 0 different; the front door sent no feature-flag GET (Go: 1,023).
 - `tests/tools/adversarial.py` (same harness): 17 scenario/environment variants
   frontdoor.py does not cover: host metadata 500 with an API error, HTML 403, `{account_id}`
   templates with and without an account, `{}` and `null` documents; feature flags malformed,

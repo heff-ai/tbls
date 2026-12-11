@@ -191,6 +191,9 @@ ORDER BY idx.indexrelid";
 #[derive(Debug)]
 pub struct Postgres {
     db: Mutex<Conn>,
+    /// database/sql's second pooled connection, opened where Go opens it and held open
+    /// like Go's idle pool (the port runs every query on `db`).
+    pool: Mutex<Vec<Conn>>,
     rs_mode: bool,
 }
 
@@ -206,6 +209,7 @@ impl Postgres {
     pub fn new(db: Conn) -> Self {
         Postgres {
             db: Mutex::new(db),
+            pool: Mutex::new(Vec::new()),
             rs_mode: false,
         }
     }
@@ -293,7 +297,8 @@ impl Postgres {
 
         let table_rows = self.query(QUERY_TABLES, &[])?;
         // Go queries each table while the table list is still open: database/sql opens a
-        // second pooled connection at the first of those queries.
+        // second pooled connection at the first of those queries (and returns its error,
+        // e.g. a role with CONNECTION LIMIT 1).
         let mut second_connection = false;
         for row in &table_rows.rows {
             let sc = Row::new(&table_rows, row, 5)?;
@@ -316,7 +321,11 @@ impl Postgres {
 
             if !second_connection {
                 second_connection = true;
-                self.conn()?.reprint_open_warnings();
+                let second = self.conn()?.open_another()?;
+                self.pool
+                    .lock()
+                    .map_err(|_| unsupported("connection pool lock poisoned"))?
+                    .push(second);
             }
 
             // (materialized) view definition

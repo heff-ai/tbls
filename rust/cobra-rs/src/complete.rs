@@ -683,6 +683,7 @@ fn comp_debug(msg: &[u8], cenv: &CompleteEnv, stderr: &mut Vec<u8>) -> Result<()
                     stdout: Vec::new(),
                     stderr: text,
                     code: 1,
+                    ..Done::default()
                 }));
             }
         }

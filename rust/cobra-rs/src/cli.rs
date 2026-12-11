@@ -100,8 +100,8 @@ fn find(args: &[String]) -> Found {
 fn stdout(text: impl Into<Vec<u8>>, code: u8) -> Outcome {
     Outcome::Done(Done {
         stdout: text.into(),
-        stderr: Vec::new(),
         code,
+        ..Done::default()
     })
 }
 
@@ -220,11 +220,10 @@ fn help_run(parsed: &Parsed) -> Outcome {
     stdout(help(&cmd), 0)
 }
 
-/// The `__complete` command: `MinimumNArgs(1)`, then its `Run`. What it prints before the
-/// directive line's stderr text is written here, in cobra's order (stderr, stdout); the
-/// returned [`Done`] carries the final stderr line.
+/// The `__complete` command: `MinimumNArgs(1)`, then its `Run`. What it prints on stderr
+/// before the completions (`CompErrorln`) is written here; the returned [`Done`] carries the
+/// completions and then the directive line's stderr text (`stdout_first`), in cobra's order.
 fn complete_run(name: &str, args: &[String], env: &Env) -> Outcome {
-    use std::io::Write;
     if args.is_empty() {
         return print_error(env, "requires at least 1 arg(s), only received 0");
     }
@@ -232,18 +231,16 @@ fn complete_run(name: &str, args: &[String], env: &Env) -> Outcome {
         complete::Answer::Decline(r) => Outcome::Decline(r),
         complete::Answer::Done(d) => Outcome::Done(d),
         complete::Answer::Completed(c) => {
-            // fmt.Fprint ignores write errors.
+            // fmt.Fprint ignores write errors (EPIPE on fd 1 or 2 kills).
             if !c.before.is_empty() {
                 goslog::prelude::flush();
-                let mut e = std::io::stderr().lock();
-                let _ = e.write_all(&c.before).and_then(|()| e.flush());
+                gostdio::print(gostdio::Stream::Stderr, &c.before);
             }
-            let mut o = std::io::stdout().lock();
-            let _ = o.write_all(&c.stdout).and_then(|()| o.flush());
             Outcome::Done(Done {
-                stdout: Vec::new(),
+                stdout: c.stdout,
                 stderr: c.after,
-                code: 0,
+                stdout_first: true,
+                ..Done::default()
             })
         }
     }
@@ -259,7 +256,11 @@ fn completion_run(parsed: &Parsed, env: &Env) -> Outcome {
     let script = generate(shell);
     let out = parsed.string("out");
     if out.is_empty() {
-        return stdout(script, 0);
+        return Outcome::Done(Done {
+            stdout: script.into_bytes(),
+            stdout_checked: true,
+            ..Done::default()
+        });
     }
     let path = gopath::clean(&out);
     match create_and_write(&path, script.as_bytes()) {
@@ -269,7 +270,12 @@ fn completion_run(parsed: &Parsed, env: &Env) -> Outcome {
             Ok(text) => print_error(env, &text),
             Err(_) => Outcome::Decline(format!("os.Create {path}: {e}")),
         },
-        Err(CreateError::Write(e)) => Outcome::Decline(format!("write {path}: {e}")),
+        // The generator's `buf.WriteTo(f)` error (a partial write before it stays in the
+        // file): errors.WithStack(*PathError), "write <path>: <errno text>".
+        Err(CreateError::Write(e)) => match gosys::oserror::path_error_any("write", &path, &e) {
+            Ok(text) => print_error(env, &text),
+            Err(_) => Outcome::Decline(format!("write {path}: {e}")),
+        },
     }
 }
 
@@ -310,6 +316,7 @@ fn root_run(args: &[String], env: &Env, loader: &mut dyn SchemaLoader) -> Outcom
             stdout: Vec::new(),
             stderr: text.into_bytes(),
             code: 0,
+            ..Done::default()
         });
     };
     if sub_cmd == "-h" || sub_cmd == "--help" {
@@ -322,6 +329,7 @@ fn root_run(args: &[String], env: &Env, loader: &mut dyn SchemaLoader) -> Outcom
                 stdout: help(&ROOT).into_bytes(),
                 stderr: format!("Error: unknown flag: '{sub_cmd}'\n").into_bytes(),
                 code: 1,
+                ..Done::default()
             });
         }
         return Outcome::Done(Done {
@@ -331,6 +339,7 @@ fn root_run(args: &[String], env: &Env, loader: &mut dyn SchemaLoader) -> Outcom
             )
             .into_bytes(),
             code: 1,
+            ..Done::default()
         });
     };
     match External::prepare(bin, &args[1..], &config_path, &dsn, env, loader) {

@@ -149,7 +149,11 @@ impl Client {
     /// `datasource` calls `os.Setenv`, or a fixed one in tests).
     pub fn connect_env(uri: &str, dns: &srv::Resolver, env: Env) -> Result<Client> {
         check_environment()?;
-        let (opts, mech) = options::new_client(uri, dns)?;
+        let (mut opts, mech) = options::new_client(uri, dns)?;
+        let aws_http = AwsHttp::new(env);
+        if let Some(t) = opts.tls.as_mut() {
+            t.ocsp = Some(crate::ocsp::State::new(aws_http.clone()));
+        }
         if opts.cs.timeout.is_some() {
             return Err(unsupported(
                 "timeoutMS (client-side operation timeouts send varying maxTimeMS values)",
@@ -187,7 +191,7 @@ impl Client {
             lsid: uuid,
             session_used: false,
             dialer: dns.dialer(),
-            aws_http: AwsHttp::new(env),
+            aws_http,
         })
     }
 
@@ -285,16 +289,13 @@ impl Client {
         if let Some(LastError::Unsupported(u) | LastError::Go(u)) = &desc.last_error {
             return Err(unsupported(format!("handshake reply: {u}")));
         }
-        if self
-            .opts
-            .compressors
-            .iter()
-            .any(|c| desc.compression.contains(c))
-        {
-            return Err(unsupported(
-                "a negotiated wire compressor (zlib/snappy/zstd compression is not ported)",
-            ));
-        }
+        // Negotiated here; Go sets it after the authentication steps, which are never
+        // compressed (canCompress).
+        let compressor = crate::compress::negotiate(
+            &self.opts.compressors,
+            &desc.compression,
+            self.opts.zlib_level,
+        );
         if let (Some(cred), Some(mech)) = (&cred, self.mech)
             && desc.kind != ServerKind::RsArbiter
         {
@@ -343,6 +344,7 @@ impl Client {
                 })
             })?;
         }
+        conn.compressor = compressor;
         Ok(AppConn { conn, desc })
     }
 

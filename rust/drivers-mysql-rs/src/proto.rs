@@ -1196,6 +1196,11 @@ impl Conn {
         r
     }
 
+    /// The configuration the connection was opened with.
+    pub fn config(&self) -> &Config {
+        &self.cfg
+    }
+
     /// `mysqlConn.Ping`.
     pub fn ping(&mut self) -> Result<()> {
         let r = self

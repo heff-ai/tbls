@@ -30,6 +30,11 @@ base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 getrandom = { version = "0.2", default-features = false, features = ["std"] }
 # gosnowflake's secret masking of log lines (RE2-compatible patterns).
 regex = { version = "1", default-features = false, features = ["std", "unicode"] }
+# Go 1.27 encoding/json syntax errors and value trees (number literals) with Go's texts.
+gojsonc = { package = "gojson", path = "../crates/gojson" }
+# aws-sdk-go-v2's config, credential chain, IMDS, STS endpoint rules and SigV4
+# (WORKLOAD_IDENTITY with AWS), pure Rust over gohttp.
+awscore = { path = "../crates/awscore" }
 # gzip result chunks (pure-Rust inflate).
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 

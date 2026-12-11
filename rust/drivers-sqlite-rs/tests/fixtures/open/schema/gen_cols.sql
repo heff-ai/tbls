@@ -1,0 +1,9 @@
+PRAGMA page_size=512;
+
+CREATE TABLE g1 (a INTEGER PRIMARY KEY, b TEXT, c TEXT GENERATED ALWAYS AS (upper(b)) VIRTUAL, d INT AS (a*2) STORED, e AS (b || 'x'), f TEXT NOT NULL AS (coalesce(b,'')) STORED CHECK (length(f) < 100));
+CREATE TABLE g2 (id INT PRIMARY KEY, x REAL, y REAL AS (x * 1.5), z AS (json_extract('{"a":1}', '$.a')) VIRTUAL) WITHOUT ROWID;
+CREATE TABLE g3 (id INTEGER PRIMARY KEY, v ANY, w INT AS (id + 1) STORED, t TEXT AS (typeof(v))) STRICT;
+CREATE INDEX g1_c ON g1(c);
+CREATE INDEX g1_expr ON g1(d, upper(b));
+CREATE VIEW gv AS SELECT a, c, d, e FROM g1;
+CREATE TABLE g4 (a INT, b INT GENERATED ALWAYS AS (a) VIRTUAL, c INT AS (b + 1) STORED, FOREIGN KEY (a) REFERENCES g1(a));

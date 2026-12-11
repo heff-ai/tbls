@@ -30,7 +30,9 @@ impl FileState {
                 std::io::ErrorKind::NotFound => FileState::NotExist,
                 std::io::ErrorKind::PermissionDenied => FileState::Permission,
                 // A directory opens in Go; its reads fail, so no line is read.
-                _ if e.raw_os_error() == Some(21) => FileState::Data(Vec::new()),
+                _ if e.raw_os_error() == Some(crate::errno::consts::EISDIR) => {
+                    FileState::Data(Vec::new())
+                }
                 _ => FileState::Other(e.to_string()),
             },
         }

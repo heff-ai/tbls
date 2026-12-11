@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""Generate tests/fixtures/enckeys/: client certificate/key files with encrypted keys
+(tlsCertificateKeyFilePassword) and the DSNs that load them, then record what the Go probe
+(generator/main.go.txt, `datasource.Analyze`) answers for each DSN, one process per DSN (some
+inputs make Go panic).
+
+usage: gen_enckeys.py <crate dir> <go probe> [--rust]   (--rust: compare examples/probe too)
+
+Keys and certificates are generated afresh (python3-cryptography); the ciphertexts follow
+x509.EncryptPEMBlock (RFC 1423) and youmark/pkcs8 (PBES2) byte layouts, written by hand so
+that malformed variants can be built.
+"""
+import datetime, hashlib, json, os, subprocess, sys, urllib.parse, warnings
+warnings.simplefilter("ignore")
+from concurrent.futures import ThreadPoolExecutor
+
+from cryptography import x509
+from cryptography.hazmat.decrepit.ciphers.algorithms import TripleDES
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa, x25519
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from cryptography.x509.oid import NameOID
+
+crate, goprobe = sys.argv[1], sys.argv[2]
+rust = "--rust" in sys.argv
+rel = "tests/fixtures/enckeys"
+out = os.path.join(crate, rel)
+os.makedirs(out, exist_ok=True)
+for f in os.listdir(out):
+    os.remove(os.path.join(out, f))
+
+# ---- DER helpers ---------------------------------------------------------------------------
+def tlv(tag, content):
+    n = len(content)
+    if n < 0x80:
+        return bytes([tag, n]) + content
+    b = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([tag, 0x80 | len(b)]) + b + content
+
+def seq(*parts):
+    return tlv(0x30, b"".join(parts))
+
+def integer(v):
+    if v == 0:
+        return tlv(2, b"\0")
+    if v > 0:
+        b = v.to_bytes((v.bit_length() + 8) // 8, "big")
+    else:
+        b = v.to_bytes((v.bit_length() + 8) // 8, "big", signed=True)
+    return tlv(2, b)
+
+def octets(b):
+    return tlv(4, b)
+
+def oid(dotted):
+    arcs = [int(x) for x in dotted.split(".")]
+    vals = [arcs[0] * 40 + arcs[1]] + arcs[2:]
+    out = b""
+    for v in vals:
+        enc = [v & 0x7F]
+        v >>= 7
+        while v:
+            enc.append(0x80 | (v & 0x7F))
+            v >>= 7
+        out += bytes(reversed(enc))
+    return tlv(6, out)
+
+NULL = b"\x05\x00"
+
+def pem(type_, der, headers=None):
+    import base64
+    s = f"-----BEGIN {type_}-----\n"
+    for k, v in (headers or []):
+        s += f"{k}: {v}\n"
+    if headers:
+        s += "\n"
+    b = base64.b64encode(der).decode()
+    for i in range(0, len(b), 64):
+        s += b[i:i + 64] + "\n"
+    return s + f"-----END {type_}-----\n"
+
+# ---- keys and certificates -----------------------------------------------------------------
+def selfsigned(key, name):
+    subj = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
+    now = datetime.datetime(2026, 1, 1)
+    b = (x509.CertificateBuilder().subject_name(subj).issuer_name(subj)
+         .public_key(key.public_key()).serial_number(1)
+         .not_valid_before(now).not_valid_after(now + datetime.timedelta(days=3650)))
+    alg = None if isinstance(key, ed25519.Ed25519PrivateKey) else hashes.SHA256()
+    return b.sign(key, alg).public_bytes(serialization.Encoding.PEM).decode()
+
+keys = {
+    "rsa": rsa.generate_private_key(65537, 1024),
+    "rsa2k": rsa.generate_private_key(65537, 2048),
+    "ec256": ec.generate_private_key(ec.SECP256R1()),
+    "ec384": ec.generate_private_key(ec.SECP384R1()),
+    "ec521": ec.generate_private_key(ec.SECP521R1()),
+    "ed": ed25519.Ed25519PrivateKey.generate(),
+}
+certs = {k: selfsigned(v, k) for k, v in keys.items()}
+k224 = ec.generate_private_key(ec.SECP224R1())
+k256k1 = ec.generate_private_key(ec.SECP256K1())
+kx = x25519.X25519PrivateKey.generate()
+
+def der(key, fmt):
+    f = {"pkcs8": serialization.PrivateFormat.PKCS8,
+         "trad": serialization.PrivateFormat.TraditionalOpenSSL,
+         "raw": serialization.PrivateFormat.Raw}[fmt]
+    return key.private_bytes(serialization.Encoding.DER, f, serialization.NoEncryption())
+
+# ---- ciphers -------------------------------------------------------------------------------
+def cbc(name, key, iv, data):
+    alg = TripleDES(key) if name in ("des", "3des") else algorithms.AES(key)
+    e = Cipher(alg, modes.CBC(iv)).encryptor()
+    return e.update(data) + e.finalize()
+
+def pad(data, bs, how="pkcs7"):
+    if how == "none":
+        return data[:len(data) // bs * bs]
+    n = bs - len(data) % bs
+    if how == "zero":
+        return data + bytes([0] * n)
+    if how == "big":
+        return data + bytes([bs + 1]) * n if n == bs else data + bytes([n]) * (n - 1) + bytes([bs + 1])
+    if how == "mixed":
+        return data + bytes([n]) * (n - 1) + bytes([n % bs + 1 if n > 1 else 2])
+    return data + bytes([n]) * n
+
+LEGACY = {"DES-CBC": ("des", 8, 8), "DES-EDE3-CBC": ("3des", 24, 8),
+          "AES-128-CBC": ("aes", 16, 16), "AES-192-CBC": ("aes", 24, 16), "AES-256-CBC": ("aes", 32, 16)}
+
+def legacy_key(pw, iv, size):
+    out, d = b"", b""
+    while len(out) < size:
+        d = hashlib.md5(d + pw + iv[:8]).digest()
+        out += d
+    return out[:size]
+
+def legacy(type_, plain, pw, mode="AES-256-CBC", iv=None, padding="pkcs7", dek=None,
+           trunc=0, proc=True, cipher_mode=None):
+    c, ks, bs = LEGACY[cipher_mode or mode]
+    iv = iv if iv is not None else os.urandom(bs)
+    k = legacy_key(pw, iv, ks)
+    if c == "des":
+        k = k  # 8-byte TripleDES key = single DES
+    ct = cbc(c, k, iv, pad(plain, bs, padding))
+    if trunc:
+        ct = ct[:-trunc]
+    headers = ([("Proc-Type", "4,ENCRYPTED")] if proc else []) + [
+        ("DEK-Info", dek if dek is not None else f"{mode},{iv.hex().upper()}")]
+    return pem(type_, ct, headers)
+
+CIPH = {"aes128": ("2.16.840.1.101.3.4.1.2", 16), "aes192": ("2.16.840.1.101.3.4.1.22", 24),
+        "aes256": ("2.16.840.1.101.3.4.1.42", 32), "aes128gcm": ("2.16.840.1.101.3.4.1.6", 16),
+        "aes256gcm": ("2.16.840.1.101.3.4.1.46", 32), "3des": ("1.2.840.113549.3.7", 24)}
+PRF = {"sha1": "1.2.840.113549.2.7", "sha256": "1.2.840.113549.2.9",
+       "sha512": "1.2.840.113549.2.11", "sha224": "1.2.840.113549.2.8"}
+
+def pbes2(plain, pw, ciph="aes256", kdf="pbkdf2", prf="sha256", iters=2048, salt=None,
+          scrypt_params=(1024, 8, 1), iv=None, padding="pkcs7", trunc=0, prf_params=NULL,
+          key_length_field=False, derive_prf=None, kdf_der=None, enc_der=None, outer_oid=None,
+          ciph_oid=None, iv_der=None):
+    salt = salt if salt is not None else os.urandom(8)
+    coid, ks = CIPH.get(ciph, (ciph_oid, 16))
+    coid = ciph_oid or coid
+    bs = 8 if ciph == "3des" else 16
+    iv = iv if iv is not None else os.urandom(bs)
+    if kdf == "pbkdf2":
+        hname = derive_prf or (prf if prf in ("sha1", "sha256") else "sha1")
+        key = hashlib.pbkdf2_hmac(hname, pw, salt, max(iters, 1), ks)
+        fields = [octets(salt), integer(iters)]
+        if key_length_field:
+            fields.append(integer(ks))
+        if prf is not None:
+            fields.append(seq(oid(PRF[prf]), prf_params) if prf_params is not None else seq(oid(PRF[prf])))
+        kdf_alg = seq(oid("1.2.840.113549.1.5.12"), seq(*fields))
+    else:
+        n, r, p = scrypt_params
+        try:
+            key = hashlib.scrypt(pw, salt=salt, n=n, r=r, p=p, dklen=ks, maxmem=2**31 - 1)
+        except Exception:
+            key = b"\0" * ks
+        kdf_alg = seq(oid("1.3.6.1.4.1.11591.4.11"), seq(octets(salt), integer(n), integer(r), integer(p)))
+    if kdf_der is not None:
+        kdf_alg = kdf_der
+    c = "3des" if ciph == "3des" else "aes"
+    full_iv = iv if len(iv) == bs else (iv + b"\0" * bs)[:bs]
+    ct = cbc(c, key, full_iv, pad(plain, bs, padding))
+    if trunc:
+        ct = ct[:-trunc]
+    enc_alg = enc_der if enc_der is not None else seq(oid(coid), iv_der if iv_der is not None else octets(iv))
+    params = seq(kdf_alg, enc_alg)
+    return seq(seq(oid(outer_oid or "1.2.840.113549.1.5.13"), params), octets(ct))
+
+# ---- cases ---------------------------------------------------------------------------------
+cases = []  # (name, file text, password, separate)
+
+def add(name, text, pw="secret", sep=None):
+    cases.append((name, text, pw, sep))
+
+PW = b"secret"
+for kname in ("rsa", "ec256", "ed"):
+    trad = der(keys[kname], "trad" if kname != "ed" else "pkcs8")
+    ttype = {"rsa": "RSA PRIVATE KEY", "ec256": "EC PRIVATE KEY", "ed": "PRIVATE KEY"}[kname]
+    for mode in LEGACY:
+        add(f"legacy_{kname}_{mode}", certs[kname] + legacy(ttype, trad, PW, mode))
+    add(f"legacy_{kname}_wrongpw", certs[kname] + legacy(ttype, trad, PW), "wrong")
+add("legacy_rsa2k_aes", certs["rsa2k"] + legacy("RSA PRIVATE KEY", der(keys["rsa2k"], "trad"), PW))
+add("legacy_ec384", certs["ec384"] + legacy("EC PRIVATE KEY", der(keys["ec384"], "trad"), PW, "AES-128-CBC"))
+add("legacy_ec521", certs["ec521"] + legacy("EC PRIVATE KEY", der(keys["ec521"], "trad"), PW, "DES-EDE3-CBC"))
+for i, pw in enumerate(["x", "secreT", "", "s3cr3t!", "pässwörd"]):
+    add(f"legacy_rsa_pw{i}", certs["rsa"] + legacy("RSA PRIVATE KEY", der(keys["rsa"], "trad"), PW), pw)
+add("legacy_utf8pw", certs["ec256"] + legacy("EC PRIVATE KEY", der(keys["ec256"], "trad"), "pässwörd".encode()), "pässwörd")
+rt = der(keys["rsa"], "trad")
+add("legacy_unknown_mode", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="AES-128-GCM,00112233445566778899AABBCCDDEEFF"))
+add("legacy_lower_mode", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="aes-128-cbc,00112233445566778899AABBCCDDEEFF"))
+add("legacy_no_comma", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="AES-128-CBC"))
+add("legacy_bad_hex", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="AES-128-CBC,0011223344556677g899AABBCCDDEEFF"))
+add("legacy_odd_hex", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="AES-128-CBC,00112233445566778899AABBCCDDEEF"))
+add("legacy_odd_bad_hex", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="AES-128-CBC,00112233445566778899AABBCCDDEEFz"))
+add("legacy_space_hex", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="AES-128-CBC, 00112233445566778899AABBCCDDEEFF"))
+add("legacy_ctrl_hex", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="AES-128-CBC,00\x7f1"))
+add("legacy_empty_iv", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="AES-128-CBC,"))
+add("legacy_short_iv", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="AES-128-CBC,0011223344556677"))
+add("legacy_long_iv_des", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, dek="DES-CBC,00112233445566778899"))
+add("legacy_trunc", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, trunc=3))
+add("legacy_trunc_block", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, trunc=16))
+add("legacy_empty", certs["rsa"] + pem("RSA PRIVATE KEY", b"", [("DEK-Info", "AES-128-CBC,00112233445566778899AABBCCDDEEFF")]))
+for how in ("zero", "big", "mixed", "none"):
+    add(f"legacy_pad_{how}", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW, padding=how))
+add("legacy_no_proctype", certs["ec256"] + legacy("EC PRIVATE KEY", der(keys["ec256"], "trad"), PW, proc=False))
+add("legacy_typed_encrypted", certs["ec256"] + legacy("ENCRYPTED PRIVATE KEY", der(keys["ec256"], "trad"), PW))
+add("legacy_pkcs8_inner", certs["ec256"] + legacy("PRIVATE KEY", der(keys["ec256"], "pkcs8"), PW))
+add("legacy_nopw", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW), "")
+add("legacy_mismatch", certs["ec256"] + legacy("RSA PRIVATE KEY", rt, PW))
+add("legacy_key_first", legacy("RSA PRIVATE KEY", rt, PW) + "text\n" + certs["rsa"])
+add("legacy_text_around", "hello\n" + certs["rsa"] + "between\n" + legacy("RSA PRIVATE KEY", rt, PW) + "after\n")
+add("legacy_two_keys", certs["rsa"] + legacy("RSA PRIVATE KEY", rt, PW) + pem("EC PRIVATE KEY", der(keys["ec256"], "trad")))
+add("legacy_plain_then_enc", certs["ec256"] + pem("EC PRIVATE KEY", der(keys["ec256"], "trad")) + legacy("RSA PRIVATE KEY", rt, PW))
+add("legacy_separate", None, "secret", (certs["rsa"], legacy("RSA PRIVATE KEY", rt, PW)))
+add("legacy_garbage_plain", certs["rsa"] + legacy("RSA PRIVATE KEY", b"not a key at all", PW))
+
+for kname in ("rsa", "ec256", "ec384", "ec521", "ed", "rsa2k"):
+    p8 = der(keys[kname], "pkcs8")
+    add(f"pkcs8_{kname}", certs[kname] + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW)))
+p8 = der(keys["ec256"], "pkcs8")
+c256 = certs["ec256"]
+for ciph in CIPH:
+    add(f"pkcs8_cipher_{ciph}", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, ciph=ciph)))
+add("pkcs8_cipher_des", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, ciph="x", ciph_oid="1.3.14.3.2.7")))
+add("pkcs8_cipher_rc2", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, ciph="x", ciph_oid="1.2.840.113549.3.2")))
+add("pkcs8_cipher_bigarc", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, ciph="x", ciph_oid="2.999.1234567.3")))
+for prf in ("sha1", "sha256", "sha512", "sha224"):
+    add(f"pkcs8_prf_{prf}", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, prf=prf)))
+add("pkcs8_prf_absent", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, prf=None, derive_prf="sha1")))
+add("pkcs8_prf_noparams", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, prf="sha256", prf_params=None)))
+add("pkcs8_keylen_sha1", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, prf="sha256", key_length_field=True, derive_prf="sha1")))
+add("pkcs8_keylen_sha256", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, prf="sha256", key_length_field=True)))
+for it in (0, 1, -5, 100000):
+    add(f"pkcs8_iter_{it}", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, iters=it)))
+add("pkcs8_scrypt", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, kdf="scrypt")))
+add("pkcs8_scrypt_r2p3", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, kdf="scrypt", scrypt_params=(16, 2, 3))))
+for name, prm in (("n1000", (1000, 8, 1)), ("n1", (1, 8, 1)), ("r0", (1024, 0, 1)), ("p0", (1024, 8, 0)),
+                  ("rneg", (1024, -1, 1)), ("big", (1024, 1 << 20, 1 << 10)), ("nhuge", (1 << 62, 8, 1))):
+    add(f"pkcs8_scrypt_{name}", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, kdf="scrypt", scrypt_params=prm)))
+add("pkcs8_wrongpw", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW)), "wrong")
+add("pkcs8_wrongpw_3des", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, ciph="3des")), "Secret")
+add("pkcs8_nopw", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW)), "")
+add("pkcs8_pbes1", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, outer_oid="1.2.840.113549.1.5.3")))
+add("pkcs8_garbage", c256 + pem("ENCRYPTED PRIVATE KEY", b"\x30\x03\x02\x01\x00"))
+add("pkcs8_not_der", c256 + pem("ENCRYPTED PRIVATE KEY", b"hello world"))
+add("pkcs8_nonmin_len", c256 + pem("ENCRYPTED PRIVATE KEY", b"\x30\x81\x05" + b"\x02\x01\x00\x02\x00"))
+good = pbes2(p8, PW)
+add("pkcs8_trailing", c256 + pem("ENCRYPTED PRIVATE KEY", good + b"\x00\x01trailing"))
+add("pkcs8_bad_pbes2_params", c256 + pem("ENCRYPTED PRIVATE KEY",
+    seq(seq(oid("1.2.840.113549.1.5.13"), integer(5)), octets(b"\0" * 16))))
+add("pkcs8_no_pbes2_params", c256 + pem("ENCRYPTED PRIVATE KEY",
+    seq(seq(oid("1.2.840.113549.1.5.13")), octets(b"\0" * 16))))
+add("pkcs8_kdf_unknown", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, kdf_der=seq(oid("1.2.3.4"), NULL))))
+add("pkcs8_kdf_badparams", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, kdf_der=seq(oid("1.2.840.113549.1.5.12"), seq(integer(1), integer(2))))))
+add("pkcs8_kdf_noparams", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, kdf_der=seq(oid("1.2.840.113549.1.5.12")))))
+add("pkcs8_kdf_nonmin_iter", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, kdf_der=seq(oid("1.2.840.113549.1.5.12"), seq(octets(b"saltsalt"), tlv(2, b"\x00\x10"))))))
+add("pkcs8_kdf_big_iter", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, kdf_der=seq(oid("1.2.840.113549.1.5.12"), seq(octets(b"saltsalt"), tlv(2, b"\x01" + b"\0" * 8))))))
+add("pkcs8_kdf_extra", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, kdf_der=seq(oid("1.2.840.113549.1.5.12"), seq(octets(b"saltsalt"), integer(5), seq(oid(PRF["sha1"]), NULL), integer(9))))))
+add("pkcs8_iv_bitstring", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, iv_der=tlv(3, b"\0" + b"\1" * 16))))
+add("pkcs8_iv_missing", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, enc_der=seq(oid(CIPH["aes256"][0])))))
+add("pkcs8_iv_short", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, iv=b"\1" * 8)))
+add("pkcs8_trunc", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW, trunc=5)))
+add("pkcs8_nopad", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8 + b"\0" * (16 - len(p8) % 16), PW, padding="none")))
+add("pkcs8_typed_foo", c256 + pem("FOO ENCRYPTED PRIVATE KEY", pbes2(p8, PW)))
+add("pkcs8_mismatch", certs["rsa"] + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW)))
+add("pkcs8_separate", None, "secret", (c256, pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW))))
+add("pkcs8_key_first", pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW)) + "text\n" + c256)
+add("pkcs8_with_dek", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, PW), [("DEK-Info", "AES-128-CBC,00112233445566778899AABBCCDDEEFF")]))
+add("pkcs8_pw_special", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(p8, "p&ss=w d%".encode())), "p&ss=w d%")
+
+# plaintexts that are not what Go's x509.ParsePKCS8PrivateKey accepts, or accepts oddly
+ec = keys["ec256"]
+nums = ec.private_numbers()
+pub = ec.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+P256 = oid("1.2.840.10045.3.1.7")
+def ec_p8(scalar_bytes, curve=P256, inner=None, version=1, alg_params=True):
+    inner = inner if inner is not None else seq(integer(version), octets(scalar_bytes), tlv(0xa1, tlv(3, b"\0" + pub)))
+    alg = seq(oid("1.2.840.10045.2.1"), curve) if alg_params else seq(oid("1.2.840.10045.2.1"))
+    return seq(integer(0), alg, octets(inner))
+d32 = nums.private_value.to_bytes(32, "big")
+order = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+variants = {
+    "ec_nopub": ec_p8(d32, inner=seq(integer(1), octets(d32))),
+    "ec_wrongpub": ec_p8(d32, inner=seq(integer(1), octets(d32), tlv(0xa1, tlv(3, b"\0" + bytes([4]) + b"\1" * 64)))),
+    "ec_zero": ec_p8(b"\0" * 32),
+    "ec_order": ec_p8(order.to_bytes(32, "big")),
+    "ec_long0": ec_p8(b"\0\0" + d32),
+    "ec_short": ec_p8(d32.lstrip(b"\0")[1:]),
+    "ec_v2": ec_p8(d32, version=2),
+    "ec_inner_curve": ec_p8(d32, inner=seq(integer(1), octets(d32), tlv(0xa0, P256), tlv(0xa1, tlv(3, b"\0" + pub))), alg_params=False),
+    "ec_no_curve": ec_p8(d32, inner=seq(integer(1), octets(d32)), alg_params=False),
+    "ec_k1": der(k256k1, "pkcs8"),
+    "ec_224": der(k224, "pkcs8"),
+    "ec_badbits": ec_p8(d32, inner=seq(integer(1), octets(d32), tlv(0xa1, tlv(3, b"\x08" + pub)))),
+    "x25519": der(kx, "pkcs8"),
+    "ed_null": seq(integer(0), seq(oid("1.3.101.112"), NULL), octets(octets(b"\1" * 32))),
+    "ed_short": seq(integer(0), seq(oid("1.3.101.112")), octets(octets(b"\1" * 31))),
+    "unknown_alg": seq(integer(0), seq(oid("1.2.3.4.5")), octets(b"\1" * 32)),
+    "pkcs1_plain": der(keys["rsa"], "trad"),
+    "sec1_plain": der(ec, "trad"),
+}
+for name, plain in variants.items():
+    add(f"plain_{name}", c256 + pem("ENCRYPTED PRIVATE KEY", pbes2(plain, PW)))
+rn = keys["rsa"].private_numbers()
+def rsa_p8(n=rn.public_numbers.n, e=rn.public_numbers.e, d=rn.d, p=rn.p, q=rn.q, dp=rn.dmp1, dq=rn.dmq1,
+           qi=rn.iqmp, version=0, crt=True, extra=b""):
+    fields = [integer(version), integer(n), integer(e), integer(d), integer(p), integer(q)]
+    if crt:
+        fields += [integer(dp), integer(dq), integer(qi)]
+    return seq(integer(0), seq(oid("1.2.840.113549.1.1.1"), NULL), octets(seq(*fields) + extra))
+rv = {
+    "rsa_ok": rsa_p8(),
+    "rsa_v1": rsa_p8(version=1),
+    "rsa_v2": rsa_p8(version=2),
+    "rsa_nocrt": rsa_p8(crt=False),
+    "rsa_baddp": rsa_p8(dp=rn.dmp1 + 2),
+    "rsa_badqi": rsa_p8(qi=(rn.iqmp + 1) % rn.p),
+    "rsa_e3": rsa_p8(e=3),
+    "rsa_e_even": rsa_p8(e=65538),
+    "rsa_e_neg": rsa_p8(e=-3),
+    "rsa_e_big": rsa_p8(e=(1 << 31) + 1),
+    "rsa_d_neg": rsa_p8(d=-5),
+    "rsa_swapped": rsa_p8(p=rn.q, q=rn.p, dp=rn.dmq1, dq=rn.dmp1, qi=pow(rn.p, -1, rn.q)),
+    "rsa_trailing": rsa_p8(extra=b"\0"),
+    "rsa_n_even": rsa_p8(n=rn.public_numbers.n + 1),
+}
+crsa = certs["rsa"]
+for name, plain in rv.items():
+    add(f"plain_{name}", crsa + pem("ENCRYPTED PRIVATE KEY", pbes2(plain, PW)))
+
+# ---- write files and DSNs ------------------------------------------------------------------
+dsns = []
+for i, (name, text, pw, sep) in enumerate(cases):
+    q = f"&tlsCertificateKeyFilePassword={urllib.parse.quote(pw, safe='')}" if pw != "" else ""
+    if sep:
+        cf, kf = f"{i:03d}_{name}.crt", f"{i:03d}_{name}.key"
+        open(os.path.join(out, cf), "w").write(sep[0])
+        open(os.path.join(out, kf), "w").write(sep[1])
+        files = f"tlsCertificateFile={rel}/{cf}&tlsPrivateKeyFile={rel}/{kf}"
+    else:
+        f = f"{i:03d}_{name}.pem"
+        open(os.path.join(out, f), "w").write(text)
+        files = f"tlsCertificateKeyFile={rel}/{f}"
+    dsns.append(f"mongodb://127.0.0.1:1/test?tls=true&{files}{q}&serverSelectionTimeoutMS=100")
+open(os.path.join(out, "dsns.txt"), "w").write("\n".join(dsns) + "\n")
+
+def run(cmd, dsn):
+    p = subprocess.run(cmd + [dsn], capture_output=True, text=True, timeout=300, cwd=crate)
+    if p.returncode != 0:
+        line = next((l for l in p.stderr.splitlines() if l.startswith("panic")), p.stderr[:200])
+        return {"panic": line}
+    return {"error": json.loads(p.stdout)[0].get("error")}
+
+with ThreadPoolExecutor(8) as ex:
+    gos = list(ex.map(lambda d: run([goprobe, "analyze"], d), dsns))
+json.dump([{"dsn": d, **g} for d, g in zip(dsns, gos)], open(os.path.join(out, "expected.json"), "w"),
+          indent=1, ensure_ascii=False)
+open(os.path.join(out, "expected.json"), "a").write("\n")
+if rust:
+    rs = os.path.join(crate, "target/debug/examples/probe")
+    with ThreadPoolExecutor(8) as ex:
+        rss = list(ex.map(lambda d: run([rs], d), dsns))
+    same = diff = unsup = 0
+    for d, g, r in zip(dsns, gos, rss):
+        re_ = r.get("error") or ""
+        if re_.startswith("UNSUPPORTED"):
+            unsup += 1
+            print("UNSUP", d.split("/")[-1][:60], "|", re_[:100], "| go:", g)
+        elif g == r:
+            same += 1
+        else:
+            diff += 1
+            print("DIFF", d, "\n  go:", g, "\n  rs:", r)
+    print("same", same, "diff", diff, "unsupported", unsup)
+print(len(dsns), "cases")

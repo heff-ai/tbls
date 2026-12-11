@@ -13,7 +13,9 @@
 pub mod arrow;
 pub mod auth;
 pub mod config;
+pub mod credcache;
 pub mod conn;
+pub mod convert;
 pub mod db;
 pub mod env;
 pub mod errors;
@@ -22,12 +24,15 @@ pub mod gojson;
 pub mod gostrconv;
 pub mod jwt;
 pub mod log;
+pub mod oauth;
+pub mod okta;
 pub mod responses;
 pub mod rest;
 pub mod rng;
 pub mod snowflake;
 pub mod transport;
 pub mod tz;
+pub mod wif;
 #[cfg(windows)]
 pub mod winreg;
 

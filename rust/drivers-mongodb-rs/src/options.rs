@@ -38,6 +38,9 @@ pub struct Tls {
     pub config: gohttp::tls::Config,
     /// `DisableOCSPEndpointCheck`.
     pub disable_ocsp_endpoint_check: bool,
+    /// The client's OCSP cache and HTTP client (set by `Client::connect_env`; `None`: OCSP
+    /// verification declines).
+    pub ocsp: Option<std::sync::Arc<crate::ocsp::State>>,
 }
 
 /// What the port needs from `ClientOptions` after `ApplyURI`.
@@ -134,7 +137,7 @@ fn add_client_cert_from_bytes(
     password: &str,
 ) -> Result<()> {
     let mut cert_blocks: Vec<&[u8]> = Vec::new();
-    let mut key_blocks: Vec<&[u8]> = Vec::new();
+    let mut key_blocks: Vec<std::borrow::Cow<'_, [u8]>> = Vec::new();
     let mut first_cert: Option<Vec<u8>> = None;
     let mut remaining: &[u8] = data;
     let mut start = 0usize;
@@ -151,21 +154,27 @@ fn add_client_cert_from_bytes(
             }
             start += b.len();
         } else if block.type_.ends_with("PRIVATE KEY") {
-            let encrypted = block.headers.contains_key("DEK-Info")
-                || block.type_.contains("ENCRYPTED PRIVATE KEY");
+            let dek = block.headers.get("DEK-Info");
+            let encrypted = dek.is_some() || block.type_.contains("ENCRYPTED PRIVATE KEY");
             if encrypted {
                 if password.is_empty() {
                     return Err(Error::Go(
                         "no password provided to decrypt private key".into(),
                     ));
                 }
-                return Err(unsupported(
-                    "an encrypted client private key (x509.DecryptPEMBlock / PKCS#8 PBES2)",
-                ));
+                // x509.DecryptPEMBlock / pkcs8.ParsePKCS8PrivateKey, then pem.Encode of the
+                // plaintext under the block's own type.
+                let key = match dek {
+                    Some(dek) => crate::pemkey::decrypt_pem_block(dek, &block.bytes, password.as_bytes())?,
+                    None => crate::pemkey::decrypt_pkcs8(&block.bytes, password.as_bytes())?,
+                };
+                key_blocks.push(crate::pemkey::pem_encode(&block.type_, &key).into());
+                start = end;
+            } else {
+                let b = data.get(start..end).unwrap_or_default();
+                key_blocks.push(b.into());
+                start += b.len();
             }
-            let b = data.get(start..end).unwrap_or_default();
-            key_blocks.push(b);
-            start += b.len();
         }
     }
     if cert_blocks.is_empty() {
@@ -175,7 +184,7 @@ fn add_client_cert_from_bytes(
         return Err(Error::Go("failed to find PRIVATE KEY".into()));
     }
     let certs = cert_blocks.join(&b'\n');
-    let keys = key_blocks.join(&b'\n');
+    let keys = key_blocks.iter().map(|k| k.as_ref()).collect::<Vec<&[u8]>>().join(&b'\n');
     let cert = gohttp::tls::x509_key_pair(&certs, &keys).map_err(from_gohttp)?;
     cfg.certificates.push(cert);
     if let Some(der) = first_cert
@@ -326,6 +335,7 @@ pub fn apply_uri(uri_text: &str, dns: &srv::Resolver) -> (Option<ClientOptions>,
         o.tls = Some(Tls {
             config: cfg,
             disable_ocsp_endpoint_check: false,
+            ocsp: None,
         });
     }
     if let Some(l) = cs.zlib_level {
@@ -435,13 +445,17 @@ pub enum Mechanism {
 pub fn create_authenticator(cred: &Credential) -> Result<Mechanism> {
     let wrap = |m: String| Error::Go(format!("error creating authenticator: {m}"));
     // newScramSHA256Authenticator (also inside the default authenticator) SASLprep's the
-    // password here; only passwords SASLprep keeps as they are are ported.
+    // password here.
     if matches!(cred.mechanism.as_str(), "" | "SCRAM-SHA-256")
-        && !cred.password.chars().all(crate::scram::saslprep_identity)
+        && let Err(f) = crate::saslprep::prepare(&cred.password)
     {
-        return Err(unsupported(
-            "SASLprep of a password with characters outside printable ASCII and Latin letters",
-        ));
+        return Err(match f {
+            crate::saslprep::Failure::Unsupported(u) => unsupported(u),
+            crate::saslprep::Failure::Go(e) if cred.mechanism.is_empty() => wrap(format!(
+                "failed to create internal authenticator: error SASLprepping password: {e}"
+            )),
+            crate::saslprep::Failure::Go(e) => wrap(format!("error SASLprepping password: {e}")),
+        });
     }
     match cred.mechanism.as_str() {
         "" => Ok(Mechanism::Default),

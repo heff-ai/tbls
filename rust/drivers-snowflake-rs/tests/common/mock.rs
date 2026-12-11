@@ -14,8 +14,11 @@
 //! - `posts`: responses by path for other POSTs (`/telemetry/send`, `/session`,
 //!   `/session/token-request`, `/session/heartbeat`).
 //!
-//! A response is `{status, body (JSON value) | body_text | body_b64, headers, gzip}`;
-//! `$BASE$` in texts becomes `http://127.0.0.1:<port>`.
+//! A response is `{status, body (JSON value) | body_text | body_b64, headers, gzip,
+//! content_type, truncate}`; `$BASE$` in texts becomes `http://127.0.0.1:<port>`.
+//! `content_type` replaces the default `application/json` (`""`: no Content-Type);
+//! `truncate: n` announces `n` more bytes than it sends, then closes the connection (the
+//! client's body read fails); `cut: n` sends only the first `n` bytes of the body that way.
 
 #![allow(dead_code)]
 
@@ -48,12 +51,9 @@ fn pick(list: &Value, n: usize) -> Option<&Value> {
     a.get(n.min(a.len() - 1))
 }
 
-fn render(
-    resp: &Value,
-    base: &str,
-    login: usize,
-    sid_base: i64,
-) -> (u16, Vec<(String, String)>, Vec<u8>) {
+type Rendered = (u16, Vec<(String, String)>, Vec<u8>, usize);
+
+fn render(resp: &Value, base: &str, login: usize, sid_base: i64) -> Rendered {
     let status = resp.get("status").and_then(Value::as_u64).unwrap_or(200) as u16;
     let mut body: Vec<u8> = if let Some(b) = resp.get("body") {
         let mut s = serde_json::to_string(b).unwrap_or_default();
@@ -70,7 +70,11 @@ fn render(
     } else {
         Vec::new()
     };
-    let mut headers = vec![("Content-Type".to_string(), "application/json".to_string())];
+    let mut headers = match resp.get("content_type").and_then(Value::as_str) {
+        Some("") => Vec::new(),
+        Some(ct) => vec![("Content-Type".to_string(), ct.to_string())],
+        None => vec![("Content-Type".to_string(), "application/json".to_string())],
+    };
     if let Some(Value::Array(hs)) = resp.get("headers") {
         for h in hs {
             if let (Some(k), Some(v)) = (
@@ -85,7 +89,13 @@ fn render(
         body = gzip(&body);
         headers.push(("Content-Encoding".to_string(), "gzip".to_string()));
     }
-    (status, headers, body)
+    let mut truncate = resp.get("truncate").and_then(Value::as_u64).unwrap_or(0) as usize;
+    if let Some(cut) = resp.get("cut").and_then(Value::as_u64) {
+        let cut = (cut as usize).min(body.len());
+        truncate += body.len() - cut;
+        body.truncate(cut);
+    }
+    (status, headers, body, truncate)
 }
 
 /// A stored gzip member (no compression), enough for clients that inflate.
@@ -135,7 +145,7 @@ fn handle(
     method: &str,
     target: &str,
     body: &[u8],
-) -> (u16, Vec<(String, String)>, Vec<u8>) {
+) -> Rendered {
     let path = target.split('?').next().unwrap_or("");
     let sid_base = scenario
         .get("sid_base")
@@ -264,7 +274,8 @@ fn serve_conn(
         if delay > 0 {
             std::thread::sleep(std::time::Duration::from_millis(delay));
         }
-        let (status, hs, out) = handle(&scenario, &state, &base, &method, &target, &body);
+        let (status, hs, out, truncate) =
+            handle(&scenario, &state, &base, &method, &target, &body);
         if status == 0 {
             // Close without answering.
             return;
@@ -273,10 +284,15 @@ fn serve_conn(
         for (k, v) in &hs {
             resp.push_str(&format!("{k}: {v}\r\n"));
         }
-        resp.push_str(&format!("Content-Length: {}\r\n\r\n", out.len()));
+        resp.push_str(&format!("Content-Length: {}\r\n\r\n", out.len() + truncate));
         let mut bytes = resp.into_bytes();
         bytes.extend_from_slice(&out);
         if w.write_all(&bytes).is_err() {
+            return;
+        }
+        if truncate > 0 {
+            let _ = w.flush();
+            let _ = w.shutdown(std::net::Shutdown::Both);
             return;
         }
     }
@@ -285,6 +301,8 @@ fn serve_conn(
 fn reason(s: u16) -> &'static str {
     match s {
         200 => "OK",
+        400 => "Bad Request",
+        401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
         500 => "Internal Server Error",

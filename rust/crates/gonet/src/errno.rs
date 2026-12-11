@@ -18,5 +18,5 @@ pub mod consts {
             )*
         };
     }
-    c!(EINVAL, EMFILE);
+    c!(EINVAL, EISDIR, EMFILE);
 }

@@ -1,5 +1,5 @@
-//! The one windows call this crate makes: `FormatMessageW`, with exactly the arguments Go's
-//! `syscall.Errno.error()` passes (`syscall_windows.go`, Go 1.27.3).
+//! The windows calls this crate makes, with exactly Go 1.27.3's arguments: `FormatMessageW`
+//! (`syscall.Errno.error()`, `syscall_windows.go`) and `MoveFileExW` (`os.Rename`).
 
 use windows_sys::Win32::System::Diagnostics::Debug::{
     FORMAT_MESSAGE_ARGUMENT_ARRAY, FORMAT_MESSAGE_FROM_SYSTEM, FORMAT_MESSAGE_IGNORE_INSERTS,
@@ -47,4 +47,26 @@ pub(crate) fn errno_error(code: u32) -> String {
     let s = buf.get(..n).unwrap_or_default();
     let end = s.iter().position(|&c| c == 0).unwrap_or(s.len());
     String::from_utf16_lossy(s.get(..end).unwrap_or_default())
+}
+
+/// `MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING)` (Go's `os.Rename` on windows, for paths
+/// `fixLongPath` leaves alone). A NUL byte fails as `UTF16PtrFromString` does (`EINVAL`, as an
+/// `InvalidInput` error without an OS code).
+pub(crate) fn move_file_ex_replace(from: &str, to: &str) -> std::io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_REPLACE_EXISTING, MoveFileExW};
+    fn wide(s: &str) -> std::io::Result<Vec<u16>> {
+        if s.contains('\0') {
+            return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput));
+        }
+        Ok(s.encode_utf16().chain(std::iter::once(0)).collect())
+    }
+    let (f, t) = (wide(from)?, wide(to)?);
+    // SAFETY: both pointers are NUL-terminated UTF-16 strings that outlive the call.
+    #[allow(unsafe_code)]
+    let ok = unsafe { MoveFileExW(f.as_ptr(), t.as_ptr(), MOVEFILE_REPLACE_EXISTING) };
+    if ok == 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
 }

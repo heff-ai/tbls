@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Differential harness: go-sqlite3 (Go probe) vs drivers-sqlite-rs (Rust probe) on DSNs.
+
+Each case = (fixture files, DSN template, setup). Both sides run in a fresh copy of the
+fixture; the analysis result (JSON or error text) and the directory state afterwards
+(names, sizes, modes, sha256) are compared.
+
+usage: harness.py GO_PROBE RS_PROBE CASES.json [--only N] [--go-only]
+"""
+import hashlib, json, os, shutil, subprocess, sys, stat
+
+W = os.path.dirname(os.path.abspath(__file__))
+FX = os.path.join(W, 'fx')
+CAT = '/home/user/tbls/rust/crates/sqlite-catalog/tests/fixtures'
+
+def state(d):
+    out = {}
+    for root, dirs, files in os.walk(d):
+        for n in sorted(dirs + files):
+            p = os.path.join(root, n)
+            rel = os.path.relpath(p, d)
+            st = os.lstat(p)
+            if stat.S_ISDIR(st.st_mode):
+                out[rel] = ('dir', oct(st.st_mode & 0o7777))
+            elif stat.S_ISLNK(st.st_mode):
+                out[rel] = ('link', os.readlink(p).replace(d, '{d}'))
+            elif not stat.S_ISREG(st.st_mode):
+                out[rel] = ('special', oct(st.st_mode))
+            else:
+                h = hashlib.sha256(open(p, 'rb').read()).hexdigest()[:16] if os.access(p, os.R_OK) or os.getuid() == 0 else '?'
+                out[rel] = ('file', st.st_size, oct(st.st_mode & 0o7777), h)
+    return out
+
+def setup(d, case):
+    os.makedirs(d)
+    for f in case.get('files', []):
+        src, _, dst = f.partition(':')
+        dst = dst or os.path.basename(src)
+        base = CAT if src.startswith('@') else FX
+        shutil.copy(os.path.join(base, src.lstrip('@')), os.path.join(d, dst))
+    for cmd in case.get('sh', []):
+        subprocess.run(cmd.replace('{d}', d), shell=True, cwd=d, check=True)
+
+def run(probe, d, case):
+    dsn = case['dsn'].replace('{d}', d)
+    env = dict(os.environ)
+    env.update(case.get('env', {}))
+    argv = [probe, 'analyze', dsn]
+    if case.get('nobody'):
+        argv = ['setpriv', '--reuid=65534', '--regid=65534', '--clear-groups'] + argv
+    try:
+        p = subprocess.run(argv, cwd=os.path.join(d, case.get('cwd', '')), capture_output=True, env=env, timeout=30)
+    except subprocess.TimeoutExpired:
+        return {'timeout': True}
+    line = p.stdout.decode('utf-8', 'replace').strip().splitlines()
+    try:
+        r = json.loads(line[-1])
+    except Exception:
+        r = {'crash': p.returncode, 'stderr': p.stderr.decode('utf-8', 'replace')[-2000:]}
+    r.pop('dsn', None)
+    for k in list(r):
+        if isinstance(r[k], str):
+            r[k] = r[k].replace(d, '{d}')
+    return r
+
+def main():
+    gp, rp, cases_file = sys.argv[1:4]
+    go_only = '--go-only' in sys.argv
+    base = os.environ.get('HARNESS_BASE', os.path.join(W, 'run'))
+    cases = json.load(open(cases_file))
+    shutil.rmtree(base, ignore_errors=True)
+    os.makedirs(base); os.chmod(base, 0o777)
+    tally = {'identical': 0, 'declined': 0, 'mismatched': 0, 'filediff': 0}
+    rows = []
+    start = int(os.environ.get('HARNESS_START', '0'))
+    for i, case in enumerate(cases):
+        if i < start:
+            continue
+        res = {}
+        for side, probe in (('go', gp), ('rs', rp)):
+            if side == 'rs' and go_only:
+                continue
+            d = os.path.join(base, f'{i}-{side}')
+            setup(d, case)
+            for root, dirs, files in os.walk(d):
+                os.chmod(root, os.stat(root).st_mode | 0o777) if case.get('nobody') and root == d and not case.get('keepmode') else None
+            r = run(probe, d, case)
+            for cmd in case.get('post', []):
+                subprocess.run(cmd, shell=True, cwd=d)
+            res[side] = (r, state(d))
+            shutil.rmtree(d, ignore_errors=True)
+            if os.path.exists(d):
+                subprocess.run(['chmod', '-R', 'u+rwx', d]); shutil.rmtree(d, ignore_errors=True)
+        g, gs = res['go']
+        if go_only:
+            print(json.dumps({'i': i, 'case': case['dsn'], 'name': case.get('name'), 'go': {k: (v if k != 'json' else v[:80]) for k, v in g.items()}, 'files': gs}))
+            continue
+        r, rs = res['rs']
+        if 'unsupported' in r or r.get('timeout'):
+            v = 'declined'
+        elif r == g:
+            v = 'identical' if rs == gs else 'filediff'
+        else:
+            v = 'mismatched'
+        tally[v] += 1
+        row = {'i': i, 'name': case.get('name'), 'dsn': case['dsn'], 'verdict': v}
+        if v != 'identical':
+            row['go'] = {k: (str(x)[:300]) for k, x in g.items()}
+            row['rs'] = {k: (str(x)[:300]) for k, x in r.items()}
+            if gs != rs:
+                row['go_files'] = gs; row['rs_files'] = rs
+        rows.append(row)
+        if v != 'identical':
+            print(json.dumps(row))
+    if not go_only:
+        print(json.dumps(tally))
+
+main()

@@ -301,6 +301,7 @@ dependencies = [
  "getrandom 0.4.4",
  "gohttp",
  "gonet",
+ "goslog",
  "hmac",
  "md-5",
  "regex",
@@ -477,9 +478,17 @@ version = "0.1.0"
 name = "gonet"
 version = "0.1.0"
 dependencies = [
+ "goslog",
  "gosys",
  "libc",
  "nix",
+]
+
+[[package]]
+name = "goslog"
+version = "0.1.0"
+dependencies = [
+ "gojson",
 ]
 
 [[package]]

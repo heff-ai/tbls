@@ -54,7 +54,10 @@
 //! (...)` messages; when the schema cannot be loaded every statement fails with that message,
 //! as with SQLite. The reader takes no file locks; it re-reads the header change counter and
 //! the WAL and journal sizes after loading and answers `Unsupported` if a writer changed them
-//! meanwhile. Parsing and view resolution run on a thread with a large stack (nesting as deep
+//! meanwhile (whether another process holds SQLite's locks is the caller's check; the tbls
+//! driver makes it). [`Database::open_with`] reads the file as a connection opened with
+//! [`OpenOptions`]: read-only (a hot journal is then `attempt to write a readonly
+//! database`) or `immutable=1` (the database file alone, without `-wal` or `-journal`). Parsing and view resolution run on a thread with a large stack (nesting as deep
 //! as SQLite accepts never depends on the caller's stack).
 
 #![forbid(unsafe_code)]

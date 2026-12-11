@@ -27,6 +27,12 @@ pub fn init() -> Result<(), String> {
             return Err("DATABRICKS_LOG_LEVEL with a local time zone the port cannot read".into());
         }
     }
+    // Go writes them during package init, before anything else: with fd 2 a broken pipe it
+    // dies of SIGPIPE here; any other outcome of that write is the same when they are written
+    // later.
+    if !lines.is_empty() {
+        gostdio::probe(gostdio::Stream::Stderr);
+    }
     goslog::prelude::set(lines);
     Ok(())
 }

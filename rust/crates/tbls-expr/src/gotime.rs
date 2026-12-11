@@ -220,11 +220,12 @@ fn tzset(s: &str, last_tx_sec: i64, sec: i64) -> Option<(String, i64, i64, i64, 
     if !rest.is_empty() {
         return None;
     }
+    // Go's int64 arithmetic wraps (a debug build would panic on the far ends of the range).
     let (year, yday) = abs_days_year_yday(abs_seconds_days(
-        (sec + (UNIX_TO_INTERNAL + INTERNAL_TO_ABSOLUTE)) as u64,
+        sec.wrapping_add(UNIX_TO_INTERNAL + INTERNAL_TO_ABSOLUTE) as u64,
     ));
     let ysec = (yday - 1) * SECONDS_PER_DAY + sec % SECONDS_PER_DAY;
-    let ystart = sec - ysec;
+    let ystart = sec.wrapping_sub(ysec);
     let mut start_sec = tzrule_time(year, &start_rule, std_offset);
     let mut end_sec = tzrule_time(year, &end_rule, dst_offset);
     let (mut dst_is_dst, mut std_is_dst) = (true, false);
@@ -235,21 +236,27 @@ fn tzset(s: &str, last_tx_sec: i64, sec: i64) -> Option<(String, i64, i64, i64, 
         std::mem::swap(&mut std_is_dst, &mut dst_is_dst);
     }
     if ysec < start_sec {
-        Some((std_name, std_offset, ystart, start_sec + ystart, std_is_dst))
+        Some((
+            std_name,
+            std_offset,
+            ystart,
+            start_sec.wrapping_add(ystart),
+            std_is_dst,
+        ))
     } else if ysec >= end_sec {
         Some((
             std_name,
             std_offset,
-            end_sec + ystart,
-            ystart + 365 * SECONDS_PER_DAY,
+            end_sec.wrapping_add(ystart),
+            ystart.wrapping_add(365 * SECONDS_PER_DAY),
             std_is_dst,
         ))
     } else {
         Some((
             dst_name,
             dst_offset,
-            start_sec + ystart,
-            end_sec + ystart,
+            start_sec.wrapping_add(ystart),
+            end_sec.wrapping_add(ystart),
             dst_is_dst,
         ))
     }
@@ -3031,11 +3038,16 @@ fn errno_text(e: &std::io::Error) -> String {
     }
 }
 
+/// `err == syscall.ENOENT` (the running OS's number; `ERROR_FILE_NOT_FOUND` on windows).
+fn is_enoent(e: &std::io::Error) -> bool {
+    e.raw_os_error().map(i64::from) == Some(gosys::errno::consts::ENOENT)
+}
+
 fn read_file(name: &str) -> Result<Vec<u8>, LoadErr> {
     use std::io::Read;
     let mut f = match std::fs::File::open(name) {
         Ok(f) => f,
-        Err(e) if e.raw_os_error() == Some(2) => return Err(LoadErr::NotFound),
+        Err(e) if is_enoent(&e) => return Err(LoadErr::NotFound),
         Err(e) => return Err(LoadErr::Msg(errno_text(&e))),
     };
     let mut ret = Vec::new();
@@ -3046,7 +3058,7 @@ fn read_file(name: &str) -> Result<Vec<u8>, LoadErr> {
             Ok(n) => ret.extend_from_slice(&buf[..n]),
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(e) => {
-                if e.raw_os_error() == Some(2) {
+                if is_enoent(&e) {
                     return Err(LoadErr::NotFound);
                 }
                 return Err(LoadErr::Msg(errno_text(&e)));
@@ -3131,7 +3143,7 @@ fn load_tzinfo_from_dir_or_zip(dir: &str, name: &str) -> Result<Vec<u8>, LoadErr
     if dir.len() > 4 && dir.ends_with(".zip") {
         let data = match std::fs::read(dir) {
             Ok(d) => d,
-            Err(e) if e.raw_os_error() == Some(2) => return Err(LoadErr::NotFound),
+            Err(e) if is_enoent(&e) => return Err(LoadErr::NotFound),
             Err(e) => return Err(LoadErr::Msg(errno_text(&e))),
         };
         return zip_lookup(&data, name.as_bytes(), dir);

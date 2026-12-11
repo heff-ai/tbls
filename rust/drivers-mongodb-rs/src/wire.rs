@@ -1,7 +1,7 @@
 //! The MongoDB wire protocol as mongo-go-driver v1.17.10 speaks it: dialing (TCP through
 //! `gonet`, TLS through `gohttp`), the legacy `OP_QUERY` hello of the initial handshake with
-//! the client metadata document, `OP_MSG` commands, and their replies. No compression (a
-//! negotiated compressor is declined by the caller).
+//! the client metadata document, `OP_MSG` commands, and their replies, `OP_COMPRESSED` once a
+//! compressor is negotiated (`crate::compress`).
 
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -15,6 +15,7 @@ use crate::options::{Tls, from_gohttp};
 const OP_REPLY: i32 = 1;
 const OP_QUERY: i32 = 2004;
 const OP_MSG: i32 = 2013;
+const OP_COMPRESSED: i32 = 2012;
 /// Largest reply accepted (MongoDB's maxMessageSizeBytes is 48 MB).
 const MAX_MESSAGE: usize = 64 * 1024 * 1024;
 /// `wiremessage.SecondaryOK`.
@@ -123,7 +124,15 @@ pub fn dial(
     let conn = gohttp::tls::client_detailed(gohttp::tls::TcpConn::new(tcp), &cfg, deadline)
         .map_err(|h| from_gohttp(h.error))?;
     if !cfg.insecure_skip_verify {
-        crate::der::ocsp_check(&conn.peer_certificates(), tls.disable_ocsp_endpoint_check)?;
+        let Some(state) = &tls.ocsp else {
+            return Err(Error::Unsupported("OCSP verification without a client".into()));
+        };
+        crate::ocsp::verify(
+            state,
+            &conn.verified_chains(),
+            &conn.ocsp_response(),
+            tls.disable_ocsp_endpoint_check,
+        )?;
     }
     Ok(Box::new(conn))
 }
@@ -322,6 +331,8 @@ pub struct Conn {
     stream: Box<dyn Stream>,
     /// The address it was dialed for.
     pub addr: String,
+    /// The compressor negotiated in the handshake.
+    pub compressor: Option<crate::compress::Compressor>,
 }
 
 impl Conn {
@@ -330,6 +341,7 @@ impl Conn {
         Conn {
             stream,
             addr: addr.to_string(),
+            compressor: None,
         }
     }
 
@@ -359,6 +371,16 @@ impl Conn {
         }
         let mut body = vec![0u8; len - 16];
         self.stream.read_exact(&mut body).map_err(io_unsupported)?;
+        if op == OP_COMPRESSED {
+            // originalOpcode, uncompressedSize, compressorId, compressedMessage
+            if body.len() < 9 {
+                return Err(Error::Unsupported("a malformed OP_COMPRESSED reply".into()));
+            }
+            let orig = i32::from_le_bytes([body[0], body[1], body[2], body[3]]);
+            let size = i32::from_le_bytes([body[4], body[5], body[6], body[7]]);
+            let body = crate::compress::decompress(body[8], size, &body[9..])?;
+            return Ok((orig, body));
+        }
         Ok((op, body))
     }
 
@@ -409,6 +431,27 @@ impl Conn {
         msg.extend_from_slice(&0u32.to_le_bytes());
         msg.push(0);
         msg.extend_from_slice(&body);
+        let name = cmd.0.first().map(|(k, _)| k.as_slice()).unwrap_or_default();
+        if let Some(c) = self.compressor
+            && crate::compress::can_compress(name)
+        {
+            // CompressWireMessage: the same header with opcode OP_COMPRESSED, then the
+            // original opcode, the uncompressed size, the compressor id and the payload.
+            let rem = &msg[16..];
+            let z = crate::compress::compress(c, rem)?;
+            let mut out = Vec::with_capacity(16 + 9 + z.len());
+            out.extend_from_slice(&0i32.to_le_bytes());
+            out.extend_from_slice(&msg[4..12]);
+            out.extend_from_slice(&OP_COMPRESSED.to_le_bytes());
+            out.extend_from_slice(&OP_MSG.to_le_bytes());
+            out.extend_from_slice(&i32::try_from(rem.len()).unwrap_or(0).to_le_bytes());
+            out.push(c.id());
+            out.extend_from_slice(&z);
+            let n = i32::try_from(out.len())
+                .map_err(|_| Error::Unsupported("command too large".to_string()))?;
+            out[..4].copy_from_slice(&n.to_le_bytes());
+            msg = out;
+        }
         self.write_all(&msg)?;
         let (op, body) = self.read_message(request_id)?;
         if op != OP_MSG || body.len() < 5 {

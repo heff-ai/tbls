@@ -1,0 +1,888 @@
+== final_orig
+identical default-45601                      exit=0 go=0.4s rs=0.7s  {
+identical require-45601                      exit=0 go=0.5s rs=0.7s  {
+identical prefer-45601                       exit=0 go=0.4s rs=0.5s  {
+identical allow-45601                        exit=0 go=0.3s rs=0.3s  {
+identical verify-ca-45601                    exit=0 go=0.4s rs=0.3s  {
+identical verify-full-45601                  exit=0 go=0.3s rs=0.5s  {
+identical default-45602                      exit=0 go=0.4s rs=0.6s  {
+identical require-45602                      exit=0 go=0.3s rs=0.5s  {
+identical prefer-45602                       exit=0 go=0.4s rs=0.5s  {
+identical allow-45602                        exit=0 go=0.3s rs=0.4s  {
+identical verify-ca-45602                    exit=0 go=0.3s rs=0.4s  {
+identical verify-full-45602                  exit=0 go=0.3s rs=0.4s  {
+identical default-45613                      exit=0 go=0.3s rs=0.3s  {
+identical require-45613                      exit=0 go=0.3s rs=0.4s  {
+identical prefer-45613                       exit=0 go=0.2s rs=0.4s  {
+identical allow-45613                        exit=0 go=0.2s rs=0.4s  {
+identical verify-ca-45613                    exit=1 go=0.2s rs=0.1s  x509: certificate signed by unknown authority
+identical verify-full-45613                  exit=1 go=0.2s rs=0.0s  tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost
+identical verify-full-ip                     exit=0 go=0.3s rs=0.5s  {
+identical verify-full-badname                exit=1 go=0.1s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for localhost, not other.invalid
+identical verify-ca-badname                  exit=0 go=0.2s rs=0.4s  {
+identical verify-full-noroot                 exit=1 go=0.2s rs=0.2s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical verify-ca-noroot                   exit=1 go=0.2s rs=0.2s  x509: certificate signed by unknown authority
+identical require-root-ok                    exit=0 go=0.3s rs=0.5s  {
+identical require-root-other                 exit=1 go=0.2s rs=0.0s  x509: certificate signed by unknown authority
+identical sslonly-disable                    exit=1 go=0.1s rs=0.0s  pq: pg_hba.conf rejects connection for host "172.17.0.1", user "sslonly", database "testdb", no encryption (28000)
+identical sslonly-allow                      exit=0 go=0.2s rs=0.5s  {
+identical sslonly-prefer                     exit=0 go=0.4s rs=0.6s  {
+identical nossl-default                      exit=1 go=0.2s rs=0.0s  pq: SSL is not enabled on the server
+identical nossl-require                      exit=1 go=0.1s rs=0.0s  pq: SSL is not enabled on the server
+identical nossl-prefer                       exit=0 go=0.3s rs=0.5s  {
+identical nossl-verify-full                  exit=1 go=0.2s rs=0.0s  pq: SSL is not enabled on the server
+identical tls12-max                          exit=0 go=0.4s rs=0.4s  {
+identical tls13-min                          exit=0 go=0.4s rs=0.4s  {
+identical sni-off                            exit=0 go=0.4s rs=0.5s  {
+identical doc-tls                            exit=1 go=0.2s rs=0.0s  unknown shorthand flag: 'o' in -o
+identical ls-tls18                           exit=0 go=0.3s rs=0.5s  public.users      	
+identical system-ours                        exit=0 go=0.4s rs=0.6s  {
+identical system-default                     exit=1 go=0.3s rs=0.2s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical system-bundle                      exit=0 go=0.4s rs=0.8s  {
+identical system-require                     exit=1 go=0.2s rs=0.0s  pq: weak sslmode "require" may not be used with sslrootcert=system (use "verify-full")
+identical system-verify-ca                   exit=1 go=0.1s rs=0.0s  pq: weak sslmode "verify-ca" may not be used with sslrootcert=system (use "verify-full")
+identical system-env                         exit=0 go=0.4s rs=0.6s  {
+identical system-badname                     exit=1 go=0.2s rs=0.2s  tls: failed to verify certificate: x509: certificate is valid for localhost, not other.invalid
+identical home-root                          exit=0 go=0.3s rs=0.4s  {
+identical home-root-other                    exit=0 go=0.4s rs=0.5s  {
+identical home-client                        exit=0 go=0.3s rs=0.2s  {
+identical home-client-keyperm                exit=1 go=0.1s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical home-unset-client                  exit=1 go=0.2s rs=0.0s  pq: connection requires a valid client certificate (28000)
+identical cert-ok                            exit=0 go=0.3s rs=0.3s  {
+identical cert-rsa                           exit=0 go=0.3s rs=0.3s  {
+identical cert-inter                         exit=0 go=0.3s rs=0.3s  {
+identical cert-inter-noroot                  exit=0 go=0.4s rs=0.3s  {
+identical cert-other                         exit=1 go=0.1s rs=0.1s  remote error: tls: unknown certificate authority
+identical cert-wrongcn                       exit=1 go=0.1s rs=0.1s  pq: certificate authentication failed for user "certuser" (28000)
+identical cert-none                          exit=1 go=0.3s rs=0.0s  pq: connection requires a valid client certificate (28000)
+declined  cert-enc-legacy                    exit=1 go=0.2s rs=0.2s  tls: failed to parse private key: asn1: structure error: length too large
+declined  cert-enc-pkcs8                     exit=1 go=0.2s rs=0.2s  tls: failed to parse private key: asn1: structure error: tags don't match (2 vs {class:0 tag:16 length:87 isCompound:true}) {option
+identical cert-key-mismatch                  exit=1 go=0.1s rs=0.0s  tls: private key type does not match public key type
+identical cert-missing-key                   exit=1 go=0.2s rs=0.0s  stat /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/pki/nope.key: no such file or directory
+identical cert-missing-cert                  exit=1 go=0.1s rs=0.0s  pq: connection requires a valid client certificate (28000)
+identical cert-env                           exit=0 go=0.3s rs=0.4s  {
+identical cert-verify-full                   exit=0 go=0.5s rs=0.3s  {
+identical direct-18                          exit=1 go=0.2s rs=0.1s  EOF
+identical direct-18-require                  exit=1 go=0.2s rs=0.0s  EOF
+identical direct-18-verify-full              exit=1 go=0.1s rs=0.1s  EOF
+identical direct-18-verify-ca                exit=1 go=0.2s rs=0.1s  EOF
+identical direct-15                          exit=1 go=0.2s rs=0.0s  EOF
+identical direct-nossl                       exit=1 go=0.2s rs=0.0s  EOF
+identical direct-prefer                      exit=1 go=0.2s rs=0.0s  pq: weak sslmode "prefer" may not be used with sslnegotiation=direct (use "require", "verify-ca", or "verify-full")
+identical direct-env                         exit=1 go=0.3s rs=0.1s  EOF
+identical direct-bad                         exit=1 go=0.2s rs=0.0s  pq: wrong value for "sslnegotiation": "bogus" is not supported; supported values are postgres, or direct
+identical scram                              exit=0 go=0.4s rs=0.4s  {
+identical scram-wrong                        exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical scram-nfkc                         exit=1 go=0.3s rs=0.2s  pq: password authentication failed for user "scramuser" (28P01)
+identical scram-nfkc-prepped                 exit=0 go=0.3s rs=0.5s  {
+identical scram-umlaut                       exit=0 go=0.4s rs=0.4s  {
+identical scram-nopass                       exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical md5                                exit=0 go=0.3s rs=0.4s  {
+identical md5-wrong                          exit=1 go=0.2s rs=0.0s  pq: password authentication failed for user "md5user" (28P01)
+identical md5-nossl                          exit=1 go=0.3s rs=0.0s  pq: SSL is not enabled on the server
+identical cleartext                          exit=0 go=0.4s rs=0.5s  {
+identical cleartext-wrong                    exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "pwuser" (28P01)
+identical trust                              exit=0 go=0.3s rs=0.3s  {
+identical no-such-user                       exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "nobody" (28P01)
+identical no-such-db                         exit=1 go=0.2s rs=0.3s  pq: database "nodb" does not exist (3D000)
+identical pg18-scram                         exit=0 go=0.4s rs=0.4s  {
+identical pg18-md5                           exit=0 go=0.4s rs=0.3s  {
+identical pg95-md5                           exit=0 go=0.6s rs=0.5s  {
+identical pgpass-ok                          exit=0 go=0.3s rs=0.6s  {
+identical pgpass-wild                        exit=0 go=0.3s rs=0.4s  {
+identical pgpass-escape                      exit=0 go=0.4s rs=0.3s  {
+identical pgpass-nomatch                     exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-0644                        exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-0640-trust                  exit=0 go=0.4s rs=0.2s  {
+identical pgpass-0604-trust-ls               exit=0 go=0.3s rs=0.3s  public.users      	
+identical pgpass-0644-prefer                 exit=0 go=0.4s rs=0.2s  {
+identical pgpass-0644-emptydb                exit=0 go=0.2s rs=0.1s  {
+identical pgpass-0644-badpw                  exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-passfile                    exit=0 go=0.3s rs=0.6s  {
+identical pgpass-passfile-0666               exit=0 go=0.4s rs=0.3s  {
+identical pgpass-env                         exit=0 go=0.5s rs=0.7s  {
+identical pgpass-home-unset                  exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-missing                     exit=1 go=0.2s rs=0.3s  pq: password authentication failed for user "postgres" (28P01)
+identical service-file                       exit=0 go=0.5s rs=0.5s  {
+identical service-home                       exit=0 go=0.3s rs=0.4s  {
+identical service-env                        exit=0 go=0.3s rs=0.5s  {
+identical service-missing                    exit=1 go=0.2s rs=0.0s  pq: definition of service "nope" not found
+identical service-nofile                     exit=1 go=0.2s rs=0.0s  pq: service file "{HOME}/.pg_service.conf" not found
+identical service-badline                    exit=1 go=0.2s rs=0.0s  pq: line 8: missing '=' in "host localhost"
+identical service-unknown                    exit=1 go=0.2s rs=0.0s  pq: unknown setting "foo" in service file for service "unknown"
+identical service-nossl                      exit=0 go=0.3s rs=0.3s  {
+identical service-dir                        exit=1 go=0.2s rs=0.0s  pq: read {HOME}: is a directory
+identical env-pguser                         exit=0 go=0.3s rs=0.5s  {
+identical env-pgpassword-wrong               exit=1 go=0.2s rs=0.3s  pq: password authentication failed for user "postgres" (28P01)
+identical env-sslmode-disable                exit=0 go=0.4s rs=0.4s  {
+identical env-sslmode-bad                    exit=1 go=0.2s rs=0.0s  pq: wrong value for $PGSSLMODE: "nope" is not supported; supported values are disable, allow, prefer, require, verify-full, or veri
+identical env-appname                        exit=0 go=0.4s rs=0.5s  {
+identical env-requiressl                     exit=1 go=0.2s rs=0.0s  pq: environment variable $PGREQUIRESSL is not supported
+identical env-gssencmode                     exit=1 go=0.2s rs=0.0s  pq: environment variable $PGGSSENCMODE is not supported
+identical env-krbsrvname                     exit=1 go=0.1s rs=0.0s  pq: environment variable $PGKRBSRVNAME is not supported as Kerberos is not enabled
+identical env-connect-timeout                exit=0 go=0.4s rs=0.4s  {
+identical env-connect-timeout-bad            exit=1 go=0.2s rs=0.0s  pq: wrong value for $PGCONNECT_TIMEOUT: strconv.ParseInt: parsing "x": invalid syntax
+identical env-port-bad                       exit=1 go=0.2s rs=0.0s  pq: wrong value for $PGPORT: strconv.ParseUint: parsing "99999": value out of range
+identical env-tsa                            exit=1 go=0.2s rs=0.2s  session is not read-only
+identical env-options                        exit=0 go=0.4s rs=0.5s  {
+identical env-user-unset                     exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "root" (28P01)
+identical env-datestyle-bad                  exit=1 go=0.1s rs=0.0s  pq: unsupported datestyle "German": must be absent or "ISO, MDY"
+identical env-client-encoding                exit=1 go=0.1s rs=0.0s  pq: unsupported client_encoding "LATIN1": must be absent or "UTF8"
+identical multi-first-down                   exit=0 go=0.3s rs=0.5s  {
+identical multi-all-down                     exit=1 go=0.2s rs=0.0s  pq: could not connect to any of the hosts:
+identical multi-dns                          exit=0 go=0.5s rs=0.6s  {
+identical multi-ports                        exit=1 go=0.2s rs=0.0s  pq: could not connect to any of the hosts:
+identical multi-ports-mismatch               exit=1 go=0.1s rs=0.0s  pq: could not connect to any of the hosts:
+identical multi-auth-fail                    exit=1 go=0.2s rs=0.2s  pq: could not connect to any of the hosts:
+identical hostaddr                           exit=0 go=0.3s rs=0.4s  {
+identical hostaddr-verify-full               exit=0 go=0.5s rs=0.4s  {
+identical hostaddr-name                      exit=1 go=0.2s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for localhost, not db.invalid
+identical hostaddr-bad                       exit=1 go=0.2s rs=0.0s  pq: wrong value for "hostaddr": ParseAddr("1.2.3"): IPv4 address too short
+identical hostaddr-v6                        exit=1 go=0.2s rs=0.0s  dial tcp [::1]:45601: socket: address family not supported by protocol
+identical hostaddr-count                     exit=1 go=0.2s rs=0.0s  pq: could not match 2 host names to 1 hostaddr values
+identical tsa-rw                             exit=0 go=0.4s rs=0.5s  {
+identical tsa-ro-fail                        exit=1 go=0.2s rs=0.2s  session is not read-only
+identical tsa-ro-role                        exit=0 go=0.3s rs=0.5s  {
+identical tsa-rw-rorole                      exit=1 go=0.2s rs=0.2s  session is read-only
+identical tsa-primary                        exit=0 go=0.3s rs=0.4s  {
+identical tsa-standby-fail                   exit=1 go=0.3s rs=0.2s  server is not in hot standby mode
+identical tsa-prefer-standby-1               exit=0 go=0.5s rs=0.8s  {
+identical tsa-standby                        exit=1 go=0.1s rs=0.0s  pq: SSL is not enabled on the server
+identical tsa-standby-rw                     exit=1 go=0.1s rs=0.0s  pq: SSL is not enabled on the server
+identical tsa-standby-ro                     exit=1 go=0.2s rs=0.0s  pq: SSL is not enabled on the server
+identical tsa-multi-rw                       exit=0 go=0.3s rs=0.5s  {
+identical tsa-multi-standby                  exit=1 go=0.2s rs=0.0s  pq: could not connect to any of the hosts:
+identical tsa-multi-prefer                   exit=0 go=0.4s rs=0.6s  {
+identical tsa-multi-none                     exit=1 go=0.3s rs=0.2s  pq: could not connect to any of the hosts:
+identical tsa-95-rw                          exit=0 go=0.5s rs=0.3s  {
+identical tsa-95-ro                          exit=1 go=0.3s rs=0.0s  session is not read-only
+identical tsa-95-primary                     exit=0 go=1.2s rs=0.6s  {
+identical tsa-bad                            exit=1 go=0.2s rs=0.0s  pq: wrong value for "target_session_attrs": "whatever" is not supported; supported values are any, read-write, read-only, primary, 
+identical lb-disable                         exit=0 go=0.4s rs=0.4s  {
+identical lb-random-1                        exit=0 go=0.4s rs=0.6s  {
+identical proto-32-pg18                      exit=0 go=0.5s rs=0.5s  {
+identical proto-latest-pg15                  exit=0 go=0.3s rs=0.6s  {
+identical proto-32-pg95                      exit=0 go=0.6s rs=0.4s  {
+identical proto-min32-pg15                   exit=1 go=0.2s rs=0.1s  pq: protocol version mismatch: min_protocol_version=3.2; server supports up to 3.196608
+identical proto-min32-pg18                   exit=0 go=0.5s rs=0.6s  {
+identical binary-params                      exit=0 go=0.5s rs=0.5s  {
+identical binary-params-18                   exit=0 go=0.5s rs=0.4s  {
+identical binary-params-95                   exit=0 go=0.4s rs=0.5s  {
+identical appname                            exit=0 go=0.3s rs=0.5s  {
+identical options                            exit=0 go=0.3s rs=0.4s  {
+identical runtime-param                      exit=0 go=0.3s rs=0.4s  {
+identical connect-timeout                    exit=0 go=0.3s rs=0.6s  {
+identical connect-timeout-neg                exit=0 go=0.5s rs=0.5s  {
+identical refused                            exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:45599: connect: connection refused
+identical refused-ip                         exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:45599: connect: connection refused
+identical dns-fail                           exit=1 go=0.2s rs=0.0s  dial tcp: lookup nonexistent.invalid on 203.0.113.53:53: no such host
+identical unix-missing                       exit=1 go=0.2s rs=0.0s  dial unix /nonexistent/.s.PGSQL.5432: connect: no such file or directory
+identical unix-missing-svc                   exit=1 go=0.3s rs=0.0s  dial unix /nonexistent/.s.PGSQL.45601: connect: no such file or directory
+identical unix-abstract                      exit=1 go=0.2s rs=0.0s  dial unix @w7vpgnone/.s.PGSQL.45601: connect: connection refused
+identical timeout-blackhole                  exit=1 go=0.2s rs=0.0s  dial tcp 10.255.255.1:5432: connect: connection refused
+identical timeout-silent                     exit=1 go=2.2s rs=2.0s  read tcp 127.0.0.1:PORT->127.0.0.1:45714: i/o timeout
+identical timeout-silent-prefer              exit=1 go=2.2s rs=2.0s  read tcp 127.0.0.1:PORT->127.0.0.1:45714: i/o timeout
+identical timeout-silent-disable             exit=1 go=1.1s rs=1.0s  read tcp 127.0.0.1:PORT->127.0.0.1:45714: i/o timeout
+identical fake-close                         exit=1 go=0.4s rs=0.2s  EOF
+identical fake-close-disable                 exit=1 go=0.4s rs=0.2s  EOF
+identical fake-close-prefer                  exit=1 go=0.6s rs=0.4s  EOF
+identical fake-garbage                       exit=1 go=0.2s rs=0.0s  pq: SSL is not enabled on the server
+identical fake-garbage-disable               exit=1 go=0.2s rs=0.0s  unexpected EOF
+identical fake-fork                          exit=1 go=0.2s rs=0.0s  pq: server error: could not fork new process for connection: Cannot allocate memory
+identical fake-fork-default                  exit=1 go=0.2s rs=0.0s  pq: SSL is not enabled on the server
+identical fake-sspi                          exit=1 go=0.2s rs=0.0s  pq: unsupported authentication method: SSPI (9)
+identical fake-auth6                         exit=1 go=0.2s rs=0.0s  pq: unknown authentication response: <unknown> (6)
+identical fake-gss                           exit=1 go=0.2s rs=0.0s  pq: kerberos error: no GSSAPI provider registered (import github.com/lib/pq/auth/kerberos)
+identical fake-unknownmsg                    exit=1 go=0.2s rs=0.0s  pq: unknown response for startup: "(D) DataRow"
+identical fake-fatal                         exit=1 go=0.2s rs=0.0s  pq: sorry, too many clients already (53300)
+identical fake-midclose                      exit=1 go=0.2s rs=0.0s  unexpected EOF
+identical fake-crypt                         exit=1 go=0.2s rs=0.0s  pq: unsupported authentication method: crypt (4)
+identical fake-sasl-bad                      exit=1 go=0.2s rs=0.0s  pq: SCRAM-SHA-256 error: server SCRAM-SHA-256 nonce is not prefixed by client nonce: got "zzz", want "NONCE"+"..."
+identical fake-negotiate                     exit=1 go=0.2s rs=0.0s  pq: protocol version mismatch: min_protocol_version=3.2; server supports up to 3.0
+declined  fake-negotiate-ok                  exit=1 go=1.1s rs=2.2s  driver: bad connection
+identical fake-keylong                       exit=1 go=0.3s rs=0.0s  pq: cancellation key longer than 256 bytes: 300 bytes
+identical fake-ctrlmsg                       exit=1 go=0.2s rs=0.0s  pq: unknown response for startup: "(0x01) <unknown>"
+identical fake-multi                         exit=1 go=0.2s rs=0.0s  pq: could not connect to any of the hosts:
+identical fake-s-close                       exit=1 go=0.4s rs=0.2s  EOF
+identical fake-s-close-verify-ca             exit=1 go=0.4s rs=0.2s  EOF
+identical fake-s-close-prefer                exit=1 go=0.5s rs=0.2s  EOF
+identical fake-s-silent                      exit=1 go=1.1s rs=1.0s  read tcp 127.0.0.1:PORT->127.0.0.1:45727: i/o timeout
+identical fake-s-silent-verify-ca            exit=1 go=1.2s rs=1.0s  read tcp 127.0.0.1:PORT->127.0.0.1:45727: i/o timeout
+identical fake-abstract                      exit=1 go=0.4s rs=0.2s  EOF
+identical rs-tls                             exit=0 go=0.3s rs=0.4s  {
+identical redshift-verify-full               exit=0 go=0.3s rs=0.4s  {
+identical postgres-scheme                    exit=0 go=0.3s rs=0.4s  {
+identical postgresql-scheme-service          exit=0 go=0.3s rs=0.4s  {
+identical dsn-ca                             exit=0 go=0.3s rs=0.5s  {
+identical dsn-ca-badname                     exit=0 go=0.3s rs=0.5s  {
+identical dsn-ca-identity                    exit=0 go=0.2s rs=0.5s  {
+identical dsn-ca-identity-badname            exit=1 go=0.3s rs=0.1s  tls: failed to verify certificate: x509: certificate is valid for localhost, not other.invalid
+identical dsn-ca-other                       exit=1 go=0.2s rs=0.0s  x509: certificate signed by unknown authority
+identical dsn-cert-key                       exit=0 go=0.3s rs=0.3s  {
+identical dsn-all                            exit=0 go=0.3s rs=0.4s  {
+identical dsn-conflict-disable               exit=1 go=0.3s rs=0.0s  dsn.tls conflicts with sslmode=disable
+identical dsn-direct                         exit=1 go=0.2s rs=0.1s  EOF
+identical dsn-nossl                          exit=1 go=0.2s rs=0.0s  pq: SSL is not enabled on the server
+{"identical": 221, "declined": 3, "mismatch": 0}
+== final_adv
+identical exp-default                        exit=0 go=0.3s rs=0.5s  {
+identical exp-verify-full                    exit=1 go=0.2s rs=0.0s  tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time NOW is after 2026-12-09T21:52:48
+identical exp-verify-ca                      exit=1 go=0.2s rs=0.1s  x509: certificate has expired or is not yet valid: current time NOW is after 2026-12-09T21:52:48Z
+identical exp-require-root                   exit=1 go=0.2s rs=0.1s  x509: certificate has expired or is not yet valid: current time NOW is after 2026-12-09T21:52:48Z
+identical chain-default                      exit=0 go=0.4s rs=0.5s  {
+identical chain-verify-full                  exit=0 go=0.4s rs=0.5s  {
+identical chain-verify-ca                    exit=0 go=0.5s rs=0.4s  {
+identical chain-require-root                 exit=0 go=0.4s rs=0.6s  {
+identical leaf-default                       exit=0 go=0.4s rs=0.5s  {
+identical leaf-verify-full                   exit=0 go=0.4s rs=0.5s  {
+identical leaf-verify-ca                     exit=0 go=0.4s rs=0.5s  {
+identical leaf-require-root                  exit=0 go=0.4s rs=0.4s  {
+identical nosan-default                      exit=0 go=0.4s rs=0.5s  {
+identical nosan-verify-full                  exit=1 go=0.2s rs=0.0s  tls: failed to verify certificate: x509: certificate relies on legacy Common Name field, use SANs instead
+identical nosan-verify-ca                    exit=0 go=0.4s rs=0.7s  {
+identical nosan-require-root                 exit=0 go=0.5s rs=0.5s  {
+identical wild-default                       exit=0 go=0.3s rs=0.5s  {
+identical wild-verify-full                   exit=1 go=0.2s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for *.example.test, not localhost
+identical wild-verify-ca                     exit=0 go=0.3s rs=0.5s  {
+identical wild-require-root                  exit=0 go=0.3s rs=0.4s  {
+identical ed-default                         exit=0 go=0.5s rs=0.6s  {
+identical ed-verify-full                     exit=0 go=0.5s rs=0.5s  {
+identical ed-verify-ca                       exit=0 go=0.3s rs=0.6s  {
+identical ed-require-root                    exit=0 go=0.5s rs=0.7s  {
+identical p384-default                       exit=0 go=0.7s rs=0.5s  {
+identical p384-verify-full                   exit=0 go=0.5s rs=0.5s  {
+identical p384-verify-ca                     exit=0 go=0.5s rs=0.6s  {
+identical p384-require-root                  exit=0 go=0.4s rs=0.6s  {
+identical rsa-default                        exit=0 go=0.4s rs=0.5s  {
+identical rsa-verify-full                    exit=0 go=0.4s rs=0.6s  {
+identical rsa-verify-ca                      exit=0 go=0.4s rs=0.4s  {
+identical rsa-require-root                   exit=0 go=0.4s rs=0.6s  {
+identical tls13-default                      exit=0 go=0.3s rs=0.6s  {
+identical tls13-verify-full                  exit=0 go=0.3s rs=0.6s  {
+identical tls13-verify-ca                    exit=0 go=0.4s rs=0.5s  {
+identical tls13-require-root                 exit=0 go=0.4s rs=0.6s  {
+declined  cbc-default                        exit=1 go=0.2s rs=0.2s  remote error: tls: handshake failure
+declined  cbc-verify-full                    exit=1 go=0.2s rs=0.2s  remote error: tls: handshake failure
+declined  cbc-verify-ca                      exit=1 go=0.2s rs=0.2s  remote error: tls: handshake failure
+declined  cbc-require-root                   exit=1 go=0.2s rs=0.2s  remote error: tls: handshake failure
+identical self-default                       exit=0 go=0.4s rs=0.5s  {
+identical self-verify-full                   exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: certificate is not valid for any names, but wanted to match localhost
+identical self-verify-ca                     exit=1 go=0.2s rs=0.1s  x509: certificate signed by unknown authority
+identical self-require-root                  exit=1 go=0.3s rs=0.1s  x509: certificate signed by unknown authority
+identical leaf-bundle-full                   exit=0 go=0.3s rs=0.5s  {
+identical leaf-inter-root                    exit=0 go=0.4s rs=0.4s  {
+identical chain-inter-root                   exit=0 go=0.2s rs=0.6s  {
+identical wild-name-ok                       exit=0 go=0.4s rs=0.4s  {
+identical wild-name-apex                     exit=1 go=0.2s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for *.example.test, not example.test
+identical wild-name-deep                     exit=1 go=0.2s rs=0.0s  tls: failed to verify certificate: x509: certificate is valid for *.example.test, not a.b.example.test
+identical wild-name-upper                    exit=0 go=0.3s rs=0.5s  {
+identical ip-mismatch                        exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: certificate is valid for 127.0.0.1, not 127.0.0.2
+identical host-upper                         exit=0 go=0.3s rs=0.4s  {
+identical host-trailing-dot                  exit=1 go=0.3s rs=0.0s  dial tcp: lookup localhost. on 203.0.113.53:53: no such host
+identical exp-sni-off                        exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time NOW is after 2026-12-09T21:52:48
+identical tls13-max12                        exit=1 go=0.3s rs=0.0s  remote error: tls: protocol version not supported
+identical tls12-min13                        exit=0 go=0.4s rs=0.5s  {
+identical tls-min-gt-max                     exit=1 go=0.2s rs=0.0s  tls: no supported versions satisfy MinVersion and MaxVersion
+identical tls-min-10                         exit=1 go=0.2s rs=0.0s  pq: wrong value for "ssl_min_protocol_version": "TLSv1" is not supported; supported values are TLSv1.0, TLSv1.1, TLSv1.2, or TLSv1.
+identical tls-max-11                         exit=1 go=0.2s rs=0.0s  tls: no supported versions satisfy MinVersion and MaxVersion
+identical tls-bad-version                    exit=1 go=0.1s rs=0.0s  pq: wrong value for "ssl_min_protocol_version": "TLSv1.4" is not supported; supported values are TLSv1.0, TLSv1.1, TLSv1.2, or TLSv
+identical tls-env-min                        exit=0 go=0.3s rs=0.4s  {
+identical root-empty-verify-ca               exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-empty-require                 exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-empty-default                 exit=1 go=0.1s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-garbage-verify-ca             exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-garbage-require               exit=1 go=0.1s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-garbage-default               exit=1 go=0.1s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-der-verify-ca                 exit=1 go=0.1s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-der-require                   exit=1 go=0.1s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-der-default                   exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-keyonly-verify-ca             exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-keyonly-require               exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-keyonly-default               exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-trusted-verify-ca             exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-trusted-require               exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-trusted-default               exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-ca-junk-verify-ca             exit=0 go=0.4s rs=0.5s  {
+identical root-ca-junk-require               exit=0 go=0.4s rs=0.4s  {
+identical root-ca-junk-default               exit=0 go=0.4s rs=0.3s  {
+identical root-junk-ca-verify-ca             exit=0 go=0.4s rs=0.5s  {
+identical root-junk-ca-require               exit=0 go=0.4s rs=0.4s  {
+identical root-junk-ca-default               exit=0 go=0.3s rs=0.5s  {
+identical root-badb64-verify-ca              exit=1 go=0.1s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-badb64-require                exit=1 go=0.2s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-badb64-default                exit=1 go=0.1s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical root-dir-verify-ca                 exit=1 go=0.1s rs=0.0s  read /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/files/adir: is a directory
+identical root-dir-require                   exit=1 go=0.2s rs=0.0s  read /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/files/adir: is a directory
+identical root-dir-default                   exit=1 go=0.1s rs=0.0s  read /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/files/adir: is a directory
+identical root-missing-verify-ca             exit=1 go=0.1s rs=0.0s  open /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/files/nope.pem: no such file or directory
+identical root-missing-require               exit=0 go=0.4s rs=0.4s  {
+identical root-missing-default               exit=0 go=0.4s rs=0.4s  {
+identical root-missing-prefer                exit=0 go=0.3s rs=0.3s  {
+identical root-empty-value                   exit=1 go=0.1s rs=0.2s  x509: certificate signed by unknown authority
+identical root-dir-disable                   exit=0 go=0.3s rs=0.3s  {
+identical home-root-dir                      exit=0 go=0.3s rs=0.4s  {
+identical home-root-empty                    exit=0 go=0.3s rs=0.3s  {
+identical home-root-garbage-prefer           exit=0 go=0.2s rs=0.3s  {
+identical home-root-garbage-disable          exit=0 go=0.2s rs=0.3s  {
+identical home-root-garbage-nossl-prefer     exit=0 go=0.3s rs=0.3s  {
+identical system-certdir                     exit=0 go=0.4s rs=0.3s  {
+identical system-certdir-multi               exit=0 go=0.3s rs=0.5s  {
+identical system-certfile-dir                exit=0 go=0.3s rs=0.3s  {
+identical system-default-store               exit=1 go=0.2s rs=0.2s  tls: failed to verify certificate: x509: certificate signed by unknown authority
+identical system-exp                         exit=1 go=0.2s rs=0.1s  tls: failed to verify certificate: x509: certificate has expired or is not yet valid: current time NOW is after 2026-12-09T21:52:48
+identical system-disable                     exit=1 go=0.1s rs=0.0s  pq: weak sslmode "disable" may not be used with sslrootcert=system (use "verify-full")
+identical system-prefer                      exit=1 go=0.2s rs=0.0s  pq: weak sslmode "prefer" may not be used with sslrootcert=system (use "verify-full")
+identical system-allow                       exit=1 go=0.2s rs=0.0s  pq: weak sslmode "allow" may not be used with sslrootcert=system (use "verify-full")
+identical system-upper                       exit=0 go=0.3s rs=0.4s  {
+identical key-0640                           exit=0 go=0.3s rs=0.3s  {
+identical key-0604                           exit=1 go=0.1s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical key-0400                           exit=0 go=0.2s rs=0.3s  {
+identical key-0640-uid1000                   exit=1 go=0.2s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical key-0660                           exit=1 go=0.2s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical key-certandkey                     exit=0 go=0.4s rs=0.2s  {
+identical key-garbage                        exit=1 go=0.1s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical key-dir                            exit=1 go=0.2s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical key-missing                        exit=1 go=0.2s rs=0.0s  stat /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/files/nope.pem: no such file or directory
+identical key-is-cert                        exit=1 go=0.2s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical cert-is-key                        exit=1 go=0.2s rs=0.0s  tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched
+identical cert-garbage                       exit=1 go=0.2s rs=0.0s  tls: failed to find any PEM data in certificate input
+identical cert-dir                           exit=1 go=0.2s rs=0.0s  read /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/files/adir: is a directory
+identical cert-empty                         exit=1 go=0.2s rs=0.0s  tls: failed to find any PEM data in certificate input
+identical cert-certandkey                    exit=0 go=0.4s rs=0.3s  {
+identical cert-pkcs1-rsa                     exit=0 go=0.4s rs=0.3s  {
+identical cert-sec1                          exit=0 go=0.3s rs=0.3s  {
+identical cert-ed25519                       exit=0 go=0.3s rs=0.2s  {
+identical cert-ed25519-pg15                  exit=0 go=0.3s rs=0.2s  {
+identical cert-nokey-nohome                  exit=1 go=0.1s rs=0.0s  stat /root/.postgresql/postgresql.key: no such file or directory
+identical cert-nokey-home                    exit=1 go=0.1s rs=0.0s  stat {HOME}/.postgresql/postgresql.key: no such file or directory
+identical cert-key-only                      exit=1 go=0.2s rs=0.1s  pq: connection requires a valid client certificate (28000)
+identical cert-disable                       exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "certuser" (28P01)
+identical cert-nossl-prefer                  exit=0 go=0.4s rs=0.2s  {
+identical cert-allow-bad                     exit=1 go=0.2s rs=0.1s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical home-cert-nokey                    exit=1 go=0.2s rs=0.0s  stat {HOME}/.postgresql/postgresql.key: no such file or directory
+identical home-cert-dir                      exit=1 go=0.2s rs=0.0s  stat {HOME}/.postgresql/postgresql.key: no such file or directory
+identical home-key-world                     exit=1 go=0.2s rs=0.0s  pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less
+identical home-cert-garbage-trust            exit=1 go=0.1s rs=0.0s  tls: failed to find any PEM data in certificate input
+declined  cert-tls12-ed                      exit=1 go=0.1s rs=0.2s  remote error: tls: handshake failure
+identical cert-wrong-user                    exit=0 go=0.3s rs=0.3s  {
+identical inline-only                        exit=1 go=0.1s rs=0.0s  tls: failed to find any PEM data in certificate input
+identical inline-root                        exit=1 go=0.1s rs=0.0s  tls: failed to find any PEM data in certificate input
+identical inline-full                        exit=0 go=0.3s rs=0.3s  {
+identical inline-cert-key                    exit=0 go=0.4s rs=0.2s  {
+identical inline-badroot                     exit=1 go=0.1s rs=0.0s  pq: couldn't parse pem from sslrootcert
+identical inline-root-require                exit=1 go=0.2s rs=0.1s  x509: certificate signed by unknown authority
+identical inline-disable                     exit=0 go=0.2s rs=0.3s  {
+identical inline-bad-bool                    exit=1 go=0.1s rs=0.0s  pq: wrong value for "sslinline": strconv.ParseBool: parsing "maybe": invalid syntax
+identical inline-yes                         exit=0 go=0.3s rs=0.3s  {
+identical sni-bad-bool                       exit=1 go=0.1s rs=0.0s  pq: wrong value for "sslsni": strconv.ParseBool: parsing "2": invalid syntax
+identical sslmode-pqgo                       exit=1 go=0.1s rs=0.0s  pq: wrong value for "sslmode": "pqgo-foo" is not supported; supported values are disable, allow, prefer, require, verify-full, or v
+identical sslmode-upper                      exit=1 go=0.1s rs=0.0s  pq: wrong value for "sslmode": "REQUIRE" is not supported; supported values are disable, allow, prefer, require, verify-full, or ve
+identical sslmode-empty                      exit=0 go=0.3s rs=0.4s  {
+identical sslmode-dup                        exit=1 go=0.1s rs=0.0s  pq: wrong value for "sslmode": "disable,require" is not supported; supported values are disable, allow, prefer, require, verify-ful
+identical sslmode-env-and-dsn                exit=0 go=0.3s rs=0.3s  {
+identical sslmode-env-verify                 exit=0 go=0.2s rs=0.3s  {
+identical sslmode-env-verify-noroot          exit=1 go=0.1s rs=0.2s  x509: certificate signed by unknown authority
+identical sslmode-env-root-dir               exit=1 go=0.1s rs=0.0s  read /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/files/adir: is a directory
+identical sslmode-env-cert-bad               exit=1 go=0.1s rs=0.0s  tls: failed to find any PEM data in certificate input
+identical sslmode-env-sni                    exit=0 go=0.3s rs=0.5s  {
+identical sslmode-env-sni-bad                exit=1 go=0.1s rs=0.0s  pq: wrong value for $PGSSLSNI: strconv.ParseBool: parsing "x": invalid syntax
+identical sslmode-env-inline                 exit=0 go=0.3s rs=0.5s  {
+identical sslmode-env-crl                    exit=1 go=0.2s rs=0.0s  pq: environment variable $PGSSLCRL is not supported
+identical sslmode-env-sslcertmode            exit=1 go=0.2s rs=0.0s  pq: environment variable $PGSSLCERTMODE is not supported
+identical sslmode-env-requirepeer            exit=1 go=0.2s rs=0.0s  pq: environment variable $PGREQUIREPEER is not supported
+identical sslmode-env-channel                exit=1 go=0.2s rs=0.0s  pq: environment variable $PGCHANNELBINDING is not supported
+identical sslmode-env-service-missing        exit=1 go=0.2s rs=0.0s  pq: service file "{HOME}/.pg_service.conf" not found
+identical sslmode-env-sysconfdir             exit=0 go=0.2s rs=0.4s  {
+identical sslmode-env-localedir              exit=0 go=0.3s rs=0.3s  {
+identical sslmode-env-tz                     exit=0 go=0.3s rs=0.3s  {
+identical sslmode-env-geqo                   exit=0 go=0.3s rs=0.4s  {
+identical sslmode-env-host-multi             exit=0 go=0.3s rs=0.3s  {
+identical sslmode-env-hostaddr               exit=0 go=0.2s rs=0.4s  {
+identical sslmode-env-hostaddr-bad           exit=1 go=0.1s rs=0.0s  pq: wrong value for $PGHOSTADDR: ParseAddr("x"): unable to parse IP
+declined  sslmode-env-dbname                 exit=1 go=0.1s rs=0.2s  invalid DSN: parse pg://postgres:pgpass@localhost:45602/ -> &dburl.URL{URL:url.URL{Scheme:"pg", Opaque:"", User:(*url.Userinfo)(0x1
+identical sslmode-env-lb-bad                 exit=1 go=0.1s rs=0.0s  pq: wrong value for $PGLOADBALANCEHOSTS: "x" is not supported; supported values are disable, or random
+identical sslmode-env-minproto               exit=1 go=0.2s rs=0.0s  pq: min_protocol_version "3.2" cannot be greater than max_protocol_version "3.0"
+identical sslmode-env-maxproto-bad           exit=1 go=0.1s rs=0.0s  pq: wrong value for $PGMAXPROTOCOLVERSION: "3.9" is not supported; supported values are 3.0, 3.2, or latest
+identical sslmode-env-negotiation-bad        exit=1 go=0.2s rs=0.0s  pq: wrong value for $PGSSLNEGOTIATION: "x" is not supported; supported values are postgres, or direct
+identical sslmode-env-sslcompression         exit=1 go=0.1s rs=0.0s  pq: environment variable $PGSSLCOMPRESSION is not supported
+identical sslmode-env-krbspn                 exit=0 go=0.3s rs=0.5s  {
+identical sslmode-env-gsslib                 exit=1 go=0.1s rs=0.0s  pq: environment variable $PGGSSLIB is not supported
+identical sslmode-env-passfile-dir           exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical sslmode-env-empty-sslmode          exit=1 go=0.2s rs=0.0s  pq: wrong value for $PGSSLMODE: "" is not supported; supported values are disable, allow, prefer, require, verify-full, or verify-c
+identical sslmode-env-empty-port             exit=1 go=0.1s rs=0.0s  pq: wrong value for $PGPORT: strconv.ParseUint: parsing "": invalid syntax
+identical sslmode-env-many-bad               exit=1 go=0.1s rs=0.0s  pq: wrong value for $PGPORT: strconv.ParseUint: parsing "x": invalid syntax
+identical q-key-space                        exit=1 go=0.1s rs=0.0s  missing "=" after "a" in connection info string
+identical q-key-eq                           exit=1 go=0.2s rs=0.1s  pq: unrecognized configuration parameter "a" (42704)
+declined  q-key-empty                        exit=1 go=0.1s rs=0.2s  pq: invalid startup packet layout: expected terminator as last byte (08P01)
+identical q-key-quote                        exit=1 go=0.2s rs=0.1s  pq: unrecognized configuration parameter "a'" (42704)
+identical q-unknown                          exit=1 go=0.2s rs=0.1s  pq: unrecognized configuration parameter "foo" (42704)
+identical q-unknown-dotted                   exit=0 go=0.2s rs=0.3s  {
+declined  q-unknown-many                     exit=1 go=0.1s rs=0.3s  pq: unrecognized configuration parameter "aa" (42704)
+identical q-appname-quote                    exit=0 go=0.3s rs=0.4s  {
+identical q-appname-nbsp                     exit=0 go=0.3s rs=0.4s  {
+identical q-appname-ideo-space               exit=0 go=0.3s rs=0.3s  {
+identical q-appname-tab                      exit=0 go=0.3s rs=0.4s  {
+identical q-appname-newline                  exit=0 go=0.4s rs=0.4s  {
+identical q-appname-empty                    exit=0 go=0.4s rs=0.3s  {
+identical q-appname-long                     exit=0 go=0.4s rs=0.4s  {
+identical q-options-quoted                   exit=0 go=0.3s rs=0.5s  {
+identical q-options-bad                      exit=1 go=0.1s rs=0.1s  pq: invalid value for parameter "work_mem": "bad" (22023)
+identical q-options-unknown                  exit=1 go=0.2s rs=0.2s  pq: unrecognized configuration parameter "nosuch" (42704)
+identical q-options-debug5                   exit=0 go=0.3s rs=0.4s  {
+identical q-options-notice                   exit=0 go=0.3s rs=0.4s  {
+identical q-options-datestyle                exit=0 go=0.3s rs=0.4s  {
+identical q-options-intervalstyle            exit=0 go=0.3s rs=0.3s  {
+identical q-options-encoding-latin1          exit=0 go=0.4s rs=0.5s  {
+identical q-options-search-path-empty        exit=0 go=0.4s rs=0.5s  {
+identical q-options-readonly                 exit=1 go=0.2s rs=0.2s  session is read-only
+identical q-replication-db                   exit=1 go=0.3s rs=0.3s  pq: extended query protocol not supported in a replication connection (08P01)
+declined  q-replication-true                 exit=1 go=0.2s rs=0.3s  driver: bad connection
+identical q-client-encoding-lower            exit=0 go=0.3s rs=0.5s  {
+identical q-client-encoding-dash             exit=0 go=0.3s rs=0.4s  {
+identical q-client-encoding-ok               exit=0 go=0.3s rs=0.4s  {
+identical q-datestyle-ok                     exit=0 go=0.3s rs=0.4s  {
+identical q-datestyle-nospace                exit=1 go=0.1s rs=0.0s  pq: unsupported datestyle "ISO,MDY": must be absent or "ISO, MDY"
+identical q-timezone                         exit=0 go=0.3s rs=0.3s  {
+identical q-timezone-bad                     exit=1 go=0.2s rs=0.2s  pq: invalid value for parameter "TimeZone": "Nowhere/Land" (22023)
+identical q-tz-lib                           exit=0 go=0.3s rs=0.4s  {
+identical q-geqo                             exit=0 go=0.3s rs=0.5s  {
+identical q-channel-binding                  exit=1 go=0.2s rs=0.1s  pq: unrecognized configuration parameter "channel_binding" (42704)
+identical q-sslpassword                      exit=1 go=0.2s rs=0.1s  pq: unrecognized configuration parameter "sslpassword" (42704)
+identical q-gssencmode-require               exit=1 go=0.2s rs=0.2s  pq: unrecognized configuration parameter "gssencmode" (42704)
+identical q-gssencmode-bad                   exit=1 go=0.1s rs=0.1s  pq: unrecognized configuration parameter "gssencmode" (42704)
+identical q-krbsrvname                       exit=0 go=0.2s rs=0.4s  {
+identical q-requiressl                       exit=1 go=0.2s rs=0.1s  pq: unrecognized configuration parameter "requiressl" (42704)
+identical q-sslcompression                   exit=1 go=0.2s rs=0.2s  pq: unrecognized configuration parameter "sslcompression" (42704)
+identical q-sslcrl                           exit=1 go=0.2s rs=0.2s  pq: unrecognized configuration parameter "sslcrl" (42704)
+declined  q-keepalives                       exit=1 go=0.2s rs=0.3s  pq: unrecognized configuration parameter "keepalives_idle" (42704)
+identical q-binary-bad                       exit=1 go=0.1s rs=0.0s  pq: wrong value for "binary_parameters": strconv.ParseBool: parsing "maybe": invalid syntax
+identical q-binary-off                       exit=0 go=0.3s rs=0.4s  {
+identical q-dbname-override                  exit=0 go=0.2s rs=0.4s  {
+identical q-user-noinfo                      exit=0 go=0.3s rs=0.4s  {
+identical q-user-override                    exit=0 go=0.3s rs=0.4s  {
+identical q-password-noinfo                  exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical q-host-override                    exit=0 go=0.4s rs=0.4s  {
+identical q-port-override                    exit=0 go=0.3s rs=0.4s  {
+identical q-hostaddr-empty                   exit=0 go=0.3s rs=0.4s  {
+identical q-hostaddr-list                    exit=0 go=0.2s rs=0.4s  {
+identical q-hostaddr-list-bad                exit=1 go=0.2s rs=0.0s  pq: wrong value for "hostaddr": ParseAddr("x"): unable to parse IP
+identical q-hostaddr-v4mapped                exit=0 go=0.2s rs=0.3s  {
+identical q-hostaddr-leading0                exit=1 go=0.2s rs=0.0s  pq: wrong value for "hostaddr": ParseAddr("127.0.0.01"): IPv4 field has octet with leading zero
+identical q-hostaddr-space                   exit=1 go=0.1s rs=0.0s  pq: wrong value for "hostaddr": ParseAddr(" 127.0.0.1"): unexpected character (at " 127.0.0.1")
+identical q-ct-empty                         exit=0 go=0.3s rs=0.4s  {
+identical q-ct-abc                           exit=1 go=0.2s rs=0.0s  pq: wrong value for "connect_timeout": strconv.ParseInt: parsing "abc": invalid syntax
+identical q-ct-float                         exit=1 go=0.1s rs=0.0s  pq: wrong value for "connect_timeout": strconv.ParseInt: parsing "1.5": invalid syntax
+identical q-ct-plus                          exit=0 go=0.2s rs=0.3s  {
+identical q-ct-zero                          exit=0 go=0.3s rs=0.4s  {
+identical q-ct-overflow                      exit=0 go=0.3s rs=0.4s  {
+identical q-ct-huge                          exit=1 go=0.1s rs=0.0s  pq: wrong value for "connect_timeout": strconv.ParseInt: parsing "99999999999999999999": value out of range
+identical q-ct-neg-overflow                  exit=0 go=0.3s rs=0.3s  {
+identical q-ct-dup                           exit=1 go=0.1s rs=0.0s  pq: wrong value for "connect_timeout": strconv.ParseInt: parsing "1,2": invalid syntax
+identical q-multi-bad-order                  exit=1 go=0.1s rs=0.0s  pq: wrong value for "sslmode": "bad" is not supported; supported values are disable, allow, prefer, require, verify-full, or verify
+identical q-multi-bad-order2                 exit=1 go=0.1s rs=0.0s  pq: wrong value for "sslnegotiation": "y" is not supported; supported values are postgres, or direct
+identical q-lb-bad                           exit=1 go=0.1s rs=0.0s  pq: wrong value for "load_balance_hosts": "x" is not supported; supported values are disable, or random
+identical q-proto-31                         exit=1 go=0.1s rs=0.0s  pq: wrong value for "max_protocol_version": "3.1" is not supported; supported values are 3.0, 3.2, or latest
+identical q-proto-30                         exit=0 go=0.4s rs=0.4s  {
+identical q-proto-min-latest                 exit=1 go=0.2s rs=0.0s  pq: min_protocol_version "latest" cannot be greater than max_protocol_version "3.0"
+identical q-proto-min-gt                     exit=1 go=0.1s rs=0.0s  pq: min_protocol_version "3.2" cannot be greater than max_protocol_version "3.0"
+identical q-proto-min-latest-18              exit=0 go=0.3s rs=0.3s  {
+identical q-service-empty                    exit=0 go=0.2s rs=0.4s  {
+identical q-passfile-empty                   exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical url-port0                          exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:0: connect: connection refused
+identical url-port-big                       exit=1 go=0.1s rs=0.0s  pq: wrong value for "port": strconv.ParseUint: parsing "65536": value out of range
+identical url-port-neg                       exit=1 go=0.1s rs=0.0s  parse "pg://postgres:pgpass@localhost:-1/testdb": invalid port ":-1" after host
+identical url-port-abc                       exit=1 go=0.2s rs=0.0s  parse "pg://postgres:pgpass@localhost:abc/testdb": invalid port ":abc" after host
+identical url-noport                         exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:5432: connect: connection refused
+identical url-nohost                         exit=0 go=0.2s rs=0.3s  {
+identical url-ipv6                           exit=1 go=0.1s rs=0.0s  dial tcp [::1]:45602: socket: address family not supported by protocol
+identical url-ipv6-zone                      exit=1 go=0.2s rs=0.0s  dial tcp [fe80::1%lo]:45602: socket: address family not supported by protocol
+identical url-ip                             exit=0 go=0.2s rs=0.3s  {
+declined  url-nodb                           exit=1 go=0.1s rs=0.1s  invalid DSN: parse pg://postgres:pgpass@localhost:45602/ -> &dburl.URL{URL:url.URL{Scheme:"pg", Opaque:"", User:(*url.Userinfo)(0x2
+declined  url-nodb-noslash                   exit=1 go=0.2s rs=0.2s  invalid DSN: parse pg://postgres:pgpass@localhost:45602 -> &dburl.URL{URL:url.URL{Scheme:"pg", Opaque:"", User:(*url.Userinfo)(0x1a
+identical url-db-space                       exit=1 go=0.2s rs=0.1s  pq: database "no such" does not exist (3D000)
+identical url-db-quote                       exit=1 go=0.2s rs=0.1s  pq: database "it's" does not exist (3D000)
+identical url-db-slash                       exit=1 go=0.2s rs=0.1s  pq: database "a/b" does not exist (3D000)
+identical url-db-path                        exit=1 go=0.1s rs=0.2s  pq: database "testdb/extra" does not exist (3D000)
+identical url-pass-special                   exit=0 go=0.2s rs=0.2s  {
+identical url-pass-colon                     exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical url-pass-empty                     exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical url-pass-quote-bs                  exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical url-pass-nul                       exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical url-pass-nbsp                      exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical url-user-unicode                   exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "üser" (28P01)
+identical url-user-space                     exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "a b" (28P01)
+identical url-user-long                      exit=1 go=0.1s rs=0.2s  pq: password authentication failed for user "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu" (28P01)
+identical url-user-empty-pass                exit=0 go=0.3s rs=0.3s  {
+identical url-frag                           exit=0 go=0.3s rs=0.4s  {
+identical url-query-empty                    exit=0 go=0.3s rs=0.3s  {
+identical url-query-amp                      exit=0 go=0.3s rs=0.4s  {
+identical url-query-semicolon                exit=0 go=0.3s rs=0.3s  {
+identical url-query-plus                     exit=0 go=0.3s rs=0.3s  {
+identical url-query-badescape                exit=0 go=0.3s rs=0.3s  {
+identical url-upper-scheme                   exit=0 go=0.2s rs=0.4s  {
+identical url-postgresql-scheme              exit=0 go=0.3s rs=0.4s  {
+identical url-pgsql-scheme                   exit=0 go=0.3s rs=0.3s  {
+identical url-pg-unix                        exit=1 go=0.1s rs=0.0s  dial unix /nonexistent/sock:5432/testdb/.s.PGSQL.5432: connect: no such file or directory
+identical url-unix-dir                       exit=1 go=0.2s rs=0.0s  dial unix /tmp/.s.PGSQL.5432: connect: no such file or directory
+identical url-host-socketdir                 exit=1 go=0.1s rs=0.0s  dial unix /testdb/.s.PGSQL.5432: connect: no such file or directory
+identical url-cr                             exit=0 go=0.3s rs=0.4s  {
+identical url-cockroach                      exit=0 go=0.2s rs=0.2s  {
+identical pgpass-crlf                        exit=0 go=0.4s rs=0.4s  {
+identical pgpass-escaped-colon               exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-escaped-bs                  exit=0 go=0.3s rs=0.5s  {
+identical pgpass-six-fields                  exit=0 go=0.3s rs=0.4s  {
+identical pgpass-four-fields                 exit=0 go=0.3s rs=0.4s  {
+identical pgpass-leading-space-comment       exit=0 go=0.3s rs=0.4s  {
+identical pgpass-trailing-space              exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-empty-pass                  exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-host-ip                     exit=0 go=0.3s rs=0.4s  {
+identical pgpass-host-mismatch-ip            exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-port-default                exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-bom                         exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+declined  pgpass-longline                    exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-nul                         exit=0 go=0.3s rs=0.4s  {
+identical pgpass-latin1                      exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-0700                        exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-0610                        exit=0 go=0.4s rs=0.3s  {
+identical pgpass-0000                        exit=0 go=0.3s rs=0.3s  {
+declined  pgpass-dbname-default              exit=1 go=0.1s rs=0.1s  invalid DSN: parse pg://postgres@localhost:45602/ -> &dburl.URL{URL:url.URL{Scheme:"pg", Opaque:"", User:(*url.Userinfo)(0x7ddce05b
+identical pgpass-multi-host                  exit=0 go=0.2s rs=0.3s  {
+identical pgpass-dir                         exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-dir-0700                    exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-symlink-missing             exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical pgpass-env-and-dsn                 exit=0 go=0.3s rs=0.3s  {
+identical pgpass-password-env                exit=0 go=0.3s rs=0.4s  {
+identical pgpass-password-empty-env          exit=0 go=0.3s rs=0.3s  {
+identical pgpass-unix-localhost              exit=1 go=0.1s rs=0.0s  dial unix /testdb/.s.PGSQL.5432: connect: no such file or directory
+identical pgpass-warn-twice-tables           exit=1 go=0.2s rs=0.0s  unknown shorthand flag: 'o' in -o
+identical pgpass-warn-lint                   exit=0 go=0.3s rs=0.2s  WARNING: password file "{HOME}/.pgpass" has group or world access; permissions should be u=rw (0600) or less
+identical pgpass-warn-ls                     exit=0 go=0.2s rs=0.1s  WARNING: password file "{HOME}/.pgpass" has group or world access; permissions should be u=rw (0600) or less
+identical pgpass-warn-multi                  exit=0 go=0.3s rs=0.2s  {
+identical pgpass-warn-allow                  exit=0 go=0.3s rs=0.1s  {
+identical pgpass-warn-allow-ssl              exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "sslonly" (28P01)
+declined  pgpass-warn-tsa-retry              exit=timeout go=60.1s rs=60.1s  WARNING: password file "{HOME}/.pgpass" has group or world access; permissions should be u=rw (0600) or less
+identical pgpass-warn-tsa-fallback           exit=0 go=0.3s rs=0.2s  {
+identical pgpass-warn-refused                exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:45699: connect: connection refused
+identical pgpass-warn-diff                   exit=1 go=0.2s rs=0.2s  open {WD}/dbdoc: no such file or directory
+identical pgpass-warn-out-dot                exit=0 go=0.3s rs=0.2s  digraph "testdb" {
+mismatch  pgpass-warn-out-xlsx               exit=0 go=0.3s rs=0.2s  PK????????????????????????????[Content_Types].xml̒?j?0?????F?%R?]???Ρ??m????????FB3I??/v?
+mismatch  pgpass-warn-out-svg                exit=0 go=0.2s rs=0.2s  <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+identical svc-crlf                           exit=0 go=0.2s rs=0.4s  {
+identical svc-spaces                         exit=0 go=0.2s rs=0.3s  {
+identical svc-dup-section                    exit=1 go=0.2s rs=0.0s  dial tcp 127.0.0.1:1: connect: connection refused
+identical svc-dup-key                        exit=1 go=0.1s rs=0.0s  dial tcp 127.0.0.1:2: connect: connection refused
+identical svc-value-eq                       exit=0 go=0.2s rs=0.3s  {
+identical svc-comment-semicolon              exit=1 go=0.1s rs=0.0s  pq: line 2: missing '=' in ";comment"
+identical svc-comment-hash-inline            exit=1 go=0.2s rs=0.0s  pq: wrong value for "port": strconv.ParseUint: parsing "45602 # c": invalid syntax
+identical svc-unclosed-header                exit=1 go=0.1s rs=0.0s  pq: definition of service "s" not found
+identical svc-empty-header                   exit=1 go=0.1s rs=0.0s  pq: definition of service "s" not found
+identical svc-header-later                   exit=0 go=0.2s rs=0.3s  {
+identical svc-noeq-before                    exit=0 go=0.3s rs=0.3s  {
+identical svc-noeq-after                     exit=0 go=0.3s rs=0.3s  {
+identical svc-eq-only                        exit=1 go=0.1s rs=0.0s  pq: line 2: no value before '=' in "=x"
+identical svc-bad-sslmode                    exit=1 go=0.1s rs=0.0s  pq: wrong value for "sslmode": "nope" is not supported; supported values are disable, allow, prefer, require, verify-full, or verif
+identical svc-bad-port                       exit=1 go=0.1s rs=0.0s  pq: wrong value for "port": strconv.ParseUint: parsing "x": invalid syntax
+identical svc-service-key                    exit=0 go=0.2s rs=0.2s  {
+identical svc-dbname                         exit=0 go=0.1s rs=0.1s  {
+identical svc-nested-unknown                 exit=1 go=0.1s rs=0.0s  pq: unknown setting "nosuch" in service file for service "s"
+identical svc-ct-bad                         exit=1 go=0.2s rs=0.0s  pq: wrong value for "connect_timeout": strconv.ParseInt: parsing "x": invalid syntax
+identical svc-hostaddr                       exit=0 go=0.3s rs=0.3s  {
+identical svc-multi-host                     exit=0 go=0.2s rs=0.2s  {
+identical svc-passfile                       exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical svc-sslrootcert                    exit=0 go=0.2s rs=0.2s  {
+identical svc-bom                            exit=1 go=0.1s rs=0.0s  pq: definition of service "s" not found
+identical svc-empty-file                     exit=1 go=0.2s rs=0.0s  pq: definition of service "s" not found
+identical svc-case                           exit=1 go=0.1s rs=0.0s  pq: definition of service "s" not found
+identical svc-tab-sep                        exit=0 go=0.2s rs=0.3s  {
+identical svc-env-file-and-home              exit=1 go=0.1s rs=0.0s  pq: service file "{HOME}/other.conf" not found
+identical svc-env-service-and-dsn            exit=0 go=0.2s rs=0.4s  {
+identical svc-sysconfdir                     exit=1 go=0.1s rs=0.0s  pq: definition of service "s" not found
+{"identical": 355, "declined": 15, "mismatch": 2}
+== final_schema
+identical s18-adv-json                       exit=1 go=0.3s rs=0.5s  not found table 'weird.sch.table'
+identical s18-adv-yaml                       exit=1 go=0.4s rs=0.7s  not found table 'weird.sch.table'
+identical s18-adv-md                         exit=1 go=0.5s rs=0.8s  not found table 'weird.sch.table'
+identical s18-adv-dot                        exit=1 go=0.4s rs=0.8s  not found table 'weird.sch.table'
+identical s18-adv-mermaid                    exit=1 go=0.4s rs=0.7s  not found table 'weird.sch.table'
+identical s18-adv-plantuml                   exit=1 go=0.4s rs=0.7s  not found table 'weird.sch.table'
+identical s18-adv-ls                         exit=1 go=0.4s rs=0.5s  not found table 'weird.sch.table'
+identical s18-adv-lint                       exit=1 go=0.4s rs=0.7s  not found table 'weird.sch.table'
+identical s18-adv-sp                         exit=1 go=0.6s rs=0.7s  not found table 'weird.sch.table'
+identical s18-adv-sp-weird                   exit=1 go=0.4s rs=0.5s  can not detect table name: table
+identical s18-adv2-json                      exit=0 go=0.3s rs=0.4s  {
+identical s18-adv2-yaml                      exit=0 go=0.2s rs=0.5s  name: adv2
+identical s18-adv2-md                        exit=0 go=0.4s rs=0.4s  # adv2
+identical s18-adv2-dot                       exit=0 go=0.3s rs=0.3s  digraph "adv2" {
+identical s18-adv2-mermaid                   exit=0 go=0.3s rs=0.3s  erDiagram
+identical s18-adv2-plantuml                  exit=0 go=0.3s rs=0.3s  @startuml
+identical s18-adv2-ls                        exit=0 go=0.3s rs=0.4s  ünïcode.täble       	
+identical s18-adv2-lint                      exit=0 go=0.3s rs=0.5s  
+identical s18-adv2-sp                        exit=0 go=0.3s rs=0.3s  {
+identical s18-adv2-sp-weird                  exit=1 go=0.3s rs=0.4s  can not detect table name: self_ref
+identical s18-adv2-oddrole                   exit=1 go=0.5s rs=0.7s  not found table 'weird.sch.table'
+identical s18-adv2-binary                    exit=1 go=0.4s rs=0.5s  not found table 'weird.sch.table'
+identical s18-nologin                        exit=1 go=0.2s rs=0.1s  pq: role "nologin" is not permitted to log in (28000)
+identical s18-limited                        exit=1 go=0.1s rs=0.1s  pq: too many connections for role "limited" (53300)
+identical s18-expired                        exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "expired" (28P01)
+identical s18-closed                         exit=1 go=0.1s rs=0.1s  pq: database "closed" is not currently accepting connections (55000)
+identical s18-noconnect                      exit=1 go=0.1s rs=0.1s  pq: permission denied for database "adv2" (42501)
+identical s18-rs-adv                         exit=1 go=0.3s rs=0.4s  not found table 'weird.sch.table'
+identical s18-latin1-client                  exit=1 go=0.1s rs=0.0s  pq: unsupported client_encoding "LATIN1": must be absent or "UTF8"
+identical s18-options-latin1                 exit=1 go=0.6s rs=1.0s  not found table 'weird.sch.table'
+identical s18-options-sqlascii               exit=1 go=0.7s rs=0.9s  not found table 'weird.sch.table'
+identical s18-options-euc                    exit=1 go=0.6s rs=0.8s  not found table 'weird.sch.table'
+identical s15-adv-json                       exit=1 go=0.5s rs=0.7s  not found table 'weird.sch.table'
+identical s15-adv-yaml                       exit=1 go=0.6s rs=0.9s  not found table 'weird.sch.table'
+identical s15-adv-md                         exit=1 go=0.8s rs=0.6s  not found table 'weird.sch.table'
+identical s15-adv-dot                        exit=1 go=0.4s rs=1.0s  not found table 'weird.sch.table'
+identical s15-adv-mermaid                    exit=1 go=0.6s rs=0.8s  not found table 'weird.sch.table'
+identical s15-adv-plantuml                   exit=1 go=0.6s rs=0.7s  not found table 'weird.sch.table'
+identical s15-adv-ls                         exit=1 go=0.6s rs=0.9s  not found table 'weird.sch.table'
+identical s15-adv-lint                       exit=1 go=0.7s rs=0.8s  not found table 'weird.sch.table'
+identical s15-adv-sp                         exit=1 go=0.4s rs=0.4s  not found table 'weird.sch.table'
+identical s15-adv-sp-weird                   exit=1 go=0.2s rs=0.5s  can not detect table name: table
+identical s15-adv2-json                      exit=0 go=0.4s rs=0.5s  {
+identical s15-adv2-yaml                      exit=0 go=0.3s rs=0.3s  name: adv2
+identical s15-adv2-md                        exit=0 go=0.3s rs=0.4s  # adv2
+identical s15-adv2-dot                       exit=0 go=0.2s rs=0.3s  digraph "adv2" {
+identical s15-adv2-mermaid                   exit=0 go=0.4s rs=0.4s  erDiagram
+identical s15-adv2-plantuml                  exit=0 go=0.3s rs=0.4s  @startuml
+identical s15-adv2-ls                        exit=0 go=0.2s rs=0.3s  ünïcode.täble       	
+identical s15-adv2-lint                      exit=0 go=0.2s rs=0.3s  
+identical s15-adv2-sp                        exit=0 go=0.2s rs=0.3s  {
+identical s15-adv2-sp-weird                  exit=1 go=0.2s rs=0.3s  can not detect table name: self_ref
+identical s15-adv2-oddrole                   exit=1 go=0.3s rs=0.5s  not found table 'weird.sch.table'
+identical s15-adv2-binary                    exit=1 go=0.2s rs=0.6s  not found table 'weird.sch.table'
+identical s15-nologin                        exit=1 go=0.1s rs=0.1s  pq: role "nologin" is not permitted to log in (28000)
+identical s15-limited                        exit=1 go=0.1s rs=0.1s  pq: too many connections for role "limited" (53300)
+identical s15-expired                        exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "expired" (28P01)
+identical s15-closed                         exit=1 go=0.2s rs=0.1s  pq: database "closed" is not currently accepting connections (55000)
+identical s15-noconnect                      exit=1 go=0.1s rs=0.1s  pq: permission denied for database "adv2" (42501)
+identical s15-rs-adv                         exit=1 go=0.3s rs=0.6s  not found table 'weird.sch.table'
+identical s15-latin1-client                  exit=1 go=0.1s rs=0.0s  pq: unsupported client_encoding "LATIN1": must be absent or "UTF8"
+identical s15-options-latin1                 exit=1 go=0.4s rs=0.7s  not found table 'weird.sch.table'
+identical s15-options-sqlascii               exit=1 go=0.6s rs=0.7s  not found table 'weird.sch.table'
+identical s15-options-euc                    exit=1 go=0.5s rs=0.6s  not found table 'weird.sch.table'
+{"identical": 64, "declined": 0, "mismatch": 0}
+== final_schema3
+identical s18-adv3-json                      exit=0 go=0.4s rs=0.7s  {
+identical s18-adv3-yaml                      exit=0 go=0.7s rs=1.1s  name: adv3
+identical s18-adv3-md                        exit=0 go=0.4s rs=0.6s  # adv3
+identical s18-adv3-dot                       exit=0 go=0.4s rs=0.8s  digraph "adv3" {
+identical s18-adv3-mermaid                   exit=0 go=0.5s rs=0.6s  erDiagram
+identical s18-adv3-plantuml                  exit=0 go=0.5s rs=0.6s  @startuml
+identical s18-adv3-ls                        exit=0 go=0.4s rs=0.6s  public.types_tbl                                                      	
+identical s18-adv3-lint                      exit=0 go=0.5s rs=0.6s  
+identical s18-adv3-sp                        exit=0 go=0.4s rs=0.6s  {
+identical s18-adv3-sp-weird                  exit=1 go=0.5s rs=0.6s  can not detect table name: p_root
+identical s18-adv2-oddrole                   exit=0 go=0.4s rs=0.7s  {
+identical s18-adv2-binary                    exit=0 go=0.5s rs=0.5s  {
+identical s18-nologin                        exit=1 go=0.2s rs=0.1s  pq: role "nologin" is not permitted to log in (28000)
+identical s18-limited                        exit=1 go=0.1s rs=0.1s  pq: too many connections for role "limited" (53300)
+identical s18-expired                        exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "expired" (28P01)
+identical s18-closed                         exit=1 go=0.1s rs=0.1s  pq: database "closed" is not currently accepting connections (55000)
+identical s18-noconnect                      exit=1 go=0.1s rs=0.1s  pq: permission denied for database "adv2" (42501)
+identical s18-rs-adv                         exit=0 go=0.3s rs=0.5s  {
+identical s18-latin1-client                  exit=1 go=0.1s rs=0.0s  pq: unsupported client_encoding "LATIN1": must be absent or "UTF8"
+identical s18-options-latin1                 exit=0 go=0.3s rs=0.6s  {
+identical s18-options-sqlascii               exit=0 go=0.3s rs=0.6s  {
+identical s18-options-euc                    exit=0 go=0.4s rs=0.7s  {
+identical s15-adv3-json                      exit=0 go=0.5s rs=0.7s  {
+identical s15-adv3-yaml                      exit=0 go=0.8s rs=1.0s  name: adv3
+identical s15-adv3-md                        exit=0 go=0.4s rs=0.8s  # adv3
+identical s15-adv3-dot                       exit=0 go=0.4s rs=0.8s  digraph "adv3" {
+identical s15-adv3-mermaid                   exit=0 go=0.5s rs=1.0s  erDiagram
+identical s15-adv3-plantuml                  exit=0 go=0.6s rs=0.5s  @startuml
+identical s15-adv3-ls                        exit=0 go=0.3s rs=0.7s  public.types_tbl                                                      	
+identical s15-adv3-lint                      exit=0 go=0.6s rs=0.9s  
+identical s15-adv3-sp                        exit=0 go=0.4s rs=0.6s  {
+identical s15-adv3-sp-weird                  exit=1 go=0.4s rs=0.8s  can not detect table name: p_root
+identical s15-adv2-oddrole                   exit=0 go=0.6s rs=0.9s  {
+identical s15-adv2-binary                    exit=0 go=0.6s rs=0.6s  {
+identical s15-nologin                        exit=1 go=0.1s rs=0.1s  pq: role "nologin" is not permitted to log in (28000)
+identical s15-limited                        exit=1 go=0.1s rs=0.2s  pq: too many connections for role "limited" (53300)
+identical s15-expired                        exit=1 go=0.1s rs=0.2s  pq: password authentication failed for user "expired" (28P01)
+identical s15-closed                         exit=1 go=0.1s rs=0.1s  pq: database "closed" is not currently accepting connections (55000)
+identical s15-noconnect                      exit=1 go=0.1s rs=0.1s  pq: permission denied for database "adv2" (42501)
+identical s15-rs-adv                         exit=0 go=0.3s rs=0.8s  {
+identical s15-latin1-client                  exit=1 go=0.1s rs=0.0s  pq: unsupported client_encoding "LATIN1": must be absent or "UTF8"
+identical s15-options-latin1                 exit=0 go=0.5s rs=0.8s  {
+identical s15-options-sqlascii               exit=0 go=0.5s rs=0.7s  {
+identical s15-options-euc                    exit=0 go=0.6s rs=0.6s  {
+{"identical": 44, "declined": 0, "mismatch": 0}
+== final_fake2
+identical f2-sasl-plus-only                  exit=1 go=0.1s rs=0.0s  pq: channel binding required (28000)
+identical f2-sasl-wrongcode                  exit=1 go=0.1s rs=0.0s  pq: unexpected authentication response: "(R) AuthRequest"
+identical f2-sasl-notR                       exit=1 go=0.2s rs=0.0s  pq: unexpected password response: "(S) ParamStatus"
+identical f2-sasl-final-bad                  exit=1 go=0.1s rs=0.1s  pq: SCRAM-SHA-256 error: cannot authenticate SCRAM-SHA-256 server signature: SIG
+identical f2-sasl-final-e                    exit=1 go=0.2s rs=0.1s  pq: SCRAM-SHA-256 error: SCRAM-SHA-256 authentication error: invalid-proof
+identical f2-sasl-nonce                      exit=1 go=0.1s rs=0.0s  pq: SCRAM-SHA-256 error: server SCRAM-SHA-256 nonce is not prefixed by client nonce: got "zzzz", want "NONCE"+"..."
+identical f2-sasl-iterneg                    exit=1 go=0.1s rs=0.1s  pq: fake: no catalog (XX000)
+identical f2-sasl-salt-bad                   exit=1 go=0.1s rs=0.0s  pq: SCRAM-SHA-256 error: cannot decode SCRAM-SHA-256 salt sent by server: "s=!!!!!!"
+identical f2-sasl-final-2fields              exit=1 go=0.1s rs=0.1s  pq: SCRAM-SHA-256 error: unsupported SCRAM-SHA-256 final message from server: "v=AAAA,x=1"
+identical f2-sasl-ok                         exit=1 go=0.2s rs=0.1s  pq: fake: no catalog (XX000)
+identical f2-sasl-salt-newline               exit=1 go=0.2s rs=0.1s  pq: fake: no catalog (XX000)
+identical f2-sasl-salt-noncanon              exit=1 go=0.3s rs=0.1s  pq: fake: no catalog (XX000)
+identical f2-sasl-salt-nopad                 exit=1 go=0.2s rs=0.0s  pq: SCRAM-SHA-256 error: cannot decode SCRAM-SHA-256 salt sent by server: "s=c2FsdHNhbHQ"
+identical f2-sasl-iter-plus                  exit=1 go=0.2s rs=0.1s  pq: fake: no catalog (XX000)
+identical f2-sasl-4fields                    exit=1 go=0.1s rs=0.0s  pq: SCRAM-SHA-256 error: expected 3 fields in first SCRAM-SHA-256 server message, got 4: "r=x,s=c2FsdHNhbHQ=,i=4096,x=1"
+identical f2-sasl-ok-fatal                   exit=1 go=0.2s rs=0.1s  pq: terminating connection due to administrator command (57P01)
+identical f2-err-nocode                      exit=1 go=0.2s rs=0.0s  pq: no code here
+identical f2-err-allfields                   exit=1 go=0.1s rs=0.0s  pq: all fields (28P01)
+identical f2-err-error-sev                   exit=1 go=0.1s rs=0.0s  pq: not fatal (XX000)
+identical f2-err-localized                   exit=1 go=0.1s rs=0.0s  pq: Passwort-Authentifizierung für Benutzer fehlgeschlagen (28P01)
+declined  f2-err-latin1                      exit=1 go=0.2s rs=0.1s  pq: f?r (28P01)
+identical f2-cleartext-close                 exit=1 go=0.8s rs=0.7s  EOF
+identical f2-notice-fatal                    exit=1 go=0.1s rs=0.0s  pq: after notice (53300)
+identical f2-ok-queries                      exit=1 go=0.1s rs=0.0s  pq: fake: no catalog (XX000)
+identical f2-ok-notify-notice                exit=1 go=0.2s rs=0.0s  pq: fake: no catalog (XX000)
+identical f2-ok-unknown-param                exit=1 go=0.2s rs=0.0s  pq: fake: no catalog (XX000)
+declined  f2-auth-short                      exit=2 go=0.2s rs=0.1s  panic: runtime error: index out of range [3] with length 0
+identical f2-huge-len                        exit=1 go=0.6s rs=0.5s  EOF
+identical f2-md5-ok                          exit=1 go=0.1s rs=0.0s  pq: fake: no catalog (XX000)
+identical f2-auth-twice-ok                   exit=1 go=0.2s rs=0.0s  pq: fake: no catalog (XX000)
+identical f2-ready-intrans                   exit=1 go=0.2s rs=0.0s  pq: fake: no catalog (XX000)
+identical f2-sasl-ok-prefer                  exit=1 go=0.2s rs=0.1s  pq: fake: no catalog (XX000)
+identical f2-sasl-ok-allow                   exit=1 go=0.2s rs=0.1s  pq: fake: no catalog (XX000)
+identical f2-err-nocode-allow                exit=1 go=0.1s rs=0.0s  pq: SSL is not enabled on the server
+identical f2-multi-mixed                     exit=1 go=0.1s rs=0.0s  pq: could not connect to any of the hosts:
+identical f2-tsa-unknown-param               exit=1 go=0.1s rs=0.0s  pq: fake: no catalog (XX000)
+declined  f2-tsa-standby-param               exit=1 go=0.1s rs=0.2s  pq: fake: no catalog (XX000)
+identical f2-sasl-ok-wrongpw                 exit=1 go=0.2s rs=0.1s  pq: SCRAM-SHA-256 error: cannot authenticate SCRAM-SHA-256 server signature: SIG
+identical f2-sasl-ok-ls                      exit=1 go=0.2s rs=0.1s  pq: fake: no catalog (XX000)
+identical f2-proto32-sasl                    exit=1 go=0.1s rs=0.1s  pq: fake: no catalog (XX000)
+{"identical": 37, "declined": 3, "mismatch": 0}
+== final_fake3
+identical f3-45780                           exit=1 go=0.1s rs=0.0s  error parsing version: strconv.ParseUint: parsing "99999999999999999999": value out of range
+identical f3-45780-rs                        exit=1 go=0.1s rs=0.0s  error parsing version: strconv.ParseUint: parsing "99999999999999999999": value out of range
+declined  f3-45780-binary                    exit=1 go=0.2s rs=0.1s  pq: unexpected Bind response "(t) ParamDescription"
+identical f3-45781                           exit=1 go=0.1s rs=0.0s  malformed version: no digits here
+identical f3-45782                           exit=0 go=0.2s rs=0.0s  {
+identical f3-45783                           exit=1 go=0.1s rs=0.0s  malformed version: 
+identical f3-45784                           exit=0 go=0.1s rs=0.0s  {
+identical f3-45784-rs                        exit=0 go=0.1s rs=0.0s  {
+declined  f3-45784-binary                    exit=1 go=0.1s rs=0.2s  pq: unexpected Bind response "(t) ParamDescription"
+identical f3-45785                           exit=0 go=0.1s rs=0.0s  {
+identical f3-45786                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("abc") to a uint64: invalid syntax
+identical f3-45786-rs                        exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("abc") to a uint64: invalid syntax
+identical f3-45786-binary                    exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("abc") to a uint64: invalid syntax
+identical f3-45787                           exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("18446744073709551616") to a uint64: value out
+identical f3-45788                           exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("-1") to a uint64: invalid syntax
+identical f3-45789                           exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 2, name "table_type": converting NULL to string is unsupported
+identical f3-45790                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "version": converting NULL to string is unsupported
+identical f3-45791                           exit=1 go=0.1s rs=0.0s  sql: no rows in result set
+identical f3-45792                           exit=1 go=0.1s rs=0.0s  sql: expected 2 destination arguments in Scan, not 1
+identical f3-45793                           exit=0 go=0.1s rs=0.0s  {
+identical f3-45793-rs                        exit=0 go=0.1s rs=0.0s  {
+declined  f3-45793-binary                    exit=1 go=0.1s rs=0.1s  pq: unexpected Bind response "(t) ParamDescription"
+identical f3-45794                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "current_user": converting NULL to string is unsupported
+identical f3-45795                           exit=0 go=0.1s rs=0.0s  {
+declined  f3-45796                           exit=0 go=0.2s rs=0.1s  {
+identical f3-45797                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 (" 42") to a uint64: invalid syntax
+identical f3-45798                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("+42") to a uint64: invalid syntax
+identical f3-45799                           exit=0 go=0.1s rs=0.0s  {
+{"identical": 24, "declined": 4, "mismatch": 0}
+== final_fake3b
+identical f3-45786                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("abc") to a uint64: invalid syntax
+identical f3-45787                           exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("18446744073709551616") to a uint64: value out
+identical f3-45788                           exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("-1") to a uint64: invalid syntax
+identical f3-45797                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 (" 42") to a uint64: invalid syntax
+identical f3-45798                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("+42") to a uint64: invalid syntax
+identical f3-45800                           exit=1 go=0.3s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("99999999999999999999x") to a uint64: value ou
+identical f3-45801                           exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("") to a uint64: invalid syntax
+identical f3-45802                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("1_000") to a uint64: invalid syntax
+identical f3-45803                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("x\"\x01é") to a uint64: invalid syntax
+identical f3-45804                           exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type string ("abc") to a uint64: invalid syntax
+identical f3-45805                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type string ("abc") to a uint64: invalid syntax
+identical f3-45806                           exit=1 go=0.1s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type []uint8 ("abc") to a uint64: invalid syntax
+identical f3-45807                           exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 0, name "oid": converting driver.Value type string ("abc") to a uint64: invalid syntax
+identical f3-45808                           exit=1 go=0.2s rs=0.0s  sql: Scan error on column index 0, name "oid": converting NULL to uint64 is unsupported
+{"identical": 14, "declined": 0, "mismatch": 0}
+== final_fix
+identical connlimit1-18                      exit=1 go=0.2s rs=0.4s  pq: too many connections for role "one" (53300)
+identical connlimit1-18-adv3                 exit=1 go=0.2s rs=0.3s  pq: too many connections for role "one" (53300)
+identical connlimit1-18-empty                exit=0 go=0.2s rs=0.1s  {
+identical connlimit1-18-ls                   exit=1 go=0.2s rs=0.3s  pq: too many connections for role "one" (53300)
+identical connlimit1-18-rs                   exit=1 go=0.2s rs=0.2s  pq: too many connections for role "one" (53300)
+identical connlimit2-18                      exit=0 go=0.3s rs=0.3s  {
+identical connlimit1-18-multi                exit=1 go=0.2s rs=0.3s  pq: could not connect to any of the hosts:
+identical connlimit1-18-pgpasswarn           exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "one" (28P01)
+identical connlimit1-15                      exit=1 go=0.2s rs=0.3s  pq: too many connections for role "one" (53300)
+identical connlimit1-15-adv3                 exit=1 go=0.2s rs=0.3s  pq: too many connections for role "one" (53300)
+identical connlimit1-15-empty                exit=0 go=0.2s rs=0.2s  {
+identical connlimit1-15-ls                   exit=1 go=0.2s rs=0.2s  pq: too many connections for role "one" (53300)
+identical connlimit1-15-rs                   exit=1 go=0.2s rs=0.2s  pq: too many connections for role "one" (53300)
+identical connlimit2-15                      exit=0 go=0.3s rs=0.2s  {
+identical connlimit1-15-multi                exit=1 go=0.2s rs=0.3s  pq: could not connect to any of the hosts:
+identical connlimit1-15-pgpasswarn           exit=1 go=0.1s rs=0.1s  pq: password authentication failed for user "one" (28P01)
+declined  q-unknown-many                     exit=1 go=0.1s rs=0.3s  pq: unrecognized configuration parameter "zz" (42704)
+declined  q-unknown-many3                    exit=1 go=0.1s rs=0.2s  pq: unrecognized configuration parameter "mm" (42704)
+identical q-runtime-two-ok                   exit=0 go=0.3s rs=0.3s  {
+declined  q-runtime-two-badpw                exit=1 go=0.1s rs=0.3s  pq: password authentication failed for user "postgres" (28P01)
+declined  q-runtime-case-dup                 exit=0 go=0.3s rs=0.3s  {
+identical q-runtime-one-bad                  exit=1 go=0.2s rs=0.1s  pq: unrecognized configuration parameter "zz" (42704)
+declined  q-runtime-bad-and-good             exit=1 go=0.2s rs=0.3s  pq: unrecognized configuration parameter "zz" (42704)
+declined  tsa-prefer-refused                 exit=timeout go=15.0s rs=15.0s  
+declined  tsa-prefer-nossl                   exit=timeout go=15.0s rs=15.0s  WARNING: password file "{HOME}/.pgpass" has group or world access; permissions should be u=rw (0600) or less
+declined  tsa-prefer-ok-standby              exit=timeout go=60.1s rs=60.1s  
+identical tsa-prefer-ok-primary              exit=0 go=0.6s rs=1.7s  {
+identical tsa-prefer-multi                   exit=0 go=0.6s rs=1.3s  {
+declined  f2-err-latin1                      exit=1 go=0.2s rs=0.3s  pq: f?r (28P01)
+identical pgpass-warn-doc                    exit=0 go=0.4s rs=0.5s  dbdoc/schema.svg
+declined  pgpass-warn-doc-adv3               exit=1 go=0.7s rs=1.4s  mkdir {WD}/dbdoc: no space left on device
+identical pgpass-warn-coverage               exit=0 go=0.2s rs=0.2s  Table                Coverage
+identical pgpass-warn-rs                     exit=0 go=0.3s rs=0.3s  {
+identical pgpass-warn-multi                  exit=0 go=0.2s rs=0.2s  {
+identical pgpass-warn-prefer-nossl           exit=0 go=0.2s rs=0.1s  {
+identical pgpass-warn-allow                  exit=0 go=0.2s rs=0.1s  {
+identical pgpass-warn-allow-sslonly          exit=1 go=0.2s rs=0.3s  pq: password authentication failed for user "sslonly" (28P01)
+{"identical": 27, "declined": 10, "mismatch": 0}
+== sock / tls / warn (final binary)
+identical sock-path-url                      exit=0 go=0.2s rs=0.1s  {
+identical sock-path-url-user                 exit=1 go=0.1s rs=0.0s  parse "pg://postgres@%2Ftmp/claude-0/s/471792556918/scratchpad/w7v-pg/sock/testdb": invalid URL escape "%2F"
+identical sock-unix-scheme                   exit=0 go=0.3s rs=0.2s  {
+identical sock-unix-scheme-port              exit=0 go=0.3s rs=0.2s  {
+identical sock-unix-scheme-badport           exit=1 go=0.2s rs=0.0s  dial unix /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/sock/.s.PGSQL.5433: connect: no such file or directory
+identical sock-svc-default                   exit=0 go=0.2s rs=0.2s  {
+identical sock-svc-disable                   exit=0 go=0.3s rs=0.1s  {
+identical sock-svc-prefer                    exit=0 go=0.3s rs=0.1s  {
+identical sock-svc-allow                     exit=0 go=0.3s rs=0.1s  {
+identical sock-svc-verify                    exit=0 go=0.3s rs=0.1s  {
+identical sock-svc-hostaddr                  exit=1 go=0.2s rs=0.1s  pq: password authentication failed for user "postgres" (28P01)
+identical sock-svc-multi                     exit=0 go=0.2s rs=0.1s  {
+identical sock-svc-pgpass                    exit=0 go=0.3s rs=0.0s  {
+identical sock-svc-pgpass-path               exit=0 go=0.2s rs=0.1s  {
+identical sock-env-host                      exit=1 go=0.1s rs=0.0s  dial unix /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/sock/.s.PGSQL.1: connect: no such file or directory
+identical sock-svc-tsa                       exit=0 go=0.1s rs=0.1s  {
+identical sock-svc-ls                        exit=0 go=0.3s rs=0.0s  public.users      	
+identical sock-svc-relative                  exit=1 go=0.1s rs=0.0s  dial tcp: lookup sock on 203.0.113.53:53: no such host
+identical sock-svc-ct                        exit=0 go=0.1s rs=0.1s  {
+{"identical": 19, "declined": 0, "mismatch": 0}
+identical dsn-space-path                     exit=1 go=0.2s rs=0.0s  certificate paths containing spaces are not supported for postgres DSNs: /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/pki/ca .crt
+identical dsn-verify-bad                     exit=1 go=0.1s rs=0.0s  invalid dsn.tls.verify value: full
+identical dsn-cert-nokey                     exit=1 go=0.1s rs=0.0s  dsn.tls.cert and dsn.tls.key must be set together
+identical dsn-key-nocert                     exit=1 go=0.1s rs=0.0s  dsn.tls.cert and dsn.tls.key must be set together
+identical dsn-identity-require               exit=1 go=0.2s rs=0.0s  dsn.tls.verify: identity conflicts with sslmode=require
+identical dsn-identity-verifyca              exit=1 go=0.1s rs=0.0s  dsn.tls.verify: identity conflicts with sslmode=verify-ca
+identical dsn-ca-require                     exit=0 go=0.3s rs=0.3s  {
+identical dsn-upper-sslmode                  exit=1 go=0.1s rs=0.1s  pq: unrecognized configuration parameter "SSLMODE" (42704)
+identical dsn-ca-missing                     exit=1 go=0.1s rs=0.0s  open /tmp/claude-0/s/471792556918/scratchpad/w7v-pg/pki/nope.crt: no such file or directory
+identical dsn-ca-exp                         exit=1 go=0.2s rs=0.0s  x509: certificate has expired or is not yet valid: current time NOW is after 2026-12-09T21:52:48Z
+identical dsn-ca-wild-identity               exit=1 go=0.1s rs=0.1s  tls: failed to verify certificate: x509: certificate is valid for *.example.test, not localhost
+identical dsn-empty                          exit=0 go=0.3s rs=0.4s  {
+identical dsn-rs                             exit=0 go=0.2s rs=0.4s  {
+identical dsn-ca-dup                         exit=0 go=0.3s rs=0.3s  {
+identical dsn-cert-key-mismatch              exit=1 go=0.2s rs=0.0s  tls: private key type does not match public key type
+identical dsn-skipverify                     exit=1 go=0.2s rs=0.0s  invalid dsn.tls.verify value: skip
+identical dsn-none                           exit=1 go=0.2s rs=0.0s  invalid dsn.tls.verify value: none
+{"identical": 17, "declined": 0, "mismatch": 0}
+declined  w-runtime-two-badpw                exit=1 go=0.2s rs=0.2s  pq: unrecognized configuration parameter "zz" (42704)
+   (declined, but the output through the fallback differs)
+declined  w-runtime-case-dup                 exit=0 go=0.3s rs=0.4s  {
+declined  w-fake-latin1                      exit=1 go=0.2s rs=0.1s  pq: f?r (28P01)
+identical w-fake-midclose-ok                 exit=1 go=0.1s rs=0.0s  unexpected EOF
+declined  w-fake-negotiate-ok                exit=1 go=1.2s rs=2.2s  driver: bad connection
+declined  w-doc-adv3                         exit=1 go=0.7s rs=1.1s  dbdoc/schema.svg
+   (declined, but the output through the fallback differs)
+identical w-connlimit                        exit=1 go=0.2s rs=0.2s  pq: password authentication failed for user "one" (28P01)
+{"identical": 2, "declined": 5, "mismatch": 0, "declined_output_differs": 2}

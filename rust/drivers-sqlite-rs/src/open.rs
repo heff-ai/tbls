@@ -169,7 +169,11 @@ fn go_params(dsn: &str) -> Result<(GoParams, &str)> {
         return Err(go(format!("Invalid _mutex: {val}")));
     }
     let val = get("_txlock");
-    if !val.is_empty() && !matches!(go_lower(val).as_str(), "immediate" | "exclusive" | "deferred")
+    if !val.is_empty()
+        && !matches!(
+            go_lower(val).as_str(),
+            "immediate" | "exclusive" | "deferred"
+        )
     {
         return Err(go(format!("Invalid _txlock: {val}")));
     }
@@ -359,9 +363,16 @@ fn get_boolean(z: &[u8]) -> Result<bool> {
         if z.len() > 1 && z.first() == Some(&b'0') && matches!(z.get(1), Some(b'x' | b'X')) {
             return Err(unsupported("hexadecimal URI boolean"));
         }
-        let digits: Vec<u8> = z.iter().take_while(|c| c.is_ascii_digit()).copied().collect();
+        let digits: Vec<u8> = z
+            .iter()
+            .take_while(|c| c.is_ascii_digit())
+            .copied()
+            .collect();
         let sig: &[u8] = {
-            let k = digits.iter().position(|&c| c != b'0').unwrap_or(digits.len());
+            let k = digits
+                .iter()
+                .position(|&c| c != b'0')
+                .unwrap_or(digits.len());
             &digits[k..]
         };
         if sig.len() > 10 {
@@ -496,8 +507,8 @@ fn parse_uri(z: &[u8]) -> Result<Uri> {
                     b"memory" => OPEN_MEMORY,
                     _ => return Err(go(format!("no such access mode: {v}"))),
                 };
-                flags = (flags & !(OPEN_READONLY | OPEN_READWRITE | OPEN_CREATE | OPEN_MEMORY))
-                    | mode;
+                flags =
+                    (flags & !(OPEN_READONLY | OPEN_READWRITE | OPEN_CREATE | OPEN_MEMORY)) | mode;
             }
             _ => {}
         }
@@ -550,7 +561,9 @@ pub(crate) fn open(dsn: &str) -> Result<Opened> {
         }
         let read_only = uri.flags & OPEN_READONLY != 0;
         if p.auto_vacuum > 0 && read_only {
-            return Err(unsupported("_auto_vacuum on a read-only in-memory database"));
+            return Err(unsupported(
+                "_auto_vacuum on a read-only in-memory database",
+            ));
         }
         crypt_error(&p)?;
         auth_error(&p)?;
@@ -762,18 +775,18 @@ mod unix {
     /// `[start, start + len)` (`len` 0: to the end of the file)?
     fn conflicting_lock(f: &File, write: bool, start: i64, len: i64) -> Result<bool> {
         use nix::fcntl::{FcntlArg, fcntl};
+        use nix::libc::{F_RDLCK, F_UNLCK, F_WRLCK, SEEK_SET, c_short};
+        fn short<T: TryInto<c_short>>(v: T) -> Result<c_short> {
+            v.try_into()
+                .map_err(|_| unsupported("lock constant out of range"))
+        }
         let mut fl: nix::libc::flock = zero_flock();
-        fl.l_type = if write {
-            nix::libc::F_WRLCK as i16
-        } else {
-            nix::libc::F_RDLCK as i16
-        };
-        fl.l_whence = nix::libc::SEEK_SET as i16;
+        fl.l_type = short(if write { F_WRLCK } else { F_RDLCK })?;
+        fl.l_whence = short(SEEK_SET)?;
         fl.l_start = start;
         fl.l_len = len;
-        fcntl(f, FcntlArg::F_GETLK(&mut fl))
-            .map_err(|e| unsupported(format!("F_GETLK: {e}")))?;
-        Ok(fl.l_type != nix::libc::F_UNLCK as i16)
+        fcntl(f, FcntlArg::F_GETLK(&mut fl)).map_err(|e| unsupported(format!("F_GETLK: {e}")))?;
+        Ok(i64::from(fl.l_type) != i64::from(F_UNLCK))
     }
 
     /// A zeroed `struct flock` built field by field (no `unsafe` `mem::zeroed`).
@@ -846,14 +859,10 @@ mod unix {
     }
 
     /// `unixOpen` of the main database file, then the checks of the first read.
-    pub(super) fn open_file(
-        path: &Path,
-        flags: u32,
-        immutable: bool,
-    ) -> Result<(File, bool)> {
+    pub(super) fn open_file(path: &Path, flags: u32, immutable: bool) -> Result<(File, bool)> {
         let mut read_only = flags & OPEN_READONLY != 0 || immutable;
         let create = flags & OPEN_CREATE != 0 && !immutable;
-        let nofollow = nix::fcntl::OFlag::O_NOFOLLOW.bits() | nix::fcntl::OFlag::O_LARGEFILE.bits();
+        let nofollow = nix::fcntl::OFlag::O_NOFOLLOW.bits();
         let try_open = |ro: bool, create: bool| {
             let mut o = std::fs::OpenOptions::new();
             o.read(true).custom_flags(nofollow);
@@ -933,6 +942,43 @@ mod unix {
     /// A WAL database needs its `-wal` and `-shm` files: SQLite creates the missing ones
     /// (and leaves them for a read-only connection). Decline what this port does not model:
     /// files it could not create, a `-shm` it may not write, a `-wal` it may not read.
+    /// pagerSharedLock on a hot journal with a writable database: the journal is opened for
+    /// read/write; when only a read-only open succeeds, the first read fails with
+    /// `SQLITE_CANTOPEN` and the errno of the failed read/write open.
+    pub(super) fn hot_journal_error(path: &Path) -> Result<Option<Error>> {
+        let journal = side(path, "-journal");
+        let first = std::fs::File::open(&journal)
+            .ok()
+            .and_then(|mut f| {
+                let mut b = [0u8; 1];
+                f.read(&mut b).ok().map(|n| if n == 1 { b[0] } else { 0 })
+            })
+            .unwrap_or(0);
+        if first == 0 {
+            return Ok(None);
+        }
+        let rw = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(nix::fcntl::OFlag::O_NOFOLLOW.bits())
+            .open(&journal);
+        let Err(e) = rw else {
+            return Ok(None);
+        };
+        let n = os_errno(&e)?;
+        if n == EISDIR {
+            return Err(unsupported("the -journal is a directory"));
+        }
+        let n = match std::fs::File::open(&journal) {
+            Ok(_) => n,
+            Err(e2) => os_errno(&e2)?,
+        };
+        Ok(Some(go(format!(
+            "unable to open database file: {}",
+            errno_text(n)?
+        ))))
+    }
+
     pub(super) fn wal_files_usable(path: &Path) -> bool {
         let wal = side(path, "-wal");
         let shm = side(path, "-shm");
@@ -978,8 +1024,23 @@ fn file_open(p: &GoParams, uri: &Uri, vfs: Vfs, immutable: bool, nolock: bool) -
     // lockBtree: the WAL bit of page 1 (as the file holds it; a hot journal or the WAL
     // could hold another page 1, which the checks below decline).
     let wal_mode = st.len >= 100 && st.header.get(19) == Some(&2);
-    let auto_vacuum_hdr = st.header.get(52..56).is_some_and(|b| b.iter().any(|&c| c != 0));
+    let auto_vacuum_hdr = st
+        .header
+        .get(52..56)
+        .is_some_and(|b| b.iter().any(|&c| c != 0));
 
+    if (wal_mode || st.wal_exists) && st.len > 0 && (nolock || vfs == Vfs::UnixNone) && !immutable {
+        // sqlite3PagerWalSupported is false without locks: SQLITE_CANTOPEN with a stale errno.
+        return Err(unsupported(
+            "WAL database without locking (nolock or unix-none)",
+        ));
+    }
+    // A hot journal SQLite could only open read-only (the first read fails).
+    let journal_error = if !immutable && !read_only && st.journal_exists && st.len > 0 {
+        unix::hot_journal_error(&path)?
+    } else {
+        None
+    };
     if !immutable {
         if !nolock && matches!(vfs, Vfs::Unix | Vfs::UnixExcl) {
             unix::check_locks(&f, &path, vfs == Vfs::UnixExcl, st.journal_exists)?;
@@ -995,6 +1056,9 @@ fn file_open(p: &GoParams, uri: &Uri, vfs: Vfs, immutable: bool, nolock: bool) -
         immutable,
     };
     let load_error = || -> Result<()> {
+        if let Some(e) = &journal_error {
+            return Err(e.clone());
+        }
         sqlite_catalog::Database::open_with(&path, opts)
             .map(|_| ())
             .map_err(crate::goscan::catalog_error)
@@ -1020,8 +1084,14 @@ fn file_open(p: &GoParams, uri: &Uri, vfs: Vfs, immutable: bool, nolock: bool) -
         load_error()?;
     }
     auth_error(p)?;
+    if let Some(e) = journal_error {
+        // The schema is first read by the pragmas below (and every query after them).
+        return Err(e);
+    }
     if p.locking_exclusive && (wal_mode || st.wal_exists || st.journal_exists) {
-        return Err(unsupported("_locking_mode=EXCLUSIVE on a WAL database or with a journal"));
+        return Err(unsupported(
+            "_locking_mode=EXCLUSIVE on a WAL database or with a journal",
+        ));
     }
     if !p.journal_mode.is_empty() {
         if immutable || st.journal_exists || st.wal_exists != wal_mode {
@@ -1038,7 +1108,9 @@ fn file_open(p: &GoParams, uri: &Uri, vfs: Vfs, immutable: bool, nolock: bool) -
                 load_error()?;
                 return Err(go("attempt to write a readonly database"));
             }
-            return Err(unsupported("_journal_mode changes the database's journal mode"));
+            return Err(unsupported(
+                "_journal_mode changes the database's journal mode",
+            ));
         }
     }
     Ok(Opened {
@@ -1083,14 +1155,26 @@ mod tests {
         assert_eq!(u.flags, OPEN_READONLY);
         assert_eq!(u.param("x"), Some(b"A".as_slice()));
         assert_eq!(u.vfs.as_deref(), Some(b"unix".as_slice()));
-        assert!(matches!(parse_uri(b"file://host/x"), Err(Error::Go(m)) if m == "invalid uri authority: host"));
+        assert!(
+            matches!(parse_uri(b"file://host/x"), Err(Error::Go(m)) if m == "invalid uri authority: host")
+        );
         assert!(parse_uri(b"file://localhost/x").is_ok());
-        assert!(matches!(parse_uri(b"file:x?mode=r"), Err(Error::Go(m)) if m == "no such access mode: r"));
+        assert!(
+            matches!(parse_uri(b"file:x?mode=r"), Err(Error::Go(m)) if m == "no such access mode: r")
+        );
     }
 
     #[test]
     fn booleans() {
-        for (z, b) in [("1", true), ("0", false), ("256", false), ("yes", true), ("ON", true), ("x", false), ("2abc", true)] {
+        for (z, b) in [
+            ("1", true),
+            ("0", false),
+            ("256", false),
+            ("yes", true),
+            ("ON", true),
+            ("x", false),
+            ("2abc", true),
+        ] {
             assert_eq!(get_boolean(z.as_bytes()).unwrap(), b, "{z}");
         }
     }
@@ -1098,8 +1182,15 @@ mod tests {
     #[test]
     fn ints() {
         assert_eq!(parse_int("-5", "ParseInt").unwrap(), -5);
-        assert!(matches!(parse_int("x", "Atoi"), Err(Error::Go(m)) if m == "strconv.Atoi: parsing \"x\": invalid syntax"));
-        assert!(matches!(parse_int("9223372036854775808", "ParseInt"), Err(Error::Go(m)) if m.ends_with("value out of range")));
-        assert_eq!(parse_int("-9223372036854775808", "ParseInt").unwrap(), i64::MIN);
+        assert!(
+            matches!(parse_int("x", "Atoi"), Err(Error::Go(m)) if m == "strconv.Atoi: parsing \"x\": invalid syntax")
+        );
+        assert!(
+            matches!(parse_int("9223372036854775808", "ParseInt"), Err(Error::Go(m)) if m.ends_with("value out of range"))
+        );
+        assert_eq!(
+            parse_int("-9223372036854775808", "ParseInt").unwrap(),
+            i64::MIN
+        );
     }
 }

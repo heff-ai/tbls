@@ -241,19 +241,73 @@ fn path_err(e: schema_rs::Error) -> OpError {
     }
 }
 
-/// `storeCachedToken`.
-fn store_cached_token(rt: &Runtime, path: &str, t: &Token, mode: u32) -> OpResult<()> {
+/// `os.OpenFile(name, O_CREATE|O_TRUNC|O_RDWR, mode)`.
+#[cfg(unix)]
+fn open_cache_tmp(name: &str, mode: u32) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt as _;
-    let tmp = format!("{path}.tmp-{}", rt.now());
-    let data = marshal_token(t)?;
-    let mut f = match std::fs::OpenOptions::new()
+    std::fs::OpenOptions::new()
         .create(true)
         .truncate(true)
         .read(true)
         .write(true)
         .mode(mode)
-        .open(&tmp)
-    {
+        .open(name)
+}
+
+/// `os.OpenFile(name, O_CREATE|O_TRUNC|O_RDWR, mode)` on windows (`syscall.Open`): `OPEN_ALWAYS`
+/// (not `CREATE_ALWAYS`, go.dev/issue/38225) with `FILE_ATTRIBUTE_READONLY` when `mode` has no
+/// owner write bit (else `FILE_ATTRIBUTE_NORMAL`), then truncated.
+#[cfg(windows)]
+fn open_cache_tmp(name: &str, mode: u32) -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    const FILE_ATTRIBUTE_READONLY: u32 = 0x1;
+    const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
+    const FILE_SHARE_READ: u32 = 0x1;
+    const FILE_SHARE_WRITE: u32 = 0x2;
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+        .attributes(if mode & 0o200 == 0 {
+            FILE_ATTRIBUTE_READONLY
+        } else {
+            FILE_ATTRIBUTE_NORMAL
+        })
+        .open(name)?;
+    f.set_len(0)?;
+    Ok(f)
+}
+
+/// `fileInfo.Mode()` of the cached token file as `os.OpenFile` uses it (`syscallMode`).
+#[cfg(unix)]
+fn cache_file_mode(m: &std::fs::Metadata) -> u32 {
+    use std::os::unix::fs::PermissionsExt as _;
+    m.permissions().mode() & 0o7777
+}
+
+/// `fileInfo.Mode()` on windows: 0444 for a read-only file, else 0666.
+#[cfg(windows)]
+fn cache_file_mode(m: &std::fs::Metadata) -> u32 {
+    if m.permissions().readonly() {
+        0o444
+    } else {
+        0o666
+    }
+}
+
+/// Whether [`gosys::osfile::rename`] answers for the temporary file of `path` (`path.tmp-<ns>`,
+/// at most 20 more digits) and `path`.
+fn cache_rename_reproduced(path: &str) -> bool {
+    let tmp = format!("{path}.tmp-{}", i64::MAX);
+    gosys::osfile::rename_reproduced(&tmp, path)
+}
+
+/// `storeCachedToken`.
+fn store_cached_token(rt: &Runtime, path: &str, t: &Token, mode: u32) -> OpResult<()> {
+    let tmp = format!("{path}.tmp-{}", rt.now());
+    let data = marshal_token(t)?;
+    let mut f = match open_cache_tmp(&tmp, mode) {
         Ok(f) => f,
         Err(e) => {
             return Err(prefix(
@@ -266,11 +320,16 @@ fn store_cached_token(rt: &Runtime, path: &str, t: &Token, mode: u32) -> OpResul
         return unsupported("a failed write of the SSO token cache");
     }
     drop(f);
-    if let Err(e) = std::fs::rename(&tmp, path) {
-        return Err(prefix(
-            unsupported_rename(&tmp, path, &e),
-            "failed to replace old cached SSO token file, ",
-        ));
+    // os.Rename (MoveFileExW on windows, as Go; a long windows path declines).
+    match gosys::osfile::rename(&tmp, path) {
+        Some(Ok(())) => {}
+        Some(Err(e)) => {
+            return Err(prefix(
+                unsupported_rename(&tmp, path, &e),
+                "failed to replace old cached SSO token file, ",
+            ));
+        }
+        None => return unsupported("os.Rename of a long path on windows (fixLongPath)"),
     }
     Ok(())
 }
@@ -328,6 +387,11 @@ impl SsoProvider {
         if t.client_secret.is_empty() || t.client_id.is_empty() || t.refresh_token.is_empty() {
             return go("cached SSO token is expired, or not present, and cannot be refreshed");
         }
+        // Where writing the refreshed token would decline, decline before the refresh request
+        // (the Go fallback would otherwise refresh a second time).
+        if !cache_rename_reproduced(&self.cached_token_filepath) {
+            return unsupported("os.Rename of a long path on windows (fixLongPath)");
+        }
         let model =
             schema::model().ok_or_else(|| OpError::Unsupported("the embedded schemas".into()))?;
         let body = sjson::struct_of_strings(&[
@@ -366,10 +430,7 @@ impl SsoProvider {
         t.expires_at = Some(rt.now() + expires_in * SECOND);
         t.refresh_token = out.str("refreshToken").unwrap_or_default().to_string();
         let mode = match std::fs::metadata(&self.cached_token_filepath) {
-            Ok(m) => {
-                use std::os::unix::fs::PermissionsExt as _;
-                m.permissions().mode() & 0o7777
-            }
+            Ok(m) => cache_file_mode(&m),
             Err(e) => {
                 return Err(prefix(
                     path_err(crate::awscfg::path_error(
@@ -467,13 +528,7 @@ pub fn sso_cache_file(home: &str, key: &str) -> String {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    std::path::Path::new(home)
-        .join(".aws")
-        .join("sso")
-        .join("cache")
-        .join(format!("{h}.json"))
-        .to_string_lossy()
-        .into_owned()
+    gosys::filepath::join(&[home, ".aws", "sso", "cache", &format!("{h}.json")])
 }
 
 #[cfg(test)]

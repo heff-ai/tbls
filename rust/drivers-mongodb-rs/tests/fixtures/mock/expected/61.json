@@ -1,0 +1,9 @@
+{
+ "aws": "",
+ "dsn": "mongodb://localhost:37151/mockdb?tls=true&tlsCAFile=tests/fixtures/tls/ocsp/ca.pem&serverSelectionTimeoutMS=700",
+ "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: localhost:37151, Type: Unknown, Last error: dial tcp 127.0.0.1:37151: connect: connection refused }, ] }",
+ "extra": null,
+ "json": null,
+ "requests": "",
+ "scenario": "ocsp"
+}

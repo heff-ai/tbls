@@ -10,6 +10,7 @@
 //!   [`std::io::Error`];
 //! - [`process`], `(*os.ProcessState).String()` (`exit status N`, `signal: killed`, windows'
 //!   hexadecimal exit codes);
+//! - [`osfile`], `os.Rename`'s system call (`MoveFileExW` on windows);
 //! - [`filepath`], `path/filepath` and `internal/filepathlite` for Unix and Windows (`Clean`,
 //!   `Join`, `Split`, `Dir`, `Base`, `Ext`, `IsAbs`, `VolumeName` with drive letters, UNC and
 //!   `\\?\` / `\\.\` device paths, `SplitList` with windows' quotes), and `Abs` / `os.Getwd`
@@ -29,6 +30,7 @@
 pub mod errno;
 pub mod filepath;
 pub mod oserror;
+pub mod osfile;
 pub mod process;
 pub mod signal;
 pub mod tables;

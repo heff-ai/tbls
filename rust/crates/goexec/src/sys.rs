@@ -1,4 +1,5 @@
-//! The Unix side: `faccessat`, `posix_spawn`, the pipe and `waitpid`. The only `unsafe` code of
+//! The Unix side: `faccessat`, `posix_spawn`, the pipe (`pipe2` on Linux, `pipe` + `FD_CLOEXEC`
+//! under a fork lock on darwin, as Go) and `waitpid`. The only `unsafe` code of
 //! the crate (two libc calls nix has no safe form for: a signal set holding real-time
 //! signals, and `waitpid` keeping the raw status for signals outside nix's `Signal`).
 #![allow(unsafe_code)]
@@ -8,7 +9,6 @@ use std::io::Read;
 use std::os::fd::{AsRawFd, OwnedFd};
 
 use nix::errno::Errno;
-use nix::fcntl::OFlag;
 use nix::spawn::{PosixSpawnAttr, PosixSpawnFileActions, PosixSpawnFlags, posix_spawn};
 use nix::sys::signal::SigSet;
 
@@ -98,6 +98,36 @@ fn above_stdio(fd: OwnedFd) -> std::io::Result<OwnedFd> {
     }
 }
 
+/// Go's `syscall.ForkLock`: `os.Pipe` on darwin holds it for reading between `pipe` and
+/// marking both ends close-on-exec, and the spawn holds it for writing, so a child started by
+/// another thread of this crate never inherits a pipe end. (Rust's `std::process` does not
+/// take it; nothing else in tbls starts a process while an external driver runs.)
+static FORK_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
+/// `os.Pipe` (`os/pipe2_unix.go`): `pipe2(O_CLOEXEC)`, failing as `pipe2: <errno>`.
+#[cfg(not(target_vendor = "apple"))]
+fn os_pipe() -> Result<(OwnedFd, OwnedFd)> {
+    nix::unistd::pipe2(nix::fcntl::OFlag::O_CLOEXEC)
+        .map_err(|e| errno_text(e).map_or_else(|u| u, |t| Error::Go(format!("pipe2: {t}"))))
+}
+
+/// `os.Pipe` on darwin (`os/pipe_unix.go`, which has no `pipe2`): under `ForkLock.RLock`,
+/// `pipe`, failing as `pipe: <errno>` (`NewSyscallError("pipe", e)`), then
+/// `syscall.CloseOnExec` (`fcntl(F_SETFD, FD_CLOEXEC)`, errors ignored) on both ends.
+#[cfg(target_vendor = "apple")]
+fn os_pipe() -> Result<(OwnedFd, OwnedFd)> {
+    use nix::fcntl::{FcntlArg, FdFlag, fcntl};
+    let _fork = FORK_LOCK
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (r, w) = nix::unistd::pipe()
+        .map_err(|e| errno_text(e).map_or_else(|u| u, |t| Error::Go(format!("pipe: {t}"))))?;
+    for fd in [&r, &w] {
+        let _ = fcntl(fd, FcntlArg::F_SETFD(FdFlag::FD_CLOEXEC));
+    }
+    Ok((r, w))
+}
+
 pub(crate) fn run(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
     let (goos, goarch) = gosys::platform()
         .ok_or_else(|| Error::Unsupported("Go's texts on this platform".into()))?;
@@ -108,9 +138,8 @@ pub(crate) fn run(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
     let devnull = std::fs::File::open("/dev/null").map_err(|e| {
         io_text(&e).map_or_else(|u| u, |t| Error::Go(format!("open /dev/null: {t}")))
     })?;
-    // childStdout: os.Pipe (pipe2 with O_CLOEXEC).
-    let (r, w) = nix::unistd::pipe2(OFlag::O_CLOEXEC)
-        .map_err(|e| errno_text(e).map_or_else(|u| u, |t| Error::Go(format!("pipe2: {t}"))))?;
+    // childStdout: os.Pipe.
+    let (r, w) = os_pipe()?;
     // environ: dedupEnv.
     let (env, env_err) = crate::dedup_env(env);
     if let Some(m) = env_err {
@@ -145,7 +174,14 @@ pub(crate) fn run(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
         .map(CString::new)
         .collect::<std::result::Result<_, _>>()
         .map_err(|_| Error::Unsupported("NUL in the environment".into()))?;
-    let pid = match posix_spawn(bin, &actions, &attr, std::slice::from_ref(&argv0), &envp) {
+    // syscall.forkExec holds ForkLock for writing around the fork.
+    let spawned = {
+        let _fork = FORK_LOCK
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        posix_spawn(bin, &actions, &attr, std::slice::from_ref(&argv0), &envp)
+    };
+    let pid = match spawned {
         Ok(pid) => pid,
         Err(e) => {
             // os.StartProcess: &PathError{Op: "fork/exec", Path: name, Err: errno}.

@@ -29,6 +29,21 @@ gohttp = { path = "../crates/gohttp" }
 # parsing shared with the AWS SDK port (crates/awscore), Go's encoding/json texts (gcpauth).
 awscore = { path = "../crates/awscore" }
 gcpauth = { path = "../crates/gcpauth" }
+# Encrypted client keys (tlsCertificateKeyFilePassword, src/pemkey.rs): RFC 1423 and PBES2
+# ciphers, EC public keys and RSA key checks as Go does them. RustCrypto, pure Rust, the
+# versions gohttp's tree already has (des is the one addition, same cipher 0.5 family).
+aes = { version = "0.9", default-features = false }
+des = { version = "0.9", default-features = false }
+crypto-bigint = { version = "0.7", default-features = false, features = ["alloc"] }
+p256 = { version = "0.14", default-features = false, features = ["arithmetic", "std"] }
+p384 = { version = "0.14", default-features = false, features = ["arithmetic", "std"] }
+p521 = { version = "0.14", default-features = false, features = ["arithmetic", "std"] }
+# Wire compression (src/compress.rs): zlib, snappy (block format), zstd; pure Rust.
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+snap = "1"
+ruzstd = { version = "0.9", default-features = false, features = ["std", "hash"] }
+# SASLprep's NFKC step (src/saslprep.rs); pure Rust.
+unicode-normalization = "0.1"
 # The Azure identity provider's JSON reply (MONGODB-OIDC).
 serde_json = { version = "1", default-features = false, features = ["std"] }
 

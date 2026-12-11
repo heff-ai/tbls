@@ -121,6 +121,10 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
     };
     let out_path = p.string("out");
     let mut stdout = Vec::new();
+    if format == "xlsx" && gostdio::file_size_limited() {
+        // excl's temp-file sequence failing part way (EFBIG) is not reproduced.
+        return decline("xlsx with RLIMIT_FSIZE set");
+    }
     if format == "xlsx" && error.is_none() {
         // Go opens `-o` first (an open error ends the command before excl runs), then excl
         // leaves its workbook copy in the temp directory, then the bytes are written.
@@ -133,21 +137,46 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
     }
     if out_path.is_empty() {
         stdout = bytes;
-    } else if let Err(e) = write_file(&out_path, &bytes) {
-        // os.OpenFile(outPath, O_WRONLY|O_CREATE|O_TRUNC, 0644) fails before rendering.
-        return match go_errno_text(&e) {
-            // errors.WithStack(*PathError): "open <path>: <errno text>".
-            Some(text) => Err(Fail::Go(format!("open {out_path}: {text}"))),
-            None => decline(format!("open {out_path}: {e}")),
+    } else {
+        let mut f = match open_out(&out_path) {
+            Ok(f) => f,
+            // os.OpenFile(outPath, O_WRONLY|O_CREATE|O_TRUNC, 0644) fails before rendering.
+            Err(e) => return open_error(&out_path, &e),
         };
+        if let Err(e) = std::io::Write::write_all(&mut f, &bytes) {
+            // The bytes before the failure stay in the file (e.g. past RLIMIT_FSIZE). yaml and
+            // config print with fmt.Fprint and ignore the error; the encoder, the templates
+            // and the image writer return the *PathError, which comes before a template's own
+            // error later in the output.
+            if !matches!(format.as_str(), "yaml" | "config") {
+                if format == "xlsx" {
+                    return decline(format!("write {out_path}: {e}"));
+                }
+                return match gosys::oserror::path_error_any("write", &out_path, &e) {
+                    Ok(text) => Err(Fail::Go(text)),
+                    Err(reason) => decline(reason),
+                };
+            }
+        }
     }
+    // `OutputSchema`'s write error is the command's error (`json.Encoder.Encode`, templates,
+    // the image and xlsx writers), except for yaml and config, which print with `fmt.Fprint`.
+    let stdout_checked = out_path.is_empty() && !matches!(format.as_str(), "yaml" | "config");
     match error {
-        None => Ok(Done::ok(stdout)),
+        None => Ok(Done {
+            stdout,
+            stdout_checked,
+            ..Done::default()
+        }),
         Some(_) if crate::answer::debug() => decline("DEBUG stack traces"),
         Some(m) => {
             stdout.extend_from_slice(m.as_bytes());
             stdout.push(b'\n');
-            Ok(Done { stdout, code: 1 })
+            Ok(Done {
+                stdout,
+                code: 1,
+                stdout_checked,
+            })
         }
     }
 }
@@ -181,18 +210,6 @@ fn open_error(out_path: &str, e: &std::io::Error) -> Result<Done, Fail> {
         Some(text) => Err(Fail::Go(format!("open {out_path}: {text}"))),
         None => decline(format!("open {out_path}: {e}")),
     }
-}
-
-fn write_file(path: &str, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut opts = std::fs::OpenOptions::new();
-    opts.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    opts.mode(0o644);
-    let mut f = opts.open(path)?;
-    f.write_all(bytes)
 }
 
 pub fn ls(p: &Parsed) -> Answer {
@@ -307,6 +324,11 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
         options.push(ConfigOption::DsnUrl(dsn));
     }
     c.load(&p.string("config"), &options)?;
+    if gostdio::file_size_limited() {
+        // How output-md-rs and output-gviz-rs meet EFBIG part way through the files is not
+        // Go's (texts, which files stay): run the original.
+        return decline("doc with RLIMIT_FSIZE set");
+    }
     let mut s = analyze(&c)?;
     c.modify_schema(&mut s)?;
     let mut stdout = Vec::new();
@@ -317,21 +339,29 @@ fn doc_inner(p: &Parsed) -> Result<Done, Fail> {
     } else {
         None
     };
-    match output_md_rs::doc(
+    // Go prints each path as it writes the files (`fmt.Printf`): the paths are buffered, but
+    // each print checks stdout first, so a broken pipe kills the process where Go's does, before
+    // the files that follow.
+    let result = output_md_rs::doc(
         &s,
         &c,
         p.bool("force"),
         p.bool("rm-dist"),
         er,
         &env,
-        &mut stdout,
-    ) {
+        &mut gostdio::Deferred::new(gostdio::Stream::Stdout, &mut stdout),
+    );
+    match result {
         Ok(()) => Ok(Done::ok(stdout)),
         // Paths printed before the error stay on stdout, as Go prints them as it goes.
         Err(schema_rs::Error::Go(m)) if !crate::answer::debug() => {
             stdout.extend_from_slice(m.as_bytes());
             stdout.push(b'\n');
-            Ok(Done { stdout, code: 1 })
+            Ok(Done {
+                stdout,
+                code: 1,
+                ..Done::default()
+            })
         }
         Err(schema_rs::Error::Go(_)) => decline("DEBUG stack traces"),
         Err(schema_rs::Error::Unsupported(r)) => decline(r),
@@ -390,6 +420,7 @@ fn lint_inner(p: &Parsed) -> Result<Done, Fail> {
     Ok(Done {
         stdout: report.stdout.into_bytes(),
         code: u8::try_from(report.exit_code).unwrap_or(1),
+        ..Done::default()
     })
 }
 
@@ -465,7 +496,11 @@ fn diff_inner(p: &Parsed) -> Result<Done, Fail> {
         _ => output_md_rs::diff_schema_and_docs(&c.doc_path, &s, &c, &env)?,
     };
     let code = u8::from(!text.is_empty());
-    Ok(Done { stdout: text, code })
+    Ok(Done {
+        stdout: text,
+        code,
+        ..Done::default()
+    })
 }
 
 /// `cmd/coverage.go`: `tbls coverage`.
@@ -483,9 +518,12 @@ fn coverage_inner(p: &Parsed) -> Result<Done, Fail> {
     // getSchemaFromJSONorDSN runs ModifySchema on the DSN path; RunE runs it again, as Go does.
     let mut s = schema_from_json_or_dsn(&mut c)?;
     c.modify_schema(&mut s)?;
-    let o = coverage_rs::output(&s, &p.string("format"), coverage_rs::Style::from_process());
+    let format = p.string("format");
+    let o = coverage_rs::output(&s, &format, coverage_rs::Style::from_process());
     Ok(Done {
         stdout: o.stdout,
         code: o.code,
+        // `encoder.Encode(cover)`'s error is returned; the table prints with fmt.Printf.
+        stdout_checked: format == "json",
     })
 }

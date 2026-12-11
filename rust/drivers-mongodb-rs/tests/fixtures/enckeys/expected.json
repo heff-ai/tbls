@@ -1,0 +1,606 @@
+[
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/000_legacy_rsa_DES-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/001_legacy_rsa_DES-EDE3-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/002_legacy_rsa_AES-128-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/003_legacy_rsa_AES-192-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/004_legacy_rsa_AES-256-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/005_legacy_rsa_wrongpw.pem&tlsCertificateKeyFilePassword=wrong&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/006_legacy_ec256_DES-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/007_legacy_ec256_DES-EDE3-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/008_legacy_ec256_AES-128-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/009_legacy_ec256_AES-192-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/010_legacy_ec256_AES-256-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/011_legacy_ec256_wrongpw.pem&tlsCertificateKeyFilePassword=wrong&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/012_legacy_ed_DES-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/013_legacy_ed_DES-EDE3-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/014_legacy_ed_AES-128-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/015_legacy_ed_AES-192-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/016_legacy_ed_AES-256-CBC.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/017_legacy_ed_wrongpw.pem&tlsCertificateKeyFilePassword=wrong&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/018_legacy_rsa2k_aes.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/019_legacy_ec384.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/020_legacy_ec521.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/021_legacy_rsa_pw0.pem&tlsCertificateKeyFilePassword=x&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/022_legacy_rsa_pw1.pem&tlsCertificateKeyFilePassword=secreT&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/023_legacy_rsa_pw2.pem&serverSelectionTimeoutMS=100",
+  "error": "no password provided to decrypt private key"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/024_legacy_rsa_pw3.pem&tlsCertificateKeyFilePassword=s3cr3t%21&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/025_legacy_rsa_pw4.pem&tlsCertificateKeyFilePassword=p%C3%A4ssw%C3%B6rd&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/026_legacy_utf8pw.pem&tlsCertificateKeyFilePassword=p%C3%A4ssw%C3%B6rd&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/027_legacy_unknown_mode.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: unknown encryption mode"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/028_legacy_lower_mode.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: unknown encryption mode"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/029_legacy_no_comma.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: malformed DEK-Info header"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/030_legacy_bad_hex.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "encoding/hex: invalid byte: U+0067 'g'"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/031_legacy_odd_hex.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "encoding/hex: odd length hex string"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/032_legacy_odd_bad_hex.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "encoding/hex: invalid byte: U+007A 'z'"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/033_legacy_space_hex.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "encoding/hex: invalid byte: U+0020 ' '"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/034_legacy_ctrl_hex.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "encoding/hex: invalid byte: U+007F"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/035_legacy_empty_iv.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: incorrect IV size"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/036_legacy_short_iv.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: incorrect IV size"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/037_legacy_long_iv_des.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: incorrect IV size"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/038_legacy_trunc.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: encrypted PEM data is not a multiple of the block size"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/039_legacy_trunc_block.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/040_legacy_empty.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: invalid padding"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/041_legacy_pad_zero.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/042_legacy_pad_big.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/043_legacy_pad_mixed.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "tls: failed to parse private key: x509: failed to parse private key (use ParsePKCS1PrivateKey instead for this key format)"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/044_legacy_pad_none.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: decryption password incorrect"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/045_legacy_no_proctype.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/046_legacy_typed_encrypted.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/047_legacy_pkcs8_inner.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/048_legacy_nopw.pem&serverSelectionTimeoutMS=100",
+  "error": "no password provided to decrypt private key"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/049_legacy_mismatch.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "tls: private key type does not match public key type"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/050_legacy_key_first.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/051_legacy_text_around.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/052_legacy_two_keys.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/053_legacy_plain_then_enc.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateFile=tests/fixtures/enckeys/054_legacy_separate.crt&tlsPrivateKeyFile=tests/fixtures/enckeys/054_legacy_separate.key&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/055_legacy_garbage_plain.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "tls: failed to parse private key: asn1: structure error: tags don't match (16 vs {class:1 tag:14 length:111 isCompound:true}) {optional:false explicit:false application:false private:false defaultValue:<nil> tag:<nil> stringType:0 timeType:0 set:false omitEmpty:false} pkcs8 @2"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/056_pkcs8_rsa.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/057_pkcs8_ec256.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/058_pkcs8_ec384.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/059_pkcs8_ec521.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/060_pkcs8_ed.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/061_pkcs8_rsa2k.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/062_pkcs8_cipher_aes128.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/063_pkcs8_cipher_aes192.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/064_pkcs8_cipher_aes256.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/065_pkcs8_cipher_aes128gcm.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/066_pkcs8_cipher_aes256gcm.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/067_pkcs8_cipher_3des.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/068_pkcs8_cipher_des.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: unsupported cipher (OID: 1.3.14.3.2.7)"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/069_pkcs8_cipher_rc2.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: unsupported cipher (OID: 1.2.840.113549.3.2)"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/070_pkcs8_cipher_bigarc.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: unsupported cipher (OID: 2.999.1234567.3)"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/071_pkcs8_prf_sha1.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/072_pkcs8_prf_sha256.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/073_pkcs8_prf_sha512.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: unsupported hash function"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/074_pkcs8_prf_sha224.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: unsupported hash function"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/075_pkcs8_prf_absent.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/076_pkcs8_prf_noparams.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/077_pkcs8_keylen_sha1.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/078_pkcs8_keylen_sha256.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/079_pkcs8_iter_0.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/080_pkcs8_iter_1.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/081_pkcs8_iter_-5.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/082_pkcs8_iter_100000.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/083_pkcs8_scrypt.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/084_pkcs8_scrypt_r2p3.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/085_pkcs8_scrypt_n1000.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "scrypt: N must be > 1 and a power of 2"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/086_pkcs8_scrypt_n1.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "scrypt: N must be > 1 and a power of 2"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/087_pkcs8_scrypt_r0.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "scrypt: parameters must be > 0"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/088_pkcs8_scrypt_p0.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "scrypt: parameters must be > 0"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/089_pkcs8_scrypt_rneg.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "scrypt: parameters must be > 0"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/090_pkcs8_scrypt_big.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "scrypt: parameters are too large"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/091_pkcs8_scrypt_nhuge.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "scrypt: parameters are too large"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/092_pkcs8_wrongpw.pem&tlsCertificateKeyFilePassword=wrong&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/093_pkcs8_wrongpw_3des.pem&tlsCertificateKeyFilePassword=Secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/094_pkcs8_nopw.pem&serverSelectionTimeoutMS=100",
+  "error": "no password provided to decrypt private key"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/095_pkcs8_pbes1.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: only PBES2 supported"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/096_pkcs8_garbage.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: only PKCS #5 v2.0 supported"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/097_pkcs8_not_der.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: only PKCS #5 v2.0 supported"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/098_pkcs8_nonmin_len.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: only PKCS #5 v2.0 supported"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/099_pkcs8_trailing.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/100_pkcs8_bad_pbes2_params.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: invalid PBES2 parameters"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/101_pkcs8_no_pbes2_params.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: invalid PBES2 parameters"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/102_pkcs8_kdf_unknown.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: unsupported KDF (OID: 1.2.3.4)"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/103_pkcs8_kdf_badparams.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: invalid KDF parameters"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/104_pkcs8_kdf_noparams.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: invalid KDF parameters"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/105_pkcs8_kdf_nonmin_iter.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: invalid KDF parameters"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/106_pkcs8_kdf_big_iter.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: invalid KDF parameters"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/107_pkcs8_kdf_extra.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/108_pkcs8_iv_bitstring.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: invalid cipher parameters"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/109_pkcs8_iv_missing.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: invalid cipher parameters"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/110_pkcs8_iv_short.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "panic": "panic: cipher.NewCBCDecrypter: IV length must equal block size"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/111_pkcs8_trunc.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "panic": "panic: crypto/cipher: input not full blocks"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/112_pkcs8_nopad.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/113_pkcs8_typed_foo.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/114_pkcs8_mismatch.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "tls: private key type does not match public key type"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateFile=tests/fixtures/enckeys/115_pkcs8_separate.crt&tlsPrivateKeyFile=tests/fixtures/enckeys/115_pkcs8_separate.key&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/116_pkcs8_key_first.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/117_pkcs8_with_dek.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "x509: encrypted PEM data is not a multiple of the block size"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/118_pkcs8_pw_special.pem&tlsCertificateKeyFilePassword=p%26ss%3Dw%20d%25&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/119_plain_ec_nopub.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/120_plain_ec_wrongpub.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/121_plain_ec_zero.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/122_plain_ec_order.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/123_plain_ec_long0.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/124_plain_ec_short.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "tls: private key does not match public key"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/125_plain_ec_v2.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/126_plain_ec_inner_curve.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/127_plain_ec_no_curve.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/128_plain_ec_k1.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/129_plain_ec_224.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "tls: private key does not match public key"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/130_plain_ec_badbits.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/131_plain_x25519.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "tls: found unknown private key type in PKCS#8 wrapping"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/132_plain_ed_null.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/133_plain_ed_short.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/134_plain_unknown_alg.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/135_plain_pkcs1_plain.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/136_plain_sec1_plain.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/137_plain_rsa_ok.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/138_plain_rsa_v1.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/139_plain_rsa_v2.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/140_plain_rsa_nocrt.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/141_plain_rsa_baddp.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/142_plain_rsa_badqi.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/143_plain_rsa_e3.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/144_plain_rsa_e_even.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/145_plain_rsa_e_neg.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/146_plain_rsa_e_big.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/147_plain_rsa_d_neg.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/148_plain_rsa_swapped.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/149_plain_rsa_trailing.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ },
+ {
+  "dsn": "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile=tests/fixtures/enckeys/150_plain_rsa_n_even.pem&tlsCertificateKeyFilePassword=secret&serverSelectionTimeoutMS=100",
+  "error": "pkcs8: incorrect password"
+ }
+]

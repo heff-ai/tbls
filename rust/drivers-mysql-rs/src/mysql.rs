@@ -80,6 +80,8 @@ pub struct Options {
 #[derive(Debug)]
 pub struct Mysql {
     db: Mutex<Conn>,
+    /// The pool's second connection (see [`Mysql::analyze_with_support`]).
+    nested: Mutex<Option<Conn>>,
     maria_mode: bool,
     show_auto_increment: bool,
     hide_auto_increment: bool,
@@ -90,6 +92,7 @@ impl Mysql {
     pub fn new(db: Conn, opts: Options) -> Self {
         Mysql {
             db: Mutex::new(db),
+            nested: Mutex::new(None),
             maria_mode: false,
             show_auto_increment: opts.show_auto_increment,
             hide_auto_increment: opts.hide_auto_increment,
@@ -138,8 +141,18 @@ impl Mysql {
 
     /// Go `Analyze` with explicit flags in place of the package-level variables (they are
     /// only ever cleared, exactly like the Go variables).
+    ///
+    /// `database/sql` keeps the tables query's rows open on the first connection while the
+    /// loop runs `SHOW CREATE TABLE` / the view definition query, so Go's pool opens a
+    /// second connection (a full go-sql-driver connect) at the first such query and reuses
+    /// it afterwards: its errors (e.g. `max_user_connections`) and log lines happen there.
+    /// The same second connection is opened at the same point and serves those queries.
     pub fn analyze_with_support(&self, s: &mut Schema, support: &mut Support) -> Result<()> {
         let mut db = self.connection()?;
+        let mut nested = self
+            .nested
+            .lock()
+            .map_err(|_| Error::Unsupported("connection lock poisoned".into()))?;
         let d = info(&mut db, self.maria_mode)?;
         let database_version = d.database_version.clone();
         s.driver = Some(d);
@@ -279,7 +292,8 @@ impl Mysql {
 
             // table definition
             if table_type == "BASE TABLE" {
-                let table_def_rows = db.query(&format!("SHOW CREATE TABLE `{table_name}`"))?;
+                let db2 = second_connection(&db, &mut nested)?;
+                let table_def_rows = db2.query(&format!("SHOW CREATE TABLE `{table_name}`"))?;
                 for row in &table_def_rows.rows {
                     let sc = Scan::new(&table_def_rows, row, 2)?;
                     let _table_name = sc.string(0)?;
@@ -298,8 +312,9 @@ impl Mysql {
 
             // view definition
             if table_type == "VIEW" {
+                let db2 = second_connection(&db, &mut nested)?;
                 let view_def_rows =
-                    db.query_args(QUERY_VIEW_DEFINITION, &[&s.name, &table_name])?;
+                    db2.query_args(QUERY_VIEW_DEFINITION, &[&s.name, &table_name])?;
                 for row in &view_def_rows.rows {
                     let sc = Scan::new(&view_def_rows, row, 1)?;
                     let table_def = sc.string(0)?;
@@ -531,6 +546,17 @@ fn connect(driver_dsn: &str) -> Result<Conn> {
     let mut conn = Conn::connect(&cfg)?;
     conn.ping()?;
     Ok(conn)
+}
+
+/// The pool's second connection: opened (go-sql-driver `connector.Connect`, no ping) the
+/// first time a query runs while the first connection is busy.
+fn second_connection<'a>(db: &Conn, nested: &'a mut Option<Conn>) -> Result<&'a mut Conn> {
+    if nested.is_none() {
+        *nested = Some(Conn::connect(db.config())?);
+    }
+    nested
+        .as_mut()
+        .ok_or_else(|| Error::Unsupported("second connection".into()))
 }
 
 /// Go `Info`.

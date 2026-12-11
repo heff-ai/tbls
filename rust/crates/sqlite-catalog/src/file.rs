@@ -514,7 +514,12 @@ impl Pager {
             w.read_to_end(&mut wal_data)
                 .map_err(|e| Error::Unsupported(format!("disk I/O error: {e}")))?;
         }
-        Pager::new(Source::new(Base::File(f)), wal_data, journal, opts.read_only)
+        Pager::new(
+            Source::new(Base::File(f)),
+            wal_data,
+            journal,
+            opts.read_only,
+        )
     }
 
     /// In-memory images of the database file, its `-wal` and its `-journal`.
@@ -555,9 +560,7 @@ impl Pager {
             // hasHotJournal: a non-empty database and a journal whose first byte is not 0;
             // a read-only connection cannot roll it back (pagerSharedLock).
             if read_only && src.len() > 0 && j.first().is_some_and(|&b| b != 0) {
-                return Err(Error::Sqlite(
-                    "attempt to write a readonly database".into(),
-                ));
+                return Err(Error::Sqlite("attempt to write a readonly database".into()));
             }
             // sqlite3BtreeOpen read the header's page size (4096 when it is not valid).
             let b = |k: usize| u32::from(raw.get(k).copied().unwrap_or(0));

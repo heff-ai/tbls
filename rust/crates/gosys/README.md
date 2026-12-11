@@ -9,6 +9,7 @@ Rust tbls (one copy instead of six Linux-only ones), for the platforms tbls is r
 | `errno` | `syscall.Errno.Error()`, `syscall.E*` | tables of `zerrors_{linux,darwin}_{amd64,arm64}.go` (linux arm64 adds 133, darwin arm64 adds 106); windows: the invented errnos of `zerrors_windows.go`, every other number through `FormatMessageW` with Go's arguments (en-US, then language 0, else `winapi error #N`; 300-unit buffer; trailing CR/LF trimmed) |
 | `signal` | `syscall.Signal.String()` | linux, darwin, windows tables |
 | `oserror` | `*os.PathError`, `*os.LinkError`, `*os.SyscallError` | the caller lists the errnos whose system call matches Go's (with `errno::consts`, so the list follows the OS); a NUL byte in a path is Go's `EINVAL` |
+| `osfile` | `os.Rename` | Unix `rename(2)` (as `std`); windows `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` like `internal/syscall/windows.Rename` (`std` first tries a POSIX-semantics rename); paths `fixLongPath` would change (248 bytes or more, a relative path counted after `Getwd()` and a separator; not already `\\?\` / `\??\`) answer `None` |
 | `process` | `(*os.ProcessState).String()` | `exit status N`, windows `exit status 0x...` from 0x10000, `signal: <name>` and ` (core dumped)` |
 | `filepath` | `path/filepath`, `internal/filepathlite` | `Unix` and `Windows` rules (`Clean`, `Join`, `Split`, `Dir`, `Base`, `Ext`, `IsAbs`, `VolumeName` with drive letters, UNC, `\\?\`, `\\.\`, `\??\`, `SplitList` with quotes, `FromSlash`/`ToSlash`, `Localize`); `NATIVE` is the running OS's; `getwd` (`os.Getwd`) and `abs` (`filepath.Abs`: Unix `Join(Getwd(), p)`, windows `GetFullPathNameW` via `std::path::absolute`) |
 
@@ -45,5 +46,7 @@ the caller declines.
   therefore only accept file/path-not-found on windows).
 - darwin: the tables are Go's own (generated), but that a Rust `std` call meets the same errno
   as Go's call there was only reasoned, not run.
+- windows `os.Rename` (`osfile`): that `MoveFileExW` here fails and succeeds where Go's does
+  (a cache file held open by another process, a read-only target).
 - `Localize` on windows asks `RtlIsDosDeviceName_U` for names like `NUL.txt`; this crate
   assumes Windows' answer (a device) for every such name.

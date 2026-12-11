@@ -1,0 +1,89 @@
+// dsnprobe: what datasource.Analyze does with a go-sqlite3 DSN: sql.Open, Ping, Analyze,
+// output/json. One JSON line per DSN on stdout: {"dsn", "error", "json"}.
+//
+//	probe analyze <dsn> [<dsn> ...]
+//	probe url <url> [<url> ...]   -> dburl.Parse(url).DSN (what sql.Open receives)
+package main
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/k1LoW/tbls/drivers/sqlite"
+	jsonout "github.com/k1LoW/tbls/output/json"
+	"github.com/k1LoW/tbls/schema"
+	_ "github.com/mattn/go-sqlite3"
+	"github.com/xo/dburl"
+)
+
+func emit(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		panic(err)
+	}
+}
+
+func main() {
+	switch os.Args[1] {
+	case "analyze":
+		for _, dsn := range os.Args[2:] {
+			emit(analyze(dsn))
+		}
+	case "build":
+		script, err := os.ReadFile(os.Args[2])
+		if err != nil {
+			panic(err)
+		}
+		_ = os.Remove(os.Args[3])
+		db, err := sql.Open("sqlite3", os.Args[3])
+		if err != nil {
+			panic(err)
+		}
+		_, err = db.Exec(string(script))
+		_ = db.Close()
+		if err != nil {
+			emit(map[string]any{"error": err.Error()})
+		} else {
+			emit(map[string]any{"error": nil})
+		}
+	case "url":
+		for _, u := range os.Args[2:] {
+			p, err := dburl.Parse(u)
+			if err != nil {
+				emit(map[string]any{"url": u, "error": err.Error()})
+				continue
+			}
+			emit(map[string]any{"url": u, "driver": p.Driver, "dsn": p.DSN})
+		}
+	}
+}
+
+func analyze(dsn string) map[string]any {
+	res := map[string]any{"dsn": dsn, "error": nil}
+	db, err := sql.Open("sqlite3", dsn)
+	if err != nil {
+		res["error"] = fmt.Sprintf("OPEN: %v", err)
+		return res
+	}
+	defer db.Close()
+	if err := db.Ping(); err != nil {
+		res["error"] = err.Error()
+		return res
+	}
+	s := &schema.Schema{Name: "x"}
+	if err := sqlite.New(db).Analyze(s); err != nil {
+		res["error"] = err.Error()
+		return res
+	}
+	buf := &bytes.Buffer{}
+	if err := jsonout.New(false).OutputSchema(buf, s); err != nil {
+		res["error"] = "OUTPUT: " + err.Error()
+		return res
+	}
+	res["json"] = buf.String()
+	return res
+}

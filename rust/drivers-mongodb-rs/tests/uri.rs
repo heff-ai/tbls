@@ -10,9 +10,8 @@ use std::path::Path;
 use datasource_rs::{Analysis, Dsn};
 use schema_rs::Error;
 
-/// Go SASLprep's a password with a zero-width space (mapped to nothing): declined.
-const DECLINED: &[&str] =
-    &["mongodb://u:p%E2%80%8B@127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=bogus"];
+/// DSNs the port declines (none since SASLprep is ported in full).
+const DECLINED: &[&str] = &[];
 
 fn analyze(dsn: &str) -> Result<(), Error> {
     let analysis = datasource_rs::analyze(&Dsn::new(dsn)).map_err(|e| match e {

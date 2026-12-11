@@ -127,3 +127,12 @@ mongodb://127.0.0.1:1/test/x?serverSelectionTimeoutMS=150
 mongodb://127.0.0.1:1/test?serverSelectionTimeoutMS=150&authMechanism=MONGODB-X509&tls=true&tlsCertificateKeyFile=/nonexistent/x.pem
 mongodb://u:pässwörd@127.0.0.1:1/test?serverSelectionTimeoutMS=150
 mongodb://u:p%E2%80%8B@127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=bogus
+mongodb://u:p%07@127.0.0.1:1/test?authMechanism=SCRAM-SHA-256&serverSelectionTimeoutMS=150
+mongodb://u:p%07@127.0.0.1:1/test?serverSelectionTimeoutMS=150
+mongodb://u:%D8%A71@127.0.0.1:1/test?serverSelectionTimeoutMS=150
+mongodb://u:%D8%A7a%D8%A7@127.0.0.1:1/test?authMechanism=SCRAM-SHA-256&serverSelectionTimeoutMS=150
+mongodb://u:%E2%85%A8%C2%AD@127.0.0.1:1/test?authMechanism=SCRAM-SHA-256&serverSelectionTimeoutMS=150
+mongodb://u:%EE%80%80@127.0.0.1:1/test?serverSelectionTimeoutMS=150
+mongodb://u:%F0%9F%98%80@127.0.0.1:1/test?authMechanism=SCRAM-SHA-256&serverSelectionTimeoutMS=150
+mongodb://u:%E2%80%8Fx@127.0.0.1:1/test?serverSelectionTimeoutMS=150
+mongodb://u:p%07@127.0.0.1:1/test?authMechanism=SCRAM-SHA-1&serverSelectionTimeoutMS=150

@@ -1,0 +1,22 @@
+PRAGMA page_size=512;
+
+CREATE TABLE src (id INTEGER PRIMARY KEY, a TEXT, b TEXT);
+CREATE VIRTUAL TABLE f5a USING fts5(a, b);
+CREATE VIRTUAL TABLE f5b USING fts5(a, b UNINDEXED, tokenize='porter unicode61', prefix='2 3');
+CREATE VIRTUAL TABLE f5c USING fts5(a, b, content=src, content_rowid=id);
+CREATE VIRTUAL TABLE f5d USING fts5(a, content='', contentless_delete=1);
+CREATE VIRTUAL TABLE f5e USING fts5(a, columnsize=0, detail=none);
+CREATE VIRTUAL TABLE f5f USING fts5(a, detail=column);
+CREATE VIRTUAL TABLE f5g USING fts5(a, detail=COL);
+CREATE VIRTUAL TABLE f5h USING fts5(a, detail=f);
+CREATE VIRTUAL TABLE f5i USING fts5(a, tokenize=trigram);
+CREATE VIRTUAL TABLE f5j USING fts5(a, tokenize='trigram case_sensitive 1');
+CREATE VIRTUAL TABLE f5k USING fts5(a, tokenize='trigram remove_diacritics 1');
+CREATE VIRTUAL TABLE f5l USING fts5(a, b, locale=1);
+CREATE VIRTUAL TABLE f5m USING fts5(a, tokendata=1);
+CREATE VIRTUAL TABLE f5v1 USING fts5vocab(f5a, row);
+CREATE VIRTUAL TABLE f5v2 USING fts5vocab(f5a, col);
+CREATE VIRTUAL TABLE f5v3 USING fts5vocab('f5a', 'instance');
+CREATE VIRTUAL TABLE f5n USING fts5(a, tokenize="unicode61 remove_diacritics 2 tokenchars '-'");
+CREATE VIRTUAL TABLE f5o USING fts5(a, tokenize = 'ascii');
+CREATE VIRTUAL TABLE f5p USING fts5(a, content='', contentless_unindexed=1);

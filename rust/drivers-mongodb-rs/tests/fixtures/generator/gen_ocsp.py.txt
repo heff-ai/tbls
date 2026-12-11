@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Write tests/fixtures/tls/ocsp/: a test CA, server certificates naming the scripted OCSP
+responder of tests/support/mock.rs (http://127.0.0.1:37190/<path>), and the OCSP responses the
+responder serves or the servers staple (DER, `<name>.ocsp`). python3-cryptography.
+
+usage: gen_ocsp.py <crate dir>
+"""
+import datetime, os, sys
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509 import ocsp
+from cryptography.x509.oid import AuthorityInformationAccessOID, ExtendedKeyUsageOID, NameOID
+
+out = os.path.join(sys.argv[1], "tests/fixtures/tls/ocsp")
+os.makedirs(out, exist_ok=True)
+T0 = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+T_END = datetime.datetime(2036, 1, 1, tzinfo=datetime.timezone.utc)
+
+def name(cn):
+    return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+
+def key():
+    return ec.generate_private_key(ec.SECP256R1())
+
+ca_key = key()
+ca = (x509.CertificateBuilder().subject_name(name("OCSP Test CA")).issuer_name(name("OCSP Test CA"))
+      .public_key(ca_key.public_key()).serial_number(1).not_valid_before(T0).not_valid_after(T_END)
+      .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+      .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, False, False), critical=True)
+      .sign(ca_key, hashes.SHA256()))
+open(os.path.join(out, "ca.pem"), "wb").write(ca.public_bytes(serialization.Encoding.PEM))
+
+def pem_key(k):
+    return k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                           serialization.NoEncryption())
+
+def leaf(fname, serial, paths, must_staple=False, eku=None, aia=True, cn=None):
+    k = key()
+    b = (x509.CertificateBuilder().subject_name(name(cn or fname)).issuer_name(ca.subject)
+         .public_key(k.public_key()).serial_number(serial).not_valid_before(T0).not_valid_after(T_END)
+         .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False)
+         .add_extension(x509.ExtendedKeyUsage(eku or [ExtendedKeyUsageOID.SERVER_AUTH]), critical=False))
+    if aia and paths:
+        b = b.add_extension(x509.AuthorityInformationAccess([
+            x509.AccessDescription(AuthorityInformationAccessOID.OCSP,
+                                   x509.UniformResourceIdentifier(f"http://127.0.0.1:37190/{p}"))
+            for p in paths]), critical=False)
+    if must_staple:
+        b = b.add_extension(x509.TLSFeature([x509.TLSFeatureType.status_request]), critical=False)
+    c = b.sign(ca_key, hashes.SHA256())
+    if fname:
+        open(os.path.join(out, fname + ".pem"), "wb").write(
+            c.public_bytes(serialization.Encoding.PEM) + ca.public_bytes(serialization.Encoding.PEM) + pem_key(k))
+    return c, k
+
+def response(fname, cert, status, next_update=True, this_update=T0, signer=None, signer_cert=None,
+             by_hash=False):
+    b = ocsp.OCSPResponseBuilder().add_response(
+        cert=cert, issuer=ca, algorithm=hashes.SHA1(), cert_status=status, this_update=this_update,
+        next_update=T_END if next_update else None,
+        revocation_time=T0 if status == ocsp.OCSPCertStatus.REVOKED else None,
+        revocation_reason=None)
+    if signer is None:
+        b = b.responder_id(ocsp.OCSPResponderEncoding.HASH if by_hash else ocsp.OCSPResponderEncoding.NAME, ca)
+        r = b.sign(ca_key, hashes.SHA256())
+    else:
+        b = b.responder_id(ocsp.OCSPResponderEncoding.NAME, signer_cert).certificates([signer_cert])
+        r = b.sign(signer, hashes.SHA256())
+    open(os.path.join(out, fname + ".ocsp"), "wb").write(r.public_bytes(serialization.Encoding.DER))
+
+GOOD, REVOKED, UNKNOWN = ocsp.OCSPCertStatus.GOOD, ocsp.OCSPCertStatus.REVOKED, ocsp.OCSPCertStatus.UNKNOWN
+good, _ = leaf("good", 101, ["good"])
+revoked, _ = leaf("revoked", 102, ["revoked"])
+unknown, _ = leaf("unknown", 103, ["unknown"])
+nonext, _ = leaf("nonext", 104, ["nonext"])
+l404, _ = leaf("notfound", 105, ["notfound"])
+garbage, _ = leaf("garbage", 106, ["garbage"])
+delegated, _ = leaf("delegate", 107, ["delegate"])
+ms, _ = leaf("muststaple", 108, ["muststaple"], must_staple=True)
+two, _ = leaf("tworesponders", 109, ["good", "revoked"])
+future, _ = leaf("future", 110, ["future"])
+noaia, _ = leaf("noaia", 111, [], aia=False)
+byhash, _ = leaf("byhash", 112, ["byhash"])
+# responder answers
+response("good", good, GOOD)
+response("revoked", revoked, REVOKED)
+response("unknown", unknown, UNKNOWN)
+response("nonext", nonext, GOOD, next_update=False)
+response("future", future, GOOD, this_update=datetime.datetime(2099, 1, 1, tzinfo=datetime.timezone.utc))
+response("byhash", byhash, REVOKED, by_hash=True)
+response("muststaple", ms, GOOD)
+# a delegate responder without the OCSP signing EKU, and one with it
+d_noeku, d_noeku_key = leaf("", 201, [], eku=[ExtendedKeyUsageOID.SERVER_AUTH], cn="delegate-noeku")
+d_eku, d_eku_key = leaf("", 202, [], eku=[ExtendedKeyUsageOID.OCSP_SIGNING], cn="delegate-eku")
+response("delegate", delegated, REVOKED, signer=d_noeku_key, signer_cert=d_noeku)
+# staples for the "good" certificate
+response("good-revoked", good, REVOKED)
+response("good-delegate-noeku", good, REVOKED, signer=d_noeku_key, signer_cert=d_noeku)
+response("good-delegate-eku", good, REVOKED, signer=d_eku_key, signer_cert=d_eku)
+response("good-future", good, GOOD, this_update=datetime.datetime(2099, 1, 1, tzinfo=datetime.timezone.utc))
+open(os.path.join(out, "garbage.ocsp"), "wb").write(b"not an OCSP response")
+print("written to", out)

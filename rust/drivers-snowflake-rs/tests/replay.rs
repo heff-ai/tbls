@@ -26,7 +26,7 @@ const FIX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
 
 /// Cases this port answers `Unsupported` for (with the reason it must give).
 fn unsupported_cases() -> BTreeMap<&'static str, &'static str> {
-    BTreeMap::from([("err_dsn_15", "native Okta")])
+    BTreeMap::new()
 }
 
 fn norm_text(s: &str) -> String {

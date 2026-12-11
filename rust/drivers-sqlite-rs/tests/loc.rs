@@ -71,7 +71,12 @@ fn open_like_go_sqlite3() {
     );
     assert!(!missing.exists());
     // In-memory databases are empty.
-    for dsn in [":memory:", "file::memory:", "file:x?mode=memory", "x?vfs=memdb"] {
+    for dsn in [
+        ":memory:",
+        "file::memory:",
+        "file:x?mode=memory",
+        "x?vfs=memdb",
+    ] {
         let mut s = schema_rs::Schema::new();
         Sqlite::open(dsn).unwrap().analyze(&mut s).unwrap();
         assert!(s.tables.is_empty(), "{dsn}");

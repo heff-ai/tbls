@@ -1,0 +1,7 @@
+"""Keep a WAL database open with a read transaction (C SQLite of Python, test tool only)."""
+import sqlite3, sys, time, os
+c = sqlite3.connect(sys.argv[1], isolation_level=None)
+c.execute('BEGIN')
+c.execute('SELECT count(*) FROM sqlite_master').fetchall()
+open(sys.argv[1] + '.held', 'w').close()
+time.sleep(float(sys.argv[2]))

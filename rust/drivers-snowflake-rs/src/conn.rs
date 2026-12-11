@@ -47,6 +47,8 @@ struct QcEntry {
 pub struct Column {
     pub name: String,
     pub r#type: String,
+    /// `len(fields)` (structured types).
+    pub fields: usize,
 }
 
 /// A query result, materialized (gosnowflake keeps the first chunk in memory and downloads
@@ -55,6 +57,10 @@ pub struct Column {
 pub struct Rows {
     pub columns: Vec<Column>,
     pub rows: Vec<Vec<Option<String>>>,
+    /// `rows.Err()`: why `Next` stopped early (a value conversion, or a result chunk that
+    /// failed for good). tbls' loops ignore it (Go's `for rows.Next()` simply ends);
+    /// `QueryRow(...).Scan` returns it when no row came first.
+    pub err: Option<Error>,
 }
 
 /// One logged-in session (`snowflakeConn`).
@@ -185,13 +191,15 @@ impl Conn {
             logger: opts.logger.clone(),
         });
         let sync_params = cfg.params.clone();
-        let input = LoginInput {
+        let mut input = LoginInput {
             cfg: &cfg,
             env: &env,
             application_path: auth::application_path(),
             sync_params: &sync_params,
+            mfa_token: String::new(),
+            custom_transport: opts.transport.clone(),
         };
-        let data = match auth::authenticate(&rest, &input) {
+        let data = match auth::authenticate_with_config(&rest, &mut input) {
             Ok(d) => d,
             Err(Error::Go(m)) => {
                 rest.logger.error(
@@ -538,6 +546,10 @@ impl Conn {
                 .map(|r| Column {
                     name: field_str(r, &ROW_TYPE, "name"),
                     r#type: field_str(r, &ROW_TYPE, "type"),
+                    fields: match field(r, &ROW_TYPE, "fields") {
+                        Some(Value::Array(f)) => f.len(),
+                        _ => 0,
+                    },
                 })
                 .collect(),
             _ => Vec::new(),
@@ -584,58 +596,266 @@ impl Conn {
             Some(Value::Array(a)) => a.clone(),
             _ => Vec::new(),
         };
-        if !chunks.is_empty() {
-            let qrmk = field_str(d, &EXEC_RESPONSE_DATA, "qrmk");
-            let chunk_headers: Vec<(String, String)> =
-                match field(d, &EXEC_RESPONSE_DATA, "chunkHeaders") {
-                    Some(Value::Object(m)) => m
-                        .iter()
-                        .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
-                        .collect(),
-                    _ => Vec::new(),
-                };
-            let mut headers = chunk_headers.clone();
-            if chunk_headers.is_empty() {
-                headers = vec![
-                    (
-                        "x-amz-server-side-encryption-customer-algorithm".to_string(),
-                        "AES256".to_string(),
-                    ),
-                    (
-                        "x-amz-server-side-encryption-customer-key".to_string(),
-                        qrmk,
-                    ),
-                ];
-            }
-            for c in &chunks {
-                let url = field_str(c, &CHUNK, "url");
-                let body = self.download_chunk(&url, &headers)?;
-                if arrow {
-                    rows.extend(self.arrow_rows(&body, &rowtype)?);
-                } else {
-                    rows.extend(json_chunk_rows(&body)?);
+        if !arrow {
+            for r in &rows {
+                if r.len() != rowtype.len() {
+                    return Err(unsupported(
+                        "a JSON row whose width differs from the row type",
+                    ));
                 }
             }
+        } else if rowtype.iter().any(|c| c.r#type != "text") {
+            return Err(unsupported(
+                "an Arrow result column other than TEXT (arrowToValue)",
+            ));
         }
-        for r in &rows {
-            if !arrow && r.len() != rowtype.len() {
-                return Err(unsupported(
-                    "a JSON row whose width differs from the row type",
-                ));
+        let session = crate::convert::Session {
+            timezone: self.param("timezone"),
+        };
+        let metas: Vec<crate::convert::ColumnMeta> = rowtype
+            .iter()
+            .map(|c| crate::convert::ColumnMeta {
+                r#type: c.r#type.clone(),
+                fields: c.fields,
+            })
+            .collect();
+        let mut out = Rows {
+            columns: rowtype.clone(),
+            rows: Vec::new(),
+            err: None,
+        };
+        // rows.Next converts each JSON row as it is read; a conversion error ends Next.
+        let convert = |out: &mut Rows, batch: Vec<Vec<Option<String>>>| -> Result<bool> {
+            for r in batch {
+                if arrow {
+                    out.rows.push(r);
+                    continue;
+                }
+                let mut row = Vec::with_capacity(r.len());
+                for (i, cell) in r.into_iter().enumerate() {
+                    match cell {
+                        None => row.push(None),
+                        Some(v) => {
+                            let meta = metas.get(i).cloned().unwrap_or_default();
+                            match crate::convert::json_cell(&meta, &v, &session) {
+                                Ok(s) => row.push(Some(s)),
+                                Err(Error::Go(m)) => {
+                                    out.err = Some(go(m));
+                                    return Ok(false);
+                                }
+                                Err(e) => return Err(e),
+                            }
+                        }
+                    }
+                }
+                out.rows.push(row);
+            }
+            Ok(true)
+        };
+        if chunks.is_empty() {
+            convert(&mut out, rows)?;
+            return Ok(out);
+        }
+        let qrmk = field_str(d, &EXEC_RESPONSE_DATA, "qrmk");
+        let chunk_headers: Vec<(String, String)> =
+            match field(d, &EXEC_RESPONSE_DATA, "chunkHeaders") {
+                Some(Value::Object(m)) => m
+                    .iter()
+                    .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+                    .collect(),
+                _ => Vec::new(),
+            };
+        let mut headers = chunk_headers.clone();
+        if chunk_headers.is_empty() {
+            headers = vec![
+                (
+                    "x-amz-server-side-encryption-customer-algorithm".to_string(),
+                    "AES256".to_string(),
+                ),
+                (
+                    "x-amz-server-side-encryption-customer-key".to_string(),
+                    qrmk,
+                ),
+            ];
+        }
+        let urls: Vec<String> = chunks
+            .iter()
+            .map(|c| field_str(c, &CHUNK, "url"))
+            .collect();
+        // gosnowflake's chunk downloader: min(CLIENT_PREFETCH_THREADS, chunks) downloads
+        // start at once, one more each time the reader takes a chunk; a failed download
+        // is logged and retried by the reader while it waits, at most 5 retries per
+        // result, then `Next` ends with "checking for error: ...".
+        let mut workers = match self.param("client_prefetch_threads") {
+            Some(v) => crate::gostrconv::atoi(&v).unwrap_or(10),
+            None => 10,
+        };
+        if workers <= 0 {
+            workers = 10;
+        }
+        let n = urls.len();
+        let window = (workers as usize).min(n);
+        let sid = Some(self.rest.tokens().session_id);
+        let mut outcomes: Vec<Option<std::result::Result<Vec<Vec<Option<String>>>, String>>> =
+            vec![None; n];
+        for (i, slot) in outcomes.iter_mut().enumerate().take(window) {
+            *slot = Some(self.fetch_chunk(i, &urls[i], &headers, arrow, &rowtype)?);
+        }
+        if outcomes.iter().filter(|o| matches!(o, Some(Err(_)))).count() > 1 {
+            return Err(unsupported(
+                "several result chunks failing at once (gosnowflake's concurrent retries)",
+            ));
+        }
+        let log_fail = |url: &str, e: &str| {
+            self.rest.logger.error(
+                "chunk_downloader.go:400",
+                &format!("failed to extract HTTP response body. URL: {url}, err: {e}"),
+                sid,
+            );
+        };
+        for (i, o) in outcomes.iter().enumerate() {
+            if let Some(Err(e)) = o {
+                log_fail(&urls[i], e);
             }
         }
-        for c in &rowtype {
-            if !matches!(c.r#type.as_str(), "text") {
-                return Err(unsupported(format!(
-                    "result column {:?} of type {:?} (only TEXT is converted like Go)",
-                    c.name, c.r#type
-                )));
+        if !convert(&mut out, rows)? {
+            return Ok(out);
+        }
+        let mut retries = 0;
+        let mut failed_once = outcomes.iter().any(|o| matches!(o, Some(Err(_))));
+        for k in 0..n {
+            let mut outcome = match outcomes[k].take() {
+                Some(o) => o,
+                None => {
+                    let o = self.fetch_chunk(k, &urls[k], &headers, arrow, &rowtype)?;
+                    if let Err(e) = &o {
+                        if failed_once {
+                            return Err(unsupported(
+                                "several result chunks failing (gosnowflake's concurrent retries)",
+                            ));
+                        }
+                        failed_once = true;
+                        log_fail(&urls[k], e);
+                    }
+                    o
+                }
+            };
+            let batch = loop {
+                match outcome {
+                    Ok(b) => break b,
+                    Err(e) => {
+                        if retries >= 5 {
+                            out.err = Some(go(format!("checking for error: {e}")));
+                            return Ok(out);
+                        }
+                        retries += 1;
+                        outcome = self.fetch_chunk(k, &urls[k], &headers, arrow, &rowtype)?;
+                        if let Err(e) = &outcome {
+                            log_fail(&urls[k], e);
+                        }
+                    }
+                }
+            };
+            // the reader took chunk k: the next download starts.
+            if k + window < n && outcomes[k + window].is_none() {
+                let j = k + window;
+                let o = self.fetch_chunk(j, &urls[j], &headers, arrow, &rowtype)?;
+                if let Err(e) = &o {
+                    if failed_once {
+                        return Err(unsupported(
+                            "several result chunks failing (gosnowflake's concurrent retries)",
+                        ));
+                    }
+                    failed_once = true;
+                    log_fail(&urls[j], e);
+                }
+                outcomes[j] = Some(o);
+            }
+            if !arrow {
+                for r in &batch {
+                    if r.len() != rowtype.len() {
+                        return Err(unsupported(
+                            "a JSON row whose width differs from the row type",
+                        ));
+                    }
+                }
+            }
+            if !convert(&mut out, batch)? {
+                return Ok(out);
             }
         }
-        Ok(Rows {
-            columns: rowtype,
-            rows,
-        })
+        Ok(out)
+    }
+
+    /// `downloadChunk` of chunk `idx`: its rows, or the error text gosnowflake logs
+    /// (`getting chunk: ...`, the 262000 error, `peeking for gzip magic bytes: ...`,
+    /// `decoding json: ...`).
+    fn fetch_chunk(
+        &self,
+        idx: usize,
+        url: &str,
+        headers: &[(String, String)],
+        arrow: bool,
+        rowtype: &[Column],
+    ) -> Result<std::result::Result<Vec<Vec<Option<String>>>, String>> {
+        let u = datasource_rs::neturl::parse(url)
+            .map_err(|e| unsupported(format!("chunk URL: {e}")))?;
+        let resp = match self.rest.execute(
+            "GET",
+            u,
+            headers,
+            &|| Ok(Vec::new()),
+            self.rest.request_timeout,
+            self.rest.max_retry_count,
+            self.rest.client_timeout,
+            RetryCfg::Cfg {
+                include_retry_reason: self.cfg.include_retry_reason != Bool::False,
+            },
+        ) {
+            Ok(r) => r,
+            Err(Error::Go(m)) => return Ok(Err(format!("getting chunk: {m}"))),
+            Err(e) => return Err(e),
+        };
+        if resp.status != 200 {
+            return Ok(Err(SnowflakeError::with_state(
+                crate::errors::ERR_FAILED_TO_GET_CHUNK,
+                crate::errors::SQL_STATE_CONNECTION_FAILURE,
+                format!("failed to get a chunk of result sets. idx: {idx}"),
+            )
+            .text()));
+        }
+        let body = &resp.body;
+        // bufio.Peek(2): fewer bytes means the read error (EOF at the end).
+        if body.len() < 2 {
+            return Ok(Err(match &resp.body_err {
+                Some(Error::Go(m)) => format!("peeking for gzip magic bytes: {m}"),
+                Some(u) => return Err(u.clone()),
+                None => "peeking for gzip magic bytes: EOF".to_string(),
+            }));
+        }
+        let data = if body[0] == 0x1f && body[1] == 0x8b {
+            // gzip.NewReader reads the 10-byte header first.
+            if body.len() < 10 && resp.body_err.is_none() {
+                return Ok(Err("creating gzip reader: unexpected EOF".to_string()));
+            }
+            if body.len() >= 10 && body[2] != 8 {
+                return Ok(Err("creating gzip reader: gzip: invalid header".to_string()));
+            }
+            if resp.body_err.is_some() {
+                return Err(unsupported("a gzip result chunk cut short (flate's errors)"));
+            }
+            crate::transport::gunzip(body)
+                .map_err(|e| unsupported(format!("gzip result chunk (Go's gzip/flate texts): {e}")))?
+        } else {
+            body.clone()
+        };
+        if arrow {
+            if resp.body_err.is_some() {
+                return Err(unsupported("an Arrow result chunk cut short (arrow-go's texts)"));
+            }
+            return self.arrow_rows(&data, rowtype).map(Ok);
+        }
+        json_chunk_rows(&data, resp.body_err.as_ref())
     }
 
     fn arrow_rows(&self, bytes: &[u8], rowtype: &[Column]) -> Result<Vec<Vec<Option<String>>>> {
@@ -646,71 +866,86 @@ impl Conn {
         Ok(rows)
     }
 
-    /// `downloadChunkHelper` (a failed download is not reproduced: gosnowflake's retry and
-    /// error bookkeeping runs concurrently with tbls' iteration).
-    fn download_chunk(&self, url: &str, headers: &[(String, String)]) -> Result<Vec<u8>> {
-        let u = datasource_rs::neturl::parse(url)
-            .map_err(|e| unsupported(format!("chunk URL: {e}")))?;
-        let resp = self
-            .rest
-            .execute(
-                "GET",
-                u,
-                headers,
-                &|| Ok(Vec::new()),
-                self.rest.request_timeout,
-                self.rest.max_retry_count,
-                self.rest.client_timeout,
-                RetryCfg::Cfg {
-                    include_retry_reason: self.cfg.include_retry_reason != Bool::False,
-                },
-            )
-            .map_err(|e| match e {
-                Error::Go(m) => unsupported(format!("result chunk download failed: {m}")),
-                u => u,
-            })?;
-        if resp.status != 200 {
-            return Err(unsupported(format!(
-                "result chunk download answered HTTP {}",
-                resp.status
-            )));
-        }
-        let body = resp.body;
-        if body.len() >= 2 && body[0] == 0x1f && body[1] == 0x8b {
-            return crate::transport::gunzip(&body)
-                .map_err(|e| unsupported(format!("gzip result chunk: {e}")));
-        }
-        Ok(body)
-    }
 }
 
-/// A JSON result chunk: rows without the enclosing brackets.
-fn json_chunk_rows(body: &[u8]) -> Result<Vec<Vec<Option<String>>>> {
+/// `decodeChunk` for JSON: `[` + body + `]` decoded as `[][]*string` by `json.Decoder`
+/// (Go's syntax and type error texts; a body read error, when the decoder needs bytes past
+/// it, as `reading body: ...`), wrapped in `decoding json: `.
+fn json_chunk_rows(
+    body: &[u8],
+    read_err: Option<&Error>,
+) -> Result<std::result::Result<Vec<Vec<Option<String>>>, String>> {
     let mut wrapped = Vec::with_capacity(body.len() + 2);
     wrapped.push(b'[');
     wrapped.extend_from_slice(body);
-    wrapped.push(b']');
-    let v: Value = serde_json::from_slice(&wrapped)
-        .map_err(|e| unsupported(format!("JSON result chunk: {e}")))?;
-    let Value::Array(rows) = v else {
+    let complete = read_err.is_none();
+    if complete {
+        wrapped.push(b']');
+    }
+    let (start, end) = match gojsonc::decoder_first_value(&wrapped) {
+        Ok(r) => r,
+        Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
+            return Err(unsupported("a JSON syntax error text Go quotes with Unicode tables"));
+        }
+        Err(m) if !complete && (m == "unexpected EOF" || m == "EOF") => {
+            return match read_err {
+                Some(Error::Go(e)) => Ok(Err(format!("decoding json: reading body: {e}"))),
+                Some(u) => Err(u.clone()),
+                None => Ok(Err(format!("decoding json: {m}"))),
+            };
+        }
+        Err(m) => return Ok(Err(format!("decoding json: {m}"))),
+    };
+    if !complete || wrapped[end..].iter().any(|c| !matches!(c, b' ' | b'\t' | b'\n' | b'\r')) {
+        return Err(unsupported(
+            "data after a JSON result chunk's rows (a second Decode)",
+        ));
+    }
+    let node = gojsonc::parse_valid(&wrapped[start..end]);
+    let gojsonc::Kind::Array(rows) = node.kind else {
         return Err(unsupported("JSON result chunk is not an array"));
     };
+    let kind = |n: &gojsonc::Node| n.value_name();
     let mut out = Vec::with_capacity(rows.len());
-    for r in rows {
-        let Value::Array(cells) = r else {
-            return Err(unsupported("JSON result chunk row is not an array"));
-        };
-        let mut row = Vec::with_capacity(cells.len());
-        for c in cells {
-            match c {
-                Value::Null => row.push(None),
-                Value::String(s) => row.push(Some(s)),
-                _ => return Err(unsupported("non-string cell in a JSON result chunk")),
+    let mut first: Option<String> = None;
+    for (i, r) in rows.into_iter().enumerate() {
+        match r.kind {
+            gojsonc::Kind::Array(cells) => {
+                let mut row = Vec::with_capacity(cells.len());
+                for (j, c) in cells.iter().enumerate() {
+                    match &c.kind {
+                        gojsonc::Kind::Null => row.push(None),
+                        gojsonc::Kind::String(s) => row.push(Some(s.clone())),
+                        _ => {
+                            first.get_or_insert_with(|| {
+                                format!(
+                                    "json: cannot unmarshal {} into .{i}.{j} of type string",
+                                    kind(c)
+                                )
+                            });
+                            row.push(None);
+                        }
+                    }
+                }
+                out.push(row);
+            }
+            gojsonc::Kind::Null => {
+                return Err(unsupported("a null row in a JSON result chunk"));
+            }
+            _ => {
+                first.get_or_insert_with(|| {
+                    format!(
+                        "json: cannot unmarshal {} into .{i} of type []*string",
+                        kind(&r)
+                    )
+                });
             }
         }
-        out.push(row);
     }
-    Ok(out)
+    if let Some(e) = first {
+        return Ok(Err(format!("decoding json: {e}")));
+    }
+    Ok(Ok(out))
 }
 
 /// `heartbeat.heartbeatMain`.

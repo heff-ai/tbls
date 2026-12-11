@@ -5,7 +5,6 @@
 //! The credential chain is resolved into a [`CredSpec`] that `creds` turns into providers.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
 use schema_rs::{Error, Result};
 
@@ -534,18 +533,20 @@ impl SharedConfig {
     }
 }
 
-/// Where Go reports a file read error (`*os.PathError` texts for the common errnos).
+/// Where Go reports a file read error: the `*os.PathError` text for the errnos the file
+/// system calls here share with Go's (the running OS's numbers and texts, from `gosys`; on
+/// windows only file and path not found), Go's `EINVAL` for a NUL byte in the path.
 pub fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
-    let why = match e.raw_os_error() {
-        Some(2) => "no such file or directory",
-        Some(13) => "permission denied",
-        Some(21) => "is a directory",
-        Some(20) => "not a directory",
-        Some(36) => "file name too long",
-        Some(40) => "too many levels of symbolic links",
-        _ => return unsupported(format!("reading {path}: {e}")),
-    };
-    go(format!("{op} {path}: {why}"))
+    use gosys::errno::consts::{EACCES, EISDIR, ELOOP, ENAMETOOLONG, ENOENT, ENOTDIR};
+    match gosys::oserror::path_error(
+        op,
+        path,
+        e,
+        &[ENOENT, EACCES, EISDIR, ENOTDIR, ENAMETOOLONG, ELOOP],
+    ) {
+        Ok(t) => go(t),
+        Err(_) => unsupported(format!("reading {path}: {e}")),
+    }
 }
 
 /// `os.ReadFile`.
@@ -979,9 +980,13 @@ fn set_from_ini_sections(
     Ok(())
 }
 
-/// `os.UserHomeDir()`, then `user.Current().HomeDir` (from `/etc/passwd`).
+/// The variable `os.UserHomeDir()` reads (`USERPROFILE` on windows).
+const HOME_VAR: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+
+/// `os.UserHomeDir()`, then `user.Current().HomeDir` (from `/etc/passwd`, as Go's pure-Go
+/// `os/user` on Linux; elsewhere, where Go asks the OS, this declines).
 pub fn user_home_dir(env: &Env) -> Result<String> {
-    let h = env.get("HOME");
+    let h = env.get(HOME_VAR);
     if !h.is_empty() {
         return Ok(h);
     }
@@ -1015,14 +1020,17 @@ pub fn load_shared_config(env: &Env, ec: &EnvConfig) -> Result<SharedConfig> {
     } else {
         ec.shared_config_profile.clone()
     };
-    let home = || -> Result<PathBuf> { Ok(PathBuf::from(user_home_dir(env)?).join(".aws")) };
+    // shareddefaults: filepath.Join(UserHomeDir(), ".aws", name).
+    let aws_file = |name: &str| -> Result<String> {
+        Ok(gosys::filepath::join(&[&user_home_dir(env)?, ".aws", name]))
+    };
     let config_files = if ec.shared_config_file.is_empty() {
-        vec![home()?.join("config").to_string_lossy().into_owned()]
+        vec![aws_file("config")?]
     } else {
         vec![ec.shared_config_file.clone()]
     };
     let cred_files = if ec.shared_credentials_file.is_empty() {
-        vec![home()?.join("credentials").to_string_lossy().into_owned()]
+        vec![aws_file("credentials")?]
     } else {
         vec![ec.shared_credentials_file.clone()]
     };

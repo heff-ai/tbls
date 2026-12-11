@@ -1,0 +1,125 @@
+"""Cases for harness.py: go-sqlite3 open/DSN behaviour vs drivers-sqlite-rs."""
+import json, os, sys
+CAT = '/home/user/tbls/rust/crates/sqlite-catalog/tests/fixtures'
+P = 'plain.db'; W = ['wal_committed.db', 'wal_committed.db-wal']; H = ['hot_journal.db', 'hot_journal.db-journal']
+c = []
+def a(dsn, files=(P,), **kw): c.append(dict(dsn=dsn, files=list(files), **kw))
+
+# 1. go-sqlite3 parameters: valid and invalid values, aliases, case folding.
+bools = ['_case_sensitive_like', '_cslike', '_defer_foreign_keys', '_defer_fk', '_foreign_keys', '_fk',
+         '_ignore_check_constraints', '_query_only', '_recursive_triggers', '_rt', '_writable_schema']
+for k in bools:
+    for v in ['1', '0', 'yes', 'NO', 'True', 'off', 'On', 'maybe', '2', 'ſ', '']:
+        a(f'{{d}}/plain.db?_loc=auto&{k}={v}')
+for k, vals in {
+    '_mutex': ['no', 'FULL', 'x'], '_txlock': ['immediate', 'Exclusive', 'deferred', 'x'],
+    '_auto_vacuum': ['0', 'none', 'NONE', 'x', 'İncremental'], '_vacuum': ['0', 'none', 'x'],
+    '_busy_timeout': ['0', '100', '-5', '+7', 'x', '1.5', '99999999999999999999', '-9223372036854775808', ' 1'],
+    '_timeout': ['10', 'x'],
+    '_journal_mode': ['DELETE', 'truncate', 'Persist', 'memory', 'off', 'x', 'delete '], '_journal': ['delete', 'x'],
+    '_locking_mode': ['normal', 'NORMAL', 'exclusive', 'excluſive', 'x'], '_locking': ['normal', 'x'],
+    '_secure_delete': ['0', 'on', 'FAST', 'x'],
+    '_synchronous': ['0', 'off', 'normal', 'Full', '3', 'extra', 'x', '4'], '_sync': ['1', 'x'],
+    '_cache_size': ['100', '-2000', 'x', '9223372036854775807', '9223372036854775808'],
+    '_stmt_cache_size': ['0', '10', '-1', 'x', '99999999999999999999'],
+    '_loc': ['auto', 'AUTO', 'Auto', 'UTC', 'utc', 'Local', 'Asia/Tokyo', 'America/New_York', 'Nope/Zone', '../etc', '/etc/x', 'Etc/GMT+5', 'Asia', 'zone.tab', 'iso3166.tab', 'right/UTC', 'posixrules'],
+    '_auth_crypt': ['sha1', 'ssha1', 'SSHA256', 'ssha384', 'ssha512', 'ſsha1', 'x'],
+}.items():
+    for v in vals:
+        a(f'{{d}}/plain.db?_loc=auto&{k}={v}' if k != '_loc' else f'{{d}}/plain.db?_loc={v}')
+for q in ['_auth', '_auth&_auth_user=u', '_auth&_auth_pass=p', '_auth&_auth_user=u&_auth_pass=p',
+          '_auth_crypt=ssha1&_auth_salt=s', '_auth_user=u', '_auth=0',
+          '_vacuum=x&_auto_vacuum=0', '_auto_vacuum=x&_vacuum=0', '_timeout=x&_busy_timeout=1', '_fk=1&_foreign_keys=x',
+          '=x', '=1&_fk=1', '_fk=1&_fk=x', '_fk=x&_fk=1', '_journal=x&_journal_mode=delete',
+          '_loc=auto;x', 'x=%zz', 'x=%', '%zz=1', '_fk=%31', '_fk=+1', 'a&&b', '&&', '_loc=auto#x',
+          '_mutex=x&_loc=Nope', '_loc=Nope&_mutex=x', '_txlock=x&_auth_crypt=ssha1',
+          '_stmt_cache_size=-1&_cache_size=x', 'vfs=', 'vfs=unix', 'vfs=unix-none', 'vfs=unix-excl', 'vfs=memdb', 'vfs=x', 'vfs=unix-dotfile', 'cache=shared', 'mode=ro', 'immutable=1']:
+    a(f'{{d}}/plain.db?{q}')
+a('{d}/plain.db?')
+a('?_loc=auto', [])
+a('?', [])
+a('plain.db?_loc=auto')
+a('./plain.db?_loc=auto&_fk=1')
+a('sub/../plain.db?_loc=auto', sh=['mkdir sub'])
+a('{d}/pla?n.db?_loc=auto', [], sh=[])
+a('{d}/x%3Fy.db?_loc=auto', [])
+
+# 2. file: URIs.
+for q in ['', '?mode=ro', '?mode=rw', '?mode=rwc', '?mode=memory', '?mode=RO', '?mode=', '?mode=ro&mode=x', '?mode=x&mode=ro',
+          '?cache=shared', '?cache=private', '?cache=x', '?cache=', '?vfs=', '?vfs=unix', '?vfs=unix-none', '?vfs=unix-excl', '?vfs=memdb', '?vfs=x', '?vfs=unix%2Dnone',
+          '?immutable=1', '?immutable=0', '?immutable=yes', '?immutable=TRUE', '?immutable=256', '?immutable=257', '?immutable=on', '?immutable=x', '?immutable=0x1', '?immutable', '?immutable=',
+          '?nolock=1', '?psow=0', '?x=1', '?&=1&mode=ro', '?=1', '?mode=r%6F', '?mode=ro%00x', '?m%00x=1&mode=ro', '?mode=ro#x', '#?mode=x',
+          '?_loc=auto', '?_loc=auto&mode=ro', '?_fk=1&mode=ro', '?mode=ro&_journal_mode=delete', '?mode=ro&_auto_vacuum=0', '?mode=ro&vfs=memdb', '?mode=memory&vfs=unix-none', '?mode=ro&nolock=1', '?mode=ro&immutable=1', '?vfs=unix-dotfile', '?modeof=x']:
+    a('file:{d}/plain.db' + q)
+    a('file:plain.db' + q)
+for u in ['file://localhost{d}/plain.db', 'file://{d}/plain.db', 'file:///{d}/plain.db', 'file://host/plain.db', 'file://localhos/plain.db', 'file://localhostt{d}/plain.db',
+          'file:', 'file::memory:', 'file::memory:?cache=shared', 'file:%3Amemory%3A', 'file:{d}/pl%61in.db', 'file:{d}/plain.db%00junk', 'file:{d}/plain.db%', 'file:{d}/plain.db%4', 'file:{d}/plain.db%zz',
+          'file:{d}/missing.db', 'file:{d}/missing.db?mode=ro', 'file:{d}/missing.db?mode=rw', 'file:{d}/missing.db?mode=rwc', 'file:{d}/missing.db?immutable=1',
+          'file:{d}/new%20db.db', 'file:{d}/sp ace.db', 'File:{d}/plain.db', 'file:{d}', 'file:{d}?mode=ro', 'file:{d}?immutable=1', 'file:{d}/']:
+    a(u + ('' if '?' in u else '?_loc=auto'))
+    a(u)
+
+# 3. open errors and paths.
+a('{d}/nodir/x.db?_loc=auto'); a('{d}/plain.db/x.db?_loc=auto'); a('{d}?_loc=auto'); a('{d}/?_loc=auto'); a('{d}/.?_loc=auto')
+a('/?_loc=auto'); a('/'); a('//?_loc=auto'); a('.'); a('..'); a('{d}/new.db?_loc=auto', []); a('{d}/new.db', [])
+a('{d}/link.db?_loc=auto', sh=['ln -s plain.db link.db'])
+a('{d}/link.db?_loc=auto', W, sh=['ln -s wal_committed.db link.db'])
+a('{d}/dangling.db?_loc=auto', [], sh=['ln -s nowhere.db dangling.db'])
+a('{d}/loop.db?_loc=auto', [], sh=['ln -s loop.db loop.db'])
+a('{d}/l/../plain.db?_loc=auto', sh=['mkdir -p a/b', 'ln -s a/b l', 'cp plain.db a/plain.db'])
+a('{d}/abs.db?_loc=auto', sh=['ln -s {d}/plain.db abs.db'])
+a('{d}/' + 'x' * 400 + '.db?_loc=auto', [])
+a('{d}/' + 'x' * 255 + '.db?_loc=auto', [])
+a('{d}/fifo?_loc=auto', [], sh=['mkfifo fifo'])
+a('/dev/null?_loc=auto', [])
+a('{d}/ro.db?_loc=auto', ['plain.db:ro.db'], sh=['chmod 444 ro.db'], nobody=True)
+a('file:{d}/ro.db?mode=rw', ['plain.db:ro.db'], sh=['chmod 444 ro.db'], nobody=True)
+a('{d}/no.db?_loc=auto', ['plain.db:no.db'], sh=['chmod 000 no.db'], nobody=True)
+a('file:{d}/no.db?mode=ro', ['plain.db:no.db'], sh=['chmod 000 no.db'], nobody=True)
+a('{d}/wo.db?_loc=auto', ['plain.db:wo.db'], sh=['chmod 222 wo.db'], nobody=True)
+a('{d}/sub/new.db?_loc=auto', [], sh=['mkdir sub', 'chmod 555 sub'], nobody=True)
+a('{d}/sub/x.db?_loc=auto', [], sh=['mkdir sub', 'chmod 000 sub'], nobody=True)
+a('{d}/sub/plain.db?_loc=auto', sh=['mkdir sub', 'cp plain.db sub/', 'chmod 333 sub'], nobody=True)
+a('{d}/sub/plain.db?_loc=auto', sh=['mkdir sub', 'cp plain.db sub/', 'chmod 555 sub'], nobody=True)
+a('{d}/hot_journal.db?_loc=auto', H, nobody=True)
+a('{d}/hot_journal.db?_loc=auto', H, sh=['chmod 666 hot_journal.db'], nobody=True)
+a('{d}/wal_committed.db?_loc=auto', W, nobody=True)
+a('{d}/sub/wal_committed.db?_loc=auto', W, sh=['mkdir sub', 'mv wal_committed.db* sub/', 'chmod 555 sub'], nobody=True)
+a('{d}/sub/wal_committed.db?_loc=auto', ['wal_committed.db'], sh=['mkdir sub', 'mv wal_committed.db sub/', 'chmod 555 sub'], nobody=True)
+a('{d}/wal_committed.db?_loc=auto', W, sh=['chmod 000 wal_committed.db-wal'], nobody=True)
+a('{d}/new.db?_loc=auto', [], nobody=True)
+
+# 4. pragmas that write or depend on the file state.
+AV = '@formats/autovacuum_full.db'; AI = '@formats/autovacuum_incremental.db'; E = '@formats/header_only.db'
+for f, files in [('plain.db', [P]), ('wal_committed.db', W), ('hot_journal.db', H), ('autovacuum_full.db', [AV]), ('autovacuum_incremental.db', [AI]), ('header_only.db', [E]), ('empty.db', [])]:
+    pre = [] if files else ['touch empty.db']
+    for q in ['_auto_vacuum=0', '_auto_vacuum=1', '_auto_vacuum=2', '_journal_mode=DELETE', '_journal_mode=WAL', '_journal_mode=MEMORY', '_journal_mode=OFF',
+              '_locking_mode=EXCLUSIVE', '_writable_schema=1', '_query_only=1', '_auth&_auth_user=a&_auth_pass=b', '_auto_vacuum=0&_auth', '_auth']:
+        a(f'{{d}}/{f}?_loc=auto&{q}', files, sh=pre)
+        a(f'file:{{d}}/{f}?_loc=auto&mode=ro&{q}', files, sh=pre)
+        a(f'file:{{d}}/{f}?_loc=auto&immutable=1&{q}', files, sh=pre)
+    a(f'file:{{d}}/{f}?_loc=auto&mode=ro', files, sh=pre)
+    a(f'file:{{d}}/{f}?_loc=auto&immutable=1', files, sh=pre)
+    a(f'file:{{d}}/{f}?_loc=auto&nolock=1', files, sh=pre)
+    a(f'file:{{d}}/{f}?_loc=auto&vfs=unix-none', files, sh=pre)
+    a(f'file:{{d}}/{f}?_loc=auto&vfs=unix-excl', files, sh=pre)
+for q in ['_auto_vacuum=1', '_journal_mode=WAL', '_locking_mode=EXCLUSIVE', '_journal_mode=DELETE']:
+    a(f':memory:?_loc=auto&{q}', [])
+    a(f'file:x?mode=memory&_loc=auto&{q}', [])
+    a(f'file:/x?vfs=memdb&_loc=auto&{q}', [])
+    a(f'file::memory:?mode=ro&_loc=auto&{q}', [])
+
+# 5. corpora with parameters.
+for corpus, n in [('drivers', 9999), ('formats', 9999), ('journals', 9999), ('mutated', 120), ('names', 9999)]:
+    files = sorted(os.listdir(f'{CAT}/{corpus}'))
+    dbs = [f for f in files if f.endswith('.db')][:n]
+    for db in dbs:
+        side = [f'@{corpus}/{f}' for f in files if f.startswith(db + '-')]
+        fs = [f'@{corpus}/{db}'] + side
+        a(f'{{d}}/{db}?_fk=1&_loc=auto', fs, name=f'{corpus}/{db}')
+        a(f'file:{{d}}/{db}?_loc=auto&mode=ro', fs, name=f'{corpus}/{db} ro')
+        if side or corpus in ('formats', 'mutated'):
+            a(f'file:{{d}}/{db}?_loc=auto&immutable=1', fs, name=f'{corpus}/{db} immutable')
+            a(f'{{d}}/{db}?_loc=auto&_writable_schema=1', fs, name=f'{corpus}/{db} writable_schema')
+json.dump(c, open(sys.argv[1], 'w'))
+print(len(c))

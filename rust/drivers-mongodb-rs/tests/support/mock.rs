@@ -49,6 +49,8 @@ pub struct Fail {
 pub struct Tls {
     pub cert_key: String,
     pub request_client_cert: bool,
+    /// A DER OCSP response (file under `tests/fixtures/tls`) stapled to the certificate.
+    pub staple: Option<String>,
 }
 
 /// One scripted server.
@@ -62,6 +64,14 @@ pub struct Server {
     pub fails: Vec<Fail>,
     /// Close every connection right after accepting it.
     pub refuse: bool,
+    /// Wire compressors the server supports (mongod's `networkMessageCompressors`): its
+    /// hello lists the ones the client asked for, and it answers compressed requests
+    /// compressed with the same compressor.
+    pub compressors: Vec<&'static str>,
+    /// Not a MongoDB server: the scripted OCSP responder (HTTP; `POST /<name>` answers
+    /// `tests/fixtures/tls/ocsp/<name>.ocsp`, `/notfound` 404, `/garbage` junk). Its requests
+    /// are recorded as `OCSP POST /<name>`.
+    pub ocsp_responder: bool,
 }
 
 /// One recorded application message: (connection number on its server, normalized command).
@@ -215,6 +225,31 @@ fn reply_msg(s: &mut dyn Stream, to: i32, doc: &Document) -> Option<()> {
     s.write_all(&m).ok()
 }
 
+/// An `OP_MSG` reply wrapped in `OP_COMPRESSED` with compressor `id`.
+fn reply_compressed(s: &mut dyn Stream, to: i32, doc: &Document, id: u8) -> Option<()> {
+    use drivers_mongodb_rs::compress::{Compressor, compress};
+    let b = encode_document(doc).ok()?;
+    let mut plain = 0u32.to_le_bytes().to_vec();
+    plain.push(0);
+    plain.extend_from_slice(&b);
+    let c = match id {
+        1 => Compressor::Snappy,
+        2 => Compressor::Zlib(6),
+        _ => Compressor::Zstd,
+    };
+    let z = compress(c, &plain).ok()?;
+    let mut m = Vec::new();
+    m.extend_from_slice(&i32::try_from(16 + 9 + z.len()).ok()?.to_le_bytes());
+    m.extend_from_slice(&0i32.to_le_bytes());
+    m.extend_from_slice(&to.to_le_bytes());
+    m.extend_from_slice(&2012i32.to_le_bytes());
+    m.extend_from_slice(&2013i32.to_le_bytes());
+    m.extend_from_slice(&i32::try_from(plain.len()).ok()?.to_le_bytes());
+    m.push(id);
+    m.extend_from_slice(&z);
+    s.write_all(&m).ok()
+}
+
 fn ok(mut x: Document) -> Document {
     x.push("ok", Bson::Double(1.0));
     x
@@ -272,6 +307,18 @@ fn answer(
     match name.as_str() {
         "hello" | "isMaster" | "ismaster" => {
             let mut h = srv.hello.clone();
+            if let Some(Bson::Array(asked)) = cmd.get("compression")
+                && !srv.compressors.is_empty()
+            {
+                let both: Vec<Bson> = asked
+                    .values()
+                    .filter(|v| matches!(v, Bson::String(x) if srv.compressors.iter().any(|c| c.as_bytes() == x.as_slice())))
+                    .cloned()
+                    .collect();
+                if !both.is_empty() {
+                    h.push("compression", arr(both));
+                }
+            }
             if let Some(Bson::Document(spec)) = cmd.get("speculativeAuthenticate")
                 && spec.get("mechanism") == Some(&s("MONGODB-X509"))
                 && st.client_cert
@@ -478,6 +525,26 @@ fn serve_conn(
     let mut app = false;
     let mut pending: Vec<String> = Vec::new();
     while let Some((rid, op, body)) = read_msg(sock.as_mut()) {
+        // OP_COMPRESSED: decompressed, logged with the compressor's name, answered with the
+        // same compressor.
+        let (op, body, zid) = if op == 2012 {
+            let Some((orig, size, id, payload)) = body.get(9..).map(|p| {
+                (
+                    i32::from_le_bytes([body[0], body[1], body[2], body[3]]),
+                    i32::from_le_bytes([body[4], body[5], body[6], body[7]]),
+                    body[8],
+                    p,
+                )
+            }) else {
+                return;
+            };
+            let Ok(plain) = drivers_mongodb_rs::compress::decompress(id, size, payload) else {
+                return;
+            };
+            (orig, plain, Some(id))
+        } else {
+            (op, body, None)
+        };
         let cmd = match op {
             2004 => {
                 // flags, "admin.$cmd\0", skip, return, query
@@ -501,8 +568,15 @@ fn serve_conn(
         let first = cmd.0.first().map(|(k, _)| k.clone()).unwrap_or_default();
         let is_hello = first == b"isMaster" || first == b"hello" || first == b"ismaster";
         let line = format!(
-            "{} {}",
+            "{}{} {}",
             if op == 2004 { "QUERY" } else { "MSG" },
+            match zid {
+                None => "",
+                Some(1) => "[snappy]",
+                Some(2) => "[zlib]",
+                Some(3) => "[zstd]",
+                Some(_) => "[?]",
+            },
             doc_text(&normalize(&cmd))
         );
         if !is_hello
@@ -535,6 +609,8 @@ fn serve_conn(
         }
         let r = if op == 2004 {
             reply_op_reply(sock.as_mut(), rid, &reply)
+        } else if let Some(id) = zid {
+            reply_compressed(sock.as_mut(), rid, &reply, id)
         } else {
             reply_msg(sock.as_mut(), rid, &reply)
         };
@@ -542,6 +618,62 @@ fn serve_conn(
             return;
         }
     }
+}
+
+/// The scripted OCSP responder: one HTTP/1.1 request per connection.
+fn serve_ocsp(sock: TcpStream, port: u16, records: Arc<Mutex<Vec<Record>>>) {
+    use std::io::BufRead;
+    let _ = sock.set_read_timeout(Some(Duration::from_secs(10)));
+    let Ok(mut w) = sock.try_clone() else { return };
+    let mut r = std::io::BufReader::new(sock);
+    let mut line = String::new();
+    if r.read_line(&mut line).is_err() {
+        return;
+    }
+    let mut parts = line.split_whitespace();
+    let (method, path) = (parts.next().unwrap_or_default().to_string(), parts.next().unwrap_or_default().to_string());
+    let mut len = 0usize;
+    let mut ctype = String::new();
+    loop {
+        let mut h = String::new();
+        if r.read_line(&mut h).is_err() || h.trim().is_empty() {
+            break;
+        }
+        let lower = h.to_ascii_lowercase();
+        if let Some(v) = lower.strip_prefix("content-length:") {
+            len = v.trim().parse().unwrap_or(0);
+        }
+        if let Some(v) = lower.strip_prefix("content-type:") {
+            ctype = v.trim().to_string();
+        }
+    }
+    let mut body = vec![0u8; len];
+    if r.read_exact(&mut body).is_err() {
+        return;
+    }
+    if let Ok(mut rec) = records.lock() {
+        rec.push((port, 0, format!("OCSP {method} {path} content-type={ctype:?} {} bytes", body.len())));
+    }
+    let name = path.trim_start_matches('/');
+    let (status, payload): (&str, Vec<u8>) = match name {
+        "notfound" => ("404 Not Found", b"not found".to_vec()),
+        "garbage" => ("200 OK", b"garbage".to_vec()),
+        _ => {
+            let f = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/tls/ocsp")
+                .join(format!("{name}.ocsp"));
+            match std::fs::read(f) {
+                Ok(b) => ("200 OK", b),
+                Err(_) => ("404 Not Found", Vec::new()),
+            }
+        }
+    };
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: application/ocsp-response\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        payload.len()
+    );
+    let _ = w.write_all(head.as_bytes());
+    let _ = w.write_all(&payload);
 }
 
 /// Start the servers (each on 127.0.0.1:<port>).
@@ -568,6 +700,10 @@ pub fn start(servers: Vec<Server>) -> Mock {
                         }
                         let n = counter.fetch_add(1, Ordering::SeqCst);
                         let (srv, records, aws) = (srv.clone(), records.clone(), aws.clone());
+                        if srv.ocsp_responder {
+                            std::thread::spawn(move || serve_ocsp(sock, srv.port, records));
+                            continue;
+                        }
                         std::thread::spawn(move || serve_conn(sock, srv, n, records, aws));
                     }
                     Err(_) => std::thread::sleep(Duration::from_millis(5)),
@@ -701,7 +837,21 @@ mod tls {
         } else {
             builder.with_no_client_auth()
         };
-        builder.with_single_cert(certs, key?).ok().map(Arc::new)
+        match &t.staple {
+            None => builder.with_single_cert(certs, key?).ok().map(Arc::new),
+            Some(f) => {
+                let ocsp = std::fs::read(
+                    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("tests/fixtures/tls")
+                        .join(f),
+                )
+                .ok()?;
+                builder
+                    .with_single_cert_with_ocsp(certs, key?, ocsp)
+                    .ok()
+                    .map(Arc::new)
+            }
+        }
     }
 }
 
@@ -816,6 +966,8 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
         colls: if data { self::data() } else { Vec::new() },
         fails: Vec::new(),
         refuse: false,
+        compressors: Vec::new(),
+        ocsp_responder: false,
     };
     Some(match name {
         // A three-member replica set: primary (dc=east), secondary (dc=west), arbiter.
@@ -920,6 +1072,7 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
             let tls = |cert: &str, ask: bool| Tls {
                 cert_key: cert.into(),
                 request_client_cert: ask,
+                staple: None,
             };
             let mut a = srv(
                 37131,
@@ -941,6 +1094,59 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
             c.tls = Some(tls("ocsp.pem", false));
             vec![a, b, c]
         }
+        // Standalones with wire compression: all three compressors, snappy only (PLAIN
+        // authentication: its saslStart is never compressed), zstd and zlib.
+        "compress" => {
+            let mk = |port: u16, comps: Vec<&'static str>| {
+                let mut x = srv(port, base_hello(vec![("ismaster", Bson::Boolean(true))]), true);
+                x.compressors = comps;
+                x
+            };
+            let mut plain = mk(37142, vec!["snappy"]);
+            plain.auth = Auth::Plain("ldapuser".into(), "ldappass".into());
+            vec![
+                mk(37141, vec!["snappy", "zlib", "zstd"]),
+                plain,
+                mk(37143, vec!["zstd", "zlib"]),
+            ]
+        }
+        // TLS standalones whose certificates (tests/fixtures/tls/ocsp, test CA `ocsp/ca.pem`)
+        // name the scripted OCSP responder on 37190, with and without stapled responses.
+        "ocsp" => {
+            let mk = |port: u16, cert: &str, staple: Option<&str>| {
+                let mut x = srv(port, base_hello(vec![("ismaster", Bson::Boolean(true))]), true);
+                x.tls = Some(Tls {
+                    cert_key: format!("ocsp/{cert}.pem"),
+                    request_client_cert: false,
+                    staple: staple.map(|s| format!("ocsp/{s}.ocsp")),
+                });
+                x
+            };
+            let mut responder = srv(37190, Document::new(), false);
+            responder.ocsp_responder = true;
+            vec![
+                responder,
+                mk(37151, "good", None),
+                mk(37152, "revoked", None),
+                mk(37153, "unknown", None),
+                mk(37154, "nonext", None),
+                mk(37155, "notfound", None),
+                mk(37156, "garbage", None),
+                mk(37157, "delegate", None),
+                mk(37158, "muststaple", None),
+                mk(37159, "muststaple", Some("muststaple")),
+                mk(37160, "good", Some("good-revoked")),
+                mk(37161, "good", Some("garbage")),
+                mk(37162, "good", Some("good-delegate-noeku")),
+                mk(37163, "good", Some("revoked")),
+                mk(37164, "tworesponders", None),
+                mk(37165, "good", Some("good-future")),
+                mk(37166, "noaia", None),
+                mk(37167, "byhash", None),
+                mk(37168, "good", Some("good-delegate-eku")),
+                mk(37169, "future", None),
+            ]
+        }
         // The replica set and the mongos routers together (the SRV tests).
         "srv" => {
             let mut v = scenario("rs")?;
@@ -952,4 +1158,4 @@ pub fn scenario(name: &str) -> Option<Vec<Server>> {
 }
 
 /// Every scenario name of `tests/fixtures/mock/cases.txt`.
-pub const SCENARIOS: &[&str] = &["rs", "sharded", "standalones", "tls"];
+pub const SCENARIOS: &[&str] = &["rs", "sharded", "standalones", "tls", "compress", "ocsp"];

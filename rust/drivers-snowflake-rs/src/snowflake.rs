@@ -60,6 +60,10 @@ impl Snowflake {
     pub fn info(&mut self) -> Result<Driver> {
         let rows = self.db.query("SELECT CURRENT_VERSION();", &[])?;
         if rows.rows.is_empty() {
+            // Row.Scan: the rows' error, else ErrNoRows.
+            if let Some(e) = rows.err {
+                return Err(e);
+            }
             return Err(crate::errors::go("sql: no rows in result set"));
         }
         let v = scan(&rows, 0, &[Dest::Str])?;

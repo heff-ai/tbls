@@ -137,6 +137,12 @@ bridged units, ADR-002) is not an exception.
    `cmd/root.go`) and external drivers (`tbls-driver-<name>`, `datasource`). They are intentional
    extensibility features, not implementation dependencies. Built-in functionality must not
    depend on external executables.
+   Running an external driver (`crates/goexec`, `cmd-rs/src/extdriver.rs`) uses the OS bindings
+   `libc` and `nix` on Unix (`posix_spawn`, `pipe2` on Linux / `pipe` + `fcntl(FD_CLOEXEC)` on
+   darwin as Go's `os.Pipe`, `faccessat`, `sigprocmask`; no C compiled, no `*-sys` crate) and
+   two small `unsafe` calls confined to `crates/goexec/src/sys.rs`: `sigaddset` for the
+   real-time signals nix's `Signal` lacks, and `waitpid` keeping the raw status for signals
+   outside nix's `Signal`. Windows declines external drivers.
 3. Rule (2026-12-10, by the user): pure Rust applies to transitive dependencies too, including TLS,
    cryptography and the cloud SDKs. C, FFI, WASM or external executables need the user's approval
    before they are introduced, even as a shortcut. Check every new dependency tree (`cargo tree`,
@@ -469,3 +475,26 @@ Points for the user:
 3. Live verification needed (no Mac or Windows machine here; everything was type-checked with
    `cargo clippy --target {x86_64,aarch64}-apple-darwin,x86_64-pc-windows-gnu`): see
    `crates/gosys/README.md` and the gonet crate docs for the list.
+
+## ADR-023 (proposed, awaiting the user's approval): stdout/stderr write failures as Go's runtime handles them
+Status: proposed (2026-12-10)
+Context: the front door built every answer in memory and wrote it at the end through
+`std::io`: Rust ignores SIGPIPE and hides `EBADF` on stdout, dies of SIGXFSZ, and exited 1 on
+any write error, where Go exits 0 for `fmt.Print` paths, dies of SIGPIPE on fd 1/2, drops
+SIGXFSZ (`EFBIG`) and waits on a non-blocking pipe.
+Decision: `crates/gostdio` reproduces Go's `os.Stdout`/`os.Stderr` writes (`poll.FD.Write`,
+`epipecheck`, `*PathError` texts) and the runtime's SIGPIPE/SIGXFSZ behaviour; cobra-rs and
+cmd-rs mark the paths whose stdout write is checked (`completion`, `out` except yaml/config,
+`coverage -t json`) and the `__complete` order. Output stays buffered; at each point where Go
+writes as it goes (`doc` paths, init-time log lines) a probe dies of SIGPIPE when the write would
+meet `EPIPE` then. Proved by `rust/scripts/stdio_harness.py` (see `crates/gostdio/README.md`).
+`doc` and `out -t xlsx` decline while `RLIMIT_FSIZE` is set.
+Points for the user:
+1. A SIGPIPE raised while fd 1 or 2 is a broken pipe is taken to come from them (a write through
+   `std::io` in a driver crate); the kernel does not say which descriptor raised it.
+2. Transient write errors (a failed write followed by one that succeeds) lose different bytes:
+   Go writes each `Fprint`, the port each stream once. Persistent errors are exact.
+3. Not reproduced, deliberately: with `RLIMIT_FSIZE` below the size of go-graphviz's WASM cache
+   and no cache in `TMPDIR` yet, Go panics at init in every command (`panic: write
+   $TMPDIR/go-graphviz/wazero-...tmp: file too large`, exit 2); the Rust build has no WASM
+   (ADR-009) and runs. Go's `TMPDIR/go-graphviz` directory itself is not created either.

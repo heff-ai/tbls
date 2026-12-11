@@ -1,0 +1,68 @@
+//! Offline: encrypted client keys (`tlsCertificateKeyFilePassword`). `tests/fixtures/enckeys/`
+//! holds certificate/key files written by `generator/gen_enckeys.py.txt` (RFC 1423 `DEK-Info`
+//! blocks with every cipher Go knows, PKCS#8 PBES2 with PBKDF2 / scrypt and every cipher
+//! youmark/pkcs8 knows, malformed headers, parameters, paddings and plaintexts) and
+//! `expected.json` what the Go probe (`datasource.Analyze`, one process per DSN) gave: its
+//! error, or the panic Go dies with. Successful loads end in a server selection timeout on a
+//! port where nothing listens. The port must give Go's error, decline every input Go panics
+//! on, and decline only the DSNs in `unsupported.txt`.
+
+use std::fs;
+use std::path::Path;
+
+use datasource_rs::{Analysis, Dsn};
+use schema_rs::Error;
+
+fn analyze(dsn: &str) -> Result<(), Error> {
+    let analysis = datasource_rs::analyze(&Dsn::new(dsn)).map_err(|e| match e {
+        datasource_rs::Error::Go(m) => Error::Go(m),
+        datasource_rs::Error::Unsupported(m) => Error::Unsupported(m),
+    })?;
+    match analysis {
+        Analysis::Mongodb {
+            uri,
+            db_name,
+            sample_size,
+            multiple_field_type,
+        } => drivers_mongodb_rs::analyze_mongodb(&uri, &db_name, sample_size, multiple_field_type)
+            .map(|_| ()),
+        other => panic!("{dsn}: not a MongoDB analysis: {other:?}"),
+    }
+}
+
+#[test]
+fn encrypted_client_keys_match_go() {
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    std::env::set_current_dir(crate_dir).unwrap();
+    let fx = crate_dir.join("tests/fixtures/enckeys");
+    let exp: Vec<serde_json::Value> =
+        serde_json::from_str(&fs::read_to_string(fx.join("expected.json")).unwrap()).unwrap();
+    let declined: Vec<String> = fs::read_to_string(fx.join("unsupported.txt"))
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let (mut same, mut unsup, mut panics) = (0, 0, 0);
+    for e in &exp {
+        let dsn = e["dsn"].as_str().unwrap();
+        let got = analyze(dsn);
+        let name = dsn.split("enckeys/").nth(1).unwrap().split('.').next().unwrap();
+        if e.get("panic").is_some() {
+            assert!(matches!(got, Err(Error::Unsupported(_))), "{dsn}: Go panics, port: {got:?}");
+            panics += 1;
+            continue;
+        }
+        if declined.iter().any(|d| d == name) {
+            assert!(matches!(got, Err(Error::Unsupported(_))), "{dsn}: {got:?}");
+            unsup += 1;
+            continue;
+        }
+        match (got, e["error"].as_str()) {
+            (Err(Error::Go(m)), Some(want)) => assert_eq!(m, want, "{dsn}"),
+            (other, want) => panic!("{dsn}: {other:?}, Go: {want:?}"),
+        }
+        same += 1;
+    }
+    eprintln!("{same} identical to Go, {unsup} declined, {panics} Go panics declined");
+    assert!(same >= 140);
+}

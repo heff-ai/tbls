@@ -67,6 +67,86 @@ pub struct LoginInput<'a> {
     pub application_path: String,
     /// `sc.syncParams` (the DSN's unknown parameters) at login.
     pub sync_params: &'a BTreeMap<String, String>,
+    /// `sc.mfaToken` (from the credential cache, USERNAME_PASSWORD_MFA).
+    pub mfa_token: String,
+    /// The transport tests inject (`Options.transport`): also used for the identity
+    /// provider and metadata requests, which otherwise get gosnowflake's own transports.
+    pub custom_transport: Option<std::sync::Arc<dyn crate::transport::Transport>>,
+}
+
+/// The `CLIENT_ENVIRONMENT` fields that vary per request.
+pub struct ClientEnvFields<'a> {
+    pub application: &'a str,
+    pub application_path: &'a str,
+    pub ocsp_mode: &'a str,
+    pub oauth_type: &'a str,
+    pub cert_revocation_check_mode: &'a str,
+    /// `PLATFORM: ["disabled"]` (ADR-019) or absent (`nil`).
+    pub platform_disabled: bool,
+}
+
+/// `authRequestClientEnvironment` as `json.Marshal` writes it (key and value).
+pub fn write_client_env(w: &mut JsonWriter, env: &ClientEnv, f: &ClientEnvFields) {
+    w.key("CLIENT_ENVIRONMENT");
+    w.begin_object_value();
+    w.key("APPLICATION");
+    w.string(f.application);
+    w.key("APPLICATION_PATH");
+    w.string(f.application_path);
+    w.key("OS");
+    w.string(&env.os);
+    w.key("OS_VERSION");
+    w.string(&env.os_version);
+    if let Some(d) = &env.os_details {
+        w.key("OS_DETAILS");
+        w.begin_object_value();
+        for (k, v) in d {
+            w.key(k);
+            w.string(v);
+        }
+        w.end_object();
+    }
+    if !env.isa.is_empty() {
+        w.key("ISA");
+        w.string(&env.isa);
+    }
+    w.key("OCSP_MODE");
+    w.string(f.ocsp_mode);
+    w.key("GO_VERSION");
+    w.string(GO_VERSION);
+    if !f.oauth_type.is_empty() {
+        w.key("OAUTH_TYPE");
+        w.string(f.oauth_type);
+    }
+    if !f.cert_revocation_check_mode.is_empty() {
+        w.key("CERT_REVOCATION_CHECK_MODE");
+        w.string(f.cert_revocation_check_mode);
+    }
+    if f.platform_disabled {
+        // ADR-019: no cloud platform detection (metadata probes made only for this list);
+        // the value Go sends with SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true.
+        w.key("PLATFORM");
+        w.begin_array_value();
+        w.string("disabled");
+        w.end_array();
+    }
+    w.key("CORE_LOAD_ERROR");
+    w.string("Minicore is disabled at compile time (built with -tags minicore_disabled)");
+    w.key("CGO_ENABLED");
+    w.bool(true);
+    if !env.linking_mode.is_empty() {
+        w.key("LINKING_MODE");
+        w.string(&env.linking_mode);
+    }
+    if !env.libc_family.is_empty() {
+        w.key("LIBC_FAMILY");
+        w.string(&env.libc_family);
+    }
+    if !env.libc_version.is_empty() {
+        w.key("LIBC_VERSION");
+        w.string(&env.libc_version);
+    }
+    w.end_object();
 }
 
 /// `os.Executable()` as gosnowflake reports it.
@@ -83,7 +163,7 @@ pub fn application_path() -> String {
 }
 
 /// `sfconfig.GetToken`.
-fn get_token(cfg: &Config) -> Result<String> {
+pub fn get_token(cfg: &Config) -> Result<String> {
     if cfg.token_file_path.is_empty() {
         return Ok(cfg.token.clone());
     }
@@ -162,8 +242,9 @@ fn unix_now() -> i64 {
         .unwrap_or(0)
 }
 
-/// `createRequestBody`.
-pub fn create_request_body(input: &LoginInput) -> Result<Vec<u8>> {
+/// `createRequestBody` (run for every login attempt: a fresh JWT, IdP token or SAML
+/// response each time, as in Go).
+pub fn create_request_body(rest: &Rest, input: &LoginInput) -> Result<Vec<u8>> {
     let cfg = input.cfg;
     let mut w = JsonWriter::new();
     w.begin_object();
@@ -180,10 +261,21 @@ pub fn create_request_body(input: &LoginInput) -> Result<Vec<u8>> {
 
     let mut login_name = String::new();
     let mut password = String::new();
+    let mut raw_saml = String::new();
     let mut ext_authn = "";
     let mut passcode = String::new();
     let mut authenticator = "";
     let mut token = String::new();
+    let mut provider = String::new();
+    let mut oauth_type = "";
+    let passcode_fields = |ext_authn: &mut &str, passcode: &mut String| {
+        if cfg.passcode_in_password {
+            *ext_authn = "passcode";
+        } else if !cfg.passcode.is_empty() {
+            *passcode = cfg.passcode.clone();
+            *ext_authn = "passcode";
+        }
+    };
     match cfg.authenticator {
         AuthType::OAuth => {
             login_name = cfg.user.clone();
@@ -192,6 +284,11 @@ pub fn create_request_body(input: &LoginInput) -> Result<Vec<u8>> {
                 Error::Go(m) => go(format!("failed to get OAuth token: {m}")),
                 u => u,
             })?;
+        }
+        AuthType::Okta => {
+            let saml = crate::okta::authenticate_by_saml(rest, input)?;
+            raw_saml = String::from_utf8(saml)
+                .map_err(|_| unsupported("a non-UTF-8 SAML response (json.Marshal of the string)"))?;
         }
         AuthType::Jwt => {
             authenticator = "SNOWFLAKE_JWT";
@@ -216,15 +313,38 @@ pub fn create_request_body(input: &LoginInput) -> Result<Vec<u8>> {
                 u => u,
             })?;
         }
-        AuthType::Snowflake | AuthType::UsernamePasswordMfa => {
+        AuthType::Snowflake => {
             login_name = cfg.user.clone();
             password = cfg.password.clone();
-            if cfg.passcode_in_password {
-                ext_authn = "passcode";
-            } else if !cfg.passcode.is_empty() {
-                passcode = cfg.passcode.clone();
-                ext_authn = "passcode";
+            passcode_fields(&mut ext_authn, &mut passcode);
+        }
+        AuthType::UsernamePasswordMfa => {
+            login_name = cfg.user.clone();
+            password = cfg.password.clone();
+            if !input.mfa_token.is_empty() {
+                token = input.mfa_token.clone();
+            } else {
+                passcode_fields(&mut ext_authn, &mut passcode);
             }
+        }
+        AuthType::OAuthClientCredentials => {
+            oauth_type = "OAUTH_CLIENT_CREDENTIALS";
+            token = crate::oauth::authenticate_by_client_credentials(
+                cfg,
+                input.custom_transport.as_ref(),
+            )?;
+            login_name = cfg.user.clone();
+        }
+        AuthType::WorkloadIdentityFederation => {
+            let a = crate::wif::get_attestation(
+                cfg,
+                &crate::wif::Clients {
+                    custom: input.custom_transport.clone(),
+                },
+            )?;
+            authenticator = "WORKLOAD_IDENTITY";
+            token = a.credential;
+            provider = a.provider_type;
         }
         other => {
             return Err(unsupported(format!("authenticator {}", other.as_str())));
@@ -237,6 +357,10 @@ pub fn create_request_body(input: &LoginInput) -> Result<Vec<u8>> {
     if !password.is_empty() {
         w.key("PASSWORD");
         w.string(&password);
+    }
+    if !raw_saml.is_empty() {
+        w.key("RAW_SAML_RESPONSE");
+        w.string(&raw_saml);
     }
     if !ext_authn.is_empty() {
         w.key("EXT_AUTHN_DUO_METHOD");
@@ -285,63 +409,26 @@ pub fn create_request_body(input: &LoginInput) -> Result<Vec<u8>> {
     }
     w.end_object();
 
-    let env = input.env;
-    w.key("CLIENT_ENVIRONMENT");
-    w.begin_object_value();
-    w.key("APPLICATION");
-    w.string(&cfg.application);
-    w.key("APPLICATION_PATH");
-    w.string(&input.application_path);
-    w.key("OS");
-    w.string(&env.os);
-    w.key("OS_VERSION");
-    w.string(&env.os_version);
-    if let Some(d) = &env.os_details {
-        w.key("OS_DETAILS");
-        w.begin_object_value();
-        for (k, v) in d {
-            w.key(k);
-            w.string(v);
-        }
-        w.end_object();
-    }
-    if !env.isa.is_empty() {
-        w.key("ISA");
-        w.string(&env.isa);
-    }
-    w.key("OCSP_MODE");
-    w.string(ocsp_mode(cfg));
-    w.key("GO_VERSION");
-    w.string(GO_VERSION);
-    w.key("CERT_REVOCATION_CHECK_MODE");
-    w.string(cfg.cert_revocation_check_mode.as_str());
-    // ADR-019: no cloud platform detection (metadata probes made only for this list); the
-    // value Go sends with SNOWFLAKE_DISABLE_PLATFORM_DETECTION=true.
-    w.key("PLATFORM");
-    w.begin_array_value();
-    w.string("disabled");
-    w.end_array();
-    w.key("CORE_LOAD_ERROR");
-    w.string("Minicore is disabled at compile time (built with -tags minicore_disabled)");
-    w.key("CGO_ENABLED");
-    w.bool(true);
-    if !env.linking_mode.is_empty() {
-        w.key("LINKING_MODE");
-        w.string(&env.linking_mode);
-    }
-    if !env.libc_family.is_empty() {
-        w.key("LIBC_FAMILY");
-        w.string(&env.libc_family);
-    }
-    if !env.libc_version.is_empty() {
-        w.key("LIBC_VERSION");
-        w.string(&env.libc_version);
-    }
-    w.end_object();
+    write_client_env(
+        &mut w,
+        input.env,
+        &ClientEnvFields {
+            application: &cfg.application,
+            application_path: &input.application_path,
+            ocsp_mode: ocsp_mode(cfg),
+            oauth_type,
+            cert_revocation_check_mode: cfg.cert_revocation_check_mode.as_str(),
+            platform_disabled: true,
+        },
+    );
 
     if !token.is_empty() {
         w.key("TOKEN");
         w.string(&token);
+    }
+    if !provider.is_empty() {
+        w.key("PROVIDER");
+        w.string(&provider);
     }
     w.end_object();
     w.end_object();
@@ -381,7 +468,7 @@ pub fn authenticate(rest: &Rest, input: &LoginInput) -> Result<AuthData> {
         "POST",
         full.clone(),
         &headers,
-        &|| create_request_body(input),
+        &|| create_request_body(rest, input),
         rest.login_timeout,
         rest.max_retry_count,
         client_timeout,
@@ -441,6 +528,14 @@ pub fn authenticate(rest: &Rest, input: &LoginInput) -> Result<AuthData> {
         rest.logger
             .error("auth.go:338", "Authentication FAILED", None);
         rest.set_tokens("", "", -1);
+        if cfg.client_request_mfa_token == Bool::True {
+            cache_op(|c| c.delete(&crate::credcache::mfa_token_spec(cfg)))?;
+        }
+        if cfg.client_store_temporary_credential == Bool::True
+            && cfg.authenticator == AuthType::OAuthClientCredentials
+        {
+            cache_op(|c| c.delete(&crate::credcache::oauth_access_token_spec(cfg)))?;
+        }
         let code = field_str(&respd, &AUTH_RESPONSE, "code");
         let n = crate::gostrconv::atoi(&code)?;
         return Err(SnowflakeError::with_state(
@@ -460,37 +555,92 @@ pub fn authenticate(rest: &Rest, input: &LoginInput) -> Result<AuthData> {
         parameters: parameters(field(&data, &AUTH_RESPONSE_MAIN, "parameters")),
     };
     rest.set_tokens(&auth.token, &auth.master_token, auth.session_id);
+    if cfg.client_request_mfa_token == Bool::True {
+        let t = field_str(&data, &AUTH_RESPONSE_MAIN, "mfaToken");
+        cache_op(|c| c.set(&crate::credcache::mfa_token_spec(cfg), &t))?;
+    }
+    if cfg.client_store_temporary_credential == Bool::True {
+        let t = field_str(&data, &AUTH_RESPONSE_MAIN, "idToken");
+        cache_op(|c| c.set(&crate::credcache::id_token_spec(cfg), &t))?;
+    }
     Ok(auth)
+}
+
+/// `credentialsStorage.<op>`: the file cache on Linux (a no-op when no cache directory is
+/// usable), the OS keychain elsewhere (declined).
+fn cache_op(op: impl FnOnce(&crate::credcache::FileCache) -> Result<()>) -> Result<()> {
+    crate::credcache::supported()?;
+    match crate::credcache::FileCache::open() {
+        Some(c) => op(&c),
+        None => Ok(()),
+    }
+}
+
+/// gosnowflake's `refreshOAuthTokenErrorCodes`.
+const REFRESH_OAUTH_TOKEN_ERROR_CODES: [i64; 3] = [260018, 390303, 390318];
+
+/// `authenticateWithConfig` (the parts after the transport is built): the cached MFA token,
+/// the login, and the second login after an OAuth token error code (any authenticator, as
+/// in Go; the cached OAuth access token is dropped first).
+pub fn authenticate_with_config(rest: &Rest, input: &mut LoginInput) -> Result<AuthData> {
+    let cfg = input.cfg;
+    if cfg.authenticator == AuthType::UsernamePasswordMfa
+        && cfg.client_request_mfa_token == Bool::True
+    {
+        crate::credcache::supported()?;
+        if let Some(c) = crate::credcache::FileCache::open() {
+            input.mfa_token = c.get(&crate::credcache::mfa_token_spec(cfg))?;
+        }
+    }
+    match authenticate(rest, input) {
+        Err(Error::Go(m)) => {
+            let number = m
+                .split_once(' ')
+                .and_then(|(n, _)| n.parse::<i64>().ok())
+                .filter(|_| m.split_once(' ').is_some_and(|(_, r)| r.starts_with('(')));
+            if let Some(n) = number
+                && REFRESH_OAUTH_TOKEN_ERROR_CODES.contains(&n)
+            {
+                cache_op(|c| c.delete(&crate::credcache::oauth_access_token_spec(cfg)))?;
+                return authenticate(rest, input);
+            }
+            Err(Error::Go(m))
+        }
+        r => r,
+    }
 }
 
 /// The authenticators (and cache settings) this port logs in with.
 pub fn check_supported(cfg: &Config) -> Result<()> {
+    let linux = crate::rest::goos() == "linux";
+    // Outside Linux gosnowflake's credential cache is the OS keychain (not reproduced); on
+    // darwin and windows it is on by default for these authenticators.
+    let keychain = |on: bool| -> Result<()> {
+        if on && !linux {
+            crate::credcache::supported()
+        } else {
+            Ok(())
+        }
+    };
+    keychain(cfg.client_store_temporary_credential == Bool::True)?;
     match cfg.authenticator {
-        AuthType::Snowflake | AuthType::Jwt | AuthType::OAuth | AuthType::Pat => Ok(()),
+        AuthType::Snowflake
+        | AuthType::Jwt
+        | AuthType::OAuth
+        | AuthType::Pat
+        | AuthType::Okta
+        | AuthType::WorkloadIdentityFederation => Ok(()),
         AuthType::UsernamePasswordMfa => {
-            // On Linux the MFA token cache is off unless clientRequestMfaToken=true.
-            if cfg.client_request_mfa_token == Bool::True || crate::rest::goos() != "linux" {
-                Err(unsupported(
-                    "USERNAME_PASSWORD_MFA with the MFA token cache (credential storage)",
-                ))
-            } else {
-                Ok(())
-            }
+            keychain(cfg.client_request_mfa_token != Bool::False)
+        }
+        AuthType::OAuthClientCredentials => {
+            keychain(cfg.client_store_temporary_credential != Bool::False)
         }
         AuthType::ExternalBrowser => Err(unsupported(
             "authenticator=externalbrowser opens a web browser (an external program): needs the user's approval",
         )),
-        AuthType::Okta => Err(unsupported(
-            "native Okta authentication (SAML over HTTPS to the IdP)",
-        )),
         AuthType::OAuthAuthorizationCode => Err(unsupported(
             "OAUTH_AUTHORIZATION_CODE opens a web browser (an external program): needs the user's approval",
-        )),
-        AuthType::OAuthClientCredentials => Err(unsupported(
-            "OAUTH_CLIENT_CREDENTIALS (token request to the IdP)",
-        )),
-        AuthType::WorkloadIdentityFederation => Err(unsupported(
-            "WORKLOAD_IDENTITY (cloud provider attestation)",
         )),
         AuthType::TokenAccessor => Err(unsupported("TOKENACCESSOR")),
     }

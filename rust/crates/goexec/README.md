@@ -13,7 +13,7 @@ What the child sees, as with Go:
 | argv | `[bin]` | `[bin]` |
 | environment | `os.Environ()` (startup `envp`, later duplicates of a name dropped by `copyenv`, `os.Setenv` in place / appended), `+ TBLS_DSN=<url>`, `dedupEnv` (last wins, NUL rejected) | same order and bytes; startup `envp` from `/proc/self/environ` (Linux; entries without `=` kept), `std::env::vars_os` elsewhere; `os.Setenv` calls are the overlay `cmd-rs/src/source.rs` keeps |
 | stdin | `/dev/null` | `/dev/null` |
-| stdout | pipe into a `bytes.Buffer` | pipe, read to EOF, then `waitpid` |
+| stdout | `os.Pipe` into a `bytes.Buffer`: Linux `pipe2(O_CLOEXEC)` (`pipe2: <errno>`); darwin `pipe` then `fcntl(FD_CLOEXEC)` on both ends under `syscall.ForkLock` (`pipe: <errno>`) | the same calls and texts per OS (`src/sys.rs` `os_pipe`; a crate-local fork lock is held for reading around `pipe` + `FD_CLOEXEC` and for writing around the spawn), read to EOF, then `waitpid` |
 | stderr | `os.Stderr` (fd 2, close-on-exec cleared) | fd 2 (`dup2(2, 2)`) |
 | signals | mask = tbls' startup mask; Go-handled signals reset to `SIG_DFL`; `SIGHUP`/`SIGINT` and the `_SigDefault` job-control signals inherited | `posix_spawn` with `SETSIGMASK` (current = startup mask) and `SETSIGDEF` (the Go-handled set from `runtime/sigtab_linux_generic.go` / `signal_darwin.go`, real-time signals included) |
 | errors | `open /dev/null: ..`, `pipe2: ..`, `exec: environment variable contains NUL`, `fork/exec <bin>: <errno>`, `exit status N`, `signal: <name>[ (core dumped)]` | same texts (`gosys` errno/signal tables) |
@@ -23,6 +23,13 @@ stdin, environ bytes, signal masks, open fds and cwd; valid schemas through ever
 bad JSON; exit codes; signals; missing, non-executable, directory, no-shebang and
 bad-interpreter drivers; relative `PATH` entries; huge output; stderr noise; duplicate and
 `=`-less environment entries via `launch.go.txt`) through Go `./tbls` and the Rust front door.
+
+Platforms: Linux is proved by the probe above; darwin (x86_64, aarch64) type-checks and lints
+clean (`cargo clippy --all-targets --target {x86_64,aarch64}-apple-darwin -- -D warnings`) but
+was never run on a Mac. Live checks needed there: the probe's cases through Go `./tbls` and the
+front door (child fds, signal mask and dispositions with darwin's `sigtable`, `posix_spawn`
+errors as `fork/exec` texts, `WCOREDUMP`), with a driver started while the pipe is open.
+`libc`/`nix` and the two `unsafe` calls are recorded in ADR-011 (exception 2).
 
 Not reproduced (declines, nothing started): platforms without Go tables in `gosys`, Windows
 (`datasource-rs` declines external drivers there), a wait status that is neither exited nor

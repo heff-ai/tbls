@@ -1,0 +1,8 @@
+import json, sys
+lo = int(sys.argv[2]) if len(sys.argv) > 2 else -1
+for l in open(sys.argv[1]):
+    try: d = json.loads(l)
+    except Exception: continue
+    if 'verdict' not in d or d['i'] <= lo or d['verdict'] == ('filediff' if '-f' not in sys.argv else 'x'): continue
+    g = d.get('go', {}); r = d.get('rs', {})
+    print(d['i'], d['verdict'], d.get('name') or '', d['dsn'][:70], 'GO', (g.get('error') or ('TIMEOUT' if g.get('timeout') else 'ok'))[:100], 'RS', (r.get('error') or r.get('unsupported') or 'ok')[:100])

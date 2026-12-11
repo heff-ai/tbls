@@ -13,6 +13,8 @@ path = "src/main.rs"
 clap = "4"
 cmd-rs = { path = "../cmd-rs" }
 cobra-rs = { path = "../cobra-rs" }
+# Go's os.Stdout/os.Stderr writes: EPIPE kills with SIGPIPE, SIGXFSZ, error texts.
+gostdio = { path = "../crates/gostdio" }
 config-rs = { path = "../config-rs" }
 schema-rs = { path = "../schema-rs" }
 

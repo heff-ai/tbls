@@ -68,6 +68,8 @@ fn now() -> Time {
 pub struct AwsHttp {
     env: Env,
     client: OnceLock<std::result::Result<HttpClient, String>>,
+    /// The same transport settings for the OCSP responder requests (5 s context there).
+    ocsp_client: OnceLock<std::result::Result<HttpClient, String>>,
 }
 
 impl AwsHttp {
@@ -75,6 +77,7 @@ impl AwsHttp {
         Arc::new(AwsHttp {
             env,
             client: OnceLock::new(),
+            ocsp_client: OnceLock::new(),
         })
     }
 
@@ -85,7 +88,43 @@ impl AwsHttp {
     /// `http.DefaultTransport.Clone()` with Go's environment: `ProxyFromEnvironment` and the
     /// system roots (`SSL_CERT_FILE` / `SSL_CERT_DIR`) as this environment has them.
     fn client(&self) -> Result<&HttpClient> {
-        let c = self.client.get_or_init(|| {
+        let c = self
+            .client
+            .get_or_init(|| self.build(Duration::from_secs(10)));
+        match c {
+            Ok(c) => Ok(c),
+            Err(e) => unsupported(e.clone()),
+        }
+    }
+
+    /// `POST endpoint` with `body` under a 5 s deadline, as mongo-go-driver's
+    /// `contactResponders` sends OCSP requests (no Content-Type, every failure ignored):
+    /// `Some((status code, body))` when a response and its whole body arrived.
+    pub fn ocsp_post(&self, endpoint: &str, body: &[u8]) -> Result<Option<(u16, Vec<u8>)>> {
+        let c = match self
+            .ocsp_client
+            .get_or_init(|| self.build(Duration::from_secs(5)))
+        {
+            Ok(c) => c,
+            Err(e) => return unsupported(e.clone()),
+        };
+        let Ok(req) = Request::new("POST", endpoint, Some(body.to_vec())) else {
+            return Ok(None);
+        };
+        let mut resp = match c.do_request(req) {
+            Ok(r) => r,
+            Err(gohttp::Error::Unsupported(u)) => return unsupported(u),
+            Err(gohttp::Error::Go(_)) => return Ok(None),
+        };
+        match resp.body.read_all() {
+            Ok(b) => Ok(Some((resp.status_code, b))),
+            Err(gohttp::Error::Unsupported(u)) => unsupported(u),
+            Err(gohttp::Error::Go(_)) => Ok(None),
+        }
+    }
+
+    fn build(&self, timeout: Duration) -> std::result::Result<HttpClient, String> {
+        {
             let env = &self.env;
             let any = |names: &[&str]| {
                 names
@@ -116,12 +155,8 @@ impl AwsHttp {
             }
             Ok(HttpClient {
                 transport,
-                timeout: Some(Duration::from_secs(10)),
+                timeout: Some(timeout),
             })
-        });
-        match c {
-            Ok(c) => Ok(c),
-            Err(e) => unsupported(e.clone()),
         }
     }
 

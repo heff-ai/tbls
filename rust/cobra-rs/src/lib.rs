@@ -34,13 +34,21 @@ pub mod pflag;
 pub use external::External;
 pub use pflag::{Parsed, Value};
 
-/// A command line cobra and tbls answered: print `stderr` first, then `stdout`, and exit with
-/// `code`.
+/// A command line cobra and tbls answered: print `stderr` first, then `stdout` (the other way
+/// round with `stdout_first`), and exit with `code`. Go ignores the write errors (`fmt.Fprint`,
+/// cobra's `Print*`) except where `stdout_checked` says the stdout write is checked.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Done {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
     pub code: u8,
+    /// Go writes stdout before stderr (`__complete`: the completions, then `Completion ended
+    /// with directive: ...`).
+    pub stdout_first: bool,
+    /// A failed stdout write fails the command: `tbls completion <shell>` returns the error of
+    /// `GenBashCompletion` & co. (`errors.WithStack`), so tbls prints it with `printError` (on
+    /// stdout) and exits 1.
+    pub stdout_checked: bool,
 }
 
 /// A tbls subcommand cobra would run (`RunE`) with these parsed flags and arguments.

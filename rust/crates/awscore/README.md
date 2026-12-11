@@ -39,6 +39,39 @@ Timestamps (`xml::parse_date_time`, `endpointcreds::parse_rfc3339`) are Unix nan
 `i64`: a date outside 1677-09-21..2262-04-11 (e.g. a `0001-01-01T00:00:00Z` expiration) is
 declined rather than overflowing.
 
+## Platforms
+
+Linux, darwin and windows (`cargo clippy --all-targets --target {x86_64-unknown-linux-gnu,
+x86_64-apple-darwin,aarch64-apple-darwin,x86_64-pc-windows-gnu} -- -D warnings` clean); only
+Linux is run here.
+
+- Home directory (`shareddefaults.UserHomeDir`): `os.UserHomeDir()` (`HOME`; `USERPROFILE` on
+  windows), then `user.Current().HomeDir`, read from `/etc/passwd` on Linux (pure-Go `os/user`);
+  on darwin and windows, where Go asks the OS, an unset home declines.
+- Paths are `filepath.Join` of the running OS (`gosys::filepath`), cleaned as Go does:
+  `HOME=h//` gives `h/.aws/sso/cache/<sha1>.json` in error texts (`std::path` kept `h//.aws`).
+- File errors are `*os.PathError` texts from `gosys::oserror::path_error` (the running OS's
+  errnos: `ENOENT`, `EACCES`, `EISDIR`, `ENOTDIR`, `ENAMETOOLONG`, `ELOOP`; on windows only
+  file and path not found, others decline); a NUL byte in a path is Go's `invalid argument`.
+- SSO token refresh writes the cache like `storeCachedToken`: Unix `open(O_CREAT|O_TRUNC|O_RDWR,
+  mode)` and `rename(2)`; windows `fileInfo.Mode()` (0444 read-only, else 0666), `syscall.Open`
+  (`OPEN_ALWAYS`, `FILE_ATTRIBUTE_READONLY` without an owner write bit, share read|write, then
+  truncate) and `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` (`gosys::osfile`). A cache path whose
+  temporary name reaches 248 bytes declines on windows before the refresh request. An open or
+  rename error Go's text is not reproduced for declines after the request (as on Linux).
+- Proof (Linux): `probes/paths_probe.py <scratch>` runs `tbls out dynamodb://...` through Go
+  `./tbls` and the front door with SSO (legacy and `sso-session`) and login-session profiles
+  under `HOME` values `h/`, `h//`, `./h`, `h/./x/..`, `/nonexistent//a/`, unset and empty,
+  `AWS_LOGIN_CACHE_DIRECTORY` shapes, web identity token files missing / a directory / with a
+  NUL byte, and config and credentials files that are directories (2026-12-10: 34 identical,
+  0 declined, 0 different; no request leaves the machine).
+- Random bytes (invocation ids, retry jitter): `/dev/urandom` on Unix, `getrandom` on windows.
+
+Needs a real machine: on windows, `USERPROFILE` paths in the shared config and SSO cache, the
+SSO refresh cache write (read-only attribute, `MoveFileExW` onto a file another process holds
+open); on darwin, the file error texts (the errno tables are Go's own; the system calls were only
+reasoned to be the same).
+
 ## Pure Rust
 
 No AWS SDK crate (they default to `aws-lc-rs`); TLS and HTTP from `crates/gohttp` (rustls +

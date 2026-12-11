@@ -1,0 +1,140 @@
+import os
+S = {}
+S['gen_cols'] = """
+CREATE TABLE g1 (a INTEGER PRIMARY KEY, b TEXT, c TEXT GENERATED ALWAYS AS (upper(b)) VIRTUAL, d INT AS (a*2) STORED, e AS (b || 'x'), f TEXT NOT NULL AS (coalesce(b,'')) STORED CHECK (length(f) < 100));
+CREATE TABLE g2 (id INT PRIMARY KEY, x REAL, y REAL AS (x * 1.5), z AS (json_extract('{"a":1}', '$.a')) VIRTUAL) WITHOUT ROWID;
+CREATE TABLE g3 (id INTEGER PRIMARY KEY, v ANY, w INT AS (id + 1) STORED, t TEXT AS (typeof(v))) STRICT;
+CREATE INDEX g1_c ON g1(c);
+CREATE INDEX g1_expr ON g1(d, upper(b));
+CREATE VIEW gv AS SELECT a, c, d, e FROM g1;
+CREATE TABLE g4 (a INT, b INT GENERATED ALWAYS AS (a) VIRTUAL, c INT AS (b + 1) STORED, FOREIGN KEY (a) REFERENCES g1(a));
+"""
+S['strict'] = """
+CREATE TABLE s1 (a INT, b INTEGER, c REAL, d TEXT, e BLOB, f ANY) STRICT;
+CREATE TABLE s2 (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, n INT DEFAULT 0 CHECK (n >= 0)) Strict;
+CREATE TABLE s3 (k TEXT PRIMARY KEY, v ANY) STRICT, WITHOUT ROWID;
+CREATE TABLE s4 (k INT, j INT, v TEXT, PRIMARY KEY (j, k)) WITHOUT ROWID, STRICT;
+CREATE TABLE s5 (a INT REFERENCES s2(id) ON DELETE CASCADE, b TEXT COLLATE NOCASE) STRICT;
+"""
+S['without_rowid'] = """
+CREATE TABLE w1 (a TEXT, b INT, c BLOB, PRIMARY KEY (b DESC, a COLLATE NOCASE)) WITHOUT ROWID;
+CREATE TABLE w2 (id TEXT PRIMARY KEY, x INT UNIQUE, y INT, UNIQUE (y, x)) WITHOUT ROWID;
+CREATE TABLE w3 (a INT, b INT, c INT, PRIMARY KEY (c, a, c)) WITHOUT ROWID;
+CREATE INDEX w1_c ON w1(c);
+CREATE UNIQUE INDEX w2_y ON w2(y DESC) WHERE y > 0;
+CREATE TABLE w4 (a INT PRIMARY KEY ON CONFLICT REPLACE, b REFERENCES w2(id)) WITHOUT ROWID;
+CREATE TABLE w5 (a INT, b INT, CONSTRAINT pk PRIMARY KEY (b, a), CONSTRAINT fk FOREIGN KEY (a, b) REFERENCES w3 (a, c)) WITHOUT ROWID;
+CREATE VIEW wv AS SELECT * FROM w1 JOIN w2 ON w1.b = w2.x;
+CREATE TRIGGER wt AFTER INSERT ON w1 BEGIN INSERT INTO w2(id) VALUES (new.a); END;
+"""
+S['fts3'] = """
+CREATE VIRTUAL TABLE f3a USING fts3(title, body);
+CREATE VIRTUAL TABLE f3b USING fts3(content TEXT, tokenize=porter);
+CREATE VIRTUAL TABLE f3c USING fts3(x, tokenize=simple);
+CREATE VIRTUAL TABLE f3d USING fts3;
+CREATE VIRTUAL TABLE f3e USING fts3(a, b, tokenize=unicode61 "remove_diacritics=2" "tokenchars=-_");
+"""
+S['fts4'] = """
+CREATE TABLE docs (id INTEGER PRIMARY KEY, title TEXT, body TEXT);
+CREATE VIRTUAL TABLE f4a USING fts4(title, body, matchinfo=fts3);
+CREATE VIRTUAL TABLE f4b USING fts4(content="docs", title, body);
+CREATE VIRTUAL TABLE f4c USING fts4(content="", a, b);
+CREATE VIRTUAL TABLE f4d USING fts4(a, b, notindexed=b, prefix="2,4", order=desc);
+CREATE VIRTUAL TABLE f4e USING fts4(a, languageid="lid");
+CREATE VIRTUAL TABLE f4f USING fts4(a, b, tokenize=unicode61);
+CREATE VIRTUAL TABLE f4aux USING fts4aux(f4a);
+CREATE VIRTUAL TABLE f4tok USING fts3tokenize;
+"""
+S['fts4_content_nocols'] = """
+CREATE TABLE docs (id INTEGER PRIMARY KEY, title TEXT, body TEXT, extra AS (title || body));
+CREATE VIRTUAL TABLE f4x USING fts4(content="docs");
+CREATE VIRTUAL TABLE f4y USING fts4(content=docs);
+"""
+S['fts4_content_view'] = """
+CREATE TABLE docs (id INTEGER PRIMARY KEY, title TEXT, body TEXT);
+CREATE VIEW dv AS SELECT title AS t, body FROM docs;
+CREATE VIRTUAL TABLE f4z USING fts4(content="dv");
+"""
+S['fts5'] = """
+CREATE TABLE src (id INTEGER PRIMARY KEY, a TEXT, b TEXT);
+CREATE VIRTUAL TABLE f5a USING fts5(a, b);
+CREATE VIRTUAL TABLE f5b USING fts5(a, b UNINDEXED, tokenize='porter unicode61', prefix='2 3');
+CREATE VIRTUAL TABLE f5c USING fts5(a, b, content=src, content_rowid=id);
+CREATE VIRTUAL TABLE f5d USING fts5(a, content='', contentless_delete=1);
+CREATE VIRTUAL TABLE f5e USING fts5(a, columnsize=0, detail=none);
+CREATE VIRTUAL TABLE f5f USING fts5(a, detail=column);
+CREATE VIRTUAL TABLE f5g USING fts5(a, detail=COL);
+CREATE VIRTUAL TABLE f5h USING fts5(a, detail=f);
+CREATE VIRTUAL TABLE f5i USING fts5(a, tokenize=trigram);
+CREATE VIRTUAL TABLE f5j USING fts5(a, tokenize='trigram case_sensitive 1');
+CREATE VIRTUAL TABLE f5k USING fts5(a, tokenize='trigram remove_diacritics 1');
+CREATE VIRTUAL TABLE f5l USING fts5(a, b, locale=1);
+CREATE VIRTUAL TABLE f5m USING fts5(a, tokendata=1);
+CREATE VIRTUAL TABLE f5v1 USING fts5vocab(f5a, row);
+CREATE VIRTUAL TABLE f5v2 USING fts5vocab(f5a, col);
+CREATE VIRTUAL TABLE f5v3 USING fts5vocab('f5a', 'instance');
+CREATE VIRTUAL TABLE f5n USING fts5(a, tokenize="unicode61 remove_diacritics 2 tokenchars '-'");
+CREATE VIRTUAL TABLE f5o USING fts5(a, tokenize = 'ascii');
+CREATE VIRTUAL TABLE f5p USING fts5(a, content='', contentless_unindexed=1);
+"""
+S['rtree'] = """
+CREATE VIRTUAL TABLE r1 USING rtree(id, minx, maxx);
+CREATE VIRTUAL TABLE r2 USING rtree(id, minx, maxx, miny, maxy);
+CREATE VIRTUAL TABLE r3 USING rtree_i32(id, x0, x1, y0, y1, z0, z1);
+CREATE VIRTUAL TABLE r4 USING rtree(id, minx, maxx, +name TEXT, +n INT);
+CREATE VIRTUAL TABLE r5 USING rtree(id, a, b, c, d, e, f, g, h, i, j);
+INSERT INTO r2 VALUES (1, 0, 1, 0, 1);
+"""
+S['views'] = """
+CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT, b INT, j TEXT);
+CREATE VIEW v1 AS WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c WHERE n < 5) SELECT n, (SELECT count(*) FROM t) AS cnt FROM c;
+CREATE VIEW v2 AS SELECT id, row_number() OVER (PARTITION BY b ORDER BY a) AS rn, sum(b) OVER w AS s FROM t WINDOW w AS (ORDER BY id);
+CREATE VIEW v3 AS SELECT t.id, je.key, je.value FROM t, json_each(t.j) AS je;
+CREATE VIEW v4 AS SELECT a FROM t UNION SELECT b FROM t ORDER BY 1;
+CREATE VIEW v5(x, y) AS SELECT a, b FROM t;
+CREATE VIEW v6 AS SELECT * FROM (SELECT a AS q, b FROM t) AS s WHERE s.q IS NOT NULL;
+CREATE VIEW v7 AS SELECT a, b, a, b, a FROM t;
+CREATE VIEW v8 AS SELECT CAST(b AS TEXT) AS cb, b + 1, 'lit', NULL, x'00' FROM t;
+CREATE VIEW v9 AS SELECT iif(b > 0, a, NULL) AS i, json_object('k', a) AS o, printf('%d', b) FROM t;
+"""
+for k, v in S.items():
+    open(f'{k}.sql', 'w').write(v)
+S2 = {}
+S2['fts4_content_missing'] = """
+CREATE TABLE docs (id INTEGER PRIMARY KEY, title TEXT);
+CREATE VIRTUAL TABLE f4m USING fts4(content="docs");
+PRAGMA writable_schema=ON;
+UPDATE sqlite_master SET sql = 'CREATE VIRTUAL TABLE f4m USING fts4(content="nodocs")' WHERE name = 'f4m';
+"""
+S2['fts4_content_lid'] = """
+CREATE TABLE docs (id INTEGER PRIMARY KEY, "my title" TEXT, LID INT, [b c] TEXT);
+CREATE VIRTUAL TABLE f4l USING fts4(content=docs, languageid=lid);
+CREATE VIRTUAL TABLE f4k USING fts4(content='docs', compress=zip, uncompress=unzip);
+"""
+S2['fts5_detail_bad'] = """
+CREATE VIRTUAL TABLE f5x USING fts5(a, detail=full);
+CREATE VIRTUAL TABLE f5y USING fts5(a, detail=none);
+CREATE VIRTUAL TABLE f5z USING fts5(a, detail=columns);
+PRAGMA writable_schema=ON;
+UPDATE sqlite_master SET sql = 'CREATE VIRTUAL TABLE f5x USING fts5(a, detail=)' WHERE name = 'f5x';
+UPDATE sqlite_master SET sql = 'CREATE VIRTUAL TABLE f5y USING fts5(a, detail=nonex)' WHERE name = 'f5y';
+UPDATE sqlite_master SET sql = 'CREATE VIRTUAL TABLE f5z USING fts5(a, detail=x)' WHERE name = 'f5z';
+"""
+S2['fts5_trigram_bad'] = """
+CREATE VIRTUAL TABLE t1 USING fts5(a, tokenize=trigram);
+CREATE VIRTUAL TABLE t2 USING fts5(a, tokenize=trigram);
+CREATE VIRTUAL TABLE t3 USING fts5(a, tokenize=trigram);
+CREATE VIRTUAL TABLE t4 USING fts5(a, tokenize='trigram case_sensitive 0 remove_diacritics 2');
+PRAGMA writable_schema=ON;
+UPDATE sqlite_master SET sql = 'CREATE VIRTUAL TABLE t1 USING fts5(a, tokenize=''trigram case_sensitive'')' WHERE name = 't1';
+UPDATE sqlite_master SET sql = 'CREATE VIRTUAL TABLE t2 USING fts5(a, tokenize=''trigram case_sensitive 1 remove_diacritics 1'')' WHERE name = 't2';
+UPDATE sqlite_master SET sql = 'CREATE VIRTUAL TABLE t3 USING fts5(a, tokenize=''trigram foo 1'')' WHERE name = 't3';
+"""
+S2['fts3_unicode_bad'] = """
+CREATE VIRTUAL TABLE u1 USING fts4(a, tokenize=unicode61 "separators=xyz" "tokenchars=.");
+CREATE VIRTUAL TABLE u2 USING fts4(a, tokenize=unicode61);
+PRAGMA writable_schema=ON;
+UPDATE sqlite_master SET sql = 'CREATE VIRTUAL TABLE u2 USING fts4(a, tokenize=unicode61 "remove_diacritics=3")' WHERE name = 'u2';
+"""
+for k, v in S2.items():
+    open(f'{k}.sql', 'w').write(v)

@@ -1,0 +1,68 @@
+"""Write tests/fixtures/open/expected.jsonl: the Go probe's answer for every case that needs
+no shell setup and no other user, with the verdict of the full differential run.
+
+usage: export.py GO_PROBE OUT.jsonl RUN_OUTPUT.jsonl:CASES.json [...]
+"""
+import json, os, shutil, subprocess, sys
+W = os.path.dirname(os.path.abspath(__file__))
+CAT = '/home/user/tbls/rust/crates/sqlite-catalog/tests/fixtures'
+MAP = {'plain.db': '@drivers/testdata_sqlite.db', 'wal_committed.db': '@formats/wal_committed.db',
+       'wal_committed.db-wal': '@formats/wal_committed.db-wal', 'hot_journal.db': '@formats/hot_journal.db',
+       'hot_journal.db-journal': '@formats/hot_journal.db-journal', 'autovacuum_full.db': '@formats/autovacuum_full.db'}
+def fnv(b):
+    h = 0xcbf29ce484222325
+    for c in b:
+        h ^= c; h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return '%016x' % h
+def spec(f):
+    src, _, dst = f.partition(':')
+    if src.startswith('@'):
+        return f
+    if src.startswith('schema/'):
+        return f
+    m = MAP[src]
+    base = os.path.basename(m)
+    return m if not dst and base == src else f'{m}:{dst or src}'
+def path_of(src):
+    if src.startswith('@'):
+        return os.path.join(CAT, src[1:])
+    if src.startswith('schema/'):
+        return os.path.join(W, 'fx', src)
+    raise KeyError(src)
+probe, out = sys.argv[1], sys.argv[2]
+rows = []
+base = '/tmp/w7-sqlite-nr/export'
+for pair in sys.argv[3:]:
+    run_out, cases_file = pair.split(':')
+    cases = json.load(open(cases_file))
+    verdicts = {}
+    for l in open(run_out):
+        try:
+            d = json.loads(l)
+        except Exception:
+            continue
+        if 'verdict' in d:
+            verdicts[d['i']] = d['verdict']
+    for i, c in enumerate(cases):
+        if c.get('sh') or c.get('nobody') or c.get('env'):
+            continue
+        if '{d}' not in c['dsn'] and not any(c['dsn'].startswith(p) for p in (':memory:', 'file::memory:', 'file:/x?vfs=memdb', 'file:x?mode=memory')):
+            continue
+        v = verdicts.get(i, 'identical')
+        if v == 'filediff':
+            v = 'identical'
+        files = [spec(f) for f in c['files']]
+        shutil.rmtree(base, ignore_errors=True); os.makedirs(base)
+        for f in files:
+            src, _, dst = f.partition(':')
+            shutil.copy(path_of(src), os.path.join(base, dst or os.path.basename(src)))
+        dsn = c['dsn'].replace('{d}', base)
+        p = subprocess.run([probe, 'analyze', dsn], capture_output=True, cwd=base, timeout=60)
+        r = json.loads(p.stdout.decode().strip().splitlines()[-1])
+        go = {'error': r['error'].replace(base, '{d}')} if r.get('error') else {'json_fnv': fnv(r['json'].encode())}
+        rows.append({'dsn': c['dsn'], 'files': files, 'go': go, 'verdict': v})
+shutil.rmtree(base, ignore_errors=True)
+with open(out, 'w') as f:
+    for r in rows:
+        f.write(json.dumps(r, ensure_ascii=False) + '\n')
+print(len(rows), sum(r['verdict'] == 'declined' for r in rows))

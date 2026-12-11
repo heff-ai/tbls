@@ -9,6 +9,8 @@ description = "Rust port of tbls `cmd/` and `version/`: the command implementati
 crate-type = ["rlib"]
 
 [dependencies]
+# Go's os.Stdout/os.Stderr writes (EPIPE kills with SIGPIPE at the point Go writes).
+gostdio = { path = "../crates/gostdio" }
 serde_json = "1"
 tbls-expr = { path = "../crates/tbls-expr" }
 config-rs = { path = "../config-rs" }

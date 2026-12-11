@@ -10,10 +10,10 @@ license = "MIT"
 [lib]
 name = "gosys"
 
-# FormatMessageW, the call Go's syscall.Errno.Error() makes on windows (raw-dylib imports,
-# no import libraries, no C).
+# FormatMessageW (Go's syscall.Errno.Error()) and MoveFileExW (os.Rename) on windows
+# (raw-dylib imports, no import libraries, no C).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", default-features = false, features = ["Win32_System_Diagnostics_Debug"] }
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_System_Diagnostics_Debug", "Win32_Storage_FileSystem"] }
 
 [lints.rust]
 unsafe_code = "deny"

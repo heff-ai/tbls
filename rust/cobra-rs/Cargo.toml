@@ -11,6 +11,8 @@ crate-type = ["rlib"]
 [dependencies]
 # Go init-time stderr lines come first (goslog::prelude).
 goslog = { path = "../crates/goslog" }
+# Go's os.Stdout/os.Stderr writes (EPIPE kills with SIGPIPE, write errors as Go reports them).
+gostdio = { path = "../crates/gostdio" }
 gosys = { path = "../crates/gosys" }
 config-rs = { path = "../config-rs" }
 datasource-rs = { path = "../datasource-rs" }

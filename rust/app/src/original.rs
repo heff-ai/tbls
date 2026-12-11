@@ -86,8 +86,17 @@ fn run_with(args: &[OsString], input: Option<&[u8]>) -> ExitCode {
     }
     let code = run_original(args, input);
     journal::record_cli(args, input, code);
+    // The original died of a signal (SIGPIPE on a closed stdout, ...): so does the front door.
+    #[cfg(unix)]
+    if let Some(sig) = DIED_OF.get() {
+        gostdio::die_of_signal(*sig);
+    }
     ExitCode::from(code)
 }
+
+/// The signal that ended the original, if one did.
+#[cfg(unix)]
+static DIED_OF: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
 
 fn run_original(args: &[OsString], input: Option<&[u8]>) -> u8 {
     let Some((program, rest)) = RUN.split_first() else {
@@ -142,6 +151,7 @@ fn exit_code(status: ExitStatus) -> u8 {
     {
         use std::os::unix::process::ExitStatusExt;
         if let Some(signal) = status.signal() {
+            let _ = DIED_OF.set(signal);
             return (128 + signal) as u8;
         }
     }

@@ -514,5 +514,41 @@
  {
   "dsn": "mongodb://u:p%E2%80%8B@127.0.0.1:1/test?serverSelectionTimeoutMS=150&readPreference=bogus",
   "error": "unknown read preference bogus"
+ },
+ {
+  "dsn": "mongodb://u:p%07@127.0.0.1:1/test?authMechanism=SCRAM-SHA-256&serverSelectionTimeoutMS=150",
+  "error": "error creating authenticator: error SASLprepping password: prohibited character (rune: '\\u0007')"
+ },
+ {
+  "dsn": "mongodb://u:p%07@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "error creating authenticator: failed to create internal authenticator: error SASLprepping password: prohibited character (rune: '\\u0007')"
+ },
+ {
+  "dsn": "mongodb://u:%D8%A71@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "error creating authenticator: failed to create internal authenticator: error SASLprepping password: BiDi string last rune must have category R or AL (rune: '\\u0031')"
+ },
+ {
+  "dsn": "mongodb://u:%D8%A7a%D8%A7@127.0.0.1:1/test?authMechanism=SCRAM-SHA-256&serverSelectionTimeoutMS=150",
+  "error": "error creating authenticator: error SASLprepping password: BiDi string can't have runes from category L (rune: '\\u0061')"
+ },
+ {
+  "dsn": "mongodb://u:%E2%85%A8%C2%AD@127.0.0.1:1/test?authMechanism=SCRAM-SHA-256&serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
+ },
+ {
+  "dsn": "mongodb://u:%EE%80%80@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "error creating authenticator: failed to create internal authenticator: error SASLprepping password: prohibited character (rune: '\\ue000')"
+ },
+ {
+  "dsn": "mongodb://u:%F0%9F%98%80@127.0.0.1:1/test?authMechanism=SCRAM-SHA-256&serverSelectionTimeoutMS=150",
+  "error": "error creating authenticator: error SASLprepping password: prohibited character (rune: '\\u1f600')"
+ },
+ {
+  "dsn": "mongodb://u:%E2%80%8Fx@127.0.0.1:1/test?serverSelectionTimeoutMS=150",
+  "error": "error creating authenticator: failed to create internal authenticator: error SASLprepping password: prohibited character (rune: '\\u200f')"
+ },
+ {
+  "dsn": "mongodb://u:p%07@127.0.0.1:1/test?authMechanism=SCRAM-SHA-1&serverSelectionTimeoutMS=150",
+  "error": "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
  }
 ]

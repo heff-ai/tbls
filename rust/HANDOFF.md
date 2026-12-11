@@ -25,11 +25,18 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 - Platforms (2026-12-10): `crates/gosys` is the one copy of Go's per-OS behavior (errno and
   signal tables for linux/darwin amd64+arm64 and windows, `FormatMessageW` on windows,
   `*PathError`/`ProcessState` texts, Unix and Windows `path/filepath`), generated from and
-  checked against Go; every crate that printed an errno or handled a path uses it. The front
-  door type-checks for `{x86_64,aarch64}-apple-darwin`; `x86_64-pc-windows-gnu` still stops in
-  `crates/awscore/src/sso.rs` and `drivers-postgres-rs` (Unix-only file-mode code). gonet on
-  darwin calls libSystem's `getaddrinfo` like Go (ADR-022, proposed); windows dials decline.
-  Nothing was run on a Mac or Windows machine (list in `crates/gosys/README.md`).
+  checked against Go; every crate that printed an errno or handled a path uses it (wave 8:
+  `awscore`, `gonet`, `gcpauth`, `tbls-expr` too; `os.Rename` = `MoveFileExW` on windows in
+  `gosys::osfile`). `crates/goexec` uses darwin's `pipe` + `FD_CLOEXEC` under a fork lock like
+  Go's `os.Pipe`; `crates/awscore` builds for windows (`USERPROFILE`, Go's SSO cache write).
+  Cross check 2026-12-10 (`cargo check`/`clippy` of `rust/app`, scratch target dir): the
+  remaining errors are in crates other agents own: darwin `drivers-sqlite-rs/src/open.rs`
+  (`OFlag::O_LARGEFILE`, Linux-only in nix), windows `drivers-postgres-rs` (`std::os::unix`
+  in `pq/config.rs`, `pq/conn.rs`, `pq/ssl.rs`); with those stubbed in a scratch copy every
+  other crate type-checks for all three targets. gonet on darwin calls libSystem's
+  `getaddrinfo` like Go (ADR-022, proposed); windows dials decline. Nothing was run on a Mac
+  or Windows machine (lists in `crates/gosys/README.md`, `crates/goexec/README.md`,
+  `crates/awscore/README.md`).
 - JSON: Go 1.27.3's `encoding/json` is json/v2 underneath (GOEXPERIMENT=jsonv2 is on by
   default; the reference binary has `transformSyntacticError`, no v1 `decodeState`), so its
   error texts are v2's (`unexpected EOF` for every truncation, ``invalid escape sequence `\q`

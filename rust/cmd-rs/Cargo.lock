@@ -76,9 +76,11 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "gcpauth",
+ "getrandom 0.2.17",
  "gohttp",
  "gonet",
  "goslog",
+ "gosys",
  "hmac 0.12.1",
  "schema-rs",
  "serde_json",
@@ -263,6 +265,7 @@ dependencies = [
  "gcpauth",
  "goexec",
  "goslog",
+ "gostdio",
  "gosys",
  "output-gviz-rs",
  "output-md-rs",
@@ -287,6 +290,7 @@ dependencies = [
  "config-rs",
  "datasource-rs",
  "goslog",
+ "gostdio",
  "gosys",
  "nix",
  "schema-rs",
@@ -520,6 +524,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "des"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "916a94e407b54f9034d71dd748234cd1e516ced6284009906ae246f177eafe5a"
+dependencies = [
+ "cipher 0.5.2",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -593,18 +606,28 @@ dependencies = [
 name = "drivers-mongodb-rs"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "awscore",
  "base64 0.22.1",
+ "crypto-bigint",
+ "des 0.9.0",
  "gcpauth",
  "getrandom 0.2.17",
  "gohttp",
  "gonet",
  "hmac 0.12.1",
  "md-5 0.10.6",
+ "miniz_oxide 0.8.9",
+ "p256",
+ "p384",
+ "p521",
+ "ruzstd",
  "schema-rs",
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
+ "snap",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -613,7 +636,7 @@ version = "0.1.0"
 dependencies = [
  "azidentity",
  "datasource-rs",
- "des",
+ "des 0.8.1",
  "gohttp",
  "gonet",
  "hmac 0.12.1",
@@ -665,18 +688,23 @@ dependencies = [
 name = "drivers-snowflake-rs"
 version = "0.1.0"
 dependencies = [
+ "awscore",
  "base64 0.22.1",
  "datasource-rs",
  "getrandom 0.2.17",
  "gohttp",
+ "gojson",
  "gonet",
  "goslog",
+ "gosys",
  "miniz_oxide 0.8.9",
  "regex",
  "rsa 0.9.10",
+ "rustix",
  "schema-rs",
  "serde_json",
  "sha2 0.10.9",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -770,6 +798,16 @@ name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "errno"
+version = "0.3.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+dependencies = [
+ "libc",
+ "windows-sys 0.52.0",
+]
 
 [[package]]
 name = "euclid"
@@ -962,6 +1000,14 @@ name = "goslog"
 version = "0.1.0"
 dependencies = [
  "gojson",
+]
+
+[[package]]
+name = "gostdio"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+ "libc",
 ]
 
 [[package]]
@@ -1211,6 +1257,12 @@ name = "libm"
 version = "0.2.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
+
+[[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "log"
@@ -1835,6 +1887,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustix"
+version = "1.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+dependencies = [
+ "bitflags",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
 name = "rustls"
 version = "0.23.48"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1894,6 +1959,15 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "untrusted",
+]
+
+[[package]]
+name = "ruzstd"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5"
+dependencies = [
+ "twox-hash",
 ]
 
 [[package]]
@@ -2114,6 +2188,12 @@ name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+
+[[package]]
+name = "snap"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "199905e6153d6405f9728fe44daace35f8f837bbf830bb6e85fbd5828709a886"
 
 [[package]]
 name = "spin"

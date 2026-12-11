@@ -12,7 +12,7 @@ use crate::errors::{
     QUERY_IN_PROGRESS_ASYNC_CODE, QUERY_IN_PROGRESS_CODE, Result, SESSION_EXPIRED_CODE,
     SQL_STATE_CONNECTION_FAILURE, SnowflakeError, go, unsupported,
 };
-use crate::gojson::{self, JsonWriter, check_type, field, field_bool, field_str};
+use crate::gojson::{self, JsonWriter, field, field_bool, field_str};
 use crate::responses::{
     EXEC_RESPONSE, EXEC_RESPONSE_DATA, EXEC_RESPONSE_TYPE, RENEW_SESSION_RESPONSE,
     RENEW_SESSION_RESPONSE_MAIN, RENEW_SESSION_RESPONSE_TYPE,
@@ -146,6 +146,15 @@ impl Rest {
             master_token: master.to_string(),
             session_id,
         };
+    }
+
+    /// `getURL()`: `protocol://host:port`.
+    pub fn base_url(&self) -> Url {
+        Url {
+            scheme: self.protocol.clone(),
+            host: format!("{}:{}", self.host, self.port),
+            ..Url::default()
+        }
     }
 
     /// `getFullURL(path, params)`.
@@ -677,9 +686,7 @@ impl Rest {
 
 /// `json.NewDecoder(body).Decode(&v)` with `v` of Go type `t`.
 pub fn decode(body: &[u8], t: &'static gojson::GoType) -> Result<Value> {
-    let v = gojson::decode_first_value(body)?;
-    check_type(&v, t)?;
-    Ok(v)
+    gojson::decode_typed(body, t)
 }
 
 /// Elapsed time for log messages.

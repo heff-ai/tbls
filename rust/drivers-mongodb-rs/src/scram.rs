@@ -2,8 +2,7 @@
 //! (`x/mongo/driver/auth/scram.go` with `github.com/xdg-go/scram`): no channel binding
 //! (`n,,`), username escaping (`=` -> `=3D`, `,` -> `=2C`), at least 4096 iterations, SHA-1
 //! with MongoDB's password digest (`hex(md5(user + ":mongo:" + password))`), SHA-256 with a
-//! SASLprep'ed password (only ASCII without control characters is accepted here, for which
-//! SASLprep is the identity).
+//! SASLprep'ed password (`crate::saslprep`).
 
 use base64::Engine as _;
 use hmac::{Hmac, Mac};
@@ -33,7 +32,7 @@ const MIN_ITERATIONS: u32 = 4096;
 /// and A.1 prohibitions, bidi rules) leaves as they are: printable ASCII, and the letters of
 /// Latin-1 Supplement and Latin Extended-A that are assigned in Unicode 3.2 and have no
 /// compatibility decomposition (their NFKC form is themselves). A password made of these is
-/// its own SASLprep output; any other password is declined.
+/// its own SASLprep output (the fast path of `crate::saslprep::prepare`).
 pub fn saslprep_identity(c: char) -> bool {
     match c as u32 {
         0x20..=0x7e => true,
@@ -77,14 +76,10 @@ impl Client {
                     .collect::<String>()
                     .into_bytes()
             }
-            Mechanism::Sha256 => {
-                if !password.chars().all(saslprep_identity) {
-                    return Err(unsupported(
-                        "SASLprep of a password with characters outside printable ASCII and Latin-1/Latin Extended-A letters",
-                    ));
-                }
-                password.as_bytes().to_vec()
-            }
+            Mechanism::Sha256 => match crate::saslprep::prepare(password) {
+                Ok(p) => p.into_bytes(),
+                Err(_) => return Err(unsupported("a password SASLprep rejects")),
+            },
         };
         let user = username.replace('=', "=3D").replace(',', "=2C");
         let client_first_bare = format!("n={user},r={nonce}");

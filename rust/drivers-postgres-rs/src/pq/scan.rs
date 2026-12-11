@@ -5,6 +5,7 @@ use schema_rs::Result;
 
 use crate::pq::array::{scan_null_string_array, scan_string_array};
 use crate::pq::conn::Rows;
+use crate::pq::strconv::parse_uint;
 use crate::pq::{go, quote, unsupported};
 
 /// Types lib/pq's `textDecode` turns into something other than `[]byte`/`string`
@@ -86,11 +87,28 @@ impl<'a> Row<'a> {
     /// Into a `uint64` (from the text of an `oid`).
     pub fn uint64(&self, i: usize) -> Result<u64> {
         match self.text(i)? {
-            Some(s) => s
-                .parse::<u64>()
-                .ok()
-                .filter(|_| s.bytes().all(|b| b.is_ascii_digit()))
-                .ok_or_else(|| unsupported(format!("uint64 scan of {s:?}"))),
+            Some(s) => {
+                // database/sql `convertAssign`: `strconv.ParseUint(s, 10, 64)`, then
+                // "converting driver.Value type %T (%q) to a uint64: %v" with `strconvErr`.
+                let why = match parse_uint("ParseUint", &s, 64)? {
+                    Ok(n) => return Ok(n),
+                    Err(e) if e.ends_with(": value out of range") => "value out of range",
+                    Err(_) => "invalid syntax",
+                };
+                // lib/pq returns `string` for char, varchar and text, `[]byte` otherwise.
+                let ty = if matches!(self.oid(i), 18 | 25 | 1043) {
+                    "string"
+                } else {
+                    "[]uint8"
+                };
+                Err(self.scan_err(
+                    i,
+                    &format!(
+                        "converting driver.Value type {ty} ({}) to a uint64: {why}",
+                        quote(&s)?
+                    ),
+                )?)
+            }
             None => Err(self.scan_err(i, "converting NULL to uint64 is unsupported")?),
         }
     }
@@ -127,5 +145,70 @@ impl<'a> Row<'a> {
             schema_rs::Error::Go(m) => self.scan_err(i, &m).unwrap_or_else(|e| e),
             u => u,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pq::conn::Column;
+
+    fn scan_oid(typ: u32, v: Option<&[u8]>) -> std::result::Result<u64, String> {
+        let rows = Rows {
+            columns: vec![Column {
+                name: "oid".into(),
+                oid: typ,
+            }],
+            rows: vec![vec![v.map(<[u8]>::to_vec)]],
+            err: None,
+        };
+        match Row::new(&rows, &rows.rows[0], 1).and_then(|r| r.uint64(0)) {
+            Ok(n) => Ok(n),
+            Err(schema_rs::Error::Go(m)) => Err(m),
+            Err(e) => Err(format!("unsupported: {e:?}")),
+        }
+    }
+
+    #[test]
+    fn uint64_scan_errors_like_database_sql() {
+        let p = "sql: Scan error on column index 0, name \"oid\": converting driver.Value type";
+        assert_eq!(scan_oid(26, Some(b"16384")), Ok(16384));
+        assert_eq!(
+            scan_oid(26, Some(b"abc")),
+            Err(format!("{p} []uint8 (\"abc\") to a uint64: invalid syntax"))
+        );
+        assert_eq!(
+            scan_oid(26, Some(b"+42")),
+            Err(format!("{p} []uint8 (\"+42\") to a uint64: invalid syntax"))
+        );
+        assert_eq!(
+            scan_oid(26, Some(b"18446744073709551616")),
+            Err(format!(
+                "{p} []uint8 (\"18446744073709551616\") to a uint64: value out of range"
+            ))
+        );
+        // strconv.ParseUint reports the overflow before it reaches the bad byte.
+        assert_eq!(
+            scan_oid(26, Some(b"99999999999999999999x")),
+            Err(format!(
+                "{p} []uint8 (\"99999999999999999999x\") to a uint64: value out of range"
+            ))
+        );
+        assert_eq!(
+            scan_oid(26, Some(b"")),
+            Err(format!("{p} []uint8 (\"\") to a uint64: invalid syntax"))
+        );
+        // lib/pq hands text and varchar over as string.
+        assert_eq!(
+            scan_oid(25, Some(b"x")),
+            Err(format!("{p} string (\"x\") to a uint64: invalid syntax"))
+        );
+        assert_eq!(
+            scan_oid(26, None),
+            Err(
+                "sql: Scan error on column index 0, name \"oid\": converting NULL to uint64 is unsupported"
+                    .into()
+            )
+        );
     }
 }

@@ -368,6 +368,170 @@ pub fn check_type(v: &Value, t: &'static GoType) -> Result<()> {
     }
 }
 
+/// `json.NewDecoder(body).Decode(&v)` with `v` of Go type `t`, on Go 1.27's decoder: the
+/// first value's syntax errors with Go's texts (`crates/gojson`), type errors in document
+/// order (duplicate keys included, number literals as written), and the decoded value
+/// (invalid UTF-8 as U+FFFD, later duplicate keys winning).
+pub fn decode_typed(body: &[u8], t: &'static GoType) -> Result<Value> {
+    let (start, end) = match gojsonc::decoder_first_value(body) {
+        Ok(r) => r,
+        Err(m) if m == gojsonc::UNSUPPORTED_SYNTAX => {
+            return Err(unsupported(
+                "a JSON syntax error text Go quotes with Unicode tables",
+            ));
+        }
+        Err(m) => return Err(go(m)),
+    };
+    let node = gojsonc::parse_valid(body.get(start..end).unwrap_or_default());
+    let root = match t {
+        GoType::Struct(d) => d.name,
+        _ => "",
+    };
+    let mut ctx = Ctx {
+        root,
+        path: Vec::new(),
+        first: None,
+    };
+    check_node(&node, t, &mut ctx);
+    if let Some(e) = ctx.first {
+        return Err(e);
+    }
+    node_value(&node)
+}
+
+/// The value tree of a parsed node (`serde_json::Value`, keys in first-seen order).
+fn node_value(n: &gojsonc::Node) -> Result<Value> {
+    use gojsonc::Kind;
+    Ok(match &n.kind {
+        Kind::Null => Value::Null,
+        Kind::Bool(b) => Value::Bool(*b),
+        Kind::Number(lit) => {
+            if let Ok(i) = lit.parse::<i64>() {
+                Value::from(i)
+            } else if let Ok(u) = lit.parse::<u64>() {
+                Value::from(u)
+            } else {
+                match lit.parse::<f64>().ok().and_then(serde_json::Number::from_f64) {
+                    Some(f) => Value::Number(f),
+                    None => return Err(unsupported("a number out of float64 range")),
+                }
+            }
+        }
+        Kind::String(s) => Value::String(s.clone()),
+        Kind::Array(a) => Value::Array(a.iter().map(node_value).collect::<Result<_>>()?),
+        Kind::Object(o) => {
+            let mut m = Map::new();
+            for (k, v) in o {
+                m.insert(k.clone(), node_value(v)?);
+            }
+            Value::Object(m)
+        }
+    })
+}
+
+fn node_kind(n: &gojsonc::Node) -> &'static str {
+    n.value_name()
+}
+
+/// [`check`] over a parsed node: document order, duplicate keys, number literals.
+fn check_node(n: &gojsonc::Node, t: &GoType, ctx: &mut Ctx) {
+    use gojsonc::Kind;
+    if matches!(n.kind, Kind::Null) {
+        return;
+    }
+    match t {
+        GoType::Any => {
+            fn finite(n: &gojsonc::Node) -> bool {
+                match &n.kind {
+                    Kind::Number(l) => l.parse::<f64>().is_ok_and(f64::is_finite),
+                    Kind::Array(a) => a.iter().all(finite),
+                    Kind::Object(o) => o.iter().all(|(_, v)| finite(v)),
+                    _ => true,
+                }
+            }
+            if !finite(n) {
+                ctx.unsupported("a number out of float64 range in an interface value".into());
+            }
+        }
+        GoType::Raw => {}
+        GoType::Custom(name) => ctx.unsupported(format!(
+            "a value for a field of type {name} (custom UnmarshalJSON) in a server response"
+        )),
+        GoType::Ptr(e) => check_node(n, e, ctx),
+        GoType::Str => {
+            if !matches!(n.kind, Kind::String(_)) {
+                ctx.type_error(node_kind(n).to_string(), t);
+            }
+        }
+        GoType::Bool => {
+            if !matches!(n.kind, Kind::Bool(_)) {
+                ctx.type_error(node_kind(n).to_string(), t);
+            }
+        }
+        GoType::Int(_) => match &n.kind {
+            // strconv.ParseInt(literal, 10, 64): fractions, exponents and overflow fail.
+            Kind::Number(lit) => {
+                if lit.parse::<i64>().is_err() {
+                    ctx.type_error(format!("number {lit}"), t);
+                }
+            }
+            _ => ctx.type_error(node_kind(n).to_string(), t),
+        },
+        GoType::Float => match &n.kind {
+            Kind::Number(lit) => {
+                if !lit.parse::<f64>().is_ok_and(f64::is_finite) {
+                    ctx.type_error(format!("number {lit}"), t);
+                }
+            }
+            _ => ctx.type_error(node_kind(n).to_string(), t),
+        },
+        GoType::Slice(e, _) => match &n.kind {
+            Kind::Array(a) => {
+                for (i, x) in a.iter().enumerate() {
+                    ctx.path.push(i.to_string());
+                    check_node(x, e, ctx);
+                    ctx.path.pop();
+                }
+            }
+            _ => ctx.type_error(node_kind(n).to_string(), t),
+        },
+        GoType::Map(e, _) => match &n.kind {
+            Kind::Object(m) => {
+                let mut seen: Vec<&str> = Vec::new();
+                for (k, x) in m {
+                    if seen.contains(&k.as_str()) && matches!(x.kind, Kind::Object(_)) {
+                        ctx.unsupported("a duplicate key with an object value (Go merges)".into());
+                    }
+                    seen.push(k.as_str());
+                    ctx.path.push(pointer_token(k));
+                    check_node(x, e, ctx);
+                    ctx.path.pop();
+                }
+            }
+            _ => ctx.type_error(node_kind(n).to_string(), t),
+        },
+        GoType::Struct(def) => match &n.kind {
+            Kind::Object(m) => {
+                let mut seen: Vec<&str> = Vec::new();
+                for (k, x) in m {
+                    if let Some((fname, ft)) = find_field(def, k) {
+                        if seen.contains(fname) && matches!(x.kind, Kind::Object(_)) {
+                            ctx.unsupported(
+                                "a duplicate key with an object value (Go merges)".into(),
+                            );
+                        }
+                        seen.push(*fname);
+                        ctx.path.push(pointer_token(k));
+                        check_node(x, ft, ctx);
+                        ctx.path.pop();
+                    }
+                }
+            }
+            _ => ctx.type_error(node_kind(n).to_string(), t),
+        },
+    }
+}
+
 /// A field of a decoded struct (Go field-matching rules; the last matching key wins).
 pub fn field<'v>(obj: &'v Value, def: &StructDef, name: &str) -> Option<&'v Value> {
     let m: &Map<String, Value> = obj.as_object()?;

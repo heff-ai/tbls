@@ -164,12 +164,16 @@ fn log_stamp(now: Nanos) -> String {
 
 fn os_random(buf: &mut [u8]) {
     use std::io::Read as _;
+    #[cfg(windows)]
+    if getrandom::getrandom(buf).is_ok() {
+        return;
+    }
     if let Ok(mut f) = std::fs::File::open("/dev/urandom")
         && f.read_exact(buf).is_ok()
     {
         return;
     }
-    // Fallback: a time-seeded xorshift (only reached where /dev/urandom is missing).
+    // Fallback: a time-seeded xorshift (only reached where the OS source is missing).
     let mut x = system_now() as u64 | 1;
     for b in buf.iter_mut() {
         x ^= x << 13;

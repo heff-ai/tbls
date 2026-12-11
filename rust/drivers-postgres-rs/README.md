@@ -40,7 +40,8 @@ driver.analyze(&mut s)?;
 - `Postgres::analyze(&mut Schema)` (Go `Analyze`), `Postgres::info()` (Go `Info`).
 - `Conn::open(dsn)`, `Conn::open_with_env(dsn, &pq::config::Env)`, `Conn::query(sql, args)`
   (lib/pq `conn.query`: simple protocol without arguments, extended protocol with them),
-  `Conn::reprint_open_warnings()` (database/sql's second pooled connection).
+  `Conn::open_another()` (database/sql's second pooled connection: `Connector.Connect`
+  again with the same configuration, without a Ping).
 - `pq::conn::defer_warnings()` / `take_warnings()`: collect lib/pq's stderr warnings instead
   of printing them (for a caller that may still decline).
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
@@ -80,7 +81,7 @@ driver.analyze(&mut s)?;
   response: <unknown> (6)`, Kerberos/GSS).
 - `.pgpass` (or `passfile` / `$PGPASSFILE`): a file with group or world access prints
   lib/pq's `WARNING: password file "..." has group or world access; ...` to stderr on every
-  connection attempt, and again where database/sql opens its second pooled connection (at
+  connection attempt, including those of database/sql's second pooled connection (at
   the first per-table query, when the schema has a table). `$HOME`, else the home directory
   of the uid in `/etc/passwd` (`pqutil.Home`); `$USER`, else the uid's name.
 - Connection errors while connecting: `EOF` / `unexpected EOF`, `read tcp L->R: i/o timeout`,
@@ -90,7 +91,9 @@ driver.analyze(&mut s)?;
 - Text-format results for every query; `$1::oid` arguments in text; `pq.Array` parsing of
   `name[]` (`GenericArray` into `[]sql.NullString`, `StringArray` for enum labels), with the
   Go error texts wrapped as database/sql does (`sql: Scan error on column index N, name "x":
-  ...`).
+  ...`), including `convertAssign`'s for a table oid that is not a `uint64` (`converting
+  driver.Value type []uint8 ("abc") to a uint64: invalid syntax`, `string` for a
+  text/varchar/"char" column, `value out of range` as `strconv.ParseUint` decides).
 - Errors: `pq: <message> (<SQLSTATE>)`, with ` at column C` / ` at position L:C` when the
   error came through `handleError(err, query)` (query errors, not errors after the first row).
 - A server error after the first row ends `rows.Next()` silently: tbls never checks
@@ -137,15 +140,31 @@ driver.analyze(&mut s)?;
   arrives whole, multiple result sets).
 - GSSAPI/SSPI (lib/pq's own errors are reproduced; tbls does not register a GSS provider).
 - Values lib/pq would decode as non-text types into string destinations, non-UTF-8 text.
+- Server error texts that are not UTF-8 (a server whose `lc_messages` is in a legacy encoding
+  before `client_encoding` applies): Go prints the raw bytes.
+- Two or more run-time parameters (unknown DSN keys) when the startup fails: Go sends them in
+  map order, so the parameter the server rejects first is random (`pq: unrecognized
+  configuration parameter "..."`); two run-time parameters whose names differ only in case
+  (the server keeps the last, at random).
+- `target_session_attrs=prefer-standby` when no host connects: lib/pq's `goto restartAll`
+  checks the configured value, not the reset one, so Go retries every host forever.
 
-stderr: the `.pgpass` warning is printed when lib/pq prints it. If cmd-rs declines after
-the analysis (an output it does not port), the Go original prints it again. `pq::conn::
+stderr: the `.pgpass` warning is printed when lib/pq prints it, except that the warnings of a
+connection attempt that declines are dropped (the Go original prints its own). If cmd-rs
+declines after the analysis (an output it does not port), the Go original prints them again
+(verified: `doc` with an ER diagram graphviz-pure rejects prints 4 warnings, Go 2). `pq::conn::
 defer_warnings()` / `take_warnings()` let a caller collect the warnings and print them only
 when it answers (not wired in cmd-rs yet).
 
-Not modeled: Go runs the per-table queries on a second pooled connection while the table
-list is still open; this port reads the table list first and uses one connection. The
-server answers are the same.
+database/sql's pool: Go runs the per-table queries on a second pooled connection while the
+table list is still open. The port opens that connection where Go does (the first table) and
+keeps it open, so its `.pgpass` warnings and its errors are Go's (a role with
+`CONNECTION LIMIT 1` fails with `pq: too many connections for role "..." (53300)`), but it
+reads every result on the first connection (the server answers are the same).
+
+Not modeled: which pooled connection runs which query. A server that ends an idle
+connection while Go's pool holds it (`idle_session_timeout`) makes Go reconnect (and print
+the `.pgpass` warning once more) where the port's busy connection never idles.
 
 ## Proof
 
@@ -174,6 +193,34 @@ server answers are the same.
 
   Declined: the two encrypted client keys (gohttp's asn1 error text) and a fake server that
   closes after a successful startup (database/sql's `driver: bad connection` retries).
+- Adversarial verification (2026-12-11, `tests/probes/adv_*.txt`): the 224 cases above
+  re-run unchanged (221 / 3 / 0), then 642 new cases against throwaway `w7v-*` servers
+  (`adv_containers.sh.txt`: PostgreSQL 15 and 18 with expired, chain, leaf-only, no-SAN,
+  wildcard, Ed25519, P-384 and RSA certificates, TLS 1.3-only and TLS 1.2 CBC-only servers,
+  a UNIX-socket server; `adv_schema.sql.txt`; roles with `CONNECTION LIMIT`, `debug5`
+  messages, odd database settings) and two more fake servers (`adv_fakesrv2.py.txt`: SCRAM
+  edge cases, startup errors; `adv_fakesrv3.py.txt`: odd `version()` strings and catalog
+  values). `run.py.txt` now also reports a decline whose output through the fallback
+  differs.
+
+| verifier cases | total | identical | declined | mismatched |
+|---|---:|---:|---:|---:|
+| TLS certificates/versions, sslrootcert/sslcert/sslkey files, `sslinline`, `PG*`, DSN/URL oddities, `.pgpass`, service files (`adv_cases.py.txt`) | 372 | 355 | 15 | 2 * |
+| schemas (`adv_schema.sql.txt`, base.sql with odd settings), every output format, roles and databases that refuse logins | 108 | 108 | 0 | 0 |
+| fake servers: SCRAM, startup errors, `version()`, oid scans | 82 | 75 | 7 | 0 |
+| regressions of the fixes below, UNIX sockets, `dsn.tls`, warnings around declines | 80 | 65 | 15 | 0 |
+| **all** | **642** | **603** | **37** | **2 *** |
+
+  \* Not this crate: `out -t xlsx` (zip bytes, ADR-015) and `out -t svg` (graphviz-pure,
+  ADR-009). Fixed by the verifier (each was a mismatch first): the second pooled
+  connection (a `CONNECTION LIMIT 1` role succeeded instead of Go's `too many connections`),
+  run-time parameters in Go's random order, `prefer-standby` retrying forever, non-UTF-8
+  server error texts, `uint64` scan errors (were declines), and `.pgpass` warnings printed
+  before a decline in the connection phase (Go then printed them again). Declines that
+  remain: TLS handshakes the server rejects (`crates/gohttp`), dburl's `%#v` dump with a
+  pointer (`datasource-rs`), a `.pgpass` line over 64 KiB, `replication=true`, a startup
+  packet with an empty key, a truncated `R` message (Go panics), an unexpected Bind response
+  (`pq: unexpected Bind response`, protocol surprise), and the declines listed above.
 - `tests/live.rs` (needs the compose databases; run with `TBLS_LIVE_DB=1 cargo test`):
   117 cases in `tests/fixtures/cases.json` against PostgreSQL 9.5 (55432), 15 (55413) and 18
   (55418): `testdb` (read only) and databases built from `tests/fixtures/sql/*.sql`

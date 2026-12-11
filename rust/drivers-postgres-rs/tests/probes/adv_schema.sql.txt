@@ -1,0 +1,90 @@
+-- Verifier's adversarial schema (database adv; adv3 = without the two foreign keys to
+-- "we""ird.sch"."ta""ble", see adv_more_cases.py.txt). Loaded into the throwaway w7v-pg15/18.
+CREATE SCHEMA "we""ird.sch";
+CREATE SCHEMA "a)b";
+CREATE TYPE "we""ird.sch"."e,}{" AS ENUM ('{', '}', '"', '\', 'a b', 'NULL', 'null', ',', 'x"y\z', 'ü', E'tab\tx');
+CREATE TYPE big_enum AS ENUM ();
+DO $$ BEGIN FOR i IN 1..300 LOOP EXECUTE format('ALTER TYPE big_enum ADD VALUE %L', 'v' || i); END LOOP; END $$;
+CREATE TYPE comp AS (a int, "b c" text);
+CREATE DOMAIN dom_arr AS int[] CHECK (array_length(VALUE, 1) < 5);
+CREATE DOMAIN "Dom NN" AS text NOT NULL DEFAULT 'x';
+CREATE TYPE floatrange AS RANGE (subtype = float8, subtype_diff = float8mi);
+CREATE SEQUENCE "Weird Seq";
+CREATE TABLE types_tbl (
+  id int PRIMARY KEY,
+  c1 comp, c2 comp[], c3 dom_arr, c4 "Dom NN", c5 floatrange, c6 int4multirange,
+  c7 xml, c8 pg_lsn, c9 tsquery, c10 macaddr8, c11 cidr, c12 box, c13 circle, c14 line, c15 lseg,
+  c16 path, c17 polygon, c18 oidvector, c19 regclass DEFAULT 'types_tbl'::regclass, c20 interval YEAR TO MONTH,
+  c21 numeric, c22 timestamp(0) with time zone, c23 time(3) without time zone, c24 bit varying, c25 character(1),
+  c26 varchar(3)[][], c27 "char"[], c28 "we""ird.sch"."e,}{" DEFAULT '{', c29 "we""ird.sch"."e,}{"[],
+  c30 text COLLATE "C", c31 interval DAY TO SECOND(3), c32 float8 DEFAULT 'NaN', c33 float4 DEFAULT '-Infinity',
+  c34 numeric DEFAULT 'NaN', c35 jsonpath, c36 txid_snapshot, c37 uuid DEFAULT gen_random_uuid(),
+  c38 text DEFAULT E'line1\nline2\ttab\\back', c39 int[] DEFAULT ARRAY[1,2], c40 text DEFAULT CURRENT_USER,
+  c41 timestamptz DEFAULT CURRENT_TIMESTAMP(2), c42 bigint DEFAULT nextval('"Weird Seq"'::regclass),
+  "SELECT" int, "oid" int, "a.b" int, "x,y" int, "(z)" int
+);
+COMMENT ON TABLE types_tbl IS E'<html> & "json"   sep \r cr \\ bs';
+COMMENT ON COLUMN types_tbl.c1 IS 'a|b|c pipe';
+CREATE TABLE "we""ird.sch"."ta""ble" (id int PRIMARY KEY, ref int);
+CREATE TABLE "a)b"."c(d" (id int PRIMARY KEY, r int REFERENCES "we""ird.sch"."ta""ble"(id));
+CREATE TABLE "line
+break" (id int PRIMARY KEY);
+CREATE TABLE aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (id int);
+CREATE TABLE "äääääääääääääääääääääääääääääääääääääääää" (id int);
+CREATE TABLE typed_tbl OF comp (PRIMARY KEY (a));
+CREATE TABLE wide AS SELECT 1 AS c0;
+DO $$ BEGIN FOR i IN 1..1500 LOOP EXECUTE format('ALTER TABLE wide ADD COLUMN %I int', 'c' || i); END LOOP; END $$;
+CREATE TABLE big_comment (id int);
+COMMENT ON TABLE big_comment IS 'x';
+DO $$ BEGIN EXECUTE format('COMMENT ON TABLE big_comment IS %L', repeat('long comment ', 20000)); END $$;
+-- partitions
+CREATE TABLE p_root (id int, k text, PRIMARY KEY (id, k)) PARTITION BY LIST (k);
+CREATE TABLE p_a PARTITION OF p_root FOR VALUES IN ('a') PARTITION BY RANGE (id);
+CREATE TABLE p_a1 PARTITION OF p_a FOR VALUES FROM (0) TO (10);
+CREATE TABLE p_b PARTITION OF p_root FOR VALUES IN ('b');
+CREATE TABLE p_ref (id int, k text, FOREIGN KEY (id, k) REFERENCES p_root (id, k) ON DELETE SET NULL (id));
+CREATE INDEX p_root_k_idx ON p_root (k text_pattern_ops);
+CREATE TRIGGER p_trig AFTER INSERT ON p_root FOR EACH ROW EXECUTE FUNCTION pg_catalog.suppress_redundant_updates_trigger();
+-- constraints
+CREATE TABLE cons (
+  id int, a int, b int, t tsrange,
+  CONSTRAINT "cons pk" PRIMARY KEY (id),
+  CONSTRAINT "c,heck" CHECK (a > 0) NO INHERIT,
+  CONSTRAINT nv CHECK (b > 0) NOT VALID,
+  CONSTRAINT du UNIQUE (a) DEFERRABLE INITIALLY IMMEDIATE,
+  CONSTRAINT ex EXCLUDE USING gist (t WITH &&) WHERE (a > 1)
+);
+ALTER TABLE cons ADD CONSTRAINT fk_nv FOREIGN KEY (b) REFERENCES cons (id) NOT VALID;
+ALTER TABLE cons ADD CONSTRAINT "fk to ""weird""" FOREIGN KEY (a) REFERENCES "we""ird.sch"."ta""ble" (id) ON UPDATE SET DEFAULT ON DELETE RESTRICT;
+CREATE INDEX brin_idx ON cons USING brin (a) WITH (pages_per_range = 4);
+CREATE INDEX coll_idx ON cons ((a::text) COLLATE "C" DESC NULLS LAST);
+CREATE UNIQUE INDEX "idx ""q""" ON cons (b) NULLS NOT DISTINCT WHERE b > 10;
+ALTER TABLE cons DISABLE TRIGGER ALL;
+-- triggers
+CREATE FUNCTION trg_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
+CREATE VIEW v_ins AS SELECT * FROM cons;
+CREATE TRIGGER "instead ""of""" INSTEAD OF INSERT ON v_ins FOR EACH ROW EXECUTE FUNCTION trg_fn();
+CREATE TRIGGER trans AFTER INSERT ON cons REFERENCING NEW TABLE AS newtab FOR EACH STATEMENT EXECUTE FUNCTION trg_fn();
+CREATE TRIGGER disabled_t AFTER DELETE ON cons FOR EACH ROW EXECUTE FUNCTION trg_fn();
+ALTER TABLE cons DISABLE TRIGGER disabled_t;
+COMMENT ON TRIGGER trans ON cons IS '';
+-- functions
+CREATE FUNCTION std_body(a int) RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT a + 1; END;
+CREATE FUNCTION poly(anyelement, VARIADIC anyarray) RETURNS anyelement LANGUAGE sql AS 'SELECT $1';
+CREATE FUNCTION rec_set() RETURNS SETOF record LANGUAGE sql AS 'SELECT 1, 2';
+CREATE FUNCTION "we""ird.sch"."fn ""q""(x)"(INOUT "a b" int DEFAULT 1 + 2, OUT "c,d" text) LANGUAGE plpgsql AS $$ BEGIN END $$;
+CREATE PROCEDURE proc_out(IN a int, OUT b int) LANGUAGE plpgsql AS $$ BEGIN b := a; END $$;
+CREATE FUNCTION tbl_ret() RETURNS TABLE ("x y" int, "z" comp) LANGUAGE sql AS 'SELECT 1, NULL::comp';
+CREATE FUNCTION trg_fn2() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN END $$;
+CREATE EVENT TRIGGER evt ON ddl_command_start EXECUTE FUNCTION trg_fn2();
+COMMENT ON FUNCTION std_body(int) IS 'std';
+-- views
+CREATE RECURSIVE VIEW rec_v (n) AS VALUES (1) UNION ALL SELECT n + 1 FROM rec_v WHERE n < 5;
+CREATE VIEW chk_v WITH (security_barrier) AS SELECT * FROM cons WHERE a > 0 WITH CASCADED CHECK OPTION;
+CREATE VIEW fn_v AS SELECT std_body(1) AS x, (SELECT count(*) FROM "we""ird.sch"."ta""ble") AS n, 'a''b' AS q;
+COMMENT ON COLUMN fn_v.x IS 'view col comment';
+CREATE MATERIALIZED VIEW mv_data AS SELECT 1 AS one WITH DATA;
+CREATE UNIQUE INDEX mv_data_idx ON mv_data (one);
+DO $$ BEGIN EXECUTE 'CREATE VIEW long_v AS SELECT 1 AS c1 FROM generate_series(1,1) g WHERE ''x'' <> ALL (ARRAY['
+  || (SELECT string_agg(format('%L', 'v' || i), ',') FROM generate_series(0, 3999) i) || '])'; END $$;
+ALTER DATABASE adv SET search_path = '"$user", public, "we""ird.sch", "a)b"';

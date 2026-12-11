@@ -2,10 +2,15 @@
 //! that sends the command line to the original.
 
 /// A command the port answered: what the original prints on stdout and its exit code.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Done {
     pub stdout: Vec<u8>,
     pub code: u8,
+    /// Go checks the stdout write: a failed write is the command's error (`printError` prints
+    /// it on stdout, exit 1). `out` to stdout in every format but `yaml` and `config`, and
+    /// `coverage -t json`; everything else prints with `fmt.Print*`/tablewriter and ignores
+    /// write errors.
+    pub stdout_checked: bool,
 }
 
 /// Why a command did not finish in Rust.
@@ -21,7 +26,10 @@ pub type Answer = Result<Done, Fail>;
 
 impl Done {
     pub fn ok(stdout: Vec<u8>) -> Self {
-        Done { stdout, code: 0 }
+        Done {
+            stdout,
+            ..Done::default()
+        }
     }
 }
 
@@ -37,7 +45,11 @@ pub fn finish(result: Result<Done, Fail>) -> Answer {
             }
             let mut stdout = message.into_bytes();
             stdout.push(b'\n');
-            Ok(Done { stdout, code: 1 })
+            Ok(Done {
+                stdout,
+                code: 1,
+                ..Done::default()
+            })
         }
         other => other,
     }

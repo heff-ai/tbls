@@ -36,6 +36,9 @@ pub struct PgError {
     pub code: String,
     pub message: String,
     pub position: String,
+    /// A field Go keeps as raw bytes was not UTF-8 (a server whose messages are in a
+    /// legacy encoding before `client_encoding` applies); a Rust `String` cannot hold it.
+    pub non_utf8: bool,
 }
 
 impl PgError {
@@ -50,7 +53,11 @@ impl PgError {
                 .position(|&b| b == 0)
                 .map(|p| i + p)
                 .unwrap_or(body.len());
-            let msg = String::from_utf8_lossy(&body[i..end]).into_owned();
+            let raw = &body[i..end];
+            let msg = String::from_utf8_lossy(raw).into_owned();
+            if matches!(t, b'S' | b'C' | b'M' | b'P') && std::str::from_utf8(raw).is_err() {
+                e.non_utf8 = true;
+            }
             i = end + 1;
             match t {
                 b'S' => e.severity = msg,
@@ -106,6 +113,9 @@ fn pos_to_line(pos: i64, lines: &[&str]) -> (i64, i64) {
 /// A server error after `handleError(err, query)`: a FATAL one makes lib/pq return
 /// `driver.ErrBadConn`, which database/sql answers by retrying on a new connection.
 fn server_error(e: &PgError, query: &str) -> Error {
+    if e.non_utf8 {
+        return unsupported("server error text is not UTF-8 (Go prints the raw bytes)");
+    }
     if e.severity == "FATAL" {
         return unsupported(format!(
             "FATAL server error (database/sql retries): {}",
@@ -346,11 +356,11 @@ pub struct Conn {
     /// `in_hot_standby` and `default_transaction_read_only` from ParameterStatus.
     in_hot_standby: Option<bool>,
     default_transaction_read_only: Option<bool>,
-    /// The `.pgpass` warnings the last `Connector.open` printed, in order (database/sql
-    /// opening another pooled connection prints them again).
-    warnings: Vec<String>,
     /// lib/pq `binary_parameters`.
     binary_parameters: bool,
+    /// The configuration and environment this connection was opened with: database/sql
+    /// opens another pooled connection with them ([`Conn::open_another`]).
+    origin: Option<Box<(Config, Env)>>,
 }
 
 /// Go `net.OpError` text for a failed connect (`syscall.Errno` text, from gonet).
@@ -380,6 +390,29 @@ pub fn take_warnings() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Run `f` (a `Connector.open`) with lib/pq's warnings held back: they are printed when it
+/// answers (a connection or Go's error) and dropped when it declines, since the Go original
+/// then runs and prints them itself. Inside a caller's [`defer_warnings`] they stay collected.
+fn hold_warnings<T>(f: impl FnOnce() -> Result<T>) -> Result<T> {
+    let outer = WARNINGS.lock().map(|w| w.is_some()).unwrap_or(true);
+    if outer {
+        return f();
+    }
+    defer_warnings();
+    let r = f();
+    let held = WARNINGS
+        .lock()
+        .ok()
+        .and_then(|mut w| w.take())
+        .unwrap_or_default();
+    if !matches!(r, Err(Error::Unsupported(_))) {
+        for w in held {
+            warn(&w);
+        }
+    }
+    r
+}
+
 fn warn(msg: &str) {
     if let Ok(mut w) = WARNINGS.lock()
         && let Some(v) = w.as_mut()
@@ -393,9 +426,8 @@ fn warn(msg: &str) {
     let _ = e.flush();
 }
 
-/// lib/pq `pqutil.Pgpass` + `pgpass.PasswordFromPgpass`; a permission warning is printed
-/// (and recorded in `warnings`).
-fn password_from_pgpass(cfg: &Config, env: &Env, warnings: &mut Vec<String>) -> Result<String> {
+/// lib/pq `pqutil.Pgpass` + `pgpass.PasswordFromPgpass`; a permission warning is printed.
+fn password_from_pgpass(cfg: &Config, env: &Env) -> Result<String> {
     if !cfg.password.is_empty() {
         return Ok(cfg.password.clone());
     }
@@ -418,7 +450,6 @@ fn password_from_pgpass(cfg: &Config, env: &Env, warnings: &mut Vec<String>) -> 
             quote(&passfile)?
         );
         warn(&w);
-        warnings.push(w);
         return Ok(String::new());
     }
     let Ok(data) = std::fs::read(&passfile) else {
@@ -655,6 +686,10 @@ impl Conn {
 
     /// [`Conn::open`] with an explicit environment.
     pub fn open_with_env(dsn: &str, env: &Env) -> Result<Conn> {
+        hold_warnings(|| Self::open_and_ping(dsn, env))
+    }
+
+    fn open_and_ping(dsn: &str, env: &Env) -> Result<Conn> {
         let cfg = new_config(dsn, env)?;
         let mut conn = Self::connect(&cfg, env)?;
         if conn.simple_query(";").is_err() {
@@ -662,16 +697,23 @@ impl Conn {
                 "Ping failed: database/sql retries (driver.ErrBadConn)",
             ));
         }
+        conn.origin = Some(Box::new((cfg, env.clone())));
         Ok(conn)
     }
 
-    /// What database/sql opening another pooled connection prints: lib/pq's `.pgpass`
-    /// warnings again (the port reads everything on one connection; Go opens a second one
-    /// for queries made while a result set is still open).
-    pub fn reprint_open_warnings(&self) {
-        for w in &self.warnings {
-            warn(w);
-        }
+    /// What database/sql does when a query needs a connection while this one is busy (Go
+    /// queries each table while the table list is still open): `Connector.Connect` again,
+    /// without a Ping. Its `.pgpass` warnings are printed again, and a server that admits
+    /// only one connection (`CONNECTION LIMIT 1`, `max_connections`) fails it with the
+    /// error Go returns from that query.
+    pub fn open_another(&self) -> Result<Conn> {
+        let Some(origin) = self.origin.as_deref() else {
+            return Err(unsupported("connection opened without a configuration"));
+        };
+        let (cfg, env) = origin;
+        let mut conn = hold_warnings(|| Self::connect(cfg, env))?;
+        conn.origin = Some(Box::new((cfg.clone(), env.clone())));
+        Ok(conn)
     }
 
     /// lib/pq `Connector.open`: every host in turn, with `sslmode` prefer/allow retries and
@@ -682,17 +724,25 @@ impl Conn {
                 "load_balance_hosts=random (Go shuffles the hosts at random)",
             ));
         }
+        // Go sends the run-time parameters in map order; the server compares names without
+        // regard to ASCII case, so the last of two such names wins at random.
+        let mut seen = std::collections::BTreeSet::new();
+        if cfg
+            .runtime
+            .keys()
+            .any(|k| !seen.insert(k.to_ascii_lowercase()))
+        {
+            return Err(unsupported(
+                "two run-time parameters differ only in case (Go sends them in random order)",
+            ));
+        }
         let mut tsa = cfg.target_session_attrs.clone();
-        let mut warnings = Vec::new();
         loop {
             // (host, port, error) of each failed attempt.
             let mut errs: Vec<(String, u16, String)> = Vec::new();
             for host in cfg.hosts() {
-                match Self::connect_host(&host, env, &tsa, &mut warnings)? {
-                    Ok(mut conn) => {
-                        conn.warnings = warnings;
-                        return Ok(conn);
-                    }
+                match Self::connect_host(&host, env, &tsa)? {
+                    Ok(conn) => return Ok(conn),
                     Err(Attempt::Failed(e)) => {
                         errs.push((host.host.clone(), host.port, e));
                     }
@@ -700,9 +750,17 @@ impl Conn {
             }
             // prefer-standby is treated as standby in checkTSA; no host was a standby:
             // try again in any mode.
-            if cfg.target_session_attrs == "prefer-standby" && tsa != "any" {
-                tsa = "any".into();
-                continue;
+            if cfg.target_session_attrs == "prefer-standby" {
+                if tsa != "any" {
+                    tsa = "any".into();
+                    continue;
+                }
+                // lib/pq checks c.cfg.TargetSessionAttrs (still prefer-standby), not tsa, so
+                // `goto restartAll` repeats forever and Go never returns.
+                return Err(unsupported(
+                    "target_session_attrs=prefer-standby and no host connects: lib/pq \
+                     retries every host forever",
+                ));
             }
             if cfg.multi.is_empty() {
                 // errors.Unwrap(errs[0]): the error without "connecting to ...".
@@ -725,12 +783,11 @@ impl Conn {
         cfg: &Config,
         env: &Env,
         tsa: &str,
-        warnings: &mut Vec<String>,
     ) -> Result<std::result::Result<Conn, Attempt>> {
         let mut mode = cfg.ssl_mode.clone();
         loop {
             let mut cfg = cfg.clone();
-            cfg.password = password_from_pgpass(&cfg, env, warnings)?;
+            cfg.password = password_from_pgpass(&cfg, env)?;
             let timeout = connect_timeout(&cfg);
             // Go takes the deadline before dialing.
             let deadline = timeout.map(|t| Instant::now() + t);
@@ -748,8 +805,8 @@ impl Conn {
                 connecting: true,
                 in_hot_standby: None,
                 default_transaction_read_only: None,
-                warnings: Vec::new(),
                 binary_parameters: cfg.binary_parameters,
+                origin: None,
             };
             match conn.ssl(&cfg, &mode, env) {
                 Err(Error::Go(_)) if mode == "prefer" => {
@@ -762,6 +819,12 @@ impl Conn {
                 Ok(()) => {}
             }
             match conn.startup(&cfg) {
+                Err(Error::Go(_)) if cfg.runtime.len() > 1 => {
+                    return Err(unsupported(
+                        "startup failed with several run-time parameters (Go sends them in \
+                         random map order; the server names the first one it rejects)",
+                    ));
+                }
                 Err(Error::Go(_)) if mode == "allow" => {
                     mode = "require".into();
                     continue;
@@ -1063,7 +1126,15 @@ impl Conn {
         loop {
             let m = self.recv_message()?;
             match m.t {
-                b'E' => return Err(go(PgError::parse(&m.body).text(""))),
+                b'E' => {
+                    let e = PgError::parse(&m.body);
+                    if e.non_utf8 {
+                        return Err(unsupported(
+                            "server error text is not UTF-8 (Go prints the raw bytes)",
+                        ));
+                    }
+                    return Err(go(e.text("")));
+                }
                 b'N' | b'A' => {}
                 _ => return Ok(m),
             }
@@ -1224,7 +1295,13 @@ impl Conn {
                     q_response_code(m.t)?
                 )));
             }
-            sc.step(&m.body[4..]);
+            let data = &m.body[4..];
+            if want == 12 && data.starts_with(b"e=") && std::str::from_utf8(data).is_err() {
+                return Err(unsupported(
+                    "SCRAM server error text is not UTF-8 (Go prints the raw bytes)",
+                ));
+            }
+            sc.step(data);
             if let Some(e) = sc.err() {
                 return Err(go(format!("pq: SCRAM-SHA-256 error: {e}")));
             }
@@ -1592,6 +1669,7 @@ mod tests {
             code: "42703".into(),
             message: "column \"x\" does not exist".into(),
             position: "8".into(),
+            non_utf8: false,
         };
         assert_eq!(
             e.text("SELECT x FROM t"),
@@ -1607,6 +1685,41 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(e.text("q"), "pq: m");
+    }
+
+    #[test]
+    fn non_utf8_server_errors_decline() {
+        // Go keeps the raw bytes of a message in a legacy encoding (e.g. lc_messages in
+        // LATIN1 before client_encoding applies); a String cannot hold them.
+        let e = PgError::parse(b"SFATAL\0C28P01\0Mf\xfcr\0\0");
+        assert!(e.non_utf8);
+        assert!(matches!(server_error(&e, ""), Error::Unsupported(_)));
+        let e = PgError::parse("SFATAL\0C28P01\0Mf\u{fc}r\0\0".as_bytes());
+        assert!(!e.non_utf8);
+        assert_eq!(e.text(""), "pq: f\u{fc}r (28P01)");
+        // Fields lib/pq's Error() does not print may be anything.
+        assert!(!PgError::parse(b"SERROR\0Dd\xfc\0Mm\0\0").non_utf8);
+    }
+
+    #[test]
+    fn warnings_of_a_declined_open_are_dropped() {
+        // Inside a caller's defer_warnings: kept for the caller, whatever happens.
+        defer_warnings();
+        let r: Result<()> = hold_warnings(|| {
+            warn("w1\n");
+            Err(unsupported("x"))
+        });
+        assert!(r.is_err());
+        assert_eq!(take_warnings(), vec!["w1\n".to_string()]);
+        *WARNINGS.lock().unwrap() = None;
+        // On its own: a decline drops them (the Go original prints them itself) and leaves
+        // warnings undeferred.
+        let r: Result<()> = hold_warnings(|| {
+            warn("w2\n");
+            Err(unsupported("x"))
+        });
+        assert!(r.is_err());
+        assert!(WARNINGS.lock().unwrap().is_none());
     }
 
     #[test]

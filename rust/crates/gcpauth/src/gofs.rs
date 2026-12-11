@@ -8,7 +8,7 @@ fn errno_text(e: &std::io::Error) -> Option<String> {
     }
     if e.kind() == std::io::ErrorKind::InvalidInput {
         // A path with a NUL byte: Go's syscall.ByteSliceFromString returns EINVAL.
-        return Some(gonet::errno::errno_text(22));
+        return Some(gonet::errno::errno_text(gonet::errno::consts::EINVAL));
     }
     None
 }

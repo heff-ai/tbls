@@ -1,0 +1,12 @@
+PRAGMA page_size=512;
+
+CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT, b INT, j TEXT);
+CREATE VIEW v1 AS WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c WHERE n < 5) SELECT n, (SELECT count(*) FROM t) AS cnt FROM c;
+CREATE VIEW v2 AS SELECT id, row_number() OVER (PARTITION BY b ORDER BY a) AS rn, sum(b) OVER w AS s FROM t WINDOW w AS (ORDER BY id);
+CREATE VIEW v3 AS SELECT t.id, je.key, je.value FROM t, json_each(t.j) AS je;
+CREATE VIEW v4 AS SELECT a FROM t UNION SELECT b FROM t ORDER BY 1;
+CREATE VIEW v5(x, y) AS SELECT a, b FROM t;
+CREATE VIEW v6 AS SELECT * FROM (SELECT a AS q, b FROM t) AS s WHERE s.q IS NOT NULL;
+CREATE VIEW v7 AS SELECT a, b, a, b, a FROM t;
+CREATE VIEW v8 AS SELECT CAST(b AS TEXT) AS cb, b + 1, 'lit', NULL, x'00' FROM t;
+CREATE VIEW v9 AS SELECT iif(b > 0, a, NULL) AS i, json_object('k', a) AS o, printf('%d', b) FROM t;

@@ -315,8 +315,15 @@ impl External {
                     Err(reason) => return Err(Outcome::Decline(reason)),
                 };
                 if let Err(e) = f.write_all(&s.to_json_output(true)) {
+                    // `return err` runs `defer os.Remove(tmpfile.Name())`, then printError
+                    // prints the encoder's *PathError (`write <path>: <errno text>`, e.g.
+                    // `file too large` past RLIMIT_FSIZE).
                     let _ = std::fs::remove_file(&path);
-                    return Err(Outcome::Decline(format!("writing TBLS_SCHEMA: {e}")));
+                    let p = path.to_string_lossy();
+                    return Err(match gosys::oserror::path_error_any("write", &p, &e) {
+                        Ok(text) => print_error(env, &text),
+                        Err(_) => Outcome::Decline(format!("writing TBLS_SCHEMA: {e}")),
+                    });
                 }
                 vars.push((
                     "TBLS_SCHEMA".to_string(),
@@ -343,16 +350,16 @@ impl External {
     }
 
     fn run_inner(&self) -> Done {
-        let mut stderr = std::io::stderr().lock();
-        let _ = stderr
-            .write_all(&self.warning)
-            .and_then(|()| stderr.flush());
-        drop(stderr);
+        // cmd.PrintErrf ignores the write error (EPIPE on fd 2 kills, before the subcommand).
+        if !self.warning.is_empty() {
+            gostdio::print(gostdio::Stream::Stderr, &self.warning);
+        }
         let _ = std::io::stdout().lock().flush();
         let fail = |message: String| Done {
             stdout: format!("{message}\n").into_bytes(),
             stderr: Vec::new(),
             code: 1,
+            ..Done::default()
         };
         if cfg!(unix) && !self.bin.contains('/') {
             // exec.Command looks the bare name up again and keeps exec.ErrDot.
@@ -378,6 +385,7 @@ impl External {
                         stdout: Vec::new(),
                         stderr: Vec::new(),
                         code: 0,
+                        ..Done::default()
                     };
                 }
                 fail(process_state_text(&status))

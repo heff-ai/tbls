@@ -1,0 +1,7 @@
+"""Hold a POSIX (fcntl) lock on a file for a while: holder.py FILE start len r|w seconds."""
+import fcntl, os, struct, sys, time
+path, start, ln, kind, secs = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], float(sys.argv[5])
+fd = os.open(path, os.O_RDWR)
+fcntl.lockf(fd, (fcntl.LOCK_SH if kind == 'r' else fcntl.LOCK_EX) | fcntl.LOCK_NB, ln, start, 0)
+open(path + '.held', 'w').close()
+time.sleep(secs)

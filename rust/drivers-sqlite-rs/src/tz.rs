@@ -46,9 +46,8 @@ pub(crate) fn load_location(name: &str) -> Result<()> {
                 }
                 Err(e) => match e.raw_os_error() {
                     Some(2) => continue, // ENOENT
-                    Some(n) => gosys::errno::errno_text(i64::from(n)).ok_or_else(|| {
-                        Error::Unsupported(format!("no Go text for errno {n}"))
-                    })?,
+                    Some(n) => gosys::errno::errno_text(i64::from(n))
+                        .ok_or_else(|| Error::Unsupported(format!("no Go text for errno {n}")))?,
                     None => {
                         return Err(Error::Unsupported(format!("reading {path}: {e}")));
                     }

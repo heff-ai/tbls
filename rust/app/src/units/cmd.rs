@@ -5,7 +5,6 @@
 //! goes back to the original with `crate::original::run(&argv[1..])`.
 
 use std::ffi::OsString;
-use std::io::Write;
 use std::process::ExitCode;
 
 use clap::ArgMatches;
@@ -13,6 +12,9 @@ use cmd_rs::answer::Fail;
 use cobra_rs::Outcome;
 
 pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
+    // What Go's runtime and `os` package set up before main: fd 1/2's blocking mode, SIGPIPE
+    // (a write to a broken fd 1 or 2 kills) and SIGXFSZ (dropped: writes fail with EFBIG).
+    gostdio::init();
     let Some(argv) = std::env::args_os()
         .map(|a| a.into_string().ok())
         .collect::<Option<Vec<String>>>()
@@ -31,11 +33,11 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
         })
     };
     match cobra_rs::answer(&argv, &env, &mut loader) {
-        Outcome::Done(done) => print(&done.stderr, &done.stdout, done.code),
+        Outcome::Done(done) => print(&done),
         Outcome::External(ext) => {
             cmd_rs::golog::flush();
             let done = ext.run();
-            print(&done.stderr, &done.stdout, done.code)
+            print(&done)
         }
         Outcome::Run(r) => {
             let p = cmd_rs::flags::Parsed::from_cobra(&r.parsed);
@@ -49,7 +51,10 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
                 _ => return fallback(),
             };
             match answer {
-                Ok(done) => print(&[], &done.stdout, done.code),
+                Ok(done) => {
+                    cmd_rs::golog::flush();
+                    ExitCode::from(stdout(&done.stdout, done.code, done.stdout_checked))
+                }
                 Err(_) => fallback(),
             }
         }
@@ -57,20 +62,44 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
     }
 }
 
-/// cobra writes its stderr (usage after an error, warnings) before what goes to stdout.
-fn print(stderr: &[u8], stdout: &[u8], code: u8) -> ExitCode {
+/// What cobra and tbls print, in Go's order: stderr (usage after an error, warnings) before
+/// stdout, except where `stdout_first` says otherwise (`__complete`). Go ignores these write
+/// errors (`fmt.Fprint`, cobra's `Print*`) unless `stdout_checked`; EPIPE on fd 1 or 2 kills
+/// the process with SIGPIPE (`gostdio`).
+fn print(done: &cobra_rs::Done) -> ExitCode {
     cmd_rs::golog::flush();
-    if !stderr.is_empty() {
-        let mut e = std::io::stderr().lock();
-        if e.write_all(stderr).and_then(|()| e.flush()).is_err() {
-            return ExitCode::FAILURE;
-        }
-    }
-    let mut o = std::io::stdout().lock();
-    if o.write_all(stdout).and_then(|()| o.flush()).is_err() {
-        return ExitCode::FAILURE;
-    }
+    let code = if done.stdout_first {
+        let code = stdout(&done.stdout, done.code, done.stdout_checked);
+        stderr(&done.stderr);
+        code
+    } else {
+        stderr(&done.stderr);
+        stdout(&done.stdout, done.code, done.stdout_checked)
+    };
     ExitCode::from(code)
+}
+
+fn stderr(bytes: &[u8]) {
+    if !bytes.is_empty() {
+        gostdio::print(gostdio::Stream::Stderr, bytes);
+    }
+}
+
+/// Writes the command's stdout and returns its exit code. With `checked`, Go returns the write
+/// error from `RunE` (`errors.WithStack`) and `printError` prints it with `fmt.Println`, on the
+/// same stdout (a partial write stays), so the exit code becomes 1.
+fn stdout(bytes: &[u8], code: u8, checked: bool) -> u8 {
+    if bytes.is_empty() && !checked {
+        return code;
+    }
+    match gostdio::write(gostdio::Stream::Stdout, bytes) {
+        Ok(()) => code,
+        Err(e) if checked => {
+            gostdio::print(gostdio::Stream::Stdout, format!("{e}\n").as_bytes());
+            1
+        }
+        Err(_) => code,
+    }
 }
 
 fn fallback() -> ExitCode {

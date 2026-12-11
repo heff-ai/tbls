@@ -55,9 +55,11 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "gcpauth",
+ "getrandom 0.2.17",
  "gohttp",
  "gonet",
  "goslog",
+ "gosys",
  "hmac 0.12.1",
  "schema-rs",
  "serde_json",
@@ -331,6 +333,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "des"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "916a94e407b54f9034d71dd748234cd1e516ced6284009906ae246f177eafe5a"
+dependencies = [
+ "cipher",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -359,22 +370,32 @@ dependencies = [
 name = "drivers-mongodb-rs"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "awscore",
  "base64",
+ "crypto-bigint",
  "datasource-rs",
+ "des",
  "gcpauth",
  "getrandom 0.2.17",
  "gohttp",
  "gonet",
  "hmac 0.12.1",
  "md-5",
+ "miniz_oxide",
+ "p256",
+ "p384",
+ "p521",
  "rustls",
  "rustls-pki-types",
  "rustls-rustcrypto",
+ "ruzstd",
  "schema-rs",
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
+ "snap",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1156,6 +1177,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruzstd"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5"
+dependencies = [
+ "twox-hash",
+]
+
+[[package]]
 name = "schema-rs"
 version = "0.1.0"
 dependencies = [
@@ -1333,6 +1363,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
+name = "snap"
+version = "1.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "199905e6153d6405f9728fe44daace35f8f837bbf830bb6e85fbd5828709a886"
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1393,6 +1429,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1403,6 +1451,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "universal-hash"

@@ -1,0 +1,37 @@
+#!/bin/sh
+# Verifier's throwaway servers (never the shared compose databases). PKI: pki.go.txt of
+# datasource-http-rs plus the openssl lines below; pg-start.sh.txt with "$EXTRA" appended to
+# the postgres command line. Then: adv_fakesrv2.py, adv_fakesrv3.py, and
+# python3 -I run.py <cases> for adv_cases.py and adv_more_cases.py (renamed from *.txt).
+W=/tmp/claude-0/s/471792556918/scratchpad/w7v-pg; P=$W/pki
+# extra certificates (CA from pki.go.txt):
+#  server-interleaf = first certificate of server-inter.crt; server-nosan (no SAN);
+#  server-wild (DNS:*.example.test); server-ed (Ed25519); server-p384 (P-384, SHA-384);
+#  client-ed (Ed25519 client), client-sec1.key (EC PRIVATE KEY), client-rsa-pkcs1.key
+#  (RSA PRIVATE KEY), all signed by ca.crt with `openssl x509 -req`.
+run() { docker run -d --name $1 -p 127.0.0.1:$3:5432 -e POSTGRES_PASSWORD=pgpass -e POSTGRES_DB=testdb \
+  -e PGDATA=/pgdata --tmpfs /pgdata:uid=999,gid=999 -e CERT=$4 -e SSL=${6:-on} -e "EXTRA=$5" -v $P:/pki:ro \
+  --entrypoint /pki/pg-start.sh $2; }
+run w7v-pg15 postgres:15 45601 server
+run w7v-pg18 postgres:18 45602 server
+run w7v-exp postgres:18 45603 server-expired
+run w7v-inter postgres:18 45604 server-inter
+run w7v-ileaf postgres:18 45605 server-interleaf
+run w7v-nosan postgres:18 45606 server-nosan
+run w7v-wild postgres:18 45607 server-wild
+run w7v-ed postgres:18 45608 server-ed
+run w7v-p384 postgres:18 45609 server-p384
+run w7v-rsa postgres:18 45610 server-rsa
+run w7v-tls13 postgres:18 45611 server "-c ssl_min_protocol_version=TLSv1.3"
+run w7v-tls12 postgres:18 45632 server-rsa "-c ssl_max_protocol_version=TLSv1.2 -c ssl_ciphers=AES128-SHA256"
+run w7v-self postgres:18 45613 other-ca
+run w7v-nossl postgres:15 45614 server "" off
+# hot standby of w7v-pg15 on 45615 (as containers.sh.txt), and a UNIX-socket server:
+docker run -d --name w7v-sock -e POSTGRES_PASSWORD=pgpass -e POSTGRES_DB=testdb -e PGDATA=/pgdata \
+  --tmpfs /pgdata:uid=999,gid=999 -e CERT=server -e SSL=on -e EXTRA= -v $P:/pki:ro \
+  -v $W/sock:/var/run/postgresql --entrypoint /pki/pg-start.sh postgres:18
+# each: psql < setup.sql.txt; pg15/pg18: CREATE DATABASE adv, adv2 (base.sql + odd database
+# settings), adv3 (adv_schema.sql.txt without the weird foreign keys); roles one (CONNECTION
+# LIMIT 1, not superuser), two (LIMIT 2), oddrole (client_min_messages=debug5,
+# search_path=nonexistent), nologin, limited (LIMIT 0), expired (VALID UNTIL 2000), database
+# closed (ALLOW_CONNECTIONS false), noconnect (CONNECT revoked on adv2).
