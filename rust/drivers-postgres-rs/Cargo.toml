@@ -17,6 +17,9 @@ schema-rs = { path = "../schema-rs" }
 datasource-rs = { path = "../datasource-rs" }
 # Go's resolver and dialer (connection error texts), pure Rust.
 gonet = { path = "../crates/gonet" }
+# Go's per-OS texts and paths (os.ReadFile/PathError, path/filepath, os/user on darwin and
+# lib/pq's GetUserNameExW on windows).
+gosys = { path = "../crates/gosys" }
 # Go's crypto/tls and crypto/x509 (sslmode, sslrootcert, client certificates), pure Rust.
 gohttp = { path = "../crates/gohttp" }
 regex = "1"

@@ -784,7 +784,7 @@ Deliberate deviations: none beyond ADR-027 (GODEBUG). Pending for the final re-r
 and re-record; per the table above no recorded output changes.
 
 ## ADR-022: macOS and Windows targets; one shared `gosys` crate (approved by the user, 2026-12-11; D11)
-Approval qualification: preserve all three platforms and add native CI verification on Linux, macOS and Windows wherever possible.
+Approval qualification: preserve all three platforms. Amended by the user on 2026-12-11: no CI; the runs done in this environment (native Linux build and tests, cross-target `cargo check`/`clippy` for macOS and Windows) stand in for CI, and a list of what needs a live Mac or Windows check is kept in `crates/gosys/README.md`.
 
 Context: tbls ships linux, darwin and windows binaries (`.goreleaser/`). The port had six
 Linux-only errno tables applied on every OS (on macOS a refused connection, errno 61, would have

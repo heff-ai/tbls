@@ -580,20 +580,15 @@ fn find_service(
     path: &str,
     service: &str,
 ) -> Result<std::result::Result<BTreeMap<String, String>, String>> {
-    let data = match std::fs::read(path) {
-        Ok(d) => d,
-        Err(e) if matches!(e.raw_os_error(), Some(2 | 20)) => {
+    let data = match std::fs::File::open(path) {
+        Err(e) if gosys::osfile::is_enoent_or_enotdir(&e) => {
             return Ok(Err(format!("service file {} not found", quote(path)?)));
         }
-        Err(e) if e.raw_os_error() == Some(21) => {
-            // os.Open succeeds on a directory; the scanner's read fails.
-            return Ok(Err(format!("read {path}: is a directory")));
-        }
-        Err(e) => match e.raw_os_error() {
-            Some(n) => {
-                return Ok(Err(format!("open {path}: {}", gonet::errno::errno_text(n))));
-            }
-            None => return Err(unsupported(format!("open {path}: {e}"))),
+        // `os.Open`, then the scanner's reads (a directory fails at the first read).
+        _ => match gosys::osfile::read_file(path) {
+            Ok(d) => d,
+            Err(gosys::osfile::FileError::Go(t)) => return Ok(Err(t)),
+            Err(gosys::osfile::FileError::Unsupported(r)) => return Err(unsupported(r)),
         },
     };
     let lines = match scan_lines(&data) {

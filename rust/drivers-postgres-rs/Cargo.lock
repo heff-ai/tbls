@@ -263,6 +263,7 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "goexec",
  "gosys",
  "schema-rs",
@@ -302,6 +303,7 @@ dependencies = [
  "gohttp",
  "gonet",
  "goslog",
+ "gosys",
  "hmac",
  "md-5",
  "regex",
@@ -439,9 +441,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "godiag"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "goexec"
 version = "0.1.0"
 dependencies = [
+ "gojson",
  "gosys",
  "libc",
  "nix",
@@ -482,6 +492,7 @@ dependencies = [
  "gosys",
  "libc",
  "nix",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -495,6 +506,7 @@ dependencies = [
 name = "gosys"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "windows-sys 0.101.0",
 ]
 

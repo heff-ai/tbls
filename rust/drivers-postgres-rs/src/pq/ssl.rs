@@ -6,8 +6,6 @@
 //! `RenegotiateFreelyAsClient`; PostgreSQL 9.5+ never renegotiates), and whatever `gohttp`
 //! declines (TLS below 1.2, key types the RustCrypto provider lacks, ...).
 
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
-
 use gohttp::tls;
 use gohttp::x509::CertPool;
 use schema_rs::{Error, Result};
@@ -29,34 +27,39 @@ pub(crate) fn from_http(e: gohttp::Error) -> Error {
     }
 }
 
-/// Go's `*os.PathError` text (`op path: errno text`).
+/// Go's `*os.PathError` text (`op path: errno text`) on the running OS.
 fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
-    match e.raw_os_error() {
-        Some(n) => go(format!("{op} {path}: {}", gonet::errno::errno_text(n))),
-        None => unsupported(format!("{op} {path}: {e}")),
+    match gosys::oserror::path_error_any(op, path, e) {
+        Ok(t) => go(t),
+        Err(r) => unsupported(r),
     }
 }
 
-/// `pqutil.ErrNotExists`: ENOENT or ENOTDIR.
+/// `pqutil.ErrNotExists`: ENOENT or ENOTDIR (windows: file or path not found).
 fn not_exists(e: &std::io::Error) -> bool {
-    matches!(e.raw_os_error(), Some(2 | 20))
+    gosys::osfile::is_enoent_or_enotdir(e)
 }
 
 /// `os.ReadFile`.
 fn read_file(path: &str) -> Result<Vec<u8>> {
-    std::fs::read(path).map_err(|e| {
-        if e.raw_os_error() == Some(21) {
-            go(format!("read {path}: is a directory"))
-        } else {
-            path_error("open", path, &e)
-        }
+    gosys::osfile::read_file(path).map_err(|e| match e {
+        gosys::osfile::FileError::Go(t) => go(t),
+        gosys::osfile::FileError::Unsupported(r) => unsupported(r),
     })
 }
 
 const ERR_SSL_KEY_HAS_WORLD_PERMISSIONS: &str = "pq: private key has world access; permissions should be u=rw,g=r (0640) if owned by root, or u=rw (0600), or less";
 
+/// `pqutil.SSLKeyPermissions`: nothing to check on windows (`perm_unsupported.go`).
+#[cfg(windows)]
+fn ssl_key_permissions(_key: &str) -> Result<()> {
+    Ok(())
+}
+
 /// `pqutil.SSLKeyPermissions`.
+#[cfg(unix)]
 fn ssl_key_permissions(key: &str) -> Result<()> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
     let m = std::fs::metadata(key).map_err(|e| path_error("stat", key, &e))?;
     let perm = m.permissions().mode() & 0o777;
     if perm & !0o600 == 0 {
@@ -79,7 +82,7 @@ pub(crate) fn tls_upgrade(cfg: &Config, mode: &str, env: &Env) -> Result<Option<
     let mut verify_ca_only = false;
     let use_ssl = matches!(mode, "prefer" | "require" | "verify-ca" | "verify-full");
     if use_ssl && !cfg.ssl_inline && cfg.ssl_root_cert.is_empty() && !home.is_empty() {
-        let f = datasource_rs::gopath::join(&[&home, "root.crt"]);
+        let f = gosys::filepath::join(&[&home, "root.crt"]);
         if std::fs::metadata(&f).is_ok() {
             cfg.ssl_root_cert = f;
         }
@@ -133,7 +136,7 @@ fn ssl_client_certificates(cfg: &Config, home: &str) -> Result<Option<tls::Certi
     }
     // Only load client certificate and key if the setting is not blank, like libpq.
     let cert = if cfg.ssl_cert.is_empty() && !home.is_empty() {
-        datasource_rs::gopath::join(&[home, "postgresql.crt"])
+        gosys::filepath::join(&[home, "postgresql.crt"])
     } else {
         cfg.ssl_cert.clone()
     };
@@ -147,7 +150,7 @@ fn ssl_client_certificates(cfg: &Config, home: &str) -> Result<Option<tls::Certi
         return Err(path_error("stat", &cert, &e));
     }
     let key = if cfg.ssl_key.is_empty() && !home.is_empty() {
-        datasource_rs::gopath::join(&[home, "postgresql.key"])
+        gosys::filepath::join(&[home, "postgresql.key"])
     } else {
         cfg.ssl_key.clone()
     };

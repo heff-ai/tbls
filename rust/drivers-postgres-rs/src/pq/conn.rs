@@ -7,8 +7,7 @@
 
 use std::io::{BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixStream;
+use gonet::unix::UnixStream;
 use std::time::{Duration, Instant};
 
 use schema_rs::{Error, Result};
@@ -379,11 +378,6 @@ pub struct Conn {
     server: (usize, String),
 }
 
-/// Go `net.OpError` text for a failed connect (`syscall.Errno` text, from gonet).
-fn errno_text(e: &std::io::Error) -> Option<String> {
-    e.raw_os_error().map(gonet::errno::errno_text)
-}
-
 /// Where the `.pgpass` warnings go: stderr, like lib/pq's `pqutil.WarnFD`, unless a caller
 /// asked to collect them ([`defer_warnings`]).
 static WARNINGS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(None);
@@ -452,15 +446,18 @@ fn password_from_pgpass(cfg: &Config, env: &Env) -> Result<String> {
         if home.is_empty() {
             return Ok(String::new());
         }
-        datasource_rs::gopath::join(&[&home, ".pgpass"])
+        gosys::filepath::join(&[&home, ".pgpass"])
     } else {
         cfg.passfile.clone()
     };
+    // Go checks `Perm() & 0x77` (sic: hex) and warns on stderr; not on windows ("the
+    // directory is protected").
+    #[cfg(unix)]
     let Ok(meta) = std::fs::metadata(&passfile) else {
         return Ok(String::new());
     };
-    // Go checks `Perm() & 0x77` (sic: hex) and warns on stderr.
-    if meta.permissions().mode() & 0x77 != 0 {
+    #[cfg(unix)]
+    if std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0x77 != 0 {
         let w = format!(
             "WARNING: password file {} has group or world access; permissions should be u=rw (0600) or less\n",
             quote(&passfile)?
@@ -473,7 +470,7 @@ fn password_from_pgpass(cfg: &Config, env: &Env) -> Result<String> {
     };
     let host = cfg.host.as_str();
     let port = cfg.port.to_string();
-    let socket = host.is_empty() || host.starts_with('/') || host.starts_with('@');
+    let socket = host.is_empty() || gosys::filepath::is_abs(host) || host.starts_with('@');
     let mut rest: &[u8] = &data;
     while !rest.is_empty() {
         let (raw, next) = match rest.iter().position(|&b| b == b'\n') {
@@ -533,37 +530,17 @@ fn connect_timeout(cfg: &Config) -> Option<Duration> {
         .then(|| Duration::from_nanos(u64::try_from(cfg.connect_timeout_ns).unwrap_or(0)))
 }
 
-#[cfg(target_os = "linux")]
-fn connect_abstract(name: &str) -> std::io::Result<UnixStream> {
-    use std::os::linux::net::SocketAddrExt;
-    let addr = std::os::unix::net::SocketAddr::from_abstract_name(name.as_bytes())?;
-    UnixStream::connect_addr(&addr)
-}
-
-#[cfg(not(target_os = "linux"))]
-fn connect_abstract(_name: &str) -> std::io::Result<UnixStream> {
-    Err(std::io::Error::from_raw_os_error(22))
-}
-
 /// lib/pq `dial`: the stream (the deadline is set by the caller).
 fn dial(cfg: &Config) -> Result<Stream> {
     let timeout = connect_timeout(cfg);
     let (network, address) = cfg.network();
     if network == "unix" {
-        let r = if let Some(name) = address.strip_prefix('@') {
-            if !cfg!(target_os = "linux") {
-                return Err(unsupported("abstract UNIX sockets outside Linux"));
-            }
-            connect_abstract(name)
-        } else {
-            UnixStream::connect(&address)
-        };
-        return match r {
-            Ok(s) => Ok(Stream::Unix(s)),
-            Err(e) => match errno_text(&e) {
-                Some(t) => Err(go(format!("dial unix {address}: connect: {t}"))),
-                None => Err(unsupported(format!("dial unix {address}: {e}"))),
-            },
+        // `net.Dial("unix", address)` (gonet: abstract `@` names on linux and windows).
+        return match gonet::unix::dial(&address) {
+            Ok(Ok(s)) => Ok(Stream::Unix(s)),
+            Ok(Err(t)) => Err(go(format!("dial unix {address}: {t}"))),
+            Err(gonet::Error::Go(t)) => Err(go(t)),
+            Err(gonet::Error::Unsupported(t)) => Err(unsupported(format!("dial unix {address}: {t}"))),
         };
     }
     if cfg.hostaddr.as_ref().is_some_and(|a| !a.zone().is_empty()) {
@@ -1059,16 +1036,16 @@ impl Conn {
         let Some(prefix) = self.r.get_ref().op_prefix(op) else {
             return io_err(e);
         };
-        if matches!(
-            e.kind(),
-            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-        ) && e.raw_os_error().is_none_or(|n| n == 11)
-        {
+        if gonet::is_deadline_error(&e) {
             return go(format!("{prefix}: i/o timeout"));
         }
         match e.raw_os_error() {
             Some(n) if self.connecting => {
-                go(format!("{prefix}: {op}: {}", gonet::errno::errno_text(n)))
+                go(format!(
+                    "{prefix}: {}: {}",
+                    gonet::io_syscall(op),
+                    gonet::errno::errno_text(n)
+                ))
             }
             _ => io_err(e),
         }

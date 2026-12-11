@@ -31,6 +31,9 @@ recommendation text where they differ. Approved items become ADRs in [../DECISIO
 - **D16:** Attest only after every obligation is accounted for, additional tests pass, and
   supporting evidence is complete. Reconcile the original 189-item registry against the final
   bindings, waivers and attestations.
+- **D11 amended (user, 2026-12-11, later):** "CI won't work. you can cut that from the
+  requirements. whatever runs you do here will have to stand in for CI" — no GitHub Actions
+  workflow is added; the checks run in this environment stand in for CI.
 - All other recommendations (D3, D6, D8, D14, D15) are approved as written.
 
 General direction given with the approval: keep prioritizing pure Rust, deterministic output,
@@ -50,7 +53,7 @@ Go runtime dependency, then the final compatibility audit and the benchmarks.
 | D7 | Every Go panic site becomes an ordinary Rust error path: same `panic: <message>` first line (Go's message text) on stderr and exit 2, no goroutine dump, no Rust `panic!`/`unwrap` on that path. |
 | D9 | Replay normalizes only the MongoDB `lsid` and the DynamoDB request id inside error texts; nothing else. |
 | D10 | Recovery is done in memory and must yield the snapshot the database would have after rollback (all pages from the journal, consistent header and page count); test with torn and multi-transaction journals. |
-| D11 | ADR-022 approved. Add a GitHub Actions workflow that builds and tests the Rust workspace natively on ubuntu, macos and windows runners; Windows/macOS declines must become native implementations (there is no Go to fall back to after `app lift`). |
+| D11 | ADR-022 approved. No CI (amended by the user): Linux builds and tests run here natively; macOS (x86_64, aarch64) and Windows are checked here with `cargo check`/`clippy --target` (plus tests under an emulator only if one is available locally); what needs a real Mac or Windows machine is listed for a live check; Windows/macOS declines must become native implementations (there is no Go to fall back to after `app lift`). |
 | D12 | Kerberos/GSSAPI/SSPI: where this tbls build has no support, keep Go's error; never fall back to a weaker method the user did not configure (e.g. no silent plaintext password or TLS downgrade). |
 | D13 | Waive only items with an individual reason. The 6 environment-only failures get fault-injection or simulated tests where practical (e.g. failing reader, injected I/O error), not waivers. |
 | D16 | Attest last, after D13-D15 land and their tests pass; produce a reconciliation table of all 189 original registry items against final binding, waiver or attestation. |

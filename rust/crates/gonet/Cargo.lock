@@ -38,6 +38,7 @@ dependencies = [
  "gosys",
  "libc",
  "nix",
+ "windows-sys",
 ]
 
 [[package]]
