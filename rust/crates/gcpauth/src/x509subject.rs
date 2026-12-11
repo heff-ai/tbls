@@ -87,7 +87,9 @@ impl X509Source {
         }
         let data = match std::fs::metadata(&self.trust_chain_path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                let t = read(&self.trust_chain_path).err().unwrap_or_else(|| e.to_string());
+                let t = read(&self.trust_chain_path)
+                    .err()
+                    .unwrap_or_else(|| e.to_string());
                 return Err(format!("credentials: trust chain file not found: {t}"));
             }
             _ => read(&self.trust_chain_path)
@@ -120,9 +122,6 @@ impl X509Source {
                     }
                     let chain: Vec<String> = k.chain.iter().map(|d| b64(d)).collect();
                     Ok(json_strings(&chain))
-                }
-                Err(crate::ecp::CredError::NotImplemented(_)) => {
-                    Err(go(crate::ecp::NOT_IMPLEMENTED))
                 }
                 Err(crate::ecp::CredError::Unavailable) => Err(go(
                     "credentials: failed to initialize ECP client: cred is unavailable",

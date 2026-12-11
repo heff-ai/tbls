@@ -8,7 +8,7 @@ use schema_rs::Result;
 /// as `schema_rs::gostr` escapes (ADR-018); quoted with Go 1.27.3's printability tables
 /// (`gojson::quote`), an invalid byte as `\xNN`. Always `Ok`.
 pub fn quote(s: &str) -> Result<String> {
-    Ok(gojson::quote_bytes_str(&schema_rs::gostr::unescape(s)))
+    Ok(gojson::quote::quote_bytes_str(&schema_rs::gostr::unescape(s)))
 }
 
 /// `strconv.Atoi` (64-bit `int`): the value, or the `*NumError` text.
@@ -16,7 +16,7 @@ pub fn atoi(s: &str) -> std::result::Result<i64, String> {
     let bad = |what: &str| -> String {
         format!(
             "strconv.Atoi: parsing {}: {what}",
-            gojson::quote_bytes_str(&schema_rs::gostr::unescape(s))
+            gojson::quote::quote_bytes_str(&schema_rs::gostr::unescape(s))
         )
     };
     let b = s.as_bytes();
@@ -70,7 +70,7 @@ pub fn unescape_bytes(s: &str, plus: bool) -> std::result::Result<Vec<u8>, Strin
                     let bad = rest.get(..3.min(rest.len())).unwrap_or_default();
                     return Err(format!(
                         "invalid URL escape {}",
-                        gojson::quote_bytes_str(bad)
+                        gojson::quote::quote_bytes_str(bad)
                     ));
                 };
                 out.push(h << 4 | l);

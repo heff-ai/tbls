@@ -761,7 +761,7 @@ impl Client {
         while id != 0 {
             let get_more = Document::new()
                 .with("getMore", Bson::Int64(id))
-                .with("collection", crate::bson::go_str(coll));
+                .with("collection", crate::bson::go_str(&coll));
             // getMore: its own operation context, without a CSOT maxTimeMS.
             self.start_op(false);
             let r = self.send(&server, &db, get_more, false, None, true);

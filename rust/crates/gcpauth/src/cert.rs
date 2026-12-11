@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
-use crate::gojson::{self, FieldDef, StructDef, Ty};
 use crate::Ctx;
+use crate::gojson::{self, FieldDef, StructDef, Ty};
 
 /// `errSourceUnavailable`.
 pub const SOURCE_UNAVAILABLE: &str = "certificate source is unavailable";
@@ -194,13 +194,11 @@ pub fn parse_cert_config(path: &str) -> Result<CertConfig, SrcErr> {
     if std::fs::File::open(path).is_err() {
         return Err(SrcErr::Unavailable);
     }
-    let data = crate::gofs::read_file(path, None)
-        .map_err(|crate::gofs::FsError::Go(t)| SrcErr::Go(t))?;
+    let data =
+        crate::gofs::read_file(path, None).map_err(|crate::gofs::FsError::Go(t)| SrcErr::Go(t))?;
     let rec = gojson::unmarshal_struct(&data, &CERTIFICATE_CONFIG)
         .map_err(|e| SrcErr::Go(dec_text(e)))?;
-    let workload = rec
-        .rec("cert_configs")
-        .and_then(|c| c.rec("workload"));
+    let workload = rec.rec("cert_configs").and_then(|c| c.rec("workload"));
     let Some(w) = workload else {
         // No `workload`: an ECP configuration needs a `cert_configs` object with one of
         // its sections and a top-level `libs`.
@@ -265,10 +263,6 @@ pub fn new_workload_provider(ctx: &Ctx, given: &str) -> Result<ClientCert, SrcEr
 fn auth_ecp_provider(ctx: &Ctx, path: &str) -> Result<ClientCert, SrcErr> {
     match crate::ecp::cred(ctx, path) {
         Ok(k) => Ok(ClientCert::Ecp(k)),
-        // Not silently unavailable: Go would present the signer's certificate.
-        Err(crate::ecp::CredError::NotImplemented(_)) => {
-            Err(SrcErr::Go(crate::ecp::NOT_IMPLEMENTED.into()))
-        }
         Err(_) => Err(SrcErr::Unavailable),
     }
 }
@@ -309,7 +303,10 @@ pub fn expand_env_with(env: &dyn crate::Env, s: &str) -> String {
 }
 
 fn is_shell_special(c: u8) -> bool {
-    matches!(c, b'*' | b'#' | b'$' | b'@' | b'!' | b'?' | b'-' | b'0'..=b'9')
+    matches!(
+        c,
+        b'*' | b'#' | b'$' | b'@' | b'!' | b'?' | b'-' | b'0'..=b'9'
+    )
 }
 
 fn is_alnum(c: u8) -> bool {
@@ -320,7 +317,9 @@ fn is_alnum(c: u8) -> bool {
 fn shell_name(s: &[u8]) -> (&[u8], usize) {
     match s.first() {
         Some(b'{') => {
-            if s.len() > 2 && s.get(1).is_some_and(|&c| is_shell_special(c)) && s.get(2) == Some(&b'}')
+            if s.len() > 2
+                && s.get(1).is_some_and(|&c| is_shell_special(c))
+                && s.get(2) == Some(&b'}')
             {
                 return (s.get(1..2).unwrap_or_default(), 3);
             }
@@ -415,8 +414,12 @@ fn secure_connect_metadata(not_exist_only: bool) -> Result<Vec<String>, SrcErr> 
         }
     };
     let q = crate::goquote::quote_str(&path);
-    let rec = gojson::unmarshal_struct(&data, &SECURE_CONNECT_METADATA)
-        .map_err(|e| SrcErr::Go(format!("cert: could not parse JSON in {q}: {}", dec_text(e))))?;
+    let rec = gojson::unmarshal_struct(&data, &SECURE_CONNECT_METADATA).map_err(|e| {
+        SrcErr::Go(format!(
+            "cert: could not parse JSON in {q}: {}",
+            dec_text(e)
+        ))
+    })?;
     let cmd = rec.strs("cert_provider_command").unwrap_or_default();
     if cmd.is_empty() {
         return Err(SrcErr::Go(format!(
@@ -449,9 +452,7 @@ pub fn auth_default_provider(ctx: &Ctx) -> Result<Option<ClientCert>, String> {
         .get_or_init(|| {
             let r = new_workload_provider(ctx, "")
                 .or_else(|e| match e {
-                    SrcErr::Unavailable => {
-                        auth_ecp_provider(ctx, &config_file_path(ctx, ""))
-                    }
+                    SrcErr::Unavailable => auth_ecp_provider(ctx, &config_file_path(ctx, "")),
                     e => Err(e),
                 })
                 .or_else(|e| match e {
@@ -477,9 +478,6 @@ pub fn api_default_source(ctx: &Ctx) -> Result<Option<ClientCert>, String> {
                 Ok(k) => Ok(ClientCert::Ecp(k)),
                 Err(crate::ecp::CredError::Unavailable) => Err(SrcErr::Unavailable),
                 Err(crate::ecp::CredError::Go(t)) => Err(SrcErr::Go(t)),
-                Err(crate::ecp::CredError::NotImplemented(_)) => {
-                    Err(SrcErr::Go(crate::ecp::NOT_IMPLEMENTED.into()))
-                }
             }
             .or_else(|e| match e {
                 SrcErr::Unavailable => secure_connect_metadata(true).map(ClientCert::Command),
@@ -531,11 +529,10 @@ mod tests {
 
     struct NoHttp;
     impl crate::Transport for NoHttp {
-        fn round_trip(
-            &self,
-            _: &crate::Request,
-        ) -> Result<crate::Response, crate::HttpError> {
-            Err(crate::HttpError::NewRequest("no network in this test".into()))
+        fn round_trip(&self, _: &crate::Request) -> Result<crate::Response, crate::HttpError> {
+            Err(crate::HttpError::NewRequest(
+                "no network in this test".into(),
+            ))
         }
         fn lookup_host(&self, _: &str) -> Result<Vec<String>, crate::http::LookupFailed> {
             Err(crate::http::LookupFailed)
@@ -602,13 +599,19 @@ mod tests {
             })
         );
         assert_eq!(
-            parse_cert_config(&p("nc.json", r#"{"cert_configs":{"workload":{"key_path":"/k"}}}"#)),
+            parse_cert_config(&p(
+                "nc.json",
+                r#"{"cert_configs":{"workload":{"key_path":"/k"}}}"#
+            )),
             Err(SrcErr::Go(
                 "certificate configuration is missing the certificate file location".into()
             ))
         );
         assert_eq!(
-            parse_cert_config(&p("nk.json", r#"{"cert_configs":{"workload":{"cert_path":"/c"}}}"#)),
+            parse_cert_config(&p(
+                "nk.json",
+                r#"{"cert_configs":{"workload":{"cert_path":"/c"}}}"#
+            )),
             Err(SrcErr::Go(
                 "certificate configuration is missing the key file location".into()
             ))
@@ -624,12 +627,18 @@ mod tests {
             parse_cert_config(&p("nolibs.json", r#"{"cert_configs":{"pkcs11":{}}}"#)),
             Err(SrcErr::Unavailable)
         );
-        assert_eq!(parse_cert_config(&p("null.json", "null")), Err(SrcErr::Unavailable));
+        assert_eq!(
+            parse_cert_config(&p("null.json", "null")),
+            Err(SrcErr::Unavailable)
+        );
         assert_eq!(
             parse_cert_config(&d.join("missing.json").to_string_lossy()),
             Err(SrcErr::Unavailable)
         );
-        assert!(matches!(parse_cert_config(&p("bad.json", "{")), Err(SrcErr::Go(_))));
+        assert!(matches!(
+            parse_cert_config(&p("bad.json", "{")),
+            Err(SrcErr::Go(_))
+        ));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

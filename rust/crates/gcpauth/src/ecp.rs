@@ -167,7 +167,8 @@ pub fn load_signer_binary_path(ctx: &Ctx, path: &str) -> Result<String, CredErro
 pub fn cred(ctx: &Ctx, path: &str) -> Result<Arc<Key>, CredError> {
     let path = crate::cert::config_file_path(ctx, path);
     let signer = load_signer_binary_path(ctx, &path)?;
-    let start_err = |t: String| CredError::Go(format!("starting enterprise cert signer subprocess: {t}"));
+    let start_err =
+        |t: String| CredError::Go(format!("starting enterprise cert signer subprocess: {t}"));
     let resolved = goexec::command_path(&signer, &ctx.env.get("PATH")).map_err(|e| {
         start_err(match e {
             goexec::Error::Go(t) | goexec::Error::Unsupported(t) => t,
@@ -235,7 +236,9 @@ pub fn cred(ctx: &Ctx, path: &str) -> Result<Arc<Key>, CredError> {
         }
         Ok(Spki::Ecdsa) => KeyType::Ecdsa,
         Ok(Spki::Other(what)) => {
-            return Err(CredError::Go(format!("unsupported public key type: {what}")));
+            return Err(CredError::Go(format!(
+                "unsupported public key type: {what}"
+            )));
         }
     };
     Ok(Arc::new(Key {
@@ -421,7 +424,10 @@ struct Buf<'a> {
 
 impl Buf<'_> {
     fn byte(&mut self) -> Result<u8, String> {
-        let (&c, rest) = self.b.split_first().ok_or("gob: decoding past end of buffer")?;
+        let (&c, rest) = self
+            .b
+            .split_first()
+            .ok_or("gob: decoding past end of buffer")?;
         self.b = rest;
         Ok(c)
     }
@@ -450,7 +456,11 @@ impl Buf<'_> {
     }
     fn bytes(&mut self) -> Result<Vec<u8>, String> {
         let n = usize::try_from(self.uint()?).map_err(|_| "gob: length out of range")?;
-        let b = self.b.get(..n).ok_or("gob: decoding past end of buffer")?.to_vec();
+        let b = self
+            .b
+            .get(..n)
+            .ok_or("gob: decoding past end of buffer")?
+            .to_vec();
         self.b = self.b.get(n..).unwrap_or_default();
         Ok(b)
     }
@@ -506,7 +516,9 @@ impl GobReader {
                 _ => {
                     // A singleton: field delta 0, then the value.
                     if b.uint()? != 0 {
-                        return Err("gob: decode: corrupted data: non-zero delta for singleton".into());
+                        return Err(
+                            "gob: decode: corrupted data: non-zero delta for singleton".into()
+                        );
                     }
                     self.decode(&mut b, id)
                 }
@@ -609,7 +621,11 @@ fn generic_struct(b: &mut Buf<'_>) -> Result<(String, Vec<(i64, i64)>), String> 
         }
         f += d as i64;
         // CommonType nested as field 0 of sliceType: a struct.
-        if f == 0 && b.b.first().is_some_and(|&c| c == 1 || c == 2) && name.is_empty() && peek_struct(b) {
+        if f == 0
+            && b.b.first().is_some_and(|&c| c == 1 || c == 2)
+            && name.is_empty()
+            && peek_struct(b)
+        {
             let (n, ids) = generic_struct(b)?;
             name = n;
             ints.extend(ids.into_iter().map(|(_, v)| (0, v)));
@@ -663,7 +679,11 @@ impl RpcConn {
             self.sent[0] = true;
             Self::message(
                 out,
-                &struct_def(ID_REQUEST, "Request", &[("ServiceMethod", T_STRING), ("Seq", T_UINT)]),
+                &struct_def(
+                    ID_REQUEST,
+                    "Request",
+                    &[("ServiceMethod", T_STRING), ("Seq", T_UINT)],
+                ),
             );
         }
         let mut p = Vec::new();
@@ -731,7 +751,11 @@ impl RpcConn {
             self.sent[2] = true;
             Self::message(
                 &mut out,
-                &struct_def(ID_SIGN_ARGS, "SignArgs", &[("Digest", T_BYTES), ("Opts", T_INTERFACE)]),
+                &struct_def(
+                    ID_SIGN_ARGS,
+                    "SignArgs",
+                    &[("Digest", T_BYTES), ("Opts", T_INTERFACE)],
+                ),
             );
         }
         let mut p = Vec::new();
@@ -782,4 +806,3 @@ impl RpcConn {
         }
     }
 }
-

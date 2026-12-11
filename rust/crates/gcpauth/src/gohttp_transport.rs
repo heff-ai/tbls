@@ -193,7 +193,6 @@ impl GoHttpTransport {
             body,
         })
     }
-
 }
 
 impl Transport for GoHttpTransport {
