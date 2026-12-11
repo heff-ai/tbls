@@ -71,12 +71,11 @@ fn unsupported(msg: impl Into<String>) -> Error {
     Error::Unsupported(msg.into())
 }
 
-/// Go's `*fs.PathError` text for a failed `os.ReadFile`.
+/// Go's `*fs.PathError` text for a failed `os.ReadFile` on the running OS (`gosys`).
 fn read_file(path: &str) -> Result<Vec<u8>> {
-    std::fs::read(path).map_err(|e| match e.raw_os_error() {
-        Some(21) => Error::Go(format!("read {path}: is a directory")),
-        Some(n) => Error::Go(format!("open {path}: {}", gonet::errno::errno_text(n))),
-        None => unsupported(format!("reading {path}: {e}")),
+    gosys::osfile::read_file(path).map_err(|e| match e {
+        gosys::osfile::FileError::Go(t) => Error::Go(t),
+        gosys::osfile::FileError::Unsupported(r) => unsupported(r),
     })
 }
 

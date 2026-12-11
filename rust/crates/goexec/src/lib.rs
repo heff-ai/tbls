@@ -174,18 +174,42 @@ pub fn find_executable(_path: &str) -> bool {
 /// stderr `os.Stderr`, then `Run()`. `Ok` is the stdout of a child that exited with status 0.
 ///
 /// `bin` must contain a `/` (a bare name goes through `exec.LookPath` again in Go, which the
-/// caller handles).
+/// caller handles). windows: `CreateProcessW` through [`run_spec`]'s runner.
 pub fn run_capture_stdout(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
     #[cfg(unix)]
     {
         sys::run(bin, env)
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        // windows: `os.StartProcess` = `CreateProcessW` (`win.rs`), stdin `NUL`, stdout a
+        // pipe, stderr the process's own.
+        let argv = vec![bin.as_bytes().to_vec()];
+        let spec = Spec {
+            path: bin.as_bytes(),
+            argv: &argv,
+            env,
+            stdin: Stdin::Null,
+            stdout: Stdout::Capture,
+            stderr: Stderr::Inherit,
+            timeout: None,
+        };
+        match win::run_spec(&spec) {
+            Ok(f) => match f.wait_error() {
+                Some(t) => Err(Error::Go(t)),
+                None => Ok(f.stdout),
+            },
+            Err(StartError::Go(t)) => Err(Error::Go(t)),
+            Err(StartError::Errno(n)) => gosys::errno::errno_text(i64::from(n))
+                .map(|t| Err(Error::Go(format!("fork/exec {bin}: {t}"))))
+                .unwrap_or_else(|| Err(Error::Unsupported(format!("errno {n} text")))),
+            Err(StartError::Unsupported(r)) => Err(Error::Unsupported(r)),
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (bin, env);
-        Err(Error::Unsupported(
-            "external drivers are only run on Unix".into(),
-        ))
+        Err(Error::Unsupported("processes on this platform".into()))
     }
 }
 
@@ -218,12 +242,26 @@ pub fn run_inherit(
     {
         sys::run_inherit(bin, args, env)
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        // windows: `CreateProcessW` with the standard handles inherited (`win.rs`).
+        let mut argv = vec![bin.to_vec()];
+        argv.extend(args.iter().cloned());
+        let spec = Spec {
+            path: bin,
+            argv: &argv,
+            env,
+            stdin: Stdin::Inherit,
+            stdout: Stdout::Inherit,
+            stderr: Stderr::Inherit,
+            timeout: None,
+        };
+        win::run_spec(&spec).map(|f| f.wait)
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (bin, args, env);
-        Err(StartError::Unsupported(
-            "run_inherit is only implemented on Unix".into(),
-        ))
+        Err(StartError::Unsupported("processes on this platform".into()))
     }
 }
 

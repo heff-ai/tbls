@@ -15,6 +15,8 @@ pub mod x509;
 
 pub mod gotime;
 mod verify;
+#[cfg(windows)]
+mod winverify;
 
 /// The outcome of an operation that failed.
 #[derive(Debug, Clone, PartialEq, Eq)]

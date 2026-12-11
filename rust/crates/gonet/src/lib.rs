@@ -128,8 +128,7 @@ pub(crate) fn unsupported(s: impl Into<String>) -> Error {
 /// Go's dialer and resolver are reproduced for linux, darwin and windows (amd64, arm64);
 /// elsewhere every dial and lookup declines.
 pub(crate) fn check_platform() -> Result<()> {
-    if cfg!(any(target_os = "linux", target_os = "macos", windows)) && gosys::platform().is_some()
-    {
+    if cfg!(any(target_os = "linux", target_os = "macos", windows)) && gosys::platform().is_some() {
         Ok(())
     } else {
         Err(unsupported("Go's net package on this OS is not reproduced"))

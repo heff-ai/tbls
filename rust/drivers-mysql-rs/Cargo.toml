@@ -18,6 +18,8 @@ goslog = { path = "../crates/goslog" }
 schema-rs = { path = "../schema-rs" }
 # Go's resolver and dialer (connection error texts), pure Rust.
 gonet = { path = "../crates/gonet" }
+# Go's per-OS os.ReadFile texts (tls.rs / dsn.rs).
+gosys = { path = "../crates/gosys" }
 # Go's crypto/tls and crypto/x509 (tls DSN parameter, dsn.tls), pure Rust.
 gohttp = { path = "../crates/gohttp" }
 # Go's strconv.Quote with Go's printability tables.

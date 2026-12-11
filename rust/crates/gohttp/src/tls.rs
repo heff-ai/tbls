@@ -219,15 +219,15 @@ pub(crate) fn net_op_error<S: Socket + ?Sized>(sock: &S, op: &str, e: &io::Error
         return unsupported(format!("{op} error on a socket without addresses: {e}"));
     };
     let prefix = format!("{op} tcp {}->{}", addr_text(&l), addr_text(&r));
-    if matches!(
-        e.kind(),
-        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-    ) && e.raw_os_error().is_none_or(|n| n == 11)
-    {
+    if gonet::is_deadline_error(e) {
         return Error::Go(format!("{prefix}: i/o timeout"));
     }
     match e.raw_os_error() {
-        Some(n) => Error::Go(format!("{prefix}: {op}: {}", gonet::errno::errno_text(n))),
+        Some(n) => Error::Go(format!(
+            "{prefix}: {}: {}",
+            gonet::io_syscall(op),
+            gonet::errno::errno_text(n)
+        )),
         None => unsupported(format!("{op} error: {e}")),
     }
 }
@@ -327,11 +327,11 @@ pub fn x509_key_pair(cert_pem: &[u8], key_pem: &[u8]) -> Result<Certificate> {
 
 /// `tls.LoadX509KeyPair`.
 pub fn load_x509_key_pair(cert_file: &str, key_file: &str) -> Result<Certificate> {
+    // `os.ReadFile` with the running OS's `*PathError` texts (`gosys`).
     let read = |p: &str| -> Result<Vec<u8>> {
-        std::fs::read(p).map_err(|e| match e.raw_os_error() {
-            Some(21) => Error::Go(format!("read {p}: is a directory")),
-            Some(n) => Error::Go(format!("open {p}: {}", gonet::errno::errno_text(n))),
-            None => unsupported(format!("reading {p}: {e}")),
+        gosys::osfile::read_file(p).map_err(|e| match e {
+            gosys::osfile::FileError::Go(t) => Error::Go(t),
+            gosys::osfile::FileError::Unsupported(r) => unsupported(r),
         })
     };
     let c = read(cert_file)?;

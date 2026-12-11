@@ -32,11 +32,11 @@ use windows_sys::Win32::NetworkManagement::IpHelper::{
 use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows_sys::Win32::Networking::WinSock::{
     AF_INET, AF_INET6, AF_UNIX, AF_UNSPEC, FD_SET, FIONBIO, INVALID_SOCKET, IPPROTO_IPV6,
-    IPV6_V6ONLY, SIO_UDP_CONNRESET, SIO_UDP_NETRESET, SOCK_DGRAM, SOCK_STREAM, SOCKADDR,
-    SOCKADDR_IN, SOCKADDR_IN6, SOCKADDR_UN, SOCKET, SOCKET_ERROR, SOL_SOCKET, SO_ERROR, TIMEVAL,
+    IPV6_V6ONLY, SIO_UDP_CONNRESET, SIO_UDP_NETRESET, SO_ERROR, SOCK_DGRAM, SOCK_STREAM, SOCKADDR,
+    SOCKADDR_IN, SOCKADDR_IN6, SOCKADDR_UN, SOCKET, SOCKET_ERROR, SOL_SOCKET, TIMEVAL,
     WSA_FLAG_NO_HANDLE_INHERIT, WSA_FLAG_OVERLAPPED, WSADATA, WSAEWOULDBLOCK, WSAGetLastError,
-    WSAIoctl, WSASocketW, WSAStartup, bind, closesocket, connect, getsockopt, ioctlsocket,
-    select, setsockopt,
+    WSAIoctl, WSASocketW, WSAStartup, bind, closesocket, connect, getsockopt, ioctlsocket, select,
+    setsockopt,
 };
 use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 
@@ -148,19 +148,16 @@ fn family(a: &SocketAddr) -> u16 {
 /// `setDefaultSockopts`: `IPV6_V6ONLY` for IPv6 sockets, its error ignored. (Broadcast is
 /// for IPv4 datagram sockets, which tbls never sends to a broadcast address; Go sets it and
 /// reports `setsockopt: ...` on failure.)
-fn default_sockopts(s: SOCKET, a: &SocketAddr, ipv6only: bool, dgram: bool) -> std::result::Result<(), String> {
+fn default_sockopts(
+    s: SOCKET,
+    a: &SocketAddr,
+    ipv6only: bool,
+    dgram: bool,
+) -> std::result::Result<(), String> {
     if a.is_ipv6() {
         let v: i32 = i32::from(ipv6only);
         // SAFETY: `v` is an i32 option value of the given size.
-        unsafe {
-            setsockopt(
-                s,
-                IPPROTO_IPV6,
-                IPV6_V6ONLY,
-                (&v as *const i32).cast(),
-                4,
-            )
-        };
+        unsafe { setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, (&v as *const i32).cast(), 4) };
     }
     if dgram && a.is_ipv4() {
         let v: i32 = 1;
@@ -185,7 +182,10 @@ fn set_nonblocking(s: SOCKET, on: bool) -> Result<()> {
     let mut v: u32 = u32::from(on);
     // SAFETY: FIONBIO takes a u32 argument.
     if unsafe { ioctlsocket(s, FIONBIO, &mut v) } == SOCKET_ERROR {
-        return Err(unsupported(format!("ioctlsocket(FIONBIO): {}", last_error())));
+        return Err(unsupported(format!(
+            "ioctlsocket(FIONBIO): {}",
+            last_error()
+        )));
     }
     Ok(())
 }
@@ -194,9 +194,15 @@ fn set_nonblocking(s: SOCKET, on: bool) -> Result<()> {
 /// `Ok(true)` when done, `Ok(false)` on timeout.
 fn wait_connect(s: SOCKET, deadline: Option<Instant>) -> Result<bool> {
     loop {
-        let mut w = FD_SET { fd_count: 1, fd_array: [0; 64] };
+        let mut w = FD_SET {
+            fd_count: 1,
+            fd_array: [0; 64],
+        };
         w.fd_array[0] = s;
-        let mut e = FD_SET { fd_count: 1, fd_array: [0; 64] };
+        let mut e = FD_SET {
+            fd_count: 1,
+            fd_array: [0; 64],
+        };
         e.fd_array[0] = s;
         let tv;
         let tvp = match deadline {
@@ -229,10 +235,20 @@ fn so_error(s: SOCKET) -> Result<i32> {
     let mut v: i32 = 0;
     let mut len: i32 = 4;
     // SAFETY: `v` is a 4-byte buffer and `len` its size.
-    if unsafe { getsockopt(s, SOL_SOCKET, SO_ERROR, (&mut v as *mut i32).cast(), &mut len) }
-        == SOCKET_ERROR
+    if unsafe {
+        getsockopt(
+            s,
+            SOL_SOCKET,
+            SO_ERROR,
+            (&mut v as *mut i32).cast(),
+            &mut len,
+        )
+    } == SOCKET_ERROR
     {
-        return Err(unsupported(format!("getsockopt(SO_ERROR): {}", last_error())));
+        return Err(unsupported(format!(
+            "getsockopt(SO_ERROR): {}",
+            last_error()
+        )));
     }
     Ok(v)
 }
@@ -330,7 +346,9 @@ pub(crate) fn dial_udp(ra: &SocketAddr) -> Result<std::result::Result<UdpSocket,
         return Ok(Err(syscall_text("connect", last_error())));
     }
     // SAFETY: the socket is open; the UdpSocket takes ownership.
-    Ok(Ok(unsafe { UdpSocket::from_raw_socket(s.take() as RawSocket) }))
+    Ok(Ok(unsafe {
+        UdpSocket::from_raw_socket(s.take() as RawSocket)
+    }))
 }
 
 /// `net.Dial("unix", name)` on windows (`AF_UNIX`, `syscall_windows.go` `SockaddrUnix`): the
@@ -372,7 +390,9 @@ pub(crate) fn dial_unix(name: &str) -> Result<std::result::Result<TcpStream, Str
         return Ok(Err(syscall_text("connect", last_error())));
     }
     // SAFETY: the socket is open and connected; the stream takes ownership.
-    Ok(Ok(unsafe { TcpStream::from_raw_socket(s.take() as RawSocket) }))
+    Ok(Ok(unsafe {
+        TcpStream::from_raw_socket(s.take() as RawSocket)
+    }))
 }
 
 /// `windows.GetSystemDirectory() + "/Drivers/etc/hosts"` (`hook_windows.go`).
@@ -492,7 +512,11 @@ mod tests {
         let Ok(l) = l else { return };
         let Ok(a) = l.local_addr() else { return };
         drop(l);
-        let r = dial_tcp(&a, Some(Instant::now() + std::time::Duration::from_secs(20)), false);
+        let r = dial_tcp(
+            &a,
+            Some(Instant::now() + std::time::Duration::from_secs(20)),
+            false,
+        );
         let text = match r {
             Ok(Err(t)) => t,
             other => format!("{other:?}"),
@@ -506,7 +530,9 @@ mod tests {
 
     #[test]
     fn connects_and_reports_config() {
-        let Ok(l) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
+        let Ok(l) = std::net::TcpListener::bind("127.0.0.1:0") else {
+            return;
+        };
         let Ok(a) = l.local_addr() else { return };
         assert!(matches!(dial_tcp(&a, None, false), Ok(Ok(_))));
         let c = dns_read_config();

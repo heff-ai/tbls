@@ -11,6 +11,8 @@ license = "MIT"
 name = "gohttp"
 
 [dependencies]
+# Go's per-OS os.ReadFile/PathError texts and fs.ErrNotExist.
+gosys = { path = "../gosys" }
 gonet = { path = "../gonet" }
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
 rustls-rustcrypto = { version = "=0.1.0-pre.0", default-features = false, features = ["std", "tls12"] }
@@ -32,8 +34,13 @@ rsa = { version = "0.10", default-features = false, features = ["std", "encoding
 sha1 = { version = "0.11", default-features = false, features = ["oid"] }
 ecdsa = { version = "0.17", default-features = false, features = ["der", "digest"] }
 
+[target.'cfg(windows)'.dependencies]
+# CryptoAPI chain building and SSL policy, which Go's crypto/x509 calls on windows
+# (systemVerify, src/winverify.rs): raw-dylib OS bindings, no C.
+windows-sys = { version = "0.101", default-features = false, features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 unused_lifetimes = "warn"
 trivial_numeric_casts = "warn"
 

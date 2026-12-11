@@ -59,12 +59,11 @@ pub(crate) fn from_http(e: gohttp::Error) -> Error {
     }
 }
 
-/// `os.ReadFile`'s `*PathError` text.
+/// `os.ReadFile`'s `*PathError` text on the running OS (`gosys`).
 fn read_file(path: &str) -> Result<Vec<u8>> {
-    std::fs::read(path).map_err(|e| match e.raw_os_error() {
-        Some(21) => Error::Go(format!("read {path}: is a directory")),
-        Some(n) => Error::Go(format!("open {path}: {}", gonet::errno::errno_text(n))),
-        None => Error::Unsupported(format!("open {path}: {e}")),
+    gosys::osfile::read_file(path).map_err(|e| match e {
+        gosys::osfile::FileError::Go(t) => Error::Go(t),
+        gosys::osfile::FileError::Unsupported(r) => Error::Unsupported(r),
     })
 }
 

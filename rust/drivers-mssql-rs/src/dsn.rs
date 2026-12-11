@@ -639,11 +639,11 @@ fn read_certificate(path: &str) -> Result<Vec<u8>> {
         Some(i) if path.as_bytes().get(i) == Some(&b'.') => to_lower(&path[i..]),
         _ => String::new(),
     };
+    // `os.ReadFile` with the running OS's `*PathError` texts (`gosys`).
     let read = |p: &str| {
-        std::fs::read(p).map_err(|e| match e.raw_os_error() {
-            Some(21) => Error::Go(format!("read {p}: is a directory")),
-            Some(n) => Error::Go(format!("open {p}: {}", gonet::errno::errno_text(n))),
-            None => Error::Unsupported(format!("open {p}: {e}")),
+        gosys::osfile::read_file(p).map_err(|e| match e {
+            gosys::osfile::FileError::Go(t) => Error::Go(t),
+            gosys::osfile::FileError::Unsupported(r) => Error::Unsupported(r),
         })
     };
     match ext.as_str() {

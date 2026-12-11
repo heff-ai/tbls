@@ -115,7 +115,9 @@ fn dial_unix(name: &str) -> Result<std::result::Result<std::os::unix::net::UnixS
                 .map_err(|e| crate::unsupported(format!("unix address: {e}")))?
         } else {
             if n == 0 || b.contains(&0) {
-                return Err(crate::unsupported("an empty unix socket name or one with NUL"));
+                return Err(crate::unsupported(
+                    "an empty unix socket name or one with NUL",
+                ));
             }
             UnixAddr::new(name).map_err(|e| crate::unsupported(format!("unix address: {e}")))?
         }
@@ -133,7 +135,12 @@ fn dial_unix(name: &str) -> Result<std::result::Result<std::os::unix::net::UnixS
     #[cfg(target_os = "macos")]
     let fd = {
         use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl};
-        let fd = match socket(AddressFamily::Unix, SockType::Stream, SockFlag::empty(), None) {
+        let fd = match socket(
+            AddressFamily::Unix,
+            SockType::Stream,
+            SockFlag::empty(),
+            None,
+        ) {
             Ok(fd) => fd,
             Err(e) => return Ok(Err(text("socket", e))),
         };

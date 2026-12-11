@@ -91,6 +91,25 @@ pub fn verify(c: &Certificate, opts: &VerifyOptions) -> Result<()> {
 
 /// `Certificate.Verify(opts)`: the verified chains in Go's order (leaf first, root last).
 pub fn verify_chains(c: &Certificate, opts: &VerifyOptions) -> Result<Vec<Vec<Arc<Certificate>>>> {
+    // windows: no roots, or roots from `SystemCertPool()`, go to the platform verifier
+    // (`systemVerify`); with extra roots in a system pool, Go's own algorithm runs when the
+    // platform verifier fails.
+    #[cfg(windows)]
+    {
+        let system = opts.roots.as_ref().is_none_or(|r| r.system);
+        if system {
+            let r = crate::winverify::system_verify(
+                c,
+                &opts.intermediates.certs,
+                &opts.dns_name,
+                &opts.key_usages,
+                opts.current_time,
+            );
+            if r.is_ok() || opts.roots.as_ref().is_none_or(|p| p.certs.is_empty()) {
+                return r;
+            }
+        }
+    }
     let roots = match &opts.roots {
         Some(r) => r,
         None => match system_roots() {
@@ -443,6 +462,15 @@ fn signature_algorithm(alg: &[u8]) -> (PublicKeyAlgorithm, SigHash) {
 /// Go accepts absent.
 const RSA_PKCS1_SIG_OIDS: &[u8] = &[11, 12, 13];
 
+/// [`check_signature_from`] with the crate's error type.
+#[cfg(windows)]
+pub(crate) fn check_signature_from_text(
+    c: &Certificate,
+    parent: &Certificate,
+) -> Result<std::result::Result<(), String>> {
+    check_signature_from(c, parent).map_err(Error::from)
+}
+
 /// `c.CheckSignatureFrom(parent)`: `Ok(Ok(()))` valid, `Ok(Err(go text))` invalid,
 /// `Err` decline.
 fn check_signature_from(
@@ -639,7 +667,7 @@ pub fn verify_hostname(c: &Certificate, h: &str) -> Result<()> {
 }
 
 /// `HostnameError.Error()`.
-fn hostname_error(c: &Certificate, host: &str) -> String {
+pub(crate) fn hostname_error(c: &Certificate, host: &str) -> String {
     const MAX: usize = 100;
     if !c.has_san_extension() && match_hostnames(&c.subject_common_name, &split_hostname(host)) {
         return "x509: certificate relies on legacy Common Name field, use SANs instead".into();

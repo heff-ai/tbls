@@ -1134,6 +1134,10 @@ impl Certificate {
 #[derive(Debug, Clone, Default)]
 pub struct CertPool {
     pub(crate) certs: Vec<Arc<Certificate>>,
+    /// `CertPool.systemPool`: a copy of the system pool (windows: verification goes to the
+    /// platform verifier first; only read there).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) system: bool,
 }
 
 impl CertPool {
@@ -1241,6 +1245,14 @@ static SYSTEM_ROOTS: OnceLock<std::result::Result<CertPool, Error>> = OnceLock::
 /// `systemRootsPool()`: loaded once; `Err` holds the `SystemRootsError` cause text.
 pub(crate) fn system_roots() -> &'static std::result::Result<CertPool, Error> {
     SYSTEM_ROOTS.get_or_init(|| {
+        if cfg!(windows) {
+            // `loadSystemRoots` on windows: an empty pool marked as the system's; `Verify`
+            // asks CryptoAPI (`systemVerify`).
+            return Ok(CertPool {
+                certs: Vec::new(),
+                system: true,
+            });
+        }
         let file = std::env::var("SSL_CERT_FILE").unwrap_or_default();
         let dir = std::env::var("SSL_CERT_DIR").unwrap_or_default();
         load_on_disk_roots(&file, &dir)
@@ -1249,14 +1261,14 @@ pub(crate) fn system_roots() -> &'static std::result::Result<CertPool, Error> {
 
 /// Go's `*PathError` text for a failed `os.ReadFile`/`os.ReadDir`.
 fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
-    match e.raw_os_error() {
-        Some(n) => Error::Go(format!("{op} {path}: {}", gonet::errno::errno_text(n))),
-        None => unsupported(format!("{op} {path}: {e}")),
+    match gosys::oserror::path_error_any(op, path, e) {
+        Ok(t) => Error::Go(t),
+        Err(r) => unsupported(r),
     }
 }
 
 fn is_not_exist(e: &std::io::Error) -> bool {
-    e.raw_os_error() == Some(2)
+    gosys::osfile::is_not_exist(e)
 }
 
 /// `loadOnDiskRoots(certFilePath, certDirPath)`.
@@ -1277,7 +1289,7 @@ pub fn load_on_disk_roots(cert_file: &str, cert_dir: &str) -> std::result::Resul
             Err(e) => {
                 if first_err.is_none() && !is_not_exist(&e) {
                     // os.ReadFile on a directory fails at read: "read <path>: is a directory".
-                    let op = if e.raw_os_error() == Some(21) {
+                    let op = if gosys::osfile::is_dir_read_error(&e) {
                         "read"
                     } else {
                         "open"
@@ -1325,7 +1337,9 @@ pub fn load_on_disk_roots(cert_file: &str, cert_dir: &str) -> std::result::Resul
 fn read_unique_directory_entries(dir: &str) -> std::io::Result<Vec<String>> {
     if dir.is_empty() {
         // os.ReadDir("") fails with ENOENT.
-        return Err(std::io::Error::from_raw_os_error(2));
+        return Err(std::io::Error::from_raw_os_error(
+            gosys::errno::consts::ENOENT as i32,
+        ));
     }
     let path = dir;
     let mut names = Vec::new();

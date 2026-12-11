@@ -15,6 +15,8 @@ crate-type = ["rlib"]
 godiag = { path = "../crates/godiag" }
 # Go's resolver and dialer (connection error texts), pure Rust.
 gonet = { path = "../crates/gonet" }
+# Go's per-OS os.ReadFile texts (tls.rs / dsn.rs).
+gosys = { path = "../crates/gosys" }
 # Go's crypto/tls and crypto/x509 (rustls on the pure-Rust RustCrypto provider: no ring,
 # no aws-lc, no C), and net/http for Azure AD token requests.
 gohttp = { path = "../crates/gohttp" }
