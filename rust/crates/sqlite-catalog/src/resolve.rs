@@ -244,6 +244,23 @@ fn has_random_suffix(name: &str) -> bool {
     })
 }
 
+/// The length of `name` without a trailing `:digits` (`sqlite3ColumnsFromExprList`: the
+/// digits after the last `:` are dropped before a new suffix is added).
+fn suffix_base_len(name: &str) -> usize {
+    let b = name.as_bytes();
+    let mut n = b.len();
+    if n > 0 {
+        let mut j = n - 1;
+        while j > 0 && b.get(j).is_some_and(u8::is_ascii_digit) {
+            j -= 1;
+        }
+        if b.get(j) == Some(&b':') {
+            n = j;
+        }
+    }
+    n
+}
+
 pub struct Ctx<'a> {
     schema: &'a Schema,
     vtabs: &'a VtabCols,
@@ -2429,60 +2446,22 @@ impl Ctx<'_> {
 
     /// `sqlite3ColumnsFromExprList`.
     fn columns_from_expr_list(&mut self, list: &[Item]) -> Result<Vec<Column>, Error> {
-        let mut cols: Vec<Column> = Vec::with_capacity(list.len());
+        // The name each result column starts from (before the uniqueness loop): with
+        // deterministic suffixes the counter also steps over the names of later columns.
+        let mut initial: Vec<String> = Vec::with_capacity(list.len());
         for (i, it) in list.iter().enumerate() {
-            let name: Option<String> = if it.ename_kind == ENAME_NAME && it.ename.is_some() {
-                it.ename.clone()
-            } else {
-                let mut x = skip_collate_and_likely(&it.expr);
-                while x.op == tk::DOT {
-                    match &x.right {
-                        Some(r) => x = r,
-                        None => break,
-                    }
-                }
-                if x.op == tk::COLUMN {
-                    let c = x
-                        .col
-                        .ok_or_else(|| Error::Unsupported("column without table".into()))?;
-                    let t = self
-                        .tab(c.table)
-                        .ok_or_else(|| Error::Unsupported("column table".into()))?;
-                    let icol = if c.icol < 0 { t.ipkey } else { c.icol };
-                    Some(
-                        match usize::try_from(icol).ok().and_then(|k| t.cols.get(k)) {
-                            Some(col) => col.name.clone(),
-                            None => "rowid".to_string(),
-                        },
-                    )
-                } else if x.op == tk::ID {
-                    Some(x.token.clone())
-                } else {
-                    // The original text of the expression (or the nested FROM span).
-                    it.ename.clone()
-                }
-            };
-            let mut name = match name {
-                Some(n) if !is_true_or_false(&n) => n,
-                _ => format!("column{}", i + 1),
-            };
+            initial.push(self.initial_column_name(i, it)?);
+        }
+        let mut cols: Vec<Column> = Vec::with_capacity(list.len());
+        for (i, (it, name)) in list.iter().zip(initial.iter()).enumerate() {
+            let mut name = name.clone();
             let mut cnt = 0u64;
             let mut noexpand = false;
             while let Some(k) = cols.iter().position(|c| stricmp(&c.name, &name)) {
                 if list.get(k).is_some_and(|x| x.using_term) {
                     noexpand = true;
                 }
-                let b = name.as_bytes();
-                let mut n = b.len();
-                if n > 0 {
-                    let mut j = n - 1;
-                    while j > 0 && b.get(j).is_some_and(u8::is_ascii_digit) {
-                        j -= 1;
-                    }
-                    if b.get(j) == Some(&b':') {
-                        n = j;
-                    }
-                }
+                let n = suffix_base_len(&name);
                 // zName = "%.*z:%u" with ++cnt; then, once cnt > 3, cnt is redrawn from
                 // sqlite3_randomness.
                 cnt = if cnt >= RANDOM_SUFFIX_BASE {
@@ -2490,10 +2469,29 @@ impl Ctx<'_> {
                 } else {
                     u64::from((cnt as u32).wrapping_add(1))
                 };
-                name = format!("{}:{}", name.get(..n).unwrap_or_default(), cnt);
-                if cnt > 3 && !self.deterministic_suffixes {
-                    self.random_draws += 1;
-                    cnt = RANDOM_SUFFIX_BASE + self.random_draws * 2;
+                let base = name.get(..n).unwrap_or_default().to_string();
+                name = format!("{base}:{cnt}");
+                if cnt > 3 {
+                    if self.deterministic_suffixes {
+                        // ADR-017: the draw is the counter, advanced until the next name
+                        // (`base:cnt+1`) is none of the names already assigned and none of
+                        // the names the later columns start from, so that it can neither
+                        // collide nor rename a later column (`a:5` written by the user).
+                        let later = initial.get(i + 1..).unwrap_or_default();
+                        loop {
+                            let next = format!("{base}:{}", cnt + 1);
+                            if cols.iter().any(|c| stricmp(&c.name, &next))
+                                || later.iter().any(|l| stricmp(l, &next))
+                            {
+                                cnt += 1;
+                            } else {
+                                break;
+                            }
+                        }
+                    } else {
+                        self.random_draws += 1;
+                        cnt = RANDOM_SUFFIX_BASE + self.random_draws * 2;
+                    }
                 }
             }
             cols.push(Column {
@@ -2503,6 +2501,45 @@ impl Ctx<'_> {
             });
         }
         Ok(cols)
+    }
+
+    /// The name `sqlite3ColumnsFromExprList` starts from for result column `i`.
+    fn initial_column_name(&self, i: usize, it: &Item) -> Result<String, Error> {
+        let name: Option<String> = if it.ename_kind == ENAME_NAME && it.ename.is_some() {
+            it.ename.clone()
+        } else {
+            let mut x = skip_collate_and_likely(&it.expr);
+            while x.op == tk::DOT {
+                match &x.right {
+                    Some(r) => x = r,
+                    None => break,
+                }
+            }
+            if x.op == tk::COLUMN {
+                let c = x
+                    .col
+                    .ok_or_else(|| Error::Unsupported("column without table".into()))?;
+                let t = self
+                    .tab(c.table)
+                    .ok_or_else(|| Error::Unsupported("column table".into()))?;
+                let icol = if c.icol < 0 { t.ipkey } else { c.icol };
+                Some(
+                    match usize::try_from(icol).ok().and_then(|k| t.cols.get(k)) {
+                        Some(col) => col.name.clone(),
+                        None => "rowid".to_string(),
+                    },
+                )
+            } else if x.op == tk::ID {
+                Some(x.token.clone())
+            } else {
+                // The original text of the expression (or the nested FROM span).
+                it.ename.clone()
+            }
+        };
+        Ok(match name {
+            Some(n) if !is_true_or_false(&n) => n,
+            _ => format!("column{}", i + 1),
+        })
     }
 
     /// `sqlite3SubqueryColumnTypes`.
