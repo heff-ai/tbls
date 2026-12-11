@@ -3,10 +3,11 @@
 //!
 //! - linux: `socket(AF_UNIX, SOCK_STREAM|SOCK_NONBLOCK|SOCK_CLOEXEC)`; a name longer than
 //!   `sun_path` (108), or exactly as long without a leading `@`, is `EINVAL`; a leading `@`
-//!   (or NUL) is the abstract namespace;
+//!   (or NUL) is the abstract namespace; elsewhere a NUL ends the path, as the kernel reads
+//!   it (Go passes the bytes unchanged);
 //! - darwin: `socket` then close-on-exec (error ignored) and non-blocking mode
 //!   (`setnonblock: ...`); a name of 104 bytes or more, or an empty one, is `EINVAL`; `@` is
-//!   an ordinary (relative) file name;
+//!   an ordinary (relative) file name; a NUL ends the path, as the kernel reads it;
 //! - windows: `AF_UNIX` through Winsock (`crate::windows`), `@` or NUL for abstract names.
 //!
 //! The connect is non-blocking as in Go (`EINPROGRESS`, `EALREADY`, `EINTR`: wait for
@@ -81,6 +82,14 @@ pub fn dial(name: &str) -> Result<std::result::Result<UnixStream, String>> {
     }
 }
 
+/// The bytes before the first NUL: what the kernel reads of a pathname socket address.
+#[cfg(unix)]
+fn until_nul(b: &[u8]) -> &std::ffi::OsStr {
+    use std::os::unix::ffi::OsStrExt;
+    let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+    std::ffi::OsStr::from_bytes(b.get(..end).unwrap_or_default())
+}
+
 #[cfg(unix)]
 fn dial_unix(name: &str) -> Result<std::result::Result<std::os::unix::net::UnixStream, String>> {
     use nix::errno::Errno;
@@ -98,10 +107,14 @@ fn dial_unix(name: &str) -> Result<std::result::Result<std::os::unix::net::UnixS
         if n >= 104 || n == 0 {
             return Ok(Err(einval()));
         }
-        if b.contains(&0) {
-            return Err(crate::unsupported("a unix socket name with a NUL byte"));
+        // Go copies the bytes as they are; the kernel reads `sun_path` as a C string
+        // (`unp_connect`, then `namei`), so a NUL ends the name. A leading NUL would leave an
+        // empty name (unreachable: callers pass absolute paths).
+        let path = until_nul(b);
+        if path.is_empty() {
+            return Err(crate::unsupported("a unix socket name that starts with NUL"));
         }
-        UnixAddr::new(name).map_err(|e| crate::unsupported(format!("unix address: {e}")))?
+        UnixAddr::new(path).map_err(|e| crate::unsupported(format!("unix address: {e}")))?
     };
     #[cfg(not(target_os = "macos"))]
     let addr = {
@@ -114,12 +127,15 @@ fn dial_unix(name: &str) -> Result<std::result::Result<std::os::unix::net::UnixS
             UnixAddr::new_abstract(rest)
                 .map_err(|e| crate::unsupported(format!("unix address: {e}")))?
         } else {
-            if n == 0 || b.contains(&0) {
-                return Err(crate::unsupported(
-                    "an empty unix socket name or one with NUL",
-                ));
+            if n == 0 {
+                // `net.Dial` answers `dial unix: missing address` before any system call.
+                return Err(crate::unsupported("an empty unix socket name"));
             }
-            UnixAddr::new(name).map_err(|e| crate::unsupported(format!("unix address: {e}")))?
+            // Go passes the bytes as they are; the kernel reads a pathname `sun_path` as a C
+            // string (`unix_mkname_bsd`), so a NUL ends the name (the first byte is not NUL
+            // here: that is the abstract namespace).
+            UnixAddr::new(until_nul(b))
+                .map_err(|e| crate::unsupported(format!("unix address: {e}")))?
         }
     };
     #[cfg(not(target_os = "macos"))]
@@ -208,7 +224,15 @@ mod tests {
         };
         let r = dial(&p.to_string_lossy());
         assert!(matches!(r, Ok(Ok(_))), "{r:?}");
+        // Go hands the kernel the bytes after a NUL too; the kernel stops at the NUL.
+        let r = dial(&format!("{}\0x/.s.PGSQL.5432", p.to_string_lossy()));
+        assert!(matches!(r, Ok(Ok(_))), "{r:?}");
         drop(l);
+        let r = dial(&format!("{}\0x", dir.to_string_lossy()));
+        assert!(
+            matches!(&r, Ok(Err(t)) if t == "connect: connection refused"),
+            "{r:?}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

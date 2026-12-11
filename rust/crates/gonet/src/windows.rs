@@ -366,7 +366,8 @@ pub(crate) fn dial_unix(name: &str) -> Result<std::result::Result<TcpStream, Str
     };
     // SAFETY: an all-zero SOCKADDR_UN is valid.
     let mut sa: SOCKADDR_UN = unsafe { std::mem::zeroed() };
-    if n > sa.sun_path.len() || (n == sa.sun_path.len() && !abstract_) {
+    // Go: `n == len(sa.raw.Path) && name[0] != '@'` (a leading NUL does not count here).
+    if n > sa.sun_path.len() || (n == sa.sun_path.len() && b.first() != Some(&b'@')) {
         return einval();
     }
     startup()?;
