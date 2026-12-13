@@ -83,6 +83,8 @@ pub struct Index {
     /// `aiColumn` of the key columns.
     pub cols: Vec<i32>,
     pub colls: Vec<String>,
+    /// The sort order of each key column (`aSortOrder`: DESC).
+    pub descs: Vec<bool>,
     pub on_error: u8,
     pub idx_type: u8,
     pub partial: bool,
@@ -360,6 +362,7 @@ impl Builder {
         let name = format!("sqlite_autoindex_{}_{}", self.tab.name, n);
         let mut cols = Vec::new();
         let mut colls = Vec::new();
+        let mut descs = Vec::new();
         match list {
             None => {
                 let last = self.tab.cols.len().checked_sub(1).ok_or("no column")?;
@@ -405,6 +408,7 @@ impl Builder {
                         }
                     };
                     cols.push(i32::try_from(j).map_err(|e| e.to_string())?);
+                    descs.push(it.desc);
                     let c = coll
                         .or_else(|| self.tab.cols.get(j).and_then(|c| c.coll.clone()))
                         .unwrap_or_else(|| "BINARY".into());
@@ -440,6 +444,7 @@ impl Builder {
                 name,
                 cols,
                 colls,
+                descs,
                 on_error,
                 idx_type,
                 partial: false,
@@ -716,7 +721,8 @@ impl Builder {
         } else if let Some(pk) = self.tab.indexes.iter_mut().find(|i| i.idx_type == IDX_PK) {
             let mut cols: Vec<i32> = Vec::new();
             let mut colls: Vec<String> = Vec::new();
-            for (c, cl) in pk.cols.iter().zip(pk.colls.iter()) {
+            let mut descs: Vec<bool> = Vec::new();
+            for (k, (c, cl)) in pk.cols.iter().zip(pk.colls.iter()).enumerate() {
                 if !cols
                     .iter()
                     .zip(&colls)
@@ -724,10 +730,12 @@ impl Builder {
                 {
                     cols.push(*c);
                     colls.push(cl.clone());
+                    descs.push(pk.descs.get(k).copied().unwrap_or(false));
                 }
             }
             pk.cols = cols;
             pk.colls = colls;
+            pk.descs = descs;
         } else {
             return Err("PRIMARY KEY missing".into());
         }
@@ -1233,7 +1241,9 @@ fn load_stmt(
             }
             let mut cols = Vec::new();
             let mut colls = Vec::new();
+            let mut descs = Vec::new();
             for it in &items {
+                descs.push(it.desc);
                 let (term, coll) = index_term(&it.expr);
                 let term = term.ok_or_else(|| corrupt(name, "bad index term"))?;
                 // sqlite3ResolveSelfReference(NC_IdxExpr) on a bare name: a column, or (when
@@ -1275,6 +1285,7 @@ fn load_stmt(
                     name: iname,
                     cols,
                     colls,
+                    descs,
                     on_error: if unique { oe::ABORT } else { oe::NONE },
                     idx_type: IDX_APPDEF,
                     partial: partial.is_some(),
