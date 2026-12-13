@@ -90,10 +90,9 @@ pub fn compress(c: Compressor, data: &[u8]) -> Vec<u8> {
             let level = u8::try_from(level.clamp(0, 9)).unwrap_or(6);
             miniz_oxide::deflate::compress_to_vec_zlib(data, level)
         }
-        Compressor::Zstd => ruzstd::encoding::compress_to_vec(
-            data,
-            ruzstd::encoding::CompressionLevel::Fastest,
-        ),
+        Compressor::Zstd => {
+            ruzstd::encoding::compress_to_vec(data, ruzstd::encoding::CompressionLevel::Fastest)
+        }
     }
 }
 
@@ -128,7 +127,11 @@ fn adler32(data: &[u8]) -> u32 {
 fn zlib_read_full(data: &[u8], size: usize) -> Result<Vec<u8>> {
     let go = |m: &str| Err(Error::Go(m.to_string()));
     if data.len() < 2 {
-        return go(if data.is_empty() { "EOF" } else { "unexpected EOF" });
+        return go(if data.is_empty() {
+            "EOF"
+        } else {
+            "unexpected EOF"
+        });
     }
     let h = u16::from(data[0]) << 8 | u16::from(data[1]);
     if data[0] & 0x0f != 8 || data[0] >> 4 > 7 || h % 31 != 0 {

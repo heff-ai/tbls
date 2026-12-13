@@ -15,8 +15,9 @@
 //! # Ok::<(), schema_rs::Error>(())
 //! ```
 //!
-//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`, and
-//! `Unsupported(reason)` means the caller must fall back to the Go original.
+//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`;
+//! `Unsupported(..)` only carries a Go crash recorded with `godiag` (the front door prints
+//! Go's `panic:` line and exits 2, D7), never a fallback to the Go original.
 
 #![forbid(unsafe_code)]
 

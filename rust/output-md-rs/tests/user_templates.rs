@@ -163,7 +163,10 @@ fn user_templates_match_go() {
             Some(n) => n == fnv64(&out) && r["nl"].as_u64() == Some(out.len() as u64),
             None => same_out,
         };
-        let norm_err = r["ne"].as_str().map(String::from).or_else(|| want_err.clone());
+        let norm_err = r["ne"]
+            .as_str()
+            .map(String::from)
+            .or_else(|| want_err.clone());
         let normalized = r.get("n").is_some() || r.get("ne").is_some();
         if !go_panicked && same_out && got_err == want_err {
             identical += 1;

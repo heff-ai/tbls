@@ -61,12 +61,8 @@ fn text(b: &[u8]) -> String {
 fn parse_field<'a>(s: &'a [u8], k: &str) -> Result<&'a [u8]> {
     let mut prefix = k.as_bytes().to_vec();
     prefix.push(b'=');
-    s.strip_prefix(prefix.as_slice()).ok_or_else(|| {
-        go(format!(
-            "error parsing '{}' for field '{k}'",
-            text(s)
-        ))
-    })
+    s.strip_prefix(prefix.as_slice())
+        .ok_or_else(|| go(format!("error parsing '{}' for field '{k}'", text(s))))
 }
 
 /// xdg-go/scram `parseFieldBase64`: Go's `base64.StdEncoding.DecodeString` error as is.
@@ -349,11 +345,26 @@ mod tests {
             step(b"r=abcdef,s=QUJD,i=100"),
             "server requested too few iterations (100)"
         );
-        assert_eq!(step(b"r=xyz,s=QUJD,i=4096"), "server nonce did not extend client nonce");
-        assert_eq!(step(b"r=abc,s=QUJD"), "not enough fields in first server message");
-        assert_eq!(step(b"m=x,r=abc,s=QUJD"), "SCRAM message extensions are not supported");
-        assert_eq!(step(b"x=abc,s=QUJD,i=1"), "error parsing 'x=abc' for field 'r'");
-        assert_eq!(step(b"r=abc,s=QU!D,i=1"), "illegal base64 data at input byte 2");
+        assert_eq!(
+            step(b"r=xyz,s=QUJD,i=4096"),
+            "server nonce did not extend client nonce"
+        );
+        assert_eq!(
+            step(b"r=abc,s=QUJD"),
+            "not enough fields in first server message"
+        );
+        assert_eq!(
+            step(b"m=x,r=abc,s=QUJD"),
+            "SCRAM message extensions are not supported"
+        );
+        assert_eq!(
+            step(b"x=abc,s=QUJD,i=1"),
+            "error parsing 'x=abc' for field 'r'"
+        );
+        assert_eq!(
+            step(b"r=abc,s=QU!D,i=1"),
+            "illegal base64 data at input byte 2"
+        );
         assert_eq!(
             step(b"r=abcd,s=QUJD,i=x"),
             "error parsing field 'i': strconv.Atoi: parsing \"x\": invalid syntax"

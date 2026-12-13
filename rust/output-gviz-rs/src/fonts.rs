@@ -520,6 +520,36 @@ fn u32_at(b: &[u8], i: usize) -> Option<u32> {
     ]))
 }
 
+/// Development probe (`examples/fontprobe.rs`): what Go's parser says of a font file, as
+/// `OK <hex of name 4>`, `ERR <message>` or `PANIC <runtime error>`, like the Go probe in
+/// `tests/fixtures/generator/fontprobe_main.go.txt`.
+#[doc(hidden)]
+pub fn probe(data: &[u8], otf: bool) -> String {
+    let r = if otf {
+        crate::sfnt::parse(data).and_then(|()| {
+            crate::sfnt::name(data, 4).map(|n| match n {
+                Some(n) => hex(&n),
+                None => "name-err".to_string(),
+            })
+        })
+    } else {
+        crate::freetype::parse(data).and_then(|()| crate::freetype::name(data, 4).map(|n| hex(&n)))
+    };
+    match r {
+        Ok(n) if n == "name-err" => "OK name-err".to_string(),
+        Ok(n) => format!("OK {n}"),
+        Err(Error::Go(m)) => format!("ERR {m}"),
+        Err(Error::Unsupported(r)) => match godiag::crash::take() {
+            Some(c) => format!("PANIC {}", c.first_line().trim_start_matches("panic: ")),
+            None => format!("UNSUPPORTED {r}"),
+        },
+    }
+}
+
+fn hex(s: &str) -> String {
+    s.bytes().map(|b| format!("{b:02x}")).collect()
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
@@ -575,34 +605,4 @@ mod tests {
             );
         }
     }
-}
-
-/// Development probe (`examples/fontprobe.rs`): what Go's parser says of a font file, as
-/// `OK <hex of name 4>`, `ERR <message>` or `PANIC <runtime error>`, like the Go probe in
-/// `tests/fixtures/generator/fontprobe_main.go.txt`.
-#[doc(hidden)]
-pub fn probe(data: &[u8], otf: bool) -> String {
-    let r = if otf {
-        crate::sfnt::parse(data).and_then(|()| {
-            crate::sfnt::name(data, 4).map(|n| match n {
-                Some(n) => hex(&n),
-                None => "name-err".to_string(),
-            })
-        })
-    } else {
-        crate::freetype::parse(data).and_then(|()| crate::freetype::name(data, 4).map(|n| hex(&n)))
-    };
-    match r {
-        Ok(n) if n == "name-err" => "OK name-err".to_string(),
-        Ok(n) => format!("OK {n}"),
-        Err(Error::Go(m)) => format!("ERR {m}"),
-        Err(Error::Unsupported(r)) => match godiag::crash::take() {
-            Some(c) => format!("PANIC {}", c.first_line().trim_start_matches("panic: ")),
-            None => format!("UNSUPPORTED {r}"),
-        },
-    }
-}
-
-fn hex(s: &str) -> String {
-    s.bytes().map(|b| format!("{b:02x}")).collect()
 }

@@ -480,7 +480,6 @@ pub fn go_unassigned(c: char) -> bool {
         .is_ok()
 }
 
-
 /// Code point ranges (inclusive) that Go's Unicode 17.0.0 `unicode` tables assign to no
 /// category (`fold unassigned` in `tests/fixtures/generator/fold_main.go.txt`); surrogates
 /// are category Cs and not listed.

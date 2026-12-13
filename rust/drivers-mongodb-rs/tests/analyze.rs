@@ -6,7 +6,7 @@
 //! result must equal what the Go probe wrote: `expected/<case>.<i>.golden` and
 //! `.inline.golden` (`output/json`), `.extra` (occurrences and percents bits, which
 //! `output/json` does not print) or `.error` (Go's `err.Error()`). Cases listed in
-//! `unsupported.txt` must answer `Error::Unsupported`.
+//! `unsupported.txt` (empty: nothing is declined) must answer `Error::Unsupported`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -213,8 +213,10 @@ fn live_mongodb_matches_go() {
             let err_file = exp.join(format!("{stem}.error"));
             if err_file.exists() {
                 let want = fs::read_to_string(&err_file).unwrap();
+                // Server errors echo the command with its random session id (printed as
+                // received, D9): compared with the UUID masked.
                 match result {
-                    Err(Error::Go(got)) if got == want => {}
+                    Err(Error::Go(got)) if mask_uuid(&got) == mask_uuid(&want) => {}
                     other => bad.push(format!("{stem}: expected Go error {want:?}, got {other:?}")),
                 }
                 continue;
@@ -335,4 +337,17 @@ fn offline_errors() {
         go("mongodb://127.0.0.1:1/test?tls=true&serverSelectionTimeoutMS=300"),
         "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }"
     );
+}
+
+/// `UUID("...")` with its 36 characters replaced.
+fn mask_uuid(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find("UUID(\"") {
+        out.push_str(&rest[..i + 6]);
+        out.push_str("<uuid>");
+        rest = rest.get(i + 6 + 36..).unwrap_or_default();
+    }
+    out.push_str(rest);
+    out
 }

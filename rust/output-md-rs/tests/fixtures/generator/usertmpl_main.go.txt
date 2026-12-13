@@ -44,11 +44,12 @@ type Rec struct {
 // its sync.Map internals with a random seed: both are replaced by the fixed placeholder the
 // port prints (crates/gotemplate, output-rs), so the rest of the output can be compared.
 var syncMapRe = regexp.MustCompile(`\{\{\} \{\{\{\} \d+\} \{\d+ \d+\} \{\[\] \{\} 0x[0-9a-f]+\} 0x[0-9a-f]+ 0x[0-9a-f]+ \d+\}\}`)
-var ptrRe = regexp.MustCompile(`\b(0x[0-9a-f]{10,12}|2[0-9a-f]{11})\b`)
+// Heap addresses lie in 0x1000_0000_0000..0x7fff_ffff_ffff (the arena hint is random).
+var ptrRe = regexp.MustCompile(`\b(0x[0-9a-f]{10,12}|[1-7][0-9a-f]{11})\b`)
 
-// %d of a pointer: the address in decimal (0x2000_0000_0000..0x2fff_ffff_ffff); the port
+// %d of a pointer: the address in decimal (17592186044416..140737488355327); the port
 // prints 824633786368 (0xc000010000).
-var decPtrRe = regexp.MustCompile(`\b(3[5-9]|4[0-9]|5[0-2])[0-9]{12}\b`)
+var decPtrRe = regexp.MustCompile(`\b(1[7-9][0-9]{12}|[2-9][0-9]{13}|1[0-4][0-9]{13})\b`)
 
 func normalize(b []byte) []byte {
 	b = syncMapRe.ReplaceAll(b, []byte("0xc000010000"))

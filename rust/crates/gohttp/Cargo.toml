@@ -42,6 +42,10 @@ ecdsa = { version = "0.17", default-features = false, features = ["der", "digest
 idna = "1"
 # P-224 ECDSA (Go verifies it in certificate chains and OCSP); RustCrypto, pure Rust.
 p224 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+# TLS 1.0/1.1 and TLS 1.2 CBC suites for configurations that permit TLS 1.0/1.1 (ADR-030):
+# sans-I/O, no_std + alloc, forbids unsafe, no dependencies, no build script; Apache-2.0.
+# Pinned: a new crate, reviewed at this version (rust/research/legacy-tls.md).
+tlskit = "=0.1.0"
 
 [target.'cfg(windows)'.dependencies]
 # CryptoAPI chain building and SSL policy, which Go's crypto/x509 calls on windows

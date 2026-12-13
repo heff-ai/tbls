@@ -4,7 +4,7 @@
 //! scalar value alone and between two letters, 200,000 random strings over Latin, combining,
 //! Hebrew/Arabic, Hangul, space, compatibility and private-use characters): every
 //! error kind once per input length, plus every 600th case. The port must give the same output
-//! or error, or decline (characters whose NFKC tables differ between the two Unicode versions).
+//! or error (nothing is declined).
 
 use drivers_mongodb_rs::saslprep::{Failure, prepare};
 
@@ -17,8 +17,12 @@ fn saslprep_matches_xdg_stringprep() {
     let mut same = 0;
     for line in text.split('\n').filter(|l| !l.is_empty()) {
         let v: Vec<String> = serde_json::from_str(line).unwrap();
-        match prepare(&v[0]) {
+        // The DSN's strings carry Go's bytes (characters of the escape range escaped byte by
+        // byte, ADR-018), as the port's password does.
+        let input = schema_rs::gostr::from_go_bytes(v[0].as_bytes());
+        match prepare(&input) {
             Ok(o) => {
+                let o = String::from_utf8_lossy(&schema_rs::gostr::unescape(&o)).into_owned();
                 assert_eq!(
                     (o.as_str(), ""),
                     (v[1].as_str(), v[2].as_str()),

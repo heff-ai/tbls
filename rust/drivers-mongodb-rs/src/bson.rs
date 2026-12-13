@@ -111,8 +111,12 @@ pub fn take_go_bytes() -> bool {
 /// read get a text naming them.
 fn malformed(what: &str) -> Error {
     Error::Go(match what {
-        "truncated value" | "bad document length" | "document longer than its buffer"
-        | "bad string length" | "unterminated cstring" | "unknown element type"
+        "truncated value"
+        | "bad document length"
+        | "document longer than its buffer"
+        | "bad string length"
+        | "unterminated cstring"
+        | "unknown element type"
         | "negative binary length" => "too few bytes to read next component".to_string(),
         "document without terminator" | "document length mismatch" => {
             "document or array end is missing null byte".to_string()
@@ -1218,7 +1222,7 @@ pub fn as_int64_ok(v: &Bson) -> Option<i64> {
 /// Go's `int64(f)` on amd64 (CVTTSD2SQ): truncation, the "integer indefinite" value for NaN
 /// and out-of-range inputs.
 pub fn go_f64_to_i64(f: f64) -> i64 {
-    if f.is_nan() || f >= 9_223_372_036_854_775_808.0 || f < -9_223_372_036_854_775_808.0 {
+    if f.is_nan() || !(-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&f) {
         i64::MIN
     } else {
         f as i64

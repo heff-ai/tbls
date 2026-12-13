@@ -482,6 +482,18 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   change keep their values (Go's are reflect slots). Proof: `output-md-rs/tests/template_methods.rs`
   (15 Go cases) and the front door vs `./tbls` (same templates, ER-template renames, non-UTF-8
   ER images on 5 databases x svg/png/jpg).
+- Wave 11 P3 re-run (2026-12-13; ledger "P3 re-run"): re-scan found no Go fallback in the
+  output crates. The stopped run's regenerated user-template corpus showed Go's nil versus
+  empty slices in template data (now modeled: table templates' `Tables`/`Relations`,
+  filtered viewpoint schemas, groups) and an address-keyed record leaking between runs
+  (fixed: all such records end with the outermost `tmpl::Run`); `user_templates.rs` 0
+  mismatched, 0 Unsupported. **Cross-package (P1/P12):** the loader should call
+  `output_rs::tmpl::note_non_nil_slices(&s, NonNil{..})` before output (JSON `"tables": []`
+  / `"relations": []`; drivers: `Tables` for PostgreSQL, MySQL, SQLite, SQL Server, Spanner,
+  MongoDB, DynamoDB, BigQuery, Snowflake, `Relations` for the first five; after an
+  `include`/`exclude` that excluded a table also `column_relations`), and `out --viewpoint`
+  should call `note_viewpoint_schemas(&full_schema)`; until then an empty top-level slice
+  reads as nil (only `ne .X nil`, `eq .X .X` and `%#v` see it).
 
 ## User-configurable logging (ADR-019), 2026-12-10
 

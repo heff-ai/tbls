@@ -13,7 +13,7 @@
 {"file": "exp/f4cviewbad.db", "go": {"error": "no such column: zz"}, "verdict": "identical"}
 {"file": "exp/f4cvtab.db", "go": {"json_fnv": "2aa7a716d8b76cc6"}, "verdict": "identical"}
 {"file": "exp/f5cfgnokv.db", "go": {"error": "vtable constructor failed: f"}, "verdict": "identical"}
-{"file": "exp/f5cfgview.db", "go": {"json_fnv": "774820fd0d6b72b1"}, "verdict": "needs_approval"}
+{"file": "exp/f5cfgview.db", "go": {"json_fnv": "774820fd0d6b72b1"}, "verdict": "identical"}
 {"file": "exp/f5nocfg.db", "go": {"error": "vtable constructor failed: f"}, "verdict": "identical"}
 {"file": "exp/f5nocols.db", "go": {"error": "vtable constructor failed: f"}, "verdict": "identical"}
 {"file": "exp/f5v0.db", "go": {"error": "invalid fts5 file format (found 3, expected 4 or 5) - run 'rebuild'"}, "verdict": "identical"}

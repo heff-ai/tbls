@@ -11,7 +11,7 @@
 //! `output/json`, the MongoDB requests, every request the AWS endpoints received (byte for
 //! byte), and the final MONGODB-AWS payloads. The port must give the same; its payloads (and
 //! Go's) must carry the case's session token and be signed with the case's credentials.
-//! Cases in `aws/unsupported.txt` must be declined.
+//! Cases in `aws/unsupported.txt` (empty since 2026-12-13) must be declined.
 
 #[path = "support/aws.rs"]
 mod aws;

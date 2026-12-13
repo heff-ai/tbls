@@ -6,7 +6,7 @@
 //! Go from run to run, replaced by `<rtt>`), `output/json`, the column extras, and every
 //! request its application connections sent (normalized: session ids, nonces and cursor ids
 //! replaced). The port must give the same error or output and send the same requests;
-//! cases in `unsupported.txt` must be declined. MONGODB-AWS signatures are checked against
+//! cases in `unsupported.txt` (empty since 2026-12-13) must be declined. MONGODB-AWS signatures are checked against
 //! the final messages Go sent (`aws`: payload and server nonce).
 //!
 //! ADR-019: the port's handshake `client` document keeps `application`, `driver` and
@@ -104,7 +104,9 @@ fn norm_run(e: &str) -> String {
         let field = &rest[..n];
         // Only a local port (followed by "->") or a connection id is replaced.
         let replace = match p {
-            "127.0.0.1:" => rest[n..].starts_with("->") && field.bytes().all(|b| b.is_ascii_digit()),
+            "127.0.0.1:" => {
+                rest[n..].starts_with("->") && field.bytes().all(|b| b.is_ascii_digit())
+            }
             "[-" => field.bytes().all(|b| b.is_ascii_digit()),
             _ => true,
         };

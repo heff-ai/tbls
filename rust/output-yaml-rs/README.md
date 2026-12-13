@@ -86,6 +86,7 @@ goccy/go-yaml in Go, so a plain scalar gets U+FFFD per invalid byte and a quoted
 `out -t config`: the comment keys are Go's raw bytes, in Go's byte order (goccy sorts
 `map[string]V` keys as Go strings; such a map is encoded as an ordered struct), and a key or
 value that needs quoting is `strconv.Quote` of the bytes (`\xNN`, swapped in for the encoder's
-quoting of the escapes after encoding). `out -t yaml`: a quoted scalar outside a `MarshalYAML`
-value declines (none found). Proof: `drivers-sqlite-rs/tests/probes/bytes_probe.py`,
+quoting of the escapes after encoding). `out -t yaml`: a scalar outside a `MarshalYAML` value
+that goccy quotes is `strconv.Quote` of the bytes (`\xNN`), one it does not quote keeps the
+bytes (`lib::tests::bytes_outside_marshal_values_are_quoted_like_go`). Proof: `drivers-sqlite-rs/tests/probes/bytes_probe.py`,
 `bytes_adversarial.py`, `bytes_fuzz.py`; `tests/go_bytes.rs`.

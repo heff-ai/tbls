@@ -24,7 +24,8 @@ mod tests {
     use super::*;
     use schema_rs::{Schema, Table};
 
-    /// Deeply nested re-parse input is refused instead of overflowing the stack.
+    /// Deeply nested re-parse input gives goccy's error (Go's text, exit 1) without
+    /// overflowing the stack; never `Unsupported`.
     #[test]
     fn deep_reparse_does_not_crash() {
         for n in [150usize, 199, 250, 5000] {
@@ -36,7 +37,7 @@ mod tests {
                 ..Default::default()
             });
             let r = output_schema(&s);
-            assert!(r.is_ok() || matches!(r, Err(Error::Go(_)) | Err(Error::Unsupported(_))));
+            assert!(r.is_ok() || matches!(r, Err(Error::Go(_))), "{r:?}");
         }
     }
 

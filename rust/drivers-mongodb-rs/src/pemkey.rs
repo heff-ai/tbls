@@ -65,8 +65,8 @@ impl Cipher {
         ) -> Result<Vec<u8>> {
             // The key is derived at the cipher's key size and every chunk is a whole block
             // (the callers check the IV and data lengths): these errors cannot occur.
-            let c = C::new_from_slice(key)
-                .map_err(|_| go("internal error: block cipher key size"))?;
+            let c =
+                C::new_from_slice(key).map_err(|_| go("internal error: block cipher key size"))?;
             let bs = iv.len();
             let mut out = Vec::with_capacity(data.len());
             let mut prev = iv.to_vec();
@@ -755,7 +755,12 @@ fn rsa_key(der: &[u8]) -> Result<Option<Vec<u8>>> {
     };
     let big = |b: &[u8]| BigUint::from_bytes_be(b);
     let one = BigUint::from(1u8);
-    let (bn, bd, bp, bq) = (big(&n.magnitude), big(&d.magnitude), big(&p.magnitude), big(&q.magnitude));
+    let (bn, bd, bp, bq) = (
+        big(&n.magnitude),
+        big(&d.magnitude),
+        big(&p.magnitude),
+        big(&q.magnitude),
+    );
     if !extra.is_empty() {
         // precomputeLegacy: NewPrivateKeyWithoutCRT (checkPublicKey, d < N; no further
         // checks for multi-prime keys), every prime > 1, the CRT inverses must exist.
@@ -1026,6 +1031,44 @@ pub fn pem_encode(type_: &str, bytes: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// X25519, seed-only ML-DSA and P-224 keys parse and are re-marshaled as Go's
+    /// `x509.MarshalPKCS8PrivateKey` writes them; other ML-DSA forms fail as in Go.
+    #[test]
+    fn x25519_mldsa_p224_like_go() {
+        let pkcs8 = |oid: &[u32], params: &[u8], key: &[u8]| {
+            let mut alg = oid_der(oid);
+            alg.extend_from_slice(params);
+            write::seq(&[
+                &write::uint(&[]),
+                &write::tlv(0x30, &alg),
+                &write::tlv(0x04, key),
+            ])
+        };
+        let x = pkcs8(OID_X25519, &[], &write::tlv(0x04, &[7u8; 32]));
+        assert_eq!(parse_pkcs8_key(&x).unwrap(), Some(x.clone()));
+        assert_eq!(
+            parse_pkcs8_key(&pkcs8(OID_X25519, &[], &write::tlv(0x04, &[7u8; 31]))).unwrap(),
+            None
+        );
+        let mldsa: &[u32] = &[2, 16, 840, 1, 101, 3, 4, 3, 18];
+        let mut seed = vec![0x80, 32];
+        seed.extend([9u8; 32]);
+        let m = pkcs8(mldsa, &[], &seed);
+        assert_eq!(parse_pkcs8_key(&m).unwrap(), Some(m.clone()));
+        // Expanded keys and both forms are not supported by Go either.
+        assert_eq!(
+            parse_pkcs8_key(&pkcs8(mldsa, &[], &write::tlv(0x04, &[1; 32]))).unwrap(),
+            None
+        );
+        // P-224: the public key is derived and written as Go does.
+        let mut k = vec![0u8; 27];
+        k.push(5);
+        let ec = write::seq(&[&write::tlv(0x02, &[1]), &write::tlv(0x04, &k)]);
+        let p = pkcs8(OID_EC, &oid_der(OID_P224), &ec);
+        let out = parse_pkcs8_key(&p).unwrap().expect("a P-224 key");
+        assert!(out.len() > p.len(), "public key added");
+    }
 
     #[test]
     fn hex_texts() {

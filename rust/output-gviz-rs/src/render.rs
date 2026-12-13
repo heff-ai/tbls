@@ -147,7 +147,7 @@ pub fn render_svg(dot: &str) -> Result<String> {
 /// SVG is `graphviz_pure::render_dot(dot, "dot", "svg")`'s).
 pub fn render_svg_with(dot: &str, fix_labels: bool) -> Result<String> {
     let (r, _) = svg_decoded(&Decoded::from_text(dot), fix_labels);
-    r.map(|s| text(s))
+    r.map(text)
 }
 
 /// The SVG of a decoded DOT (graphviz-pure's decoded form: raw bytes as U+10FF00 + byte), and

@@ -22,6 +22,7 @@
 #![forbid(unsafe_code)]
 
 pub mod azuread;
+mod cbt;
 mod connect;
 mod cp;
 /// The `ddl/` port (`rust/ddl-rs/src/port.rs`), compiled here rather than linked through the

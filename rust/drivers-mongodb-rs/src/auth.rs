@@ -19,7 +19,6 @@ use crate::wire::{CmdResult, CommandError};
 /// added by the caller).
 pub type Send<'a> = dyn FnMut(&str, Document) -> Result<CmdResult> + 'a;
 
-
 use crate::client::random_bytes;
 
 /// `newError(err, mech)`: `unable to authenticate using mechanism "M": <err>`.
@@ -467,29 +466,44 @@ fn idp_get(
             resp.status_code
         )));
     }
-    Ok(read_body(&mut resp.body, json))
+    Ok(read_body(&mut resp, json))
 }
 
-/// Read a response body to its end (`json`: only until its first JSON value is complete or
-/// malformed, as `json.NewDecoder(body).Decode` stops reading): the bytes read before an
-/// error, and the error.
-pub(crate) fn read_body(body: &mut gohttp::http::Body, json: bool) -> (Vec<u8>, Option<Error>) {
+/// Read a response body to its end: the bytes read before an error, and the error. With
+/// `json`, as `json.NewDecoder(body).Decode` reads: once the first JSON value is complete (or
+/// malformed) reading stops unless the rest of the body is due at once (Go's last read of a
+/// body whose length is reached returns its EOF too, which frees the connection); a body that
+/// promises more bytes than it sent is not waited for.
+pub(crate) fn read_body(resp: &mut gohttp::http::Response, json: bool) -> (Vec<u8>, Option<Error>) {
     use std::io::Read;
     let mut out = Vec::new();
     let mut buf = [0u8; 8192];
+    let mut done = false;
     loop {
-        match body.read(&mut buf) {
+        match resp.body.read(&mut buf) {
             Ok(0) => return (out, None),
             Ok(n) => {
                 out.extend_from_slice(buf.get(..n).unwrap_or_default());
-                if json {
+                if json && !done {
                     match gcpauth::gojson::decoder_first_value(&out) {
                         Err(t) if t == "unexpected EOF" || t == "EOF" => {}
-                        _ => return (out, None),
+                        _ => {
+                            done = true;
+                            let short = resp.content_length >= 0
+                                && !resp.uncompressed
+                                && i64::try_from(out.len()).unwrap_or(i64::MAX)
+                                    < resp.content_length;
+                            if short {
+                                return (out, None);
+                            }
+                        }
                     }
                 }
             }
             Err(e) => {
+                if done {
+                    return (out, None);
+                }
                 return (
                     out,
                     Some(crate::options::from_gohttp(gohttp::tls::go_error_of(&e))),
@@ -524,10 +538,10 @@ fn azure_token(body: &[u8], read_err: Option<Error>) -> Result<String> {
     let rec = match gcpauth::gojson::decoder_decode_struct(body, &AZURE_REPLY) {
         Ok(r) => r,
         Err(DecodeError::Go(t) | DecodeError::Unsupported(t)) => {
-            if t == "unexpected EOF" || t == "EOF" {
-                if let Some(e) = read_err {
-                    return Err(e);
-                }
+            if (t == "unexpected EOF" || t == "EOF")
+                && let Some(e) = read_err
+            {
+                return Err(e);
             }
             return Err(Error::Go(t));
         }
@@ -876,6 +890,110 @@ fn sign(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Go 1.27's `json.NewDecoder(...).Decode` into the Azure reply struct (probe run
+    /// 2026-12-13): the token, or the error text.
+    #[test]
+    fn azure_replies_like_go() {
+        let ok = |b: &str| azure_token(b.as_bytes(), None).unwrap();
+        let err = |b: &str| match azure_token(b.as_bytes(), None) {
+            Err(Error::Go(t)) => t,
+            other => panic!("{b}: {other:?}"),
+        };
+        assert_eq!(ok(r#"{"access_token":"a","expires_on":"123"}"#), "a");
+        assert_eq!(ok(r#"{"access_token":"a","expires_on":"null"}"#), "a");
+        assert_eq!(ok(r#"{"access_token":"a","expires_on":null}"#), "a");
+        assert_eq!(ok(r#"{"access_token":"a","expires_on":"+1"}"#), "a");
+        assert_eq!(ok(r#"{"access_token":"a","expires_on":"01"}"#), "a");
+        assert_eq!(ok(r#"{"access_token":"a","expires_on":"-0"}"#), "a");
+        assert_eq!(ok(r#"{"ACCESS_TOKEN":"b","Expires_On":"5"}"#), "b");
+        assert_eq!(ok(r#"{"access_token":"a","expires_on":"1"} trailing"#), "a");
+        assert_eq!(ok("null"), "");
+        let t = "json: cannot unmarshal number";
+        assert_eq!(
+            err(r#"{"access_token":"a","expires_on":123}"#),
+            format!("{t} into Go struct field .expires_on of type int64")
+        );
+        assert_eq!(
+            err(r#"{"access_token":"a","expires_on":" 1"}"#),
+            format!("{t}  1 into Go struct field .expires_on of type int64")
+        );
+        assert_eq!(
+            err(r#"{"access_token":"a","expires_on":"1e3"}"#),
+            format!("{t} 1e3 into Go struct field .expires_on of type int64")
+        );
+        assert_eq!(
+            err(r#"{"access_token":"a","expires_on":""}"#),
+            format!("{t}  into Go struct field .expires_on of type int64")
+        );
+        assert_eq!(
+            err(r#"{"access_token":"a","expires_on":true}"#),
+            "json: cannot unmarshal bool into Go struct field .expires_on of type int64"
+        );
+        assert_eq!(
+            err(r#"{"access_token":1}"#),
+            "json: cannot unmarshal number into Go struct field .access_token of type string"
+        );
+        // A read error matters only when the decoder needs more bytes.
+        let read = || Some(Error::Go("unexpected EOF".to_string()));
+        assert_eq!(
+            azure_token(br#"{"access_token":"a"}"#, read()).unwrap(),
+            "a"
+        );
+        assert!(
+            matches!(azure_token(br#"{"access_"#, read()), Err(Error::Go(t)) if t == "unexpected EOF")
+        );
+    }
+
+    /// `bson.Unmarshal` into `serverMessage` (probe run 2026-12-13).
+    #[test]
+    fn aws_server_message_like_go() {
+        let mut c = AwsConversation {
+            state: 1,
+            nonce: vec![1; 32],
+            credentials: AwsCredentials::new(
+                AwsValue::new("AKIDTEST", "secret", ""),
+                AwsHttp::new(awscore::env::Env::process(&[])),
+            ),
+        };
+        let msg = |d: Document| encode_document(&d).unwrap();
+        let err = |c: &mut AwsConversation, d: Document| match c.final_msg(&msg(d)) {
+            Err(Error::Go(t)) => t,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            err(&mut c, Document::new().with("s", Bson::Int32(1))),
+            "error decoding key s: cannot decode 32-bit integer into a Binary"
+        );
+        assert_eq!(
+            err(
+                &mut c,
+                Document::new()
+                    .with("s", Bson::Binary(0, vec![1]))
+                    .with("h", Bson::Int32(3))
+            ),
+            "error decoding key h: cannot decode 32-bit integer into a string type"
+        );
+        assert_eq!(
+            err(
+                &mut c,
+                Document::new().with("S", Bson::String(b"x".to_vec()))
+            ),
+            "error decoding key S: cannot decode string into a Binary"
+        );
+        // A host that is not UTF-8 is a Go string of those bytes: the checks run on it.
+        let mut nonce = vec![1; 32];
+        nonce.extend([2; 32]);
+        assert_eq!(
+            err(
+                &mut c,
+                Document::new()
+                    .with("s", Bson::Binary(0, nonce))
+                    .with("h", Bson::String(b"sts..\xff".to_vec()))
+            ),
+            "invalid STS host: empty part"
+        );
+    }
 
     #[test]
     fn regions() {

@@ -397,7 +397,10 @@ fn collection_info(v: &Bson) -> Result<()> {
                 other => {
                     return Err(key_error(
                         "info.uuid",
-                        &format!("cannot decode {} into a Binary", crate::bson::type_name(other)),
+                        &format!(
+                            "cannot decode {} into a Binary",
+                            crate::bson::type_name(other)
+                        ),
                     ));
                 }
             },
@@ -689,16 +692,12 @@ mod tests {
                 .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
                 .collect();
             let got = match kind {
-                "raw" => format!(
-                    "OK {}",
-                    crate::bson::raw_document_string(&bytes).unwrap()
-                ),
+                "raw" => format!("OK {}", crate::bson::raw_document_string(&bytes).unwrap()),
                 _ => {
                     let d = crate::bson::decode_document(&bytes).unwrap();
                     let r = if kind == "coll" {
-                        collection_spec(&d).map(|(name, typ)| {
-                            format!("OK name={} type={}", q(&name), q(&typ))
-                        })
+                        collection_spec(&d)
+                            .map(|(name, typ)| format!("OK name={} type={}", q(&name), q(&typ)))
                     } else {
                         index_spec(&d).map(|s| {
                             let u = s.unique.map_or("nil".to_string(), |b| b.to_string());

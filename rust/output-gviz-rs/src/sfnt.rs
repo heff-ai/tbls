@@ -98,7 +98,7 @@ struct Tables {
 
 /// The cmap lookup Go builds (`glyphIndexFunc`).
 enum Cmap {
-    Format0([u8; 256]),
+    Format0(Box<[u8; 256]>),
     Format4 {
         entries: Vec<(u16, u16, u16, u16)>,
         indexes_base: u32,
@@ -352,7 +352,7 @@ fn parse_cmap(f: &Font<'_>) -> Result<Cmap> {
             let buf = f.src.view(base + i64::from(offset), i64::from(length))?;
             let mut table = [0u8; 256];
             table.copy_from_slice(&buf[6..262]);
-            Ok(Cmap::Format0(table))
+            Ok(Cmap::Format0(Box::new(table)))
         }
         4 => {
             if offset.wrapping_add(14) > t.length {

@@ -140,7 +140,8 @@ pub fn real_to_i64(r: f64) -> i64 {
 pub fn real_same_as_int(r: f64, i: i64) -> bool {
     let r2 = i as f64;
     r == 0.0
-        || (r.to_bits() == r2.to_bits() && (-2_251_799_813_685_248..2_251_799_813_685_248).contains(&i))
+        || (r.to_bits() == r2.to_bits()
+            && (-2_251_799_813_685_248..2_251_799_813_685_248).contains(&i))
 }
 
 pub fn is_space(c: u8) -> bool {
@@ -240,7 +241,7 @@ pub fn atof(b: &[u8]) -> (i32, f64) {
         m_state |= 4;
         0.0
     } else {
-        format!("{s}e{d}").parse::<f64>().unwrap_or(0.0)
+        super::fp::fp10convert2(s, d)
     };
     if neg {
         r = -r;
@@ -586,8 +587,9 @@ pub fn arith(op: u8, a: &V, b: &V) -> V {
             ra / rb
         }
         _ => {
-            let ia = x.as_int();
-            let ib = y.as_int();
+            // sqlite3VdbeIntValue of the operands as they were (TEXT '1e2' is 1).
+            let ia = a.as_int();
+            let ib = b.as_int();
             if ib == 0 {
                 return V::Null;
             }

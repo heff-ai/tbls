@@ -23,7 +23,7 @@ pub fn check_size(n: usize) -> Result<(), Error> {
 }
 
 pub fn unhex_bytes(h: &[u8]) -> Option<Vec<u8>> {
-    if h.len() % 2 != 0 {
+    if !h.len().is_multiple_of(2) {
         return None;
     }
     let d = |c: u8| -> Option<u8> { (c as char).to_digit(16).map(|x| x as u8) };
@@ -150,7 +150,12 @@ fn pattern_compare(pat: &[u8], s: &[u8], info: &CompareInfo, match_other: u32) -
                     // "[...]" right after "*".
                     let back = p - 1;
                     while z < s.len() && s.get(z) != Some(&0) {
-                        let r = pattern_compare(pat.get(back..).unwrap_or_default(), s.get(z..).unwrap_or_default(), info, match_other);
+                        let r = pattern_compare(
+                            pat.get(back..).unwrap_or_default(),
+                            s.get(z..).unwrap_or_default(),
+                            info,
+                            match_other,
+                        );
                         if r != NO_MATCH {
                             return r;
                         }
@@ -167,7 +172,10 @@ fn pattern_compare(pat: &[u8], s: &[u8], info: &CompareInfo, match_other: u32) -
             }
             if c < 0x80 {
                 let stop: Vec<u8> = if info.no_case {
-                    vec![(c as u8).to_ascii_uppercase(), (c as u8).to_ascii_lowercase()]
+                    vec![
+                        (c as u8).to_ascii_uppercase(),
+                        (c as u8).to_ascii_lowercase(),
+                    ]
                 } else {
                     vec![c as u8]
                 };
@@ -179,7 +187,12 @@ fn pattern_compare(pat: &[u8], s: &[u8], info: &CompareInfo, match_other: u32) -
                         break;
                     }
                     z += 1;
-                    let r = pattern_compare(pat.get(p..).unwrap_or_default(), s.get(z..).unwrap_or_default(), info, match_other);
+                    let r = pattern_compare(
+                        pat.get(p..).unwrap_or_default(),
+                        s.get(z..).unwrap_or_default(),
+                        info,
+                        match_other,
+                    );
                     if r != NO_MATCH {
                         return r;
                     }
@@ -193,7 +206,12 @@ fn pattern_compare(pat: &[u8], s: &[u8], info: &CompareInfo, match_other: u32) -
                     if c2 != c {
                         continue;
                     }
-                    let r = pattern_compare(pat.get(p..).unwrap_or_default(), s.get(z..).unwrap_or_default(), info, match_other);
+                    let r = pattern_compare(
+                        pat.get(p..).unwrap_or_default(),
+                        s.get(z..).unwrap_or_default(),
+                        info,
+                        match_other,
+                    );
                     if r != NO_MATCH {
                         return r;
                     }
@@ -361,44 +379,7 @@ pub fn fp_decode(r: f64, i_round: i32, mx_round: i32) -> Fp {
     } else {
         i64::from(i_round) + 1
     };
-    // sqlite3Fp2Convert10: D = value * 10^p with p = nd - 1 - pwr2to10(e + 63), truncated
-    // (rounded half up for 18 digits); D has nd or nd + 1 digits.
-    let bits = a.to_bits();
-    let be = ((bits >> 52) & 0x7ff) as i64;
-    let e2 = if be == 0 {
-        let frac = bits & 0x000f_ffff_ffff_ffff;
-        -1074 - i64::from(frac.leading_zeros())
-    } else {
-        be - 1086
-    };
-    let pwr2to10 = |x: i64| (x * 78913) >> 18;
-    let p = nd - 1 - pwr2to10(e2 + 63);
-    let full = format!("{a:.60e}");
-    let (m, ex) = full.split_once('e').unwrap_or((&full, "0"));
-    let all: Vec<u8> = m.bytes().filter(u8::is_ascii_digit).collect();
-    let big_e: i64 = ex.parse().unwrap_or(0);
-    let k = usize::try_from(big_e + p + 1).unwrap_or(1).max(1);
-    let mut z: Vec<u8> = all.iter().take(k).copied().collect();
-    let mut idp = (big_e + 1) as i32;
-    if nd == 18 && all.get(k).is_some_and(|&c| c >= b'5') {
-        let mut j = z.len();
-        loop {
-            if j == 0 {
-                z.insert(0, b'1');
-                z.pop();
-                idp += 1;
-                break;
-            }
-            j -= 1;
-            if let Some(c) = z.get_mut(j) {
-                if *c < b'9' {
-                    *c += 1;
-                    break;
-                }
-                *c = b'0';
-            }
-        }
-    }
+    let (mut z, mut idp) = super::fp::decimal_digits(a, nd as i32);
     let mut n = z.len() as i32;
     let mut i_round = i_round;
     if i_round <= 0 {
@@ -416,7 +397,8 @@ pub fn fp_decode(r: f64, i_round: i32, mx_round: i32) -> Fp {
             i_round = mx_round;
         }
         if i_round == 17 {
-            let value = |v2: u64, p: i32| -> f64 { format!("{v2}e{p}").parse::<f64>().unwrap_or(f64::NAN) };
+            let value =
+                |v2: u64, p: i32| -> f64 { format!("{v2}e{p}").parse::<f64>().unwrap_or(f64::NAN) };
             let exp = idp - n;
             if at(&z, 15) == b'9' && at(&z, 14) == b'9' {
                 let mut jj = 14;
@@ -426,7 +408,10 @@ pub fn fp_decode(r: f64, i_round: i32, mx_round: i32) -> Fp {
                 let v2 = if jj == 0 {
                     1
                 } else {
-                    z.iter().take(jj as usize).fold(0u64, |v, c| v * 10 + u64::from(c - b'0')) + 1
+                    z.iter()
+                        .take(jj as usize)
+                        .fold(0u64, |v, c| v * 10 + u64::from(c - b'0'))
+                        + 1
                 };
                 if a == value(v2, exp + n - jj) {
                     i_round = jj + 1;
@@ -436,7 +421,10 @@ pub fn fp_decode(r: f64, i_round: i32, mx_round: i32) -> Fp {
                 while jj > 1 && at(&z, jj - 1) == b'0' {
                     jj -= 1;
                 }
-                let v2 = z.iter().take(jj as usize).fold(0u64, |v, c| v * 10 + u64::from(c - b'0'));
+                let v2 = z
+                    .iter()
+                    .take(jj as usize)
+                    .fold(0u64, |v, c| v * 10 + u64::from(c - b'0'));
                 if a == value(v2, exp + n - jj) {
                     i_round = jj + 1;
                 }
@@ -594,7 +582,11 @@ fn fmt_float(
     if precision > 0 {
         let nn = (n - j).min(precision);
         if nn > 0 {
-            buf.extend_from_slice(digits.get(j as usize..(j + nn) as usize).unwrap_or_default());
+            buf.extend_from_slice(
+                digits
+                    .get(j as usize..(j + nn) as usize)
+                    .unwrap_or_default(),
+            );
             precision -= nn;
         }
         if precision > 0 && !flag_rtz {
@@ -807,7 +799,13 @@ fn printf(args: &[V]) -> Result<V, Error> {
                         _ => {}
                     }
                 }
-                let prefix = if neg { Some(b'-') } else if t == b'd' || t == b'i' { f.prefix } else { None };
+                let prefix = if neg {
+                    Some(b'-')
+                } else if t == b'd' || t == b'i' {
+                    f.prefix
+                } else {
+                    None
+                };
                 if let Some(p) = prefix {
                     digits.push(p);
                 }
@@ -832,8 +830,10 @@ fn printf(args: &[V]) -> Result<V, Error> {
             b'c' => {
                 let s = next_arg().and_then(|v| v.as_text()).unwrap_or_default();
                 let s = cstr(&s);
-                let mut ch: Vec<u8> = Vec::new();
+                // A NULL or empty argument is one NUL byte.
+                let mut ch: Vec<u8> = vec![0];
                 if let Some(&b0) = s.first() {
+                    ch.clear();
                     ch.push(b0);
                     if b0 >= 0xc0 {
                         for &b in s.iter().skip(1) {
@@ -846,7 +846,10 @@ fn printf(args: &[V]) -> Result<V, Error> {
                 }
                 let reps = precision.unwrap_or(1).max(0) as usize;
                 let mut b = Vec::new();
-                for _ in 0..reps.max(1).min(if precision == Some(0) { 0 } else { usize::MAX }) {
+                for _ in 0..reps
+                    .max(1)
+                    .min(if precision == Some(0) { 0 } else { usize::MAX })
+                {
                     b.extend_from_slice(&ch);
                 }
                 check_size(b.len())?;
@@ -929,6 +932,17 @@ fn printf(args: &[V]) -> Result<V, Error> {
     Ok(V::Text(out))
 }
 
+/// `vdbeMemRenderNum` of a REAL: `%!.17g` (NaN and infinities as `NaN`, `Inf`, `-Inf`).
+pub fn render_real(r: f64) -> String {
+    let mut out = Vec::new();
+    let f = Flags {
+        altform2: true,
+        ..Default::default()
+    };
+    fmt_float(&mut out, r, b'g', Some(17), 0, &f, false);
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn round(args: &[V]) -> V {
     let mut n: i64 = 0;
     if let Some(a) = args.get(1) {
@@ -937,7 +951,9 @@ fn round(args: &[V]) -> V {
         }
         n = a.as_int().clamp(0, 30);
     }
-    let Some(x) = args.first() else { return V::Null };
+    let Some(x) = args.first() else {
+        return V::Null;
+    };
     if x.is_null() {
         return V::Null;
     }
@@ -1013,11 +1029,17 @@ fn trim(args: &[V], left: bool, right: bool) -> V {
 }
 
 fn substr(args: &[V]) -> V {
-    let Some(x) = args.first() else { return V::Null };
+    let Some(x) = args.first() else {
+        return V::Null;
+    };
     let p1v = args.get(1).cloned().unwrap_or(V::Null);
     let mut p1 = p1v.as_int();
     let is_blob = matches!(x, V::Blob(_));
     let Some(z) = x.as_text() else { return V::Null };
+    if is_blob && z.is_empty() {
+        // sqlite3_value_blob of an empty BLOB is a NULL pointer.
+        return V::Null;
+    }
     let mut len: i64 = 0;
     if is_blob {
         len = z.len() as i64;
@@ -1120,6 +1142,14 @@ fn quote(v: &V) -> V {
     V::Text(match v {
         V::Null => b"NULL".to_vec(),
         V::Int(i) => i.to_string().into_bytes(),
+        // "%!0.17g": the zero-pad flag renders an infinity as 9.0e+999.
+        V::Real(r) if r.is_infinite() => {
+            if *r < 0.0 {
+                b"-9.0e+999".to_vec()
+            } else {
+                b"9.0e+999".to_vec()
+            }
+        }
         V::Real(r) => crate::text::real_text(*r).into_bytes(),
         V::Blob(b) => {
             let mut o = b"X'".to_vec();
@@ -1167,7 +1197,11 @@ pub fn scalar(
             let mut o = Vec::new();
             for v in a {
                 let x = v.as_int();
-                let x = if !(0..=0x10ffff).contains(&x) { 0xfffd } else { x };
+                let x = if !(0..=0x10ffff).contains(&x) {
+                    0xfffd
+                } else {
+                    x
+                };
                 encode_utf8((x & 0x1fffff) as u32, &mut o);
             }
             V::Text(o)
@@ -1267,7 +1301,9 @@ pub fn scalar(
             let c = coll();
             let mut best = 0usize;
             for i in 1..a.len() {
-                let (Some(b), Some(x)) = (a.get(best), a.get(i)) else { break };
+                let (Some(b), Some(x)) = (a.get(best), a.get(i)) else {
+                    break;
+                };
                 let o = mem_compare(b, x, c);
                 let take = if name == "min" {
                     o != Ordering::Less
@@ -1305,8 +1341,8 @@ pub fn scalar(
             let (Some(s), Some(p)) = (arg(0).as_text(), arg(1).as_text()) else {
                 return Ok(V::Null);
             };
-            if p.is_empty() {
-                return Ok(arg(0));
+            if p.first().is_none_or(|&c| c == 0) {
+                return Ok(V::Text(s));
             }
             let Some(r) = arg(2).as_text() else {
                 return Ok(V::Null);
@@ -1580,7 +1616,9 @@ pub fn aggregate(name: &str, nargs: usize, rows: &[Vec<V>], coll: Coll) -> Resul
         "group_concat" | "string_agg" => {
             let mut out: Option<Vec<u8>> = None;
             for r in rows {
-                let Some(t) = first(r).as_text() else { continue };
+                let Some(t) = first(r).as_text() else {
+                    continue;
+                };
                 match &mut out {
                     None => out = Some(t),
                     Some(o) => {
@@ -1603,4 +1641,3 @@ pub fn aggregate(name: &str, nargs: usize, rows: &[Vec<V>], coll: Coll) -> Resul
         other => return Err(unsupported(format!("the aggregate {other}()"))),
     })
 }
-

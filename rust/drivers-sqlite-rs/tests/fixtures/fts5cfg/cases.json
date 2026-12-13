@@ -745,6 +745,103 @@
 "CREATE VIEW f_config AS SELECT 'version' AS k, 4 + count(*) AS v FROM fts3tokenize('simple')"
 ],
 [
+"c_real_render",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE (9223372036854775807 * 123456789012) || '' WHEN '1.1386878955331607e+30' THEN 4 WHEN '1.1386878955331608e+30' THEN 5 ELSE 3 END AS v"
+],
+[
+"c_substr_big",
+"CREATE VIEW f_config AS SELECT 'version' AS k, 4 + 10 * length(substr('0', -9223372036854775806)) AS v"
+],
+[
+"c_and_value",
+"CREATE VIEW f_config AS SELECT 'version' AS k, 4 + (0 AND abs(-9223372036854775807-1)) AS v"
+],
+[
+"c_and_cond",
+"CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v WHERE 0 AND abs(-9223372036854775807-1)"
+],
+[
+"c_between_value",
+"CREATE VIEW f_config AS SELECT 'version' AS k, 4 + (5 BETWEEN 9 AND abs(-9223372036854775807-1)) AS v"
+],
+[
+"c_atof",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN '3500000000000000.2500001' + 0 = 3500000000000000.0 THEN 4 ELSE 3 END AS v"
+],
+[
+"u16_view",
+"PRAGMA encoding='UTF-16le'; CREATE VIRTUAL TABLE f USING fts5(a,b); DROP TABLE f_config; CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v",
+0
+],
+[
+"s_nested_join",
+"CREATE TABLE a(id,k); CREATE TABLE b(id,v); CREATE TABLE c(id); INSERT INTO a VALUES(1,'version'); INSERT INTO b VALUES(1,4); INSERT INTO c VALUES(1); CREATE VIEW f_config AS SELECT k, v FROM c JOIN (a JOIN b USING(id)) USING (id)"
+],
+[
+"s_group_order",
+"CREATE TABLE kv(k,v); INSERT INTO kv VALUES('version',4),('version',5),('x',1); CREATE VIEW f_config AS SELECT k, max(v) AS v FROM kv GROUP BY k ORDER BY v DESC"
+],
+[
+"s_join_filter_perm",
+"CREATE TABLE a(k,x); CREATE TABLE b(v,y); INSERT INTO a VALUES('version',1),('version',2); INSERT INTO b VALUES(4,1),(9,2),(5,1); CREATE VIEW f_config AS SELECT k, v FROM a, b WHERE a.x = b.y"
+],
+[
+"s_join_filter_same",
+"CREATE TABLE a(k,x); CREATE TABLE b(v,y); INSERT INTO a VALUES('version',1),('x',2); INSERT INTO b VALUES(9,2),(5,1); CREATE VIEW f_config AS SELECT k, v FROM a, b WHERE a.x = b.y"
+],
+[
+"s_subq_order",
+"CREATE VIEW f_config AS SELECT * FROM (SELECT 'version' AS k, column1 AS v FROM (VALUES(9),(4)) ORDER BY 2 DESC)"
+],
+[
+"s_subq_order_join",
+"CREATE TABLE one(x); INSERT INTO one VALUES(1); CREATE VIEW f_config AS SELECT k, v FROM one, (SELECT 'version' AS k, column1 AS v FROM (VALUES(9),(4)) ORDER BY 2 DESC)"
+],
+[
+"s_subq_order_agg",
+"CREATE VIEW f_config AS SELECT 'version' AS k, group_concat(v, '') AS v FROM (SELECT column1 AS v FROM (VALUES(1),(4)) ORDER BY 1 DESC)"
+],
+[
+"s_limit_subq",
+"CREATE VIEW f_config AS SELECT * FROM (SELECT 'version' AS k, column1 AS v FROM (VALUES(9),(4),(7)) LIMIT 2) ORDER BY v DESC"
+],
+[
+"s_case_aff",
+"CREATE TABLE kv(k TEXT, v TEXT); INSERT INTO kv VALUES('version','04'); CREATE VIEW f_config AS SELECT k, CASE v WHEN 4 THEN 4 ELSE 3 END AS v FROM kv"
+],
+[
+"s_in_aff",
+"CREATE TABLE kv(k TEXT, v INTEGER); INSERT INTO kv VALUES('version',4); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v IN ('4', '5')"
+],
+[
+"s_in_aff_text",
+"CREATE TABLE kv(k TEXT, v TEXT); INSERT INTO kv VALUES('version','4'); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v IN (4, 5)"
+],
+[
+"s_view_colnames",
+"CREATE TABLE kv(a, b); INSERT INTO kv VALUES('version', 4); CREATE VIEW f_config(k, v) AS SELECT * FROM kv"
+],
+[
+"s_union_order_limit",
+"CREATE VIEW f_config(k, v) AS SELECT 'version', 9 UNION ALL SELECT 'version', 4 ORDER BY 2 LIMIT 1"
+],
+[
+"s_rec_union_dedupe",
+"CREATE VIEW f_config AS WITH RECURSIVE r(x) AS (SELECT 2 UNION SELECT (x * 2) % 7 FROM r) SELECT 'version' AS k, count(*) AS v FROM r"
+],
+[
+"s_date",
+"CREATE VIEW f_config AS SELECT 'version' AS k, strftime('%d', '2024-01-04') AS v"
+],
+[
+"s_right_unmatched_order",
+"CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(1, 'version'); INSERT INTO b VALUES(1, 9), (2, 4); CREATE VIEW f_config AS SELECT coalesce(a.k, 'version') AS k, b.v FROM a RIGHT JOIN b ON a.id = b.id"
+],
+[
+"s_left_two",
+"CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(1, 'version'), (2, 'version'); INSERT INTO b VALUES(1, 9); CREATE VIEW f_config AS SELECT k, ifnull(v, 4) AS v FROM a LEFT JOIN b USING(id)"
+],
+[
 "pl_index",
 "CREATE TABLE kv(k, v); CREATE INDEX kv_v ON kv(v DESC); INSERT INTO kv VALUES('version', 4), ('version', 9); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v > 0"
 ],

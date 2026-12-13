@@ -280,8 +280,8 @@ pub fn dial(
         if cfg.server_name.is_empty() {
             cfg.server_name = tls_server_name(addr);
         }
-        let conn = gohttp::tls::client_detailed(unix, &cfg, deadline)
-            .map_err(|h| from_gohttp(h.error))?;
+        let conn =
+            gohttp::tls::client_detailed(unix, &cfg, deadline).map_err(|h| from_gohttp(h.error))?;
         if !cfg.insecure_skip_verify {
             verify_ocsp(tls, &conn.verified_chains(), &conn.ocsp_response())?;
         }
@@ -504,7 +504,10 @@ impl Conn {
     }
 
     fn write_all(&mut self, msg: &[u8]) -> Result<()> {
-        let r = self.stream.write_all(msg).and_then(|()| self.stream.flush());
+        let r = self
+            .stream
+            .write_all(msg)
+            .and_then(|()| self.stream.flush());
         if let Err(e) = r {
             let t = self.transform("write", &e);
             return Err(self.conn_error("unable to write wire message to network", &t));
@@ -517,7 +520,13 @@ impl Conn {
         let mut n = 0;
         while n < buf.len() {
             match self.stream.read(&mut buf[n..]) {
-                Ok(0) => return Err(if n == 0 { Short::Eof } else { Short::Unexpected }),
+                Ok(0) => {
+                    return Err(if n == 0 {
+                        Short::Eof
+                    } else {
+                        Short::Unexpected
+                    });
+                }
                 Ok(k) => n += k,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(e) => return Err(Short::Io(e)),
@@ -668,7 +677,9 @@ impl Conn {
 /// A message length as the wire's int32. A command over 2 GiB cannot be built: Go's
 /// `bsoncore` document builder fails first with the same text.
 fn len_i32(n: usize) -> Result<i32> {
-    i32::try_from(n).map_err(|_| Error::Go("document size (2147483648) is larger than the maximum size (2147483647)".into()))
+    i32::try_from(n).map_err(|_| {
+        Error::Go("document size (2147483648) is larger than the maximum size (2147483647)".into())
+    })
 }
 
 /// `wiremessage.OpCode.String()`.
@@ -834,6 +845,8 @@ pub fn topology_version_of(v: &Bson) -> Option<TopologyVersion> {
 /// `ok` check of mongo-go-driver's `ExtractErrorFromServerResponse` (the plain command
 /// errors): every element is visited in order, a later `errmsg` / `codeName` / `code`
 /// (Int32 only) of the right type overrides an earlier one, `errorLabels` arrays add up.
+// The server error is returned whole (its reply, labels and texts), as Go's driver.Error is.
+#[allow(clippy::result_large_err)]
 pub fn check_ok(reply: Document) -> CmdResult {
     let (mut ok, mut code, mut code_name, mut message) = (false, 0, String::new(), String::new());
     let mut labels = Vec::new();

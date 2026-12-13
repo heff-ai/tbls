@@ -8,7 +8,9 @@ use schema_rs::Result;
 /// as `schema_rs::gostr` escapes (ADR-018); quoted with Go 1.27.3's printability tables
 /// (`gojson::quote`), an invalid byte as `\xNN`. Always `Ok`.
 pub fn quote(s: &str) -> Result<String> {
-    Ok(gojson::quote::quote_bytes_str(&schema_rs::gostr::unescape(s)))
+    Ok(gojson::quote::quote_bytes_str(&schema_rs::gostr::unescape(
+        s,
+    )))
 }
 
 /// `strconv.Atoi` (64-bit `int`): the value, or the `*NumError` text.

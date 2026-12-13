@@ -152,8 +152,7 @@ fn must_staple(leaf: &Certificate) -> Result<bool> {
                 el.compound
             )));
         }
-        let v = goasn1::parse_big(el.content)
-            .map_err(|_| bad("integer not minimally-encoded"))?;
+        let v = goasn1::parse_big(el.content).map_err(|_| bad("integer not minimally-encoded"))?;
         if !v.negative && v.magnitude == [5] {
             found = true;
         }

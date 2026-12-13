@@ -1,0 +1,10 @@
+# Cases that must answer Unsupported (the Go original answers them until the lift); see
+# rust/research/fts5-config-view.md.
+pl_index      # an index decides the scan order and the `version` rows disagree: SQLite's query planner
+c_jsonerr     # JSON functions are not ported yet
+vw_json_each  # json_each (table-valued function) is not ported yet
+vw_pragma     # pragma_* table-valued functions are not ported yet
+s_join_filter_perm  # the join's loop order decides which `version` row is last: SQLite's query planner
+s_limit_subq  # sqlite3FlattenSubquery moves the subquery's LIMIT after the outer ORDER BY
+u16_view      # UTF-16 databases: SQLite compares/casts TEXT in UTF-16; not modelled
+s_date        # date and time functions are not ported yet

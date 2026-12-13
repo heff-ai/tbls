@@ -195,6 +195,9 @@ pub(crate) struct TdsSock {
     inbuf: Vec<u8>,
     inpos: usize,
     final_packet: bool,
+    /// The plaintext handshake messages, while the `tls-unique` channel binding is computed
+    /// (`cbt`).
+    pub(crate) transcript: Option<crate::cbt::Transcript>,
 }
 
 impl TdsSock {
@@ -209,6 +212,7 @@ impl TdsSock {
             inbuf: Vec::new(),
             inpos: 0,
             final_packet: false,
+            transcript: None,
         }
     }
 
@@ -298,6 +302,16 @@ fn read_full(tcp: &mut TcpStream, addrs: Addrs, buf: &mut [u8]) -> std::result::
 
 impl Read for TdsSock {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.read_tls(buf)?;
+        if let Some(t) = &mut self.transcript {
+            t.feed(true, &buf[..n]);
+        }
+        Ok(n)
+    }
+}
+
+impl TdsSock {
+    fn read_tls(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         if self.raw {
             // Raw errors: gohttp formats them with `addrs` as Go's net.OpError.
             return self.tcp()?.read(buf);
@@ -340,7 +354,14 @@ impl Read for TdsSock {
 impl Write for TdsSock {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         if self.raw {
-            return self.tcp()?.write(buf);
+            let n = self.tcp()?.write(buf)?;
+            if let Some(t) = &mut self.transcript {
+                t.feed(false, &buf[..n]);
+            }
+            return Ok(n);
+        }
+        if let Some(t) = &mut self.transcript {
+            t.feed(false, buf);
         }
         self.pending
             .get_or_insert_with(Vec::new)
@@ -762,10 +783,11 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
             always_encrypted: false,
         };
         let mut tls_version = 0u16;
+        let mut tls_unique: Option<[u8; 12]> = None;
         let strict = p.encryption == Encryption::Strict;
         if strict {
             let setup = p.tls.clone().unwrap_or_else(|| default_tls(&p.host));
-            tls_version = conn.tls_handshake(&setup, true)?;
+            (tls_version, tls_unique) = conn.tls_handshake(&setup, true)?;
             conn.negotiated = Negotiated::Full;
         }
 
@@ -849,7 +871,7 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
         }
         if !strict && server_encrypt != ENCRYPT_NOT_SUP {
             let setup = p.tls.clone().unwrap_or_else(|| default_tls(&p.host));
-            tls_version = conn.tls_handshake(&setup, false)?;
+            (tls_version, tls_unique) = conn.tls_handshake(&setup, false)?;
             if server_encrypt == ENCRYPT_OFF {
                 conn.downgrade_after_first = true;
                 conn.negotiated = Negotiated::LoginOnly;
@@ -859,18 +881,27 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
         }
 
         // integratedauth.GetIntegratedAuthenticator
-        let auth = match p.params.get("authenticator").map(String::as_str) {
+        let mut auth = match p.params.get("authenticator").map(String::as_str) {
             None => ntlm::get_auth(&p.user, &p.password, &p.workstation).ok(),
             Some("ntlm") => Some(ntlm::get_auth(&p.user, &p.password, &p.workstation)?),
             Some(other) => return Err(Error::Go(format!("provider {other} not found"))),
         };
-        if auth.is_some() && p.epa_enabled && tls_version != 0 && tls_version != 0x0304 {
-            // GenerateCBTFromTLSUnique needs the TLS 1.2 client Finished message
-            // (tls-unique), which the rustls-based TLS stacks do not expose (OPEN: ledger P8).
-            return Err(Error::Go(
-                "epa enabled: NTLM channel binding over TLS 1.2 (tls-unique) is not implemented in this build of tbls; use TLS 1.3 (tlsmin=1.3) or epa enabled=false"
-                    .into(),
-            ));
+        // GenerateCBTFromTLSConnState + SetChannelBinding: TLS 1.2 binds `tls-unique` (TLS 1.3
+        // and no TLS bind nothing, as in go-mssqldb).
+        if let Some(a) = auth.as_mut().filter(|_| p.epa_enabled) {
+            if tls_version != 0 && tls_version != 0x0304 {
+                match tls_unique {
+                    Some(tu) => a.channel_binding = crate::cbt::ntlm_binding(&tu),
+                    None => {
+                        // The verifying setups' handshake runs in gohttp, which does not give
+                        // the master secret yet (OPEN: ledger P8).
+                        return Err(Error::Go(
+                            "epa enabled: NTLM channel binding over TLS 1.2 (tls-unique) with certificate verification is not implemented in this build of tbls; use TLS 1.3 (tlsmin=1.3), trustservercertificate=true or epa enabled=false"
+                                .into(),
+                        ));
+                    }
+                }
+            }
         }
 
         // prepareLogin + sendLogin
@@ -1018,7 +1049,11 @@ impl Conn {
     /// The TLS handshake (`tls.Client(..).Handshake()`), in PRELOGIN packets or, with
     /// `strict`, directly on TCP with ALPN `tds/8.0`; then go-mssqldb's verification
     /// callbacks. Returns the negotiated TLS version.
-    fn tls_handshake(&mut self, setup: &TlsSetup, strict: bool) -> Result<u16> {
+    fn tls_handshake(
+        &mut self,
+        setup: &TlsSetup,
+        strict: bool,
+    ) -> Result<(u16, Option<[u8; 12]>)> {
         if !strict && self.packet_size < DEFAULT_PACKET_SIZE {
             // The server's handshake packets are up to 4096 bytes: go-mssqldb then fails
             // with "invalid packet size, it is longer than buffer size", or, when its
@@ -1035,12 +1070,25 @@ impl Conn {
         };
         let sock = TdsSock::new(tcp, self.packet_size, strict);
         let failed = |m: String| Error::Go(format!("TLS Handshake failed: {m}"));
-        let (peers, version, transport) = if setup.insecure_skip_verify {
+        let mut tls_unique = None;
+        // `tlsmin=1.0|1.1`: Go's ClientHello also offers TLS 1.0/1.1 (and CBC suites), which
+        // only gohttp's legacy path (tlskit, ADR-030) speaks; outside FIPS 140-3 mode, where Go
+        // drops them, those setups go through gohttp, also with InsecureSkipVerify.
+        let legacy = setup.min_version != 0
+            && setup.min_version < 0x0303
+            && gohttp::fips140_mode().is_none();
+        let (peers, version, transport) = if setup.insecure_skip_verify && !legacy {
             let alpn: &[&str] = if strict { &["tds/8.0"] } else { &[] };
             let config = crate::tls::skip_verify_config(setup.min_version, alpn)?;
+            // The master secret for `tls-unique` (`epa enabled`).
+            let secret = crate::cbt::MasterSecret::new();
+            let mut config = (*config).clone();
+            config.key_log = secret.clone();
             let name = crate::tls::server_name(&setup.server_name)?;
-            let conn = rustls::ClientConnection::new(config, name)
+            let conn = rustls::ClientConnection::new(std::sync::Arc::new(config), name)
                 .map_err(|e| failed(format!("tls: {e}")))?;
+            let mut sock = sock;
+            sock.transcript = Some(crate::cbt::Transcript::default());
             let mut st = rustls::StreamOwned::new(conn, sock);
             // A socket error carries Go's text (`GoIoError`); a TLS failure gets crypto/tls's.
             let hs_err = |e: &std::io::Error| match crate::tls::handshake_error_text(e) {
@@ -1069,10 +1117,14 @@ impl Conn {
                 Some(rustls::ProtocolVersion::TLSv1_3) => 0x0304,
                 _ => 0x0303,
             };
+            if let Some(t) = st.sock.transcript.take() {
+                tls_unique = crate::cbt::tls_unique(st.conn.negotiated_cipher_suite(), &secret, &t);
+            }
             (peers, version, Transport::Rustls(Box::new(st)))
         } else {
             let mut t = gohttp::tls::Config {
                 server_name: setup.server_name.clone(),
+                insecure_skip_verify: setup.insecure_skip_verify,
                 min_version: setup.min_version,
                 ..gohttp::tls::Config::default()
             };
@@ -1086,7 +1138,7 @@ impl Conn {
             }
             let c = gohttp::tls::client(sock, &t).map_err(|e| match e {
                 gohttp::Error::Go(m) => failed(m),
-                // gohttp's one remaining refusal (TLS 1.0/1.1, P5: awaiting the user).
+                // gohttp's one refusal: TLS 1.0/1.1 with a client certificate (never here).
                 gohttp::Error::Unsupported(r) => Error::Unsupported(r),
             })?;
             (
@@ -1155,7 +1207,7 @@ impl Conn {
                 })?;
             sock.raw = true;
         }
-        Ok(version)
+        Ok((version, tls_unique))
     }
 }
 

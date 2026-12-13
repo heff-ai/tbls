@@ -191,7 +191,10 @@ Nothing in this crate hands a run back to Go any more (ledger section P8 in
   do not expose; over TLS 1.3 nothing changes.
 
 `Unsupported` is only passed on from `gonet` / `gohttp` / `azidentity` (recorded Go crashes,
-or gohttp's TLS 1.0/1.1 refusal, which awaits the user's decision, P5).
+or gohttp's refusal of a TLS 1.0/1.1 client certificate, which go-mssqldb never sends).
+`tlsmin=1.0|1.1` runs on gohttp's legacy TLS path (tlskit, ADR-030), also with
+`TrustServerCertificate` / `encrypt=false` (proof: SQL Server 2019 with `tlsprotocols = 1.0`,
+13/13 identical to Go, [research/legacy-tls.md](../research/legacy-tls.md)).
 
 ## Needs other crates (not changed here)
 

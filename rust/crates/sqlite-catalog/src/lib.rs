@@ -307,7 +307,6 @@ impl eval::Source for PagerRows<'_> {
     fn table_rows(&self, t: &Table) -> Result<Vec<(i64, Vec<Value>)>> {
         vtab::RowReader::rows(self, t)
     }
-
 }
 
 impl PagerRows<'_> {
@@ -342,7 +341,10 @@ impl PagerRows<'_> {
                 for it in s.elist.iter().chain(s.group_by.iter().flatten()) {
                     expr_names(&it.expr, out);
                 }
-                for e in [&s.where_, &s.having, &s.limit, &s.offset].into_iter().flatten() {
+                for e in [&s.where_, &s.having, &s.limit, &s.offset]
+                    .into_iter()
+                    .flatten()
+                {
                     expr_names(e, out);
                 }
                 for t in s.order_by.iter().flatten() {
@@ -355,7 +357,10 @@ impl PagerRows<'_> {
             if let Some(s) = &e.select {
                 names(s, out);
             }
-            for x in [e.left.as_deref(), e.right.as_deref()].into_iter().flatten() {
+            for x in [e.left.as_deref(), e.right.as_deref()]
+                .into_iter()
+                .flatten()
+            {
                 expr_names(x, out);
             }
             for x in e.list.iter().flatten() {
@@ -386,11 +391,7 @@ impl PagerRows<'_> {
     }
 
     /// [`vtab::RowReader::query`].
-    fn query_table(
-        &self,
-        table: &Table,
-        cols: &[&str],
-    ) -> Result<Option<vtab::QueryRows>> {
+    fn query_table(&self, table: &Table, cols: &[&str]) -> Result<Option<vtab::QueryRows>> {
         let (arena, sel, names, vtab): (Vec<Table>, Option<ast::Select>, Vec<String>, bool) =
             match &table.kind {
                 TabKind::View { select, .. } => {
@@ -419,6 +420,15 @@ impl PagerRows<'_> {
                 },
                 _ => return Err(Error::Internal(format!("{} is not a view", table.name))),
             };
+        // In a UTF-16 database SQLite compares, hexes and casts TEXT in that encoding
+        // (BINARY is memcmp of UTF-16 bytes, CAST(t AS BLOB) gives them); the evaluator works
+        // in UTF-8.
+        if self.pager.borrow().encoding != 1 {
+            return Err(Error::Unsupported(format!(
+                "{}: evaluating a statement in a UTF-16 database",
+                table.name
+            )));
+        }
         let mut idx = Vec::new();
         if cols.is_empty() {
             idx = (0..names.len()).collect();
@@ -594,11 +604,16 @@ impl Database {
         })
     }
 
-    /// Evaluate `SELECT * FROM <name>` (a view or a virtual table) with the evaluator that
-    /// module constructors use (ADR-029 point 2): the rows, and whether their order is the
-    /// one SQLite must produce. For differential tests.
+    /// Evaluate `SELECT * FROM <name>` (a view or a virtual table) for each name with the
+    /// evaluator that module constructors use (ADR-029 point 2): the rows and whether their
+    /// order is the one SQLite must produce, `None` when the statement fails. For
+    /// differential tests.
     #[doc(hidden)]
-    pub fn eval_table(db: &[u8], name: &str) -> Result<Option<(Vec<Vec<Value>>, bool)>> {
+    #[allow(clippy::type_complexity)]
+    pub fn eval_tables(
+        db: &[u8],
+        names: &[String],
+    ) -> Result<Vec<Result<Option<(Vec<Vec<Value>>, bool)>>>> {
         on_deep_stack(|| {
             let mut pager = Pager::from_images(db.to_vec(), None, None)?;
             let scanned = scan::schema_scan(&mut pager);
@@ -614,10 +629,15 @@ impl Database {
                     let _ = reader.connect(t);
                 }
             }
-            let Some(t) = schema.find_table(name) else {
-                return Err(Error::Sqlite(format!("no such table: {name}")));
-            };
-            Ok(reader.query_table(t, &[])?.map(|q| (q.rows, q.ordered)))
+            Ok(names
+                .iter()
+                .map(|name| {
+                    let Some(t) = schema.find_table(name) else {
+                        return Err(Error::Sqlite(format!("no such table: {name}")));
+                    };
+                    Ok(reader.query_table(t, &[])?.map(|q| (q.rows, q.ordered)))
+                })
+                .collect())
         })
     }
 

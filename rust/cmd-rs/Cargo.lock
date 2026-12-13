@@ -759,6 +759,7 @@ dependencies = [
  "md-5 0.10.6",
  "miniz_oxide 0.8.9",
  "num-bigint-dig",
+ "p224",
  "p256",
  "p384",
  "p521",
@@ -1196,6 +1197,7 @@ dependencies = [
  "sha1 0.11.0",
  "sha2 0.11.3",
  "tbls-expr",
+ "tlskit",
  "windows-sys 0.101.0",
  "x25519-dalek",
 ]
@@ -2772,6 +2774,12 @@ name = "tinyvec"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
+name = "tlskit"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "446f0f694d701f0443c0dba9af59de5fd2510206a7104049f554f6dfbfda2033"
 
 [[package]]
 name = "ttf-parser"

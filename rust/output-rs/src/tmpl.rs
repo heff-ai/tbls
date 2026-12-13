@@ -422,7 +422,10 @@ thread_local! {
 pub fn note_non_nil_slices(s: &Schema, n: NonNil) {
     NON_NIL_SLICES.with(|m| {
         let mut m = m.borrow_mut();
-        for a in [std::ptr::from_ref(s) as usize, std::ptr::from_ref(current(s)) as usize] {
+        for a in [
+            std::ptr::from_ref(s) as usize,
+            std::ptr::from_ref(current(s)) as usize,
+        ] {
             let e = m.entry(a).or_default();
             e.tables |= n.tables;
             e.relations |= n.relations;
@@ -439,17 +442,17 @@ pub fn note_non_nil_slices(s: &Schema, n: NonNil) {
 /// `s`.
 pub fn note_viewpoint_schemas(s: &Schema) {
     for v in s.viewpoints.iter() {
-        if let Some(vs) = v.schema.as_deref() {
-            if vs.tables.len() < s.tables.len() {
-                note_non_nil_slices(
-                    vs,
-                    NonNil {
-                        tables: true,
-                        relations: true,
-                        column_relations: true,
-                    },
-                );
-            }
+        if let Some(vs) = v.schema.as_deref()
+            && vs.tables.len() < s.tables.len()
+        {
+            note_non_nil_slices(
+                vs,
+                NonNil {
+                    tables: true,
+                    relations: true,
+                    column_relations: true,
+                },
+            );
         }
     }
 }
@@ -950,7 +953,13 @@ impl<'a> GoData<'a> {
     /// ([`note_viewpoint_schemas`] decides whether an empty one is nil).
     fn schema_relations_in(&self, si: usize, ids: &[RelationId], column: bool) -> Val<'a> {
         let n = non_nil_slices(self.ctx.schemas.borrow()[si]);
-        if ids.is_empty() && if column { n.column_relations } else { n.relations } {
+        if ids.is_empty()
+            && if column {
+                n.column_relations
+            } else {
+                n.relations
+            }
+        {
             return self.relations_non_nil_in(si, ids);
         }
         self.relations_in(si, ids)

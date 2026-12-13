@@ -418,7 +418,7 @@ Class F rows of decline-inventory.json and further sites where Go succeeds. Test
 | gohttp | x509.rs (doubts) | P-224 keys, DSA/ML-DSA keys, times in names, URI SANs, large policy OIDs | implemented (checks as Go's parser) + x509_corpus 592/592 |
 | gohttp | tls.rs:501 | EC private key without public key | implemented (derived) + `tls::key_tests::ec_public_key_derived` |
 | gohttp | tls.rs:808 | GODEBUG=fips140 (ADR-027 a) | implemented: Go's FIPS ClientHello + `fips140_mode()` + `kx_parity::client_hello_fips140_matches_go` |
-| gohttp | tls.rs:841 | TLS 1.0/1.1 and TLS 1.2 CBC suites | NEEDS USER APPROVAL: rustls has neither; Go connects when MaxVersion < 1.2, or MinVersion < 1.2 (SQL Server `tlsmin`, lib/pq `ssl_min_protocol_version`) against a server without TLS 1.2 or AEAD suites. Options: error (current), own pure-Rust TLS1.0-1.2 CBC client, external TLS library |
+| gohttp | tls.rs:841 | TLS 1.0/1.1 and TLS 1.2 CBC suites | IMPLEMENTED (ADR-030, 2026-12-13): purecrypto evaluated and rejected, tlskit 0.1.0 integrated in `src/tls/legacy.rs` for configurations permitting TLS 1.0/1.1 (lib/pq `ssl_min/max_protocol_version`, go-mssqldb `tlsmin` incl. `TrustServerCertificate`, S2A). Proofs: crypto/tls matrix 130/133, lib/pq front door 27/30, SQL Server 2019 TLS 1.0 13/13 ([research/legacy-tls.md](legacy-tls.md)). NEEDS USER APPROVAL for the two gaps left: default config vs TLS 1.2-CBC-only server (rustls path), TLS 1.0/1.1 + client certificate (tlskit lacks it; refused, not downgraded) |
 | gohttp | (P class) | macOS trust via SecTrustEvaluateWithError | NOT DONE: darwin uses on-disk roots (keychain-only roots / admin distrust ignored); needs security-framework-sys + a Mac |
 | gonet | dial.rs:450 | dial to an empty host (local system) | implemented + `dial::tests::empty_host_is_the_local_system` |
 | gonet | dns.rs (lookup) | SRV/TXT on darwin and windows (Go's DNS client) | implemented (system dnsConfig per OS); type-checked only |
@@ -426,6 +426,10 @@ Class F rows of decline-inventory.json and further sites where Go succeeds. Test
 | gonet | darwin.rs | IPv6 scope id names | implemented (if_indextoname); type-checked only |
 | gonet | dns.rs:903 (G) | >12 SRV records with equal keys | implemented: Go's pdqsort (`gosort`) + `gosort::tests`, `dns::tests::srv_sort_many_equal_keys_in_go_order` |
 | gonet | dns.rs (TXT) | TXT records that are not UTF-8 | implemented: `lookup_txt_bytes` (exact bytes); `lookup_txt` keeps U+FFFD (mongodb should switch, P9) |
+| gohttp | tls.rs parse_private_key (verifier 2026-12-13) | PKCS#8 key with data after the structure (Go ignores it) | implemented + `tls::key_tests::pkcs8_error_texts_and_trailing_data` |
+| gohttp | tls.rs parse_private_key (verifier, T) | `tls: failed to parse private key: <pkcs8Err>` (encoding/asn1 texts, EC/PKCS#1 hints; was missing the suffix, keypair_table had 10 diffs) | Go text via `src/goasn1.rs` + keypair_table 108/108, `goasn1::tests::go_error_texts` |
+| gohttp | http.rs PunycodeHostPort (verifier) | non-ASCII Host with an empty port: port dropped as Go | implemented + `http::tests::punycode_host_drops_empty_port` |
+| gohttp | tls.rs (verifier, open) | ML-DSA client key pairs (Go 1.27 tls.X509KeyPair accepts `*mldsa.PrivateKey`) | NOT DONE: Rust fails to parse the key; for the pre-lift audit |
 
 ## P8: SQL Server + ClickHouse (drivers-mssql-rs, drivers-clickhouse-rs; wave 11c, 2026-12-11)
 
@@ -517,5 +521,25 @@ plus an ER-template case through the front door with `TBLS_RUST_NO_FALLBACK=1` a
 | output-xlsx-rs | zip.rs:49 | Zip64 records | implemented (ADR-028) + `tests/zip64.rs` |
 | output-xlsx-rs | (deviation) | `$TMPDIR/tbls.xlsx<random>` copy Go leaves behind | created and written as Go does (same failures), then removed: privacy deviation (ADR-019 style, ADR-028 addendum) + `lib::tests::temp_files_like_go` |
 | output-md-rs | (wave 9, restored) | ER images + pages of a schema holding text that is not UTF-8 | implemented (the stopped run's decline was removed; doc renders the images through output-gviz-rs) |
+
+NEEDS USER APPROVAL: none.
+
+### P3 re-run (wave 11, 2026-12-13): audit and residue
+
+Re-scan of output-rs, output-md-rs, output-gviz-rs, output-xlsx-rs, output-yaml-rs (no other
+`output-*-rs` exists): no path declines to Go; every `Error::Unsupported` carries a recorded
+Go crash (`godiag::crash`, D7). Every class F row of the inventory above was re-checked
+against the code and stays as recorded. The stopped run's uncommitted work (pointer
+normalization in the user-template generator, `%` template names answered) was kept; its
+regenerated corpus exposed 78 cases where the port now answered differently from Go
+(previously declined in gotemplate), all fixed here:
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| output-rs | tmpl.rs (re-scan; corpus t735, t748, t762, t849, t850, t892, t1273..t1417, t1632..t1733) | table templates (dot, PlantUML, Mermaid): `Tables` (`tables[1:]`) and `Relations` of `CollectTablesAndRelations` are non-nil when empty (`ne .Relations nil`, `eq .Tables .Tables` non-comparable error, `%#v` `[]*schema.Table{}`) | implemented (`GoData::tables_non_nil`/`relations_non_nil`) + `tests/nil_slices.rs` `table_template_slices_are_not_nil` (checked against Go), `output-md-rs/tests/user_templates.rs` |
+| output-rs | dot.rs render_viewpoint (re-scan; corpus t1004, t1021, t1046) | a viewpoint schema whose filter excluded a table: `Tables`, `Relations`, column `Child/ParentRelations` non-nil; groups' `Tables` and the ungrouped `Tables` non-nil | implemented (`tmpl::note_viewpoint_schemas`, `Dot::output_viewpoint_of`) + `tests/nil_slices.rs` `viewpoint_schema_slices_follow_the_filter` (checked against Go) |
+| output-rs | tmpl.rs (re-scan; corpus t556, t653, t711) | the top-level schema's empty `Tables`/`Relations` non-nil when the source built them so (JSON `"tables": []`; Go's drivers build `Tables` and most `Relations` with `[]*T{}`) | hook implemented (`tmpl::note_non_nil_slices`) + `tests/nil_slices.rs` `source_slices_recorded_for_one_run`; the loader must call it: cross-package item for cmd-rs/datasource-rs (P1/P12), see the P3 report |
+| output-rs | tmpl.rs (re-scan; corpus t1085) | group table names Go normalized in place, nil viewpoint groups: address-keyed records leaked into later runs (a reused address made another schema's groups read as normalized) | fixed: forgotten when the outermost `tmpl::Run` ends + `tests/nil_slices.rs` `normalized_groups_do_not_leak_into_a_later_run` |
+| output-md-rs | tests/user_templates.rs (harness) | Go 1.27 heap addresses (any 0x1000_0000_0000..0x7fff_ffff_ffff, also `%d` decimal) | generator normalizes them; corpus regenerated (21,887 records: 15,658 identical, 2,641 identical up to addresses, 3,588 ModifySchema errors, 0 Unsupported, 0 mismatched) |
 
 NEEDS USER APPROVAL: none.

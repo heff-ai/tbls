@@ -1,2 +1,1 @@
-endpoint_discovery_enabled  # Go's DescribeEndpoints runs in a goroutine; which later request uses its result is timing-dependent
-login_session_expired  # refreshing an AWS sign-in session (signin CreateOAuth2Token with a DPoP proof) is not ported
+login_session_expired  # Go panics while signing the DPoP proof with this fixture's placeholder key (D7): the port records Go's panic (first line, exit 2)

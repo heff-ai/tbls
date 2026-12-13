@@ -31,7 +31,8 @@ let s = drivers_dynamo_rs::analyze_dynamodb(&region, &schema_name, &env)?;
 - Re-exports `schema_rs::{Error, Result}`: `Error::Go(msg)` is exactly Go's `err.Error()`
   (`operation error DynamoDB: ListTables, exceeded maximum number of attempts, 4, https
   response error StatusCode: 500, RequestID: ..., api error ...` included),
-  `Error::Unsupported(reason)` means: fall back to the Go original.
+  `Error::Unsupported(..)` only carries a Go crash recorded with `godiag` (the front door
+  prints Go's `panic:` line and exits 2, D7); nothing falls back to the Go original.
 
 ## What is ported (module map)
 
@@ -66,20 +67,28 @@ The SDK modules below live in `crates/awscore` (extracted 2026-12-10, shared wit
 - `http`: `awshttp.BuildableClient` on `crates/gohttp` (TLS 1.2 minimum, the CA bundle as
   the only roots, `HTTP(S)_PROXY` / `NO_PROXY` incl. CONNECT, defaults-mode timeouts).
 
-## Unsupported (answered with `Error::Unsupported`, never a different result)
+## Formerly declined: what happens now (wave 11, 2026-12-13)
 
-- (`credential_process` runs since 2026-12-11, ADR-020: `crates/awscore/src/process.rs`.)
+No path of this crate declines to Go. What used to:
+
+- `credential_process` runs (ADR-020, `crates/awscore/src/process.rs`).
 - Endpoint discovery enabled (`AWS_ENABLE_ENDPOINT_DISCOVERY=true` /
-  `endpoint_discovery_enabled`): Go runs `DescribeEndpoints` in a goroutine; which later
-  request uses the result is timing-dependent.
-- Refreshing an expired login session (`signin:CreateOAuth2Token` with a DPoP proof).
-- IMDS response bodies still unread after 2 s (Go's 5 s IMDS operation timeout may cut
-  them short); slow response headers follow Go's 500 ms `ResponseHeaderTimeout`.
-- Body read errors (truncated / reset bodies), 307/308 redirects, malformed XML, date-times
-  and JSON syntax errors whose Go texts are not reproduced, non-UTF-8 documents, null /
-  missing fields Go dereferences (Go panics), several bad SSO cache fields at once (Go
-  reports a random one), a lone-quote INI value (Go panics), `HOME` unset without a passwd
-  entry.
+  `endpoint_discovery_enabled`): Go runs `DescribeEndpoints` in a goroutine and later
+  requests use the discovered endpoint whenever it is cached (class G). awscore is
+  deterministic: every request goes to the regular endpoint (Go's outcome while the
+  discovery has not finished); output and errors are Go's (`tests/aws.rs`, case
+  `endpoint_discovery_enabled`, compared on output/error; the `DescribeEndpoints` request
+  and Go's checksum WARN lines about its reply are not reproduced).
+- A `DescribeTable` reply without `Table`, or with a missing field Go dereferences: Go's
+  `panic:` line, exit 2 (D7; `dynamo::tests`).
+- Login sessions: refreshing is awscore's; the offline fixture's placeholder key makes Go
+  panic while signing the DPoP proof, which is recorded as Go's panic (D7,
+  `tests/fixtures/aws/unsupported.txt` now lists only Go panics).
+- The compiled-in models (`awscore::schema`) always load; a broken model would be an
+  ordinary error, never a fallback.
+- Body read errors, redirects, XML/JSON/date texts, SSO cache fields, INI quoting, `HOME`
+  without a passwd entry: awscore gives Go's texts or a meaningful error (P6, see its
+  README).
 - Not observable in outputs but different on the wire: gohttp offers ALPN `http/1.1` only,
   where Go's SDK transport (`ForceAttemptHTTP2`) also offers `h2`; a server that would pick
   HTTP/2 for Go talks HTTP/1.1 to the port (same requests and responses, other framing).
@@ -101,8 +110,9 @@ scripts in the graph are version / feature probes. Nothing launches an executabl
   error text, the `output/json` result, every request the servers received (method, path,
   headers incl. the SigV4 `Authorization`, body), the SDK warnings and written files byte
   for byte with what the Go probe produced against the same servers
-  (`tests/fixtures/aws/expected`). Result: 154 identical, 3 declined as listed in
-  `tests/fixtures/aws/unsupported.txt`, 0 different (incl. IMDS endpoints slower than
+  (`tests/fixtures/aws/expected`). Result (2026-12-13): 156 identical (one, endpoint
+  discovery, compared on output/error), 1 Go panic recorded (`login_session_expired`), 0
+  declined, 0 different (incl. IMDS endpoints slower than
   the 500 ms `ResponseHeaderTimeout`: token, role list, credentials). `TBLS_DDB_CASE=<name>`
   runs one case.
 - `tests/analyze.rs` (live, `TBLS_LIVE_DB=1`, the compose DynamoDB Local on

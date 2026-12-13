@@ -1,0 +1,865 @@
+//! The legacy TLS path: Go's ClientHello when the configuration permits TLS 1.0 or 1.1
+//! (`MinVersion` below TLS 1.2), run by `tlskit` (pure Rust, no dependencies; ADR-030).
+//!
+//! Go 1.27.3 sends one ClientHello offering every version `MinVersion`..`MaxVersion` allows,
+//! with its default suites (AEAD first, then the four `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_{128,256}_CBC_SHA`
+//! CBC suites, no RSA key exchange, no 3DES, no RC4), and continues with whatever the server
+//! picks. rustls has neither TLS 1.0/1.1 nor CBC suites, and a handshake cannot move from one
+//! engine to another after the ClientHello, so a configuration that permits TLS 1.0/1.1 is
+//! handled here entirely (also when the server then picks TLS 1.2 AEAD or TLS 1.3); every other
+//! configuration stays on rustls (`super::build_rustls`). Under `GODEBUG=fips140=on|only` Go
+//! offers only TLS 1.2 and 1.3, so this path is not used then.
+//!
+//! Certificates are verified by this crate's port of Go's verifier (`GoVerifier`, the same as on
+//! the rustls path: chain, host name, `VerifyPeerCertificate`, public key type), then the
+//! server's handshake signature (`ServerKeyExchange` or `CertificateVerify`) against the leaf's
+//! key. Records are read with the rustls path's record reader (Go's record header checks and
+//! texts).
+
+use std::collections::VecDeque;
+use std::io::{self, Read, Write};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use rustls::client::danger::ServerCertVerifier;
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use tlskit::Alert;
+use tlskit::auth::{
+    Authenticator, ClientCredential, ClientSigner, ProtocolVersion as TkVersion, ServerAuth,
+    SignatureScheme as TkScheme, Verdict,
+};
+use tlskit::sigverify::{self, PublicKeyMaterial};
+use tlskit::tls::{Client, Config as TkConfig, Event, ExtendedMainSecret, Random, RandomError};
+
+use super::{
+    Config, GoVerifier, HandshakeError, RecErr, Records, RustlsConn, Socket, VERSION_TLS10,
+    VERSION_TLS11, VERSION_TLS12, VERSION_TLS13, alert_text, der_next, hostname_in_sni, io_err,
+    net_op_error, strip_int,
+};
+use crate::x509::{self, PublicKeyAlgorithm};
+use crate::{Error, Result};
+
+/// Whether Go's `Config.supportedVersions(roleClient)` contains TLS 1.0 or TLS 1.1 (and Go is
+/// not in FIPS 140-3 mode, which drops them): the configuration must then be handled here.
+pub(super) fn wanted(cfg: &Config) -> bool {
+    !crate::fips140_enabled() && !versions(cfg).iter().all(|v| *v >= VERSION_TLS12)
+}
+
+/// `Config.supportedVersions(roleClient)`, highest first.
+fn versions(cfg: &Config) -> Vec<u16> {
+    [VERSION_TLS13, VERSION_TLS12, VERSION_TLS11, VERSION_TLS10]
+        .into_iter()
+        .filter(|&v| {
+            !(cfg.min_version == 0 && v < VERSION_TLS12)
+                && !(cfg.min_version != 0 && v < cfg.min_version)
+                && !(cfg.max_version != 0 && v > cfg.max_version)
+        })
+        .collect()
+}
+
+fn tk_version(v: u16) -> TkVersion {
+    match v {
+        VERSION_TLS10 => TkVersion::Tls10,
+        VERSION_TLS11 => TkVersion::Tls11,
+        VERSION_TLS12 => TkVersion::Tls12,
+        _ => TkVersion::Tls13,
+    }
+}
+
+fn wire_version(v: TkVersion) -> u16 {
+    match v {
+        TkVersion::Tls10 => VERSION_TLS10,
+        TkVersion::Tls11 => VERSION_TLS11,
+        TkVersion::Tls12 => VERSION_TLS12,
+        TkVersion::Tls13 => VERSION_TLS13,
+    }
+}
+
+/// Go's ClientHello cipher suites for these versions (`cipherSuitesPreferenceOrder` or
+/// `...NoAES`, minus `disabledCipherSuites`; the TLS 1.2-only AEAD suites only when TLS 1.2 is
+/// offered; the TLS 1.3 suites last, when TLS 1.3 is offered).
+fn go_suites(max: u16) -> Vec<u16> {
+    let aes = [0xc02b, 0xc02f, 0xc02c, 0xc030];
+    let chacha = [0xcca9, 0xcca8];
+    let cbc = [0xc009, 0xc013, 0xc00a, 0xc014];
+    let hw = super::aes_gcm_hardware();
+    let mut out = Vec::new();
+    if max >= VERSION_TLS12 {
+        if hw {
+            out.extend(aes);
+            out.extend(chacha);
+        } else {
+            out.extend(chacha);
+            out.extend(aes);
+        }
+    }
+    out.extend(cbc);
+    if max >= VERSION_TLS13 {
+        if hw {
+            out.extend([0x1301, 0x1302, 0x1303]);
+        } else {
+            out.extend([0x1303, 0x1301, 0x1302]);
+        }
+    }
+    out
+}
+
+/// The OS random source (`crypto/rand`).
+struct OsRandom;
+
+impl Random for OsRandom {
+    fn fill(&mut self, out: &mut [u8]) -> std::result::Result<(), RandomError> {
+        getrandom::fill(out).map_err(|_| RandomError)
+    }
+}
+
+/// What the handshake learned that the connection keeps after it (`GoVerifier` keeps the Go
+/// error and the verified chains; the Authenticator is gone once a handshake fails).
+struct Shared {
+    verifier: Arc<GoVerifier>,
+}
+
+/// The Authenticator: Go's certificate verification, then the handshake signature.
+struct GoAuth {
+    shared: Arc<Shared>,
+}
+
+impl GoAuth {
+    fn check(&self, a: &ServerAuth<'_>) -> std::result::Result<(), (Error, Alert)> {
+        let v = &self.shared.verifier;
+        let Some(leaf) = a.certificates.first() else {
+            return Err((
+                Error::Go("tls: received empty certificates message".into()),
+                Alert::DecodeError,
+            ));
+        };
+        let ee = CertificateDer::from(leaf.to_vec());
+        let inter: Vec<CertificateDer<'static>> = a
+            .certificates
+            .iter()
+            .skip(1)
+            .map(|c| CertificateDer::from(c.to_vec()))
+            .collect();
+        // GoVerifier ignores the name argument (it checks `cfg.server_name`).
+        let any = ServerName::IpAddress(std::net::IpAddr::from([0u8, 0, 0, 0]).into());
+        if v.verify_server_cert(&ee, &inter, &any, &[], UnixTime::now())
+            .is_err()
+        {
+            let e = v
+                .take()
+                .unwrap_or_else(|| Error::Go("tls: bad certificate".into()));
+            return Err((e, Alert::BadCertificate));
+        }
+        let cert = x509::parse_certificate(leaf).map_err(|e| (e, Alert::BadCertificate))?;
+        verify_signature(&cert, a).map_err(|e| (e, Alert::DecryptError))
+    }
+}
+
+impl Authenticator for GoAuth {
+    fn authenticate_server(&mut self, a: &ServerAuth<'_>) -> Verdict {
+        match self.check(a) {
+            Ok(()) => Verdict::Accept,
+            Err((e, alert)) => {
+                if let Ok(mut o) = self.shared.verifier.outcome.lock() {
+                    *o = Some(e);
+                }
+                Verdict::Reject(alert)
+            }
+        }
+    }
+}
+
+/// The server's handshake signature against the leaf's key; Go's
+/// `tls: invalid signature by the server certificate: ...` texts.
+fn verify_signature(cert: &x509::Certificate, a: &ServerAuth<'_>) -> Result<()> {
+    let bad = |inner: &str| {
+        Error::Go(format!(
+            "tls: invalid signature by the server certificate: {inner}"
+        ))
+    };
+    match cert.public_key_algorithm {
+        PublicKeyAlgorithm::Rsa => {
+            let (n, e) = rsa_components(&cert.public_key)
+                .ok_or_else(|| bad("crypto/rsa: verification error"))?;
+            let key = PublicKeyMaterial::Rsa {
+                modulus: n,
+                exponent: e,
+            };
+            sigverify::verify(a.scheme, &key, a.signed_content, a.signature, a.version)
+                .map_err(|_| bad("crypto/rsa: verification error"))
+        }
+        PublicKeyAlgorithm::Ecdsa => {
+            let key = PublicKeyMaterial::Ec(&cert.public_key);
+            sigverify::verify(a.scheme, &key, a.signed_content, a.signature, a.version)
+                .map_err(|_| bad("ECDSA verification failure"))
+        }
+        PublicKeyAlgorithm::Ed25519 => {
+            let fail = || bad("Ed25519 verification failure");
+            if a.scheme != TkScheme(0x0807) || a.version < TkVersion::Tls12 {
+                return Err(fail());
+            }
+            let pk: [u8; 32] = cert.public_key.as_slice().try_into().map_err(|_| fail())?;
+            let vk = ed25519_dalek::VerifyingKey::from_bytes(&pk).map_err(|_| fail())?;
+            let sig = ed25519_dalek::Signature::from_slice(a.signature).map_err(|_| fail())?;
+            ed25519_dalek::Verifier::verify(&vk, a.signed_content, &sig).map_err(|_| fail())
+        }
+        // GoVerifier already refused the other key types with Go's text.
+        _ => Err(Error::Go(
+            "tls: server's certificate contains an unsupported type of public key".into(),
+        )),
+    }
+}
+
+/// `RSAPublicKey ::= SEQUENCE { modulus INTEGER, publicExponent INTEGER }`.
+fn rsa_components(spki_key: &[u8]) -> Option<(&[u8], &[u8])> {
+    let (t, seq, _) = der_next(spki_key)?;
+    if t != 0x30 {
+        return None;
+    }
+    let (t1, n, r) = der_next(seq)?;
+    let (t2, e, _) = der_next(r)?;
+    (t1 == 0x02 && t2 == 0x02).then(|| (strip_int(n), strip_int(e)))
+}
+
+/// A client certificate key (the rustls-rustcrypto signing key the rustls path uses) as a
+/// tlskit signer.
+struct GoSigner {
+    key: Arc<dyn rustls::sign::SigningKey>,
+    schemes: Vec<TkScheme>,
+}
+
+impl GoSigner {
+    fn new(key: Arc<dyn rustls::sign::SigningKey>) -> GoSigner {
+        // Go's `signatureSchemesForCertificate` order for the key.
+        let candidates = [
+            0x0804u16, 0x0805, 0x0806, 0x0401, 0x0501, 0x0601, 0x0403, 0x0503, 0x0603, 0x0807,
+        ];
+        let schemes = candidates
+            .into_iter()
+            .filter(|s| {
+                key.choose_scheme(&[rustls::SignatureScheme::from(*s)])
+                    .is_some()
+            })
+            .map(TkScheme)
+            .collect();
+        GoSigner { key, schemes }
+    }
+}
+
+impl ClientSigner for GoSigner {
+    fn schemes(&self) -> &[TkScheme] {
+        &self.schemes
+    }
+
+    fn sign(
+        &mut self,
+        scheme: TkScheme,
+        content: &[u8],
+    ) -> std::result::Result<Vec<u8>, tlskit::Error> {
+        let signer = self
+            .key
+            .choose_scheme(&[rustls::SignatureScheme::from(scheme.0)])
+            .ok_or(tlskit::Error::Unsupported("signature scheme"))?;
+        signer
+            .sign(content)
+            .map_err(|_| tlskit::Error::Invalid("client certificate signature"))
+    }
+}
+
+/// A TLS client connection on the legacy path.
+pub(super) struct LegacyConn<S: Socket> {
+    rec: Records<S>,
+    tls: Client<GoAuth>,
+    shared: Arc<Shared>,
+    /// Decrypted application data not yet read.
+    app: VecDeque<u8>,
+    /// A sticky read error (Go's `c.in.err`).
+    read_err: Option<Error>,
+    eof: bool,
+    /// The configured minimum and maximum versions (Go's `supportedVersion`).
+    allowed: Vec<u16>,
+    /// The server's plaintext handshake bytes before its ChangeCipherSpec (to see the
+    /// ServerHello version and a CertificateRequest).
+    hs: Vec<u8>,
+    hs_done: bool,
+    /// The version the ServerHello selected.
+    sh_version: Option<u16>,
+    has_client_certs: bool,
+}
+
+impl<S: Socket> LegacyConn<S> {
+    fn have_vers(&self) -> Option<u16> {
+        self.tls.version().map(wire_version)
+    }
+
+    fn write_out(&mut self) -> Result<()> {
+        let out = self.tls.take_output();
+        if !out.is_empty() {
+            if let Err(e) = self.rec.sock.write_all(&out) {
+                return Err(net_op_error(&self.rec.sock, "write", &e));
+            }
+            if let Err(e) = self.rec.sock.flush() {
+                return Err(net_op_error(&self.rec.sock, "write", &e));
+            }
+        }
+        Ok(())
+    }
+
+    /// Sends a plaintext fatal alert (before any keys), as Go's `sendAlert` does then.
+    fn send_plain_alert(&mut self, desc: u8) {
+        let _ = self
+            .rec
+            .sock
+            .write_all(&[21, 0x03, 0x01, 0x00, 0x02, 0x02, desc]);
+        let _ = self.rec.sock.flush();
+    }
+
+    /// Looks at the server's plaintext handshake messages: Go's version check of the
+    /// ServerHello, and whether a TLS 1.0/1.1 server asks for a client certificate.
+    fn inspect(&mut self, rec: &[u8]) -> Result<()> {
+        let typ = rec.first().copied().unwrap_or(0);
+        if self.hs_done {
+            return Ok(());
+        }
+        if typ == 20 {
+            self.hs_done = true;
+            return Ok(());
+        }
+        if typ != 22 {
+            return Ok(());
+        }
+        self.hs.extend_from_slice(rec.get(5..).unwrap_or_default());
+        loop {
+            let Some(len) = be24(&self.hs, 1) else {
+                return Ok(());
+            };
+            if self.hs.len() < 4 + len {
+                return Ok(());
+            }
+            let msg: Vec<u8> = self.hs.drain(..4 + len).collect();
+            let body = msg.get(4..).unwrap_or_default();
+            match msg.first().copied() {
+                Some(2) if self.sh_version.is_none() => {
+                    self.sh_version = server_hello_version(body);
+                    if let Some(v) = self.sh_version
+                        && !self.allowed.contains(&v)
+                    {
+                        // Go: sendAlert(alertProtocolVersion) + this text.
+                        self.send_plain_alert(70);
+                        return Err(Error::Go(format!(
+                            "tls: server selected unsupported protocol version {v:x}"
+                        )));
+                    }
+                    if self.sh_version.is_some_and(|v| v >= VERSION_TLS13) {
+                        // TLS 1.3: the rest of the handshake is encrypted.
+                        self.hs_done = true;
+                        return Ok(());
+                    }
+                }
+                Some(13)
+                    if self.has_client_certs
+                        && self.sh_version.is_some_and(|v| v < VERSION_TLS12) =>
+                {
+                    // tlskit answers a TLS 1.0/1.1 CertificateRequest with an empty
+                    // Certificate; Go sends the configured certificate. Never connect
+                    // without the client certificate the configuration has.
+                    self.send_plain_alert(40);
+                    return Err(crate::unsupported(
+                        "TLS 1.0/1.1 client certificates: not implemented by the legacy TLS stack (tlskit 0.1.0)",
+                    ));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Reads one record, checks it as Go does and feeds it to tlskit; then flushes what tlskit
+    /// queued (its answer, or the alert of a failure) and collects its events.
+    fn read_one(&mut self, complete: bool) -> std::result::Result<(), HandshakeError> {
+        let he = |error| HandshakeError {
+            error,
+            record_header: None,
+        };
+        let have = self.have_vers();
+        let rec =
+            self.rec
+                .read_record(have, complete)
+                .map_err(|RecErr::Go(error, record_header)| HandshakeError {
+                    error,
+                    record_header,
+                })?;
+        self.inspect(&rec).map_err(he)?;
+        let typ = rec.first().copied().unwrap_or(0);
+        let fed = self.tls.handle_input(&rec);
+        let flushed = self.write_out();
+        let events = self.drain_events();
+        if let Err(e) = fed {
+            return Err(he(self.map_error(&e, typ, &rec)));
+        }
+        events.map_err(he)?;
+        flushed.map_err(he)
+    }
+
+    fn drain_events(&mut self) -> Result<()> {
+        while let Some(ev) = self.tls.poll_event() {
+            match ev {
+                Event::ApplicationData(d) => self.app.extend(d),
+                Event::PeerClosed => self.eof = true,
+                Event::AlertReceived(a) => {
+                    return Err(Error::Go(format!(
+                        "remote error: {}",
+                        alert_text(a.to_u8())
+                    )));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Go's text for a failure tlskit reported.
+    fn map_error(&self, e: &tlskit::Error, typ: u8, rec: &[u8]) -> Error {
+        if let Some(v) = self.shared.verifier.take() {
+            return v;
+        }
+        // A plaintext alert from the server (before its keys): `remote error: tls: ...`.
+        if typ == 21 && rec.len() == 7 {
+            return Error::Go(format!(
+                "remote error: {}",
+                alert_text(rec.get(6).copied().unwrap_or(0))
+            ));
+        }
+        match e {
+            tlskit::Error::Alert(a) if typ == 21 => {
+                Error::Go(format!("remote error: {}", alert_text(a.to_u8())))
+            }
+            tlskit::Error::Alert(a) => Error::Go(alert_text(a.to_u8())),
+            other => Error::Go(format!("tls: {other}")),
+        }
+    }
+
+    fn handshake(&mut self) -> std::result::Result<(), HandshakeError> {
+        let he = |error| HandshakeError {
+            error,
+            record_header: None,
+        };
+        self.write_out().map_err(he)?;
+        while !self.tls.is_established() {
+            if self.eof {
+                return Err(he(Error::Go("EOF".into())));
+            }
+            self.read_one(false)?;
+        }
+        Ok(())
+    }
+
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            if !self.app.is_empty() {
+                let n = buf.len().min(self.app.len());
+                for (b, v) in buf.iter_mut().zip(self.app.drain(..n)) {
+                    *b = v;
+                }
+                return Ok(n);
+            }
+            if self.eof {
+                return Ok(0);
+            }
+            if let Some(e) = &self.read_err {
+                return Err(io_err(e.clone()));
+            }
+            if let Err(h) = self.read_one(true) {
+                if h.error == Error::Go("EOF".into()) {
+                    // EOF at a record boundary without close_notify: Go accepts it.
+                    self.eof = true;
+                    return Ok(0);
+                }
+                self.read_err = Some(h.error.clone());
+                return Err(io_err(h.error));
+            }
+        }
+    }
+
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.tls
+            .send_application_data(buf)
+            .map_err(|e| io_err(Error::Go(format!("tls: {e}"))))?;
+        self.write_out().map_err(io_err)?;
+        Ok(buf.len())
+    }
+}
+
+/// The version a ServerHello selects: `supported_versions` when present, else
+/// `server_version`.
+fn server_hello_version(body: &[u8]) -> Option<u16> {
+    let legacy = be16(body, 0)?;
+    let sid_len = usize::from(*body.get(34)?);
+    let mut p = 35 + sid_len + 3;
+    let Some(ext_len) = be16(body, p) else {
+        return Some(legacy);
+    };
+    let end = p + 2 + usize::from(ext_len);
+    p += 2;
+    while p + 4 <= end {
+        let (t, l) = (be16(body, p)?, usize::from(be16(body, p + 2)?));
+        if t == 0x002b && l == 2 {
+            return be16(body, p + 4);
+        }
+        p += 4 + l;
+    }
+    Some(legacy)
+}
+
+/// A big-endian `u16` at `at`.
+fn be16(b: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_be_bytes([*b.get(at)?, *b.get(at + 1)?]))
+}
+
+/// A big-endian 24-bit length at `at`.
+fn be24(b: &[u8], at: usize) -> Option<usize> {
+    Some(usize::from(*b.get(at)?) << 16 | usize::from(be16(b, at + 1)?))
+}
+
+/// Engines behind a [`Conn`] (the rustls one inline: it is the common case, and `Conn` keeps
+/// the size it had before the legacy path).
+#[allow(clippy::large_enum_variant)]
+pub(super) enum Engine<S: Socket> {
+    Rustls(RustlsConn<S>),
+    Legacy(Box<LegacyConn<S>>),
+}
+
+/// A TLS client connection (`*tls.Conn`).
+pub struct Conn<S: Socket> {
+    engine: Engine<S>,
+}
+
+impl<S: Socket> std::fmt::Debug for Conn<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("tls::Conn").finish_non_exhaustive()
+    }
+}
+
+impl<S: Socket> Conn<S> {
+    pub(super) fn from_rustls(c: RustlsConn<S>) -> Conn<S> {
+        Conn {
+            engine: Engine::Rustls(c),
+        }
+    }
+
+    /// `ConnectionState().NegotiatedProtocol`.
+    pub fn negotiated_protocol(&self) -> Option<String> {
+        match &self.engine {
+            Engine::Rustls(c) => c.negotiated_protocol(),
+            Engine::Legacy(c) => c
+                .tls
+                .alpn_protocol()
+                .map(|p| String::from_utf8_lossy(&p).into_owned()),
+        }
+    }
+
+    /// `ConnectionState().Version`.
+    pub fn version(&self) -> u16 {
+        match &self.engine {
+            Engine::Rustls(c) => c.version(),
+            Engine::Legacy(c) => c.have_vers().unwrap_or(0),
+        }
+    }
+
+    /// `ConnectionState().PeerCertificates` (DER, leaf first).
+    pub fn peer_certificates(&self) -> Vec<Vec<u8>> {
+        match &self.engine {
+            Engine::Rustls(c) => c.peer_certificates(),
+            Engine::Legacy(c) => c.tls.peer_certificates().to_vec(),
+        }
+    }
+
+    /// `ConnectionState().VerifiedChains`: each chain leaf first, as DER (empty with
+    /// `InsecureSkipVerify`, as in Go). Parse with `x509::parse_certificate`.
+    pub fn verified_chains(&self) -> Vec<Vec<Vec<u8>>> {
+        match &self.engine {
+            Engine::Rustls(c) => c.verified_chains(),
+            Engine::Legacy(c) => c
+                .shared
+                .verifier
+                .state
+                .lock()
+                .map(|s| s.0.clone())
+                .unwrap_or_default(),
+        }
+    }
+
+    /// `ConnectionState().OCSPResponse`: the stapled OCSP response (always empty on the
+    /// legacy path: tlskit does not send `status_request`).
+    pub fn ocsp_response(&self) -> Vec<u8> {
+        match &self.engine {
+            Engine::Rustls(c) => c.ocsp_response(),
+            Engine::Legacy(_) => Vec::new(),
+        }
+    }
+
+    /// The underlying socket.
+    pub fn get_ref(&self) -> &S {
+        match &self.engine {
+            Engine::Rustls(c) => c.get_ref(),
+            Engine::Legacy(c) => &c.rec.sock,
+        }
+    }
+
+    /// The underlying socket.
+    pub fn get_mut(&mut self) -> &mut S {
+        match &mut self.engine {
+            Engine::Rustls(c) => c.get_mut(),
+            Engine::Legacy(c) => &mut c.rec.sock,
+        }
+    }
+
+    /// `Close()`: sends close_notify.
+    pub fn close(&mut self) -> io::Result<()> {
+        match &mut self.engine {
+            Engine::Rustls(c) => c.close(),
+            Engine::Legacy(c) => {
+                let _ = c.tls.close();
+                c.write_out().map_err(io_err)
+            }
+        }
+    }
+}
+
+impl<S: Socket> Read for Conn<S> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match &mut self.engine {
+            Engine::Rustls(c) => c.read(buf),
+            Engine::Legacy(c) => c.read(buf),
+        }
+    }
+}
+
+impl<S: Socket> Write for Conn<S> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match &mut self.engine {
+            Engine::Rustls(c) => c.write(buf),
+            Engine::Legacy(c) => c.write(buf),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        match &mut self.engine {
+            Engine::Rustls(c) => c.flush(),
+            Engine::Legacy(c) => c.write_out().map_err(io_err),
+        }
+    }
+}
+
+/// The tlskit configuration of Go's ClientHello for `cfg` (which permits TLS 1.0 or 1.1).
+fn tk_config(cfg: &Config, allowed: &[u16]) -> Result<TkConfig> {
+    let max = allowed.first().copied().unwrap_or(VERSION_TLS12);
+    let min = allowed.last().copied().unwrap_or(VERSION_TLS10);
+    let mut b = TkConfig::builder();
+    b.ceiling = tk_version(max);
+    b.cipher_suites = go_suites(max);
+    // Go's groups that tlskit implements for every version (no ML-KEM hybrids; its TLS
+    // 1.0/1.1 engine has no P-521): X25519, P-256, P-384.
+    b.groups = vec![0x001d, 0x0017, 0x0018];
+    let sni = hostname_in_sni(&cfg.server_name);
+    b.server_name = (!sni.is_empty()).then_some(sni);
+    b.alpn = cfg
+        .next_protos
+        .iter()
+        .map(|p| p.as_bytes().to_vec())
+        .collect();
+    // Go offers extended_master_secret and connects without it (outside FIPS mode).
+    b.extended_main_secret = ExtendedMainSecret::OfferedAndTolerated;
+    let b = b.with_legacy_tls(tk_version(min));
+    // with_legacy_tls appends the CBC suites it supports when missing: keep Go's list.
+    let mut b = b;
+    b.cipher_suites = go_suites(max);
+    b.build()
+        .map_err(|e| Error::Go(format!("tls: invalid configuration: {e:?}")))
+}
+
+/// [`super::client_detailed`] for a configuration that permits TLS 1.0 or 1.1.
+pub(super) fn client_detailed<S: Socket>(
+    conn: S,
+    cfg: &Config,
+    deadline: Option<Instant>,
+) -> std::result::Result<Conn<S>, HandshakeError> {
+    let he = |error| HandshakeError {
+        error,
+        record_header: None,
+    };
+    // makeClientHello's checks, in Go's order.
+    if cfg.server_name.is_empty() && !cfg.insecure_skip_verify {
+        return Err(he(Error::Go(
+            "tls: either ServerName or InsecureSkipVerify must be specified in the tls.Config"
+                .into(),
+        )));
+    }
+    let mut next_protos_len = 0usize;
+    for p in &cfg.next_protos {
+        if p.is_empty() || p.len() > 255 {
+            return Err(he(Error::Go("tls: invalid NextProtos value".into())));
+        }
+        next_protos_len += 1 + p.len();
+    }
+    if next_protos_len > 0xffff {
+        return Err(he(Error::Go("tls: NextProtos values too large".into())));
+    }
+    let allowed = versions(cfg);
+    let tkcfg = tk_config(cfg, &allowed).map_err(he)?;
+    let verifier = Arc::new(GoVerifier {
+        cfg: cfg.clone(),
+        outcome: Mutex::new(None),
+        state: Mutex::new((Vec::new(), Vec::new())),
+    });
+    let shared = Arc::new(Shared { verifier });
+    let mut tls = Client::new(
+        tkcfg,
+        Box::new(OsRandom),
+        GoAuth {
+            shared: shared.clone(),
+        },
+    )
+    .map_err(|e| he(Error::Go(format!("tls: {e}"))))?;
+    if !cfg.certificates.is_empty() {
+        let provider = super::go_provider();
+        let mut creds = Vec::new();
+        for c in &cfg.certificates {
+            let key = provider
+                .key_provider
+                .load_private_key(c.key.clone_key())
+                .map_err(|e| he(Error::Go(format!("tls: failed to load client key: {e}"))))?;
+            let mut cred = ClientCredential::new(
+                c.certificate.clone(),
+                Box::new(GoSigner::new(key)) as Box<dyn ClientSigner + Send>,
+            );
+            if !cfg.get_client_certificate {
+                // Go's getClientCertificate: a chain is acceptable when one of its
+                // certificates is issued by a CA the server lists.
+                cred.issuers = c
+                    .certificate
+                    .iter()
+                    .filter_map(|der| x509::parse_certificate(der).ok())
+                    .map(|p| p.raw_issuer)
+                    .collect();
+            }
+            creds.push(cred);
+            if cfg.get_client_certificate {
+                break;
+            }
+        }
+        tls.set_client_credentials(creds);
+    }
+    let mut c = LegacyConn {
+        rec: Records {
+            sock: conn,
+            buf: Vec::new(),
+        },
+        tls,
+        shared,
+        app: VecDeque::new(),
+        read_err: None,
+        eof: false,
+        allowed,
+        hs: Vec::new(),
+        hs_done: false,
+        sh_version: None,
+        has_client_certs: !cfg.certificates.is_empty(),
+    };
+    if let Some(d) = deadline {
+        let left = d.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(he(Error::Go("context deadline exceeded".into())));
+        }
+        let _ = c.rec.sock.set_read_timeout(Some(left));
+        let _ = c.rec.sock.set_write_timeout(Some(left));
+    }
+    let r = c.handshake();
+    if deadline.is_some() {
+        let _ = c.rec.sock.set_read_timeout(None);
+        let _ = c.rec.sock.set_write_timeout(None);
+    }
+    match r {
+        Ok(()) => Ok(Conn {
+            engine: Engine::Legacy(Box::new(c)),
+        }),
+        Err(mut h) => {
+            if let Some(d) = deadline
+                && Instant::now() >= d
+            {
+                h = he(Error::Go("context deadline exceeded".into()));
+            }
+            Err(h)
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::panic, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+
+    fn cfg(min: u16, max: u16) -> Config {
+        Config {
+            min_version: min,
+            max_version: max,
+            ..Config::default()
+        }
+    }
+
+    #[test]
+    fn only_configurations_permitting_tls10_or_11_take_the_legacy_path() {
+        assert!(!wanted(&cfg(0, 0)));
+        assert!(!wanted(&cfg(VERSION_TLS12, 0)));
+        assert!(!wanted(&cfg(VERSION_TLS13, 0)));
+        assert!(!wanted(&cfg(0, VERSION_TLS12)));
+        assert!(wanted(&cfg(VERSION_TLS10, 0)));
+        assert!(wanted(&cfg(VERSION_TLS11, VERSION_TLS13)));
+        assert!(wanted(&cfg(VERSION_TLS10, VERSION_TLS10)));
+        // MaxVersion below TLS 1.2 with the default MinVersion (1.2): no version at all,
+        // Go's makeClientHello error on the rustls path.
+        assert!(!wanted(&cfg(0, VERSION_TLS11)));
+    }
+
+    #[test]
+    fn go_client_hello_suites() {
+        let s = go_suites(VERSION_TLS13);
+        assert_eq!(s.len(), 13);
+        assert!(s.contains(&0xc009) && s.contains(&0xc014));
+        let s = go_suites(VERSION_TLS11);
+        assert_eq!(s, vec![0xc009, 0xc013, 0xc00a, 0xc014]);
+    }
+
+    #[test]
+    fn server_hello_version_reads_supported_versions() {
+        let mut body = vec![0x03, 0x03];
+        body.extend([0u8; 32]);
+        body.push(0); // session id
+        body.extend([0x13, 0x01, 0x00]); // suite, compression
+        body.extend([0x00, 0x06, 0x00, 0x2b, 0x00, 0x02, 0x03, 0x04]);
+        assert_eq!(server_hello_version(&body), Some(VERSION_TLS13));
+        let mut b10 = vec![0x03, 0x01];
+        b10.extend([0u8; 32]);
+        b10.push(0);
+        b10.extend([0xc0, 0x13, 0x00]);
+        assert_eq!(server_hello_version(&b10), Some(VERSION_TLS10));
+    }
+
+    #[test]
+    fn tlskit_accepts_go_configurations() {
+        for (min, max) in [
+            (VERSION_TLS10, 0),
+            (VERSION_TLS10, VERSION_TLS12),
+            (VERSION_TLS11, VERSION_TLS11),
+            (VERSION_TLS10, VERSION_TLS10),
+        ] {
+            let c = cfg(min, max);
+            let allowed = versions(&c);
+            if let Err(e) = tk_config(&c, &allowed) {
+                panic!("{min:x}-{max:x}: {e}");
+            }
+        }
+    }
+}

@@ -217,8 +217,8 @@ reproduced before, the port now does what Go does (ledger section P8 in
   54429); client-side binding is all of `bind.go` for string arguments (quotes, comments,
   `\?`, `$N`).
 
-`Unsupported` is only passed on from `gonet` / `gohttp` (a recorded Go crash, or TLS 1.0/1.1
-which awaits the user's decision, P5).
+`Unsupported` is only passed on from `gonet` / `gohttp` (a recorded Go crash; gohttp's legacy
+TLS refusal is unreachable: clickhouse-go never lowers the TLS version, ADR-030).
 
 ## Proof
 

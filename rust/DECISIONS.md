@@ -147,6 +147,9 @@ bridged units, ADR-002) is not an exception.
    cryptography and the cloud SDKs. C, FFI, WASM or external executables need the user's approval
    before they are introduced, even as a shortcut. Check every new dependency tree (`cargo tree`,
    build scripts, `links =`, `cc`/`bindgen`/`*-sys` crates) before adopting it.
+4. No exception needed (2026-12-13, ADR-030): `tlskit` 0.1.0 (Apache-2.0) in `crates/gohttp`
+   for TLS 1.0/1.1 and TLS 1.2 CBC: pure Rust, no dependencies, no build script, `no_std`,
+   `unsafe` forbidden. Listed here because it is a new TLS dependency (pinned `=0.1.0`).
 
 ## ADR-012: Review of the graphviz-pure diagrams (ADR-009 acceptance)
 Status: accepted (2026-12-10); the re-recording it allows happens when the ER renderer is wired
@@ -1264,3 +1267,33 @@ as approved deviations (D15), like the ER images of ADR-013.
    `-wal`/`-shm` on close, dot-lock files), provided database consistency, concurrent access,
    locking correctness and later usability are unaffected; hot-journal recovery stays
    read-only (D10).
+
+## ADR-030: TLS 1.0/1.1 and TLS 1.2 CBC through tlskit, only where the configuration permits TLS 1.0/1.1
+Status: implemented (2026-12-13); two remaining gaps await the user's decision (below)
+Context: Go 1.27.3 connects with TLS 1.0/1.1 or a TLS 1.2 CBC suite when the server offers
+nothing better. It offers TLS 1.0/1.1 only when `MinVersion` is lowered (go-mssqldb `tlsmin`,
+lib/pq `ssl_min_protocol_version` / `ssl_max_protocol_version`, S2A), and its four ECDHE CBC
+suites in every ClientHello. rustls has neither. The user asked to evaluate existing pure-Rust
+crates (purecrypto first, then tlskit) before writing a TLS stack, to keep rustls for modern
+connections, and to enable legacy protocols only where the original configuration permits them
+([research/legacy-tls.md](research/legacy-tls.md)).
+Decision:
+- purecrypto 0.10.9 rejected: no TLS 1.2 CBC in its client, no ECDHE-ECDSA CBC, a
+  version-spanning ClientHello without 1.0/1.1 in `supported_versions`, `renegotiation_info`
+  required.
+- tlskit 0.1.0 (Apache-2.0, no dependencies, ADR-011 exception list item 4) adopted in
+  `crates/gohttp/src/tls/legacy.rs`. It is used only when Go's `supportedVersions` contains TLS
+  1.0 or 1.1 and FIPS 140-3 mode is off, and then for the whole connection (Go's single
+  ClientHello; a handshake cannot change engine), with Go's suites, versions and checks.
+  Certificates are verified by gohttp's port of Go's verifier, the handshake signature by
+  tlskit's `sigverify` / ed25519-dalek. Every other configuration stays on rustls.
+- go-mssqldb `tlsmin=1.0|1.1` with `InsecureSkipVerify` goes through gohttp too.
+- A TLS 1.0/1.1 server asking for a client certificate that the configuration has: refused
+  (`Error::Unsupported`), never answered without it.
+Consequences: proved against Go (`crypto/tls` matrix 130/133, lib/pq front door 27/30, SQL
+Server 2019 TLS 1.0 front door 13/13; the differences are exactly the gaps below). Not at parity,
+for the user to decide:
+1. Default configuration against a TLS 1.2 server with only CBC suites (rustls path): accept,
+   route all configurations through tlskit, or rustls-then-tlskit with a second connection.
+2. TLS 1.0/1.1 with a client certificate: upstream request, a vendored patch, or accept.
+

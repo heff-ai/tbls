@@ -1082,7 +1082,8 @@ fn fts5(
         };
         key.is_some_and(|k| {
             let end = k.iter().position(|&c| c == 0).unwrap_or(k.len());
-            k.get(..end).is_some_and(|k| k.eq_ignore_ascii_case(b"version"))
+            k.get(..end)
+                .is_some_and(|k| k.eq_ignore_ascii_case(b"version"))
         })
     };
     let last_version = |order: &mut dyn Iterator<Item = usize>| -> i64 {
@@ -1101,12 +1102,14 @@ fn fts5(
         // Every order the planner may choose must give the same answer: each known order, or
         // (with no known set of orders) any order, i.e. all `version` rows agree.
         let same = if cfg_rows.alts.is_empty() {
-            cfg_rows.rows
+            cfg_rows
+                .rows
                 .iter()
                 .filter(|r| is_version(r))
                 .all(|r| value_int(r.get(1).unwrap_or(&Value::Null)) == version)
         } else {
-            cfg_rows.alts
+            cfg_rows
+                .alts
                 .iter()
                 .all(|a| last_version(&mut a.iter().copied()) == version)
         };
@@ -1403,6 +1406,9 @@ mod tests {
         }
         fn select_star(&self, _: &Table) -> Result<Vec<String>, Error> {
             Ok(Vec::new())
+        }
+        fn query(&self, _: &Table, _: &[&str]) -> Result<Option<QueryRows>, Error> {
+            Ok(None)
         }
     }
 

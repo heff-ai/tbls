@@ -300,11 +300,11 @@ fn remove_all_from(
                 }
             }
             for name in names {
-                if let Err((op, rel, e)) = remove_all_from(env, &full, &name) {
-                    if recurse_err.is_none() {
-                        recurse_err =
-                            Some((op, format!("{base}{}{rel}", std::path::MAIN_SEPARATOR), e));
-                    }
+                if let Err((op, rel, e)) = remove_all_from(env, &full, &name)
+                    && recurse_err.is_none()
+                {
+                    recurse_err =
+                        Some((op, format!("{base}{}{rel}", std::path::MAIN_SEPARATOR), e));
                 }
             }
         }

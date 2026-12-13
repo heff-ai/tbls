@@ -8,11 +8,13 @@ SOCKS5 proxies), `golang.org/x/net/http/httpproxy` (`ProxyFromEnvironment`),
 Go's exact error texts. TCP is dialed through
 `crates/gonet` (Go's resolver and dialer texts). TLS is rustls 0.23 with the RustCrypto
 provider (`rustls-rustcrypto`); certificate verification is a port of Go's verifier, not
-webpki's.
+webpki's. Configurations that permit TLS 1.0/1.1 (`min_version` below TLS 1.2, outside FIPS
+140-3 mode) run on tlskit instead (`src/tls/legacy.rs`, ADR-030): TLS 1.0/1.1 and the TLS 1.2
+CBC suites with Go's single ClientHello.
 
-Since wave 11 (P5, 2026-12-11) nothing here declines to Go except TLS 1.0/1.1 (below,
-awaiting the user's decision): `Error::Unsupported` is kept in the API for callers, and is
-returned only by that one site. Where Go and this crate both fail, a few rare internal texts
+Since wave 11 (P5, 2026-12-11) nothing here declines to Go; `Error::Unsupported` is kept in
+the API for callers and is returned only by the legacy TLS path when a TLS 1.0/1.1 server asks
+for a client certificate the configuration has (below). Where Go and this crate both fail, a few rare internal texts
 are meaningful Rust texts instead of Go's (listed below).
 
 ## API (sync, no async runtime)
@@ -243,13 +245,38 @@ Both fail; a meaningful text instead of Go's internal one (same exit code):
   server certificate: ...`; flate corruption: `flate: corrupt input before offset N` (the
   offset where this inflater stopped).
 
-NEEDS USER APPROVAL (the one site left, `tls.rs` `build_rustls`): TLS 1.0/1.1 and the TLS 1.2
-CBC suites. Go connects with them when a driver lowers MinVersion and the server speaks
-nothing newer (SQL Server `tlsmin=1.0|1.1`; PostgreSQL `ssl_min_protocol_version=TLSv1|
-TLSv1.1`), or MaxVersion is below 1.2 (`x-tls-min10-max10`). rustls has no TLS < 1.2 or CBC;
-options: (a) keep the decline as an error, (b) a pure-Rust TLS 1.0-1.2 CBC client written for
-this crate (record layer, PRF, CBC-HMAC with Lucky13 countermeasures; a large security-sensitive
-component), (c) an external TLS library (not pure Rust).
+## TLS 1.0/1.1 and TLS 1.2 CBC (ADR-030, 2026-12-13)
+
+Evaluation of the existing crates (purecrypto rejected, tlskit adopted):
+[research/legacy-tls.md](../../research/legacy-tls.md).
+
+- `tls::client`/`client_detailed`/`dial` take the legacy path when Go's
+  `Config.supportedVersions(roleClient)` contains TLS 1.0 or 1.1 (`min_version` 0x0301/0x0302)
+  and `GODEBUG=fips140` is off (Go then offers only 1.2/1.3; `max_version` below 1.2 fails with
+  `tls: no supported versions satisfy MinVersion and MaxVersion`). tlskit 0.1.0 (pure Rust, no
+  dependencies) then runs the whole connection, also when the server picks TLS 1.2 AEAD or 1.3:
+  Go sends one ClientHello, and no handshake can move to rustls after it. Every other
+  configuration is on rustls exactly as before.
+- ClientHello: Go's versions; Go's suites in Go's order (AEAD, then
+  `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_{128,256}_CBC_SHA`, then TLS 1.3; no RSA key exchange, 3DES,
+  RC4); ALPN; SNI as `hostnameInSNI`; EMS offered, not required; no renegotiation. Groups:
+  X25519, P-256, P-384 (tlskit has no ML-KEM hybrids, and its TLS 1.0/1.1 engine no P-521).
+- Verification as on the rustls path (`GoVerifier`: chain, host, validity, `RootCAs`/system
+  roots, `insecure_skip_verify`, public key type, `verify_peer_certificate`,
+  `verified_chains`), then the handshake signature (tlskit `sigverify`, ed25519-dalek). Go's
+  texts for the common failures, including `tls: server selected unsupported protocol version
+  %x`.
+- Client certificates: TLS 1.2/1.3 (Go's acceptable-CA rule). TLS 1.0/1.1: tlskit cannot send
+  one; a server that asks while the configuration has one gets `handshake_failure`, and the
+  caller gets `Error::Unsupported` (never a connection without the certificate). NEEDS USER
+  APPROVAL (fix upstream / vendored patch / accept).
+- `ocsp_response()` is empty on this path (no `status_request`; its users never lower the
+  version).
+- NEEDS USER APPROVAL: with the default configuration Go also offers the CBC suites, so it
+  connects to a TLS 1.2 server offering only CBC; the rustls path cannot (options in the
+  research note).
+- A `Socket` whose reads/writes already fail with a `GoIoError` (go-mssqldb's TDS framing)
+  has that error returned unchanged, as crypto/tls does, on both paths.
 
 Not done in this wave: macOS trust through `SecTrustEvaluateWithError` (darwin still loads the
 on-disk roots like Linux: keychain-only roots and admin distrust settings are not honoured;

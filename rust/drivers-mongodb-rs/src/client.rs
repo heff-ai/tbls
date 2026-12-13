@@ -12,16 +12,14 @@ use schema_rs::{Error, Result};
 use crate::auth;
 use crate::awscreds::AwsHttp;
 use crate::bson::{Bson, Document};
+use crate::mlog::{self, Component, Level, V};
 use crate::options::{self, ClientOptions, Mechanism};
 use crate::readpref::{Mode, ReadPref};
 use crate::srv;
 use crate::topology::{
     CheckOptions, LastError, Selector, ServerDesc, ServerKind, Topology, TopologyKind,
 };
-use crate::mlog::{self, Component, Level, V};
 use crate::wire::{self, CmdResult, CommandError, Conn};
-
-
 
 /// `ServerSelectionError` with `ErrServerSelectionTimeout`, up to the topology.
 const SELECTION_TIMEOUT: &str = "server selection error: server selection timeout, ";
@@ -366,7 +364,10 @@ impl Client {
                                 "Connection closed",
                                 vec![
                                     ("driverConnectionId", V::U(id)),
-                                    ("reason", "An error occurred while using the connection".into()),
+                                    (
+                                        "reason",
+                                        "An error occurred while using the connection".into(),
+                                    ),
                                     ("error", V::S(t.clone())),
                                 ],
                             );
@@ -432,14 +433,25 @@ impl Client {
                 "Connection closed",
                 vec![
                     ("driverConnectionId", V::U(id)),
-                    ("reason", "An error occurred while using the connection".into()),
+                    (
+                        "reason",
+                        "An error occurred while using the connection".into(),
+                    ),
                 ],
             );
         }
     }
 
     /// A command log message (`SerializeCommand`) when the operation logs its commands.
-    fn log_command(&self, server: &str, conn: &Conn, name: &str, db: &str, msg: &str, extra: mlog::Kv) {
+    fn log_command(
+        &self,
+        server: &str,
+        conn: &Conn,
+        name: &str,
+        db: &str,
+        msg: &str,
+        extra: mlog::Kv,
+    ) {
         let Some(l) = &self.topo.log.client else {
             return;
         };
@@ -451,7 +463,12 @@ impl Client {
             ("databaseName", V::S(db.to_string())),
             ("driverConnectionId", V::U(conn.driver_conn_id)),
             ("operationId", V::I(0)),
-            ("requestId", V::I(i64::from(conn.next_request_id.unwrap_or(conn.last_request_id)))),
+            (
+                "requestId",
+                V::I(i64::from(
+                    conn.next_request_id.unwrap_or(conn.last_request_id),
+                )),
+            ),
         ];
         kv.extend(extra);
         mlog::host_kv(&mut kv, server);
@@ -688,9 +705,7 @@ impl Client {
         if read_concern && let Some(level) = &self.opts.read_concern_level {
             cmd.push(
                 "readConcern",
-                Bson::Document(
-                    Document::new().with("level", crate::bson::go_str(level)),
-                ),
+                Bson::Document(Document::new().with("level", crate::bson::go_str(level))),
             );
         }
         let sessions = server.wire.is_some_and(|w| w.1 >= 6);
@@ -756,14 +771,26 @@ impl Client {
             && socket_timeout.is_none_or(|t| io_timeout.is_some_and(|i| i < t));
         let started = Instant::now();
         if logging {
-            let max = self.topo.log.client.as_ref().map_or(1000, |l| l.max_document_length);
+            let max = self
+                .topo
+                .log
+                .client
+                .as_ref()
+                .map_or(1000, |l| l.max_document_length);
             let text = mlog::format_message(
                 &crate::bson::go_document_string(&cmd).unwrap_or_default(),
                 max,
             );
             let c = self.conns.get(&addr).map(|c| &c.conn);
             if let Some(c) = c {
-                self.log_command(&addr, c, &name, db, "Command started", vec![("command", V::S(text))]);
+                self.log_command(
+                    &addr,
+                    c,
+                    &name,
+                    db,
+                    "Command started",
+                    vec![("command", V::S(text))],
+                );
             }
         }
         let c = self.conn(server)?;
@@ -783,7 +810,12 @@ impl Client {
             Err(e) => Err(e),
         };
         if logging {
-            let max = self.topo.log.client.as_ref().map_or(1000, |l| l.max_document_length);
+            let max = self
+                .topo
+                .log
+                .client
+                .as_ref()
+                .map_or(1000, |l| l.max_document_length);
             let duration = V::I(mlog::millis(started.elapsed()));
             let (msg, kv): (&str, mlog::Kv) = match &result {
                 Ok(Ok(reply)) => (
@@ -803,12 +835,21 @@ impl Client {
                     "Command failed",
                     vec![
                         ("durationMS", duration),
-                        ("failure", V::S(mlog::format_message(&self.command_error(e, false).to_string(), max))),
+                        (
+                            "failure",
+                            V::S(mlog::format_message(
+                                &self.command_error(e, false).to_string(),
+                                max,
+                            )),
+                        ),
                     ],
                 ),
                 Err(Error::Go(t)) => (
                     "Command failed",
-                    vec![("durationMS", duration), ("failure", V::S(mlog::format_message(t, max)))],
+                    vec![
+                        ("durationMS", duration),
+                        ("failure", V::S(mlog::format_message(t, max))),
+                    ],
                 ),
                 Err(_) => ("", Vec::new()),
             };
@@ -1032,7 +1073,10 @@ impl Client {
             // is no monitor to wake; the pool is cleared for the connection's serviceId (one
             // service here) under the same conditions.
             let lb = self.topo.desc.kind == TopologyKind::LoadBalanced;
-            let service = conn_desc.as_ref().and_then(|d| d.service_oid).filter(|_| lb);
+            let service = conn_desc
+                .as_ref()
+                .and_then(|d| d.service_oid)
+                .filter(|_| lb);
             let wire_max = conn_desc.and_then(|d| d.wire).map(|w| w.1);
             self.topo.mark_unknown_tv(
                 &server.addr,
@@ -1200,7 +1244,11 @@ fn batch_docs(a: &Document) -> Result<Vec<Document>> {
 fn first_batch(reply: &Document) -> Result<(i64, String, Vec<Document>)> {
     use crate::bson::type_name;
     let cur = match reply.get("cursor") {
-        None => return Err(Error::Go("database response does not contain a cursor".into())),
+        None => {
+            return Err(Error::Go(
+                "database response does not contain a cursor".into(),
+            ));
+        }
         Some(Bson::Document(c)) => c,
         Some(other) => {
             return Err(Error::Go(format!(

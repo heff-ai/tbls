@@ -18,6 +18,7 @@
 //! the caller answers `Unsupported` when it is not and it matters.
 
 pub mod date;
+pub mod fp;
 pub mod func;
 pub mod value;
 
@@ -119,6 +120,8 @@ pub struct Engine<'a> {
     cte_cap: Cell<Option<(i32, usize)>>,
     /// The capped CTE had more rows.
     cte_truncated: Cell<bool>,
+    /// The next SELECT evaluated drops its ORDER BY.
+    skip_order: Cell<bool>,
 }
 
 const BUDGET: u64 = 4_000_000;
@@ -135,6 +138,7 @@ impl<'a> Engine<'a> {
             recursive: RefCell::new(HashMap::new()),
             cte_cap: Cell::new(None),
             cte_truncated: Cell::new(false),
+            skip_order: Cell::new(false),
         }
     }
 
@@ -187,8 +191,8 @@ impl<'a> Engine<'a> {
         Ok(Rows {
             rows: rows.into_iter().map(|(_, r)| (*r).clone()).collect(),
             ordered: true,
- alts: Vec::new(),
-})
+            alts: Vec::new(),
+        })
     }
 
     /// Evaluate a (possibly compound) SELECT.
@@ -197,7 +201,9 @@ impl<'a> Engine<'a> {
     }
 
     fn select_in(&self, s: &Select, outer: &Cx) -> Result<Rows, Error> {
+        let skip_order = self.skip_order.replace(false);
         if s.prior.is_none() {
+            self.skip_order.set(skip_order);
             return self.select_core(s, outer, true);
         }
         if s.flags & sf::RECURSIVE != 0 || chain_has_recursive(s) {
@@ -224,10 +230,10 @@ impl<'a> Engine<'a> {
         let mut rows = acc.unwrap_or(Rows {
             rows: Vec::new(),
             ordered: true,
- alts: Vec::new(),
-});
+            alts: Vec::new(),
+        });
         // ORDER BY / LIMIT of the compound (held by the rightmost SELECT).
-        if let Some(ob) = &s.order_by {
+        if let Some(ob) = s.order_by.as_ref().filter(|_| !skip_order) {
             let mut keyed: Vec<(Vec<V>, Vec<V>)> = Vec::new();
             for r in rows.rows {
                 let mut k = Vec::new();
@@ -297,7 +303,11 @@ impl<'a> Engine<'a> {
                 let ordered = left.ordered && right.ordered;
                 let mut rows = left.rows;
                 rows.extend(right.rows);
-                Rows { rows, ordered, alts: Vec::new() }
+                Rows {
+                    rows,
+                    ordered,
+                    alts: Vec::new(),
+                }
             }
             tk::UNION => {
                 let mut all = left.rows;
@@ -305,8 +315,8 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows: distinct_sorted(all),
                     ordered: true,
- alts: Vec::new(),
-}
+                    alts: Vec::new(),
+                }
             }
             tk::EXCEPT => {
                 let r = distinct_sorted(right.rows);
@@ -317,8 +327,8 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows,
                     ordered: true,
- alts: Vec::new(),
-}
+                    alts: Vec::new(),
+                }
             }
             tk::INTERSECT => {
                 let r = distinct_sorted(right.rows);
@@ -329,8 +339,8 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows,
                     ordered: true,
- alts: Vec::new(),
-}
+                    alts: Vec::new(),
+                }
             }
             _ => return Err(unsupported("unknown compound operator")),
         })
@@ -369,6 +379,7 @@ impl<'a> Engine<'a> {
     /// One SELECT of a compound (or a simple SELECT, with its ORDER BY and LIMIT when
     /// `own_order`).
     fn select_core(&self, s: &Select, outer: &Cx, own_order: bool) -> Result<Rows, Error> {
+        let skip_order = self.skip_order.replace(false);
         // `SELECT ... FROM <recursive CTE> LIMIT n`: SQLite runs the CTE as a co-routine and
         // stops when the LIMIT is reached (an endless CTE is fine); evaluate the CTE with a
         // growing cap on its rows until the result no longer depends on the cap.
@@ -395,6 +406,7 @@ impl<'a> Engine<'a> {
                 loop {
                     self.cte_cap.set(Some((it.cursor, cap)));
                     self.cte_truncated.set(false);
+                    self.skip_order.set(skip_order);
                     let r = self.select_core_inner(s, outer, own_order);
                     self.cte_cap.set(None);
                     let r = r?;
@@ -410,12 +422,14 @@ impl<'a> Engine<'a> {
                 }
             }
         }
+        self.skip_order.set(skip_order);
         self.select_core_inner(s, outer, own_order)
     }
 
     fn select_core_inner(&self, s: &Select, outer: &Cx, own_order: bool) -> Result<Rows, Error> {
+        let skip_order = self.skip_order.replace(false);
         // 1. FROM and WHERE.
-        let (combos, mut ordered, mut alts) = self.from_where(s, outer)?;
+        let (combos, mut ordered, mut alts) = self.joined_rows(s, outer)?;
         self.spend(combos.len() as u64)?;
         // 2. Aggregation.
         let is_agg = s.group_by.is_some() || s.flags & sf::AGGREGATE != 0;
@@ -428,7 +442,7 @@ impl<'a> Engine<'a> {
                 if let Some(h) = &s.having {
                     let mut cx = outer.with_frames(&g.rep);
                     cx.group = Some(g.clone());
-                    if self.expr(h, &mut cx)?.truth() != Some(true) {
+                    if self.cond(h, &mut cx)? != Some(true) {
                         continue;
                     }
                 }
@@ -462,7 +476,7 @@ impl<'a> Engine<'a> {
         }
         // 4. Projection (+ ORDER BY keys).
         let mut out: Vec<(Vec<V>, Vec<V>)> = Vec::with_capacity(base.len());
-        let ob: &[SortItem] = if own_order {
+        let ob: &[SortItem] = if own_order && !skip_order {
             s.order_by.as_deref().unwrap_or_default()
         } else {
             &[]
@@ -497,13 +511,10 @@ impl<'a> Engine<'a> {
             let mut kept: Vec<(Vec<V>, Vec<V>)> = Vec::new();
             for (k, r) in out {
                 let dup = kept.iter().any(|(_, x)| {
-                    x.iter()
-                        .zip(r.iter())
-                        .enumerate()
-                        .all(|(i, (a, b))| {
-                            mem_compare(a, b, colls.get(i).copied().unwrap_or(Coll::Binary))
-                                == Ordering::Equal
-                        })
+                    x.iter().zip(r.iter()).enumerate().all(|(i, (a, b))| {
+                        mem_compare(a, b, colls.get(i).copied().unwrap_or(Coll::Binary))
+                            == Ordering::Equal
+                    })
                 });
                 if !dup {
                     kept.push((k, r));
@@ -606,7 +617,7 @@ impl<'a> Engine<'a> {
     /// The joined rows of a SELECT's FROM clause that pass its WHERE clause, whether their
     /// order is certain, and the other orders the query planner may choose (see [`Rows::alts`]).
     #[allow(clippy::type_complexity)]
-    fn from_where(
+    fn joined_rows(
         &self,
         s: &Select,
         outer: &Cx,
@@ -633,7 +644,7 @@ impl<'a> Engine<'a> {
             let mut fixed: Option<(Rc<Vec<SrcRow>>, bool)> = None;
             if !correlated {
                 let cx = outer.with_frames(&[]);
-                let (r, o) = self.item_rows(it, &cx)?;
+                let (r, o) = self.item_rows(it, &cx, s)?;
                 fixed = Some((Rc::new(r), o));
             }
             let mut next: Vec<(Vec<Frame>, Vec<usize>)> = Vec::new();
@@ -644,7 +655,7 @@ impl<'a> Engine<'a> {
                     (Some((r, o)), false) => (r.clone(), *o),
                     _ => {
                         let cx = outer.with_frames(combo);
-                        let (r, o) = self.item_rows(it, &cx)?;
+                        let (r, o) = self.item_rows(it, &cx, s)?;
                         (Rc::new(r), o)
                     }
                 };
@@ -665,7 +676,7 @@ impl<'a> Engine<'a> {
                     if !ons.is_empty() {
                         let mut cx = outer.with_frames(&cand);
                         for t in &ons {
-                            if self.expr(t, &mut cx)?.truth() != Some(true) {
+                            if self.cond(t, &mut cx)? != Some(true) {
                                 ok = false;
                                 break;
                             }
@@ -736,7 +747,7 @@ impl<'a> Engine<'a> {
             let mut cx = outer.with_frames(&c);
             let mut ok = true;
             for t in &filters {
-                if self.expr(t, &mut cx)?.truth() != Some(true) {
+                if self.cond(t, &mut cx)? != Some(true) {
                     ok = false;
                     break;
                 }
@@ -782,7 +793,12 @@ impl<'a> Engine<'a> {
     }
 
     /// The rows of one FROM item (and whether their order is certain).
-    fn item_rows(&self, it: &SrcItem, cx: &Cx) -> Result<(Vec<SrcRow>, bool), Error> {
+    fn item_rows(
+        &self,
+        it: &SrcItem,
+        cx: &Cx,
+        parent: &Select,
+    ) -> Result<(Vec<SrcRow>, bool), Error> {
         if it.is_recursive {
             let b = self.recursive.borrow();
             return Ok((b.get(&it.cursor).cloned().unwrap_or_default(), true));
@@ -799,6 +815,19 @@ impl<'a> Engine<'a> {
                     r.ordered,
                 ));
             }
+            // sqlite3Select drops the ORDER BY of a FROM subquery without LIMIT when the outer
+            // query has its own ORDER BY or is a join (SQLITE_OmitOrderBy).
+            let drop = sub.order_by.is_some()
+                && sub.limit.is_none()
+                && (parent.order_by.is_some() || parent.src.len() > 1);
+            // A subquery with LIMIT may be flattened into an outer query with ORDER BY, which
+            // then sorts before the LIMIT applies (sqlite3FlattenSubquery's restrictions).
+            if (sub.limit.is_some() || sub.offset.is_some()) && parent.order_by.is_some() {
+                self.mark_uncertain(
+                    "a LIMIT subquery the query flattener may merge with the outer ORDER BY",
+                );
+            }
+            self.skip_order.set(drop);
             let r = self.select_in(sub, cx)?;
             return Ok((
                 r.rows.into_iter().map(|row| (0, Rc::new(row))).collect(),
@@ -828,7 +857,12 @@ impl<'a> Engine<'a> {
         match &t.kind {
             TabKind::Ordinary => {
                 let rows = self.ordinary_rows(t)?;
-                Ok(((*rows).clone(), t.indexes.iter().all(|x| t.without_rowid && x.idx_type == crate::schema::IDX_PK)))
+                Ok((
+                    (*rows).clone(),
+                    t.indexes
+                        .iter()
+                        .all(|x| t.without_rowid && x.idx_type == crate::schema::IDX_PK),
+                ))
             }
             TabKind::Virtual { module, args } => {
                 let rows = self.vtab_rows(t, module, args)?;
@@ -953,9 +987,18 @@ impl<'a> Engine<'a> {
 
     /// rtree full scan of a tree that is a single (root) node: its cells in order, with the
     /// auxiliary columns from `%_rowid`.
-    fn rtree_rows(&self, t: &Table, args: &[String], i32_coords: bool) -> Result<Vec<SrcRow>, Error> {
+    fn rtree_rows(
+        &self,
+        t: &Table,
+        args: &[String],
+        i32_coords: bool,
+    ) -> Result<Vec<SrcRow>, Error> {
         let schema = self.src.schema();
-        let n_aux = args.iter().skip(1).filter(|a| a.trim_start().starts_with('+')).count();
+        let n_aux = args
+            .iter()
+            .skip(1)
+            .filter(|a| a.trim_start().starts_with('+'))
+            .count();
         let ncol = t.cols.len();
         let n_coord = ncol.saturating_sub(1 + n_aux);
         let node_name = format!("{}_node", t.name);
@@ -1009,9 +1052,16 @@ impl<'a> Engine<'a> {
                 });
             }
             if let Some(aux) = &aux {
-                let a = aux.iter().find(|(id, _)| *id == rowid).map(|(_, r)| r.clone());
+                let a = aux
+                    .iter()
+                    .find(|(id, _)| *id == rowid)
+                    .map(|(_, r)| r.clone());
                 for k in 0..n_aux {
-                    row.push(a.as_ref().and_then(|r| r.get(2 + k).cloned()).unwrap_or(V::Null));
+                    row.push(
+                        a.as_ref()
+                            .and_then(|r| r.get(2 + k).cloned())
+                            .unwrap_or(V::Null),
+                    );
                 }
             }
             row.resize(ncol, V::Null);
@@ -1085,8 +1135,7 @@ impl<'a> Engine<'a> {
         let setup_rows = self.select_in(setup, outer)?;
         let cmp_row = |a: &Vec<V>, b: &Vec<V>| -> bool {
             a.iter().zip(b.iter()).enumerate().all(|(i, (x, y))| {
-                mem_compare(x, y, colls.get(i).copied().unwrap_or(Coll::Binary))
-                    == Ordering::Equal
+                mem_compare(x, y, colls.get(i).copied().unwrap_or(Coll::Binary)) == Ordering::Equal
             })
         };
         let mut seen: Vec<Vec<V>> = Vec::new();
@@ -1115,7 +1164,9 @@ impl<'a> Engine<'a> {
             None => 0,
         };
         if s.order_by.is_some() {
-            return Err(unsupported("a recursive CTE with ORDER BY (a priority queue)"));
+            return Err(unsupported(
+                "a recursive CTE with ORDER BY (a priority queue)",
+            ));
         }
         let mut out: Vec<Vec<V>> = Vec::new();
         while let Some(row) = queue.pop_front() {
@@ -1158,7 +1209,11 @@ impl<'a> Engine<'a> {
                 push(r, &mut queue);
             }
         }
-        Ok(Rows { rows: out, ordered, alts: Vec::new() })
+        Ok(Rows {
+            rows: out,
+            ordered,
+            alts: Vec::new(),
+        })
     }
 
     // ------------------------------------------------------------------ GROUP BY
@@ -1271,7 +1326,7 @@ impl<'a> Engine<'a> {
         for r in rows {
             let mut cx = outer.with_frames(r);
             if let Some(f) = m.win.as_ref().and_then(|w| w.filter.as_deref())
-                && self.expr(f, &mut cx)?.truth() != Some(true)
+                && self.cond(f, &mut cx)? != Some(true)
             {
                 continue;
             }
@@ -1416,7 +1471,8 @@ impl<'a> Engine<'a> {
             {
                 end += 1;
             }
-            let part: Vec<&(Vec<V>, Vec<V>, usize)> = rows.get(start..end).unwrap_or_default().iter().collect();
+            let part: Vec<&(Vec<V>, Vec<V>, usize)> =
+                rows.get(start..end).unwrap_or_default().iter().collect();
             let vals = self.window_partition(e, w, &part, base, outer, &cmp_o)?;
             for (r, v) in part.iter().zip(vals) {
                 if let Some(m) = maps.get_mut(r.2) {
@@ -1482,7 +1538,11 @@ impl<'a> Engine<'a> {
             }
             "rank" => {
                 for k in 0..n {
-                    out.push(V::Int(if has_order { peer_start(k) as i64 + 1 } else { 1 }));
+                    out.push(V::Int(if has_order {
+                        peer_start(k) as i64 + 1
+                    } else {
+                        1
+                    }));
                 }
                 return Ok(out);
             }
@@ -1574,7 +1634,8 @@ impl<'a> Engine<'a> {
         }
         // Frame-based functions (aggregates, first_value, last_value, nth_value).
         for k in 0..n {
-            let frame = self.frame_rows(w, k, part, base, outer, has_order, &peer_start, &peer_end)?;
+            let frame =
+                self.frame_rows(w, k, part, base, outer, has_order, &peer_start, &peer_end)?;
             let mut fcx: Vec<Cx> = Vec::new();
             for &j in &frame {
                 if let Some(c) = cx_of(j) {
@@ -1718,8 +1779,16 @@ impl<'a> Engine<'a> {
                     tk::PRECEDING => cur - e_off.as_ref().map(V::as_int).unwrap_or(0),
                     _ => cur + e_off.as_ref().map(V::as_int).unwrap_or(0),
                 };
-                lo = gid.iter().position(|&x| x >= glo).map(|p| p as i64).unwrap_or(n as i64);
-                hi = gid.iter().rposition(|&x| x <= ghi).map(|p| p as i64).unwrap_or(-1);
+                lo = gid
+                    .iter()
+                    .position(|&x| x >= glo)
+                    .map(|p| p as i64)
+                    .unwrap_or(n as i64);
+                hi = gid
+                    .iter()
+                    .rposition(|&x| x <= ghi)
+                    .map(|p| p as i64)
+                    .unwrap_or(-1);
             }
             _ => {
                 // RANGE
@@ -1763,7 +1832,11 @@ impl<'a> Engine<'a> {
                                         return false;
                                     }
                                     let c = mem_compare(&x, &b, Coll::Binary);
-                                    if desc { c != Ordering::Greater } else { c != Ordering::Less }
+                                    if desc {
+                                        c != Ordering::Greater
+                                    } else {
+                                        c != Ordering::Less
+                                    }
                                 }
                             },
                         }
@@ -1780,7 +1853,11 @@ impl<'a> Engine<'a> {
                                         return false;
                                     }
                                     let c = mem_compare(&x, &b, Coll::Binary);
-                                    if desc { c != Ordering::Less } else { c != Ordering::Greater }
+                                    if desc {
+                                        c != Ordering::Less
+                                    } else {
+                                        c != Ordering::Greater
+                                    }
                                 }
                             },
                         }
@@ -1836,7 +1913,9 @@ impl<'a> Engine<'a> {
             }
             tk::TIES => {
                 let (a, b) = (peer_start(k), peer_end(k));
-                v.into_iter().filter(|&j| j == k || j < a || j >= b).collect()
+                v.into_iter()
+                    .filter(|&j| j == k || j < a || j >= b)
+                    .collect()
             }
             _ => v,
         }
@@ -1860,7 +1939,9 @@ impl<'a> Engine<'a> {
                     .unwrap_or(V::Null));
             }
         }
-        Err(unsupported(format!("a column of cursor {cursor} out of scope")))
+        Err(unsupported(format!(
+            "a column of cursor {cursor} out of scope"
+        )))
     }
 
     /// Evaluate an expression.
@@ -1870,8 +1951,13 @@ impl<'a> Engine<'a> {
             tk::FLOAT => Ok(V::Real(value::atof(e.token.as_bytes()).1)),
             tk::STRING => Ok(V::Text(crate::text::to_go_bytes(&e.token).into_owned())),
             tk::BLOB => {
-                let hex = e.token.get(2..e.token.len().saturating_sub(1)).unwrap_or("");
-                Ok(V::Blob(func::unhex_bytes(hex.as_bytes()).unwrap_or_default()))
+                let hex = e
+                    .token
+                    .get(2..e.token.len().saturating_sub(1))
+                    .unwrap_or("");
+                Ok(V::Blob(
+                    func::unhex_bytes(hex.as_bytes()).unwrap_or_default(),
+                ))
             }
             tk::NULL => Ok(V::Null),
             tk::TRUEFALSE => Ok(V::Int(i64::from(e.token.eq_ignore_ascii_case("true")))),
@@ -1902,7 +1988,11 @@ impl<'a> Engine<'a> {
             }
             tk::BITNOT => {
                 let v = self.operand(&e.left, cx)?;
-                Ok(if v.is_null() { V::Null } else { V::Int(!v.as_int()) })
+                Ok(if v.is_null() {
+                    V::Null
+                } else {
+                    V::Int(!v.as_int())
+                })
             }
             tk::NOT => {
                 let v = self.operand(&e.left, cx)?;
@@ -1916,21 +2006,32 @@ impl<'a> Engine<'a> {
                 Ok(V::Int(i64::from(v.is_null() == (e.op == tk::ISNULL))))
             }
             tk::AND | tk::OR => {
-                let a = self.operand(&e.left, cx)?.truth();
-                if e.op == tk::AND && a == Some(false) {
-                    return Ok(V::Int(0));
+                // exprCodeTargetAndOr: both operands are computed, except that an operand with
+                // a subquery is computed second and skipped when the first decides; a constant
+                // operand simplifies the expression (sqlite3ExprSimplifiedAndOr).
+                let (Some(l), Some(r)) = (e.left.as_deref(), e.right.as_deref()) else {
+                    return Ok(V::Null);
+                };
+                let is_and = e.op == tk::AND;
+                let truth = |v: Option<bool>| match v {
+                    None => V::Null,
+                    Some(b) => V::Int(i64::from(b)),
+                };
+                if let Some(x) = simplified_and_or(e) {
+                    return Ok(truth(self.expr(x, cx)?.truth()));
                 }
-                if e.op == tk::OR && a == Some(true) {
-                    return Ok(V::Int(1));
+                let decides = |v: Option<bool>| v == Some(!is_and);
+                let (first, second) = if has_subquery(l) && !has_subquery(r) {
+                    (r, l)
+                } else {
+                    (l, r)
+                };
+                let a = self.expr(first, cx)?.truth();
+                if has_subquery(second) && decides(a) {
+                    return Ok(V::Int(i64::from(!is_and)));
                 }
-                let b = self.operand(&e.right, cx)?.truth();
-                Ok(match (e.op, a, b) {
-                    (tk::AND, _, Some(false)) => V::Int(0),
-                    (tk::AND, Some(true), Some(true)) => V::Int(1),
-                    (tk::OR, _, Some(true)) => V::Int(1),
-                    (tk::OR, Some(false), Some(false)) => V::Int(0),
-                    _ => V::Null,
-                })
+                let b = self.expr(second, cx)?.truth();
+                Ok(truth(and_or(is_and, a, b)))
             }
             tk::PLUS | tk::MINUS | tk::STAR | tk::SLASH | tk::REM => {
                 let a = self.operand(&e.left, cx)?;
@@ -1969,7 +2070,11 @@ impl<'a> Engine<'a> {
                     _ => {
                         let (mut op, mut sh) = (e.op, y);
                         if sh < 0 {
-                            op = if op == tk::LSHIFT { tk::RSHIFT } else { tk::LSHIFT };
+                            op = if op == tk::LSHIFT {
+                                tk::RSHIFT
+                            } else {
+                                tk::LSHIFT
+                            };
                             sh = if sh > -64 { -sh } else { 64 };
                         }
                         if sh >= 64 {
@@ -2006,28 +2111,29 @@ impl<'a> Engine<'a> {
                 if x.op == tk::VECTOR {
                     return Err(unsupported("a row value BETWEEN"));
                 }
+                // exprCodeBetween in a value context: x once, then both comparisons.
                 let xv = self.expr(x, cx)?;
                 let av = self.expr(a, cx)?;
                 let ge = self.compare_values(x, a, &xv, &av, |o| o != Ordering::Less);
-                if ge == Some(false) {
-                    return Ok(V::Int(0));
-                }
                 let bv = self.expr(b, cx)?;
                 let le = self.compare_values(x, b, &xv, &bv, |o| o != Ordering::Greater);
-                Ok(match (ge, le) {
-                    (_, Some(false)) => V::Int(0),
-                    (Some(true), Some(true)) => V::Int(1),
-                    _ => V::Null,
+                Ok(match and_or(true, ge, le) {
+                    None => V::Null,
+                    Some(v) => V::Int(i64::from(v)),
                 })
             }
             tk::IN_E => self.in_expr(e, cx),
             tk::EXISTS_E => {
-                let Some(s) = &e.select else { return Ok(V::Null) };
+                let Some(s) = &e.select else {
+                    return Ok(V::Null);
+                };
                 let r = self.subquery(s, cx)?;
                 Ok(V::Int(i64::from(!r.rows.is_empty())))
             }
             tk::SELECT_E => {
-                let Some(s) = &e.select else { return Ok(V::Null) };
+                let Some(s) = &e.select else {
+                    return Ok(V::Null);
+                };
                 let r = self.subquery(s, cx)?;
                 if r.rows.len() > 1 && !r.ordered {
                     let first = r.rows.first();
@@ -2035,8 +2141,7 @@ impl<'a> Engine<'a> {
                         self.mark_uncertain("a scalar subquery over rows in planner order");
                     }
                 }
-                Ok(r
-                    .rows
+                Ok(r.rows
                     .into_iter()
                     .next()
                     .and_then(|row| row.into_iter().next())
@@ -2059,7 +2164,7 @@ impl<'a> Engine<'a> {
                             self.compare_values(bx, w, bv, &wv, |o| o == Ordering::Equal)
                                 == Some(true)
                         }
-                        None => self.expr(w, cx)?.truth() == Some(true),
+                        None => self.cond(w, cx)? == Some(true),
                     };
                     if hit {
                         return self.expr(t, cx);
@@ -2082,6 +2187,55 @@ impl<'a> Engine<'a> {
             tk::RAISE_E => Err(runtime("RAISE() may only be used within a trigger-program")),
             tk::VARIABLE => Ok(V::Null),
             _ => Err(unsupported(format!("expression operator {}", e.op))),
+        }
+    }
+
+    /// The truth of a condition as jump code evaluates it (WHERE, ON, HAVING, CASE WHEN,
+    /// FILTER: `sqlite3ExprIfTrue` / `sqlite3ExprIfFalse`): AND, OR and BETWEEN stop as soon
+    /// as the result is known (the operand with a subquery last).
+    fn cond(&self, e: &Expr, cx: &mut Cx) -> Result<Option<bool>, Error> {
+        match e.op {
+            tk::AND | tk::OR => {
+                let (Some(l), Some(r)) = (e.left.as_deref(), e.right.as_deref()) else {
+                    return Ok(None);
+                };
+                let is_and = e.op == tk::AND;
+                let (first, second) = if has_subquery(l) && !has_subquery(r) {
+                    (r, l)
+                } else {
+                    (l, r)
+                };
+                let a = self.cond(first, cx)?;
+                if a == Some(!is_and) {
+                    return Ok(a);
+                }
+                let b = self.cond(second, cx)?;
+                Ok(and_or(is_and, a, b))
+            }
+            tk::NOT => match e.left.as_deref() {
+                Some(x) => Ok(self.cond(x, cx)?.map(|b| !b)),
+                None => Ok(None),
+            },
+            tk::BETWEEN_E => {
+                let list = e.list.as_deref().unwrap_or_default();
+                let (Some(a), Some(b), Some(x)) = (list.first(), list.get(1), e.left.as_deref())
+                else {
+                    return Ok(None);
+                };
+                if x.op == tk::VECTOR {
+                    return Err(unsupported("a row value BETWEEN"));
+                }
+                let xv = self.expr(x, cx)?;
+                let av = self.expr(a, cx)?;
+                let ge = self.compare_values(x, a, &xv, &av, |o| o != Ordering::Less);
+                if ge == Some(false) {
+                    return Ok(Some(false));
+                }
+                let bv = self.expr(b, cx)?;
+                let le = self.compare_values(x, b, &xv, &bv, |o| o != Ordering::Greater);
+                Ok(and_or(true, ge, le))
+            }
+            _ => Ok(self.expr(e, cx)?.truth()),
         }
     }
 
@@ -2193,7 +2347,8 @@ impl<'a> Engine<'a> {
         let is_eq = matches!(e.op, tk::EQ | tk::NE | tk::IS | tk::ISNOT);
         let mut saw_null = false;
         for i in 0..n {
-            let (Some(a), Some(b), Some(ax), Some(bx)) = (lv.get(i), rv.get(i), le.get(i), re.get(i))
+            let (Some(a), Some(b), Some(ax), Some(bx)) =
+                (lv.get(i), rv.get(i), le.get(i), re.get(i))
             else {
                 break;
             };
@@ -2276,7 +2431,11 @@ impl<'a> Engine<'a> {
         let mut values: Vec<(V, u8, Coll)> = Vec::new();
         if let Some(s) = &e.select {
             let r = self.subquery(s, cx)?;
-            let rx = s.elist.first().map(|it| it.expr.clone()).unwrap_or_default();
+            let rx = s
+                .elist
+                .first()
+                .map(|it| it.expr.clone())
+                .unwrap_or_default();
             let aff = compare_affinity(self.expr_affinity(&rx), laff);
             let (_, coll) = self.cmp_params(l, &rx);
             for row in r.rows {
@@ -2351,10 +2510,10 @@ impl<'a> Engine<'a> {
             "iif" | "if" => {
                 let mut i = 0;
                 while i + 1 < args.len() {
-                    if let (Some(c), Some(v)) = (args.get(i), args.get(i + 1)) {
-                        if self.expr(c, cx)?.truth() == Some(true) {
-                            return self.expr(v, cx);
-                        }
+                    if let (Some(c), Some(v)) = (args.get(i), args.get(i + 1))
+                        && self.cond(c, cx)? == Some(true)
+                    {
+                        return self.expr(v, cx);
                     }
                     i += 2;
                 }
@@ -2397,7 +2556,7 @@ impl<'a> Engine<'a> {
         let mut rows: Vec<(Vec<V>, Vec<V>)> = Vec::new();
         for cx in cxs.iter_mut() {
             if let Some(f) = filter
-                && self.expr(f, cx)?.truth() != Some(true)
+                && self.cond(f, cx)? != Some(true)
             {
                 continue;
             }
@@ -2680,7 +2839,10 @@ fn collect_windows<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) {
         out.push(e);
         return;
     }
-    for x in [e.left.as_deref(), e.right.as_deref()].into_iter().flatten() {
+    for x in [e.left.as_deref(), e.right.as_deref()]
+        .into_iter()
+        .flatten()
+    {
         collect_windows(x, out);
     }
     for x in e.list.iter().flatten() {
@@ -2696,7 +2858,10 @@ fn collect_aggs<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) {
         out.push(e);
         return;
     }
-    for x in [e.left.as_deref(), e.right.as_deref()].into_iter().flatten() {
+    for x in [e.left.as_deref(), e.right.as_deref()]
+        .into_iter()
+        .flatten()
+    {
         collect_aggs(x, out);
     }
     for x in e.list.iter().flatten() {
@@ -2725,8 +2890,12 @@ fn order_sensitive(e: &Expr) -> bool {
     let n = e.token.to_ascii_lowercase();
     matches!(
         n.as_str(),
-        "group_concat" | "string_agg" | "json_group_array" | "json_group_object"
-            | "jsonb_group_array" | "jsonb_group_object"
+        "group_concat"
+            | "string_agg"
+            | "json_group_array"
+            | "json_group_object"
+            | "jsonb_group_array"
+            | "jsonb_group_object"
     ) && e.agg_order.is_none()
 }
 
@@ -2761,6 +2930,70 @@ fn next_permutation(p: &mut [usize]) -> bool {
         j -= 1;
     }
     p.swap(i - 1, j);
-    p[i..].reverse();
+    if let Some(tail) = p.get_mut(i..) {
+        tail.reverse();
+    }
     true
+}
+
+/// Three-valued AND / OR.
+fn and_or(is_and: bool, a: Option<bool>, b: Option<bool>) -> Option<bool> {
+    if is_and {
+        match (a, b) {
+            (Some(false), _) | (_, Some(false)) => Some(false),
+            (Some(true), Some(true)) => Some(true),
+            _ => None,
+        }
+    } else {
+        match (a, b) {
+            (Some(true), _) | (_, Some(true)) => Some(true),
+            (Some(false), Some(false)) => Some(false),
+            _ => None,
+        }
+    }
+}
+
+/// `EP_Subquery`: the expression contains a subquery.
+fn has_subquery(e: &Expr) -> bool {
+    e.select.is_some()
+        || [e.left.as_deref(), e.right.as_deref()]
+            .into_iter()
+            .flatten()
+            .any(has_subquery)
+        || e.list.iter().flatten().any(has_subquery)
+}
+
+/// `ExprAlwaysTrue` / `ExprAlwaysFalse` of a literal.
+fn always(e: &Expr) -> Option<bool> {
+    if e.has(ep::OUTER_ON) {
+        return None;
+    }
+    match e.op {
+        tk::TRUEFALSE => Some(e.token.eq_ignore_ascii_case("true")),
+        tk::INTEGER if e.has(ep::INT_VALUE) => Some(e.ival != 0),
+        _ => None,
+    }
+}
+
+/// `sqlite3ExprSimplifiedAndOr`: the operand an AND/OR with a constant operand reduces to.
+fn simplified_and_or(e: &Expr) -> Option<&Expr> {
+    let (l, r) = (e.left.as_deref()?, e.right.as_deref()?);
+    let simp = |x: &'_ Expr| -> Option<bool> { always(x) };
+    let (la, ra) = (simp(l), simp(r));
+    if e.op == tk::AND {
+        if la == Some(true) || ra == Some(false) {
+            return Some(r);
+        }
+        if ra == Some(true) || la == Some(false) {
+            return Some(l);
+        }
+    } else {
+        if la == Some(true) || ra == Some(false) {
+            return Some(l);
+        }
+        if ra == Some(true) || la == Some(false) {
+            return Some(r);
+        }
+    }
+    None
 }

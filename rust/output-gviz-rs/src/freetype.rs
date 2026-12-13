@@ -359,7 +359,7 @@ pub(crate) fn name(ttf: &[u8], id: u16) -> Result<String> {
     let src: Vec<u8> = (lo..hi).map(|i| t.name.at_cap(i)).collect();
     if pid != 1 {
         // UTF-16: each code unit decoded on its own (a surrogate half is U+FFFD).
-        if src.len() % 2 != 0 {
+        if !src.len().is_multiple_of(2) {
             return Ok(String::new());
         }
         return Ok(src

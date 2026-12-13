@@ -177,9 +177,7 @@ impl Logger {
         } else if lower == "stdout" {
             Sink::Stdout
         } else if !path.is_empty() {
-            Sink::File(
-                open_log_file(&path).map_err(|e| format!("unable to open log file: {e}"))?,
-            )
+            Sink::File(open_log_file(&path).map_err(|e| format!("unable to open log file: {e}"))?)
         } else {
             Sink::Stderr
         };
@@ -392,28 +390,43 @@ mod tests {
         assert_eq!(format_message("aé", 2), "a...");
         // Go steps back to the lead byte of the last whole character too (`truncate`).
         assert_eq!(format_message("aéb", 3), "a...");
-        assert_eq!(host_port("localhost:27017"), ("localhost".into(), Some(27017)));
-        assert_eq!(host_port("/tmp/mongodb-27017.sock"), ("/tmp/mongodb-27017.sock".into(), None));
+        assert_eq!(
+            host_port("localhost:27017"),
+            ("localhost".into(), Some(27017))
+        );
+        assert_eq!(
+            host_port("/tmp/mongodb-27017.sock"),
+            ("/tmp/mongodb-27017.sock".into(), None)
+        );
         assert_eq!(host_port("[::1]:27017"), ("::1".into(), Some(27017)));
     }
 
     #[test]
     fn json_lines_sorted_and_escaped() {
         let lines = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let l = Logger::memory([Level::Off, Level::Off, Level::Debug, Level::Off, Level::Off], lines.clone());
+        let l = Logger::memory(
+            [Level::Off, Level::Off, Level::Debug, Level::Off, Level::Off],
+            lines.clone(),
+        );
         assert!(l.enabled(Level::Debug, Component::Topology));
         assert!(!l.enabled(Level::Info, Component::Command));
         l.print(
             Level::Debug,
             Component::Topology,
             "Starting topology monitoring",
-            vec![("topologyId", "a<b>&".into()), ("zeta", V::Null), ("awaited", true.into())],
+            vec![
+                ("topologyId", "a<b>&".into()),
+                ("zeta", V::Null),
+                ("awaited", true.into()),
+            ],
         );
         l.print(Level::Debug, Component::Command, "not logged", vec![]);
         let got = lines.lock().unwrap().clone();
         assert_eq!(got.len(), 1);
         let line = &got[0];
-        assert!(line.starts_with("{\"awaited\":true,\"message\":\"Starting topology monitoring\",\"timestamp\":"));
+        assert!(line.starts_with(
+            "{\"awaited\":true,\"message\":\"Starting topology monitoring\",\"timestamp\":"
+        ));
         assert!(line.ends_with(",\"topologyId\":\"a\\u003cb\\u003e\\u0026\",\"zeta\":null}\n"));
     }
 }

@@ -126,11 +126,15 @@ def snapshot(d):
             if os.path.isdir(p):
                 out[rel] = ("dir", oct(st.st_mode & 0o777))
             else:
+                if root == d and name.startswith(b"tbls.xlsx"):
+                    # The workbook copy Go leaks into TMPDIR on every xlsx run: the port
+                    # writes it the same way and removes it at once (privacy deviation,
+                    # DECISIONS.md ADR-028 addendum "Superseded (wave 11c, P3)").
+                    continue
                 with open(p, "rb") as f:
                     data = f.read()
-                if name.endswith(b".xlsx") or name.startswith(b"tbls.xlsx"):
-                    # Same workbook, pure-Rust zip container (ADR-015): compare the members;
-                    # excl's temp copy has a random name.
+                if name.endswith(b".xlsx"):
+                    # Same workbook, pure-Rust zip container (ADR-015): compare the members.
                     # Go's relationship ids hold the clock and a random suffix: renumber them.
                     with zipfile.ZipFile(io.BytesIO(data)) as z:
                         members = sorted((i, z.read(i)) for i in z.namelist())
@@ -140,8 +144,6 @@ def snapshot(d):
                     # (The port numbers them rId3, rId4, ... since D15/ADR-028: every id is renumbered.)
                     members = [(i, re.sub(rb"rId[0-9a-z]+", rid, d)) for i, d in members]
                     data = repr(members).encode()
-                    if name.startswith(b"tbls.xlsx"):
-                        rel = b"tbls.xlsx<random>"
                 out[rel] = ("file", oct(st.st_mode & 0o777), hashlib.sha256(data).hexdigest())
     return out
 

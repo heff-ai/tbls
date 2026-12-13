@@ -22,7 +22,6 @@ use gohttp::http::{Client as HttpClient, Proxy, Request, Transport};
 
 use crate::{Error, Result};
 
-
 /// `credentials.Value` (without `ProviderName`, which no output shows).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Value {
@@ -64,9 +63,10 @@ fn now() -> Time {
 /// `httputil.DefaultHTTPClient`, whose transport pools keep-alive connections).
 pub struct AwsHttp {
     env: Env,
-    client: OnceLock<std::result::Result<HttpClient, String>>,
+    /// The client and, when the environment's roots failed to load, that error.
+    client: OnceLock<(HttpClient, Option<String>)>,
     /// The same transport settings for the OCSP responder requests (5 s context there).
-    ocsp_client: OnceLock<std::result::Result<HttpClient, String>>,
+    ocsp_client: OnceLock<(HttpClient, Option<String>)>,
 }
 
 impl AwsHttp {
@@ -84,24 +84,18 @@ impl AwsHttp {
 
     /// `http.DefaultTransport.Clone()` with Go's environment: `ProxyFromEnvironment` and the
     /// system roots (`SSL_CERT_FILE` / `SSL_CERT_DIR`) as this environment has them.
-    fn client(&self) -> Result<&HttpClient> {
-        let c = self
-            .client
-            .get_or_init(|| self.build(Duration::from_secs(10)));
-        c.as_ref().map_err(|e| Error::Go(e.clone()))
+    fn client(&self) -> &(HttpClient, Option<String>) {
+        self.client
+            .get_or_init(|| self.build(Duration::from_secs(10)))
     }
 
     /// `POST endpoint` with `body` under a 5 s deadline, as mongo-go-driver's
     /// `contactResponders` sends OCSP requests (no Content-Type, every failure ignored):
     /// `Some((status code, body))` when a response and its whole body arrived.
     pub fn ocsp_post(&self, endpoint: &str, body: &[u8]) -> Result<Option<(u16, Vec<u8>)>> {
-        let c = match self
+        let (c, _) = self
             .ocsp_client
-            .get_or_init(|| self.build(Duration::from_secs(5)))
-        {
-            Ok(c) => c,
-            Err(e) => return Err(Error::Go(e.clone())),
-        };
+            .get_or_init(|| self.build(Duration::from_secs(5)));
         let Ok(req) = Request::new("POST", endpoint, Some(body.to_vec())) else {
             return Ok(None);
         };
@@ -117,7 +111,7 @@ impl AwsHttp {
         }
     }
 
-    fn build(&self, timeout: Duration) -> std::result::Result<HttpClient, String> {
+    fn build(&self, timeout: Duration) -> (HttpClient, Option<String>) {
         {
             let env = &self.env;
             let any = |names: &[&str]| {
@@ -137,22 +131,31 @@ impl AwsHttp {
                 proxy: Proxy::Config(proxy),
                 ..Transport::default()
             };
+            let mut load_err = None;
             let (file, dir) = (env.get("SSL_CERT_FILE"), env.get("SSL_CERT_DIR"));
             let process = |k: &str| std::env::var(k).unwrap_or_default();
             if file != process("SSL_CERT_FILE") || dir != process("SSL_CERT_DIR") {
                 // Roots that fail to load leave none: every verification then fails, as
-                // Go's does when its system roots cannot be loaded.
-                let roots = gohttp::x509::load_on_disk_roots(&file, &dir)
-                    .unwrap_or_else(|_| gohttp::x509::CertPool::new());
+                // Go's does when its system roots cannot be loaded (with that error).
+                let roots = match gohttp::x509::load_on_disk_roots(&file, &dir) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        load_err = Some(e.to_string());
+                        gohttp::x509::CertPool::new()
+                    }
+                };
                 transport.tls_client_config = Some(gohttp::tls::Config {
                     root_cas: Some(roots),
                     ..gohttp::tls::Config::default()
                 });
             }
-            Ok(HttpClient {
-                transport,
-                timeout: Some(timeout),
-            })
+            (
+                HttpClient {
+                    transport,
+                    timeout: Some(timeout),
+                },
+                load_err,
+            )
         }
     }
 
@@ -161,16 +164,27 @@ impl AwsHttp {
     /// `json.NewDecoder(resp.Body)` only when it needs more bytes). `Ok(Err(status))` for a
     /// response that is not 200 OK (its `resp.Status`).
     fn send(&self, req: Request, json: bool) -> Result<std::result::Result<Body, String>> {
-        let client = self.client()?;
+        let (client, load_err) = self.client();
         let mut resp = match client.do_request(req) {
             Ok(r) => r,
-            Err(gohttp::Error::Go(t)) => return Err(Error::Go(ctx_deadline_text(&t))),
+            Err(gohttp::Error::Go(t)) => {
+                let mut t = ctx_deadline_text(&t);
+                // x509.Verify without roots: Go's error names why the system roots failed.
+                const UNKNOWN: &str = "x509: certificate signed by unknown authority";
+                if let (Some(e), Some(i)) = (load_err, t.find(UNKNOWN)) {
+                    t.truncate(i);
+                    t.push_str(&format!(
+                        "x509: failed to load system roots and no roots provided; {e}"
+                    ));
+                }
+                return Err(Error::Go(t));
+            }
             Err(gohttp::Error::Unsupported(u)) => return Err(Error::Unsupported(u)),
         };
         if resp.status_code != 200 {
             return Ok(Err(resp.status.clone()));
         }
-        let (bytes, err) = crate::auth::read_body(&mut resp.body, json);
+        let (bytes, err) = crate::auth::read_body(&mut resp, json);
         let err = err.map(|e| match e {
             Error::Go(t) => Error::Go(ctx_deadline_text(&t)),
             u => u,
@@ -491,7 +505,8 @@ static STS_BODY: StructDef = StructDef {
 };
 
 /// The JSON path Go's type errors name for the STS `Expiration`.
-const STS_EXPIRATION: &str = ".AssumeRoleWithWebIdentityResponse.AssumeRoleWithWebIdentityResult.Credentials.Expiration";
+const STS_EXPIRATION: &str =
+    ".AssumeRoleWithWebIdentityResponse.AssumeRoleWithWebIdentityResult.Credentials.Expiration";
 
 /// `AssumeRoleProvider.RetrieveWithContext`.
 fn assume_role(http: &AwsHttp) -> Result<(Value, Time)> {
@@ -544,14 +559,18 @@ fn assume_role(http: &AwsHttp) -> Result<(Value, Time)> {
         // range is a type error.
         Some(Kind::Number(n)) => match n.parse::<f64>() {
             Ok(x) if x.is_finite() => crate::bson::go_f64_to_i64(x),
-            _ => return Err(Error::Go(format!(
-                "json: cannot unmarshal number {n} into Go struct field {STS_EXPIRATION} of type float64"
-            ))),
+            _ => {
+                return Err(Error::Go(format!(
+                    "json: cannot unmarshal number {n} into Go struct field {STS_EXPIRATION} of type float64"
+                )));
+            }
         },
-        Some(k) => return Err(Error::Go(format!(
-            "json: cannot unmarshal {} into Go struct field {STS_EXPIRATION} of type float64",
-            json_kind(&k)
-        ))),
+        Some(k) => {
+            return Err(Error::Go(format!(
+                "json: cannot unmarshal {} into Go struct field {STS_EXPIRATION} of type float64",
+                json_kind(&k)
+            )));
+        }
     };
     Ok((v, Time::from(secs) * 1_000_000_000 - EXPIRY_WINDOW))
 }
@@ -694,21 +713,23 @@ mod tests {
         assert_eq!(
             ctx_deadline_text(
                 "Put \"http://169.254.169.254/latest/api/token\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)"
-            )
-            .unwrap(),
+            ),
             "Put \"http://169.254.169.254/latest/api/token\": context deadline exceeded"
         );
         assert_eq!(
             ctx_deadline_text(
                 "Get \"http://169.254.170.2/x\": dial tcp 169.254.170.2:80: i/o timeout (Client.Timeout exceeded while awaiting headers)"
-            )
-            .unwrap(),
+            ),
             "Get \"http://169.254.170.2/x\": context deadline exceeded"
         );
+        assert_eq!(ctx_deadline_text("Get \"u\": EOF"), "Get \"u\": EOF");
         assert_eq!(
-            ctx_deadline_text("Get \"u\": EOF").unwrap(),
-            "Get \"u\": EOF"
+            ctx_deadline_text(
+                "context deadline exceeded (Client.Timeout or context cancellation while reading body)"
+            ),
+            "context deadline exceeded"
         );
+        assert_eq!(url_text(b"r\xffole\xc3\xa9"), "r%FFole\u{e9}");
     }
 
     #[test]

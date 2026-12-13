@@ -295,17 +295,33 @@ impl ServerDesc {
                 "compression" => strings("compression", v).map(|x| d.compression = x),
                 "hosts" => strings("hosts", v).map(|x| hosts = x),
                 "passives" => strings("passives", v).map(|x| passives = x),
-                "arbiterOnly" => b(v).map(|x| arbiter_only = x).map_or_else(|| want("a boolean"), Ok),
-                "hidden" => b(v).map(|x| hidden = x).map_or_else(|| want("a boolean"), Ok),
-                "secondary" => b(v).map(|x| secondary = x).map_or_else(|| want("a boolean"), Ok),
-                "isreplicaset" => b(v).map(|x| is_rs = x).map_or_else(|| want("a boolean"), Ok),
-                "isWritablePrimary" => {
-                    b(v).map(|x| primary = x).map_or_else(|| want("a boolean"), Ok)
-                }
-                "iscryptd" => b(v).map(|x| d.is_cryptd = x).map_or_else(|| want("a boolean"), Ok),
-                "helloOk" => b(v).map(|x| d.hello_ok = x).map_or_else(|| want("a boolean"), Ok),
-                "passive" => b(v).map(|x| d.passive = x).map_or_else(|| want("a boolean"), Ok),
-                "readOnly" => b(v).map(|x| d.read_only = x).map_or_else(|| want("a boolean"), Ok),
+                "arbiterOnly" => b(v)
+                    .map(|x| arbiter_only = x)
+                    .map_or_else(|| want("a boolean"), Ok),
+                "hidden" => b(v)
+                    .map(|x| hidden = x)
+                    .map_or_else(|| want("a boolean"), Ok),
+                "secondary" => b(v)
+                    .map(|x| secondary = x)
+                    .map_or_else(|| want("a boolean"), Ok),
+                "isreplicaset" => b(v)
+                    .map(|x| is_rs = x)
+                    .map_or_else(|| want("a boolean"), Ok),
+                "isWritablePrimary" => b(v)
+                    .map(|x| primary = x)
+                    .map_or_else(|| want("a boolean"), Ok),
+                "iscryptd" => b(v)
+                    .map(|x| d.is_cryptd = x)
+                    .map_or_else(|| want("a boolean"), Ok),
+                "helloOk" => b(v)
+                    .map(|x| d.hello_ok = x)
+                    .map_or_else(|| want("a boolean"), Ok),
+                "passive" => b(v)
+                    .map(|x| d.passive = x)
+                    .map_or_else(|| want("a boolean"), Ok),
+                "readOnly" => b(v)
+                    .map(|x| d.read_only = x)
+                    .map_or_else(|| want("a boolean"), Ok),
                 "ismaster" => b(v).map(|x| primary = x).map_or_else(
                     || {
                         Err(format!(
@@ -340,7 +356,8 @@ impl ServerDesc {
                         let mut r = Ok(());
                         for (tk, x) in &tv.0 {
                             match (tk.as_slice(), x) {
-                                (b"processId", Bson::ObjectId(_)) | (b"counter", Bson::Int64(_)) => {}
+                                (b"processId", Bson::ObjectId(_))
+                                | (b"counter", Bson::Int64(_)) => {}
                                 (b"processId", x) => {
                                     r = Err(format!(
                                         "expected 'processId' to be a objectID but it's a BSON {}",
@@ -394,16 +411,24 @@ impl ServerDesc {
                 "me" => s(v)
                     .map(|x| d.canonical_addr = canonicalize(&x))
                     .map_or_else(|| want("a string"), Ok),
-                "maxWireVersion" => as_i32(v).map(|x| maxw = x).map_or_else(|| want("an integer"), Ok),
-                "minWireVersion" => as_i32(v).map(|x| minw = x).map_or_else(|| want("an integer"), Ok),
+                "maxWireVersion" => as_i32(v)
+                    .map(|x| maxw = x)
+                    .map_or_else(|| want("an integer"), Ok),
+                "minWireVersion" => as_i32(v)
+                    .map(|x| minw = x)
+                    .map_or_else(|| want("an integer"), Ok),
                 "msg" => s(v).map(|x| msg = x).map_or_else(|| want("a string"), Ok),
                 "ok" => match as_i32(v) {
                     Some(1) => Ok(()),
                     Some(_) => Err("not ok".to_string()),
                     None => want("a boolean"),
                 },
-                "primary" => s(v).map(|x| d.primary = x).map_or_else(|| want("a string"), Ok),
-                "setName" => s(v).map(|x| d.set_name = x).map_or_else(|| want("a string"), Ok),
+                "primary" => s(v)
+                    .map(|x| d.primary = x)
+                    .map_or_else(|| want("a string"), Ok),
+                "setName" => s(v)
+                    .map(|x| d.set_name = x)
+                    .map_or_else(|| want("a string"), Ok),
                 "setVersion" => as_i64(v)
                     .map(|x| d.set_version = x as u32)
                     .map_or_else(|| want("an integer"), Ok),
@@ -483,7 +508,11 @@ impl ServerDesc {
     /// the state, and the RTTs as durations (`Min RTT` is the RTT monitor's minimum, which
     /// needs 10 samples Go only takes in streaming mode every heartbeat interval; 0s).
     pub fn state_text(&self) -> String {
-        let mut s = format!("Addr: {}, Type: {}, State: Connected", self.addr, self.kind.name());
+        let mut s = format!(
+            "Addr: {}, Type: {}, State: Connected",
+            self.addr,
+            self.kind.name()
+        );
         if !self.tags.is_empty() {
             s.push_str(&format!(", Tag sets: {}", self.tags_text()));
         }
@@ -492,7 +521,9 @@ impl ServerDesc {
             crate::gostr::duration_string(i128::from(self.average_rtt.unwrap_or(0)))
         ));
         match &self.last_error {
-            Some(LastError::Go(e) | LastError::Abort(e)) => s.push_str(&format!(", Last error: {e}")),
+            Some(LastError::Go(e) | LastError::Abort(e)) => {
+                s.push_str(&format!(", Last error: {e}"))
+            }
             None => {}
         }
         s
@@ -556,9 +587,18 @@ impl ServerDesc {
             "lastwritetime",
             Bson::DateTime(self.last_write_ms.unwrap_or(ZERO_TIME_MS)),
         );
-        d.push("maxbatchcount", Bson::Int64(i64::from(self.max_batch_count)));
-        d.push("maxdocumentsize", Bson::Int64(i64::from(self.max_document_size)));
-        d.push("maxmessagesize", Bson::Int64(i64::from(self.max_message_size)));
+        d.push(
+            "maxbatchcount",
+            Bson::Int64(i64::from(self.max_batch_count)),
+        );
+        d.push(
+            "maxdocumentsize",
+            Bson::Int64(i64::from(self.max_document_size)),
+        );
+        d.push(
+            "maxmessagesize",
+            Bson::Int64(i64::from(self.max_message_size)),
+        );
         d.push("members", strs(&self.members));
         d.push("passives", strs(&self.passives));
         d.push("passive", Bson::Boolean(self.passive));
@@ -654,9 +694,10 @@ impl TopologyDesc {
         let mut servers = String::new();
         for s in &self.servers {
             servers.push_str("{ ");
-            servers.push_str(&s.text().unwrap_or_else(|_| {
-                format!("Addr: {}, Type: {}", s.addr, s.kind.name())
-            }));
+            servers.push_str(
+                &s.text()
+                    .unwrap_or_else(|_| format!("Addr: {}, Type: {}", s.addr, s.kind.name())),
+            );
             servers.push_str(" }, ");
         }
         format!("Type: {}, Servers: [{servers}]", self.kind.name())
@@ -1003,7 +1044,11 @@ impl Selector {
             .copied()
             .filter(|c| c.addr != dp.addr || !dp.equal(c))
             .collect();
-        Ok(if allowed.is_empty() { selected } else { allowed })
+        Ok(if allowed.is_empty() {
+            selected
+        } else {
+            allowed
+        })
     }
 
     fn secondaries<'a>(&self, c: &[&'a ServerDesc]) -> Vec<&'a ServerDesc> {
@@ -1538,7 +1583,10 @@ impl Topology {
         self.log_selection(
             Level::Debug,
             "Server selection succeeded",
-            vec![("serverHost", V::S(host)), ("serverPort", V::I(port.unwrap_or(0)))],
+            vec![
+                ("serverHost", V::S(host)),
+                ("serverPort", V::I(port.unwrap_or(0))),
+            ],
         );
     }
 
@@ -1570,7 +1618,10 @@ impl Topology {
         self.log_topology(
             Level::Debug,
             "Stopped server monitoring",
-            vec![("serverHost", V::S(host)), ("serverPort", V::I(port.unwrap_or(0)))],
+            vec![
+                ("serverHost", V::S(host)),
+                ("serverPort", V::I(port.unwrap_or(0))),
+            ],
         );
     }
 
@@ -1727,11 +1778,19 @@ impl Topology {
         }
         // The monitor's next check is an awaited hello on the same connection.
         if streamable && self.desc.find(&addr).is_some() {
-            let conn = r.conn_id.clone().or(mon.awaited.map(|a| a.1)).unwrap_or_default();
+            let conn = r
+                .conn_id
+                .clone()
+                .or(mon.awaited.map(|a| a.1))
+                .unwrap_or_default();
             if let Some(m) = self.monitors.get_mut(&addr) {
                 m.awaited = Some((Instant::now(), conn));
             }
-            self.log_server(&addr, "Server heartbeat started", vec![("awaited", V::B(true))]);
+            self.log_server(
+                &addr,
+                "Server heartbeat started",
+                vec![("awaited", V::B(true))],
+            );
         } else if let Some(m) = self.monitors.get_mut(&addr) {
             m.awaited = None;
         }

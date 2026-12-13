@@ -27,11 +27,14 @@ pub trait Output {
     fn output_table(&self, wr: &mut dyn Write, s: &Schema, t: TableId) -> Result<()>; // Go OutputTable
 }
 pub struct Dot<'a>;      Dot::new(&Config)      + Output + output_viewpoint(wr, &Viewpoint)
+                         // + output_viewpoint_of(wr, &Schema, &Viewpoint) (knows the parent)
 pub struct PlantUml<'a>; PlantUml::new(&Config) + Output
 pub struct Mermaid<'a>;  Mermaid::new(&Config)  + Output
 pub mod funcs;  // nl2br, nl2br_slash, nl2mdnl, nl2space, escape_nl, escape_double_quote,
                 // show_only_first_paragraph, lookup(&Dict, _), label_join, escape (mdurl.Encode),
                 // escape_mermaid, lcardi, rcardi, html (text/template builtin)
+pub mod tmpl;   // GoData, Run, current, note_non_nil_slices(&Schema, NonNil),
+                // note_viewpoint_schemas(&Schema), register_nil_groups(&Schema)
 pub use schema_rs::{Error, Result};
 ```
 
@@ -65,6 +68,31 @@ is Go's output or Go's error text:
   are Go's bytes (ADR-018).
 - A failing writer: the errno text, as `text/template` returns the writer's error.
 - A template name holding `%`: printed as written (Go reads it as a format verb; both fail).
+
+### Nil versus empty slices
+
+Go tells a nil slice from an empty one (`ne .Relations nil`, `eq .Tables .Tables` fails
+with `non-comparable type []` only for a non-nil slice, `printf "%#v"` prints
+`[]*schema.Table{}` or `(nil)`); the schema model does not record nil-ness, so the data
+follows how Go built each slice (proof: `output-md-rs/tests/user_templates.rs`,
+`tests/nil_slices.rs`, both checked against Go):
+
+- `Tables` (`tables[1:]`) and `Relations` of the table templates (dot, PlantUML, Mermaid)
+  come from `CollectTablesAndRelations` (`[]*T{}`): never nil. So are a viewpoint group's
+  `Tables` (`SeparateTablesThatAreIncludedOrNot`) and the ungrouped `Tables` (`lo.Without`).
+- A viewpoint's schema whose filter excluded a table (it holds fewer tables than the
+  schema): `excludeTableFromSchema` rebuilt `Tables`, `Relations` and every column's
+  `ChildRelations`/`ParentRelations` as `[]*T{}` (`note_viewpoint_schemas`; output-gviz-rs,
+  `md::doc`/`output` and `output_viewpoint_of` call it, and a viewpoint reached through
+  `.Viewpoints` knows its parent). Without an exclusion the clone's empty slices are nil.
+- The top-level schema: nil-ness depends on the data source (Go's drivers build `Tables`
+  and most build `Relations` with `[]*T{}`; JSON `"tables": []` is non-nil, a missing key
+  nil). The caller that loaded the schema records it with `note_non_nil_slices`; an empty
+  slice it did not record reads as nil.
+
+These records, the group names Go normalized in place and the nil viewpoint groups are
+kept by schema address for one output run (`tmpl::Run`) and forgotten when the outermost
+run ends (a later schema can reuse the address).
 
 ### The tbls methods a template can call (`src/tmpl_methods.rs`)
 

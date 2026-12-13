@@ -116,9 +116,11 @@ enums/labels). Everything else is Go's behaviour or Go's error text:
 - `tests/user_templates.rs`: 21,887 Go records of 1,794 random user templates over tbls'
   template data (md index/table/viewpoint, dot schema/table/viewpoint, plantuml and
   mermaid schema/table) x 14 schemas (generator `fixtures/generator/usertmpl_*.go.txt`):
-  15,321 identical (output, partial output and error), 2,978 declined (mostly printing
-  pointer addresses, which Go prints as `0xc...`), 3,588 schema/config pairs Go rejects in
-  `ModifySchema` (reproduced), 0 mismatched.
+  15,658 identical (output, partial output and error), 2,641 identical up to Go's random
+  heap addresses (Go 1.26+ prints other addresses on every run, also in decimal with `%d`,
+  and `dict.Dict`'s `sync.Map` internals; the generator records Go's output with those
+  replaced by the port's fixed placeholder `0xc000010000`), 3,588 schema/config pairs Go
+  rejects in `ModifySchema` (reproduced), 0 Unsupported, 0 mismatched.
 - `tests/files.rs`: 4,328 Go records of `DiffSchemas` (2,008), `DiffSchemaAndDocs` (1,636,
   with extra/unreadable files and missing directories), `Output` (680: files, printed
   paths, `force`) and its error paths (4): 0 mismatches.
@@ -144,9 +146,8 @@ Fixtures and probes: see `tests/fixtures/README.md`.
 `GoEnv.escaped` (the front door's escaped run, `config_rs::argbytes`): `c.doc_path` may hold
 escapes; every file-system call goes through `GoEnv::os_path`, which uses the bytes they stand
 for, and `os.ReadDir` names come back escaped (sorted by their bytes). The paths printed and
-the error texts keep the escapes; `cmd-rs` turns them into Go's bytes after checking that
-nothing else printed can hold an escape character (a schema holding U+10FF80..U+10FFFF, or
-user templates, decline). `diff` with such a doc path declines in `cmd-rs`.
+the error texts keep the escapes; `cmd-rs` turns them into Go's bytes (escapes are
+collision-free since wave 11: a real U+10FF80..U+10FFFF is carried byte by byte).
 
 ## Text that is not UTF-8 (ADR-018)
 

@@ -21,7 +21,11 @@ use rustls::{DigitallySignedStruct, SignatureScheme};
 
 use crate::goasn1;
 use crate::x509::{self, CertPool, PublicKeyAlgorithm, VerifyOptions};
-use crate::{Error, Result, pem, unsupported};
+use crate::{Error, Result, pem};
+
+// TLS 1.0/1.1 and TLS 1.2 CBC (configurations permitting TLS 1.0/1.1): tlskit, ADR-030.
+mod legacy;
+pub use legacy::Conn;
 
 pub const VERSION_TLS10: u16 = 0x0301;
 pub const VERSION_TLS11: u16 = 0x0302;
@@ -217,6 +221,11 @@ fn addr_text(a: &SocketAddr) -> String {
 
 /// Go's `net.OpError` text for a failed read/write on `sock` (`read tcp L->R: ...`).
 pub(crate) fn net_op_error<S: Socket + ?Sized>(sock: &S, op: &str, e: &io::Error) -> Error {
+    // A socket that already returns Go's error (a `net.Conn` wrapper such as go-mssqldb's
+    // TDS framing, or a TLS connection under another): crypto/tls returns it unchanged.
+    if let Some(g) = e.get_ref().and_then(|x| x.downcast_ref::<GoIoError>()) {
+        return g.0.clone();
+    }
     // Go keeps both addresses from the dial; a socket that reports none prints the bare
     // operation (`OpError` without Source and Addr).
     let prefix = match sock.addrs() {
@@ -943,12 +952,10 @@ fn build_rustls(
         versions.push(&rustls::version::TLS12);
     }
     if versions.is_empty() || max < VERSION_TLS12 {
-        // NEEDS USER APPROVAL (wave 11 P5): Go connects with TLS 1.0/1.1 when MaxVersion
-        // is below TLS 1.2 (and with MinVersion below 1.2 to a server that only speaks
-        // them); the pure-Rust TLS stack has no TLS 1.0/1.1 or CBC suites. Kept as the one
-        // remaining decline until the user decides (README).
-        return Err(unsupported(
-            "TLS 1.0/1.1 (MaxVersion below TLS 1.2): not in the pure-Rust TLS stack; awaiting the user's decision",
+        // Configurations permitting TLS 1.0/1.1 take the legacy path (`legacy::wanted`)
+        // before this, except in FIPS 140-3 mode, where Go offers only TLS 1.2 and 1.3.
+        return Err(Error::Go(
+            "tls: no supported versions satisfy MinVersion and MaxVersion".into(),
         ));
     }
     let verifier = Arc::new(GoVerifier {
@@ -1109,8 +1116,8 @@ impl<S: Socket> Records<S> {
     }
 }
 
-/// A TLS client connection (`*tls.Conn`).
-pub struct Conn<S: Socket> {
+/// A TLS client connection on rustls (every configuration that does not permit TLS 1.0/1.1).
+struct RustlsConn<S: Socket> {
     rec: Records<S>,
     tls: rustls::ClientConnection,
     verifier: Arc<GoVerifier>,
@@ -1119,7 +1126,7 @@ pub struct Conn<S: Socket> {
     eof: bool,
 }
 
-impl<S: Socket> std::fmt::Debug for Conn<S> {
+impl<S: Socket> std::fmt::Debug for RustlsConn<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("tls::Conn").finish_non_exhaustive()
     }
@@ -1174,7 +1181,7 @@ fn alert_text(a: u8) -> String {
     format!("tls: {t}")
 }
 
-impl<S: Socket> Conn<S> {
+impl<S: Socket> RustlsConn<S> {
     fn map_tls_error(&self, e: rustls::Error) -> Error {
         if let Some(v) = self.verifier.take() {
             return v;
@@ -1310,7 +1317,7 @@ impl<S: Socket> Conn<S> {
     }
 }
 
-impl<S: Socket> Read for Conn<S> {
+impl<S: Socket> Read for RustlsConn<S> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if buf.is_empty() {
             return Ok(0);
@@ -1352,7 +1359,7 @@ impl<S: Socket> Read for Conn<S> {
     }
 }
 
-impl<S: Socket> Write for Conn<S> {
+impl<S: Socket> Write for RustlsConn<S> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let n = self.tls.writer().write(buf)?;
         self.write_out().map_err(io_err)?;
@@ -1380,10 +1387,13 @@ pub fn client_detailed<S: Socket>(
         error,
         record_header: None,
     };
+    if legacy::wanted(cfg) {
+        return legacy::client_detailed(conn, cfg, deadline);
+    }
     let (rc, verifier, name) = build_rustls(cfg).map_err(he)?;
     let tls = rustls::ClientConnection::new(Arc::new(rc), name)
         .map_err(|e| he(Error::Go(format!("tls: {e}"))))?;
-    let mut c = Conn {
+    let mut c = RustlsConn {
         rec: Records {
             sock: conn,
             buf: Vec::new(),
@@ -1407,7 +1417,7 @@ pub fn client_detailed<S: Socket>(
         let _ = c.rec.sock.set_write_timeout(None);
     }
     match r {
-        Ok(()) => Ok(c),
+        Ok(()) => Ok(Conn::from_rustls(c)),
         Err(mut h) => {
             if let Some(d) = deadline
                 && Instant::now() >= d
