@@ -1,0 +1,6 @@
+build,file_bytes,strip_all_bytes,gzip9_bytes,text,data,bss,notes
+go-release,100620632,100620632,30761852,,,,"shipped: goreleaser linux flags, -s -w, static (repo ./tbls)"
+go-unstripped,142146472,100620600,58313618,97251484,3352705,36259220,"same flags without -s -w"
+rust-release,37622712,37622704,15681566,,,,"cargo build --release (Cargo.toml: strip=symbols), dynamic glibc"
+rust-release-unstripped,50432600,37623344,17975206,36428424,1191528,5212,"CARGO_PROFILE_RELEASE_STRIP=none"
+rust-lto-fat,29123344,29123336,13248712,28359986,759968,5928,"lto=fat codegen-units=1 strip=true"

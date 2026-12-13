@@ -1,0 +1,231 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1580" viewBox="0 0 900 1580" role="img" aria-label="Execution time, Rust / Go (median wall time) - small schema">
+<style>
+  .bg{fill:#ffffff} .t{fill:#191919;font:13px sans-serif} .s{fill:#666666;font:11px sans-serif}
+  .h{fill:#191919;font:bold 15px sans-serif} .g{stroke:#e5e5e5;stroke-width:1} .ax{stroke:#999999;stroke-width:1}
+  .ref{stroke:#666666;stroke-width:1.5;stroke-dasharray:4 3}
+  .c0{fill:#257de0} .c1{fill:#f47230} .c2{fill:#00b894}
+  @media (prefers-color-scheme: dark){ .bg{fill:#191919} .t,.h{fill:#efefef} .s{fill:#9c9c9c} .g{stroke:#333333} .c0{fill:#338ced} .c1{fill:#e76624} .c2{fill:#00a888} }
+</style>
+<rect class="bg" width="900" height="1580"/>
+<text class="h" x="16" y="24">Execution time, Rust / Go (median wall time) - small schema</text>
+<text class="s" x="16" y="42">below 1.00 = Rust faster, above = Rust slower (dashed line = parity; log scale)</text>
+<rect class="c1" x="250" y="52" width="10" height="10" rx="2"/><text class="t" x="264" y="61">Rust</text>
+<line class="g" x1="250.0" y1="66" x2="250.0" y2="1546"/>
+<text class="s" x="250.0" y="1560" text-anchor="middle">0.01x</text>
+<line class="g" x1="520.0" y1="66" x2="520.0" y2="1546"/>
+<text class="s" x="520.0" y="1560" text-anchor="middle">0.10x</text>
+<line class="g" x1="790.0" y1="66" x2="790.0" y2="1546"/>
+<text class="s" x="790.0" y="1560" text-anchor="middle">1.00x</text>
+<line class="ref" x1="790.0" y1="66" x2="790.0" y2="1546"/>
+<text class="t" x="242" y="80.5" text-anchor="end" dominant-baseline="middle">small-json.doc-svg</text>
+<rect class="c1" x="605.5" y="76.0" width="184.5" height="9" rx="2"><title>small-json.doc-svg - Rust: 0.21x</title></rect>
+<text class="s" x="794.0" y="84.0">0.21x</text>
+<text class="t" x="242" y="101.5" text-anchor="end" dominant-baseline="middle">small-json.doc-noer</text>
+<rect class="c1" x="497.9" y="97.0" width="292.1" height="9" rx="2"><title>small-json.doc-noer - Rust: 0.08x</title></rect>
+<text class="s" x="794.0" y="105.0">0.08x</text>
+<text class="t" x="242" y="122.5" text-anchor="end" dominant-baseline="middle">small-json.doc-png</text>
+<rect class="c1" x="655.1" y="118.0" width="134.9" height="9" rx="2"><title>small-json.doc-png - Rust: 0.32x</title></rect>
+<text class="s" x="794.0" y="126.0">0.32x</text>
+<text class="t" x="242" y="143.5" text-anchor="end" dominant-baseline="middle">small-json.doc-mermaid</text>
+<rect class="c1" x="501.5" y="139.0" width="288.5" height="9" rx="2"><title>small-json.doc-mermaid - Rust: 0.09x</title></rect>
+<text class="s" x="794.0" y="147.0">0.09x</text>
+<text class="t" x="242" y="164.5" text-anchor="end" dominant-baseline="middle">small-json.out-json</text>
+<rect class="c1" x="520.1" y="160.0" width="269.9" height="9" rx="2"><title>small-json.out-json - Rust: 0.10x</title></rect>
+<text class="s" x="794.0" y="168.0">0.10x</text>
+<text class="t" x="242" y="185.5" text-anchor="end" dominant-baseline="middle">small-json.out-dot</text>
+<rect class="c1" x="503.7" y="181.0" width="286.3" height="9" rx="2"><title>small-json.out-dot - Rust: 0.09x</title></rect>
+<text class="s" x="794.0" y="189.0">0.09x</text>
+<text class="t" x="242" y="206.5" text-anchor="end" dominant-baseline="middle">small-json.out-md</text>
+<rect class="c1" x="496.4" y="202.0" width="293.6" height="9" rx="2"><title>small-json.out-md - Rust: 0.08x</title></rect>
+<text class="s" x="794.0" y="210.0">0.08x</text>
+<text class="t" x="242" y="227.5" text-anchor="end" dominant-baseline="middle">small-json.out-xlsx</text>
+<rect class="c1" x="543.4" y="223.0" width="246.6" height="9" rx="2"><title>small-json.out-xlsx - Rust: 0.12x</title></rect>
+<text class="s" x="794.0" y="231.0">0.12x</text>
+<text class="t" x="242" y="248.5" text-anchor="end" dominant-baseline="middle">small-json.out-plantuml</text>
+<rect class="c1" x="497.2" y="244.0" width="292.8" height="9" rx="2"><title>small-json.out-plantuml - Rust: 0.08x</title></rect>
+<text class="s" x="794.0" y="252.0">0.08x</text>
+<text class="t" x="242" y="269.5" text-anchor="end" dominant-baseline="middle">small-json.out-mermaid</text>
+<rect class="c1" x="498.3" y="265.0" width="291.7" height="9" rx="2"><title>small-json.out-mermaid - Rust: 0.08x</title></rect>
+<text class="s" x="794.0" y="273.0">0.08x</text>
+<text class="t" x="242" y="290.5" text-anchor="end" dominant-baseline="middle">small-json.out-config</text>
+<rect class="c1" x="516.2" y="286.0" width="273.8" height="9" rx="2"><title>small-json.out-config - Rust: 0.10x</title></rect>
+<text class="s" x="794.0" y="294.0">0.10x</text>
+<text class="t" x="242" y="311.5" text-anchor="end" dominant-baseline="middle">small-json.er-schema-svg</text>
+<rect class="c1" x="584.3" y="307.0" width="205.7" height="9" rx="2"><title>small-json.er-schema-svg - Rust: 0.17x</title></rect>
+<text class="s" x="794.0" y="315.0">0.17x</text>
+<text class="t" x="242" y="332.5" text-anchor="end" dominant-baseline="middle">small-json.er-schema-png</text>
+<rect class="c1" x="644.7" y="328.0" width="145.3" height="9" rx="2"><title>small-json.er-schema-png - Rust: 0.29x</title></rect>
+<text class="s" x="794.0" y="336.0">0.29x</text>
+<text class="t" x="242" y="353.5" text-anchor="end" dominant-baseline="middle">small-json.er-schema-jpg</text>
+<rect class="c1" x="705.2" y="349.0" width="84.8" height="9" rx="2"><title>small-json.er-schema-jpg - Rust: 0.49x</title></rect>
+<text class="s" x="794.0" y="357.0">0.49x</text>
+<text class="t" x="242" y="374.5" text-anchor="end" dominant-baseline="middle">small-json.er-table-svg</text>
+<rect class="c1" x="512.9" y="370.0" width="277.1" height="9" rx="2"><title>small-json.er-table-svg - Rust: 0.09x</title></rect>
+<text class="s" x="794.0" y="378.0">0.09x</text>
+<text class="t" x="242" y="395.5" text-anchor="end" dominant-baseline="middle">small-json.er-table-png</text>
+<rect class="c1" x="584.4" y="391.0" width="205.6" height="9" rx="2"><title>small-json.er-table-png - Rust: 0.17x</title></rect>
+<text class="s" x="794.0" y="399.0">0.17x</text>
+<text class="t" x="242" y="416.5" text-anchor="end" dominant-baseline="middle">small-json.er-table-jpg</text>
+<rect class="c1" x="564.1" y="412.0" width="225.9" height="9" rx="2"><title>small-json.er-table-jpg - Rust: 0.15x</title></rect>
+<text class="s" x="794.0" y="420.0">0.15x</text>
+<text class="t" x="242" y="437.5" text-anchor="end" dominant-baseline="middle">small-json.lint</text>
+<rect class="c1" x="491.0" y="433.0" width="299.0" height="9" rx="2"><title>small-json.lint - Rust: 0.08x</title></rect>
+<text class="s" x="794.0" y="441.0">0.08x</text>
+<text class="t" x="242" y="458.5" text-anchor="end" dominant-baseline="middle">small-json.diff</text>
+<rect class="c1" x="510.0" y="454.0" width="280.0" height="9" rx="2"><title>small-json.diff - Rust: 0.09x</title></rect>
+<text class="s" x="794.0" y="462.0">0.09x</text>
+<text class="t" x="242" y="479.5" text-anchor="end" dominant-baseline="middle">small-json.ls</text>
+<rect class="c1" x="490.6" y="475.0" width="299.4" height="9" rx="2"><title>small-json.ls - Rust: 0.08x</title></rect>
+<text class="s" x="794.0" y="483.0">0.08x</text>
+<text class="t" x="242" y="500.5" text-anchor="end" dominant-baseline="middle">small-json.coverage</text>
+<rect class="c1" x="497.3" y="496.0" width="292.7" height="9" rx="2"><title>small-json.coverage - Rust: 0.08x</title></rect>
+<text class="s" x="794.0" y="504.0">0.08x</text>
+<text class="t" x="242" y="521.5" text-anchor="end" dominant-baseline="middle">small-postgres.doc-svg</text>
+<rect class="c1" x="721.8" y="517.0" width="68.2" height="9" rx="2"><title>small-postgres.doc-svg - Rust: 0.56x</title></rect>
+<text class="s" x="794.0" y="525.0">0.56x</text>
+<text class="t" x="242" y="542.5" text-anchor="end" dominant-baseline="middle">small-postgres.doc-noer</text>
+<rect class="c1" x="732.7" y="538.0" width="57.3" height="9" rx="2"><title>small-postgres.doc-noer - Rust: 0.61x</title></rect>
+<text class="s" x="794.0" y="546.0">0.61x</text>
+<text class="t" x="242" y="563.5" text-anchor="end" dominant-baseline="middle">small-postgres.out-json</text>
+<rect class="c1" x="739.2" y="559.0" width="50.8" height="9" rx="2"><title>small-postgres.out-json - Rust: 0.65x</title></rect>
+<text class="s" x="794.0" y="567.0">0.65x</text>
+<text class="t" x="242" y="584.5" text-anchor="end" dominant-baseline="middle">small-postgres.lint</text>
+<rect class="c1" x="730.4" y="580.0" width="59.6" height="9" rx="2"><title>small-postgres.lint - Rust: 0.60x</title></rect>
+<text class="s" x="794.0" y="588.0">0.60x</text>
+<text class="t" x="242" y="605.5" text-anchor="end" dominant-baseline="middle">small-postgres.diff</text>
+<rect class="c1" x="724.2" y="601.0" width="65.8" height="9" rx="2"><title>small-postgres.diff - Rust: 0.57x</title></rect>
+<text class="s" x="794.0" y="609.0">0.57x</text>
+<text class="t" x="242" y="626.5" text-anchor="end" dominant-baseline="middle">small-postgres.ls</text>
+<rect class="c1" x="745.0" y="622.0" width="45.0" height="9" rx="2"><title>small-postgres.ls - Rust: 0.68x</title></rect>
+<text class="s" x="794.0" y="630.0">0.68x</text>
+<text class="t" x="242" y="647.5" text-anchor="end" dominant-baseline="middle">small-postgres.coverage</text>
+<rect class="c1" x="753.4" y="643.0" width="36.6" height="9" rx="2"><title>small-postgres.coverage - Rust: 0.73x</title></rect>
+<text class="s" x="794.0" y="651.0">0.73x</text>
+<text class="t" x="242" y="668.5" text-anchor="end" dominant-baseline="middle">small-mysql.doc-svg</text>
+<rect class="c1" x="693.6" y="664.0" width="96.4" height="9" rx="2"><title>small-mysql.doc-svg - Rust: 0.44x</title></rect>
+<text class="s" x="794.0" y="672.0">0.44x</text>
+<text class="t" x="242" y="689.5" text-anchor="end" dominant-baseline="middle">small-mysql.doc-noer</text>
+<rect class="c1" x="668.1" y="685.0" width="121.9" height="9" rx="2"><title>small-mysql.doc-noer - Rust: 0.35x</title></rect>
+<text class="s" x="794.0" y="693.0">0.35x</text>
+<text class="t" x="242" y="710.5" text-anchor="end" dominant-baseline="middle">small-mysql.out-json</text>
+<rect class="c1" x="684.6" y="706.0" width="105.4" height="9" rx="2"><title>small-mysql.out-json - Rust: 0.41x</title></rect>
+<text class="s" x="794.0" y="714.0">0.41x</text>
+<text class="t" x="242" y="731.5" text-anchor="end" dominant-baseline="middle">small-mysql.lint</text>
+<rect class="c1" x="674.7" y="727.0" width="115.3" height="9" rx="2"><title>small-mysql.lint - Rust: 0.37x</title></rect>
+<text class="s" x="794.0" y="735.0">0.37x</text>
+<text class="t" x="242" y="752.5" text-anchor="end" dominant-baseline="middle">small-mysql.diff</text>
+<rect class="c1" x="686.7" y="748.0" width="103.3" height="9" rx="2"><title>small-mysql.diff - Rust: 0.41x</title></rect>
+<text class="s" x="794.0" y="756.0">0.41x</text>
+<text class="t" x="242" y="773.5" text-anchor="end" dominant-baseline="middle">small-mysql.ls</text>
+<rect class="c1" x="668.9" y="769.0" width="121.1" height="9" rx="2"><title>small-mysql.ls - Rust: 0.36x</title></rect>
+<text class="s" x="794.0" y="777.0">0.36x</text>
+<text class="t" x="242" y="794.5" text-anchor="end" dominant-baseline="middle">small-mysql.coverage</text>
+<rect class="c1" x="675.5" y="790.0" width="114.5" height="9" rx="2"><title>small-mysql.coverage - Rust: 0.38x</title></rect>
+<text class="s" x="794.0" y="798.0">0.38x</text>
+<text class="t" x="242" y="815.5" text-anchor="end" dominant-baseline="middle">small-sqlite.doc-svg</text>
+<rect class="c1" x="617.2" y="811.0" width="172.8" height="9" rx="2"><title>small-sqlite.doc-svg - Rust: 0.23x</title></rect>
+<text class="s" x="794.0" y="819.0">0.23x</text>
+<text class="t" x="242" y="836.5" text-anchor="end" dominant-baseline="middle">small-sqlite.doc-noer</text>
+<rect class="c1" x="554.1" y="832.0" width="235.9" height="9" rx="2"><title>small-sqlite.doc-noer - Rust: 0.13x</title></rect>
+<text class="s" x="794.0" y="840.0">0.13x</text>
+<text class="t" x="242" y="857.5" text-anchor="end" dominant-baseline="middle">small-sqlite.out-json</text>
+<rect class="c1" x="541.5" y="853.0" width="248.5" height="9" rx="2"><title>small-sqlite.out-json - Rust: 0.12x</title></rect>
+<text class="s" x="794.0" y="861.0">0.12x</text>
+<text class="t" x="242" y="878.5" text-anchor="end" dominant-baseline="middle">small-sqlite.lint</text>
+<rect class="c1" x="542.6" y="874.0" width="247.4" height="9" rx="2"><title>small-sqlite.lint - Rust: 0.12x</title></rect>
+<text class="s" x="794.0" y="882.0">0.12x</text>
+<text class="t" x="242" y="899.5" text-anchor="end" dominant-baseline="middle">small-sqlite.diff</text>
+<rect class="c1" x="551.3" y="895.0" width="238.7" height="9" rx="2"><title>small-sqlite.diff - Rust: 0.13x</title></rect>
+<text class="s" x="794.0" y="903.0">0.13x</text>
+<text class="t" x="242" y="920.5" text-anchor="end" dominant-baseline="middle">small-sqlite.ls</text>
+<rect class="c1" x="557.6" y="916.0" width="232.4" height="9" rx="2"><title>small-sqlite.ls - Rust: 0.14x</title></rect>
+<text class="s" x="794.0" y="924.0">0.14x</text>
+<text class="t" x="242" y="941.5" text-anchor="end" dominant-baseline="middle">small-sqlite.coverage</text>
+<rect class="c1" x="526.2" y="937.0" width="263.8" height="9" rx="2"><title>small-sqlite.coverage - Rust: 0.11x</title></rect>
+<text class="s" x="794.0" y="945.0">0.11x</text>
+<text class="t" x="242" y="962.5" text-anchor="end" dominant-baseline="middle">small-mssql.doc-svg</text>
+<rect class="c1" x="716.7" y="958.0" width="73.3" height="9" rx="2"><title>small-mssql.doc-svg - Rust: 0.54x</title></rect>
+<text class="s" x="794.0" y="966.0">0.54x</text>
+<text class="t" x="242" y="983.5" text-anchor="end" dominant-baseline="middle">small-mssql.doc-noer</text>
+<rect class="c1" x="724.4" y="979.0" width="65.6" height="9" rx="2"><title>small-mssql.doc-noer - Rust: 0.57x</title></rect>
+<text class="s" x="794.0" y="987.0">0.57x</text>
+<text class="t" x="242" y="1004.5" text-anchor="end" dominant-baseline="middle">small-mssql.out-json</text>
+<rect class="c1" x="726.7" y="1000.0" width="63.3" height="9" rx="2"><title>small-mssql.out-json - Rust: 0.58x</title></rect>
+<text class="s" x="794.0" y="1008.0">0.58x</text>
+<text class="t" x="242" y="1025.5" text-anchor="end" dominant-baseline="middle">small-mssql.lint</text>
+<rect class="c1" x="726.6" y="1021.0" width="63.4" height="9" rx="2"><title>small-mssql.lint - Rust: 0.58x</title></rect>
+<text class="s" x="794.0" y="1029.0">0.58x</text>
+<text class="t" x="242" y="1046.5" text-anchor="end" dominant-baseline="middle">small-mssql.diff</text>
+<rect class="c1" x="699.6" y="1042.0" width="90.4" height="9" rx="2"><title>small-mssql.diff - Rust: 0.46x</title></rect>
+<text class="s" x="794.0" y="1050.0">0.46x</text>
+<text class="t" x="242" y="1067.5" text-anchor="end" dominant-baseline="middle">small-mssql.ls</text>
+<rect class="c1" x="713.0" y="1063.0" width="77.0" height="9" rx="2"><title>small-mssql.ls - Rust: 0.52x</title></rect>
+<text class="s" x="794.0" y="1071.0">0.52x</text>
+<text class="t" x="242" y="1088.5" text-anchor="end" dominant-baseline="middle">small-mssql.coverage</text>
+<rect class="c1" x="729.8" y="1084.0" width="60.2" height="9" rx="2"><title>small-mssql.coverage - Rust: 0.60x</title></rect>
+<text class="s" x="794.0" y="1092.0">0.60x</text>
+<text class="t" x="242" y="1109.5" text-anchor="end" dominant-baseline="middle">small-clickhouse.doc-svg</text>
+<rect class="c1" x="624.9" y="1105.0" width="165.1" height="9" rx="2"><title>small-clickhouse.doc-svg - Rust: 0.24x</title></rect>
+<text class="s" x="794.0" y="1113.0">0.24x</text>
+<text class="t" x="242" y="1130.5" text-anchor="end" dominant-baseline="middle">small-clickhouse.doc-noer</text>
+<rect class="c1" x="634.2" y="1126.0" width="155.8" height="9" rx="2"><title>small-clickhouse.doc-noer - Rust: 0.26x</title></rect>
+<text class="s" x="794.0" y="1134.0">0.26x</text>
+<text class="t" x="242" y="1151.5" text-anchor="end" dominant-baseline="middle">small-clickhouse.out-json</text>
+<rect class="c1" x="657.3" y="1147.0" width="132.7" height="9" rx="2"><title>small-clickhouse.out-json - Rust: 0.32x</title></rect>
+<text class="s" x="794.0" y="1155.0">0.32x</text>
+<text class="t" x="242" y="1172.5" text-anchor="end" dominant-baseline="middle">small-clickhouse.lint</text>
+<rect class="c1" x="655.2" y="1168.0" width="134.8" height="9" rx="2"><title>small-clickhouse.lint - Rust: 0.32x</title></rect>
+<text class="s" x="794.0" y="1176.0">0.32x</text>
+<text class="t" x="242" y="1193.5" text-anchor="end" dominant-baseline="middle">small-clickhouse.diff</text>
+<rect class="c1" x="629.4" y="1189.0" width="160.6" height="9" rx="2"><title>small-clickhouse.diff - Rust: 0.25x</title></rect>
+<text class="s" x="794.0" y="1197.0">0.25x</text>
+<text class="t" x="242" y="1214.5" text-anchor="end" dominant-baseline="middle">small-clickhouse.ls</text>
+<rect class="c1" x="650.3" y="1210.0" width="139.7" height="9" rx="2"><title>small-clickhouse.ls - Rust: 0.30x</title></rect>
+<text class="s" x="794.0" y="1218.0">0.30x</text>
+<text class="t" x="242" y="1235.5" text-anchor="end" dominant-baseline="middle">small-clickhouse.coverage</text>
+<rect class="c1" x="641.8" y="1231.0" width="148.2" height="9" rx="2"><title>small-clickhouse.coverage - Rust: 0.28x</title></rect>
+<text class="s" x="794.0" y="1239.0">0.28x</text>
+<text class="t" x="242" y="1256.5" text-anchor="end" dominant-baseline="middle">small-mongo.doc-svg</text>
+<rect class="c1" x="629.4" y="1252.0" width="160.6" height="9" rx="2"><title>small-mongo.doc-svg - Rust: 0.25x</title></rect>
+<text class="s" x="794.0" y="1260.0">0.25x</text>
+<text class="t" x="242" y="1277.5" text-anchor="end" dominant-baseline="middle">small-mongo.doc-noer</text>
+<rect class="c1" x="614.1" y="1273.0" width="175.9" height="9" rx="2"><title>small-mongo.doc-noer - Rust: 0.22x</title></rect>
+<text class="s" x="794.0" y="1281.0">0.22x</text>
+<text class="t" x="242" y="1298.5" text-anchor="end" dominant-baseline="middle">small-mongo.out-json</text>
+<rect class="c1" x="625.4" y="1294.0" width="164.6" height="9" rx="2"><title>small-mongo.out-json - Rust: 0.25x</title></rect>
+<text class="s" x="794.0" y="1302.0">0.25x</text>
+<text class="t" x="242" y="1319.5" text-anchor="end" dominant-baseline="middle">small-mongo.lint</text>
+<rect class="c1" x="605.8" y="1315.0" width="184.2" height="9" rx="2"><title>small-mongo.lint - Rust: 0.21x</title></rect>
+<text class="s" x="794.0" y="1323.0">0.21x</text>
+<text class="t" x="242" y="1340.5" text-anchor="end" dominant-baseline="middle">small-mongo.diff</text>
+<rect class="c1" x="616.4" y="1336.0" width="173.6" height="9" rx="2"><title>small-mongo.diff - Rust: 0.23x</title></rect>
+<text class="s" x="794.0" y="1344.0">0.23x</text>
+<text class="t" x="242" y="1361.5" text-anchor="end" dominant-baseline="middle">small-mongo.ls</text>
+<rect class="c1" x="617.4" y="1357.0" width="172.6" height="9" rx="2"><title>small-mongo.ls - Rust: 0.23x</title></rect>
+<text class="s" x="794.0" y="1365.0">0.23x</text>
+<text class="t" x="242" y="1382.5" text-anchor="end" dominant-baseline="middle">small-mongo.coverage</text>
+<rect class="c1" x="596.9" y="1378.0" width="193.1" height="9" rx="2"><title>small-mongo.coverage - Rust: 0.19x</title></rect>
+<text class="s" x="794.0" y="1386.0">0.19x</text>
+<text class="t" x="242" y="1403.5" text-anchor="end" dominant-baseline="middle">small-dynamodb.doc-svg</text>
+<rect class="c1" x="619.7" y="1399.0" width="170.3" height="9" rx="2"><title>small-dynamodb.doc-svg - Rust: 0.23x</title></rect>
+<text class="s" x="794.0" y="1407.0">0.23x</text>
+<text class="t" x="242" y="1424.5" text-anchor="end" dominant-baseline="middle">small-dynamodb.doc-noer</text>
+<rect class="c1" x="637.5" y="1420.0" width="152.5" height="9" rx="2"><title>small-dynamodb.doc-noer - Rust: 0.27x</title></rect>
+<text class="s" x="794.0" y="1428.0">0.27x</text>
+<text class="t" x="242" y="1445.5" text-anchor="end" dominant-baseline="middle">small-dynamodb.out-json</text>
+<rect class="c1" x="634.1" y="1441.0" width="155.9" height="9" rx="2"><title>small-dynamodb.out-json - Rust: 0.26x</title></rect>
+<text class="s" x="794.0" y="1449.0">0.26x</text>
+<text class="t" x="242" y="1466.5" text-anchor="end" dominant-baseline="middle">small-dynamodb.lint</text>
+<rect class="c1" x="640.7" y="1462.0" width="149.3" height="9" rx="2"><title>small-dynamodb.lint - Rust: 0.28x</title></rect>
+<text class="s" x="794.0" y="1470.0">0.28x</text>
+<text class="t" x="242" y="1487.5" text-anchor="end" dominant-baseline="middle">small-dynamodb.diff</text>
+<rect class="c1" x="641.3" y="1483.0" width="148.7" height="9" rx="2"><title>small-dynamodb.diff - Rust: 0.28x</title></rect>
+<text class="s" x="794.0" y="1491.0">0.28x</text>
+<text class="t" x="242" y="1508.5" text-anchor="end" dominant-baseline="middle">small-dynamodb.ls</text>
+<rect class="c1" x="629.9" y="1504.0" width="160.1" height="9" rx="2"><title>small-dynamodb.ls - Rust: 0.26x</title></rect>
+<text class="s" x="794.0" y="1512.0">0.26x</text>
+<text class="t" x="242" y="1529.5" text-anchor="end" dominant-baseline="middle">small-dynamodb.coverage</text>
+<rect class="c1" x="646.0" y="1525.0" width="144.0" height="9" rx="2"><title>small-dynamodb.coverage - Rust: 0.29x</title></rect>
+<text class="s" x="794.0" y="1533.0">0.29x</text>
+<line class="ax" x1="250" y1="66" x2="250" y2="1546"/>
+</svg>

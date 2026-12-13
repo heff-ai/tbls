@@ -1,0 +1,21 @@
+# Benchmark config used with every json:// and generated-PostgreSQL run (no DSN, no docPath).
+lint:
+  requireTableComment:
+    enabled: true
+  requireColumnComment:
+    enabled: true
+    exclude:
+      - id
+  columnCount:
+    enabled: true
+    max: 25
+  unrelatedTable:
+    enabled: true
+  duplicateRelations:
+    enabled: true
+  requireForeignKeyIndex:
+    enabled: true
+  requireColumns:
+    enabled: true
+    columns:
+      - name: id

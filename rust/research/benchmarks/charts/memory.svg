@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1070" viewBox="0 0 900 1070" role="img" aria-label="Peak memory (max RSS, median of runs)">
+<style>
+  .bg{fill:#ffffff} .t{fill:#191919;font:13px sans-serif} .s{fill:#666666;font:11px sans-serif}
+  .h{fill:#191919;font:bold 15px sans-serif} .g{stroke:#e5e5e5;stroke-width:1} .ax{stroke:#999999;stroke-width:1}
+  .ref{stroke:#666666;stroke-width:1.5;stroke-dasharray:4 3}
+  .c0{fill:#257de0} .c1{fill:#f47230} .c2{fill:#00b894}
+  @media (prefers-color-scheme: dark){ .bg{fill:#191919} .t,.h{fill:#efefef} .s{fill:#9c9c9c} .g{stroke:#333333} .c0{fill:#338ced} .c1{fill:#e76624} .c2{fill:#00a888} }
+</style>
+<rect class="bg" width="900" height="1070"/>
+<text class="h" x="16" y="24">Peak memory (max RSS, median of runs)</text>
+<text class="s" x="16" y="42">getrusage ru_maxrss as measured by hyperfine; log scale</text>
+<rect class="c0" x="250" y="52" width="10" height="10" rx="2"/><text class="t" x="264" y="61">Go</text>
+<rect class="c1" x="306" y="52" width="10" height="10" rx="2"/><text class="t" x="320" y="61">Rust</text>
+<line class="g" x1="250.0" y1="66" x2="250.0" y2="1036"/>
+<text class="s" x="250.0" y="1050" text-anchor="middle">1.0 MB</text>
+<line class="g" x1="385.0" y1="66" x2="385.0" y2="1036"/>
+<text class="s" x="385.0" y="1050" text-anchor="middle">10 MB</text>
+<line class="g" x1="520.0" y1="66" x2="520.0" y2="1036"/>
+<text class="s" x="520.0" y="1050" text-anchor="middle">100 MB</text>
+<line class="g" x1="655.0" y1="66" x2="655.0" y2="1036"/>
+<text class="s" x="655.0" y="1050" text-anchor="middle">1000 MB</text>
+<line class="g" x1="790.0" y1="66" x2="790.0" y2="1036"/>
+<text class="s" x="790.0" y="1050" text-anchor="middle">10000 MB</text>
+<text class="t" x="242" y="86.0" text-anchor="end" dominant-baseline="middle">small-json.doc-svg</text>
+<rect class="c0" x="250.0" y="74.0" width="254.2" height="9" rx="2"><title>small-json.doc-svg - Go: 76 MB</title></rect>
+<text class="s" x="508.2" y="82.0">76 MB</text>
+<rect class="c1" x="250.0" y="85.0" width="155.2" height="9" rx="2"><title>small-json.doc-svg - Rust: 14 MB</title></rect>
+<text class="s" x="409.2" y="93.0">14 MB</text>
+<text class="t" x="242" y="118.0" text-anchor="end" dominant-baseline="middle">small-json.doc-noer</text>
+<rect class="c0" x="250.0" y="106.0" width="246.7" height="9" rx="2"><title>small-json.doc-noer - Go: 67 MB</title></rect>
+<text class="s" x="500.7" y="114.0">67 MB</text>
+<rect class="c1" x="250.0" y="117.0" width="133.7" height="9" rx="2"><title>small-json.doc-noer - Rust: 9.8 MB</title></rect>
+<text class="s" x="387.7" y="125.0">9.8 MB</text>
+<text class="t" x="242" y="150.0" text-anchor="end" dominant-baseline="middle">small-json.out-json</text>
+<rect class="c0" x="250.0" y="138.0" width="244.3" height="9" rx="2"><title>small-json.out-json - Go: 65 MB</title></rect>
+<text class="s" x="498.3" y="146.0">65 MB</text>
+<rect class="c1" x="250.0" y="149.0" width="130.3" height="9" rx="2"><title>small-json.out-json - Rust: 9.2 MB</title></rect>
+<text class="s" x="384.3" y="157.0">9.2 MB</text>
+<text class="t" x="242" y="182.0" text-anchor="end" dominant-baseline="middle">small-json.out-xlsx</text>
+<rect class="c0" x="250.0" y="170.0" width="251.4" height="9" rx="2"><title>small-json.out-xlsx - Go: 73 MB</title></rect>
+<text class="s" x="505.4" y="178.0">73 MB</text>
+<rect class="c1" x="250.0" y="181.0" width="138.1" height="9" rx="2"><title>small-json.out-xlsx - Rust: 11 MB</title></rect>
+<text class="s" x="392.1" y="189.0">11 MB</text>
+<text class="t" x="242" y="214.0" text-anchor="end" dominant-baseline="middle">small-json.er-schema-svg</text>
+<rect class="c0" x="250.0" y="202.0" width="247.6" height="9" rx="2"><title>small-json.er-schema-svg - Go: 68 MB</title></rect>
+<text class="s" x="501.6" y="210.0">68 MB</text>
+<rect class="c1" x="250.0" y="213.0" width="154.1" height="9" rx="2"><title>small-json.er-schema-svg - Rust: 14 MB</title></rect>
+<text class="s" x="408.1" y="221.0">14 MB</text>
+<text class="t" x="242" y="246.0" text-anchor="end" dominant-baseline="middle">small-json.er-schema-png</text>
+<rect class="c0" x="250.0" y="234.0" width="296.3" height="9" rx="2"><title>small-json.er-schema-png - Go: 157 MB</title></rect>
+<text class="s" x="550.3" y="242.0">157 MB</text>
+<rect class="c1" x="250.0" y="245.0" width="269.6" height="9" rx="2"><title>small-json.er-schema-png - Rust: 99 MB</title></rect>
+<text class="s" x="523.6" y="253.0">99 MB</text>
+<text class="t" x="242" y="278.0" text-anchor="end" dominant-baseline="middle">small-json.er-table-svg</text>
+<rect class="c0" x="250.0" y="266.0" width="246.4" height="9" rx="2"><title>small-json.er-table-svg - Go: 67 MB</title></rect>
+<text class="s" x="500.4" y="274.0">67 MB</text>
+<rect class="c1" x="250.0" y="277.0" width="151.3" height="9" rx="2"><title>small-json.er-table-svg - Rust: 13 MB</title></rect>
+<text class="s" x="405.3" y="285.0">13 MB</text>
+<text class="t" x="242" y="310.0" text-anchor="end" dominant-baseline="middle">small-json.lint</text>
+<rect class="c0" x="250.0" y="298.0" width="244.1" height="9" rx="2"><title>small-json.lint - Go: 64 MB</title></rect>
+<text class="s" x="498.1" y="306.0">64 MB</text>
+<rect class="c1" x="250.0" y="309.0" width="130.5" height="9" rx="2"><title>small-json.lint - Rust: 9.3 MB</title></rect>
+<text class="s" x="384.5" y="317.0">9.3 MB</text>
+<text class="t" x="242" y="342.0" text-anchor="end" dominant-baseline="middle">small-postgres.doc-svg</text>
+<rect class="c0" x="250.0" y="330.0" width="255.7" height="9" rx="2"><title>small-postgres.doc-svg - Go: 78 MB</title></rect>
+<text class="s" x="509.7" y="338.0">78 MB</text>
+<rect class="c1" x="250.0" y="341.0" width="160.6" height="9" rx="2"><title>small-postgres.doc-svg - Rust: 15 MB</title></rect>
+<text class="s" x="414.6" y="349.0">15 MB</text>
+<text class="t" x="242" y="374.0" text-anchor="end" dominant-baseline="middle">small-postgres.doc-noer</text>
+<rect class="c0" x="250.0" y="362.0" width="247.9" height="9" rx="2"><title>small-postgres.doc-noer - Go: 69 MB</title></rect>
+<text class="s" x="501.9" y="370.0">69 MB</text>
+<rect class="c1" x="250.0" y="373.0" width="142.5" height="9" rx="2"><title>small-postgres.doc-noer - Rust: 11 MB</title></rect>
+<text class="s" x="396.5" y="381.0">11 MB</text>
+<text class="t" x="242" y="406.0" text-anchor="end" dominant-baseline="middle">small-postgres.out-json</text>
+<rect class="c0" x="250.0" y="394.0" width="246.0" height="9" rx="2"><title>small-postgres.out-json - Go: 66 MB</title></rect>
+<text class="s" x="500.0" y="402.0">66 MB</text>
+<rect class="c1" x="250.0" y="405.0" width="138.0" height="9" rx="2"><title>small-postgres.out-json - Rust: 11 MB</title></rect>
+<text class="s" x="392.0" y="413.0">11 MB</text>
+<text class="t" x="242" y="438.0" text-anchor="end" dominant-baseline="middle">small-postgres.lint</text>
+<rect class="c0" x="250.0" y="426.0" width="245.8" height="9" rx="2"><title>small-postgres.lint - Go: 66 MB</title></rect>
+<text class="s" x="499.8" y="434.0">66 MB</text>
+<rect class="c1" x="250.0" y="437.0" width="138.1" height="9" rx="2"><title>small-postgres.lint - Rust: 11 MB</title></rect>
+<text class="s" x="392.1" y="445.0">11 MB</text>
+<text class="t" x="242" y="470.0" text-anchor="end" dominant-baseline="middle">medium-json.doc-svg</text>
+<rect class="c0" x="250.0" y="458.0" width="274.4" height="9" rx="2"><title>medium-json.doc-svg - Go: 108 MB</title></rect>
+<text class="s" x="528.4" y="466.0">108 MB</text>
+<rect class="c1" x="250.0" y="469.0" width="192.1" height="9" rx="2"><title>medium-json.doc-svg - Rust: 26 MB</title></rect>
+<text class="s" x="446.1" y="477.0">26 MB</text>
+<text class="t" x="242" y="502.0" text-anchor="end" dominant-baseline="middle">medium-json.doc-noer</text>
+<rect class="c0" x="250.0" y="490.0" width="255.9" height="9" rx="2"><title>medium-json.doc-noer - Go: 79 MB</title></rect>
+<text class="s" x="509.9" y="498.0">79 MB</text>
+<rect class="c1" x="250.0" y="501.0" width="162.1" height="9" rx="2"><title>medium-json.doc-noer - Rust: 16 MB</title></rect>
+<text class="s" x="416.1" y="509.0">16 MB</text>
+<text class="t" x="242" y="534.0" text-anchor="end" dominant-baseline="middle">medium-json.out-json</text>
+<rect class="c0" x="250.0" y="522.0" width="253.9" height="9" rx="2"><title>medium-json.out-json - Go: 76 MB</title></rect>
+<text class="s" x="507.9" y="530.0">76 MB</text>
+<rect class="c1" x="250.0" y="533.0" width="155.4" height="9" rx="2"><title>medium-json.out-json - Rust: 14 MB</title></rect>
+<text class="s" x="409.4" y="541.0">14 MB</text>
+<text class="t" x="242" y="566.0" text-anchor="end" dominant-baseline="middle">medium-json.out-xlsx</text>
+<rect class="c0" x="250.0" y="554.0" width="286.8" height="9" rx="2"><title>medium-json.out-xlsx - Go: 133 MB</title></rect>
+<text class="s" x="540.8" y="562.0">133 MB</text>
+<rect class="c1" x="250.0" y="565.0" width="202.4" height="9" rx="2"><title>medium-json.out-xlsx - Rust: 32 MB</title></rect>
+<text class="s" x="456.4" y="573.0">32 MB</text>
+<text class="t" x="242" y="598.0" text-anchor="end" dominant-baseline="middle">medium-json.er-schema-svg</text>
+<rect class="c0" x="250.0" y="586.0" width="266.7" height="9" rx="2"><title>medium-json.er-schema-svg - Go: 95 MB</title></rect>
+<text class="s" x="520.7" y="594.0">95 MB</text>
+<rect class="c1" x="250.0" y="597.0" width="191.0" height="9" rx="2"><title>medium-json.er-schema-svg - Rust: 26 MB</title></rect>
+<text class="s" x="445.0" y="605.0">26 MB</text>
+<text class="t" x="242" y="630.0" text-anchor="end" dominant-baseline="middle">medium-json.er-schema-png</text>
+<rect class="c0" x="250.0" y="618.0" width="456.9" height="9" rx="2"><title>medium-json.er-schema-png - Go: 2425 MB</title></rect>
+<text class="s" x="710.9" y="626.0">2425 MB</text>
+<rect class="c1" x="250.0" y="629.0" width="457.4" height="9" rx="2"><title>medium-json.er-schema-png - Rust: 2445 MB</title></rect>
+<text class="s" x="711.4" y="637.0">2445 MB</text>
+<text class="t" x="242" y="662.0" text-anchor="end" dominant-baseline="middle">medium-json.er-table-svg</text>
+<rect class="c0" x="250.0" y="650.0" width="249.1" height="9" rx="2"><title>medium-json.er-table-svg - Go: 70 MB</title></rect>
+<text class="s" x="503.1" y="658.0">70 MB</text>
+<rect class="c1" x="250.0" y="661.0" width="167.6" height="9" rx="2"><title>medium-json.er-table-svg - Rust: 17 MB</title></rect>
+<text class="s" x="421.6" y="669.0">17 MB</text>
+<text class="t" x="242" y="694.0" text-anchor="end" dominant-baseline="middle">medium-json.lint</text>
+<rect class="c0" x="250.0" y="682.0" width="248.3" height="9" rx="2"><title>medium-json.lint - Go: 69 MB</title></rect>
+<text class="s" x="502.3" y="690.0">69 MB</text>
+<rect class="c1" x="250.0" y="693.0" width="152.4" height="9" rx="2"><title>medium-json.lint - Rust: 13 MB</title></rect>
+<text class="s" x="406.4" y="701.0">13 MB</text>
+<text class="t" x="242" y="726.0" text-anchor="end" dominant-baseline="middle">large-json.doc-svg</text>
+<rect class="c0" x="250.0" y="714.0" width="447.1" height="9" rx="2"><title>large-json.doc-svg - Go: 2050 MB</title></rect>
+<text class="s" x="701.1" y="722.0">2050 MB</text>
+<rect class="c1" x="250.0" y="725.0" width="370.9" height="9" rx="2"><title>large-json.doc-svg - Rust: 559 MB</title></rect>
+<text class="s" x="624.9" y="733.0">559 MB</text>
+<text class="t" x="242" y="758.0" text-anchor="end" dominant-baseline="middle">large-json.doc-noer</text>
+<rect class="c0" x="250.0" y="746.0" width="336.7" height="9" rx="2"><title>large-json.doc-noer - Go: 312 MB</title></rect>
+<text class="s" x="590.7" y="754.0">312 MB</text>
+<rect class="c1" x="250.0" y="757.0" width="326.3" height="9" rx="2"><title>large-json.doc-noer - Rust: 261 MB</title></rect>
+<text class="s" x="580.3" y="765.0">261 MB</text>
+<text class="t" x="242" y="790.0" text-anchor="end" dominant-baseline="middle">large-json.out-json</text>
+<rect class="c0" x="250.0" y="778.0" width="335.5" height="9" rx="2"><title>large-json.out-json - Go: 306 MB</title></rect>
+<text class="s" x="589.5" y="786.0">306 MB</text>
+<rect class="c1" x="250.0" y="789.0" width="319.3" height="9" rx="2"><title>large-json.out-json - Rust: 232 MB</title></rect>
+<text class="s" x="573.3" y="797.0">232 MB</text>
+<text class="t" x="242" y="822.0" text-anchor="end" dominant-baseline="middle">large-json.out-xlsx</text>
+<rect class="c1" x="250.0" y="821.0" width="396.2" height="9" rx="2"><title>large-json.out-xlsx - Rust: 861 MB</title></rect>
+<text class="s" x="650.2" y="829.0">861 MB</text>
+<text class="t" x="242" y="854.0" text-anchor="end" dominant-baseline="middle">large-json.er-schema-svg</text>
+<rect class="c0" x="250.0" y="842.0" width="382.7" height="9" rx="2"><title>large-json.er-schema-svg - Go: 684 MB</title></rect>
+<text class="s" x="636.7" y="850.0">684 MB</text>
+<rect class="c1" x="250.0" y="853.0" width="370.9" height="9" rx="2"><title>large-json.er-schema-svg - Rust: 559 MB</title></rect>
+<text class="s" x="624.9" y="861.0">559 MB</text>
+<text class="t" x="242" y="886.0" text-anchor="end" dominant-baseline="middle">large-json.er-table-svg</text>
+<rect class="c0" x="250.0" y="874.0" width="308.4" height="9" rx="2"><title>large-json.er-table-svg - Go: 193 MB</title></rect>
+<text class="s" x="562.4" y="882.0">193 MB</text>
+<rect class="c1" x="250.0" y="885.0" width="315.0" height="9" rx="2"><title>large-json.er-table-svg - Rust: 215 MB</title></rect>
+<text class="s" x="569.0" y="893.0">215 MB</text>
+<text class="t" x="242" y="918.0" text-anchor="end" dominant-baseline="middle">large-json.lint</text>
+<rect class="c0" x="250.0" y="906.0" width="305.3" height="9" rx="2"><title>large-json.lint - Go: 183 MB</title></rect>
+<text class="s" x="559.3" y="914.0">183 MB</text>
+<rect class="c1" x="250.0" y="917.0" width="315.0" height="9" rx="2"><title>large-json.lint - Rust: 215 MB</title></rect>
+<text class="s" x="569.0" y="925.0">215 MB</text>
+<text class="t" x="242" y="950.0" text-anchor="end" dominant-baseline="middle">large-postgres.doc-noer</text>
+<rect class="c0" x="250.0" y="938.0" width="336.7" height="9" rx="2"><title>large-postgres.doc-noer - Go: 312 MB</title></rect>
+<text class="s" x="590.7" y="946.0">312 MB</text>
+<rect class="c1" x="250.0" y="949.0" width="316.1" height="9" rx="2"><title>large-postgres.doc-noer - Rust: 219 MB</title></rect>
+<text class="s" x="570.1" y="957.0">219 MB</text>
+<text class="t" x="242" y="982.0" text-anchor="end" dominant-baseline="middle">large-postgres.out-json</text>
+<rect class="c0" x="250.0" y="970.0" width="339.6" height="9" rx="2"><title>large-postgres.out-json - Go: 328 MB</title></rect>
+<text class="s" x="593.6" y="978.0">328 MB</text>
+<rect class="c1" x="250.0" y="981.0" width="299.9" height="9" rx="2"><title>large-postgres.out-json - Rust: 167 MB</title></rect>
+<text class="s" x="553.9" y="989.0">167 MB</text>
+<text class="t" x="242" y="1014.0" text-anchor="end" dominant-baseline="middle">large-postgres.lint</text>
+<rect class="c0" x="250.0" y="1002.0" width="301.0" height="9" rx="2"><title>large-postgres.lint - Go: 170 MB</title></rect>
+<text class="s" x="555.0" y="1010.0">170 MB</text>
+<rect class="c1" x="250.0" y="1013.0" width="256.1" height="9" rx="2"><title>large-postgres.lint - Rust: 79 MB</title></rect>
+<text class="s" x="510.1" y="1021.0">79 MB</text>
+<line class="ax" x1="250" y1="66" x2="250" y2="1036"/>
+</svg>

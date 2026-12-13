@@ -1,0 +1,126 @@
+case,verdict,files,notes,approved,go_exit,rust_exit
+startup.version,identical,0,,,0,0
+startup.help,identical,0,,,0,0
+small-json.doc-svg,approved-deviation,37,,18 ER image(s) differ (ADR-009/013),0,0
+small-json.doc-noer,identical,19,,,0,0
+small-json.doc-png,approved-deviation,37,,18 ER image(s) differ (ADR-009/013),0,0
+small-json.doc-mermaid,identical,19,,,0,0
+small-json.out-json,identical,1,,,0,0
+small-json.out-yaml,identical-failure,1,"both exit 1 with byte-identical output: Go's goccy/go-yaml error on the multi-line comments of the testdb schema ([8:1] non-map value is specified), reproduced by the port; not timed",,1,1
+small-json.out-dot,identical,1,,,0,0
+small-json.out-md,identical,1,,,0,0
+small-json.out-xlsx,approved-deviation,1,,xlsx bytes differ (ADR-028),0,0
+small-json.out-plantuml,identical,1,,,0,0
+small-json.out-mermaid,identical,1,,,0,0
+small-json.out-config,identical,1,,,0,0
+small-json.er-schema-svg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+small-json.er-schema-png,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+small-json.er-schema-jpg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+small-json.er-table-svg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+small-json.er-table-png,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+small-json.er-table-jpg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+small-json.lint,approved-deviation,0,,stdout order is one of Go's map orders (ADR-026 D8),1,1
+small-json.diff,identical,0,,,0,0
+small-json.ls,identical,0,,,0,0
+small-json.coverage,identical,0,,,0,0
+small-postgres.doc-svg,approved-deviation,39,,19 ER image(s) differ (ADR-009/013),0,0
+small-postgres.doc-noer,identical,20,,,0,0
+small-postgres.out-json,identical,1,,,0,0
+small-postgres.lint,identical,0,,,1,1
+small-postgres.diff,identical,0,,,0,0
+small-postgres.ls,identical,0,,,0,0
+small-postgres.coverage,identical,0,,,0,0
+small-mysql.doc-svg,approved-deviation,23,,11 ER image(s) differ (ADR-009/013),0,0
+small-mysql.doc-noer,identical,12,,,0,0
+small-mysql.out-json,identical,1,,,0,0
+small-mysql.lint,identical,0,,,1,1
+small-mysql.diff,identical,0,,,0,0
+small-mysql.ls,identical,0,,,0,0
+small-mysql.coverage,identical,0,,,0,0
+small-sqlite.doc-svg,approved-deviation,35,,17 ER image(s) differ (ADR-009/013),0,0
+small-sqlite.doc-noer,identical,18,,,0,0
+small-sqlite.out-json,identical,1,,,0,0
+small-sqlite.lint,identical,0,,,1,1
+small-sqlite.diff,identical,0,,,0,0
+small-sqlite.ls,identical,0,,,0,0
+small-sqlite.coverage,identical,0,,,0,0
+small-mssql.doc-svg,approved-deviation,31,,15 ER image(s) differ (ADR-009/013),0,0
+small-mssql.doc-noer,identical,16,,,0,0
+small-mssql.out-json,identical,1,,,0,0
+small-mssql.lint,identical,0,,,1,1
+small-mssql.diff,identical,0,,,0,0
+small-mssql.ls,identical,0,,,0,0
+small-mssql.coverage,identical,0,,,0,0
+small-clickhouse.doc-svg,approved-deviation,17,,8 ER image(s) differ (ADR-009/013),0,0
+small-clickhouse.doc-noer,identical,9,,,0,0
+small-clickhouse.out-json,identical,1,,,0,0
+small-clickhouse.lint,approved-deviation,0,,stdout order is one of Go's map orders (ADR-026 D8),1,1
+small-clickhouse.diff,identical,0,,,0,0
+small-clickhouse.ls,identical,0,,,0,0
+small-clickhouse.coverage,identical,0,,,0,0
+small-mongo.doc-svg,approved-deviation,5,,2 ER image(s) differ (ADR-009/013),0,0
+small-mongo.doc-noer,identical,3,,,0,0
+small-mongo.out-json,identical,1,,,0,0
+small-mongo.lint,identical,0,,,1,1
+small-mongo.diff,identical,0,,,0,0
+small-mongo.ls,identical,0,,,0,0
+small-mongo.coverage,identical,0,,,0,0
+small-dynamodb.doc-svg,approved-deviation,11,,5 ER image(s) differ (ADR-009/013),0,0
+small-dynamodb.doc-noer,identical,6,,,0,0
+small-dynamodb.out-json,identical,1,,,0,0
+small-dynamodb.lint,identical,0,,,0,0
+small-dynamodb.diff,identical,0,,,0,0
+small-dynamodb.ls,identical,0,,,0,0
+small-dynamodb.coverage,identical,0,,,0,0
+medium-json.doc-svg,approved-deviation,411,,205 ER image(s) differ (ADR-009/013),0,0
+medium-json.doc-noer,identical,206,,,0,0
+medium-json.doc-png,approved-deviation,411,,205 ER image(s) differ (ADR-009/013),0,0
+medium-json.doc-mermaid,identical,206,,,0,0
+medium-json.out-json,identical,1,,,0,0
+medium-json.out-yaml,identical,1,,,0,0
+medium-json.out-dot,identical,1,,,0,0
+medium-json.out-md,identical,1,,,0,0
+medium-json.out-xlsx,approved-deviation,1,,xlsx bytes differ (ADR-028),0,0
+medium-json.out-plantuml,identical,1,,,0,0
+medium-json.out-mermaid,identical,1,,,0,0
+medium-json.out-config,identical,1,,,0,0
+medium-json.er-schema-svg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+medium-json.er-schema-png,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+medium-json.er-schema-jpg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+medium-json.er-table-svg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+medium-json.er-table-png,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+medium-json.er-table-jpg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+medium-json.lint,approved-deviation,0,,stdout order is one of Go's map orders (ADR-026 D8),1,1
+medium-json.diff,identical,0,,,0,0
+medium-json.ls,identical,0,,,0,0
+medium-json.coverage,identical,0,,,0,0
+medium-postgres.doc-svg,approved-deviation,411,,205 ER image(s) differ (ADR-009/013),0,0
+medium-postgres.doc-noer,identical,206,,,0,0
+medium-postgres.out-json,identical,1,,,0,0
+medium-postgres.lint,approved-deviation,0,,stdout order is one of Go's map orders (ADR-026 D8),1,1
+medium-postgres.diff,identical,0,,,0,0
+medium-postgres.ls,identical,0,,,0,0
+medium-postgres.coverage,identical,0,,,0,0
+large-json.doc-noer,identical,5098,,,0,0
+large-json.out-json,identical,1,,,0,0
+large-json.out-yaml,identical,1,,,0,0
+large-json.out-dot,identical,1,,,0,0
+large-json.out-md,identical,1,,,0,0
+large-json.out-xlsx,go-did-not-finish,1,Go killed after 45 min (see manual.csv),xlsx bytes differ (ADR-028),-15,0
+large-json.out-plantuml,identical,1,,,0,0
+large-json.out-mermaid,identical,1,,,0,0
+large-json.out-config,identical,1,,,0,0
+large-json.er-table-svg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+large-json.er-table-png,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+large-json.er-table-jpg,approved-deviation,1,,1 ER image(s) differ (ADR-009/013),0,0
+large-json.lint,approved-deviation,0,,stdout order is one of Go's map orders (ADR-026 D8),0,1
+large-json.diff,identical,0,,,0,0
+large-json.ls,identical,0,,,0,0
+large-json.doc-svg,approved-deviation,10195,"checked on the timed runs' output: same 10195 files, all 5098 .md identical",5097 ER image(s) differ (ADR-009/013),0,0
+large-json.er-schema-svg,approved-deviation,1,checked on the timed runs' output (54.0 MB Go / 58.7 MB Rust SVG),1 ER image(s) differ (ADR-009/013),0,0
+large-postgres.doc-noer,identical,5098,,,0,0
+large-postgres.out-json,identical,1,,,0,0
+large-postgres.lint,approved-deviation,0,,stdout order is one of Go's map orders (ADR-026 D8),1,1
+large-postgres.diff,identical,0,,,0,0
+large-postgres.ls,identical,0,,,0,0
+large-postgres.coverage,identical,0,,,0,0

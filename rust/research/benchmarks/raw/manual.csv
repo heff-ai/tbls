@@ -1,0 +1,3 @@
+case,binary,runs,wall_s,note
+large-json.out-xlsx,go,1,>2700,"killed after 45 min without finishing (single CPU-bound run at ~99% of one core, RSS 1.5 GB); Rust timed with hyperfine"
+large-json.out-config,go,1,~668,"single run during the parity check (file timestamps: 12:06:53 to 12:18:01); a concurrent Rust run used another core for 14 s; Rust timed with hyperfine"
