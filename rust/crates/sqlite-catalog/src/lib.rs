@@ -1904,7 +1904,7 @@ fn fk_locate_index<'b>(
                 if parent
                     .cols
                     .get(ipk)
-                    .is_some_and(|pc| schema::stricmp(&pc.name, c)) =>
+                    .is_some_and(|pc| schema::stricmp(&pc.name, &c)) =>
             {
                 return Ok(FkLookup::Rowid(parent));
             }

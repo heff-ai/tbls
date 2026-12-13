@@ -1009,10 +1009,12 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
                                 if ch > 0x1f {
                                     b.push(ch);
                                 } else if (1u32 << ch) & 0x3700 != 0 {
-                                    b.push(b"btn?fr".get(usize::from(ch - 8)).copied().unwrap_or(b'?'));
+                                    b.push(
+                                        b"btn?fr".get(usize::from(ch - 8)).copied().unwrap_or(b'?'),
+                                    );
                                 } else {
                                     b.extend_from_slice(b"u00");
-                                    b.push(HX[usize::from(ch >> 4)]);
+                                    b.push(HX.get(usize::from(ch >> 4)).copied().unwrap_or(b'0'));
                                     b.push(HX.get(usize::from(ch & 0xf)).copied().unwrap_or(b'0'));
                                 }
                             } else {

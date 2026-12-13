@@ -1997,7 +1997,6 @@ fn blob_to_text(p: &mut Parse, i: u32, out: &mut JStr) -> u32 {
                     b'x' => {
                         if z.len() < 4 {
                             out.malformed = true;
-                            z = z.get(z.len().min(2)..).unwrap_or_default();
                             skip2 = false;
                             z = &[];
                         } else {
