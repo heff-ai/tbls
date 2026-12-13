@@ -63,8 +63,9 @@ impl LegacyKey {
         macro_rules! ecdsa {
             ($k:expr, $c:ident, $n:expr) => {{
                 // `hashToNat`: a digest shorter than the order is the same integer; the
-                // RustCrypto prehash signer wants at least half the field size, so it gets the
-                // digest left-padded to the field size (same value).
+                // RustCrypto prehash signer gets the digest left-padded to `$n` octets (same
+                // value). P-521: 65, not its 66-octet field size: `bits2int` keeps only the
+                // leftmost 521 bits of a 66-octet input (a 7-bit shift of the value).
                 let mut d = vec![0u8; $n - sha1.len()];
                 d.extend_from_slice(sha1);
                 let sig: $c::ecdsa::Signature =
@@ -82,7 +83,7 @@ impl LegacyKey {
             LegacyKey::P224(k) => ecdsa!(k, p224, 28),
             LegacyKey::P256(k) => ecdsa!(k, p256, 32),
             LegacyKey::P384(k) => ecdsa!(k, p384, 48),
-            LegacyKey::P521(k) => ecdsa!(k, p521, 66),
+            LegacyKey::P521(k) => ecdsa!(k, p521, 65),
             LegacyKey::Refused(e) => Err(e.clone()),
         }
     }

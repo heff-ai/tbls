@@ -1407,6 +1407,14 @@ Both decided in ADR-031 and implemented in G2 (proof there).
    Go's `unknown signature algorithm`. Proof: gcpauth `ecp_rsa_key_tls10_tls11_as_go` (Go's
    ECP client and the port with the same signing ECP signer against Go servers limited to
    TLS 1.0 and 1.1 that require a client certificate: identical).
+   Extended (T3, 2026-12-13, pre-lift audit): secp521r1 in the TLS 1.0/1.1 engine
+   (`vendor/PATCHES.md` tlskit 3: the P-521 ECDHE exchange, P-521 server keys' `ecdsa_sha1`
+   signatures; gohttp offers P-521 on the legacy path as Go does and signs a TLS 1.0/1.1
+   CertificateVerify with a P-521 client key as Go does). Before, a server limited to TLS 1.0/1.1
+   that accepts only P-521, or that has a P-521 certificate, connected in Go and failed in Rust.
+   Proof: `crates/gohttp/tests/tls_fallback.rs` `legacy_p521_as_go` vs Go `crypto/tls` servers
+   limited to TLS 1.0/1.1 + P-521 (RSA, P-256 and P-521 certificates, client certificates RSA
+   and P-521): 56/56 identical, the server reporting group `0x0019`.
 3. **FTS5 `%_config` views with conflicting `version` rows whose order SQLite's planner
    decides:** Rust uses a deterministic, documented order (the order of a plain scan of the
    view's rows as the evaluator produces them) instead of modelling the planner. Ordinary,

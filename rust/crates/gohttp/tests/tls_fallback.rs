@@ -391,3 +391,149 @@ fn fallback_and_legacy_client_certificates_as_go() {
         diffs.join("\n")
     );
 }
+
+/// The vendored tlskit's TLS 1.0/1.1 engine with secp521r1 (PATCHES.md tlskit 3): Go servers
+/// limited to TLS 1.0/1.1 (and, for comparison, TLS 1.2 CBC / TLS 1.3) that accept only
+/// P-521 for ECDHE. The server reports the group it used (`kx=0019`).
+#[test]
+fn legacy_p521_as_go() {
+    let (Ok(bin), Ok(dir)) = (
+        std::env::var("GOHTTP_TLS_PROBE"),
+        std::env::var("GOHTTP_TLS_CERTS"),
+    ) else {
+        eprintln!("GOHTTP_TLS_PROBE / GOHTTP_TLS_CERTS unset: skipped");
+        return;
+    };
+    // (name, server args, rustls cannot serve the server: Rust's second connection for
+    // configurations without TLS 1.0/1.1)
+    let servers: &[(&str, &[&str], bool)] = &[
+        (
+            "tls10-p521-rsa",
+            &["-cert", "server-rsa", "-min", "1.0", "-max", "1.0", "-curves", "p521"],
+            true,
+        ),
+        (
+            "tls11-p521-rsa",
+            &["-cert", "server-rsa", "-min", "1.1", "-max", "1.1", "-curves", "p521"],
+            true,
+        ),
+        (
+            "tls10-p521-ecdsa",
+            &["-cert", "server-ecdsa", "-min", "1.0", "-max", "1.0", "-curves", "p521"],
+            true,
+        ),
+        (
+            "tls11-p521-p521cert",
+            &["-cert", "server-p521", "-min", "1.1", "-max", "1.1", "-curves", "p521"],
+            true,
+        ),
+        (
+            "tls10-tls11-p521-mtls",
+            &[
+                "-cert",
+                "server-rsa",
+                "-min",
+                "1.0",
+                "-max",
+                "1.1",
+                "-curves",
+                "p521",
+                "-clientauth",
+                "verify",
+            ],
+            true,
+        ),
+        (
+            "tls12-cbc-p521",
+            &["-cert", "server-rsa", "-max", "1.2", "-suites", CBC_RSA, "-curves", "p521"],
+            true,
+        ),
+        (
+            "tls12-aead-p521",
+            &["-cert", "server-rsa", "-max", "1.2", "-curves", "p521"],
+            false,
+        ),
+        ("tls13-p521", &["-cert", "server-ecdsa", "-curves", "p521"], false),
+    ];
+    let legacy = Some("1.0");
+    let clients: &[(&str, Client)] = &[
+        ("default", Client::default()),
+        (
+            "min10",
+            Client {
+                min: legacy,
+                ..Client::default()
+            },
+        ),
+        (
+            "min10-max11",
+            Client {
+                min: legacy,
+                max: Some("1.1"),
+                ..Client::default()
+            },
+        ),
+        (
+            "min10-max10",
+            Client {
+                min: legacy,
+                max: legacy,
+                ..Client::default()
+            },
+        ),
+        (
+            "min10-rsa-cert",
+            Client {
+                min: legacy,
+                cert: Some("client-rsa"),
+                ..Client::default()
+            },
+        ),
+        (
+            "min10-p521-cert",
+            Client {
+                min: legacy,
+                cert: Some("client-p521"),
+                ..Client::default()
+            },
+        ),
+        (
+            "min10-wrong-name",
+            Client {
+                min: legacy,
+                name: Some("wrong.example"),
+                ..Client::default()
+            },
+        ),
+    ];
+    let mut diffs = Vec::new();
+    let mut n = 0;
+    for (sname, sargs, cipher_mismatch) in servers {
+        for (cname, c) in clients {
+            n += 1;
+            let s = Server::start(&bin, &dir, sargs);
+            let go = go_client(&bin, &dir, &s.addr, *c);
+            let go_accepts = s.accepts();
+            let s = Server::start(&bin, &dir, sargs);
+            let rs = rust_client(&dir, &s.addr, *c);
+            let rs_accepts = s.accepts();
+            if normalize(&go) != normalize(&rs) {
+                diffs.push(format!("{sname} / {cname}:\n  go: {go}\n  rs: {rs}"));
+            }
+            let fallback = *cipher_mismatch && c.min.is_none();
+            let want = if fallback { 2 } else { 1 };
+            if go_accepts != 1 || rs_accepts != want {
+                diffs.push(format!(
+                    "{sname} / {cname}: connections go {go_accepts}, rust {rs_accepts} (want {want})"
+                ));
+            }
+            eprintln!("{sname} / {cname}: go {go} | rs {rs}");
+        }
+    }
+    assert!(
+        diffs.is_empty(),
+        "{} of {n} cases differ:\n{}",
+        diffs.len(),
+        diffs.join("\n")
+    );
+}

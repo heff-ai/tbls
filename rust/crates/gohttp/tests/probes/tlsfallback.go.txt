@@ -5,12 +5,13 @@
 //
 //	probe gencerts DIR
 //	probe server -dir DIR -cert NAME [-min V] [-max V] [-suites HEX,..] [-clientauth none|any|verify]
+//	             [-curves x25519|p256|p384|p521,..]
 //	probe client -dir DIR -addr HOST:PORT [-name N] [-insecure] [-min V] [-max V]
 //	             [-cert NAME] [-getcert] [-alpn P]
 //
 // The server prints `ACCEPT` for each connection and answers a handshake with
-// `OK v=<version> cs=<suite> peer=<client leaf CN or ->`; the client prints that line or
-// `ERR <error>`.
+// `OK v=<version> cs=<suite> peer=<client leaf CN or ->` (with `-curves`, also ` kx=<group>`);
+// the client prints that line or `ERR <error>`.
 package main
 
 import (
@@ -90,6 +91,8 @@ func gencerts(dir string) {
 	leaf("client-rsa", rsaKey(), false, nil, later)
 	leaf("client-ecdsa", ecKey(elliptic.P256()), false, nil, later)
 	leaf("client-p384", ecKey(elliptic.P384()), false, nil, later)
+	leaf("server-p521", ecKey(elliptic.P521()), true, []string{"localhost"}, later)
+	leaf("client-p521", ecKey(elliptic.P521()), false, nil, later)
 	_, edKey, _ := ed25519.GenerateKey(rand.Reader)
 	leaf("client-ed25519", edKey, false, nil, later)
 	mk, err := mldsa.GenerateKey(mldsa.MLDSA65())
@@ -129,6 +132,7 @@ func main() {
 	insecure := fs.Bool("insecure", false, "")
 	getCert := fs.Bool("getcert", false, "")
 	alpn := fs.String("alpn", "", "")
+	curves := fs.String("curves", "", "")
 	must(fs.Parse(os.Args[2:]))
 	pool := x509.NewCertPool()
 	caPEM, err := os.ReadFile(filepath.Join(*dir, "ca.pem"))
@@ -155,6 +159,15 @@ func main() {
 			cfg.ClientAuth = tls.RequireAnyClientCert
 		case "verify":
 			cfg.ClientAuth = tls.RequireAndVerifyClientCert
+		}
+		if *curves != "" {
+			for _, c := range strings.Split(*curves, ",") {
+				id := map[string]tls.CurveID{"x25519": tls.X25519, "p256": tls.CurveP256, "p384": tls.CurveP384, "p521": tls.CurveP521}[c]
+				if id == 0 {
+					panic("unknown curve " + c)
+				}
+				cfg.CurvePreferences = append(cfg.CurvePreferences, id)
+			}
 		}
 		if *suites != "" {
 			for _, s := range strings.Split(*suites, ",") {
@@ -184,7 +197,11 @@ func main() {
 				if len(st.PeerCertificates) > 0 {
 					peer = st.PeerCertificates[0].Subject.CommonName
 				}
-				fmt.Fprintf(tc, "OK v=%04x cs=%04x peer=%s\n", st.Version, st.CipherSuite, peer)
+				kx := ""
+				if *curves != "" {
+					kx = fmt.Sprintf(" kx=%04x", uint16(st.CurveID))
+				}
+				fmt.Fprintf(tc, "OK v=%04x cs=%04x peer=%s%s\n", st.Version, st.CipherSuite, peer, kx)
 			}(c)
 		}
 	case "client":

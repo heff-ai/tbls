@@ -249,6 +249,12 @@ fn verify_legacy(
                     let q = p384::PublicKey::from_sec1_uncompressed(point).map_err(|_| BAD_KEY)?;
                     ecdsa::p384::verify_der(&q, digest.as_bytes(), sig)
                 }
+                // Vendored patch (tbls, `rust/vendor/PATCHES.md`): a P-521 server key over TLS 1.0/1.1 (Go 1.27.3
+                // accepts it; the SHA-1 digest is zero-extended on the left).
+                133 => {
+                    let q = p521::PublicKey::from_sec1_uncompressed(point).map_err(|_| BAD_KEY)?;
+                    ecdsa::p521::verify_der(&q, digest.as_bytes(), sig)
+                }
                 _ => return Err(BAD_KEY),
             };
             r.map_err(|_| DECRYPT)

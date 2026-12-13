@@ -65,7 +65,8 @@ use crate::tls12::{DOWNGRADE_TLS11, DOWNGRADE_TLS12, alert_body};
 pub use crate::tls12_events::HelloRequestPolicy;
 use crate::tls12_msg::{self as msg, CipherSuite, NamedGroup, extension_type, handshake_type};
 use crate::wire::Writer;
-use crate::{ct, p256, p384, x25519};
+// Vendored patch (tbls): `p521` for the secp521r1 ECDHE exchange.
+use crate::{ct, p256, p384, p521, x25519};
 
 /// The `ProtocolVersion` of TLS 1.0 on the wire, `{3,1}` (RFC 2246 section 6.2.1 and appendix A.1).
 pub const TLS10_VERSION: u16 = 0x0301;
@@ -249,6 +250,8 @@ impl Config {
                 NamedGroup::X25519,
                 NamedGroup::SECP256R1,
                 NamedGroup::SECP384R1,
+                // Vendored patch (tbls): secp521r1 too (Go 1.27.3 offers it with TLS 1.0/1.1).
+                NamedGroup::SECP521R1,
             ]
             .contains(g)
             {
@@ -459,6 +462,8 @@ enum ServerShare {
     X25519([u8; 32]),
     P256(p256::PublicKey),
     P384(p384::PublicKey),
+    /// Vendored patch (tbls): secp521r1.
+    P521(p521::PublicKey),
 }
 
 /// What an externally built `ClientHello` offered beyond the suites and groups of the [`Config`] (the combined client
@@ -1331,6 +1336,11 @@ impl<A: Authenticator> Client<A> {
                 Ok(k) => ServerShare::P384(k),
                 Err(_) => return fail(Alert::IllegalParameter, "invalid P-384 point"),
             },
+            // Vendored patch (tbls): secp521r1, as in the TLS 1.2 engine.
+            NamedGroup::SECP521R1 => match p521::PublicKey::from_sec1_uncompressed(ske.point) {
+                Ok(k) => ServerShare::P521(k),
+                Err(_) => return fail(Alert::IllegalParameter, "invalid P-521 point"),
+            },
             _ => return fail(Alert::IllegalParameter, "unsupported group"),
         };
         // The signature has no algorithm field: the key exchange fixes it (RFC 2246 section 7.4.3, RFC 4492 5.4).
@@ -1397,6 +1407,23 @@ impl<A: Authenticator> Client<A> {
         fail(
             Alert::InternalError,
             "random source gave no valid P-384 scalar",
+        )
+    }
+
+    /// Vendored patch (tbls): an ephemeral secp521r1 key, as the TLS 1.2 engine draws it.
+    fn draw_p521(&mut self) -> Step<p521::SecretKey> {
+        for _ in 0..8 {
+            let mut buf = [0u8; p521::SCALAR_LEN];
+            self.rng.fill(&mut buf);
+            let k = p521::SecretKey::from_random_octets(&buf);
+            ct::zeroize(&mut buf);
+            if let Ok(k) = k {
+                return Ok(k);
+            }
+        }
+        fail(
+            Alert::InternalError,
+            "random source gave no valid P-521 scalar",
         )
     }
 
@@ -1470,6 +1497,20 @@ impl<A: Authenticator> Client<A> {
                         return fail(
                             Alert::IllegalParameter,
                             "P-384 shared point is the identity",
+                        );
+                    };
+                    (
+                        sk.public_key().to_sec1_uncompressed().to_vec(),
+                        Secret(shared.as_bytes().to_vec()),
+                    )
+                }
+                // Vendored patch (tbls): secp521r1.
+                ServerShare::P521(peer) => {
+                    let sk = self.draw_p521()?;
+                    let Ok(shared) = p521::ecdh(&sk, &peer) else {
+                        return fail(
+                            Alert::IllegalParameter,
+                            "P-521 shared point is the identity",
                         );
                     };
                     (

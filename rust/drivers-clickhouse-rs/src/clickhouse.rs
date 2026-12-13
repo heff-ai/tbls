@@ -761,8 +761,8 @@ mod tests {
             let _ = sent_tx.send(());
             drain(&mut c);
         });
-        let opt = dsn::parse(&format!("clickhouse://default@127.0.0.1:{port}/nosuchdb"))
-            .expect("dsn");
+        let opt =
+            dsn::parse(&format!("clickhouse://default@127.0.0.1:{port}/nosuchdb")).expect("dsn");
         let std_log = Logger::new(false).with(&[("component", Val::from("std-driver"))]);
         let (t, log) = connect_logged(&opt, 1, &std_log).expect("handshake");
         sent_rx.recv().expect("exception sent");

@@ -817,13 +817,9 @@ fn tk_config(cfg: &Config, allowed: &[u16]) -> Result<TkConfig> {
     let mut b = TkConfig::builder();
     b.ceiling = tk_version(max);
     b.cipher_suites = go_suites(max);
-    // Go's groups that tlskit implements (no ML-KEM hybrids): X25519, P-256, P-384, and
-    // P-521 unless the TLS 1.0/1.1 engine may run (it has no P-521).
-    b.groups = if min < VERSION_TLS12 {
-        vec![0x001d, 0x0017, 0x0018]
-    } else {
-        vec![0x001d, 0x0017, 0x0018, 0x0019]
-    };
+    // Go's groups that tlskit implements (no ML-KEM hybrids): X25519, P-256, P-384, P-521
+    // (the vendored tlskit's TLS 1.0/1.1 engine has P-521 too, PATCHES.md tlskit 3).
+    b.groups = vec![0x001d, 0x0017, 0x0018, 0x0019];
     // Go's signature_algorithms (Ed25519 and P-521 included; tlskit's default list has
     // neither). ML-DSA is TLS 1.3 only and never reached here: rustls handles TLS 1.3.
     b.signature_schemes = super::hsig::go_schemes(false)
@@ -994,6 +990,64 @@ mod tests {
         // MaxVersion below TLS 1.2 with the default MinVersion (1.2): no version at all,
         // Go's makeClientHello error on the rustls path.
         assert!(!wanted(&cfg(0, VERSION_TLS11)));
+    }
+
+    /// PATCHES.md tlskit 3: the TLS 1.0/1.1 ClientHello offers P-521 as Go's does, the
+    /// patched engine accepts the configuration, a P-521 server key's TLS 1.0/1.1 signature
+    /// (ECDSA over SHA-1) verifies, and a P-521 client key signs the SHA-1 half as Go does.
+    #[test]
+    fn legacy_tls_with_p521() {
+        use p521::ecdsa::signature::hazmat::{PrehashSigner as _, PrehashVerifier as _};
+        // The patched TLS 1.0/1.1 engine takes secp521r1 (unpatched: "unsupported group").
+        let c = Config {
+            server_name: "localhost".into(),
+            min_version: VERSION_TLS10,
+            ..Config::default()
+        };
+        let mut lc = tlskit::tls10::Config::deprecated_opt_in();
+        lc.groups = [0x001d, 0x0017, 0x0018, 0x0019]
+            .into_iter()
+            .map(tlskit::tls12_msg::NamedGroup)
+            .collect();
+        let auth = GoAuth {
+            shared: Arc::new(Shared {
+                verifier: Arc::new(GoVerifier {
+                    cfg: c,
+                    outcome: Mutex::new(None),
+                    state: Mutex::new((Vec::new(), Vec::new())),
+                    tls12: std::sync::atomic::AtomicBool::new(true),
+                }),
+            }),
+        };
+        let (rng, _) = tlskit::tls::FailClosedRandom::new(Box::new(OsRandom));
+        assert!(tlskit::tls10::Client::new(lc, Box::new(rng), auth).is_ok());
+        // The server's ServerKeyExchange signature under a P-521 certificate key.
+        let mut scalar = [5u8; 66];
+        scalar[0] = 1; // below the group order
+        let sk = p521::ecdsa::SigningKey::from_slice(&scalar).unwrap_or_else(|e| panic!("{e}"));
+        let content = b"client_random || server_random || params";
+        let digest = <sha1::Sha1 as sha1::Digest>::digest(content);
+        let sig: p521::ecdsa::Signature = sk.sign_prehash(&digest).unwrap_or_else(|e| panic!("{e}"));
+        let der = sig.to_der();
+        let point = sk.verifying_key().to_sec1_point(false);
+        assert_eq!(point.as_bytes().len(), 133);
+        assert!(
+            sigverify::verify(
+                sigverify::ECDSA_SHA1,
+                &PublicKeyMaterial::Ec(point.as_bytes()),
+                content,
+                der.as_bytes(),
+                tlskit::auth::ProtocolVersion::Tls10,
+            )
+            .is_ok()
+        );
+        // The client's CertificateVerify with a P-521 key: ECDSA over the SHA-1 half.
+        let md5_sha1: [u8; 36] = std::array::from_fn(|i| (i * 7) as u8);
+        let k = key::LegacyKey::P521(sk.clone());
+        let sig = p521::ecdsa::Signature::from_der(&k.sign(&md5_sha1).unwrap_or_default())
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(sk.verifying_key().verify_prehash(&md5_sha1[16..], &sig).is_ok());
+        assert_eq!(k.certificate_type(), Some(64));
     }
 
     #[test]

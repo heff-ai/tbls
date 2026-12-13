@@ -412,3 +412,135 @@ Diff (against the crates.io release, line ends normalized):
              if let CertificateRequestPolicy::Abort(a) = self.cfg.certificate_request {
 ```
 
+### 3. secp521r1 in the TLS 1.0/1.1 engine (`tls10.rs`, `sigverify.rs`)
+
+Why: Go 1.27.3 offers X25519, P-256, P-384 and P-521 in every ClientHello (the ML-KEM hybrids
+only with TLS 1.3) and connects over TLS 1.0/1.1 to a server that accepts only P-521 for
+ECDHE, or whose certificate key is a P-521 ECDSA key. tlskit 0.1.0's TLS 1.0/1.1 engine had
+neither (its TLS 1.2 engine has both), so gohttp left P-521 out of the legacy ClientHello and
+such servers refused the handshake (`remote error: tls: handshake failure`) or Rust refused the
+server's signature (`ECDSA verification failure`) where Go connected (pre-lift audit, T3).
+
+What: `tls10::Config::validate` accepts `secp521r1`; a `ServerKeyExchange` naming it is decoded
+with tlskit's own `p521` (as the TLS 1.2 engine does) and the client's ephemeral key is drawn and
+the shared secret computed the same way (`draw_p521`, `p521::ecdh`); `sigverify`'s TLS 1.0/1.1
+`ecdsa_sha1` verification accepts a 133-octet (P-521) point, with the SHA-1 digest zero-extended
+on the left (`ecdsa::p521::verify_der`). No new dependency (tlskit's own `p521` module). gohttp
+(`tls/legacy.rs` `tk_config`) now offers P-521 on the legacy path too, Go's group list; and its
+legacy P-521 client signature pads the SHA-1 half to 65 octets (`tls/legacy/key.rs`: RustCrypto's
+`bits2int` keeps only the leftmost 521 bits of a 66-octet prehash, which shifted the value).
+
+Proof: `crates/gohttp/tests/tls_fallback.rs` `legacy_p521_as_go` against Go servers
+(`tests/probes/tlsfallback.go.txt`, new `-curves` flag; the server reports the group it used):
+TLS 1.0, TLS 1.1 and TLS 1.0-1.1 servers limited to P-521 with RSA, P-256 and P-521 certificates
+and with `RequireAndVerifyClientCert` (RSA and P-521 client keys), plus TLS 1.2 CBC / AEAD and
+TLS 1.3 servers limited to P-521, times 7 client configurations: 56/56 identical (`kx=0019`),
+connection counts checked; the 182 earlier cases unchanged. Unit test `gohttp`
+`tls::legacy::tests::legacy_tls_with_p521`.
+
+Diff (against the state after patches 1 and 2, line ends normalized):
+
+```diff
+--- a/src/sigverify.rs
++++ b/src/sigverify.rs
+@@ -249,6 +249,12 @@ fn verify_legacy(
+                     let q = p384::PublicKey::from_sec1_uncompressed(point).map_err(|_| BAD_KEY)?;
+                     ecdsa::p384::verify_der(&q, digest.as_bytes(), sig)
+                 }
++                // Vendored patch (tbls, `rust/vendor/PATCHES.md`): a P-521 server key over TLS 1.0/1.1 (Go 1.27.3
++                // accepts it; the SHA-1 digest is zero-extended on the left).
++                133 => {
++                    let q = p521::PublicKey::from_sec1_uncompressed(point).map_err(|_| BAD_KEY)?;
++                    ecdsa::p521::verify_der(&q, digest.as_bytes(), sig)
++                }
+                 _ => return Err(BAD_KEY),
+             };
+             r.map_err(|_| DECRYPT)
+--- a/src/tls10.rs
++++ b/src/tls10.rs
+@@ -65,7 +65,8 @@ use crate::tls12::{DOWNGRADE_TLS11, DOWNGRADE_TLS12, alert_body};
+ pub use crate::tls12_events::HelloRequestPolicy;
+ use crate::tls12_msg::{self as msg, CipherSuite, NamedGroup, extension_type, handshake_type};
+ use crate::wire::Writer;
+-use crate::{ct, p256, p384, x25519};
++// Vendored patch (tbls): `p521` for the secp521r1 ECDHE exchange.
++use crate::{ct, p256, p384, p521, x25519};
+ 
+ /// The `ProtocolVersion` of TLS 1.0 on the wire, `{3,1}` (RFC 2246 section 6.2.1 and appendix A.1).
+ pub const TLS10_VERSION: u16 = 0x0301;
+@@ -249,6 +250,8 @@ impl Config {
+                 NamedGroup::X25519,
+                 NamedGroup::SECP256R1,
+                 NamedGroup::SECP384R1,
++                // Vendored patch (tbls): secp521r1 too (Go 1.27.3 offers it with TLS 1.0/1.1).
++                NamedGroup::SECP521R1,
+             ]
+             .contains(g)
+             {
+@@ -459,6 +462,8 @@ enum ServerShare {
+     X25519([u8; 32]),
+     P256(p256::PublicKey),
+     P384(p384::PublicKey),
++    /// Vendored patch (tbls): secp521r1.
++    P521(p521::PublicKey),
+ }
+ 
+ /// What an externally built `ClientHello` offered beyond the suites and groups of the [`Config`] (the combined client
+@@ -1331,6 +1336,11 @@ impl<A: Authenticator> Client<A> {
+                 Ok(k) => ServerShare::P384(k),
+                 Err(_) => return fail(Alert::IllegalParameter, "invalid P-384 point"),
+             },
++            // Vendored patch (tbls): secp521r1, as in the TLS 1.2 engine.
++            NamedGroup::SECP521R1 => match p521::PublicKey::from_sec1_uncompressed(ske.point) {
++                Ok(k) => ServerShare::P521(k),
++                Err(_) => return fail(Alert::IllegalParameter, "invalid P-521 point"),
++            },
+             _ => return fail(Alert::IllegalParameter, "unsupported group"),
+         };
+         // The signature has no algorithm field: the key exchange fixes it (RFC 2246 section 7.4.3, RFC 4492 5.4).
+@@ -1400,6 +1410,23 @@ impl<A: Authenticator> Client<A> {
+         )
+     }
+ 
++    /// Vendored patch (tbls): an ephemeral secp521r1 key, as the TLS 1.2 engine draws it.
++    fn draw_p521(&mut self) -> Step<p521::SecretKey> {
++        for _ in 0..8 {
++            let mut buf = [0u8; p521::SCALAR_LEN];
++            self.rng.fill(&mut buf);
++            let k = p521::SecretKey::from_random_octets(&buf);
++            ct::zeroize(&mut buf);
++            if let Ok(k) = k {
++                return Ok(k);
++            }
++        }
++        fail(
++            Alert::InternalError,
++            "random source gave no valid P-521 scalar",
++        )
++    }
++
+     /// Builds the `ClientKeyExchange` body and the premaster secret.
+     fn client_key_exchange(&mut self, kx: LegacyKx) -> Step<(Vec<u8>, Secret)> {
+         let mut w = crate::wire::Writer::new();
+@@ -1477,6 +1504,20 @@ impl<A: Authenticator> Client<A> {
+                         Secret(shared.as_bytes().to_vec()),
+                     )
+                 }
++                // Vendored patch (tbls): secp521r1.
++                ServerShare::P521(peer) => {
++                    let sk = self.draw_p521()?;
++                    let Ok(shared) = p521::ecdh(&sk, &peer) else {
++                        return fail(
++                            Alert::IllegalParameter,
++                            "P-521 shared point is the identity",
++                        );
++                    };
++                    (
++                        sk.public_key().to_sec1_uncompressed().to_vec(),
++                        Secret(shared.as_bytes().to_vec()),
++                    )
++                }
+             };
+             // ClientECDiffieHellmanPublic: ECPoint public<1..2^8-1> (RFC 4492 section 5.7). The premaster secret is
+             // the x coordinate at full field length, leading zeros kept (RFC 4492 section 5.10).
+```
