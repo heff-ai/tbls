@@ -87,7 +87,7 @@ impl Transport {
         {
             return match &g.0 {
                 gohttp::Error::Go(t) => Error::Go(t.clone()),
-                gohttp::Error::Unsupported(r) => Error::Unsupported(r.clone()),
+                gohttp::Error::Internal(r) => Error::Unsupported(r.clone()),
             };
         }
         if let Some(t) = crate::tls::handshake_error_text(e) {
@@ -176,7 +176,7 @@ fn op_error(addrs: Addrs, op: &str, e: &std::io::Error) -> Error {
 fn go_io(e: Error) -> std::io::Error {
     let g = match e {
         Error::Go(m) => gohttp::Error::Go(m),
-        Error::Unsupported(r) => gohttp::Error::Unsupported(r),
+        Error::Unsupported(r) => gohttp::Error::Internal(r),
     };
     std::io::Error::other(gohttp::tls::GoIoError(g))
 }
@@ -397,7 +397,7 @@ impl gohttp::tls::Socket for TdsSock {
 fn gonet_err(e: gonet::Error) -> Error {
     match e {
         gonet::Error::Go(t) => Error::Go(t),
-        gonet::Error::Unsupported(t) => Error::Unsupported(t),
+        gonet::Error::Internal(t) => Error::Unsupported(t),
     }
 }
 
@@ -430,7 +430,7 @@ fn dial_tcp(cfg: &Config, deadline: Instant) -> Result<TcpStream> {
             match dialer().dial("tcp", &addr(ip)) {
                 Ok(s) => return Ok(s),
                 Err(gonet::Error::Go(t)) => last = Some(t),
-                Err(gonet::Error::Unsupported(t)) => return Err(Error::Unsupported(t)),
+                Err(gonet::Error::Internal(t)) => return Err(Error::Unsupported(t)),
             }
         }
         // `%w` of a nil error when there was no address.
@@ -457,7 +457,7 @@ fn dial_tcp(cfg: &Config, deadline: Instant) -> Result<TcpStream> {
     errs.sort_by_key(|(i, _)| *i);
     match errs.pop() {
         Some((_, gonet::Error::Go(t))) => Err(wrap(&t)),
-        Some((_, gonet::Error::Unsupported(t))) => Err(Error::Unsupported(t)),
+        Some((_, gonet::Error::Internal(t))) => Err(Error::Unsupported(t)),
         None => Err(wrap("%!w(<nil>)")),
     }
 }
@@ -554,7 +554,7 @@ fn get_instances(cfg: &Config, deadline: Instant) -> Result<BrowserData> {
                 None => return Ok(Vec::new()),
             },
             Err(gonet::Error::Go(_)) => return Ok(Vec::new()),
-            Err(gonet::Error::Unsupported(t)) => return Err(Error::Unsupported(t)),
+            Err(gonet::Error::Internal(t)) => return Err(Error::Unsupported(t)),
         },
     };
     let target = gonet::ip::socket_addr(&ip, &zone, 1434);
@@ -1116,7 +1116,7 @@ impl Conn {
                 Some(t) => failed(t),
                 None => match gohttp::tls::go_error_of(e) {
                     gohttp::Error::Go(m) => failed(m),
-                    gohttp::Error::Unsupported(r) => Error::Unsupported(r),
+                    gohttp::Error::Internal(r) => Error::Unsupported(r),
                 },
             };
             while st.conn.is_handshaking() {
@@ -1192,7 +1192,7 @@ impl Conn {
             *again = retry;
             let mut c = r.map_err(|h| match h.error {
                 gohttp::Error::Go(m) => failed(m),
-                gohttp::Error::Unsupported(r) => Error::Unsupported(r),
+                gohttp::Error::Internal(r) => Error::Unsupported(r),
             })?;
             if let Some(tr) = c.get_mut().transcript.take() {
                 tls_unique = crate::cbt::tls_unique_of(c.version(), c.cipher_suite(), &secret, &tr);
@@ -1245,7 +1245,7 @@ impl Conn {
             };
             gohttp::x509::verify(&leaf, &opts).map_err(|e| match e {
                 gohttp::Error::Go(m) => failed(m),
-                gohttp::Error::Unsupported(r) => Error::Unsupported(r),
+                gohttp::Error::Internal(r) => Error::Unsupported(r),
             })?;
         }
         self.transport = transport;
@@ -1259,7 +1259,7 @@ impl Conn {
             sock.finish_packet()
                 .map_err(|e| match gohttp::tls::go_error_of(&e) {
                     gohttp::Error::Go(m) => Error::Go(format!("TLS Handshake flush failed: {m}")),
-                    gohttp::Error::Unsupported(r) => Error::Unsupported(r),
+                    gohttp::Error::Internal(r) => Error::Unsupported(r),
                 })?;
             sock.raw = true;
         }

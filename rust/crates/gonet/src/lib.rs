@@ -101,15 +101,16 @@ pub use dial::{Dialer, dial_tcp};
 pub enum Error {
     /// Go returns an error whose `Error()` text is this, exactly.
     Go(String),
-    /// Go's behavior here is not reproduced (the caller should decline).
-    Unsupported(String),
+    /// A port bug (never produced since wave 11: every failure has Go's text); callers
+    /// report it as an internal error, never as a fallback.
+    Internal(String),
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Go(s) => f.write_str(s),
-            Error::Unsupported(s) => write!(f, "unsupported: {s}"),
+            Error::Internal(s) => write!(f, "internal error: {s}"),
         }
     }
 }

@@ -462,7 +462,7 @@ pub fn load_x509_key_pair(cert_file: &str, key_file: &str) -> Result<Certificate
     let read = |p: &str| -> Result<Vec<u8>> {
         gosys::osfile::read_file(p).map_err(|e| match e {
             gosys::osfile::FileError::Go(t) => Error::Go(t),
-            gosys::osfile::FileError::Unsupported(r) => Error::Go(r),
+            gosys::osfile::FileError::Internal(r) => Error::Go(r),
         })
     };
     let c = read(cert_file)?;

@@ -75,7 +75,7 @@ fn unsupported(msg: impl Into<String>) -> Error {
 fn read_file(path: &str) -> Result<Vec<u8>> {
     gosys::osfile::read_file(path).map_err(|e| match e {
         gosys::osfile::FileError::Go(t) => Error::Go(t),
-        gosys::osfile::FileError::Unsupported(r) => unsupported(r),
+        gosys::osfile::FileError::Internal(r) => unsupported(r),
     })
 }
 
@@ -191,7 +191,7 @@ fn add_client_cert_from_bytes(
 pub fn from_gohttp(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(s) => Error::Go(s),
-        gohttp::Error::Unsupported(s) => Error::Unsupported(s),
+        gohttp::Error::Internal(s) => Error::Unsupported(s),
     }
 }
 

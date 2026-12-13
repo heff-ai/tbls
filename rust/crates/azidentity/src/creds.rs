@@ -1186,7 +1186,7 @@ fn parse_certs_for_env(
     password: &[u8],
 ) -> Result<(Vec<Certificate>, PrivateKey)> {
     crate::cert::parse_certificates(data, password).map_err(|e| match e {
-        Error::Go(t) | Error::Unsupported(t) => Error::Go(format!(
+        Error::Go(t) | Error::Internal(t) => Error::Go(format!(
             "failed to parse {} due to error {}. This may be due to a limitation of this module's certificate loader. Consider calling NewClientCertificateCredential instead",
             crate::gostr::quote(path),
             crate::gostr::quote(&t)
@@ -1198,7 +1198,7 @@ fn parse_certs_for_env(
 /// (`defaultCredentialErrorReporter`): always `credentialUnavailable`.
 fn reporter(name: &str, e: Error) -> Credential {
     match e {
-        Error::Go(t) | Error::Unsupported(t) => Credential {
+        Error::Go(t) | Error::Internal(t) => Credential {
             kind: Kind::Reporter(format!("{name}: {t}")),
         },
     }
@@ -1242,7 +1242,7 @@ pub fn new_default_azure_credential(opts: &Options, env: Getenv<'_>) -> Result<C
         Ok(c) => sources.push(c),
         Err(e) => {
             let t = match &e {
-                Error::Go(t) | Error::Unsupported(t) => t.clone(),
+                Error::Go(t) | Error::Internal(t) => t.clone(),
             };
             errors.push(format!("{name}: {t}"));
             sources.push(reporter(name, e));

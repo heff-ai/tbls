@@ -1,8 +1,9 @@
 # Commands and flags of the original's cobra CLI (cmd/*.go), declared by hand:
-# rust-anything has no Go command or flag detector yet.
+# rust-anything has no Go command or flag detector yet. `help` is cobra's implicit help
+# command (recorded: example-021-help, trap-015-help, kept-trap-251-help).
 lang = "go"
 entry = ["main.go"]
-commands = ["doc", "out", "lint", "diff", "ls", "coverage", "completion", "version"]
+commands = ["doc", "out", "lint", "diff", "ls", "coverage", "completion", "version", "help"]
 flags = [
   "--config", "-c", "--dsn", "--when", "--sort",
   "--force", "-f", "--er-format", "-t", "--without-er", "--adjust-table", "-j",

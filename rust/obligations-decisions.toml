@@ -213,3 +213,63 @@ adr = "ADR-069"
 date = "2026-12-13"
 reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): Repair of a fetched GitHub schema needs the API to serve it; proven by datasource-github-rs tests/probes/e2e.py (Repair errors among the fake API cases) and the recorded Repair errors of the same schema-rs code (obl-json-repair-error, obl-schemafile-repair-error)."
 items = ["error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err~5"]
+
+[[attest]]
+adr = "ADR-070"
+date = "2026-12-13"
+family = "export"
+reason = "D16 attested after D13-D15 landed (2026-12-13): all 67 listed exported functions are reconciled in research/obligations-reconciliation.md (bound to recorded cases or individually waived); methods, types, constants and variables, which the Go scan does not list (schema.Schema, the drivers' Analyze, config.Load/ModifySchema, output writers), are exercised through the 738 recorded CLI cases (replay 738/738, fallback 0.0%; 704 identical to the netgo build, 34 approved ADR-009/013/028 deviations) and the crate differential suites (ADR-008); tbls is ported as a CLI (ADR-001)."
+state = "partial"
+obligations = 67
+unlisted = 0
+fingerprint = "01f80c3bf4f2815c"
+
+[[attest]]
+adr = "ADR-071"
+date = "2026-12-13"
+family = "command"
+reason = "D16 attested (2026-12-13): cmd/*.go defines exactly doc, out, lint, diff, ls, coverage, completion and version on the root command; cobra adds help (declared in obligations-source.toml) and the approved external tbls-<name> subcommands (ADR-011 exc. 2). Each is recorded: doc/out/lint/diff/ls/coverage/completion/version cases, help (example-021-help, trap-015-help, kept-trap-251-help), external subcommand (obl-ext-subcommand-nodsn), unknown command (root-unknown-command); all answered by cobra-rs/cmd-rs natively."
+state = "unknown"
+obligations = 9
+unlisted = 0
+fingerprint = "69b61de3b5cb533a"
+
+[[attest]]
+adr = "ADR-072"
+date = "2026-12-13"
+family = "flag"
+reason = "D16 attested (2026-12-13): a grep of every Flags().*VarP in cmd/*.go yields exactly the 26 declared spellings (plus cobra's --help/-h, recorded); every spelling is recorded at least twice, each command's flags also in the --flag=value and -f=value forms (26 route-eq-* cases incl. bad bool/int values and an empty value), all identical to the netgo build."
+state = "unknown"
+obligations = 26
+unlisted = 0
+fingerprint = "e9c7445362b58e87"
+
+[[attest]]
+adr = "ADR-073"
+date = "2026-12-13"
+family = "route"
+reason = "D16 attested (2026-12-13): tbls is a command-line program and serves no HTTP routes: cmd/ starts no server; the only listeners in its dependencies are the one-shot loopback OAuth redirect receivers of browser sign-in (Snowflake externalbrowser, Databricks U2M; ADR-020), authentication callbacks of a client, ported with those flows. The route family is empty."
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"
+
+[[attest]]
+adr = "ADR-074"
+date = "2026-12-13"
+family = "env"
+reason = "D16 attested (2026-12-13): variables tbls reads and the evidence: TBLS_DSN, TBLS_DOC_PATH, $VAR in --when, ${VAR} in config files (recorded: *-env-*, lint-when-env-*, w6-config-env-expand*); PATH (external drivers/subcommands: obl-ext-*); AWS_* (dynamodb cases, obl-dynamo-*); GOOGLE_APPLICATION_CREDENTIALS(_JSON), GOOGLE_IMPERSONATE_SERVICE_ACCOUNT(_LIFETIME), SPANNER_EMULATOR_HOST (obl-bq-*, obl-spanner-*); DATABRICKS_CONFIG_* (obl-databricks-*); GITHUB_*/GH_* (obl-github-*); RUNEWIDTH_EASTASIAN (w6-ls-long-unicode*); SDK-read variables proven per driver crate; DEBUG per ADR-025 (godiag tests, crash_order probe); GODEBUG ignored per ADR-027; TBLS_SCHEMA/TBLS_CONFIG_PATH/TBLS_DSN passed to tbls-<name> (cobra-rs tests)."
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"
+
+[[attest]]
+adr = "ADR-075"
+date = "2026-12-13"
+family = "error-path"
+reason = "D16 attested (2026-12-13): all 118 listed error paths are reconciled (bound to recorded cases or individually waived with D13 reasons; the 6 environment-only ones tested by rust/scripts/env_faults.py, 13/13 identical to the netgo build, which also found and fixed the dropped close errors in output-md-rs, out -o and completion -o); errors raised in methods and called code (config validation, lint, filters, writers, cobra flag errors) are exercised by the 300 traps, 64 kept traps and error cases of the 738-case recording and the crate differential suites."
+state = "partial"
+obligations = 118
+unlisted = 0
+fingerprint = "5d3a10671bb83d68"

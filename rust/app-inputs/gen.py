@@ -156,6 +156,14 @@ with open(_os.path.join(_here, "..", "research", "obligations-proposed-inputs.js
         if _line.strip():
             cases.append(json.loads(_line))
 
+# Semantic traps of earlier recordings that the 300-trap sample no longer draws once the inputs
+# above joined the pool (re-recording 2026-12-13): kept as inputs so no recorded behavior is
+# lost (each checked against the netgo build before it was kept).
+with open(_os.path.join(_here, "kept-traps.jsonl")) as _f:
+    for _line in _f:
+        if _line.strip():
+            cases.append(json.loads(_line))
+
 # `--flag=value` and `-f=value` spellings (pflag; rust/research/fallback-audit.md item 1).
 add("route-eq-out-format", ["out", SQ, "--format=mermaid"])
 add("route-eq-out-dsn-short-t", ["out", "--dsn=" + SQ, "-t=plantuml"])

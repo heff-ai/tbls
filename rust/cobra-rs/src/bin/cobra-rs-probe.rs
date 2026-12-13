@@ -1,6 +1,7 @@
 //! Test harness: answers `cobra-rs-probe <tbls args...>` with cobra-rs as the front door would,
 //! printing a `Run` outcome as `RUN <json>` (the shape of the Go probe in the tests) and a
-//! decline as `DECLINE: <reason>` on stderr with exit code 100.
+//! stop ([`Outcome::Internal`], or an argument that is not UTF-8, which this probe does not
+//! take) as `INTERNAL: <reason>` on stderr with exit code 100.
 
 use std::io::Write;
 use std::process::ExitCode;
@@ -32,7 +33,7 @@ fn main() -> ExitCode {
         match a.into_string() {
             Ok(s) => argv.push(s),
             Err(_) => {
-                eprintln!("DECLINE: non-UTF-8 argument");
+                eprintln!("INTERNAL: non-UTF-8 argument");
                 return ExitCode::from(100);
             }
         }
@@ -68,8 +69,8 @@ fn main() -> ExitCode {
             println!("RUN {j}");
             ExitCode::SUCCESS
         }
-        Outcome::Decline(r) => {
-            eprintln!("DECLINE: {r}");
+        Outcome::Internal(r) => {
+            eprintln!("INTERNAL: {r}");
             ExitCode::from(100)
         }
     }

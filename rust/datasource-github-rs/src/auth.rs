@@ -57,7 +57,7 @@ fn command_output(name: &str, args: &[&str], path_env: &str) -> Result<Option<Ve
     let path = match goexec::command_path(name, path_env) {
         Ok(p) => p,
         Err(goexec::Error::Go(_)) => return Ok(None),
-        Err(goexec::Error::Unsupported(u)) => return Err(Error::Unsupported(u)),
+        Err(goexec::Error::Internal(u)) => return Err(Error::Unsupported(u)),
     };
     let mut argv = vec![name.as_bytes().to_vec()];
     argv.extend(args.iter().map(|a| a.as_bytes().to_vec()));
@@ -74,7 +74,7 @@ fn command_output(name: &str, args: &[&str], path_env: &str) -> Result<Option<Ve
     match goexec::run_spec(&spec) {
         Ok(f) if f.wait_error().is_none() => Ok(Some(f.stdout)),
         Ok(_) | Err(goexec::StartError::Go(_) | goexec::StartError::Errno(_)) => Ok(None),
-        Err(goexec::StartError::Unsupported(u)) => Err(Error::Unsupported(u)),
+        Err(goexec::StartError::Internal(u)) => Err(Error::Unsupported(u)),
     }
 }
 

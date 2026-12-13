@@ -373,7 +373,7 @@ def compare(binary, merged):
             open(fb, "w").close()
             extra["RUST_ANYTHING_FALLBACK_LOG"] = fb
         out, err, code, dbg = run_one(binary, rs[i % 4], c, extra=extra)
-        res = {"declined": (code == 100 and err.startswith(b"DECLINE"))
+        res = {"declined": (code == 100 and err.startswith(b"INTERNAL"))
                            or (fallback_log and os.path.getsize(extra["RUST_ANYTHING_FALLBACK_LOG"]) > 0)}
         # D6: GODEBUG is ignored, so the answer is Go's with GODEBUG unset.
         g = fx["results"][c.get("go_unset", c["go"])]
@@ -410,7 +410,7 @@ def compare(binary, merged):
         for c in sel:
             r = rs[0]
             a = run_one(binary, r, c, merged=True)
-            if a[2] == 100 and b"DECLINE" in a[0]:
+            if a[2] == 100 and b"INTERNAL" in a[0]:
                 ms["declined"] += 1
                 continue
             b = run_one(go, r, c, merged=True)

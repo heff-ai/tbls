@@ -23,7 +23,7 @@ fn main() {
                     Err(e) => format!("OK ? {e}"),
                 },
                 Err(gonet::Error::Go(t)) => t,
-                Err(gonet::Error::Unsupported(t)) => format!("UNSUPPORTED: {t}"),
+                Err(gonet::Error::Internal(t)) => format!("UNSUPPORTED: {t}"),
             }
         }
         "lookupip" => match (gonet::Dialer {
@@ -40,7 +40,7 @@ fn main() {
                     .join(" ")
             ),
             Err(gonet::Error::Go(t)) => t,
-            Err(gonet::Error::Unsupported(t)) => format!("UNSUPPORTED: {t}"),
+            Err(gonet::Error::Internal(t)) => format!("UNSUPPORTED: {t}"),
         },
         _ => "usage: probe dial <network> <address> [timeout-ms] | probe lookupip <host>".into(),
     };

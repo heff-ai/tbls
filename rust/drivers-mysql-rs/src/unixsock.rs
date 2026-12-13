@@ -14,7 +14,7 @@ pub(crate) fn dial(addr: &str) -> Result<UnixStream> {
         Ok(Err(t)) => Err(Error::Go(format!("dial unix {addr}: {t}"))),
         Err(gonet::Error::Go(t)) => Err(Error::Go(t)),
         // gonet's own site, passed on unchanged.
-        Err(gonet::Error::Unsupported(t)) => Err(Error::Unsupported(t)),
+        Err(gonet::Error::Internal(t)) => Err(Error::Unsupported(t)),
     }
 }
 

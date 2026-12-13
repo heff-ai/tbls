@@ -177,7 +177,7 @@ pub fn execute_words(
         // An empty argv (execve with argc 0; Linux 5.18+ passes `[""]` instead, so this is
         // other systems): `filepath.Base(os.Args[0])` in cobra's ExecuteC panics. Go's first
         // line and exit 2 (ADR-024, recorded with godiag::crash; the front door prints it).
-        return Outcome::Decline(godiag::crash::index_out_of_range(0, 0));
+        return Outcome::Internal(godiag::crash::index_out_of_range(0, 0));
     };
     // filepath.Base(os.Args[0]) == "cobra.test": c.args (nil) is used, i.e. no arguments.
     let is_sep = |c: &u8| *c == b'/' || (cfg!(windows) && *c == b'\\');
@@ -404,7 +404,7 @@ fn root_run(raw: &[Vec<u8>], escaped: bool, env: &Env, loader: &mut dyn SchemaLo
         tbls_expr::BytesOutcome::Bool(false) => return stdout(Vec::new(), 0),
         tbls_expr::BytesOutcome::Error(m) => return print_error_bytes(env, &m),
         // A Go panic recorded with godiag::crash: the front door prints it (ADR-024).
-        tbls_expr::BytesOutcome::Crash(r) => return Outcome::Decline(r),
+        tbls_expr::BytesOutcome::Crash(r) => return Outcome::Internal(r),
     }
     let Some(sub_cmd) = args.first() else {
         // cmd.Println(cmd.UsageString()): usage and an extra newline on stderr.

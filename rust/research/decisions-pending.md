@@ -4,6 +4,10 @@ Each item gives Go's behavior, the recommendation, and where the evidence is. Th
 all sixteen on 2026-12-11; the qualifications below are binding and take precedence over the
 recommendation text where they differ. Approved items become ADRs in [../DECISIONS.md](../DECISIONS.md).
 
+Status (2026-12-13): D13-D16 applied; see [obligations-reconciliation.md](obligations-reconciliation.md)
+(147 bindings, 36 individual waivers ADR-034..069, 6 attestations ADR-070..075, final
+re-recording against the netgo build per D4).
+
 ## The user's qualifications (2026-12-11, verbatim)
 
 - **D1:** External authentication programs, browser launchers and OS keychains are approved

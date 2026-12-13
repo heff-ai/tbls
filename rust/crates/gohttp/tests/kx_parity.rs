@@ -251,7 +251,7 @@ fn handshakes_match_go() {
                 line
             }
             Err(Error::Go(e)) => format!("ERR {e}"),
-            Err(Error::Unsupported(u)) => {
+            Err(Error::Internal(u)) => {
                 eprintln!("declined {name}: {u}");
                 declined += 1;
                 continue;

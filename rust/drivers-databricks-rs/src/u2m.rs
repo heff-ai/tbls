@@ -441,7 +441,7 @@ fn run_cmd(prog: &str, args: &[&str]) -> std::result::Result<(), String> {
     let path_env = std::env::var("PATH").unwrap_or_default();
     let path = match goexec::command_path(prog, &path_env) {
         Ok(p) => p,
-        Err(goexec::Error::Go(t) | goexec::Error::Unsupported(t)) => return Err(t),
+        Err(goexec::Error::Go(t) | goexec::Error::Internal(t)) => return Err(t),
     };
     let mut argv = vec![prog.as_bytes().to_vec()];
     argv.extend(args.iter().map(|a| a.as_bytes().to_vec()));
@@ -461,7 +461,7 @@ fn run_cmd(prog: &str, args: &[&str]) -> std::result::Result<(), String> {
             None => Ok(()),
             Some(e) => Err(e),
         },
-        Err(goexec::StartError::Go(t) | goexec::StartError::Unsupported(t)) => Err(t),
+        Err(goexec::StartError::Go(t) | goexec::StartError::Internal(t)) => Err(t),
         Err(goexec::StartError::Errno(n)) => Err(format!(
             "fork/exec {path}: {}",
             gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"))

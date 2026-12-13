@@ -72,7 +72,7 @@ pub(crate) enum Fail {
 impl From<Error> for Fail {
     fn from(e: Error) -> Fail {
         match e {
-            Error::Go(t) | Error::Unsupported(t) => Fail::Go(MsalErr::plain(t)),
+            Error::Go(t) | Error::Internal(t) => Fail::Go(MsalErr::plain(t)),
         }
     }
 }
@@ -184,7 +184,7 @@ pub(crate) fn call(p: &Pipeline, req: Req<'_>) -> MResult<Resp> {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     let resp = match p.send_until(&req, Some(deadline)) {
         Ok(r) => r,
-        Err(Error::Go(t)) | Err(Error::Unsupported(t)) => {
+        Err(Error::Go(t)) | Err(Error::Internal(t)) => {
             return fail(format!("server response error:\n {t}"));
         }
     };
@@ -348,7 +348,7 @@ pub(crate) fn new_authority(uri: &str, validate: bool, disabled: bool) -> MResul
     }
     let u = match gohttp::url::parse(&crate::gostr::to_lower(&canonical)) {
         Ok(u) => u,
-        Err(gohttp::Error::Go(e)) | Err(gohttp::Error::Unsupported(e)) => {
+        Err(gohttp::Error::Go(e)) | Err(gohttp::Error::Internal(e)) => {
             return fail(format!("couldn't parse authority url: {e}"));
         }
     };

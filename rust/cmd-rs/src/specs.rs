@@ -1,5 +1,5 @@
 //! The flags each cobra command of the original defines (`cmd/*.go`, `init`). `-h`/`--help`
-//! are left out on purpose: the parser declines them and the original prints cobra's help.
+//! are left out on purpose: cobra-rs answers them (cobra's help).
 
 use crate::flags::{Kind, Spec};
 

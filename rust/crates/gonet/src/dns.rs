@@ -53,15 +53,16 @@ impl DnsError {
 pub enum LookupError {
     /// A `*net.DNSError`.
     Dns(DnsError),
-    /// Not reproduced.
-    Unsupported(String),
+    /// A port bug (never produced: every lookup failure is a `*net.DNSError`); not a
+    /// fallback, there is no Go original after `app lift`.
+    Internal(String),
 }
 
 impl From<LookupError> for Error {
     fn from(e: LookupError) -> Error {
         match e {
             LookupError::Dns(d) => Error::Go(d.text()),
-            LookupError::Unsupported(s) => Error::Unsupported(s),
+            LookupError::Internal(s) => Error::Internal(s),
         }
     }
 }
@@ -789,7 +790,7 @@ fn system_dns_config(sys: &System) -> DnsConfig {
 /// a `*net.DNSError` with that text.
 fn setup_error(e: Error, name: &str) -> LookupError {
     match e {
-        Error::Go(s) | Error::Unsupported(s) => LookupError::Dns(DnsError::new(s, name, "")),
+        Error::Go(s) | Error::Internal(s) => LookupError::Dns(DnsError::new(s, name, "")),
     }
 }
 

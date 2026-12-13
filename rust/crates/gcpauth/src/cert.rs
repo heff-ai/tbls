@@ -87,7 +87,7 @@ impl ClientCert {
 #[cfg(feature = "gohttp")]
 fn gohttp_text(e: gohttp::Error) -> String {
     match e {
-        gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+        gohttp::Error::Go(t) | gohttp::Error::Internal(t) => t,
     }
 }
 
@@ -360,7 +360,7 @@ pub fn run_helper_env(env: &dyn crate::Env, cmd: &[String]) -> Result<Vec<u8>, S
         return Err("exec: no command".into());
     };
     let path = goexec::command_path(name, &env.get("PATH")).map_err(|e| match e {
-        goexec::Error::Go(t) | goexec::Error::Unsupported(t) => t,
+        goexec::Error::Go(t) | goexec::Error::Internal(t) => t,
     })?;
     let argv: Vec<Vec<u8>> = cmd.iter().map(|s| s.as_bytes().to_vec()).collect();
     let environ = goexec::go_environ(&goexec::startup_environ(), &env.setenv_overlay());
@@ -374,7 +374,7 @@ pub fn run_helper_env(env: &dyn crate::Env, cmd: &[String]) -> Result<Vec<u8>, S
         timeout: None,
     };
     let fin = goexec::run_spec(&spec).map_err(|e| match e {
-        goexec::StartError::Go(t) | goexec::StartError::Unsupported(t) => t,
+        goexec::StartError::Go(t) | goexec::StartError::Internal(t) => t,
         goexec::StartError::Errno(n) => format!(
             "fork/exec {path}: {}",
             gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"))

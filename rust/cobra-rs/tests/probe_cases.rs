@@ -191,7 +191,7 @@ fn recorded_go_cases() {
         let code = out.status.code().unwrap_or(-1);
         // A case recorded as a decline may be answered once its feature is ported (the Go
         // answer is recorded for every case): it must then equal Go's.
-        if code == 100 && stderr.starts_with("DECLINE") {
+        if code == 100 && stderr.starts_with("INTERNAL") {
             declined += 1;
             if !case["expect_decline"].as_bool().unwrap() {
                 failures.push(format!("{args:?}: unexpected decline {stderr:?}"));

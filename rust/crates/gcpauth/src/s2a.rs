@@ -38,7 +38,7 @@ impl std::fmt::Debug for MdsCreds {
 
 fn gohttp_text(e: gohttp::Error) -> String {
     match e {
-        gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+        gohttp::Error::Go(t) | gohttp::Error::Internal(t) => t,
     }
 }
 

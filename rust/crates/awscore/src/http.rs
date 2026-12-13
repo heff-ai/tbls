@@ -120,7 +120,7 @@ impl HttpClient {
                         let _ = resp.body.read_all();
                         let next = match gohttp::url::parse(&loc) {
                             Ok(r) => resolve(&req.url, &r),
-                            Err(gohttp::Error::Go(e)) | Err(gohttp::Error::Unsupported(e)) => {
+                            Err(gohttp::Error::Go(e)) | Err(gohttp::Error::Internal(e)) => {
                                 let q = gcpauth::goquote::quote_str(&loc);
                                 return Err(SendError::Go(
                                     GoError::leaf(url_leaf(wrap(format!(
@@ -151,7 +151,7 @@ impl HttpClient {
                         continue;
                     }
                     let body = resp.body.read_all().map_err(|e| match e {
-                        gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => BodyErr::Go(t),
+                        gohttp::Error::Go(t) | gohttp::Error::Internal(t) => BodyErr::Go(t),
                     });
                     return Ok(Response {
                         status: resp.status_code,
@@ -159,7 +159,7 @@ impl HttpClient {
                         body,
                     });
                 }
-                Err(gohttp::Error::Go(t)) | Err(gohttp::Error::Unsupported(t)) => {
+                Err(gohttp::Error::Go(t)) | Err(gohttp::Error::Internal(t)) => {
                     return Err(SendError::Go(
                         GoError::leaf(url_leaf(wrap(t))).wrap(Layer::RequestSend),
                     ));

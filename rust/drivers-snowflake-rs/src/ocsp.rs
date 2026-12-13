@@ -291,7 +291,7 @@ impl Validator {
             v.verify_peer_certificate_serial(chains)
                 .map_err(|e| match e {
                     Error::Go(m) => gohttp::Error::Go(m),
-                    Error::Unsupported(r) => gohttp::Error::Unsupported(r),
+                    Error::Unsupported(r) => gohttp::Error::Internal(r),
                 })
         }))
     }
@@ -311,7 +311,7 @@ impl Validator {
             for der in ch {
                 let c = gohttp::x509::parse_certificate(der).map_err(|e| match e {
                     // gohttp parsed these same DER bytes to verify the chain.
-                    gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => {
+                    gohttp::Error::Go(m) | gohttp::Error::Internal(m) => {
                         crate::errors::internal(format!("re-parsing a verified certificate: {m}"))
                     }
                 })?;
@@ -669,7 +669,7 @@ impl Validator {
                 );
                 self.fallback_get(&u, &headers, subject, issuer)
             }
-            Err(gohttp::Error::Unsupported(r)) => {
+            Err(gohttp::Error::Internal(r)) => {
                 self.logger.warn(
                     "ocsp.go:565",
                     &format!("error when parsing ocsp response: {r}"),
@@ -720,7 +720,7 @@ impl Validator {
                 );
                 Ok((Some(r), bytes, Status::ok(Code::Success)))
             }
-            Err(gohttp::Error::Go(m) | gohttp::Error::Unsupported(m)) => {
+            Err(gohttp::Error::Go(m) | gohttp::Error::Internal(m)) => {
                 Ok((None, bytes, Status::new(Code::FailedParseResponse, m)))
             }
         }
@@ -1375,7 +1375,7 @@ fn validate_with_cache(
             ));
         }
         // A shared crate's decline, passed through.
-        Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
+        Err(gohttp::Error::Internal(r)) => return Err(unsupported(r)),
     };
     let r = match xocsp::parse_request(&req) {
         Ok(r) => r,
@@ -1390,7 +1390,7 @@ fn validate_with_cache(
                 None,
             ));
         }
-        Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
+        Err(gohttp::Error::Internal(r)) => return Err(unsupported(r)),
     };
     let key = CertIdKey {
         hash: r.hash_algorithm,
@@ -1467,7 +1467,7 @@ fn extract_cache_value(
             ));
         }
         // A shared crate's decline (gohttp), passed through.
-        Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
+        Err(gohttp::Error::Internal(r)) => return Err(unsupported(r)),
     };
     let status = validate_ocsp(&resp);
     if certs.is_some() {

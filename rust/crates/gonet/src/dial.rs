@@ -498,7 +498,7 @@ impl Dialer {
                 lookup_ip_addr(r, &self.transport, network, &host, deadline).map_err(
                     |e| match e {
                         LookupError::Dns(d) => op(d.text()),
-                        LookupError::Unsupported(s) => op(s),
+                        LookupError::Internal(s) => op(s),
                     },
                 )?
             }

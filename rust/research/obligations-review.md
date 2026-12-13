@@ -1,5 +1,9 @@
 # Obligation registry review: evidence and proposed resolutions
 
+> Applied 2026-12-13: final resolutions in [obligations-reconciliation.md](obligations-reconciliation.md).
+> Correction: the C1 item `datasource.go#Analyze:return nil, errors.WithStack(err)` (line 135) is
+> reachable (Snowflake DSN parse errors through `sql.Open`); it is bound to a recorded case.
+
 DRAFT for the user's review, 2026-12-10. Nothing was applied: no `obligations waive` or `obligations attest` was run, and `rust/obligations-bindings.toml` / `rust/obligations-decisions.toml` were not written.
 Companion files: [obligations-proposed-bindings.toml](obligations-proposed-bindings.toml) (group A, draft) and [obligations-proposed-inputs.jsonl](obligations-proposed-inputs.jsonl) (group B inputs for `app record --inputs`).
 

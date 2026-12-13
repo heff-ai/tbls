@@ -137,7 +137,7 @@ pub struct Options {
 fn from_gohttp(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(t) => Error::Go(t),
-        gohttp::Error::Unsupported(t) => Error::Unsupported(t),
+        gohttp::Error::Internal(t) => Error::Unsupported(t),
     }
 }
 

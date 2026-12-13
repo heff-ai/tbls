@@ -184,7 +184,7 @@ impl Tally {
         let got = match got {
             Ok(s) => s,
             Err(Error::Go(e)) => format!("ERR {e}"),
-            Err(Error::Unsupported(u)) => {
+            Err(Error::Internal(u)) => {
                 if std::env::var_os("GOHTTP_OCSP_REASONS").is_some() {
                     eprintln!("declined {name}: {u} (go: {want})");
                 }

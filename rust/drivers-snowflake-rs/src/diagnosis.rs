@@ -158,7 +158,7 @@ fn resolve_hostname(lg: &Logger, host: &str) {
     match gonet::dial::Dialer::default().lookup_ip(host) {
         Err(e) => {
             let m = match e {
-                gonet::Error::Go(m) | gonet::Error::Unsupported(m) => m,
+                gonet::Error::Go(m) | gonet::Error::Internal(m) => m,
             };
             lg.error(
                 &at(142),
@@ -238,7 +238,7 @@ struct Diag<'a> {
 
 fn gohttp_text(e: gohttp::Error) -> String {
     match e {
-        gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => m,
+        gohttp::Error::Go(m) | gohttp::Error::Internal(m) => m,
     }
 }
 

@@ -24,7 +24,7 @@ fn tz_child() {
     for s in list.split(',') {
         let r = match format_local_rfc3339(s.parse().unwrap()) {
             Ok(t) => t,
-            Err(Error::Unsupported(_)) => "DECLINED".into(),
+            Err(Error::Internal(_)) => "DECLINED".into(),
             Err(Error::Go(e)) => format!("ERR {e}"),
         };
         println!("TZOUT {r}");

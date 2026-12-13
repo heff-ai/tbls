@@ -99,7 +99,7 @@ pub fn parse_request_uri(raw: &str) -> std::result::Result<String, String> {
 fn err_text(e: gohttp::Error) -> String {
     match e {
         gohttp::Error::Go(m) => m,
-        gohttp::Error::Unsupported(m) => m,
+        gohttp::Error::Internal(m) => m,
     }
 }
 
@@ -139,7 +139,7 @@ fn run_cmd(prog: &str, url: &str) -> Result<()> {
     let path = match goexec::command_path(prog, &path_env) {
         Ok(p) => p,
         Err(goexec::Error::Go(t)) => return Err(go(t)),
-        Err(goexec::Error::Unsupported(u)) => return Err(crate::errors::unsupported(u)),
+        Err(goexec::Error::Internal(u)) => return Err(crate::errors::unsupported(u)),
     };
     let argv = vec![prog.as_bytes().to_vec(), url.as_bytes().to_vec()];
     let env = goexec::go_environ(&goexec::startup_environ(), &[]);
@@ -164,7 +164,7 @@ fn run_cmd(prog: &str, url: &str) -> Result<()> {
             let t = gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
             Err(go(format!("fork/exec {path}: {t}")))
         }
-        Err(goexec::StartError::Unsupported(u)) => Err(crate::errors::unsupported(u)),
+        Err(goexec::StartError::Internal(u)) => Err(crate::errors::unsupported(u)),
     }
 }
 

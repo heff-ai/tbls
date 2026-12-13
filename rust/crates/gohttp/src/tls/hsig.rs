@@ -120,7 +120,7 @@ fn verify_handshake_signature(
             let (h, d) = digest.ok_or("internal error: unknown signature type")?;
             crate::ocsp::verify_rsa(&c.public_key, h, &d, sig, t == SigType::Pss).map_err(|e| {
                 match e {
-                    crate::Error::Go(t) | crate::Error::Unsupported(t) => t,
+                    crate::Error::Go(t) | crate::Error::Internal(t) => t,
                 }
             })
         }

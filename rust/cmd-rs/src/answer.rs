@@ -1,5 +1,5 @@
-//! What a command returns to the front door: an answer the original would give, or a decline
-//! that sends the command line to the original.
+//! What a command returns to the front door: the answer the original gives, or
+//! [`Fail::Internal`] (a recorded Go crash or a port bug; never a fallback to Go).
 
 /// A command the port answered: what the original prints on stdout and its exit code.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -15,7 +15,7 @@ pub struct Done {
     pub stdout_checked: bool,
 }
 
-/// Why a command did not finish in Rust.
+/// Why a command did not finish with an answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fail {
     /// The original fails with this error: `printError` prints it on stdout, exit 1.
@@ -23,8 +23,11 @@ pub enum Fail {
     /// [`Fail::Go`] whose message holds Go string bytes that are not UTF-8 (an argument of
     /// an escaped run, `config_rs::argbytes`).
     GoBytes(Vec<u8>),
-    /// The port does not reproduce this case: run the original instead.
-    Decline(String),
+    /// The command stopped without a Go answer: either Go's crash, recorded with
+    /// `godiag::crash` (the front door prints Go's first panic line, exit 2, ADR-024), or a
+    /// port bug (the front door's `tbls: internal error: <reason>`, exit 1). Never a fallback:
+    /// since `app lift` there is no original to run.
+    Internal(String),
 }
 
 pub type Answer = Result<Done, Fail>;
@@ -67,7 +70,7 @@ impl From<schema_rs::Error> for Fail {
     fn from(e: schema_rs::Error) -> Self {
         match e {
             schema_rs::Error::Go(m) => go_fail(m),
-            schema_rs::Error::Unsupported(r) => Fail::Decline(r),
+            schema_rs::Error::Unsupported(r) => Fail::Internal(r),
         }
     }
 }
@@ -86,7 +89,7 @@ impl From<datasource_rs::Error> for Fail {
     fn from(e: datasource_rs::Error) -> Self {
         match e {
             datasource_rs::Error::Go(m) => go_fail(m),
-            datasource_rs::Error::Unsupported(r) => Fail::Decline(r),
+            datasource_rs::Error::Unsupported(r) => Fail::Internal(r),
         }
     }
 }
@@ -96,6 +99,7 @@ pub fn debug() -> bool {
     godiag::debug::enabled()
 }
 
-pub fn decline<T>(reason: impl Into<String>) -> Result<T, Fail> {
-    Err(Fail::Decline(reason.into()))
+/// [`Fail::Internal`]: a recorded Go crash (`godiag::crash` names it) or a port bug.
+pub fn internal<T>(reason: impl Into<String>) -> Result<T, Fail> {
+    Err(Fail::Internal(reason.into()))
 }

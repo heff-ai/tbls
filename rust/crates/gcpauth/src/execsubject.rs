@@ -234,7 +234,7 @@ impl ExecSource {
         let path_env = ctx.env.get("PATH");
         let path = match goexec::command_path(name, &path_env) {
             Ok(p) => p,
-            Err(goexec::Error::Go(t)) | Err(goexec::Error::Unsupported(t)) => {
+            Err(goexec::Error::Go(t)) | Err(goexec::Error::Internal(t)) => {
                 return Err(failed(t));
             }
         };
@@ -256,7 +256,7 @@ impl ExecSource {
         };
         let f = match goexec::run_spec(&spec) {
             Ok(f) => f,
-            Err(goexec::StartError::Go(t)) | Err(goexec::StartError::Unsupported(t)) => {
+            Err(goexec::StartError::Go(t)) | Err(goexec::StartError::Internal(t)) => {
                 return Err(failed(t));
             }
             Err(goexec::StartError::Errno(n)) => {

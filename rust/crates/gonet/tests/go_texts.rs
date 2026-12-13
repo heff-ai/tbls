@@ -208,7 +208,7 @@ fn text(r: gonet::Result<std::net::TcpStream>) -> String {
                 .unwrap_or_default()
         ),
         Err(Error::Go(t)) => t,
-        Err(Error::Unsupported(t)) => format!("UNSUPPORTED: {t}"),
+        Err(Error::Internal(t)) => format!("UNSUPPORTED: {t}"),
     }
 }
 
@@ -222,7 +222,7 @@ fn lookup(d: &Dialer, host: &str) -> String {
                 .join(" ")
         ),
         Err(Error::Go(t)) => t,
-        Err(Error::Unsupported(t)) => format!("UNSUPPORTED: {t}"),
+        Err(Error::Internal(t)) => format!("UNSUPPORTED: {t}"),
     }
 }
 
@@ -254,7 +254,7 @@ const NSS: &str = "hosts: files dns\n";
 const HOSTS: &str = "127.0.0.1 localhost\n";
 
 /// The recorded tbls cases (`example-001-doc`, `example-004-diff`, `example-020-doc`,
-/// `trap-238-diff`, `trap-250-doc`): DNS failures and a refused connection.
+/// `kept-trap-238-diff`, `kept-trap-250-doc`): DNS failures and a refused connection.
 #[test]
 fn recorded_cases() {
     let d = dialer(

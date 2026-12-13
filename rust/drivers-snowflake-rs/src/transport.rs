@@ -489,7 +489,7 @@ impl GoHttp {
     /// `None` (direct, or no `Proxy` function), or Go's error text.
     pub fn proxy_for(&self, url: &gohttp::url::Url) -> std::result::Result<Option<String>, String> {
         let text = |e: gohttp::Error| match e {
-            gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => m,
+            gohttp::Error::Go(m) | gohttp::Error::Internal(m) => m,
         };
         let r = match &self.transport.proxy {
             gohttp::http::Proxy::None => return Ok(None),
@@ -520,7 +520,7 @@ impl GoHttp {
                 let timeout = text.contains("Client.Timeout") || text.ends_with("i/o timeout");
                 TransportError::Go { text, timeout }
             }
-            gohttp::Error::Unsupported(r) => TransportError::Unsupported(r),
+            gohttp::Error::Internal(r) => TransportError::Unsupported(r),
         };
         let client = gohttp::http::Client {
             transport: self.transport.clone(),
@@ -545,7 +545,7 @@ impl GoHttp {
                 Err(e) => {
                     body_err = Some(match gohttp::tls::go_error_of(&e) {
                         gohttp::Error::Go(m) => go(m),
-                        gohttp::Error::Unsupported(r) => unsupported(r),
+                        gohttp::Error::Internal(r) => unsupported(r),
                     });
                     break;
                 }
@@ -686,7 +686,7 @@ impl Transport for PlainHttp {
                     timeout: m.ends_with("i/o timeout"),
                 });
             }
-            Err(gonet::Error::Unsupported(r)) => return Err(plain(r)),
+            Err(gonet::Error::Internal(r)) => return Err(plain(r)),
         };
         let remaining = |d: Option<Instant>| d.map(|d| d.saturating_duration_since(Instant::now()));
         let set_timeouts =

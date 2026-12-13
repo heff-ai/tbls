@@ -101,12 +101,12 @@ impl AwsHttp {
         };
         let mut resp = match c.do_request(req) {
             Ok(r) => r,
-            Err(gohttp::Error::Unsupported(u)) => return Err(Error::Unsupported(u)),
+            Err(gohttp::Error::Internal(u)) => return Err(Error::Unsupported(u)),
             Err(gohttp::Error::Go(_)) => return Ok(None),
         };
         match resp.body.read_all() {
             Ok(b) => Ok(Some((resp.status_code, b))),
-            Err(gohttp::Error::Unsupported(u)) => Err(Error::Unsupported(u)),
+            Err(gohttp::Error::Internal(u)) => Err(Error::Unsupported(u)),
             Err(gohttp::Error::Go(_)) => Ok(None),
         }
     }
@@ -179,7 +179,7 @@ impl AwsHttp {
                 }
                 return Err(Error::Go(t));
             }
-            Err(gohttp::Error::Unsupported(u)) => return Err(Error::Unsupported(u)),
+            Err(gohttp::Error::Internal(u)) => return Err(Error::Unsupported(u)),
         };
         if resp.status_code != 200 {
             return Ok(Err(resp.status.clone()));
@@ -263,7 +263,7 @@ fn url_text(b: &[u8]) -> String {
 fn new_request(method: &str, url: &str) -> Result<Request> {
     Request::new(method, url, None).map_err(|e| match e {
         gohttp::Error::Go(t) => Error::Go(t),
-        gohttp::Error::Unsupported(u) => Error::Unsupported(u),
+        gohttp::Error::Internal(u) => Error::Unsupported(u),
     })
 }
 

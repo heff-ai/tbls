@@ -38,8 +38,9 @@ mod sys;
 pub enum Error {
     /// Go fails with this text (`err.Error()`).
     Go(String),
-    /// Not reproduced here; the caller declines (nothing was started).
-    Unsupported(String),
+    /// Only on a platform without processes (not unix or windows): nothing was started; a
+    /// port bug for every supported target, reported as an internal error.
+    Internal(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -212,13 +213,13 @@ pub fn run_capture_stdout(bin: &str, env: &[EnvEntry]) -> Result<Vec<u8>> {
                     gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
                 Err(Error::Go(format!("fork/exec {bin}: {t}")))
             }
-            Err(StartError::Unsupported(r)) => Err(Error::Unsupported(r)),
+            Err(StartError::Internal(r)) => Err(Error::Internal(r)),
         }
     }
     #[cfg(not(any(unix, windows)))]
     {
         let _ = (bin, env);
-        Err(Error::Unsupported("processes on this platform".into()))
+        Err(Error::Internal("processes on this platform".into()))
     }
 }
 
@@ -230,8 +231,8 @@ pub enum StartError {
     /// `os.StartProcess` failed with this errno: Go's error is the `*PathError`
     /// `fork/exec <bin>: <errno text>` (`gosys::errno::errno_text`).
     Errno(i32),
-    /// Not reproduced here; nothing was started.
-    Unsupported(String),
+    /// Only on a platform without processes (not unix or windows); nothing was started.
+    Internal(String),
 }
 
 /// `exec.Command(bin, args...)` with `Env = env` (before `dedupEnv`) and `Stdin`, `Stdout`,
@@ -270,7 +271,7 @@ pub fn run_inherit(
     #[cfg(not(any(unix, windows)))]
     {
         let _ = (bin, args, env);
-        Err(StartError::Unsupported("processes on this platform".into()))
+        Err(StartError::Internal("processes on this platform".into()))
     }
 }
 
@@ -409,7 +410,7 @@ pub fn command_path(name: &str, path_env: &str) -> Result<String> {
     #[cfg(not(any(unix, windows)))]
     {
         let _ = path_env;
-        Err(Error::Unsupported("processes on this platform".into()))
+        Err(Error::Internal("processes on this platform".into()))
     }
 }
 
@@ -501,7 +502,7 @@ pub fn run_spec(spec: &Spec<'_>) -> std::result::Result<Finished, StartError> {
     #[cfg(not(any(unix, windows)))]
     {
         let _ = spec;
-        Err(StartError::Unsupported("processes on this platform".into()))
+        Err(StartError::Internal("processes on this platform".into()))
     }
 }
 

@@ -367,7 +367,7 @@ pub(crate) fn run_spec(spec: &crate::Spec<'_>) -> std::result::Result<crate::Fin
     let go = |r: Result<String>| match r {
         Ok(t) => StartError::Go(t),
         Err(Error::Go(t)) => StartError::Go(t),
-        Err(Error::Unsupported(u)) => StartError::Go(u),
+        Err(Error::Internal(u)) => StartError::Go(u),
     };
     // The callers resolve a bare name first (exec.LookPath), as exec.Command does.
     debug_assert!(

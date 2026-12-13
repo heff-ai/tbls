@@ -6,18 +6,16 @@
 //! (`config_rs::argbytes`, collision-free), and the commands use them as Go's bytes.
 //!
 //! Where the port stops without an answer: a recorded Go crash (ADR-024) prints Go's first
-//! panic line (exit 2); anything else (a stop left in a crate of another package) goes through
-//! [`unanswered`], the one place that still runs the original until `app lift`, which turns it
-//! into [`internal_error`] (never executes Go).
+//! panic line (exit 2); anything else is a port bug and goes to [`internal_error`]
+//! (`tbls: internal error: <reason>`, exit 1). Since `app lift` nothing here executes Go.
 
 use std::ffi::OsString;
 use std::process::ExitCode;
 
-use clap::ArgMatches;
 use cmd_rs::answer::Fail;
 use cobra_rs::Outcome;
 
-pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
+pub fn run() -> ExitCode {
     // The front door already runs on a thread with Go's 1 GiB stack (`main.rs`, `gostack`).
     // What Go's runtime and `os` package set up before main: fd 1/2's blocking mode, SIGPIPE
     // (a write to a broken fd 1 or 2 kills) and SIGXFSZ (dropped: writes fail with EFBIG).
@@ -37,8 +35,8 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
         cmd_rs::source::schema_from_json_or_dsn(c).map_err(|f| match f {
             Fail::Go(m) => schema_rs::Error::Go(m),
             Fail::GoBytes(b) => schema_rs::Error::Go(config_rs::argbytes::escape_bytes(&b)),
-            // A recorded Go crash (ADR-024), or a stop of another package's crate.
-            Fail::Decline(r) => schema_rs::Error::Unsupported(r),
+            // A recorded Go crash (ADR-024, the reason is in `godiag::crash`) or a port bug.
+            Fail::Internal(r) => schema_rs::Error::Unsupported(r),
         })
     };
     let outcome = cobra_rs::answer_os(&argv, &env, &mut loader);
@@ -77,11 +75,11 @@ pub fn run(_command: &str, _matches: &ArgMatches) -> ExitCode {
                 Ok(done) => finish(&done),
                 Err(f) => match godiag::crash::take() {
                     Some(c) => crash(&[], &c),
-                    None => unanswered(&format!("{f:?}")),
+                    None => internal_error(&format!("{f:?}")),
                 },
             }
         }
-        Outcome::Decline(reason) => unanswered(&reason),
+        Outcome::Internal(reason) => internal_error(&reason),
     }
 }
 
@@ -141,18 +139,6 @@ fn stdout(bytes: &[u8], code: u8, checked: bool) -> u8 {
         }
         Err(_) => code,
     }
-}
-
-/// A command line the port stopped on without an answer (not a recorded Go crash): a stop
-/// left in a crate of another package. Until `app lift` the original answers it; the lift
-/// deletes `original.rs` and makes this `internal_error(reason)`.
-fn unanswered(reason: &str) -> ExitCode {
-    if std::env::var_os("TBLS_RUST_NO_FALLBACK").is_some() {
-        return internal_error(reason);
-    }
-    cmd_rs::golog::discard();
-    let argv: Vec<OsString> = std::env::args_os().collect();
-    crate::original::run(&argv[1..])
 }
 
 /// The port's internal-error exit: never executes Go. What was pending on stderr (Go's

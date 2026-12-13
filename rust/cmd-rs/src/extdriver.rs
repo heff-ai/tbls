@@ -40,7 +40,7 @@ pub fn analyze(
             Err(Fail::Go(m))
         }
         // goexec reports every failure on the platforms tbls is built for as Go's text.
-        Err(goexec::Error::Unsupported(r)) => Err(Fail::Go(r)),
+        Err(goexec::Error::Internal(r)) => Err(Fail::Go(r)),
     }
 }
 
@@ -77,7 +77,7 @@ fn run_bytes_path(bin: &[u8], env: &[goexec::EnvEntry]) -> Result<Schema, Fail> 
             ))
         }
         // goexec reports every failure on the platforms tbls is built for as Go's text.
-        Err(goexec::StartError::Go(t) | goexec::StartError::Unsupported(t)) => {
+        Err(goexec::StartError::Go(t) | goexec::StartError::Internal(t)) => {
             Err(fail(t.into_bytes()))
         }
     }

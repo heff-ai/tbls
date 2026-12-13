@@ -7,8 +7,8 @@
 //!
 //! [`answer`] covers a whole command line. For `doc`, `out`, `ls`, `lint`, `diff` and
 //! `coverage` it parses the flags exactly as pflag does and hands back [`Outcome::Run`]; the
-//! caller runs the command's `RunE` (cmd-rs). Anything not reproduced is an
-//! [`Outcome::Decline`]: run the Go original instead.
+//! caller runs the command's `RunE` (cmd-rs). [`Outcome::Internal`] is a recorded Go crash
+//! (`godiag::crash`, ADR-024) or a port bug; there is no Go original to fall back to.
 // On windows `PathBuf` makes `Outcome::External` larger than clippy's threshold; the
 // variant is built once per run.
 #![cfg_attr(windows, allow(clippy::result_large_err))]
@@ -67,16 +67,18 @@ pub enum Outcome {
     Run(Run),
     /// An external `tbls-<name>` subcommand: call [`External::run`] and print its [`Done`].
     External(External),
-    /// Not reproduced: run the Go original with the same arguments.
-    Decline(String),
+    /// Stopped without an answer: Go's crash, recorded with `godiag::crash` (the front door
+    /// prints Go's first panic line, exit 2), or else a port bug (the front door's internal
+    /// error, exit 1).
+    Internal(String),
 }
 
 /// `getSchemaFromJSONorDSN(cfg)` (`cmd/cmd.go`) for the external-subcommand path, which
 /// passes the schema in `TBLS_SCHEMA`. `Error::Go` becomes tbls' warning;
-/// `Error::Unsupported` declines the command line. In an escaped run (`cfg.escaped()`,
+/// `Error::Unsupported` (a recorded crash or a port bug) becomes [`Outcome::Internal`]. In an escaped run (`cfg.escaped()`,
 /// `config_rs::argbytes`) every escape character in an `Error::Go` message must stand for an
-/// argument or environment byte (it is printed as that byte): a loader declines a message
-/// holding a real U+10FF80..U+10FFFF.
+/// argument or environment byte (it is printed as that byte): the escapes are
+/// collision-free (`config_rs::argbytes`).
 pub trait SchemaLoader {
     fn load(&mut self, cfg: &mut config_rs::Config) -> Result<schema_rs::Schema, schema_rs::Error>;
 }
@@ -258,7 +260,7 @@ pub fn answer_os(argv: &[std::ffi::OsString], env: &Env, loader: &mut dyn Schema
     answer(&texts, env, loader)
 }
 
-/// For a command line whose subcommand cmd-rs's own flag parser declined: cobra's answer if
+/// For a command line whose subcommand cmd-rs's own flag parser rejected: cobra's answer if
 /// it is a flag or argument error or help (exit code and text exact), else `None`.
 pub fn flag_error(argv: &[String], env: &Env) -> Option<Done> {
     cli::subcommand_done(argv, env)

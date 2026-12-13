@@ -90,7 +90,7 @@ fn recorded_go_completions() {
         }
         let out = cmd.output().unwrap();
         let code = out.status.code().unwrap_or(-1);
-        if code == 100 && out.stderr.starts_with(b"DECLINE") {
+        if code == 100 && out.stderr.starts_with(b"INTERNAL") {
             declined += 1;
             continue;
         }

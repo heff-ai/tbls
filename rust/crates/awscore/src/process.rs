@@ -53,7 +53,7 @@ pub fn execute(command: &str, env: &Env, timeout: std::time::Duration) -> OpResu
     let path = match goexec::command_path(shell, &env.get("PATH")) {
         Ok(p) => p,
         Err(goexec::Error::Go(t)) => return Err(start_err(t)),
-        Err(goexec::Error::Unsupported(u)) => return Err(start_err(u)),
+        Err(goexec::Error::Internal(u)) => return Err(start_err(u)),
     };
     let environ = env.environ();
     let spec = goexec::Spec {
@@ -73,7 +73,7 @@ pub fn execute(command: &str, env: &Env, timeout: std::time::Duration) -> OpResu
             let t = gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
             return Err(start_err(format!("fork/exec {path}: {t}")));
         }
-        Err(goexec::StartError::Unsupported(u)) => return Err(start_err(u)),
+        Err(goexec::StartError::Internal(u)) => return Err(start_err(u)),
     };
     if let Some(e) = f.wait_error() {
         if f.deadline_passed {

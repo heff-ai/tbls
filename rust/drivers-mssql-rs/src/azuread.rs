@@ -245,7 +245,7 @@ pub fn validate(
 fn az_err(e: azidentity::Error) -> Error {
     match e {
         azidentity::Error::Go(t) => Error::Go(t),
-        azidentity::Error::Unsupported(t) => Error::Unsupported(t),
+        azidentity::Error::Internal(t) => Error::Unsupported(t),
     }
 }
 
@@ -253,7 +253,7 @@ fn az_err(e: azidentity::Error) -> Error {
 fn read_file(path: &str) -> Result<Vec<u8>> {
     gosys::osfile::read_file(path).map_err(|e| match e {
         gosys::osfile::FileError::Go(t) => Error::Go(t),
-        gosys::osfile::FileError::Unsupported(t) => Error::Go(t),
+        gosys::osfile::FileError::Internal(t) => Error::Go(t),
     })
 }
 

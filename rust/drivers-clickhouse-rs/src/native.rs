@@ -202,7 +202,7 @@ impl std::fmt::Debug for Conn {
 fn from_gohttp(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(t) => Error::Go(t),
-        gohttp::Error::Unsupported(t) => Error::Unsupported(t),
+        gohttp::Error::Internal(t) => Error::Unsupported(t),
     }
 }
 
@@ -211,7 +211,7 @@ fn from_gohttp(e: gohttp::Error) -> Error {
 fn dial(addr: &str, timeout: Duration) -> Result<TcpStream> {
     gonet::dial_tcp(addr, Some(timeout)).map_err(|e| match e {
         gonet::Error::Go(t) => Error::Go(t),
-        gonet::Error::Unsupported(t) => Error::Unsupported(t),
+        gonet::Error::Internal(t) => Error::Unsupported(t),
     })
 }
 

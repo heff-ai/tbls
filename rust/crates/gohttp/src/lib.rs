@@ -1,7 +1,7 @@
 //! Go's TLS, X.509 and HTTP client (Go 1.27.3 on Linux) in pure Rust, with Go's error texts.
 //!
 //! See the crate README for the API other crates code against and the proof. Nothing in
-//! this crate returns [`Error::Unsupported`] (W12 pre-lift audit); the variant stays for
+//! this crate returns [`Error::Internal`] (W12 pre-lift audit); the variant stays for
 //! the callers' matches.
 
 pub mod h2;
@@ -29,9 +29,9 @@ mod winverify;
 pub enum Error {
     /// Go returns an error whose `Error()` text is this, exactly.
     Go(String),
-    /// Not produced by this crate (kept for the callers' matches; gonet's variant, which is
-    /// never produced either, converts to it).
-    Unsupported(String),
+    /// A port bug: not produced by this crate (kept for the callers' matches; gonet's
+    /// variant, which is never produced either, converts to it). Never a fallback.
+    Internal(String),
 }
 
 impl Error {
@@ -39,9 +39,9 @@ impl Error {
         Error::Go(msg.into())
     }
 
-    /// Whether this is [`Error::Unsupported`].
-    pub fn is_unsupported(&self) -> bool {
-        matches!(self, Error::Unsupported(_))
+    /// Whether this is [`Error::Internal`].
+    pub fn is_internal(&self) -> bool {
+        matches!(self, Error::Internal(_))
     }
 
     /// Prefixes a Go text (`prefix + text`); an unsupported error is kept as is.
@@ -57,7 +57,7 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Go(s) => f.write_str(s),
-            Error::Unsupported(s) => write!(f, "unsupported: {s}"),
+            Error::Internal(s) => write!(f, "internal error: {s}"),
         }
     }
 }
@@ -68,7 +68,7 @@ impl From<gonet::Error> for Error {
     fn from(e: gonet::Error) -> Error {
         match e {
             gonet::Error::Go(s) => Error::Go(s),
-            gonet::Error::Unsupported(s) => Error::Unsupported(s),
+            gonet::Error::Internal(s) => Error::Internal(s),
         }
     }
 }

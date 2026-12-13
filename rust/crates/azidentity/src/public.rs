@@ -123,7 +123,7 @@ fn handle(s: &mut TcpStream, state: &str) -> Option<Result<String, String>> {
         let text = String::from_utf8_lossy(&req.body).into_owned();
         match gohttp::url::parse_query(&text) {
             Ok((v, None)) => v,
-            Ok((_, Some(e))) | Err(gohttp::Error::Go(e)) | Err(gohttp::Error::Unsupported(e)) => {
+            Ok((_, Some(e))) | Err(gohttp::Error::Go(e)) | Err(gohttp::Error::Internal(e)) => {
                 let t = format!("failed to parse form data: {e}");
                 respond(
                     s,
@@ -334,7 +334,7 @@ fn run_cmd(prog: &str, url: &str) -> std::result::Result<(), String> {
     let path_env = std::env::var("PATH").unwrap_or_default();
     let path = match goexec::command_path(prog, &path_env) {
         Ok(p) => p,
-        Err(goexec::Error::Go(t)) | Err(goexec::Error::Unsupported(t)) => return Err(t),
+        Err(goexec::Error::Go(t)) | Err(goexec::Error::Internal(t)) => return Err(t),
     };
     let argv = vec![prog.as_bytes().to_vec(), url.as_bytes().to_vec()];
     let env = goexec::go_environ(&goexec::startup_environ(), &[]);
@@ -352,7 +352,7 @@ fn run_cmd(prog: &str, url: &str) -> std::result::Result<(), String> {
             None => Ok(()),
             Some(e) => Err(e),
         },
-        Err(goexec::StartError::Go(t)) | Err(goexec::StartError::Unsupported(t)) => Err(t),
+        Err(goexec::StartError::Go(t)) | Err(goexec::StartError::Internal(t)) => Err(t),
         Err(goexec::StartError::Errno(n)) => Err(format!(
             "fork/exec {path}: {}",
             gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"))

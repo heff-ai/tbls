@@ -939,7 +939,7 @@ fn read_certificate(path: &str) -> Result<Vec<u8>> {
     // `os.ReadFile` with the running OS's `*PathError` texts (`gosys`).
     let read = |p: &str| {
         gosys::osfile::read_file(p).map_err(|e| match e {
-            gosys::osfile::FileError::Go(t) | gosys::osfile::FileError::Unsupported(t) => {
+            gosys::osfile::FileError::Go(t) | gosys::osfile::FileError::Internal(t) => {
                 Error::Go(t)
             }
         })
@@ -952,7 +952,7 @@ fn read_certificate(path: &str) -> Result<Vec<u8>> {
             // file fails with its text (Go's asn1 detail may differ for broken DER).
             let cert = gohttp::x509::parse_certificate(&der).map_err(|e| match e {
                 gohttp::Error::Go(t) => Error::Go(t),
-                gohttp::Error::Unsupported(t) => Error::Go(t),
+                gohttp::Error::Internal(t) => Error::Go(t),
             })?;
             Ok(pem_encode_certificate(&cert.raw))
         }

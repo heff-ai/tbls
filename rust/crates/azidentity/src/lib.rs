@@ -42,19 +42,19 @@ pub use creds::{
 
 /// An error: `Go(text)` is what Go's `err.Error()` prints.
 ///
-/// `Unsupported` is kept only so that callers written against the earlier API still
+/// `Internal` (a port bug) is kept only so that callers written against the earlier API still
 /// compile; this crate never returns it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     Go(String),
-    Unsupported(String),
+    Internal(String),
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Go(m) => f.write_str(m),
-            Error::Unsupported(m) => f.write_str(m),
+            Error::Internal(m) => f.write_str(m),
         }
     }
 }
@@ -74,7 +74,7 @@ pub(crate) fn getenv(env: Getenv<'_>, key: &str) -> String {
 impl From<gohttp::Error> for Error {
     fn from(e: gohttp::Error) -> Error {
         match e {
-            gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => Error::Go(m),
+            gohttp::Error::Go(m) | gohttp::Error::Internal(m) => Error::Go(m),
         }
     }
 }

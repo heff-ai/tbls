@@ -555,7 +555,7 @@ pub fn read_file(path: &str) -> Result<Vec<u8>> {
     if cfg!(windows) {
         return gosys::osfile::read_file(path).map_err(|e| match e {
             gosys::osfile::FileError::Go(t) => go(t),
-            gosys::osfile::FileError::Unsupported(r) => go(r),
+            gosys::osfile::FileError::Internal(r) => go(r),
         });
     }
     let mut f =

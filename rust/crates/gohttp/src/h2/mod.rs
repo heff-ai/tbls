@@ -130,7 +130,7 @@ pub fn retryable(e: &Error) -> bool {
                     && (t.ends_with("; REFUSED_STREAM; received from peer")
                         || t.ends_with("; PROTOCOL_ERROR; received from peer")))
         }
-        Error::Unsupported(_) => false,
+        Error::Internal(_) => false,
     }
 }
 

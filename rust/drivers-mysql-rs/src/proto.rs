@@ -493,7 +493,7 @@ impl Conn {
                 .dial(&cfg.net, &cfg.addr)
                 .map_err(|e| match e {
                     gonet::Error::Go(t) => Error::Go(t),
-                    gonet::Error::Unsupported(t) => Error::Unsupported(t),
+                    gonet::Error::Internal(t) => Error::Unsupported(t),
                 })?;
                 let _ = s.set_nodelay(true);
                 s.set_read_timeout(cfg.read_timeout).map_err(io_err)?;
@@ -947,7 +947,7 @@ impl Conn {
             let (stream, scramble, raw) =
                 Self::redial_preamble(&cfg, ssl_request).map_err(|e| match e {
                     Error::Go(t) => gohttp::Error::Go(t),
-                    Error::Unsupported(t) => gohttp::Error::Unsupported(t),
+                    Error::Unsupported(t) => gohttp::Error::Internal(t),
                 })?;
             fresh = Some((scramble, raw));
             Ok(stream)
@@ -1544,7 +1544,7 @@ impl Conn {
                         content = Some(d);
                     }
                     Err(gosys::osfile::FileError::Go(t)) => err = Some(t),
-                    Err(gosys::osfile::FileError::Unsupported(r)) => {
+                    Err(gosys::osfile::FileError::Internal(r)) => {
                         err = Some(format!("open {file}: {r}"));
                     }
                 }

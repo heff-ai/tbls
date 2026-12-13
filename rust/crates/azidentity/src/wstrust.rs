@@ -395,7 +395,7 @@ fn call_url(endpoint: &str) -> Result<String, String> {
             u.force_query = false;
             Ok(u.string())
         }
-        Err(gohttp::Error::Go(t)) | Err(gohttp::Error::Unsupported(t)) => {
+        Err(gohttp::Error::Go(t)) | Err(gohttp::Error::Internal(t)) => {
             Err(format!("could not parse path URL({endpoint}): {t}"))
         }
     }

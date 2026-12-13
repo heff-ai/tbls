@@ -18,7 +18,7 @@ use crate::wire::Reader;
 fn from_gohttp(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(t) => Error::Go(t),
-        gohttp::Error::Unsupported(t) => Error::Unsupported(t),
+        gohttp::Error::Internal(t) => Error::Unsupported(t),
     }
 }
 
@@ -539,7 +539,7 @@ impl HttpConn {
                     err: Error::Go(format!("sendQuery: {t}")),
                 }
             }
-            gohttp::Error::Unsupported(t) => Error::Unsupported(t).into(),
+            gohttp::Error::Internal(t) => Error::Unsupported(t).into(),
         })?;
         let encoding = res.header.get("Content-Encoding").to_string();
         if res.status_code != 200 {

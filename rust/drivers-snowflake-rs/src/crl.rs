@@ -161,7 +161,7 @@ impl Validator {
         gohttp::tls::VerifyPeerCertificate(Arc::new(move |_raw, chains| {
             v.verify(chains).map_err(|e| match e {
                 Error::Go(m) => gohttp::Error::Go(m),
-                Error::Unsupported(r) => gohttp::Error::Unsupported(r),
+                Error::Unsupported(r) => gohttp::Error::Internal(r),
             })
         }))
     }
@@ -173,7 +173,7 @@ impl Validator {
             for der in ch {
                 certs.push(gohttp::x509::parse_certificate(der).map_err(|e| match e {
                     // gohttp parsed these same DER bytes to verify the chain.
-                    gohttp::Error::Go(m) | gohttp::Error::Unsupported(m) => {
+                    gohttp::Error::Go(m) | gohttp::Error::Internal(m) => {
                         crate::errors::internal(format!("re-parsing a verified certificate: {m}"))
                     }
                 })?);
@@ -1080,12 +1080,12 @@ fn validate_crl(crl: &Crl, parent: &Certificate, url: &str, lg: &Logger) -> Resu
         // CheckSignatureFrom's error: the CRL does not verify.
         Err(gohttp::Error::Go(m)) => return sig_failed(&m),
         // A shared crate's decline (gohttp), passed through.
-        Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
+        Err(gohttp::Error::Internal(r)) => return Err(unsupported(r)),
     };
     match gohttp::ocsp::check_signature(parent, algo, &crl.raw_tbs, &crl.signature) {
         Ok(()) => {}
         Err(gohttp::Error::Go(m)) => return sig_failed(&m),
-        Err(gohttp::Error::Unsupported(r)) => return Err(unsupported(r)),
+        Err(gohttp::Error::Internal(r)) => return Err(unsupported(r)),
     }
     let idp_failed = |e: String| {
         lg.warn(

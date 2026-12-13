@@ -38,7 +38,7 @@ fn parse_certificate(data: &[u8]) -> Result<Vec<u8>, String> {
         }
         if let Err(e) = gohttp::x509::parse_certificate(&block.bytes) {
             let t = match e {
-                gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+                gohttp::Error::Go(t) | gohttp::Error::Internal(t) => t,
             };
             return Err(format!("credentials: failed to parse certificate: {t}"));
         }

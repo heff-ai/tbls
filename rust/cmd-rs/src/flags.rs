@@ -285,7 +285,7 @@ mod tests {
     }
 
     #[test]
-    fn declines_what_it_does_not_model() {
+    fn rejects_what_it_does_not_model() {
         assert!(p(&["--help"]).is_none());
         assert!(p(&["-h"]).is_none());
         assert!(p(&["--nope"]).is_none());

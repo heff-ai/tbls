@@ -617,7 +617,7 @@ fn dial(cfg: &Config) -> Result<Stream> {
             Ok(Ok(s)) => Ok(Stream::Plain(Plain::Unix(s, address))),
             Ok(Err(t)) => Err(go(format!("dial unix {address}: {t}"))),
             Err(gonet::Error::Go(t)) => Err(go(t)),
-            Err(gonet::Error::Unsupported(t)) => Err(Error::Unsupported(t)),
+            Err(gonet::Error::Internal(t)) => Err(Error::Unsupported(t)),
         };
     }
     // `net.Dialer{}.DialContext` (with the `connect_timeout` context): Go's resolver,
@@ -626,7 +626,7 @@ fn dial(cfg: &Config) -> Result<Stream> {
     match gonet::dial_tcp(&address, timeout) {
         Ok(s) => Ok(Stream::Plain(Plain::Tcp(DeadlineTcp::new(s)))),
         Err(gonet::Error::Go(t)) => Err(go(t)),
-        Err(gonet::Error::Unsupported(t)) => Err(Error::Unsupported(t)),
+        Err(gonet::Error::Internal(t)) => Err(Error::Unsupported(t)),
     }
 }
 
@@ -1010,7 +1010,7 @@ impl Conn {
         let mut redial = |_: &tls::HandshakeError| {
             let as_http = |e: Error| match e {
                 Error::Go(t) => gohttp::Error::Go(t),
-                Error::Unsupported(t) => gohttp::Error::Unsupported(t),
+                Error::Unsupported(t) => gohttp::Error::Internal(t),
             };
             let again = || -> std::result::Result<Plain, gohttp::Error> {
                 let Stream::Plain(mut p) = dial(cfg).map_err(as_http)? else {

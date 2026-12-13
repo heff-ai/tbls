@@ -233,6 +233,18 @@ opening a mistyped SQLite path) had entered the input snapshot; it was deleted a
 re-recorded before the check passed.
 (4) 2026-12-10, after wiring MongoDB and DynamoDB: against commit ea85366, only the 7 ER images of
 `doc-mongo` and `doc-dynamodb` changed, replay 545/545, no noise.
+(5) 2026-12-13, final re-recording against the netgo reference (ADR-021/D4) with the D14 inputs
+(`rust/app-inputs/gen.py`: the reviewed obligation inputs of
+`research/obligations-proposed-inputs.jsonl`, 26 `--flag=value` routing inputs `route-eq-*`, 5
+wave-6 inputs `w6-*`, 7 group-C obligation inputs, and `app-inputs/kept-traps.jsonl`): 738 cases
+(was 545). Acceptance check against commit c04180e: all 545 previous cases are still recorded
+with identical stdout, stderr, exit code and files (matched by arguments, environment and input
+files; 0 changed, 0 removed). 64 semantic traps the 300-trap sample no longer draws once the new
+inputs joined the pool are kept as `kept-trap-*` inputs (all 64 checked against the netgo build
+first: 63 identical, 1 differing only in ADR-009/013 SVGs). Replay 738/738, fallback 0.0%.
+Against the netgo Go build (`app replay --build ./tbls`) every case is identical except the
+approved deviations listed in research/obligations-reconciliation.md: ER image files (ADR-009/
+ADR-013) and the two xlsx workbooks (ADR-028, `xlsx_compare`: same).
 
 ## ADR-014: `er.font` draws all text, and the layout is measured with it
 Status: accepted (2026-12-10, by the user); supersedes the `er.font` part of ADR-013
@@ -823,9 +835,13 @@ repeated lines, a line without colon); `%` and `\` in names; inet_aton forms (`1
 `hosts`, `services`, `host.conf`, `gai.conf` as a directory; a running nscd
 (`/run/nscd/socket`); `GODEBUG=netdns=go|cgo|...|netedns0=0`.
 
-Deliberate deviations: none beyond ADR-027 (GODEBUG). Pending for the final re-recording
-(HANDOFF "Re-recording against the netgo reference"): rebuild `./tbls` with the release flags
-and re-record; per the table above no recorded output changes.
+Deliberate deviations: none beyond ADR-027 (GODEBUG). Final re-recording (2026-12-13, done):
+`./tbls` rebuilt with the release flags (`go version -m`: `-tags=netgo,timetzdata,sqlite_fts5,
+minicore_disabled`, statically linked); `rust/scripts/netgo_compare.py --netgo ./tbls
+--reference <old cgo build>`: 0 recorded cases where the two Go builds differ (both 517/545, the
+28 others the ADR-013 ER images); re-recorded (ADR-013 log entry 5); `netgo_probe.py --e2e`
+against the new `./tbls`: 340 runs, 332 identical, 8 approved deviations, 0 different. No
+recorded output changed because of the reference build.
 
 ## ADR-022: macOS and Windows targets; one shared `gosys` crate (approved by the user, 2026-12-11; D11)
 Approval qualification: preserve all three platforms. Amended by the user on 2026-12-11: no CI; the runs done in this environment (native Linux build and tests, cross-target `cargo check`/`clippy` for macOS and Windows) stand in for CI, and a list of what needs a live Mac or Windows check is kept in `crates/gosys/README.md`.
@@ -1537,6 +1553,9 @@ assembled at run time; front door `tbls out "pg://u:<pw>@h"` prints `parse pg://
 `DEBUG=1` prints no password).
 Recorded cases: no case in `rust/app-cases` expects such an error (none holds an `invalid
 DSN` text or a `parse "<url with password>"` text), so the re-record lists none for ADR-033.
+(Re-recording of 2026-12-13: `obl-dsn-invalid-short` now records an `invalid DSN` text for
+`pg://localhost`, which holds no credential, so it is identical to Go; still no case for
+ADR-033.)
 (The `out-*-config.stdout` cases print the config's DSN with its password: that is
 `out -t config` output, not an error of datasource-rs, and is unchanged.)
 Harness rows that now differ from Go by the mask only (approved deviation, not regressions):
@@ -1764,3 +1783,39 @@ Status: accepted (2026-12-13)
 Context: no recorded case exercises 1 obligation: `error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err~5`
 Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): Repair of a fetched GitHub schema needs the API to serve it; proven by datasource-github-rs tests/probes/e2e.py (Repair errors among the fake API cases) and the recorded Repair errors of the same schema-rs code (obl-json-repair-error, obl-schemafile-repair-error).
 Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-070: Attest 1 family: export
+Status: accepted (2026-12-13)
+Context: the ledger cannot prove this family complete (`export`: partial, 67 listed, 0 not listed)
+Decision: attested by a person, because D16 attested after D13-D15 landed (2026-12-13): all 67 listed exported functions are reconciled in research/obligations-reconciliation.md (bound to recorded cases or individually waived); methods, types, constants and variables, which the Go scan does not list (schema.Schema, the drivers' Analyze, config.Load/ModifySchema, output writers), are exercised through the 738 recorded CLI cases (replay 738/738, fallback 0.0%; 704 identical to the netgo build, 34 approved ADR-009/013/028 deviations) and the crate differential suites (ADR-008); tbls is ported as a CLI (ADR-001).
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-071: Attest 1 family: command
+Status: accepted (2026-12-13)
+Context: the ledger cannot prove this family complete (`command`: unknown, 9 listed, 0 not listed)
+Decision: attested by a person, because D16 attested (2026-12-13): cmd/*.go defines exactly doc, out, lint, diff, ls, coverage, completion and version on the root command; cobra adds help (declared in obligations-source.toml) and the approved external tbls-<name> subcommands (ADR-011 exc. 2). Each is recorded: doc/out/lint/diff/ls/coverage/completion/version cases, help (example-021-help, trap-015-help, kept-trap-251-help), external subcommand (obl-ext-subcommand-nodsn), unknown command (root-unknown-command); all answered by cobra-rs/cmd-rs natively.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-072: Attest 1 family: flag
+Status: accepted (2026-12-13)
+Context: the ledger cannot prove this family complete (`flag`: unknown, 26 listed, 0 not listed)
+Decision: attested by a person, because D16 attested (2026-12-13): a grep of every Flags().*VarP in cmd/*.go yields exactly the 26 declared spellings (plus cobra's --help/-h, recorded); every spelling is recorded at least twice, each command's flags also in the --flag=value and -f=value forms (26 route-eq-* cases incl. bad bool/int values and an empty value), all identical to the netgo build.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-073: Attest 1 family: route
+Status: accepted (2026-12-13)
+Context: the ledger cannot prove this family complete (`route`: unknown, 0 listed, 0 not listed)
+Decision: attested by a person, because D16 attested (2026-12-13): tbls is a command-line program and serves no HTTP routes: cmd/ starts no server; the only listeners in its dependencies are the one-shot loopback OAuth redirect receivers of browser sign-in (Snowflake externalbrowser, Databricks U2M; ADR-020), authentication callbacks of a client, ported with those flows. The route family is empty.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-074: Attest 1 family: env
+Status: accepted (2026-12-13)
+Context: the ledger cannot prove this family complete (`env`: unknown, 0 listed, 0 not listed)
+Decision: attested by a person, because D16 attested (2026-12-13): variables tbls reads and the evidence: TBLS_DSN, TBLS_DOC_PATH, $VAR in --when, ${VAR} in config files (recorded: *-env-*, lint-when-env-*, w6-config-env-expand*); PATH (external drivers/subcommands: obl-ext-*); AWS_* (dynamodb cases, obl-dynamo-*); GOOGLE_APPLICATION_CREDENTIALS(_JSON), GOOGLE_IMPERSONATE_SERVICE_ACCOUNT(_LIFETIME), SPANNER_EMULATOR_HOST (obl-bq-*, obl-spanner-*); DATABRICKS_CONFIG_* (obl-databricks-*); GITHUB_*/GH_* (obl-github-*); RUNEWIDTH_EASTASIAN (w6-ls-long-unicode*); SDK-read variables proven per driver crate; DEBUG per ADR-025 (godiag tests, crash_order probe); GODEBUG ignored per ADR-027; TBLS_SCHEMA/TBLS_CONFIG_PATH/TBLS_DSN passed to tbls-<name> (cobra-rs tests).
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-075: Attest 1 family: error-path
+Status: accepted (2026-12-13)
+Context: the ledger cannot prove this family complete (`error-path`: partial, 118 listed, 0 not listed)
+Decision: attested by a person, because D16 attested (2026-12-13): all 118 listed error paths are reconciled (bound to recorded cases or individually waived with D13 reasons; the 6 environment-only ones tested by rust/scripts/env_faults.py, 13/13 identical to the netgo build, which also found and fixed the dropped close errors in output-md-rs, out -o and completion -o); errors raised in methods and called code (config validation, lint, filters, writers, cobra flag errors) are exercised by the 300 traps, 64 kept traps and error cases of the 738-case recording and the crate differential suites.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed

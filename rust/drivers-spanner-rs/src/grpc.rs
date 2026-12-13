@@ -223,7 +223,7 @@ pub fn unframe(
                 Ok(b) => out.push(b),
                 Err(e) => {
                     let t = match e {
-                        gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+                        gohttp::Error::Go(t) | gohttp::Error::Internal(t) => t,
                     };
                     return Err(status(
                         INTERNAL,
@@ -749,7 +749,7 @@ impl H2Transport {
             None => Some(Duration::from_secs(20)),
         };
         let conn_err = |e: gohttp::Error| match e {
-            gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => CallError::Connect(t),
+            gohttp::Error::Go(t) | gohttp::Error::Internal(t) => CallError::Connect(t),
         };
         if gcpauth::xds::is_direct_path_cluster(cluster) {
             if !dp.on_gce {
@@ -803,7 +803,7 @@ impl H2Transport {
         };
         let conn_err = |e: gohttp::Error| match e {
             gohttp::Error::Go(t) => CallError::Connect(t),
-            gohttp::Error::Unsupported(u) => CallError::Other(Error::Unsupported(u)),
+            gohttp::Error::Internal(u) => CallError::Other(Error::Unsupported(u)),
         };
         if let Endpoint::Plain {
             proxy: Some(Proxy { error: Some(e), .. }),
@@ -1060,7 +1060,7 @@ impl Transport for H2Transport {
                 // decoder retry on a new connection.
                 self.conns.remove(&channel);
                 let t = match e {
-                    gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+                    gohttp::Error::Go(t) | gohttp::Error::Internal(t) => t,
                 };
                 Ok(Reply {
                     messages: Vec::new(),
@@ -1163,7 +1163,7 @@ mod r2_tests {
         let timeout = Some(std::time::Duration::from_secs(5));
         let err = |r: gohttp::Result<_>| match r {
             Ok(_) => panic!("connected"),
-            Err(gohttp::Error::Go(t) | gohttp::Error::Unsupported(t)) => t,
+            Err(gohttp::Error::Go(t) | gohttp::Error::Internal(t)) => t,
         };
         // CBC only: no second connection with CBC suites (Go fails the same way).
         let (c, o, addr) = server(&bin, &dir, &["-max", "1.2", "-suites", "c013"]);

@@ -136,7 +136,7 @@ impl GoHttpTransport {
         let mut r = match GoRequest::new(&req.method, &req.url, req.body.clone()) {
             Ok(r) => r,
             Err(gohttp::Error::Go(t)) => return Err(HttpError::NewRequest(t)),
-            Err(gohttp::Error::Unsupported(u)) => return Err(HttpError::NewRequest(u)),
+            Err(gohttp::Error::Internal(u)) => return Err(HttpError::NewRequest(u)),
         };
         for (k, v) in &req.headers {
             if k == "Content-Length" {
@@ -156,7 +156,7 @@ impl GoHttpTransport {
                     temporary,
                 });
             }
-            Err(gohttp::Error::Unsupported(text)) => {
+            Err(gohttp::Error::Internal(text)) => {
                 let (retryable, timeout, temporary) = classify(&text);
                 return Err(HttpError::Do {
                     text,
@@ -170,7 +170,7 @@ impl GoHttpTransport {
             None => match resp.body.read_all() {
                 Ok(b) => b,
                 Err(gohttp::Error::Go(t)) => return Err(HttpError::ReadBody(t)),
-                Err(gohttp::Error::Unsupported(u)) => return Err(HttpError::ReadBody(u)),
+                Err(gohttp::Error::Internal(u)) => return Err(HttpError::ReadBody(u)),
             },
             Some(n) => {
                 let mut b = Vec::new();

@@ -6,7 +6,7 @@
 //!   doubled on `ERANGE` up to 1 MiB. No entry is `user: unknown userid N`, another errno
 //!   `user: lookup userid N: <errno text>`. [`current`] calls the same function.
 //! - linux: the callers keep their own lookups (`/etc/passwd`, what the netgo/osusergo
-//!   build does); [`current`] answers [`UserError::Unsupported`] there.
+//!   build does); [`current`] answers [`UserError::Internal`] there.
 //! - windows: lib/pq's `pqutil.User()` calls `GetUserNameExW(NameSamCompatible)` with a
 //!   128-unit buffer and size 127 (no retry) and keeps `filepath.Base` of the answer
 //!   ([`windows_sam_compatible_base`]).
@@ -16,8 +16,9 @@
 pub enum UserError {
     /// Go's error text, exactly.
     Go(String),
-    /// Not reproduced here (the caller declines).
-    Unsupported(String),
+    /// This crate has no lookup for the OS (the callers read the user themselves there): a
+    /// port bug if it reaches a caller, reported as an internal error, never a fallback.
+    Internal(String),
 }
 
 /// The fields of Go's `*user.User` the callers read.
@@ -36,7 +37,7 @@ pub fn current() -> Result<User, UserError> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        Err(UserError::Unsupported(
+        Err(UserError::Internal(
             "user.Current() is read by the caller on this OS".into(),
         ))
     }
@@ -61,7 +62,7 @@ pub fn current_home_dir() -> Option<String> {
 }
 
 /// lib/pq's windows `pqutil.User()`: `GetUserNameExW(NameSamCompatible)` (`DOMAIN\name`),
-/// then `filepath.Base`. Off windows [`UserError::Unsupported`].
+/// then `filepath.Base`. Off windows [`UserError::Internal`].
 pub fn windows_sam_compatible_base() -> Result<String, UserError> {
     #[cfg(windows)]
     {
@@ -71,7 +72,7 @@ pub fn windows_sam_compatible_base() -> Result<String, UserError> {
     }
     #[cfg(not(windows))]
     {
-        Err(UserError::Unsupported(
+        Err(UserError::Internal(
             "GetUserNameExW exists only on windows".into(),
         ))
     }

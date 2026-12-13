@@ -480,7 +480,7 @@ fn user_error(e: gosys::user::UserError) -> Error {
     match e {
         gosys::user::UserError::Go(t) => go(t),
         // gosys' own site (P1), passed on unchanged.
-        gosys::user::UserError::Unsupported(t) => Error::Unsupported(t),
+        gosys::user::UserError::Internal(t) => Error::Unsupported(t),
     }
 }
 
@@ -586,7 +586,7 @@ fn find_service(
         _ => match gosys::osfile::read_file(path) {
             Ok(d) => d,
             Err(gosys::osfile::FileError::Go(t)) => return Ok(Err(t)),
-            Err(gosys::osfile::FileError::Unsupported(r)) => {
+            Err(gosys::osfile::FileError::Internal(r)) => {
                 return Ok(Err(format!("open {path}: {r}")));
             }
         },

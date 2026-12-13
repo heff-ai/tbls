@@ -116,7 +116,7 @@ impl Key {
             Arc::new(move |digest: &[u8], opts| key.sign(digest, SignOpts::from_tls(opts))),
         )
         .map_err(|e| match e {
-            gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+            gohttp::Error::Go(t) | gohttp::Error::Internal(t) => t,
         })
     }
 }
@@ -201,7 +201,7 @@ pub fn cred(ctx: &Ctx, path: &str) -> Result<Arc<Key>, CredError> {
         |t: String| CredError::Go(format!("starting enterprise cert signer subprocess: {t}"));
     let resolved = goexec::command_path(&signer, &ctx.env.get("PATH")).map_err(|e| {
         start_err(match e {
-            goexec::Error::Go(t) | goexec::Error::Unsupported(t) => t,
+            goexec::Error::Go(t) | goexec::Error::Internal(t) => t,
         })
     })?;
     let mut cmd = std::process::Command::new(&resolved);

@@ -315,6 +315,70 @@
 {"name": "obl-pg-unix-path-too-long", "args": ["out", "postgres+unix:/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/db?sslmode=disable"]}
 {"name": "obl-out-xlsx-file", "args": ["out", "sq://testdata/testdb.sqlite3", "-t", "xlsx", "-o", "out.xlsx"]}
 {"name": "obl-out-xlsx-stdout", "args": ["out", "sq://testdata/testdb.sqlite3", "-t", "xlsx"]}
+{"name": "kept-trap-267-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls_postgres.yml", "-t", "dot"]}
+{"name": "kept-trap-238-diff", "args": ["diff", "postgres://dbuser:*****@local:5432/dbname", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-277-out", "args": ["out", "", "-t", "dot"]}
+{"name": "kept-trap-237-doc", "args": ["doc", "\ud83d\udc4d\ud83c\udffd thumbs"]}
+{"name": "kept-trap-245-out", "args": ["out", "-t", "md", "--viewpoint", "h\u00e9llo w\u00f6rld", "-o", "comments-on-post.md"]}
+{"name": "kept-trap-283-out", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld", "-t", "json"]}
+{"name": "kept-trap-279-out", "args": ["out", "", "-t", "mermaid"]}
+{"name": "kept-trap-287-out", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld", "-t", "plantuml"]}
+{"name": "kept-trap-252-thumbs", "args": ["\ud83d\udc4d\ud83c\udffd thumbs"]}
+{"name": "kept-trap-294-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls.yml", "-t", "yaml"]}
+{"name": "kept-trap-260-out", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "-t", "config"]}
+{"name": "kept-trap-240-out", "args": ["out", "-t", "dot", "-o", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-285-out", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld", "-t", "md"]}
+{"name": "kept-trap-268-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls_postgres.yml", "-t", "plantuml"]}
+{"name": "kept-trap-286-out", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld", "-t", "dot"]}
+{"name": "kept-trap-269-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls_postgres.yml", "-t", "mermaid"]}
+{"name": "kept-trap-251-help", "args": ["help", "\ud83d\udc4d\ud83c\udffd thumbs"]}
+{"name": "kept-trap-293-out", "args": ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-281-lint", "args": ["lint", ""]}
+{"name": "kept-trap-276-out", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "\u65e5\u672c\u8a9e"]}
+{"name": "kept-trap-289-out", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld", "-t", "config"]}
+{"name": "kept-trap-280-out", "args": ["out", "", "-t", "config"]}
+{"name": "kept-trap-256-out", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "-t", "md"]}
+{"name": "kept-trap-278-out", "args": ["out", "", "-t", "plantuml"]}
+{"name": "kept-trap-275-out", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "\ud83d\udc4d\ud83c\udffd thumbs"]}
+{"name": "kept-trap-258-out", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "-t", "plantuml"]}
+{"name": "kept-trap-292-doc", "args": ["doc", "my://root:mypass@localhost:33308/testdb", "-c", "h\u00e9llo w\u00f6rld", "-f", "out/mysql"]}
+{"name": "kept-trap-299-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls.yml", "-t", "config"]}
+{"name": "kept-trap-290-lint", "args": ["lint", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-243-out", "args": ["out", "-t", "svg", "--table", "h\u00e9llo w\u00f6rld", "--distance", "2", "-o", "users.svg"]}
+{"name": "kept-trap-248-out", "args": ["out", "-t", "xlsx", "-o", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-273-doc", "args": ["doc", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-f", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-242-out", "args": ["out", "-t", "mermaid", "-o", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-300-lint", "args": ["lint", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls.yml"]}
+{"name": "kept-trap-297-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls.yml", "-t", "plantuml"]}
+{"name": "kept-trap-244-out", "args": ["out", "-t", "svg", "--viewpoint", "h\u00e9llo w\u00f6rld", "-o", "comments-on-post.svg"]}
+{"name": "kept-trap-254-out", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "-t", "json"]}
+{"name": "kept-trap-265-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls_postgres.yml", "-t", "yaml"]}
+{"name": "kept-trap-274-out", "args": ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-288-out", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld", "-t", "mermaid"]}
+{"name": "kept-trap-247-out", "args": ["out", "-t", "yaml", "-o", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-255-out", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "-t", "yaml"]}
+{"name": "kept-trap-271-lint", "args": ["lint", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls_postgres.yml"]}
+{"name": "kept-trap-282-doc", "args": ["doc", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld", "-f", "out/mysql56"]}
+{"name": "kept-trap-259-out", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "-t", "mermaid"]}
+{"name": "kept-trap-266-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls_postgres.yml", "-t", "md"]}
+{"name": "kept-trap-298-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls.yml", "-t", "mermaid"]}
+{"name": "kept-trap-291-diff", "args": ["diff", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld", "sample/mysql56"]}
+{"name": "kept-trap-270-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls_postgres.yml", "-t", "config"]}
+{"name": "kept-trap-261-lint", "args": ["lint", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-263-doc", "args": ["doc", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "-f", "out/postgres"]}
+{"name": "kept-trap-295-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls.yml", "-t", "md"]}
+{"name": "kept-trap-296-out", "args": ["out", "\ud83d\udc4d\ud83c\udffd thumbs", "-c", "testdata/test_tbls.yml", "-t", "dot"]}
+{"name": "kept-trap-253-doc", "args": ["doc", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "-f", "out/postgres95"]}
+{"name": "kept-trap-241-out", "args": ["out", "-t", "plantuml", "-o", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-257-out", "args": ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "-t", "dot"]}
+{"name": "kept-trap-272-diff", "args": ["diff", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "sample/postgres"]}
+{"name": "kept-trap-250-doc", "args": ["doc", "my://root:mypass@localhost:3306/testdb", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-284-out", "args": ["out", "my://root:mypass@localhost:33306/testdb", "-c", "h\u00e9llo w\u00f6rld", "-t", "yaml"]}
+{"name": "kept-trap-246-out", "args": ["out", "-t", "json", "-o", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-239-out", "args": ["out", "-t", "md", "-o", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-249-out", "args": ["out", "-t", "config", "-o", "h\u00e9llo w\u00f6rld"]}
+{"name": "kept-trap-262-diff", "args": ["diff", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "h\u00e9llo w\u00f6rld", "sample/postgres95"]}
+{"name": "kept-trap-264-out", "args": ["out", "pg://postgres:pgpass@localhost:55413/testdb?sslmode=disable", "-c", "testdata/test_tbls_postgres.yml", "-t", "h\u00e9llo w\u00f6rld"]}
 {"name": "route-eq-out-format", "args": ["out", "sq://testdata/testdb.sqlite3", "--format=mermaid"]}
 {"name": "route-eq-out-dsn-short-t", "args": ["out", "--dsn=sq://testdata/testdb.sqlite3", "-t=plantuml"]}
 {"name": "route-eq-out-table-distance", "args": ["out", "sq://testdata/testdb.sqlite3", "-t", "json", "--table=posts", "--distance=1"]}

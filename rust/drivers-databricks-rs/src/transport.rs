@@ -85,7 +85,7 @@ fn from_gohttp(e: gohttp::Error, req: &HttpRequest) -> TransportError {
                 None => TransportError::Go(text),
             }
         }
-        gohttp::Error::Unsupported(m) => TransportError::Go(m),
+        gohttp::Error::Internal(m) => TransportError::Go(m),
     }
 }
 
@@ -106,7 +106,7 @@ pub fn gohttp_round_trip(req: &HttpRequest) -> Result<HttpResponse, TransportErr
         // CheckRedirect returning http.ErrUseLastResponse: the first response is returned
         // as is; a failed round trip is still a *url.Error.
         client.transport.round_trip(&r).map_err(|e| match e {
-            gohttp::Error::Go(cause) | gohttp::Error::Unsupported(cause) => {
+            gohttp::Error::Go(cause) | gohttp::Error::Internal(cause) => {
                 TransportError::Go(cause)
             }
         })?

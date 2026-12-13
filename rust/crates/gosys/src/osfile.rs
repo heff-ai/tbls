@@ -124,16 +124,16 @@ fn fix_long_path_unchanged(path: &str) -> bool {
 pub enum FileError {
     /// Go's error text (`open <path>: ...`, `read <path>: ...`), exactly.
     Go(String),
-    /// Kept for the callers' matches: never produced since wave 11 (every errno has Go's
+    /// A port bug, kept for the callers' matches: never produced since wave 11 (every errno has Go's
     /// text, `oserror::path_error_any`).
-    Unsupported(String),
+    Internal(String),
 }
 
 impl FileError {
     /// The Go text, or the reason it is not reproduced.
     pub fn text(&self) -> &str {
         match self {
-            FileError::Go(t) | FileError::Unsupported(t) => t,
+            FileError::Go(t) | FileError::Internal(t) => t,
         }
     }
 }

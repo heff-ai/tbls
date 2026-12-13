@@ -47,7 +47,7 @@ pub fn run(path: &str) -> (usize, usize, Vec<String>) {
         let got = match verify(&leaf, &opts) {
             Ok(()) => "OK".to_string(),
             Err(Error::Go(t)) => t,
-            Err(Error::Unsupported(u)) => {
+            Err(Error::Internal(u)) => {
                 declined += 1;
                 *decline_reasons.entry(u).or_default() += 1;
                 continue;

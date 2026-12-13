@@ -187,14 +187,14 @@ impl ImdsProvider {
                     "failed to parse endpoint URL: {t}"
                 ))));
             }
-            Err(gohttp::Error::Unsupported(u)) => return failed(u),
+            Err(gohttp::Error::Internal(u)) => return failed(u),
         };
         u.path = path.to_string();
         u.raw_path = String::new();
         // smithy sets the URL fields directly; the re-parse of Go's own String() succeeds.
         let mut req = Request::new(method, &u.string(), None).map_err(|e| {
             OpError::Go(GoError::text(match e {
-                gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+                gohttp::Error::Go(t) | gohttp::Error::Internal(t) => t,
             }))
         })?;
         req.header.set("User-Agent", &self.ua);

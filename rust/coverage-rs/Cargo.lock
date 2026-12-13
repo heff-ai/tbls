@@ -12,9 +12,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitflags"
+version = "2.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+
+[[package]]
+name = "cfg-if"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+
+[[package]]
+name = "cfg_aliases"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
+
+[[package]]
 name = "config-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
+ "gojson",
+ "gosys",
+ "goyaml",
  "regex",
  "schema-rs",
 ]
@@ -34,6 +56,10 @@ dependencies = [
 name = "datasource-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
+ "goexec",
+ "gojson",
+ "gosys",
  "schema-rs",
 ]
 
@@ -50,8 +76,61 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
+name = "godiag"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
+name = "goexec"
+version = "0.1.0"
+dependencies = [
+ "gojson",
+ "gosys",
+ "libc",
+ "nix",
+]
+
+[[package]]
 name = "gojson"
 version = "0.1.0"
+
+[[package]]
+name = "gostack"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
+name = "gosys"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
+name = "gotemplate"
+version = "0.1.0"
+dependencies = [
+ "godiag",
+ "gojson",
+ "gostack",
+ "schema-rs",
+]
+
+[[package]]
+name = "goyaml"
+version = "0.1.0"
+dependencies = [
+ "godiag",
+ "gostack",
+ "schema-rs",
+ "tbls-expr",
+]
 
 [[package]]
 name = "hashbrown"
@@ -76,16 +155,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "libc"
+version = "0.2.191"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
 name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "nix"
+version = "0.31.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7"
+dependencies = [
+ "bitflags",
+ "cfg-if",
+ "cfg_aliases",
+ "libc",
+]
+
+[[package]]
 name = "output-md-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
+ "gosys",
  "output-rs",
  "schema-rs",
 ]
@@ -95,6 +194,21 @@ name = "output-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
+ "gojson",
+ "gosys",
+ "gotemplate",
+ "goyaml",
+ "output-yaml-rs",
+ "schema-rs",
+]
+
+[[package]]
+name = "output-yaml-rs"
+version = "0.1.0"
+dependencies = [
+ "config-rs",
+ "goyaml",
  "schema-rs",
 ]
 
@@ -149,6 +263,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 name = "schema-rs"
 version = "0.1.0"
 dependencies = [
+ "godiag",
  "gojson",
 ]
 
@@ -208,10 +323,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "tbls-expr"
+version = "0.1.0"
+dependencies = [
+ "gosys",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link",
+]
 
 [[package]]
 name = "zmij"

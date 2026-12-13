@@ -193,9 +193,9 @@ fn ocsp_signature_algorithm(oid: &[u8]) -> SignatureAlgorithm {
 pub fn certificate_signature_algorithm(c: &Certificate) -> Result<SignatureAlgorithm> {
     use SignatureAlgorithm as S;
     let mut r = Reader::new(&c.signature_alg);
-    let oid = r.tlv().ok_or_else(decline)?;
+    let oid = r.tlv().ok_or_else(malformed_der)?;
     if oid.tag != 0x06 {
-        return Err(decline());
+        return Err(malformed_der());
     }
     let has_params = !r.is_empty();
     let o = oid.content;
@@ -281,7 +281,7 @@ fn pss_algorithm(params: &[u8]) -> SignatureAlgorithm {
 /// DER this strict reader rejects. In the differential corpus Go's `encoding/asn1` rejects
 /// the same inputs (541 of 542 cases, with texts such as `asn1: syntax error: data
 /// truncated`), so this is reported as a malformed-DER error rather than Go's exact text.
-fn decline() -> Error {
+fn malformed_der() -> Error {
     Error::Go("asn1: structure error: malformed DER".into())
 }
 
@@ -398,10 +398,10 @@ pub(crate) fn verify_rsa(
     pss: bool,
 ) -> Result<()> {
     let mut r = Reader::new(spki_key);
-    let seq = r.expect(0x30).ok_or_else(decline)?;
+    let seq = r.expect(0x30).ok_or_else(malformed_der)?;
     let mut s = Reader::new(seq.content);
-    let n = s.expect(0x02).ok_or_else(decline)?.content;
-    let e = s.expect(0x02).ok_or_else(decline)?.content;
+    let n = s.expect(0x02).ok_or_else(malformed_der)?.content;
+    let e = s.expect(0x02).ok_or_else(malformed_der)?.content;
     // x509's parsePublicKey rejects these before any signature check.
     if n.first().is_none_or(|b| b & 0x80 != 0) {
         return Err(Error::Go(
@@ -484,7 +484,7 @@ pub(crate) fn verify_ecdsa(c: &Certificate, digest: &[u8], sig: &[u8]) -> Result
     let fail = || Error::Go("x509: ECDSA verification failure".into());
     let mut r = Reader::new(&c.spki_alg);
     let _ = r.tlv();
-    let curve = r.tlv().ok_or_else(decline)?;
+    let curve = r.tlv().ok_or_else(malformed_der)?;
     let bad_key = || Error::Go("x509: failed to unmarshal elliptic curve point".into());
     macro_rules! verify {
         ($c:ident) => {{
@@ -1091,30 +1091,30 @@ pub fn create_request(
 pub fn parse_request(b: &[u8]) -> Result<Request> {
     let pe = |s: &str| Err(Error::Go(s.into()));
     let mut top = Reader::new(b);
-    let req = top.expect(0x30).ok_or_else(decline)?;
+    let req = top.expect(0x30).ok_or_else(malformed_der)?;
     let mut r = Reader::new(req.content);
-    let tbs = r.expect(0x30).ok_or_else(decline)?;
-    let sig = r.optional_explicit_raw(0).map_err(|()| decline())?;
+    let tbs = r.expect(0x30).ok_or_else(malformed_der)?;
+    let sig = r.optional_explicit_raw(0).map_err(|()| malformed_der())?;
     // tbsRequest
     let mut t = Reader::new(tbs.content);
-    if let Some(v) = t.optional_explicit(0).map_err(|()| decline())?
+    if let Some(v) = t.optional_explicit(0).map_err(|()| malformed_der())?
         && (v.tag != 0x02 || parse_int64(v.content).is_none())
     {
-        return Err(decline());
+        return Err(malformed_der());
     }
-    if let Some(n) = t.optional_explicit(1).map_err(|()| decline())?
+    if let Some(n) = t.optional_explicit(1).map_err(|()| malformed_der())?
         && rdn_check(n.raw) != Some(true)
     {
-        return Err(decline());
+        return Err(malformed_der());
     }
-    let list = t.expect(0x30).ok_or_else(decline)?;
+    let list = t.expect(0x30).ok_or_else(malformed_der)?;
     let mut items = Vec::new();
     let mut l = Reader::new(list.content);
     while !l.is_empty() {
-        let item = l.expect(0x30).ok_or_else(decline)?;
+        let item = l.expect(0x30).ok_or_else(malformed_der)?;
         let mut it = Reader::new(item.content);
-        let cert_id = it.expect(0x30).ok_or_else(decline)?;
-        items.push(parse_cert_id(&cert_id).ok_or_else(decline)?);
+        let cert_id = it.expect(0x30).ok_or_else(malformed_der)?;
+        items.push(parse_cert_id(&cert_id).ok_or_else(malformed_der)?);
     }
     if !top.is_empty() {
         return pe("trailing data in OCSP request");
@@ -1322,19 +1322,19 @@ pub fn parse_response_for_cert(
     let pe = |s: &str| Err(Error::Go(s.to_string()));
     // responseASN1
     let mut top = Reader::new(b);
-    let outer = top.expect(0x30).ok_or_else(decline)?;
+    let outer = top.expect(0x30).ok_or_else(malformed_der)?;
     let mut r = Reader::new(outer.content);
-    let status_t = r.expect(0x0a).ok_or_else(decline)?;
-    let status = parse_int32(status_t.content).ok_or_else(decline)?;
-    let rb = r.optional_explicit(0).map_err(|()| decline())?;
+    let status_t = r.expect(0x0a).ok_or_else(malformed_der)?;
+    let status = parse_int32(status_t.content).ok_or_else(malformed_der)?;
+    let rb = r.optional_explicit(0).map_err(|()| malformed_der())?;
     let (rtype, rbytes) = match rb {
         Some(t) => {
             if t.tag != 0x30 {
-                return Err(decline());
+                return Err(malformed_der());
             }
             let mut x = Reader::new(t.content);
-            let ty = oid_field(&x.expect(0x06).ok_or_else(decline)?).ok_or_else(decline)?;
-            let body = x.expect(0x04).ok_or_else(decline)?.content;
+            let ty = oid_field(&x.expect(0x06).ok_or_else(malformed_der)?).ok_or_else(malformed_der)?;
+            let body = x.expect(0x04).ok_or_else(malformed_der)?.content;
             (Some(ty), body)
         }
         None => (None, &[][..]),
@@ -1353,43 +1353,43 @@ pub fn parse_response_for_cert(
     }
     // basicResponse
     let mut top = Reader::new(rbytes);
-    let basic = top.expect(0x30).ok_or_else(decline)?;
+    let basic = top.expect(0x30).ok_or_else(malformed_der)?;
     let mut br = Reader::new(basic.content);
-    let tbs = br.expect(0x30).ok_or_else(decline)?;
-    let sig_alg = algorithm_identifier(&br.tlv().ok_or_else(decline)?).ok_or_else(decline)?;
-    let sig_t = br.expect(0x03).ok_or_else(decline)?;
-    let signature = bit_string(sig_t.content).ok_or_else(decline)?;
+    let tbs = br.expect(0x30).ok_or_else(malformed_der)?;
+    let sig_alg = algorithm_identifier(&br.tlv().ok_or_else(malformed_der)?).ok_or_else(malformed_der)?;
+    let sig_t = br.expect(0x03).ok_or_else(malformed_der)?;
+    let signature = bit_string(sig_t.content).ok_or_else(malformed_der)?;
     let mut certs: Vec<Tlv<'_>> = Vec::new();
-    if let Some(c) = br.optional_explicit(0).map_err(|()| decline())? {
+    if let Some(c) = br.optional_explicit(0).map_err(|()| malformed_der())? {
         if c.tag != 0x30 {
-            return Err(decline());
+            return Err(malformed_der());
         }
         let mut cr = Reader::new(c.content);
         while !cr.is_empty() {
-            certs.push(cr.tlv().ok_or_else(decline)?);
+            certs.push(cr.tlv().ok_or_else(malformed_der)?);
         }
     }
     // responseData
     let mut tr = Reader::new(tbs.content);
-    if let Some(v) = tr.optional_explicit(0).map_err(|()| decline())?
+    if let Some(v) = tr.optional_explicit(0).map_err(|()| malformed_der())?
         && (v.tag != 0x02 || parse_int64(v.content).is_none())
     {
-        return Err(decline());
+        return Err(malformed_der());
     }
-    let responder_id = tr.tlv().ok_or_else(decline)?;
-    let produced_at = time_field(&tr.tlv().ok_or_else(decline)?).ok_or_else(decline)?;
-    let list = tr.expect(0x30).ok_or_else(decline)?;
+    let responder_id = tr.tlv().ok_or_else(malformed_der)?;
+    let produced_at = time_field(&tr.tlv().ok_or_else(malformed_der)?).ok_or_else(malformed_der)?;
+    let list = tr.expect(0x30).ok_or_else(malformed_der)?;
     let mut singles = Vec::new();
     let mut lr = Reader::new(list.content);
     while !lr.is_empty() {
-        let t = lr.expect(0x30).ok_or_else(decline)?;
+        let t = lr.expect(0x30).ok_or_else(malformed_der)?;
         singles.push(t);
     }
     let singles: Vec<Single<'_>> = singles
         .into_iter()
         .map(parse_single)
         .collect::<Option<_>>()
-        .ok_or_else(decline)?;
+        .ok_or_else(malformed_der)?;
     if !top.is_empty() {
         return pe("trailing data in OCSP response");
     }
@@ -1428,7 +1428,7 @@ pub fn parse_response_for_cert(
         1 => match rdn_check(responder_id.content) {
             Some(true) => ret.raw_responder_name = Some(responder_id.content.to_vec()),
             Some(false) => return pe("invalid responder name"),
-            None => return Err(decline()),
+            None => return Err(malformed_der()),
         },
         2 => match key_hash_check(responder_id.content) {
             Some(k) => ret.responder_key_hash = Some(k),

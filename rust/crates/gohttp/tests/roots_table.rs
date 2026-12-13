@@ -36,7 +36,7 @@ fn roots_loading_matches_go() {
                 format!("COUNT {} {hex}", p.len())
             }
             Err(Error::Go(e)) => format!("ERR {e}"),
-            Err(Error::Unsupported(u)) => panic!("declined {u}"),
+            Err(Error::Internal(u)) => panic!("declined {u}"),
         };
         assert_eq!(
             got.replace(&roots, "{roots}"),
@@ -64,7 +64,7 @@ fn system_roots_live() {
             format!("COUNT {} {hex}", p.len())
         }
         Err(Error::Go(e)) => format!("ERR {e}"),
-        Err(Error::Unsupported(u)) => panic!("declined {u}"),
+        Err(Error::Internal(u)) => panic!("declined {u}"),
     };
     assert_eq!(got, want);
 }

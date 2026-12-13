@@ -177,7 +177,7 @@ pub fn enc(b: &[u8]) -> String {
 /// One case: Go's output text, or `Err` for a decline.
 pub fn run_http(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
     let unsup = |e: Error| match e {
-        Error::Unsupported(u) => u,
+        Error::Internal(u) => u,
         Error::Go(g) => format!("unexpected Go error in setup: {g}"),
     };
     let mut tr = Transport {
@@ -218,7 +218,7 @@ pub fn run_http(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
                 outs.push(format!("NEWREQ {e}"));
                 continue;
             }
-            Err(Error::Unsupported(u)) => return Err(u),
+            Err(Error::Internal(u)) => return Err(u),
         };
         for h in c["headers"].as_array().unwrap() {
             req.header
@@ -234,7 +234,7 @@ pub fn run_http(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
                 outs.push(format!("ERR {e}"));
                 continue;
             }
-            Err(Error::Unsupported(u)) => return Err(u),
+            Err(Error::Internal(u)) => return Err(u),
         };
         let mut s = format!(
             "STATUS {}\nPROTO {}\nCL {}\nUNC {}\n",
@@ -263,7 +263,7 @@ pub fn run_http(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
         match err {
             None => s.push_str(&format!("BODY {}\n", enc(&got))),
             Some(Error::Go(e)) => s.push_str(&format!("BODYERR {e} after {}\n", got.len())),
-            Some(Error::Unsupported(u)) => return Err(u),
+            Some(Error::Internal(u)) => return Err(u),
         }
         outs.push(s);
     }
@@ -272,7 +272,7 @@ pub fn run_http(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
 
 pub fn run_tls(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
     let unsup = |e: Error| match e {
-        Error::Unsupported(u) => u,
+        Error::Internal(u) => u,
         Error::Go(g) => format!("unexpected Go error in setup: {g}"),
     };
     let mut cfg = ctx.tls_config(c).map_err(unsup)?;
@@ -288,7 +288,7 @@ pub fn run_tls(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
     let mut conn = match tls::dial("tcp", &addr, &cfg, Some(Duration::from_secs(5))) {
         Ok(c) => c,
         Err(Error::Go(e)) => return Ok(format!("ERR {e}")),
-        Err(Error::Unsupported(u)) => return Err(u),
+        Err(Error::Internal(u)) => return Err(u),
     };
     let mut out = format!(
         "ALPN {}\nVERSION {:x}\n",
@@ -315,7 +315,7 @@ pub fn run_tls(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
     if let Err(e) = conn.write_all(b"ping\n").and_then(|()| conn.flush()) {
         return match go_error_of(&e) {
             Error::Go(g) => Ok(out + "WRITEERR " + &g),
-            Error::Unsupported(u) => Err(u),
+            Error::Internal(u) => Err(u),
         };
     }
     let mut line = Vec::new();
@@ -329,7 +329,7 @@ pub fn run_tls(ctx: &Ctx, c: &Value) -> std::result::Result<String, String> {
         Ok(_) => Ok(out + "READERR EOF"),
         Err(e) => match go_error_of(&e) {
             Error::Go(g) => Ok(out + "READERR " + &g),
-            Error::Unsupported(u) => Err(u),
+            Error::Internal(u) => Err(u),
         },
     }
 }

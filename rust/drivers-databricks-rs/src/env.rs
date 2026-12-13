@@ -211,7 +211,7 @@ pub fn system_command_output(
     let path = match goexec::command_path(name, &path_env) {
         Ok(p) => p,
         Err(goexec::Error::Go(t)) => return Ok(CmdResult::Start(t)),
-        Err(goexec::Error::Unsupported(u)) => return Ok(CmdResult::Start(u)),
+        Err(goexec::Error::Internal(u)) => return Ok(CmdResult::Start(u)),
     };
     let mut argv = vec![name.as_bytes().to_vec()];
     argv.extend(args.iter().map(|a| a.as_bytes().to_vec()));
@@ -238,7 +238,7 @@ pub fn system_command_output(
             let t = gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
             Ok(CmdResult::Start(format!("fork/exec {path}: {t}")))
         }
-        Err(goexec::StartError::Unsupported(u)) => Ok(CmdResult::Start(u)),
+        Err(goexec::StartError::Internal(u)) => Ok(CmdResult::Start(u)),
     }
 }
 

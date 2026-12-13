@@ -30,7 +30,7 @@ fn proxy_func_matches_go() {
             Ok(None) => "DIRECT".to_string(),
             Ok(Some(p)) => format!("PROXY {}", p.string()),
             Err(Error::Go(e)) => format!("ERR {e}"),
-            Err(Error::Unsupported(_)) => {
+            Err(Error::Internal(_)) => {
                 declined += 1;
                 continue;
             }

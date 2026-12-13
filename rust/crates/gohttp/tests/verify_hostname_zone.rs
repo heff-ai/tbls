@@ -33,7 +33,7 @@ fn verify_hostname_with_zones_as_go() {
         {
             let got = match x509::verify_hostname(&cert, h.as_str().unwrap()) {
                 Ok(()) => "ok".to_string(),
-                Err(Error::Go(t)) | Err(Error::Unsupported(t)) => t,
+                Err(Error::Go(t)) | Err(Error::Internal(t)) => t,
             };
             assert_eq!(got, want.as_str().unwrap(), "host {h}");
             n += 1;

@@ -492,7 +492,7 @@ impl Client {
             Ok(r) => r,
             // smithy sets the URL fields directly; the re-parse of Go's own String()
             // succeeds.
-            Err(gohttp::Error::Go(t)) | Err(gohttp::Error::Unsupported(t)) => {
+            Err(gohttp::Error::Go(t)) | Err(gohttp::Error::Internal(t)) => {
                 return none(failed(t));
             }
         };

@@ -62,7 +62,7 @@ fn check_redirect_uri(cfg: &Config) -> Result<()> {
     }
     let u = gohttp::url::parse(&cfg.oauth_redirect_uri).map_err(|e| match e {
         gohttp::Error::Go(m) => go(m),
-        gohttp::Error::Unsupported(r) => unsupported(r),
+        gohttp::Error::Internal(r) => unsupported(r),
     })?;
     let p = u.port();
     if !p.is_empty() && p.parse::<i64>().is_err() {
@@ -324,7 +324,7 @@ fn token_from_response(resp: &HttpResponse) -> Result<RoundTrip> {
             let text: &str = &text;
             let (vals, err) = gohttp::url::parse_query(text).map_err(|e| match e {
                 gohttp::Error::Go(m) => go(m),
-                gohttp::Error::Unsupported(r) => unsupported(r),
+                gohttp::Error::Internal(r) => unsupported(r),
             })?;
             if let Some(e) = err {
                 if failure {
@@ -501,7 +501,7 @@ fn redirect_port(cfg: &Config) -> Result<i64> {
     }
     let u = gohttp::url::parse(&cfg.oauth_redirect_uri).map_err(|e| match e {
         gohttp::Error::Go(m) => go(m),
-        gohttp::Error::Unsupported(r) => unsupported(r),
+        gohttp::Error::Internal(r) => unsupported(r),
     })?;
     let p = u.port();
     if p.is_empty() {

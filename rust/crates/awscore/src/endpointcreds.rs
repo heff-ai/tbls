@@ -188,7 +188,7 @@ impl HttpProvider {
                     "failed to parse endpoint, {t}"
                 )))));
             }
-            Err(gohttp::Error::Unsupported(u)) => return out(failed(u)),
+            Err(gohttp::Error::Internal(u)) => return out(failed(u)),
         };
         // A scheme other than http/https (AWS_CONTAINER_CREDENTIALS_FULL_URI=ftp://...; only
         // `http` hosts are restricted) reaches net/http as in Go: `unsupported protocol scheme`

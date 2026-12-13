@@ -13,6 +13,8 @@ const ANSWERED: &[&str] = &[
     "completion-powershell",
     "completion-zsh",
     "example-021-help",
+    "kept-trap-251-help",
+    "kept-trap-252-thumbs",
     "example-022",
     "ls-when-false",
     "root-no-args",
@@ -25,8 +27,8 @@ const ANSWERED: &[&str] = &[
     "trap-210-completion",
     "trap-211-completion",
     "trap-231-ls",
-    "trap-251-help",
-    "trap-252-thumbs",
+    "route-eq-completion-out",
+    "route-eq-completion-short-o",
     "version",
 ];
 

@@ -1110,3 +1110,13 @@ implemented by P12 (lines above); this package changed only error texts. Nothing
 user approval. Harness expectations changed deliberately: the 169 DSN-corpus inputs above
 (listed in the fixture); rows of other harnesses that now differ from Go by the mask only are
 listed in ADR-033 (`sql_adv_w12.py` `my_no_db`).
+
+## W12-obl: obligations and final re-recording (D13-D16, 2026-12-13)
+
+| crate | file | behaviour | status |
+|---|---|---|---|
+| output-md-rs | doc.rs `write_pages` / `write_each_page`, gofs.rs `close` | Go returns `close <path>: <errno>` when closing a table or viewpoint page fails (md.go:179, :197) and lets README.md's deferred close replace the result (md.go:152-157); Rust dropped close errors | DONE: closed through `gosys::osfile::close`; `rust/scripts/env_faults.py` (strace EIO on close) identical to Go |
+| cmd-rs | commands.rs `out -o` | deferred `file.Close()` failure prints the error and exits 1 (cmd/out.go:129-135) | DONE, same proof |
+| cobra-rs | cli.rs `create_and_write` | `completion -o`: deferred `o.Close()` failure prints `<err>\n` on stderr, exit 1 (cmd/completion.go:74-78) | DONE, same proof |
+| crates/gosys | osfile.rs `close`, winapi.rs `close_handle` | `(*os.File).Close`'s system call (close(2) once; CloseHandle) | DONE (libc now a unix dependency of gosys: OS binding) |
+| (environment) | datasource.go:287, gviz.go:105, md.go:138, md.go:321 | open-after-stat failure, getwd failure | identical to Go under simulation (`env_faults.py`: unix socket, removed cwd) |

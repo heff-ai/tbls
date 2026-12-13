@@ -66,7 +66,7 @@ impl Resolver {
                 .map(|b| schema_rs::gostr::from_go_bytes(b).into_owned())
                 .collect(),
             Err(LookupError::Dns(_)) => Vec::new(),
-            Err(LookupError::Unsupported(s)) => return Err(Error::Unsupported(s)),
+            Err(LookupError::Internal(s)) => return Err(Error::Unsupported(s)),
         };
         if records.len() > 1 {
             return Err(perr("multiple records from TXT not supported"));
@@ -119,7 +119,7 @@ impl Resolver {
                 }
                 return Err(perr(text));
             }
-            Err(LookupError::Unsupported(s)) => return Err(Error::Unsupported(s)),
+            Err(LookupError::Internal(s)) => return Err(Error::Unsupported(s)),
         };
         let trimmed_host = host.strip_suffix('.').unwrap_or(host);
         let mut out = Vec::with_capacity(addrs.len());

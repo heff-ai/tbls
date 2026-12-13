@@ -82,6 +82,11 @@ enums/labels). Everything else is Go's behaviour or Go's error text:
 
 ## Go behavior kept (surprising)
 
+- `doc` reports a failing `Close` of a page as Go does (`close <path>: <errno>`; README.md's
+  deferred close replaces the result at the end), through `gosys::osfile::close` (Rust's
+  `File` would drop the error). Proof: `rust/scripts/env_faults.py` (strace injects EIO into
+  close(2); identical to the netgo build).
+
 - If `README.md` cannot be created, `Output` returns `invalid argument`: its deferred
   `f.Close()` on the nil `*os.File` overwrites the real error.
 - With `format.number`, referenced tables are numbered twice (`tablesData` numbers them,

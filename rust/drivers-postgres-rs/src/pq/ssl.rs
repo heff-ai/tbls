@@ -21,7 +21,7 @@ pub(crate) struct Upgrade {
 pub(crate) fn from_http(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(t) => Error::Go(t),
-        gohttp::Error::Unsupported(r) => Error::Unsupported(format!("gohttp: {r}")),
+        gohttp::Error::Internal(r) => Error::Unsupported(format!("gohttp: {r}")),
     }
 }
 
@@ -43,7 +43,7 @@ fn not_exists(e: &std::io::Error) -> bool {
 fn read_file(path: &str) -> Result<Vec<u8>> {
     gosys::osfile::read_file(path).map_err(|e| match e {
         gosys::osfile::FileError::Go(t) => go(t),
-        gosys::osfile::FileError::Unsupported(r) => go(format!("open {path}: {r}")),
+        gosys::osfile::FileError::Internal(r) => go(format!("open {path}: {r}")),
     })
 }
 

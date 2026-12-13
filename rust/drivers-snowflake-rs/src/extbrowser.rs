@@ -191,7 +191,7 @@ pub fn authenticate_by_external_browser(
             );
             return Err(go(e));
         }
-        Err(gohttp::Error::Unsupported(u)) => return Err(unsupported(u)),
+        Err(gohttp::Error::Internal(u)) => return Err(unsupported(u)),
     };
     Ok((saml.into_bytes(), proof_key.into_bytes()))
 }

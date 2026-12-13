@@ -233,7 +233,7 @@ impl Pipeline {
                     Err(e) => Err(context_text(e.to_string())),
                 },
                 Err(e) => Err(context_text(match e {
-                    gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+                    gohttp::Error::Go(t) | gohttp::Error::Internal(t) => t,
                 })),
             };
             if crate::azlog::enabled() {

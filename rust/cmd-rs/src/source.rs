@@ -6,7 +6,7 @@ use datasource_rs::{Analysis, DriverKind};
 use drivers_sqlite_rs::Sqlite;
 use schema_rs::Schema;
 
-use crate::answer::{Fail, decline};
+use crate::answer::{Fail, internal};
 
 pub fn schema_from_json_or_dsn(c: &mut Config) -> Result<Schema, Fail> {
     if c.escaped() && config_rs::argbytes::has_escapes(&c.doc_path) {
@@ -117,7 +117,7 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                         // `s.Name = splitted[2]` panics after the ping; the deferred
                         // `db.Close()` runs while it unwinds (ADR-024).
                         db.close();
-                        return decline(godiag::crash::panic(msg.clone()));
+                        return internal(godiag::crash::panic(msg.clone()));
                     }
                     db.analyze(&mut s)?
                 }

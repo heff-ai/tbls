@@ -85,7 +85,9 @@ fn recorded_coverage_cases() {
     let mut names: Vec<String> = std::fs::read_dir("rust/app-cases")
         .expect("app-cases")
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter(|n| n.ends_with(".toml") && n.contains("coverage"))
+        // `route-eq-*` spell flags as `--flag=value` (pflag), which this harness's small
+        // parser does not take; the front door replays them (rust-anything app replay).
+        .filter(|n| n.ends_with(".toml") && n.contains("coverage") && !n.starts_with("route-eq-"))
         .collect();
     names.sort();
     let (mut checked, mut skipped) = (0, Vec::new());

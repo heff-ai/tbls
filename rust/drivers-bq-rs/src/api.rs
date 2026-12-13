@@ -557,7 +557,7 @@ impl Api {
                 text: t,
                 retryable: false,
             },
-            gohttp::Error::Unsupported(u) => CallError::Unsupported(u),
+            gohttp::Error::Internal(u) => CallError::Unsupported(u),
         })?;
         // authTransport: token (cached / refreshed) and the universe-domain check first.
         let authz = match self.auth.authorization_ex() {
@@ -636,7 +636,7 @@ impl Api {
                 let retryable = url_error_retryable(&text, &inner);
                 Err(CallError::Go { text, retryable })
             }
-            Err(gohttp::Error::Unsupported(u)) => Err(CallError::Unsupported(u)),
+            Err(gohttp::Error::Internal(u)) => Err(CallError::Unsupported(u)),
         }
     }
 
@@ -715,7 +715,7 @@ impl Api {
         if let Some(e) = read_err {
             let t = match e {
                 gohttp::Error::Go(t) => t,
-                gohttp::Error::Unsupported(u) => return Err(CallError::Unsupported(u)),
+                gohttp::Error::Internal(u) => return Err(CallError::Unsupported(u)),
             };
             if !(200..=299).contains(&status) {
                 // CheckResponse: &Error{Code: status, Body: string(partial)} (a body that is
@@ -816,7 +816,7 @@ fn read_all_partial(body: &mut gohttp::http::Body) -> (Vec<u8>, Option<gohttp::E
 fn gohttp_err(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(t) => Error::Go(t),
-        gohttp::Error::Unsupported(u) => Error::Unsupported(u),
+        gohttp::Error::Internal(u) => Error::Unsupported(u),
     }
 }
 

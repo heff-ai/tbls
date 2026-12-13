@@ -172,7 +172,7 @@ fn dial_unix(addr: &str) -> Result<UnixConn> {
         Ok(Err(t)) => Err(Error::Go(format!("dial unix {addr}: {t}"))),
         Err(gonet::Error::Go(t)) => Err(Error::Go(t)),
         // gonet's own site, passed on unchanged.
-        Err(gonet::Error::Unsupported(t)) => Err(Error::Unsupported(t)),
+        Err(gonet::Error::Internal(t)) => Err(Error::Unsupported(t)),
     }
 }
 /// `description.TopologyVersion`: (processId, counter).
@@ -297,7 +297,7 @@ pub fn dial(
         .dial("tcp", addr)
         .map_err(|e| match e {
             gonet::Error::Go(s) => Error::Go(s),
-            gonet::Error::Unsupported(s) => Error::Unsupported(s),
+            gonet::Error::Internal(s) => Error::Unsupported(s),
         })?;
         let _ = tcp.set_nodelay(true);
         Ok(tcp)
@@ -370,7 +370,7 @@ fn tls_handshake<S: gohttp::tls::Socket>(
 fn to_gohttp(e: Error) -> gohttp::Error {
     match e {
         Error::Go(s) => gohttp::Error::Go(s),
-        Error::Unsupported(s) => gohttp::Error::Unsupported(s),
+        Error::Unsupported(s) => gohttp::Error::Internal(s),
     }
 }
 

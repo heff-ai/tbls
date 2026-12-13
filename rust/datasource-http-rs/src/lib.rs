@@ -30,7 +30,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 fn from_http(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(m) => Error::Go(m),
-        gohttp::Error::Unsupported(r) => Error::Unsupported(format!("gohttp: {r}")),
+        gohttp::Error::Internal(r) => Error::Unsupported(format!("gohttp: {r}")),
     }
 }
 

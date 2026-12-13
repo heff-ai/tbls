@@ -205,8 +205,6 @@ pub struct External {
     schema_file: Option<PathBuf>,
 }
 
-/// `os.CreateTemp("", "TBLS_SCHEMA")`: the file and its path. Its error names a random file,
-/// so it is not reproduced (the caller declines before anything is printed).
 /// `os.CreateTemp("", "TBLS_SCHEMA")`; the error is Go's `*PathError` text (bytes).
 fn create_temp(env: &Env) -> Result<(std::fs::File, PathBuf), Vec<u8>> {
     use std::hash::{BuildHasher, Hasher};
@@ -306,7 +304,7 @@ impl External {
         let go = |e: schema_rs::Error| match e {
             schema_rs::Error::Go(m) => print_error_bytes(env, &bytes(&m, escaped)),
             // A Go panic recorded with godiag::crash (the front door prints it, ADR-024).
-            schema_rs::Error::Unsupported(r) => Outcome::Decline(r),
+            schema_rs::Error::Unsupported(r) => Outcome::Internal(r),
         };
         let mut cfg = Config::new().map_err(go)?;
         if escaped {
@@ -347,7 +345,7 @@ impl External {
                 .concat();
             }
             // A Go panic recorded with godiag::crash (the front door prints it, ADR-024).
-            Err(schema_rs::Error::Unsupported(r)) => return Err(Outcome::Decline(r)),
+            Err(schema_rs::Error::Unsupported(r)) => return Err(Outcome::Internal(r)),
             Ok(s) => {
                 let (mut f, path) = match create_temp(env) {
                     Ok(v) => v,
@@ -436,7 +434,7 @@ impl External {
         let args: Vec<Vec<u8>> = self.args.iter().map(|a| a.as_bytes().to_vec()).collect();
         match goexec::run_inherit(bin, &args, &envs) {
             Ok(gosys::process::Wait::Exited(0)) => Done::default(),
-            // `prepare` declined platforms without Go's tables.
+            // Platforms without Go's tables print the wait status.
             Ok(w) => match gosys::platform() {
                 Some((goos, goarch)) => {
                     fail(gosys::process::process_state_text_for(goos, goarch, w).into_bytes())
@@ -453,7 +451,7 @@ impl External {
                 }
             }
             // posix_spawn attributes failing to initialise (ENOMEM) or a strange wait status.
-            Err(goexec::StartError::Unsupported(r)) => fail(r.into_bytes()),
+            Err(goexec::StartError::Internal(r)) => fail(r.into_bytes()),
         }
     }
 
@@ -484,7 +482,7 @@ impl External {
                 let t = errno_text(n).unwrap_or_else(|| format!("errno {n}"));
                 fail([head.as_slice(), t.as_bytes()].concat())
             }
-            Err(goexec::StartError::Unsupported(r)) => fail(r.into_bytes()),
+            Err(goexec::StartError::Internal(r)) => fail(r.into_bytes()),
         }
     }
 }

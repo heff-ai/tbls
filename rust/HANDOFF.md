@@ -270,7 +270,24 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   xlsx_compare -- <go.xlsx> <rust.xlsx>` (in `rust/output-xlsx-rs`) prints `same`. Still for
   the user: removing the leaked `$TMPDIR/tbls.xlsx<random>` copy (ADR-015/028).
 - Remaining before `app lift`: fallback closures, and the obligation registry (189 items, user
-  review).
+  review). DONE 2026-12-13 (W12 obligations package, below).
+- W12 obligations + final re-recording (2026-12-13; D4, D13-D16): `./tbls` is now the netgo
+  release build (ADR-005, ADR-021; `netgo_compare.py` 0 build differences). Recording: 738
+  cases (`rust/app-inputs/gen.py`: reviewed obligation inputs, `route-eq-*` `--flag=value`,
+  `w6-*`, group-C `obl-*`, `kept-traps.jsonl`); ADR-013 acceptance: the 545 previous cases
+  unchanged; replay 738/738, fallback 0.0%; netgo Go build 704/738 identical, the 34 others
+  only ADR-009/013 ER images (32) and ADR-028 xlsx (2, `xlsx_compare` same). Obligations:
+  `rust/obligations-bindings.toml` (147 bindings), 36 individual waivers (ADR-034..069), 6
+  family attestations (ADR-070..075); `rust-anything obligations . --check` passes;
+  reconciliation of all 189 items: `research/obligations-reconciliation.md`. Fixed on the way:
+  `(*os.File).Close` errors (md pages, `out -o`, `completion -o`) via `gosys::osfile::close`;
+  proof `rust/scripts/env_faults.py` (strace fault injection + removed cwd + socket, 13/13 vs
+  Go). Review correction: datasource.go:135 (`dburl.Open`) is reachable (Snowflake DSN parse).
+  Re-record again with the same command (`python3 rust/app-inputs/gen.py >
+  rust/app-inputs/cases.jsonl && rust-anything app record . --inputs
+  rust/app-inputs/cases.jsonl`); traps are a 300 sample of a pool that grows with the inputs,
+  so compare old and new by arguments (not trap names) and keep dropped traps in
+  `kept-traps.jsonl`.
 - Old note, done: output formats (`output/yaml`, `output/config`, `output/dot`, `output/mermaid`,
   `output/plantuml`, `output/md`), then `lint` (config/lint.go), then the other drivers.
   Debug a decline with `cargo run --example why -- <command> <args>` in `rust/cmd-rs`, from a
@@ -603,7 +620,7 @@ not single runs). Write results to `research/benchmarks.md` with the raw data an
    rust/app/Cargo.toml`). `testdata/testdb.sqlite3` must equal the snapshot in
    `rust/app-cases/files/testdata/` (copy it back if it was regenerated).
 
-## Re-recording against the netgo reference (prepared 2026-12-11, not performed)
+## Re-recording against the netgo reference (prepared 2026-12-11, performed 2026-12-13)
 
 The final re-recording (orchestrator, once, at the end of wave 11) uses the release build of
 tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:

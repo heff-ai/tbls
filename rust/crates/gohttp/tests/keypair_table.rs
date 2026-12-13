@@ -26,7 +26,7 @@ fn keypair_matches_go() {
             Ok(kp) if kp.certificate.len() == 1 => "OK".to_string(),
             Ok(_) => "OK chain".to_string(),
             Err(Error::Go(e)) => format!("ERR {}", e.replace(&k, "{dir}")),
-            Err(Error::Unsupported(u)) => {
+            Err(Error::Internal(u)) => {
                 declined.push(format!("{cert}+{key}: {u} (go: {})", c["want"]));
                 continue;
             }

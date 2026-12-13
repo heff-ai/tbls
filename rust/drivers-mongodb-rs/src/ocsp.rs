@@ -37,7 +37,7 @@ fn unsupported(msg: impl Into<String>) -> Error {
 fn from_gohttp(e: gohttp::Error) -> Error {
     match e {
         gohttp::Error::Go(s) => Error::Go(s),
-        gohttp::Error::Unsupported(s) => Error::Unsupported(s),
+        gohttp::Error::Internal(s) => Error::Unsupported(s),
     }
 }
 
@@ -335,7 +335,7 @@ pub fn verify(
                 Err(gohttp::Error::Go(t)) => {
                     return Err(Error::Go(format!("error parsing stapled response: {t}")));
                 }
-                Err(gohttp::Error::Unsupported(u)) => return Err(unsupported(u)),
+                Err(gohttp::Error::Internal(u)) => return Err(unsupported(u)),
             };
             if let Err(t) = verify_response(&issuer, &req, &res) {
                 return Err(Error::Go(format!("error validating stapled response: {t}")));
@@ -420,7 +420,7 @@ fn ask_responder(
     let res = match gocsp::parse_response_for_cert(&body, Some(leaf), Some(issuer)) {
         Ok(r) => r,
         Err(gohttp::Error::Go(_)) => return Ok(None),
-        Err(gohttp::Error::Unsupported(u)) => return Err(unsupported(u)),
+        Err(gohttp::Error::Internal(u)) => return Err(unsupported(u)),
     };
     if verify_response(issuer, req, &res).is_err() || res.status == gocsp::UNKNOWN {
         return Ok(None);

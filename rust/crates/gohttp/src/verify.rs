@@ -45,18 +45,18 @@ const DISTRUSTED_SPKI_HASHES: &[&str] = &[
     "92c063d67e8f14db71d288e11266ffdaf69cbf115f7bab14f3bc2f68d25e0e30",
 ];
 
-/// An error inside chain building: a Go error text (`Unsupported` is never produced).
+/// An error inside chain building: a Go error text (`Internal` is never produced).
 #[derive(Debug, Clone)]
 enum VErr {
     Go(String),
-    Unsupported(String),
+    Internal(String),
 }
 
 impl From<VErr> for Error {
     fn from(e: VErr) -> Error {
         match e {
             VErr::Go(s) => Error::Go(s),
-            VErr::Unsupported(s) => Error::Unsupported(s),
+            VErr::Internal(s) => Error::Internal(s),
         }
     }
 }
@@ -65,7 +65,7 @@ impl From<Error> for VErr {
     fn from(e: Error) -> VErr {
         match e {
             Error::Go(s) => VErr::Go(s),
-            Error::Unsupported(s) => VErr::Unsupported(s),
+            Error::Internal(s) => VErr::Internal(s),
         }
     }
 }
@@ -389,7 +389,7 @@ fn build_chains(
                         err = None;
                         chains.extend(child);
                     }
-                    Err(VErr::Unsupported(s)) => return Err(VErr::Unsupported(s)),
+                    Err(VErr::Internal(s)) => return Err(VErr::Internal(s)),
                     Err(VErr::Go(e)) => {
                         let limit = e == SIGNATURE_LIMIT;
                         err = Some(VErr::Go(e));

@@ -16,14 +16,14 @@ use serde_json::Value;
 
 enum Fail {
     Go(String),
-    Decline(String),
+    Internal(String),
 }
 
 impl From<schema_rs::Error> for Fail {
     fn from(e: schema_rs::Error) -> Self {
         match e {
             schema_rs::Error::Go(m) => Fail::Go(m),
-            schema_rs::Error::Unsupported(r) => Fail::Decline(r),
+            schema_rs::Error::Unsupported(r) => Fail::Internal(r),
         }
     }
 }
@@ -32,7 +32,7 @@ impl From<datasource_rs::Error> for Fail {
     fn from(e: datasource_rs::Error) -> Self {
         match e {
             datasource_rs::Error::Go(m) => Fail::Go(m),
-            datasource_rs::Error::Unsupported(r) => Fail::Decline(r),
+            datasource_rs::Error::Unsupported(r) => Fail::Internal(r),
         }
     }
 }
@@ -47,7 +47,7 @@ fn schema_from_json_or_dsn(c: &mut Config) -> Result<Schema, Fail> {
     }
     let mut s = match datasource_rs::analyze(&datasource_rs::Dsn::new(c.dsn.url.clone()))? {
         Analysis::Schema(s) => *s,
-        _ => return Err(Fail::Decline("not a json:// source".into())),
+        _ => return Err(Fail::Internal("not a json:// source".into())),
     };
     c.modify_schema(&mut s)?;
     Ok(s)
@@ -101,7 +101,7 @@ fn coverage_like_the_go_binary() {
             ),
             // printError: fmt.Println(err), exit 1.
             Err(Fail::Go(m)) => (format!("{m}\n"), 1),
-            Err(Fail::Decline(r)) => {
+            Err(Fail::Internal(r)) => {
                 declined.push(format!("{case}: {r}"));
                 continue;
             }
