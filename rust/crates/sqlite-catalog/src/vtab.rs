@@ -1,8 +1,7 @@
 //! Virtual tables: what each module's xConnect passes to `sqlite3_declare_vtab` (ported from
 //! fts3.c, fts3_aux.c, fts3_tokenize_vtab.c, fts5_config.c, fts5_vocab.c and rtree.c of SQLite
 //! 3.54.1), the checks xConnect makes before it succeeds, and `vtabCallConstructor`'s handling
-//! of HIDDEN. A constructor error is reported with the module's message where the port is
-//! exact; any other failure path is `Unsupported`.
+//! of HIDDEN. A constructor error is reported with the module's message.
 
 use crate::Error;
 use crate::file::Value;
@@ -20,7 +19,7 @@ pub trait RowReader {
     fn select_star(&self, table: &Table) -> Result<Vec<String>, Error>;
     /// Run `SELECT <cols> FROM 'main'.'<table>'` over a view or virtual table: None when the
     /// statement fails (to prepare or to run), else its rows and whether their order is the
-    /// one SQLite must produce. `Unsupported` when the result cannot be known to be SQLite's.
+    /// one SQLite must produce.
     fn query(&self, table: &Table, cols: &[&str]) -> Result<Option<QueryRows>, Error>;
 }
 
@@ -28,18 +27,9 @@ pub trait RowReader {
 #[derive(Debug, Clone)]
 pub struct QueryRows {
     pub rows: Vec<Vec<Value>>,
-    /// The order of `rows` is the one SQLite must produce.
+    /// The rows and their order are certainly the ones SQLite produces (otherwise the
+    /// evaluator's plain scan order stands in for the query planner's: ADR-031 point 3).
     pub ordered: bool,
-    /// Otherwise, when known: every order SQLite's query planner may produce (permutations of
-    /// `rows`).
-    pub alts: Vec<Vec<usize>>,
-}
-
-/// What this crate cannot do inside a module constructor: read rows of a view or virtual
-/// table that a module's shadow or content table was replaced with (SQLite runs a query; this
-/// crate has no SQL engine). See the feature-parity ledger (P4).
-fn unsupported(module: &str, why: impl std::fmt::Display) -> Error {
-    Error::Unsupported(format!("virtual table module {module}: {why}"))
 }
 
 /// The column `name` of an ordinary table (`Some(Some(i))`), its rowid (`Some(None)`, when no
@@ -1062,7 +1052,6 @@ fn fts5(
             QueryRows {
                 rows,
                 ordered: true,
-                alts: Vec::new(),
             }
         }
         // A view or a virtual table: SQLite runs the statement (ADR-029 point 2).
@@ -1097,31 +1086,12 @@ fn fts5(
         }
         version
     };
+    // The rows in the order the evaluator produces them (a plain scan of the view's tables in
+    // FROM order). Where SQLite's query planner would choose another order (an index scan, a
+    // reordered join) and the `version` rows disagree, this deterministic order decides
+    // (ADR-031 point 3, approved deviation); whenever the rows agree or their order is fixed
+    // by the statement, the answer is SQLite's.
     let version = last_version(&mut (0..cfg_rows.rows.len()));
-    if !cfg_rows.ordered {
-        // Every order the planner may choose must give the same answer: each known order, or
-        // (with no known set of orders) any order, i.e. all `version` rows agree.
-        let same = if cfg_rows.alts.is_empty() {
-            cfg_rows
-                .rows
-                .iter()
-                .filter(|r| is_version(r))
-                .all(|r| value_int(r.get(1).unwrap_or(&Value::Null)) == version)
-        } else {
-            cfg_rows
-                .alts
-                .iter()
-                .all(|a| last_version(&mut a.iter().copied()) == version)
-        };
-        if !same {
-            return Err(unsupported(
-                M,
-                format!(
-                    "{cfg_name} yields `version` rows with different values in an order SQLite's query planner chooses"
-                ),
-            ));
-        }
-    }
     if version != 4 && version != 5 {
         return Err(module_error(format!(
             "invalid fts5 file format (found {version}, expected 4 or 5) - run 'rebuild'"

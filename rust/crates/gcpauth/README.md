@@ -205,7 +205,7 @@ Go's retry/cooldown/cache, `x-allowed-locations` on Spanner requests and through
   is per OS as Go: the Linux DMI product name; on Windows the BIOS manufacturer, which Go
   takes from `powershell.exe "Get-WmiObject -Class Win32_BIOS"` and the port reads in-process
   from the registry value `Win32_BIOS.Manufacturer` reports (`HKLM\HARDWARE\DESCRIPTION\System\BIOS`
-  `SystemManufacturer`, via gosys `registry`; no PowerShell, ADR-032); elsewhere not GCE (no
+  `BIOSVendor`, via gosys `registry`; no PowerShell, ADR-032); elsewhere not GCE (no
   log). `metadata.OnGCE`'s `systemInfoSuggestsGCE` reads `HKLM\SYSTEM\HardwareConfig\Current`
   `SystemProductName` on Windows, as Go does.
 

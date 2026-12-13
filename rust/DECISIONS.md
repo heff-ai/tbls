@@ -1396,8 +1396,8 @@ PowerShell too, which the rules forbid for built-in features (no external progra
 Decision: `crates/gosys::registry` reads string values under `HKEY_LOCAL_MACHINE` with
 `RegGetValueW` (windows-sys, the only `unsafe` in that module), as
 `golang.org/x/sys/windows/registry` `GetStringValue` does. The manufacturer is read from
-`HKLM\HARDWARE\DESCRIPTION\System\BIOS` `SystemManufacturer`, the SMBIOS value that
-`Win32_BIOS.Manufacturer` reports, and tested as Go tests the PowerShell line (spaces, CR and
+`HKLM\HARDWARE\DESCRIPTION\System\BIOS` `BIOSVendor`, the SMBIOS BIOS-information (type 0)
+vendor string that `Win32_BIOS.Manufacturer` reports (not the type 1 `SystemManufacturer`), and tested as Go tests the PowerShell line (spaces, CR and
 LF dropped, equal to `Google`); `systemInfoSuggestsGCE` reads `SystemProductName` exactly as Go
 (trimmed, prefix `Google`). No process is started.
 Consequences: the same answer on GCE and elsewhere. Only failure texts differ: a missing value

@@ -1,0 +1,5 @@
+# ADR-031 point 3 (approved deviation): `version` rows that disagree in an order only SQLite's
+# query planner decides are read in the evaluator's plain scan order (tables in FROM order,
+# rows in rowid order). Each line: case, a tab, Rust's answer (`error: <text>` or
+# `json_fnv: <hash>`); every case not listed must match Go exactly.
+pl_index	error: invalid fts5 file format (found 9, expected 4 or 5) - run 'rebuild'

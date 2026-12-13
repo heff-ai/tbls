@@ -725,9 +725,82 @@ tree had no diff in these crates at the start). New in this package (all Go-succ
 | (all three) | — | certificate / host name failures must not be retried | verified: r2_tls_fallback.py `cert` cases (9) identical, Rust connection counts equal to Go's for pg/MariaDB |
 | gohttp + gcpauth | tls/remote.rs `sign_legacy` (ADR-031.2 "open"), ecp.rs `SignOpts::from_tls` | remote RSA key (ECP) over TLS 1.0/1.1: Go's ECP client signs `crypto.MD5SHA1` | implemented: `SignHash::Md5Sha1`, `Hash::Md5Sha1 = 8`; tests `tls::remote::tests::legacy_digests_as_go`, `ecp::tests::md5sha1_from_tls`, live `ecp_tls_probe::ecp_rsa_key_tls10_tls11_as_go` (Go ECP client vs port, TLS 1.0 and 1.1: identical) |
 | gcpauth | s2a.rs `signature_algorithm` | S2A asked for MD5SHA1 / SHA1 | Go fails too: Go's `unknown signature algorithm` kept; test `s2a::tests::signature_algorithms_as_go` |
-| gcpauth | lib.rs `manufacturer` (Windows) | GCE check ran `powershell.exe` (external program, forbidden) | implemented in-process: gosys `registry` (`RegGetValueW`) `HARDWARE\DESCRIPTION\System\BIOS` `SystemManufacturer`, same answer (ADR-032 deliberate deviation in failure texts only); tests `direct_path_tests::manufacturer_parse_as_go`, gosys `registry::tests::{decode_as_go,error_texts}`; `reads_the_registry` (cfg(windows)) needs a live Windows run |
+| gcpauth | lib.rs `manufacturer` (Windows) | GCE check ran `powershell.exe` (external program, forbidden) | implemented in-process: gosys `registry` (`RegGetValueW`) `HARDWARE\DESCRIPTION\System\BIOS` `BIOSVendor`, same answer (ADR-032 deliberate deviation in failure texts only); tests `direct_path_tests::manufacturer_parse_as_go`, gosys `registry::tests::{decode_as_go,error_texts}`; `reads_the_registry` (cfg(windows)) needs a live Windows run |
 | gcpauth | metadata.rs `on_gce` try-harder | Windows `systemInfoSuggestsGCE` (registry `SystemProductName`, prefix `Google`); the port read the Linux DMI file on every OS | implemented: `system_info_suggests_gce`; test `metadata::tests::windows_product_name_as_go` |
 | drivers-spanner-rs | grpc.rs (non-proxy TLS via gohttp `h2::dial_tls`) | G2 made Spanner re-dial with CBC suites, which grpc-go never offers (Rust connected where Go refuses: a TLS downgrade) | fixed: `dial_grpc_tls` (no retry, grpc-go's full ALPN text); proxy path keeps `tls::client`; tests `grpc::r2_tests::grpc_tls_as_grpc_go`, `rust/scripts/r2_spanner_tls.sh` (CBC-only identical DeadlineExceeded, AEAD identical output) |
 | gcpauth | s2a.rs, xds/mod.rs TLS dials | same grpc-go rule (S2A also TLS 1.3 only) | no retry by design; test `tests/s2a_tls_r2.rs` (Go error, one connection) |
+
+NEEDS USER APPROVAL: none.
+
+### R2 verifier (wave 11, 2026-12-13)
+
+Light check. No decline-to-Go path left in gosys, gcpauth, drivers-mongodb-rs, drivers-spanner-rs
+(remaining `Unsupported` values are recorded Go crashes, ADR-024, or other crates' answers passed
+through; gosys `user::current` / `windows_sam_compatible_base` answer `Unsupported` only on OSes
+where no caller reaches them). All 34 class F rows have ledger lines. Re-run once:
+`r2_tls_fallback.py` 25/25 identical, `r2_spanner_tls.sh` identical for CBC-only and AEAD.
+
+| crate | file:line | behaviour | status |
+|---|---|---|---|
+| gcpauth | lib.rs `manufacturer` (Windows) | R2 read `SystemManufacturer` (SMBIOS type 1); `Win32_BIOS.Manufacturer`, which Go's PowerShell line reports, is the SMBIOS type 0 BIOS vendor | fixed: reads `HARDWARE\DESCRIPTION\System\BIOS` `BIOSVendor`; test `direct_path_tests::manufacturer_parse_as_go` (key and value name pinned); ADR-032 corrected |
+
+NEEDS USER APPROVAL: none.
+
+## FIN: final residue (crates/awscore, crates/tbls-expr, crates/goyaml, drivers-bq-rs, cmd-rs snowflake init, drivers-snowflake-rs init; wave 11, 2026-12-13)
+
+Re-scan of the code as it is now (grep `Decline|Unsupported|decline|fallback`): no path in
+these crates declines to Go. Remaining `Unsupported` constructors are ADR-024 crash records
+(`godiag::crash`, front door prints Go's `panic:` line, exit 2) or other crates' answers passed
+on (`client::failure` turns them into Go text unless a crash was recorded). Nothing restored
+from a stopped run (no diff in these crates at the start; the WIP commits since cb9d840 do not
+touch them). Every class F row of these crates in decline-inventory.json is listed (status of
+the package that closed it, re-checked; test names as they are now):
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| awscore | endpointcreds.rs:191 (not inventoried; found by the INT scan) | container endpoint whose scheme is not http/https (`AWS_CONTAINER_CREDENTIALS_FULL_URI=ftp://x/creds`; config only restricts `http` hosts): Go goes to net/http, `Get "ftp://x/creds": unsupported protocol scheme "ftp"` after 3 provider and 4 operation attempts, exit 1 | implemented (scheme check removed; gohttp's transport gives Go's text and retry class) — `endpointcreds::tests::non_http_scheme_as_go`; Go `./tbls` text identical (ftp and gopher) |
+| awscore | creds.rs:341 | expired `aws login` session refresh (signin `CreateOAuth2Token`, DPoP) | implemented (P6 verifier) — `login::tests::refresh_as_go` |
+| awscore | http.rs:107 | 307/308 redirects | implemented (P6) — `http::tests::redirects_as_go` |
+| awscore | sjson.rs:675 | `date-time` / `http-date` JSON timestamps | implemented (P6) — `client::tests::http_date_errors_as_go` |
+| goyaml | ast.rs:468 | block sequence re-indentation cutting a rune | implemented (P2R, Go's bytes) — `parser::tests::block_sequence_string_cut_inside_a_rune_keeps_gos_bytes` |
+| goyaml | decode.rs:257 | `fmt.Sprint` of a `!!timestamp` with an offset (time.Local) | implemented (P2, tbls_expr::gotime) — config-rs corpus |
+| goyaml | decode.rs:756, format.rs:211, parser.rs:870, parser.rs:1925 | nesting / document count past the port's recursion | implemented (P2R: thread stack, go-yaml's maxDecodeDepth) — `parser::tests::deep_nesting_on_a_large_stack`, `decode::tests::exceeded_max_depth_as_go` |
+| goyaml | decode.rs:812 | integer token with a float value | unreachable (the scanner types a token as integer only when ToNumber does): internal error `goyaml: internal error: ...`, never a fallback — `decode::tests::internal_stops_are_plain_errors` |
+| goyaml | decode.rs:953, decode.rs:1187 | hex floats at the overflow boundary | implemented (P2) — `decode::tests::closed_declines` |
+| goyaml | decode.rs:1248 | alias making a pointer to an anchored value | implemented (P2) — `decode::tests::closed_declines` |
+| goyaml | decode.rs:1585 | alias of a typed anchored struct/slice/map into `interface{}` | unreachable for tbls' types (the only `interface{}` field is Format's, decoded in an all-bool anonymous struct; DSN/dict text is untyped): internal error — `decode::tests::internal_stops_are_plain_errors` |
+| goyaml | parser.rs:940 | comment token reaching parseToken | unreachable (comments filtered before grouping, mode 0): internal error |
+| tbls-expr | funcs.rs:844, vm.rs:982 | `FieldByNameFunc` with an empty name on a time struct | implemented (P2) — tests/corpus2.rs |
+| tbls-expr | funcs.rs:1163 | `%s` of composite values | implemented (P2, `write_s`) — tests/corpus2.rs |
+| tbls-expr | methods.rs:45, 52, 59, 95, 113 | method argument of an unexpected type | unreachable (checker + typed call convert arguments): internal error `tbls-expr: internal error: ...` (exit 1) — `invariant_tests::internal_stops_are_plain_errors` |
+| tbls-expr | methods.rs:155, 171 | unknown time.Time / Duration method | unreachable (`method_by_name` tables equal the implemented sets): internal error — same test |
+| tbls-expr | parser.rs:280 | nil first node in a sequence | unreachable (Go appends only while no error is set): internal error — same test |
+| tbls-expr | parser.rs:302 | expression nesting | implemented (P2/P2R, no limit, stack grows with input) — tests/corpus.rs |
+| tbls-expr | parser.rs:660 | float literal | unreachable after Go's grammar check (Go's syntax path) |
+| drivers-bq-rs | api.rs:73 | any `GOOGLE_CLOUD_UNIVERSE_DOMAIN` | implemented (P12) — `api::tests::resolve_relative_as_go` |
+| drivers-bq-rs | api.rs:411 | redirects from the BigQuery API | implemented (P12) — tests/replay.rs `redirects_and_project_detection` |
+| drivers-bq-rs | bq.rs:103 | `*detect-project-id*` | implemented (P12) — tests/replay.rs `redirects_and_project_detection` |
+
+Other sites closed here (not Go-succeeds): awscore endpointcreds.rs:104, imds.rs:90, sso.rs:374
+(provider built from another `CredSpec` kind: every caller passes the matching kind),
+client.rs:390 (endpoint URL that does not re-parse: the rules parsed the same string), sso.rs:175
+(SSO cache number beyond float64 at re-encode: such documents are already ignored), proto.rs:155
+/ sts.rs:120 (unknown shape) and the missing-embedded-model sites: `client::internal` (`awscore:
+internal error: ...`, a plain error, exit 1; never a crash record or fallback) — test
+`endpointcreds::tests::internal_errors_are_plain_errors`. The local `unsupported(...)` helpers
+are renamed `failed(...)`. tbls-expr (44 internal-invariant stops) and goyaml decode.rs (6) were
+already internal errors (P2/P2R); each was re-read and is an invariant of the port's own
+bytecode/AST (comment at each site). drivers-bq-rs model.rs: the 12 `panic_decline` sites are
+Go's nil-pointer panics recorded through `godiag::crash` (D7), checked against Go by
+tests/json_corpus.rs (47 recorded panics); renamed `nil_dereference_crash`.
+
+ADR-019 restored in behaviour (INT had made every command run gosnowflake's package init):
+cmd-rs `golog::init` no longer creates `$HOME/.cache/snowflake` (or the XDG /
+`SF_TEMPORARY_CREDENTIAL_CACHE_DIR` location) or prints the slog WARN line; the Snowflake
+driver does both in `Db::open` when a Snowflake DSN is used (front door vs Go with a Snowflake
+DSN: same WARN line, same `.cache/snowflake` 0700, same error; `version`: Go creates the
+directory, Rust does not). ADR-019's entry was not changed by INT. Harness:
+`cmd-rs/tests/probes/w11_int_probe.py` compares Go's result with these side effects removed
+(`adr019`, every case): 21/21 identical.
 
 NEEDS USER APPROVAL: none.

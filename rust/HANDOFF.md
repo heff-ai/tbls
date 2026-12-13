@@ -661,7 +661,18 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   retrying `h2::dial_tls` (`scripts/r2_spanner_tls.sh`). `SignHash::Md5Sha1`: ECP RSA keys over
   TLS 1.0/1.1 (gcpauth `ecp_rsa_key_tls10_tls11_as_go`). Windows GCE detection reads the
   registry (gosys `registry`, no PowerShell). Live checks still needed: Windows
-  (`gosys registry::reads_the_registry`, a GCE Windows VM's `SystemManufacturer`).
+  (`gosys registry::reads_the_registry`, a GCE Windows VM's `BIOSVendor`).
+- FIN (2026-12-13; awscore, tbls-expr, goyaml, drivers-bq-rs, snowflake init; ledger section
+  FIN): no decline-to-Go path left in these crates. awscore: a container endpoint with a
+  non-http(s) scheme now fails in net/http exactly as Go (`unsupported protocol scheme`,
+  `endpointcreds::tests::non_http_scheme_as_go`); provably unreachable sites are
+  `awscore: internal error: ...` (`client::internal`). tbls-expr/goyaml invariants were already
+  internal errors (tests added); bq `model.rs` sites are D7 crash records
+  (`nil_dereference_crash`). Reverted INT's gosnowflake package init in every command
+  (`cmd-rs golog::init`): per ADR-019 the cache directory and WARN line happen only in the
+  Snowflake driver (`Db::open`); this closes the "cache-dir creation for non-Snowflake commands"
+  open item above as a deliberate deviation. `w11_int_probe.py` compares against Go without
+  those side effects (21/21).
 
 ## Open questions for the user
 

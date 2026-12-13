@@ -210,6 +210,8 @@ pub struct SrcItem {
     pub tab: Option<usize>,
     pub cursor: i32,
     pub is_cte: bool,
+    /// A reference to a CTE declared `AS MATERIALIZED` (never flattened).
+    pub materialized: bool,
     pub is_recursive: bool,
     pub is_view: bool,
     pub synth_using: bool,
@@ -221,6 +223,8 @@ pub struct Cte {
     pub name: String,
     pub cols: Option<Vec<String>>,
     pub select: Select,
+    /// `AS MATERIALIZED` (`M10d_Yes`).
+    pub materialized: bool,
 }
 
 /// SQLite's `Select`; a compound is a chain through `prior` whose head is the rightmost

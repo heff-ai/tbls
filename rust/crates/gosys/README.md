@@ -66,7 +66,7 @@ list below.
   as Go's call there was only reasoned, not run.
 - windows `registry` (R2, ADR-032): `reads_the_registry` (a real `RegGetValueW` round trip,
   `cfg(windows)`) has not run (wine crashes in this container), nor the values gcpauth reads
-  (`HARDWARE\DESCRIPTION\System\BIOS` `SystemManufacturer` = `Google` and
+  (`HARDWARE\DESCRIPTION\System\BIOS` `BIOSVendor` = `Google` and
   `SYSTEM\HardwareConfig\Current` `SystemProductName` on a GCE Windows VM).
 - windows `os.Rename` (`osfile`): that `MoveFileExW` here fails and succeeds where Go's does
   (a cache file held open by another process, a read-only target).

@@ -269,7 +269,9 @@ pub fn table_metadata(root: &Val) -> Result<TableMetadata> {
                 }
             }
             if fk.f("referencedTable").is_nil() {
-                return Err(nil_dereference_crash("a foreign key without referencedTable"));
+                return Err(nil_dereference_crash(
+                    "a foreign key without referencedTable",
+                ));
             }
         }
     }

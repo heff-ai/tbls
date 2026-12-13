@@ -210,14 +210,14 @@ fn on_compute_engine(ctx: &Ctx) -> bool {
 /// manufacturer, which Go reads from the `Manufacturer` line of `powershell.exe
 /// "Get-WmiObject -Class Win32_BIOS"` and the port reads in-process from the registry value
 /// that `Win32_BIOS.Manufacturer` reports (`HKLM\HARDWARE\DESCRIPTION\System\BIOS`
-/// `SystemManufacturer`; built-in features run no external programs: ADR-032, same answer);
+/// `BIOSVendor`; built-in features run no external programs: ADR-032, same answer);
 /// nothing elsewhere.
 fn manufacturer(ctx: &Ctx) -> std::result::Result<Option<Vec<u8>>, String> {
     if cfg!(windows) {
         let _ = ctx;
         return windows_manufacturer(gosys::registry::local_machine_string(
             WINDOWS_BIOS_KEY,
-            "SystemManufacturer",
+            WINDOWS_BIOS_VENDOR,
         ))
         .map(Some);
     }
@@ -235,6 +235,9 @@ fn manufacturer(ctx: &Ctx) -> std::result::Result<Option<Vec<u8>>, String> {
 
 /// The registry key of the BIOS values `Win32_BIOS` reports on Windows.
 const WINDOWS_BIOS_KEY: &str = r"HARDWARE\DESCRIPTION\System\BIOS";
+/// The value `Win32_BIOS.Manufacturer` reports: the SMBIOS type 0 (BIOS information) vendor,
+/// not the type 1 `SystemManufacturer`.
+const WINDOWS_BIOS_VENDOR: &str = "BIOSVendor";
 
 /// The Windows `manufacturer()` answer from the registry read: the value's text, or Go's
 /// `cannot determine the machine's manufacturer` when there is none (Go's answer for output
@@ -963,6 +966,10 @@ mod direct_path_tests {
     #[test]
     fn manufacturer_parse_as_go() {
         use gosys::registry::RegError;
+        assert_eq!(
+            (WINDOWS_BIOS_KEY, WINDOWS_BIOS_VENDOR),
+            (r"HARDWARE\DESCRIPTION\System\BIOS", "BIOSVendor")
+        );
         // `Manufacturer : Google` in Win32_BIOS is the registry's `Google`.
         let m = windows_manufacturer(Ok("Google".into())).unwrap();
         assert!(is_running_on_gce(&m, true));

@@ -7,8 +7,9 @@
 //! the other P4R pieces; the `w11v_aux_*` / `w11v_vocab_*` cases the rows of fts4aux and
 //! fts5vocab tables) was analyzed by Go's `./tbls out -t json`;
 //! `expected.jsonl` holds Go's error text or the FNV-1a hash of its JSON. Cases listed in
-//! `unsupported.txt` need SQLite's query planner (rust/research/fts5-config-view.md) and must
-//! answer `Unsupported`; every other case must match Go exactly.
+//! `deviations.txt` are the approved ADR-031 point 3 deviation (the order of disagreeing
+//! `version` rows is SQLite's query planner's choice; Rust reads them in plain scan order) and
+//! must give the Rust answer listed there; every other case must match Go exactly.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -31,18 +32,19 @@ fn fnv1a64(b: &[u8]) -> String {
 #[test]
 fn fts5_config_views_match_go() {
     let text = fs::read_to_string(fixtures().join("expected.jsonl")).expect("expected.jsonl");
-    let unsupported: Vec<String> = fs::read_to_string(fixtures().join("unsupported.txt"))
-        .unwrap_or_default()
+    let deviations: Vec<(String, String)> = fs::read_to_string(fixtures().join("deviations.txt"))
+        .expect("deviations.txt")
         .lines()
-        .map(|l| l.split('#').next().unwrap_or("").trim().to_string())
-        .filter(|l| !l.is_empty())
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .filter_map(|l| l.split_once('\t'))
+        .map(|(c, a)| (format!("{c}.db"), a.to_string()))
         .collect();
     let base =
         std::env::temp_dir().join(format!("drivers-sqlite-rs-fts5cfg-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     schema_rs::gostr::allow_go_bytes(true);
     let mut bad = Vec::new();
-    let (mut n, mut n_unsupported) = (0, 0);
+    let (mut n, mut n_deviations) = (0, 0);
     for (i, line) in text.lines().enumerate() {
         let case: serde_json::Value = serde_json::from_str(line).expect("json line");
         let file = case["file"].as_str().expect("file");
@@ -56,18 +58,22 @@ fn fts5_config_views_match_go() {
             d.analyze_with_shadow_tables(&mut s, &mut Vec::new())?;
             Ok(s)
         });
-        let listed = unsupported.iter().any(|u| format!("{u}.db") == file);
-        let ok = match (&r, listed) {
-            (Err(Error::Unsupported(_)), true) => {
-                n_unsupported += 1;
-                true
+        let listed = deviations.iter().find(|(f, _)| f == file).map(|(_, a)| a);
+        let answer = match &r {
+            Ok(s) => format!("json_fnv: {}", fnv1a64(&s.to_json_output(false))),
+            Err(Error::Go(m)) => format!("error: {m}"),
+            Err(e) => format!("other: {e:?}"),
+        };
+        let ok = match listed {
+            Some(a) => {
+                n_deviations += 1;
+                answer == *a
             }
-            (_, true) => false,
-            (Err(Error::Go(m)), false) => case["go"]["error"].as_str() == Some(m.as_str()),
-            (Ok(s), false) => {
-                case["go"]["json_fnv"].as_str() == Some(fnv1a64(&s.to_json_output(false)).as_str())
-            }
-            (Err(Error::Unsupported(_)), false) => false,
+            None => match (&r, case["go"]["error"].as_str()) {
+                (Err(Error::Go(m)), Some(g)) => m == g,
+                (Ok(_), None) => answer == format!("json_fnv: {}", case["go"]["json_fnv"].as_str().unwrap_or("")),
+                _ => false,
+            },
         };
         if !ok {
             bad.push(format!(
@@ -80,7 +86,7 @@ fn fts5_config_views_match_go() {
         let _ = fs::remove_dir_all(&dir);
     }
     let _ = fs::remove_dir_all(&base);
-    eprintln!("{n} cases, {n_unsupported} Unsupported (listed)");
+    eprintln!("{n} cases, {n_deviations} listed deviations (ADR-031 point 3)");
     assert!(n > 0);
     assert!(
         bad.is_empty(),

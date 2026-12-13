@@ -1,4 +1,0 @@
-# Cases that must answer Unsupported (the Go original answers them until the lift); see
-# rust/research/fts5-config-view.md.
-pl_index      # an index decides the scan order and the `version` rows disagree: SQLite's query planner
-s_join_filter_perm  # the join's loop order decides which `version` row is last: SQLite's query planner

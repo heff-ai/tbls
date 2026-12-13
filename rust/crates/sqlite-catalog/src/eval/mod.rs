@@ -18,6 +18,7 @@
 //! the caller answers `Unsupported` when it is not and it matters.
 
 pub mod date;
+mod flatten;
 pub mod fp;
 pub mod fts3aux;
 pub mod fts5vocab;
@@ -113,9 +114,6 @@ impl Cx {
 pub struct Rows {
     pub rows: Vec<Vec<V>>,
     pub ordered: bool,
-    /// When the order is not certain only because the query planner may nest the loops of a
-    /// join in another order: every order SQLite may produce, as permutations of `rows`.
-    pub alts: Vec<Vec<usize>>,
 }
 
 /// A recursive CTE's ORDER BY: the result columns it sorts by and their (collation, DESC,
@@ -157,6 +155,39 @@ pub struct Engine<'a> {
     /// The subtype of the value the last expression produced (`sqlite3_value_subtype`:
     /// JSON functions mark their text results with `JSON_SUBTYPE`).
     subtype: Cell<u8>,
+    /// Which FROM subqueries SQLite's flattener merges into their parent (computed when the
+    /// statement starts; see `flatten.rs`).
+    plan: RefCell<Option<flatten::Plan>>,
+    /// SELECTs whose projected rows carry the subtypes of their result columns after the
+    /// columns (one slot per column).
+    want: RefCell<HashMap<flatten::SelPtr, Want>>,
+    /// Cursors whose rows carry subtypes, and where.
+    st_slots: RefCell<HashMap<i32, Slot>>,
+    /// SELECTs evaluated without their LIMIT (applied by the parent after its ORDER BY).
+    no_limit: RefCell<std::collections::HashSet<flatten::SelPtr>>,
+    /// Scalar and EXISTS subqueries without a LIMIT of their own: `sqlite3CodeSubselect`
+    /// gives them `LIMIT 1`.
+    limit_one: RefCell<std::collections::HashSet<flatten::SelPtr>>,
+}
+
+/// Which result columns of a SELECT pass their subtype on.
+#[derive(Clone)]
+enum Want {
+    /// A flattened FROM subquery: bare columns only (`substExpr`), and in an arm of a
+    /// compound only when the column's collation is the leftmost arm's (otherwise a soft
+    /// COLLATE is added). Holds the leftmost arm's collations.
+    Bare(Vec<Option<String>>),
+    /// A scalar subquery (`SRT_Mem`): the first column's subtype as computed.
+    Any,
+}
+
+/// Where the rows of a cursor hold subtypes.
+#[derive(Clone, Copy)]
+enum Slot {
+    /// json_each / json_tree: the `value` column's at [`json::EACH_SUBTYPE_SLOT`].
+    Each,
+    /// A flattened FROM subquery: column i's at `n + i`.
+    After(usize),
 }
 
 /// The state of `rtreecheck()` (`RtreeCheck`).
@@ -314,6 +345,11 @@ impl<'a> Engine<'a> {
             own_order_now: Cell::new(true),
             pending_limit: RefCell::new(None),
             subtype: Cell::new(0),
+            plan: RefCell::new(None),
+            want: RefCell::new(HashMap::new()),
+            st_slots: RefCell::new(HashMap::new()),
+            no_limit: RefCell::new(std::collections::HashSet::new()),
+            limit_one: RefCell::new(std::collections::HashSet::new()),
         }
     }
 
@@ -380,13 +416,48 @@ impl<'a> Engine<'a> {
         Ok(Rows {
             rows: rows.into_iter().map(|(_, r)| (*r).clone()).collect(),
             ordered: true,
-            alts: Vec::new(),
         })
     }
 
     /// Evaluate a (possibly compound) SELECT.
     pub fn select(&self, s: &Select) -> Result<Rows, Error> {
+        if self.plan.borrow().is_none() {
+            let plan = self.flatten_plan(s);
+            *self.plan.borrow_mut() = Some(plan);
+        }
+        if let Some(e) = self.plan.borrow().as_ref().and_then(|p| p.error.clone()) {
+            return Err(runtime(e));
+        }
         self.select_in(s, &Cx::default())
+    }
+
+    /// Whether SQLite's flattener merges this FROM subquery into its parent.
+    fn is_flattened(&self, s: &Select) -> bool {
+        self.plan
+            .borrow()
+            .as_ref()
+            .is_some_and(|p| p.flattened.contains(&flatten::ptr(s)))
+    }
+
+    /// Ask the projection of `s` (each arm of a compound) for the subtypes of its result
+    /// columns.
+    fn want_subtypes(&self, s: &Select, any: bool) {
+        let arms = flatten::arms(s);
+        let left: Vec<Option<String>> = arms
+            .first()
+            .map(|a| a.elist.iter().map(|it| self.expr_coll(&it.expr)).collect())
+            .unwrap_or_default();
+        let mut w = self.want.borrow_mut();
+        for a in arms {
+            w.insert(
+                flatten::ptr(a),
+                if any {
+                    Want::Any
+                } else {
+                    Want::Bare(left.clone())
+                },
+            );
+        }
     }
 
     fn select_in(&self, s: &Select, outer: &Cx) -> Result<Rows, Error> {
@@ -408,18 +479,35 @@ impl<'a> Engine<'a> {
         chain.reverse();
         let ncol = chain.first().map(|x| x.elist.len()).unwrap_or(0);
         let colls = self.compound_colls(s, ncol);
+        // unionWithLimitOne: a UNION with `LIMIT 1` (no OFFSET, no ORDER BY) runs its arms one
+        // after the other like UNION ALL, down the chain while the operators are UNION or
+        // UNION ALL (each prior compound inherits the LIMIT).
+        let limit_is_one = match &s.limit {
+            Some(l) => is_int_one(l),
+            None => self.limit_one.borrow().contains(&flatten::ptr(s)),
+        };
+        let mut plain_from = chain.len();
+        if s.op == tk::UNION && s.order_by.is_none() && s.offset.is_none() && limit_is_one {
+            while plain_from > 1
+                && chain
+                    .get(plain_from - 1)
+                    .is_some_and(|p| p.op == tk::UNION || p.op == tk::ALL)
+            {
+                plain_from -= 1;
+            }
+        }
         let mut acc: Option<Rows> = None;
-        for part in &chain {
+        for (k, part) in chain.iter().enumerate() {
             let r = self.select_core(part, outer, false)?;
+            let op = if k >= plain_from { tk::ALL } else { part.op };
             acc = Some(match acc {
                 None => r,
-                Some(left) => self.combine(part.op, left, r, &colls)?,
+                Some(left) => self.combine(op, left, r, &colls)?,
             });
         }
         let mut rows = acc.unwrap_or(Rows {
             rows: Vec::new(),
             ordered: true,
-            alts: Vec::new(),
         });
         // ORDER BY / LIMIT of the compound (held by the rightmost SELECT).
         if let Some(ob) = s.order_by.as_ref().filter(|_| !skip_order) {
@@ -495,7 +583,6 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows,
                     ordered,
-                    alts: Vec::new(),
                 }
             }
             tk::UNION => {
@@ -504,7 +591,6 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows: distinct_sorted(all),
                     ordered: true,
-                    alts: Vec::new(),
                 }
             }
             tk::EXCEPT => {
@@ -516,7 +602,6 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows,
                     ordered: true,
-                    alts: Vec::new(),
                 }
             }
             tk::INTERSECT => {
@@ -528,7 +613,6 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows,
                     ordered: true,
-                    alts: Vec::new(),
                 }
             }
             _ => return Err(internal("unknown compound operator")),
@@ -538,6 +622,9 @@ impl<'a> Engine<'a> {
     /// LIMIT / OFFSET (`OP_MustBeInt`: a value that is not an integer is `datatype mismatch`).
     fn apply_limit(&self, s: &Select, outer: &Cx, rows: &mut Rows) -> Result<(), Error> {
         let Some(le) = &s.limit else { return Ok(()) };
+        if self.no_limit.borrow().contains(&flatten::ptr(s)) {
+            return Ok(());
+        }
         let mut cx = outer.with_frames(&[]);
         let must_be_int = |v: V| -> Result<i64, Error> {
             let v = value::apply_affinity(v, crate::schema::AFF_NUMERIC);
@@ -619,7 +706,7 @@ impl<'a> Engine<'a> {
         let skip_order = self.skip_order.replace(false);
         // 1. FROM and WHERE.
         self.own_order_now.set(own_order);
-        let (combos, mut ordered, mut alts) = self.joined_rows(s, outer)?;
+        let (combos, mut ordered) = self.joined_rows(s, outer)?;
         let flat_limit = self.pending_limit.borrow_mut().take();
         self.spend(combos.len() as u64)?;
         // 2. Aggregation.
@@ -665,7 +752,8 @@ impl<'a> Engine<'a> {
             base = nb;
             wins = nw;
         }
-        // 4. Projection (+ ORDER BY keys).
+        // 4. Projection (+ ORDER BY keys, + the subtypes a flattening parent reads).
+        let want = self.want.borrow().get(&flatten::ptr(s)).cloned();
         let mut out: Vec<(Vec<V>, Vec<V>)> = Vec::with_capacity(base.len());
         let ob: &[SortItem] = if own_order && !skip_order {
             s.order_by.as_deref().unwrap_or_default()
@@ -677,8 +765,23 @@ impl<'a> Engine<'a> {
             cx.group = g.clone();
             cx.win = wins.get(i).cloned().flatten();
             let mut row = Vec::with_capacity(s.elist.len());
-            for it in &s.elist {
+            let mut subtypes: Vec<V> = Vec::new();
+            for (ci, it) in s.elist.iter().enumerate() {
                 row.push(self.expr(&it.expr, &mut cx)?);
+                if let Some(w) = &want {
+                    let keep = match w {
+                        Want::Any => ci == 0,
+                        Want::Bare(left) => {
+                            it.expr.op == tk::COLUMN
+                                && left.get(ci).cloned().flatten() == self.expr_coll(&it.expr)
+                        }
+                    };
+                    subtypes.push(V::Int(if keep {
+                        i64::from(self.subtype.get())
+                    } else {
+                        0
+                    }));
+                }
             }
             let mut keys = Vec::with_capacity(ob.len());
             for t in ob {
@@ -690,6 +793,7 @@ impl<'a> Engine<'a> {
                     keys.push(self.expr(&t.expr, &mut cx)?);
                 }
             }
+            row.extend(subtypes);
             out.push((keys, row));
         }
         // 5. DISTINCT.
@@ -730,19 +834,9 @@ impl<'a> Engine<'a> {
         } else {
             rows_out = out.into_iter().map(|(_, r)| r).collect();
         }
-        // Other join orders carry through a plain projection only.
-        let plain = !is_agg
-            && win_exprs.is_empty()
-            && !(s.distinct || s.flags & sf::DISTINCT != 0)
-            && ob.is_empty()
-            && (s.limit.is_none() || !own_order);
-        if !plain || ordered {
-            alts.clear();
-        }
         let mut rows = Rows {
             rows: std::mem::take(&mut rows_out),
             ordered,
-            alts,
         };
         if own_order {
             self.apply_limit(s, outer, &mut rows)?;
@@ -772,12 +866,16 @@ impl<'a> Engine<'a> {
             !w.is_empty()
         };
         let parent_agg = parent.group_by.is_some() || parent.flags & sf::AGGREGATE != 0;
+        // A parent running without its LIMIT (itself merged into an outer ORDER BY).
+        let parent_limit = (parent.limit.is_some()
+            && !self.no_limit.borrow().contains(&flatten::ptr(parent)))
+            || self.limit_one.borrow().contains(&flatten::ptr(parent));
         let parent_distinct = parent.distinct || parent.flags & sf::DISTINCT != 0;
         if sub.limit.is_none()
             || parent.order_by.is_none()
             || has_win(parent)
             || has_win(sub)
-            || parent.limit.is_some()
+            || parent_limit
             || sub.offset.is_some()
             || !self.own_order_now.get()
             || sub.src.is_empty()
@@ -855,14 +953,9 @@ impl<'a> Engine<'a> {
 
     // ------------------------------------------------------------------ FROM / WHERE
 
-    /// The joined rows of a SELECT's FROM clause that pass its WHERE clause, whether their
-    /// order is certain, and the other orders the query planner may choose (see [`Rows::alts`]).
-    #[allow(clippy::type_complexity)]
-    fn joined_rows(
-        &self,
-        s: &Select,
-        outer: &Cx,
-    ) -> Result<(Vec<Vec<Frame>>, bool, Vec<Vec<usize>>), Error> {
+    /// The joined rows of a SELECT's FROM clause that pass its WHERE clause (plain nested
+    /// loops in FROM order), and whether their order is certainly the query planner's.
+    fn joined_rows(&self, s: &Select, outer: &Cx) -> Result<(Vec<Vec<Frame>>, bool), Error> {
         let mut on_terms: HashMap<i32, Vec<&Expr>> = HashMap::new();
         let mut filters: Vec<&Expr> = Vec::new();
         if let Some(w) = &s.where_ {
@@ -872,16 +965,12 @@ impl<'a> Engine<'a> {
         let mut combos: Vec<(Vec<Frame>, Vec<usize>)> = vec![(Vec::new(), Vec::new())];
         let mut multi = 0usize;
         let mut ordered = true;
-        let mut reorderable = s.src.len() <= 6;
         let mut prev_cursors: Vec<i32> = Vec::new();
         for it in &s.src {
             let outer_join = it.jointype & jt::LEFT != 0;
             let right_join = it.jointype & jt::RIGHT != 0;
             let ons = on_terms.get(&it.cursor).cloned().unwrap_or_default();
             let correlated = it.func_args.is_some();
-            if outer_join || right_join || correlated {
-                reorderable = false;
-            }
             let mut fixed: Option<(Rc<Vec<SrcRow>>, bool)> = None;
             if !correlated {
                 let cx = outer.with_frames(&[]);
@@ -1003,8 +1092,7 @@ impl<'a> Engine<'a> {
             combos = next;
         }
         let mut out = Vec::new();
-        let mut positions = Vec::new();
-        for (c, p) in combos {
+        for (c, _) in combos {
             let mut cx = outer.with_frames(&c);
             let mut ok = true;
             for t in &filters {
@@ -1015,42 +1103,12 @@ impl<'a> Engine<'a> {
             }
             if ok {
                 out.push(c);
-                positions.push(p);
             }
         }
-        let mut alts = Vec::new();
         if multi > 1 {
-            if ordered && reorderable {
-                // Inner joins of sources whose own order is certain: SQLite may nest the
-                // loops in any order; within each loop the rows keep their order (an
-                // automatic index only serves equality constraints, whose matches keep
-                // rowid order). Each nesting orders the rows lexicographically.
-                let n = s.src.len();
-                let mut perm: Vec<usize> = (0..n).collect();
-                loop {
-                    let mut idx: Vec<usize> = (0..out.len()).collect();
-                    idx.sort_by(|&a, &b| {
-                        for &item in &perm {
-                            let x = positions.get(a).and_then(|p| p.get(item)).copied();
-                            let y = positions.get(b).and_then(|p| p.get(item)).copied();
-                            match x.cmp(&y) {
-                                Ordering::Equal => {}
-                                o => return o,
-                            }
-                        }
-                        Ordering::Equal
-                    });
-                    if !alts.contains(&idx) {
-                        alts.push(idx);
-                    }
-                    if !next_permutation(&mut perm) {
-                        break;
-                    }
-                }
-            }
             ordered = false;
         }
-        Ok((out, ordered, alts))
+        Ok((out, ordered))
     }
 
     /// The rows of one FROM item (and whether their order is certain).
@@ -1083,16 +1141,31 @@ impl<'a> Engine<'a> {
                 && (parent.order_by.is_some() || parent.src.len() > 1);
             // A subquery with LIMIT that the query flattener merges into an outer query with
             // ORDER BY: all its rows, the LIMIT applied after the outer ORDER BY.
+            let flat = self.is_flattened(sub);
+            if flat {
+                self.st_slots
+                    .borrow_mut()
+                    .insert(it.cursor, Slot::After(sub.elist.len()));
+            }
             if self.limit_flattened(sub, parent) {
-                let mut all = (**sub).clone();
-                let le = all.limit.take();
+                // The subquery runs without its LIMIT (the same tree, so that the plan still
+                // knows its nested subqueries).
+                if flat {
+                    self.want_subtypes(sub, false);
+                }
+                self.no_limit.borrow_mut().insert(flatten::ptr(sub));
                 self.skip_order.set(drop);
-                let r = self.select_in(&all, cx)?;
-                *self.pending_limit.borrow_mut() = le;
+                let r = self.select_in(sub, cx);
+                self.no_limit.borrow_mut().remove(&flatten::ptr(sub));
+                let r = r?;
+                *self.pending_limit.borrow_mut() = sub.limit.clone();
                 return Ok((
                     r.rows.into_iter().map(|row| (0, Rc::new(row))).collect(),
                     r.ordered,
                 ));
+            }
+            if flat {
+                self.want_subtypes(sub, false);
             }
             self.skip_order.set(drop);
             let r = self.select_in(sub, cx)?;
@@ -1121,6 +1194,12 @@ impl<'a> Engine<'a> {
             let mut argv = Vec::new();
             for a in it.func_args.iter().flatten() {
                 argv.push(self.expr(a, &mut c)?);
+            }
+            if matches!(
+                name.to_ascii_lowercase().as_str(),
+                "json_each" | "json_tree" | "jsonb_each" | "jsonb_tree"
+            ) {
+                self.st_slots.borrow_mut().insert(it.cursor, Slot::Each);
             }
             return Ok((self.tvf_rows(t, &name, &argv)?, true));
         }
@@ -2209,7 +2288,6 @@ impl<'a> Engine<'a> {
         Ok(Rows {
             rows: out,
             ordered,
-            alts: Vec::new(),
         })
     }
 
@@ -2945,9 +3023,20 @@ impl<'a> Engine<'a> {
     /// the operators that pass a value through keep one, everything else has none).
     fn expr(&self, e: &Expr, cx: &mut Cx) -> Result<V, Error> {
         let v = self.expr_inner(e, cx)?;
+        // OP_Cast to TEXT (or BLOB) keeps MEM_Subtype; a numeric conversion clears it.
+        if e.op == tk::CAST_E && !matches!(v, V::Text(_)) {
+            self.subtype.set(0);
+        }
         if !matches!(
             e.op,
-            tk::FUNCTION | tk::AGG_FUNCTION | tk::COLLATE_E | tk::UPLUS | tk::CASE_E | tk::COLUMN
+            tk::FUNCTION
+                | tk::AGG_FUNCTION
+                | tk::COLLATE_E
+                | tk::UPLUS
+                | tk::CASE_E
+                | tk::COLUMN
+                | tk::SELECT_E
+                | tk::CAST_E
         ) {
             self.subtype.set(0);
         }
@@ -2978,19 +3067,24 @@ impl<'a> Engine<'a> {
                 };
                 let v = self.lookup(cx, c.cursor, c.icol)?;
                 // json_each/json_tree rows carry the subtype of their `value` column after
-                // the declared columns (`jsonEachColumn` sets it on arrays and objects).
-                let st = if c.icol == 1 {
-                    cx.frames
-                        .iter()
-                        .rev()
-                        .find(|f| f.cursor == c.cursor)
-                        .and_then(|f| f.vals.as_ref())
-                        .and_then(|v| v.get(json::EACH_SUBTYPE_SLOT).cloned())
-                        .map(|x| x.as_int() as u8)
-                        .unwrap_or(0)
-                } else {
-                    0
+                // the declared columns (`jsonEachColumn` sets it on arrays and objects); rows
+                // of a flattened subquery carry their result columns' subtypes.
+                let slot = match self.st_slots.borrow().get(&c.cursor) {
+                    Some(Slot::Each) if c.icol == 1 => Some(json::EACH_SUBTYPE_SLOT),
+                    Some(Slot::After(n)) => usize::try_from(c.icol).ok().map(|i| n + i),
+                    _ => None,
                 };
+                let st = slot
+                    .and_then(|k| {
+                        cx.frames
+                            .iter()
+                            .rev()
+                            .find(|f| f.cursor == c.cursor)
+                            .and_then(|f| f.vals.as_ref())
+                            .and_then(|v| v.get(k).cloned())
+                    })
+                    .map(|x| x.as_int() as u8)
+                    .unwrap_or(0);
                 self.subtype.set(st);
                 Ok(v)
             }
@@ -3164,6 +3258,9 @@ impl<'a> Engine<'a> {
                 let Some(s) = &e.select else {
                     return Ok(V::Null);
                 };
+                if s.limit.is_none() {
+                    self.limit_one.borrow_mut().insert(flatten::ptr(s));
+                }
                 let r = self.subquery(s, cx)?;
                 Ok(V::Int(i64::from(!r.rows.is_empty())))
             }
@@ -3171,18 +3268,52 @@ impl<'a> Engine<'a> {
                 let Some(s) = &e.select else {
                     return Ok(V::Null);
                 };
+                // sqlite3CodeSubselect (SRT_Mem): the value keeps its subtype unless the
+                // expression could produce one itself (then OP_ClrSubtype). A compound other
+                // than UNION ALL or a DISTINCT goes through an ephemeral table.
+                let keeps = s.elist.first().is_some_and(|it| !flatten::can_return_subtype(&it.expr))
+                    && !self.plan.borrow().as_ref().is_some_and(|p| p.sorted.contains(&flatten::ptr(s)))
+                    && flatten::arms(s).iter().all(|a| !a.distinct && a.flags & sf::DISTINCT == 0)
+                    && (flatten::arms(s).iter().skip(1).all(|a| a.op == tk::ALL)
+                        || (s.op == tk::UNION
+                            && s.order_by.is_none()
+                            && s.offset.is_none()
+                            && s.limit.as_ref().is_none_or(is_int_one)
+                            && flatten::arms(s)
+                                .iter()
+                                .skip(1)
+                                .all(|a| a.op == tk::ALL || a.op == tk::UNION)));
+                let ncol = s.elist.len();
+                if ncol != 1 {
+                    return Err(runtime(format!(
+                        "sub-select returns {ncol} columns - expected 1"
+                    )));
+                }
+                if s.limit.is_none() {
+                    self.limit_one.borrow_mut().insert(flatten::ptr(s));
+                }
+                if keeps {
+                    self.want_subtypes(s, true);
+                }
                 let r = self.subquery(s, cx)?;
                 if r.rows.len() > 1 && !r.ordered {
-                    let first = r.rows.first();
-                    if r.rows.iter().any(|x| Some(x) != first) {
+                    let first = r.rows.first().map(|x| x.get(..ncol));
+                    if r.rows.iter().any(|x| Some(x.get(..ncol)) != first) {
                         self.mark_uncertain("a scalar subquery over rows in planner order");
                     }
                 }
-                Ok(r.rows
-                    .into_iter()
-                    .next()
-                    .and_then(|row| row.into_iter().next())
-                    .unwrap_or(V::Null))
+                let row = r.rows.into_iter().next();
+                let st = if keeps {
+                    row.as_ref()
+                        .and_then(|x| x.get(ncol))
+                        .map(|x| x.as_int() as u8)
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+                let v = row.and_then(|x| x.into_iter().next()).unwrap_or(V::Null);
+                self.subtype.set(st);
+                Ok(v)
             }
             tk::CASE_E => {
                 let list = e.list.as_deref().unwrap_or_default();
@@ -3581,6 +3712,8 @@ impl<'a> Engine<'a> {
     fn function(&self, e: &Expr, cx: &mut Cx) -> Result<V, Error> {
         if e.has(ep::WIN_FUNC) && e.win.as_ref().is_some_and(|w| w.frame_type != tk::FILTER) {
             let key = e as *const Expr as usize;
+            // Window results come back from the window's ephemeral table: no subtype.
+            self.subtype.set(0);
             return match cx.win.as_ref().and_then(|m| m.get(&key)) {
                 Some(v) => Ok(v.clone()),
                 None => Err(internal("a window function outside its SELECT")),
@@ -3681,7 +3814,30 @@ impl<'a> Engine<'a> {
             }
             Coll::Binary
         };
-        func::scalar(self, &name, &vals, e.has(ep::INFIX_FUNC), coll)
+        let r = func::scalar(self, &name, &vals, e.has(ep::INFIX_FUNC), coll)?;
+        // nullif() and the scalar min()/max() return an argument (`sqlite3_result_value`
+        // copies its subtype).
+        let from = match name.as_str() {
+            "nullif" if !r.is_null() => Some(0),
+            "max" | "min" if !vals.iter().any(V::is_null) => {
+                let c = coll();
+                let mut best = 0usize;
+                for i in 1..vals.len() {
+                    let (Some(b), Some(x)) = (vals.get(best), vals.get(i)) else {
+                        break;
+                    };
+                    let o = mem_compare(b, x, c);
+                    if (name == "min" && o != Ordering::Less) || (name == "max" && o == Ordering::Less) {
+                        best = i;
+                    }
+                }
+                Some(best)
+            }
+            _ => None,
+        };
+        self.subtype
+            .set(from.and_then(|i| subs.get(i).copied()).unwrap_or(0));
+        Ok(r)
     }
 
     /// An aggregate over the rows of `cxs` (one context per row).
@@ -3763,9 +3919,37 @@ impl<'a> Engine<'a> {
             self.subtype.set(st);
             return Ok(v);
         }
+        // min()/max() keep the chosen row's value with its subtype (minMaxFinalize:
+        // sqlite3_result_value).
+        let mut st = 0u8;
+        if matches!(name.as_str(), "min" | "max") && args.len() == 1 {
+            let mut best: Option<(&V, u8)> = None;
+            for (a, s) in &argrows {
+                let Some(v) = a.first() else { continue };
+                if v.is_null() {
+                    continue;
+                }
+                let take = match best {
+                    None => true,
+                    Some((b, _)) => {
+                        let c = mem_compare(b, v, coll);
+                        if name == "max" {
+                            c == Ordering::Less
+                        } else {
+                            c == Ordering::Greater
+                        }
+                    }
+                };
+                if take {
+                    best = Some((v, s.first().copied().unwrap_or(0)));
+                }
+            }
+            st = best.map(|b| b.1).unwrap_or(0);
+        }
         let plain: Vec<Vec<V>> = argrows.into_iter().map(|(a, _)| a).collect();
-        self.subtype.set(0);
-        func::aggregate(&name, args.len(), &plain, coll)
+        let r = func::aggregate(&name, args.len(), &plain, coll);
+        self.subtype.set(st);
+        r
     }
 
     // ------------------------------------------------------------------ affinity / collation
@@ -3872,6 +4056,15 @@ fn restore(map: &RefCell<HashMap<i32, Vec<SrcRow>>>, cursor: i32, prev: Option<V
         None => {
             m.remove(&cursor);
         }
+    }
+}
+
+/// `sqlite3ExprIsInteger(e) && value == 1`.
+fn is_int_one(e: &Expr) -> bool {
+    match e.op {
+        tk::INTEGER => matches!(int_literal(e), V::Int(1)),
+        tk::UPLUS => e.left.as_deref().is_some_and(is_int_one),
+        _ => false,
     }
 }
 
@@ -4063,30 +4256,6 @@ fn window_value_sensitive(e: &Expr, w: &Window) -> bool {
         }
         _ => order_sensitive(e) || w.frame_type == tk::ROWS,
     }
-}
-
-/// The next permutation in lexicographic order (false after the last).
-fn next_permutation(p: &mut [usize]) -> bool {
-    let n = p.len();
-    if n < 2 {
-        return false;
-    }
-    let mut i = n - 1;
-    while i > 0 && p.get(i - 1) >= p.get(i) {
-        i -= 1;
-    }
-    if i == 0 {
-        return false;
-    }
-    let mut j = n - 1;
-    while p.get(j) <= p.get(i - 1) {
-        j -= 1;
-    }
-    p.swap(i - 1, j);
-    if let Some(tail) = p.get_mut(i..) {
-        tail.reverse();
-    }
-    true
 }
 
 /// Three-valued AND / OR.

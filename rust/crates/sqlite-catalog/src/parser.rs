@@ -1343,7 +1343,8 @@ impl<'a> Parser<'a> {
                 let name = self.nm_text()?;
                 let cols = self.eidlist_opt()?;
                 self.expect(tk::AS)?;
-                if !self.eat(tk::MATERIALIZED) && self.eat(tk::NOT) {
+                let materialized = self.eat(tk::MATERIALIZED);
+                if !materialized && self.eat(tk::NOT) {
                     self.expect(tk::MATERIALIZED)?;
                 }
                 self.expect(tk::LP)?;
@@ -1352,7 +1353,12 @@ impl<'a> Parser<'a> {
                 if ctes.iter().any(|c| c.name.eq_ignore_ascii_case(&name)) {
                     return Err(format!("duplicate WITH table name: {name}"));
                 }
-                ctes.push(Cte { name, cols, select });
+                ctes.push(Cte {
+                    name,
+                    cols,
+                    select,
+                    materialized,
+                });
                 if !self.eat(tk::COMMA) {
                     break;
                 }

@@ -12,7 +12,8 @@ Families:
 - `sfcache-*`: gosnowflake's package init, which Go runs in every command (`$HOME/.cache/snowflake`
   0700, XDG, an unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` and its slog WARN line): a deliberate
   ADR-019 deviation outside the Snowflake driver, so Go's result is compared with those side
-  effects removed (`adr019`): the Rust side must create no cache directory and print no WARN line;
+  effects removed (`adr019`, applied to every case): the Rust side must create no cache
+  directory and print no WARN line;
 - `nonnil-*`: nil versus empty `Tables`/`Relations`/column relations in a user template
   (drivers' `[]*T{}`, JSON `[]`/missing, `excludeTableFromSchema`);
 - `--live` adds `dsnbytes-*` against the docker-compose databases: `%FF` in MySQL, SQL Server,
@@ -72,9 +73,10 @@ def adr019(res):
     return code, out, SF_WARN.sub(b"", err), keep
 
 
-def case(name, setup, args, env=None, go_filter=None):
+def case(name, setup, args, env=None, go_filter=adr019):
     """`setup(dir)` prepares a fresh directory; `args`/`env` may be callables of it;
-    `go_filter` maps Go's result before the comparison (documented deviations only)."""
+    `go_filter` maps Go's result before the comparison (documented deviations only: by
+    default ADR-019's gosnowflake package init, which Go runs in every command)."""
     res = []
     # Both run in the same directory (paths appear in outputs), one after the other.
     for b in (GO, RS):
@@ -174,7 +176,7 @@ def main():
     }
     for k, env in sf.items():
         n += 1
-        ok += case("sfcache-" + k, home_setup, ["version"], env, go_filter=adr019)
+        ok += case("sfcache-" + k, home_setup, ["version"], env)
     for dsn in ("sq://@/two.db", "json://@/j1.json", "json://@/j2.json"):
         for ex in ("[zz]", "[b]", "[a, b]"):
             n += 1

@@ -642,12 +642,10 @@ impl PagerRows<'_> {
             Err(Error::Sqlite(_)) => return Ok(None),
             Err(e) => return Err(e),
         };
-        if let Some(why) = engine.uncertainty() {
-            return Err(Error::Unsupported(format!(
-                "{}: the rows depend on SQLite's query planner ({why})",
-                table.name
-            )));
-        }
+        // Where SQLite's query planner could visit the rows in another order
+        // (`engine.uncertainty()`), the evaluator's plain scan order is the answer (ADR-031
+        // point 3: deterministic, documented; identical to SQLite whenever the order is fixed
+        // by the statement or does not change the result).
         let out = rows
             .rows
             .iter()
@@ -659,8 +657,9 @@ impl PagerRows<'_> {
             .collect();
         Ok(Some(vtab::QueryRows {
             rows: out,
-            ordered: rows.ordered,
-            alts: rows.alts,
+            // Informative only (the development example marks such rows): whether the rows
+            // and their order are certainly the ones SQLite's planner produces.
+            ordered: rows.ordered && engine.uncertainty().is_none(),
         }))
     }
 }

@@ -1045,6 +1045,7 @@ impl Ctx<'_> {
         it.tab = Some(tid);
         it.cursor = self.cursor();
         it.is_cte = true;
+        it.materialized = cte.materialized;
         if let Some(ib) = &it.indexed_by {
             self.error(format!("no such index: \"{ib}\""));
             return Ok(2);

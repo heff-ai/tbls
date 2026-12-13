@@ -29,23 +29,23 @@
 ],
 [
 "expr07",
-"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((CAST(-1.5 AS INTEGER))) = 'integer' AND ((CAST(-1.5 AS INTEGER))) IS -1) THEN 100 WHEN NOT (typeof((CAST(1e19 AS INTEGER))) = 'integer' AND ((CAST(1e19 AS INTEGER))) IS 9223372036854775807) THEN 101 WHEN NOT (typeof((CAST('12' AS VARCHAR))) = 'text' AND ((CAST('12' AS VARCHAR))) IS '12') THEN 102 WHEN NOT (typeof((CAST(12 AS FLOATING))) = 'real' AND ((CAST(12 AS FLOATING))) IS 12.0) THEN 103 WHEN NOT (typeof((CAST('0x1A' AS INTEGER))) = 'integer' AND ((CAST('0x1A' AS INTEGER))) IS 0) THEN 104 WHEN NOT (typeof((CAST(NULL AS TEXT))) = 'null' AND ((CAST(NULL AS TEXT))) IS NULL) THEN 105 WHEN NOT (typeof((CAST('  5  ' AS NUMERIC))) = 'integer' AND ((CAST('  5  ' AS NUMERIC))) IS 5) THEN 106 WHEN NOT (typeof((CAST('5.0' AS NUMERIC))) = 'integer' AND ((CAST('5.0' AS NUMERIC))) IS 5) THEN 107 WHEN NOT (typeof((CAST('-0' AS NUMERIC))) = 'integer' AND ((CAST('-0' AS NUMERIC))) IS 0) THEN 108 WHEN NOT (typeof((CAST('1e-400' AS REAL))) = 'real' AND ((CAST('1e-400' AS REAL))) IS 0.0) THEN 109 WHEN NOT (typeof((CAST('12.5' AS INT))) = 'integer' AND ((CAST('12.5' AS INT))) IS 12) THEN 110 WHEN NOT (typeof((CAST(x'31' AS TEXT))) = 'text' AND ((CAST(x'31' AS TEXT))) IS '1') THEN 111 WHEN NOT (typeof((CAST(5 AS whatever))) = 'integer' AND ((CAST(5 AS whatever))) IS 5) THEN 112 WHEN NOT (typeof(('abc' LIKE 'A%')) = 'integer' AND (('abc' LIKE 'A%')) IS 1) THEN 113 WHEN NOT (typeof(('abc' LIKE 'a_c')) = 'integer' AND (('abc' LIKE 'a_c')) IS 1) THEN 114 WHEN NOT (typeof(('a_c' LIKE 'a\\_c' ESCAPE '\\')) = 'integer' AND (('a_c' LIKE 'a\\_c' ESCAPE '\\')) IS 1) THEN 115 WHEN NOT (typeof(('abc' NOT LIKE '%d')) = 'integer' AND (('abc' NOT LIKE '%d')) IS 1) THEN 116 WHEN NOT (typeof(('ÄB' LIKE 'äb')) = 'integer' AND (('ÄB' LIKE 'äb')) IS 0) THEN 117 WHEN NOT (typeof(('abc' GLOB 'a*')) = 'integer' AND (('abc' GLOB 'a*')) IS 1) THEN 118 WHEN NOT (typeof(('abc' GLOB '[a-c]bc')) = 'integer' AND (('abc' GLOB '[a-c]bc')) IS 1) THEN 119 ELSE 4 END AS v"
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((CAST(-1.5 AS INTEGER))) = 'integer' AND ((CAST(-1.5 AS INTEGER))) IS -1) THEN 100 WHEN NOT (typeof((CAST(1e19 AS INTEGER))) = 'integer' AND ((CAST(1e19 AS INTEGER))) IS 9223372036854775807) THEN 101 WHEN NOT (typeof((CAST('12' AS VARCHAR))) = 'text' AND ((CAST('12' AS VARCHAR))) IS '12') THEN 102 WHEN NOT (typeof((CAST(12 AS FLOATING))) = 'real' AND ((CAST(12 AS FLOATING))) IS 12.0) THEN 103 WHEN NOT (typeof((CAST('0x1A' AS INTEGER))) = 'integer' AND ((CAST('0x1A' AS INTEGER))) IS 0) THEN 104 WHEN NOT (typeof((CAST(NULL AS TEXT))) = 'null' AND ((CAST(NULL AS TEXT))) IS NULL) THEN 105 WHEN NOT (typeof((CAST('  5  ' AS NUMERIC))) = 'integer' AND ((CAST('  5  ' AS NUMERIC))) IS 5) THEN 106 WHEN NOT (typeof((CAST('5.0' AS NUMERIC))) = 'integer' AND ((CAST('5.0' AS NUMERIC))) IS 5) THEN 107 WHEN NOT (typeof((CAST('-0' AS NUMERIC))) = 'integer' AND ((CAST('-0' AS NUMERIC))) IS 0) THEN 108 WHEN NOT (typeof((CAST('1e-400' AS REAL))) = 'real' AND ((CAST('1e-400' AS REAL))) IS 0.0) THEN 109 WHEN NOT (typeof((CAST('12.5' AS INT))) = 'integer' AND ((CAST('12.5' AS INT))) IS 12) THEN 110 WHEN NOT (typeof((CAST(x'31' AS TEXT))) = 'text' AND ((CAST(x'31' AS TEXT))) IS '1') THEN 111 WHEN NOT (typeof((CAST(5 AS whatever))) = 'integer' AND ((CAST(5 AS whatever))) IS 5) THEN 112 WHEN NOT (typeof(('abc' LIKE 'A%')) = 'integer' AND (('abc' LIKE 'A%')) IS 1) THEN 113 WHEN NOT (typeof(('abc' LIKE 'a_c')) = 'integer' AND (('abc' LIKE 'a_c')) IS 1) THEN 114 WHEN NOT (typeof(('a_c' LIKE 'a\\_c' ESCAPE '\\')) = 'integer' AND (('a_c' LIKE 'a\\_c' ESCAPE '\\')) IS 1) THEN 115 WHEN NOT (typeof(('abc' NOT LIKE '%d')) = 'integer' AND (('abc' NOT LIKE '%d')) IS 1) THEN 116 WHEN NOT (typeof(('\u00c4B' LIKE '\u00e4b')) = 'integer' AND (('\u00c4B' LIKE '\u00e4b')) IS 0) THEN 117 WHEN NOT (typeof(('abc' GLOB 'a*')) = 'integer' AND (('abc' GLOB 'a*')) IS 1) THEN 118 WHEN NOT (typeof(('abc' GLOB '[a-c]bc')) = 'integer' AND (('abc' GLOB '[a-c]bc')) IS 1) THEN 119 ELSE 4 END AS v"
 ],
 [
 "expr08",
-"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof(('abc' GLOB '[^a]*')) = 'integer' AND (('abc' GLOB '[^a]*')) IS 0) THEN 100 WHEN NOT (typeof(('a]' GLOB '*[]]')) = 'integer' AND (('a]' GLOB '*[]]')) IS 1) THEN 101 WHEN NOT (typeof(('x' LIKE NULL)) = 'null' AND (('x' LIKE NULL)) IS NULL) THEN 102 WHEN NOT (typeof((NULL LIKE 'x')) = 'null' AND ((NULL LIKE 'x')) IS NULL) THEN 103 WHEN NOT (typeof(('%' LIKE '%%')) = 'integer' AND (('%' LIKE '%%')) IS 1) THEN 104 WHEN NOT (typeof(('abc' LIKE 'abc%' ESCAPE 'c')) = 'integer' AND (('abc' LIKE 'abc%' ESCAPE 'c')) IS 0) THEN 105 WHEN NOT (typeof((like('a%','abc'))) = 'integer' AND ((like('a%','abc'))) IS 1) THEN 106 WHEN NOT (typeof((glob('*b*','abc'))) = 'integer' AND ((glob('*b*','abc'))) IS 1) THEN 107 WHEN NOT (typeof(('Hello' LIKE 'h%o')) = 'integer' AND (('Hello' LIKE 'h%o')) IS 1) THEN 108 WHEN NOT (typeof(('é' GLOB '?')) = 'integer' AND (('é' GLOB '?')) IS 1) THEN 109 WHEN NOT (typeof(('abc' LIKE '%B%')) = 'integer' AND (('abc' LIKE '%B%')) IS 1) THEN 110 WHEN NOT (typeof(('a%b' LIKE 'a%%b' ESCAPE '%')) = 'integer' AND (('a%b' LIKE 'a%%b' ESCAPE '%')) IS 1) THEN 111 WHEN NOT (typeof(('aXb' GLOB 'a[X-Z]b')) = 'integer' AND (('aXb' GLOB 'a[X-Z]b')) IS 1) THEN 112 WHEN NOT (typeof(('a-b' GLOB 'a[-]b')) = 'integer' AND (('a-b' GLOB 'a[-]b')) IS 1) THEN 113 WHEN NOT (typeof((abs(-4))) = 'integer' AND ((abs(-4))) IS 4) THEN 114 WHEN NOT (typeof((abs('-4.5'))) = 'real' AND ((abs('-4.5'))) IS 4.5) THEN 115 WHEN NOT (typeof((abs(NULL))) = 'null' AND ((abs(NULL))) IS NULL) THEN 116 WHEN NOT (typeof((abs('x'))) = 'real' AND ((abs('x'))) IS 0.0) THEN 117 WHEN NOT (typeof((abs(-0.0))) = 'real' AND ((abs(-0.0))) IS 0.0) THEN 118 WHEN NOT (typeof((char(72,105))) = 'text' AND ((char(72,105))) IS 'Hi') THEN 119 ELSE 4 END AS v"
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof(('abc' GLOB '[^a]*')) = 'integer' AND (('abc' GLOB '[^a]*')) IS 0) THEN 100 WHEN NOT (typeof(('a]' GLOB '*[]]')) = 'integer' AND (('a]' GLOB '*[]]')) IS 1) THEN 101 WHEN NOT (typeof(('x' LIKE NULL)) = 'null' AND (('x' LIKE NULL)) IS NULL) THEN 102 WHEN NOT (typeof((NULL LIKE 'x')) = 'null' AND ((NULL LIKE 'x')) IS NULL) THEN 103 WHEN NOT (typeof(('%' LIKE '%%')) = 'integer' AND (('%' LIKE '%%')) IS 1) THEN 104 WHEN NOT (typeof(('abc' LIKE 'abc%' ESCAPE 'c')) = 'integer' AND (('abc' LIKE 'abc%' ESCAPE 'c')) IS 0) THEN 105 WHEN NOT (typeof((like('a%','abc'))) = 'integer' AND ((like('a%','abc'))) IS 1) THEN 106 WHEN NOT (typeof((glob('*b*','abc'))) = 'integer' AND ((glob('*b*','abc'))) IS 1) THEN 107 WHEN NOT (typeof(('Hello' LIKE 'h%o')) = 'integer' AND (('Hello' LIKE 'h%o')) IS 1) THEN 108 WHEN NOT (typeof(('\u00e9' GLOB '?')) = 'integer' AND (('\u00e9' GLOB '?')) IS 1) THEN 109 WHEN NOT (typeof(('abc' LIKE '%B%')) = 'integer' AND (('abc' LIKE '%B%')) IS 1) THEN 110 WHEN NOT (typeof(('a%b' LIKE 'a%%b' ESCAPE '%')) = 'integer' AND (('a%b' LIKE 'a%%b' ESCAPE '%')) IS 1) THEN 111 WHEN NOT (typeof(('aXb' GLOB 'a[X-Z]b')) = 'integer' AND (('aXb' GLOB 'a[X-Z]b')) IS 1) THEN 112 WHEN NOT (typeof(('a-b' GLOB 'a[-]b')) = 'integer' AND (('a-b' GLOB 'a[-]b')) IS 1) THEN 113 WHEN NOT (typeof((abs(-4))) = 'integer' AND ((abs(-4))) IS 4) THEN 114 WHEN NOT (typeof((abs('-4.5'))) = 'real' AND ((abs('-4.5'))) IS 4.5) THEN 115 WHEN NOT (typeof((abs(NULL))) = 'null' AND ((abs(NULL))) IS NULL) THEN 116 WHEN NOT (typeof((abs('x'))) = 'real' AND ((abs('x'))) IS 0.0) THEN 117 WHEN NOT (typeof((abs(-0.0))) = 'real' AND ((abs(-0.0))) IS 0.0) THEN 118 WHEN NOT (typeof((char(72,105))) = 'text' AND ((char(72,105))) IS 'Hi') THEN 119 ELSE 4 END AS v"
 ],
 [
 "expr09",
-"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((char(-1))) = 'text' AND ((char(-1))) IS '�') THEN 100 WHEN NOT (typeof((char(1114112))) = 'text' AND ((char(1114112))) IS '�') THEN 101 WHEN NOT (typeof((char(233, 0x1F600))) = 'text' AND ((char(233, 0x1F600))) IS 'é😀') THEN 102 WHEN NOT (typeof((coalesce(NULL,NULL,3))) = 'integer' AND ((coalesce(NULL,NULL,3))) IS 3) THEN 103 WHEN NOT (typeof((concat('a',NULL,1))) = 'text' AND ((concat('a',NULL,1))) IS 'a1') THEN 104 WHEN NOT (typeof((concat_ws('-', 'a', NULL, 'b'))) = 'text' AND ((concat_ws('-', 'a', NULL, 'b'))) IS 'a-b') THEN 105 WHEN NOT (typeof((concat_ws(NULL,'a'))) = 'null' AND ((concat_ws(NULL,'a'))) IS NULL) THEN 106 WHEN NOT (typeof((concat(NULL))) = 'text' AND ((concat(NULL))) IS '') THEN 107 WHEN NOT (typeof((hex('abc'))) = 'text' AND ((hex('abc'))) IS '616263') THEN 108 WHEN NOT (typeof((hex(12))) = 'text' AND ((hex(12))) IS '3132') THEN 109 WHEN NOT (typeof((hex(1.5))) = 'text' AND ((hex(1.5))) IS '312E35') THEN 110 WHEN NOT (typeof((hex(x'00ff'))) = 'text' AND ((hex(x'00ff'))) IS '00FF') THEN 111 WHEN NOT (typeof((hex(NULL))) = 'text' AND ((hex(NULL))) IS '') THEN 112 WHEN NOT (typeof((ifnull(NULL,'x'))) = 'text' AND ((ifnull(NULL,'x'))) IS 'x') THEN 113 WHEN NOT (typeof((iif(1,'a','b'))) = 'text' AND ((iif(1,'a','b'))) IS 'a') THEN 114 WHEN NOT (typeof((iif(0,'a'))) = 'null' AND ((iif(0,'a'))) IS NULL) THEN 115 WHEN NOT (typeof((if(0,1,0,2,3))) = 'integer' AND ((if(0,1,0,2,3))) IS 3) THEN 116 WHEN NOT (typeof((instr('hello','l'))) = 'integer' AND ((instr('hello','l'))) IS 3) THEN 117 WHEN NOT (typeof((instr('hello','z'))) = 'integer' AND ((instr('hello','z'))) IS 0) THEN 118 WHEN NOT (typeof((instr('héllo','l'))) = 'integer' AND ((instr('héllo','l'))) IS 3) THEN 119 ELSE 4 END AS v"
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((char(-1))) = 'text' AND ((char(-1))) IS '\ufffd') THEN 100 WHEN NOT (typeof((char(1114112))) = 'text' AND ((char(1114112))) IS '\ufffd') THEN 101 WHEN NOT (typeof((char(233, 0x1F600))) = 'text' AND ((char(233, 0x1F600))) IS '\u00e9\ud83d\ude00') THEN 102 WHEN NOT (typeof((coalesce(NULL,NULL,3))) = 'integer' AND ((coalesce(NULL,NULL,3))) IS 3) THEN 103 WHEN NOT (typeof((concat('a',NULL,1))) = 'text' AND ((concat('a',NULL,1))) IS 'a1') THEN 104 WHEN NOT (typeof((concat_ws('-', 'a', NULL, 'b'))) = 'text' AND ((concat_ws('-', 'a', NULL, 'b'))) IS 'a-b') THEN 105 WHEN NOT (typeof((concat_ws(NULL,'a'))) = 'null' AND ((concat_ws(NULL,'a'))) IS NULL) THEN 106 WHEN NOT (typeof((concat(NULL))) = 'text' AND ((concat(NULL))) IS '') THEN 107 WHEN NOT (typeof((hex('abc'))) = 'text' AND ((hex('abc'))) IS '616263') THEN 108 WHEN NOT (typeof((hex(12))) = 'text' AND ((hex(12))) IS '3132') THEN 109 WHEN NOT (typeof((hex(1.5))) = 'text' AND ((hex(1.5))) IS '312E35') THEN 110 WHEN NOT (typeof((hex(x'00ff'))) = 'text' AND ((hex(x'00ff'))) IS '00FF') THEN 111 WHEN NOT (typeof((hex(NULL))) = 'text' AND ((hex(NULL))) IS '') THEN 112 WHEN NOT (typeof((ifnull(NULL,'x'))) = 'text' AND ((ifnull(NULL,'x'))) IS 'x') THEN 113 WHEN NOT (typeof((iif(1,'a','b'))) = 'text' AND ((iif(1,'a','b'))) IS 'a') THEN 114 WHEN NOT (typeof((iif(0,'a'))) = 'null' AND ((iif(0,'a'))) IS NULL) THEN 115 WHEN NOT (typeof((if(0,1,0,2,3))) = 'integer' AND ((if(0,1,0,2,3))) IS 3) THEN 116 WHEN NOT (typeof((instr('hello','l'))) = 'integer' AND ((instr('hello','l'))) IS 3) THEN 117 WHEN NOT (typeof((instr('hello','z'))) = 'integer' AND ((instr('hello','z'))) IS 0) THEN 118 WHEN NOT (typeof((instr('h\u00e9llo','l'))) = 'integer' AND ((instr('h\u00e9llo','l'))) IS 3) THEN 119 ELSE 4 END AS v"
 ],
 [
 "expr10",
-"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((instr(x'0102',x'02'))) = 'integer' AND ((instr(x'0102',x'02'))) IS 2) THEN 100 WHEN NOT (typeof((instr('abc',''))) = 'integer' AND ((instr('abc',''))) IS 1) THEN 101 WHEN NOT (typeof((instr(NULL,'a'))) = 'null' AND ((instr(NULL,'a'))) IS NULL) THEN 102 WHEN NOT (typeof((instr(12345, 34))) = 'integer' AND ((instr(12345, 34))) IS 3) THEN 103 WHEN NOT (typeof((length('héllo'))) = 'integer' AND ((length('héllo'))) IS 5) THEN 104 WHEN NOT (typeof((length(x'0001'))) = 'integer' AND ((length(x'0001'))) IS 2) THEN 105 WHEN NOT (typeof((length(12.5))) = 'integer' AND ((length(12.5))) IS 4) THEN 106 WHEN NOT (typeof((length(NULL))) = 'null' AND ((length(NULL))) IS NULL) THEN 107 WHEN NOT (typeof((length('a'||char(0)||'b'))) = 'integer' AND ((length('a'||char(0)||'b'))) IS 1) THEN 108 WHEN NOT (typeof((lower('ABC'))) = 'text' AND ((lower('ABC'))) IS 'abc') THEN 109 WHEN NOT (typeof((upper('abcé'))) = 'text' AND ((upper('abcé'))) IS 'ABCé') THEN 110 WHEN NOT (typeof((ltrim('  a '))) = 'text' AND ((ltrim('  a '))) IS 'a ') THEN 111 WHEN NOT (typeof((rtrim(' a  '))) = 'text' AND ((rtrim(' a  '))) IS ' a') THEN 112 WHEN NOT (typeof((trim('xxaxx','x'))) = 'text' AND ((trim('xxaxx','x'))) IS 'a') THEN 113 WHEN NOT (typeof((trim('abcba','ab'))) = 'text' AND ((trim('abcba','ab'))) IS 'c') THEN 114 WHEN NOT (typeof((trim(NULL))) = 'null' AND ((trim(NULL))) IS NULL) THEN 115 WHEN NOT (typeof((ltrim('ééa','é'))) = 'text' AND ((ltrim('ééa','é'))) IS 'a') THEN 116 WHEN NOT (typeof((trim('  a  ', NULL))) = 'null' AND ((trim('  a  ', NULL))) IS NULL) THEN 117 WHEN NOT (typeof((max(1,2,3))) = 'integer' AND ((max(1,2,3))) IS 3) THEN 118 WHEN NOT (typeof((max(1,'a'))) = 'text' AND ((max(1,'a'))) IS 'a') THEN 119 ELSE 4 END AS v"
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((instr(x'0102',x'02'))) = 'integer' AND ((instr(x'0102',x'02'))) IS 2) THEN 100 WHEN NOT (typeof((instr('abc',''))) = 'integer' AND ((instr('abc',''))) IS 1) THEN 101 WHEN NOT (typeof((instr(NULL,'a'))) = 'null' AND ((instr(NULL,'a'))) IS NULL) THEN 102 WHEN NOT (typeof((instr(12345, 34))) = 'integer' AND ((instr(12345, 34))) IS 3) THEN 103 WHEN NOT (typeof((length('h\u00e9llo'))) = 'integer' AND ((length('h\u00e9llo'))) IS 5) THEN 104 WHEN NOT (typeof((length(x'0001'))) = 'integer' AND ((length(x'0001'))) IS 2) THEN 105 WHEN NOT (typeof((length(12.5))) = 'integer' AND ((length(12.5))) IS 4) THEN 106 WHEN NOT (typeof((length(NULL))) = 'null' AND ((length(NULL))) IS NULL) THEN 107 WHEN NOT (typeof((length('a'||char(0)||'b'))) = 'integer' AND ((length('a'||char(0)||'b'))) IS 1) THEN 108 WHEN NOT (typeof((lower('ABC'))) = 'text' AND ((lower('ABC'))) IS 'abc') THEN 109 WHEN NOT (typeof((upper('abc\u00e9'))) = 'text' AND ((upper('abc\u00e9'))) IS 'ABC\u00e9') THEN 110 WHEN NOT (typeof((ltrim('  a '))) = 'text' AND ((ltrim('  a '))) IS 'a ') THEN 111 WHEN NOT (typeof((rtrim(' a  '))) = 'text' AND ((rtrim(' a  '))) IS ' a') THEN 112 WHEN NOT (typeof((trim('xxaxx','x'))) = 'text' AND ((trim('xxaxx','x'))) IS 'a') THEN 113 WHEN NOT (typeof((trim('abcba','ab'))) = 'text' AND ((trim('abcba','ab'))) IS 'c') THEN 114 WHEN NOT (typeof((trim(NULL))) = 'null' AND ((trim(NULL))) IS NULL) THEN 115 WHEN NOT (typeof((ltrim('\u00e9\u00e9a','\u00e9'))) = 'text' AND ((ltrim('\u00e9\u00e9a','\u00e9'))) IS 'a') THEN 116 WHEN NOT (typeof((trim('  a  ', NULL))) = 'null' AND ((trim('  a  ', NULL))) IS NULL) THEN 117 WHEN NOT (typeof((max(1,2,3))) = 'integer' AND ((max(1,2,3))) IS 3) THEN 118 WHEN NOT (typeof((max(1,'a'))) = 'text' AND ((max(1,'a'))) IS 'a') THEN 119 ELSE 4 END AS v"
 ],
 [
 "expr11",
-"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((max(1,NULL))) = 'null' AND ((max(1,NULL))) IS NULL) THEN 100 WHEN NOT (typeof((min(3,2.5,'1'))) = 'real' AND ((min(3,2.5,'1'))) IS 2.5) THEN 101 WHEN NOT (typeof((min('a','B'))) = 'text' AND ((min('a','B'))) IS 'B') THEN 102 WHEN NOT (typeof((max(x'00', 'zz', 99))) = 'blob' AND ((max(x'00', 'zz', 99))) IS X'00') THEN 103 WHEN NOT (typeof((nullif(1,1))) = 'null' AND ((nullif(1,1))) IS NULL) THEN 104 WHEN NOT (typeof((nullif(1,2))) = 'integer' AND ((nullif(1,2))) IS 1) THEN 105 WHEN NOT (typeof((nullif('a','A'))) = 'text' AND ((nullif('a','A'))) IS 'a') THEN 106 WHEN NOT (typeof((octet_length('é'))) = 'integer' AND ((octet_length('é'))) IS 2) THEN 107 WHEN NOT (typeof((octet_length(12))) = 'integer' AND ((octet_length(12))) IS 2) THEN 108 WHEN NOT (typeof((quote('it''s'))) = 'text' AND ((quote('it''s'))) IS '''it''''s''') THEN 109 WHEN NOT (typeof((quote(1.5))) = 'text' AND ((quote(1.5))) IS '1.5') THEN 110 WHEN NOT (typeof((quote(x'ab'))) = 'text' AND ((quote(x'ab'))) IS 'X''AB''') THEN 111 WHEN NOT (typeof((quote(NULL))) = 'text' AND ((quote(NULL))) IS 'NULL') THEN 112 WHEN NOT (typeof((quote(1e100))) = 'text' AND ((quote(1e100))) IS '1.0e+100') THEN 113 WHEN NOT (typeof((quote(0.1))) = 'text' AND ((quote(0.1))) IS '0.1') THEN 114 WHEN NOT (typeof((quote(-0.0))) = 'text' AND ((quote(-0.0))) IS '0.0') THEN 115 WHEN NOT (typeof((replace('hello','l','L'))) = 'text' AND ((replace('hello','l','L'))) IS 'heLLo') THEN 116 WHEN NOT (typeof((replace('abc','','x'))) = 'text' AND ((replace('abc','','x'))) IS 'abc') THEN 117 WHEN NOT (typeof((replace(NULL,'a','b'))) = 'null' AND ((replace(NULL,'a','b'))) IS NULL) THEN 118 WHEN NOT (typeof((replace(12345,3,'x'))) = 'text' AND ((replace(12345,3,'x'))) IS '12x45') THEN 119 ELSE 4 END AS v"
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((max(1,NULL))) = 'null' AND ((max(1,NULL))) IS NULL) THEN 100 WHEN NOT (typeof((min(3,2.5,'1'))) = 'real' AND ((min(3,2.5,'1'))) IS 2.5) THEN 101 WHEN NOT (typeof((min('a','B'))) = 'text' AND ((min('a','B'))) IS 'B') THEN 102 WHEN NOT (typeof((max(x'00', 'zz', 99))) = 'blob' AND ((max(x'00', 'zz', 99))) IS X'00') THEN 103 WHEN NOT (typeof((nullif(1,1))) = 'null' AND ((nullif(1,1))) IS NULL) THEN 104 WHEN NOT (typeof((nullif(1,2))) = 'integer' AND ((nullif(1,2))) IS 1) THEN 105 WHEN NOT (typeof((nullif('a','A'))) = 'text' AND ((nullif('a','A'))) IS 'a') THEN 106 WHEN NOT (typeof((octet_length('\u00e9'))) = 'integer' AND ((octet_length('\u00e9'))) IS 2) THEN 107 WHEN NOT (typeof((octet_length(12))) = 'integer' AND ((octet_length(12))) IS 2) THEN 108 WHEN NOT (typeof((quote('it''s'))) = 'text' AND ((quote('it''s'))) IS '''it''''s''') THEN 109 WHEN NOT (typeof((quote(1.5))) = 'text' AND ((quote(1.5))) IS '1.5') THEN 110 WHEN NOT (typeof((quote(x'ab'))) = 'text' AND ((quote(x'ab'))) IS 'X''AB''') THEN 111 WHEN NOT (typeof((quote(NULL))) = 'text' AND ((quote(NULL))) IS 'NULL') THEN 112 WHEN NOT (typeof((quote(1e100))) = 'text' AND ((quote(1e100))) IS '1.0e+100') THEN 113 WHEN NOT (typeof((quote(0.1))) = 'text' AND ((quote(0.1))) IS '0.1') THEN 114 WHEN NOT (typeof((quote(-0.0))) = 'text' AND ((quote(-0.0))) IS '0.0') THEN 115 WHEN NOT (typeof((replace('hello','l','L'))) = 'text' AND ((replace('hello','l','L'))) IS 'heLLo') THEN 116 WHEN NOT (typeof((replace('abc','','x'))) = 'text' AND ((replace('abc','','x'))) IS 'abc') THEN 117 WHEN NOT (typeof((replace(NULL,'a','b'))) = 'null' AND ((replace(NULL,'a','b'))) IS NULL) THEN 118 WHEN NOT (typeof((replace(12345,3,'x'))) = 'text' AND ((replace(12345,3,'x'))) IS '12x45') THEN 119 ELSE 4 END AS v"
 ],
 [
 "expr12",
@@ -53,11 +53,11 @@
 ],
 [
 "expr13",
-"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((substr('hello',2))) = 'text' AND ((substr('hello',2))) IS 'ello') THEN 100 WHEN NOT (typeof((substr('hello',2,3))) = 'text' AND ((substr('hello',2,3))) IS 'ell') THEN 101 WHEN NOT (typeof((substr('hello',-3))) = 'text' AND ((substr('hello',-3))) IS 'llo') THEN 102 WHEN NOT (typeof((substr('hello',-3,2))) = 'text' AND ((substr('hello',-3,2))) IS 'll') THEN 103 WHEN NOT (typeof((substr('hello',0,2))) = 'text' AND ((substr('hello',0,2))) IS 'h') THEN 104 WHEN NOT (typeof((substr('hello',0))) = 'text' AND ((substr('hello',0))) IS 'hello') THEN 105 WHEN NOT (typeof((substr('hello',2,-1))) = 'text' AND ((substr('hello',2,-1))) IS 'h') THEN 106 WHEN NOT (typeof((substr('hello',-10,3))) = 'text' AND ((substr('hello',-10,3))) IS '') THEN 107 WHEN NOT (typeof((substr(x'010203',2,1))) = 'blob' AND ((substr(x'010203',2,1))) IS X'02') THEN 108 WHEN NOT (typeof((substr('héllo',2,2))) = 'text' AND ((substr('héllo',2,2))) IS 'él') THEN 109 WHEN NOT (typeof((substring('abc',2))) = 'text' AND ((substring('abc',2))) IS 'bc') THEN 110 WHEN NOT (typeof((substr('hello',NULL))) = 'null' AND ((substr('hello',NULL))) IS NULL) THEN 111 WHEN NOT (typeof((substr('hello',3,-5))) = 'text' AND ((substr('hello',3,-5))) IS 'he') THEN 112 WHEN NOT (typeof((substr(12345,2,2))) = 'text' AND ((substr(12345,2,2))) IS '23') THEN 113 WHEN NOT (typeof((typeof(1))) = 'text' AND ((typeof(1))) IS 'integer') THEN 114 WHEN NOT (typeof((typeof(1.0))) = 'text' AND ((typeof(1.0))) IS 'real') THEN 115 WHEN NOT (typeof((typeof('a'))) = 'text' AND ((typeof('a'))) IS 'text') THEN 116 WHEN NOT (typeof((typeof(x'00'))) = 'text' AND ((typeof(x'00'))) IS 'blob') THEN 117 WHEN NOT (typeof((typeof(NULL))) = 'text' AND ((typeof(NULL))) IS 'null') THEN 118 WHEN NOT (typeof((typeof(1+1.0))) = 'text' AND ((typeof(1+1.0))) IS 'real') THEN 119 ELSE 4 END AS v"
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((substr('hello',2))) = 'text' AND ((substr('hello',2))) IS 'ello') THEN 100 WHEN NOT (typeof((substr('hello',2,3))) = 'text' AND ((substr('hello',2,3))) IS 'ell') THEN 101 WHEN NOT (typeof((substr('hello',-3))) = 'text' AND ((substr('hello',-3))) IS 'llo') THEN 102 WHEN NOT (typeof((substr('hello',-3,2))) = 'text' AND ((substr('hello',-3,2))) IS 'll') THEN 103 WHEN NOT (typeof((substr('hello',0,2))) = 'text' AND ((substr('hello',0,2))) IS 'h') THEN 104 WHEN NOT (typeof((substr('hello',0))) = 'text' AND ((substr('hello',0))) IS 'hello') THEN 105 WHEN NOT (typeof((substr('hello',2,-1))) = 'text' AND ((substr('hello',2,-1))) IS 'h') THEN 106 WHEN NOT (typeof((substr('hello',-10,3))) = 'text' AND ((substr('hello',-10,3))) IS '') THEN 107 WHEN NOT (typeof((substr(x'010203',2,1))) = 'blob' AND ((substr(x'010203',2,1))) IS X'02') THEN 108 WHEN NOT (typeof((substr('h\u00e9llo',2,2))) = 'text' AND ((substr('h\u00e9llo',2,2))) IS '\u00e9l') THEN 109 WHEN NOT (typeof((substring('abc',2))) = 'text' AND ((substring('abc',2))) IS 'bc') THEN 110 WHEN NOT (typeof((substr('hello',NULL))) = 'null' AND ((substr('hello',NULL))) IS NULL) THEN 111 WHEN NOT (typeof((substr('hello',3,-5))) = 'text' AND ((substr('hello',3,-5))) IS 'he') THEN 112 WHEN NOT (typeof((substr(12345,2,2))) = 'text' AND ((substr(12345,2,2))) IS '23') THEN 113 WHEN NOT (typeof((typeof(1))) = 'text' AND ((typeof(1))) IS 'integer') THEN 114 WHEN NOT (typeof((typeof(1.0))) = 'text' AND ((typeof(1.0))) IS 'real') THEN 115 WHEN NOT (typeof((typeof('a'))) = 'text' AND ((typeof('a'))) IS 'text') THEN 116 WHEN NOT (typeof((typeof(x'00'))) = 'text' AND ((typeof(x'00'))) IS 'blob') THEN 117 WHEN NOT (typeof((typeof(NULL))) = 'text' AND ((typeof(NULL))) IS 'null') THEN 118 WHEN NOT (typeof((typeof(1+1.0))) = 'text' AND ((typeof(1+1.0))) IS 'real') THEN 119 ELSE 4 END AS v"
 ],
 [
 "expr14",
-"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((typeof(9223372036854775807+1))) = 'text' AND ((typeof(9223372036854775807+1))) IS 'real') THEN 100 WHEN NOT (typeof((unhex('414243'))) = 'blob' AND ((unhex('414243'))) IS X'414243') THEN 101 WHEN NOT (typeof((unhex('41 42',' '))) = 'blob' AND ((unhex('41 42',' '))) IS X'4142') THEN 102 WHEN NOT (typeof((unhex('4G'))) = 'null' AND ((unhex('4G'))) IS NULL) THEN 103 WHEN NOT (typeof((unhex('414'))) = 'null' AND ((unhex('414'))) IS NULL) THEN 104 WHEN NOT (typeof((unhex(''))) = 'blob' AND ((unhex(''))) IS X'') THEN 105 WHEN NOT (typeof((unicode('é'))) = 'integer' AND ((unicode('é'))) IS 233) THEN 106 WHEN NOT (typeof((unicode(''))) = 'null' AND ((unicode(''))) IS NULL) THEN 107 WHEN NOT (typeof((unicode(NULL))) = 'null' AND ((unicode(NULL))) IS NULL) THEN 108 WHEN NOT (typeof((zeroblob(3))) = 'blob' AND ((zeroblob(3))) IS X'000000') THEN 109 WHEN NOT (typeof((length(zeroblob(5)))) = 'integer' AND ((length(zeroblob(5)))) IS 5) THEN 110 WHEN NOT (typeof((zeroblob(-1))) = 'blob' AND ((zeroblob(-1))) IS X'') THEN 111 WHEN NOT (typeof((printf('%d', 42))) = 'text' AND ((printf('%d', 42))) IS '42') THEN 112 WHEN NOT (typeof((printf('%5.2f', 3.14159))) = 'text' AND ((printf('%5.2f', 3.14159))) IS ' 3.14') THEN 113 WHEN NOT (typeof((printf('%s-%s','a','b'))) = 'text' AND ((printf('%s-%s','a','b'))) IS 'a-b') THEN 114 WHEN NOT (typeof((printf('%x', 255))) = 'text' AND ((printf('%x', 255))) IS 'ff') THEN 115 WHEN NOT (typeof((printf('%X', 255))) = 'text' AND ((printf('%X', 255))) IS 'FF') THEN 116 WHEN NOT (typeof((printf('%o', 8))) = 'text' AND ((printf('%o', 8))) IS '10') THEN 117 WHEN NOT (typeof((printf('%e', 12345.678))) = 'text' AND ((printf('%e', 12345.678))) IS '1.234568e+04') THEN 118 WHEN NOT (typeof((printf('%g', 0.0001))) = 'text' AND ((printf('%g', 0.0001))) IS '0.0001') THEN 119 ELSE 4 END AS v"
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN NOT (typeof((typeof(9223372036854775807+1))) = 'text' AND ((typeof(9223372036854775807+1))) IS 'real') THEN 100 WHEN NOT (typeof((unhex('414243'))) = 'blob' AND ((unhex('414243'))) IS X'414243') THEN 101 WHEN NOT (typeof((unhex('41 42',' '))) = 'blob' AND ((unhex('41 42',' '))) IS X'4142') THEN 102 WHEN NOT (typeof((unhex('4G'))) = 'null' AND ((unhex('4G'))) IS NULL) THEN 103 WHEN NOT (typeof((unhex('414'))) = 'null' AND ((unhex('414'))) IS NULL) THEN 104 WHEN NOT (typeof((unhex(''))) = 'blob' AND ((unhex(''))) IS X'') THEN 105 WHEN NOT (typeof((unicode('\u00e9'))) = 'integer' AND ((unicode('\u00e9'))) IS 233) THEN 106 WHEN NOT (typeof((unicode(''))) = 'null' AND ((unicode(''))) IS NULL) THEN 107 WHEN NOT (typeof((unicode(NULL))) = 'null' AND ((unicode(NULL))) IS NULL) THEN 108 WHEN NOT (typeof((zeroblob(3))) = 'blob' AND ((zeroblob(3))) IS X'000000') THEN 109 WHEN NOT (typeof((length(zeroblob(5)))) = 'integer' AND ((length(zeroblob(5)))) IS 5) THEN 110 WHEN NOT (typeof((zeroblob(-1))) = 'blob' AND ((zeroblob(-1))) IS X'') THEN 111 WHEN NOT (typeof((printf('%d', 42))) = 'text' AND ((printf('%d', 42))) IS '42') THEN 112 WHEN NOT (typeof((printf('%5.2f', 3.14159))) = 'text' AND ((printf('%5.2f', 3.14159))) IS ' 3.14') THEN 113 WHEN NOT (typeof((printf('%s-%s','a','b'))) = 'text' AND ((printf('%s-%s','a','b'))) IS 'a-b') THEN 114 WHEN NOT (typeof((printf('%x', 255))) = 'text' AND ((printf('%x', 255))) IS 'ff') THEN 115 WHEN NOT (typeof((printf('%X', 255))) = 'text' AND ((printf('%X', 255))) IS 'FF') THEN 116 WHEN NOT (typeof((printf('%o', 8))) = 'text' AND ((printf('%o', 8))) IS '10') THEN 117 WHEN NOT (typeof((printf('%e', 12345.678))) = 'text' AND ((printf('%e', 12345.678))) IS '1.234568e+04') THEN 118 WHEN NOT (typeof((printf('%g', 0.0001))) = 'text' AND ((printf('%g', 0.0001))) IS '0.0001') THEN 119 ELSE 4 END AS v"
 ],
 [
 "expr15",
@@ -887,7 +887,7 @@
 ],
 [
 "p4r_jsonb",
-"CREATE VIEW f_config AS SELECT 'version' AS k, (length(jsonb('{\"a\":\"é\",\"b\":[1,2.5,null,true]}'))) AS v"
+"CREATE VIEW f_config AS SELECT 'version' AS k, (length(jsonb('{\"a\":\"\u00e9\",\"b\":[1,2.5,null,true]}'))) AS v"
 ],
 [
 "p4r_json_pretty",
@@ -995,12 +995,12 @@
 ],
 [
 "p4r_u16_hex",
-"PRAGMA encoding='UTF-16le'; CREATE VIRTUAL TABLE f USING fts5(a,b); DROP TABLE f_config; CREATE VIEW f_config AS SELECT 'version' AS k, (length(hex('ab')) * 10 + ('Ā' < 'a')) AS v",
+"PRAGMA encoding='UTF-16le'; CREATE VIRTUAL TABLE f USING fts5(a,b); DROP TABLE f_config; CREATE VIEW f_config AS SELECT 'version' AS k, (length(hex('ab')) * 10 + ('\u0100' < 'a')) AS v",
 0
 ],
 [
 "p4r_u16be_cmp",
-"PRAGMA encoding='UTF-16be'; CREATE VIRTUAL TABLE f USING fts5(a,b); DROP TABLE f_config; CREATE VIEW f_config AS SELECT 'version' AS k, (('😀' < '豈') * 40 + octet_length('é')) AS v",
+"PRAGMA encoding='UTF-16be'; CREATE VIRTUAL TABLE f USING fts5(a,b); DROP TABLE f_config; CREATE VIEW f_config AS SELECT 'version' AS k, (('\ud83d\ude00' < '\u8c48') * 40 + octet_length('\u00e9')) AS v",
 0
 ],
 [
@@ -1218,7 +1218,7 @@
 ],
 [
 "w11v_vocab_prefix_unicode",
-"CREATE VIRTUAL TABLE g USING fts5(a, prefix='1,2'); INSERT INTO g VALUES('apple apricot äpfel naïve'); INSERT INTO g VALUES('日本 語 apple'); CREATE VIRTUAL TABLE vc USING fts5vocab(g, col); CREATE VIRTUAL TABLE vr USING fts5vocab(g, row); CREATE VIRTUAL TABLE vi USING fts5vocab(g, instance); CREATE VIEW f_config(k, v) AS SELECT 'version', (SELECT sum(rowid*7 + length(term)*13 + coalesce(unicode(term),0)*3 + doc*101 + cnt*1009 + coalesce(unicode(col),0)*31) FROM vc) % 1000000 UNION ALL SELECT 'version', (SELECT sum(rowid*7 + length(term)*13 + coalesce(unicode(term),0)*3 + doc*101 + cnt*1009) FROM vr) % 1000000 UNION ALL SELECT 'version', (SELECT sum((rowid+1)*7 + length(term)*13 + coalesce(unicode(term),0)*3 + doc*101 + coalesce(offset,-5)*1009 + coalesce(unicode(col),0)*31) FROM vi) % 1000000;"
+"CREATE VIRTUAL TABLE g USING fts5(a, prefix='1,2'); INSERT INTO g VALUES('apple apricot \u00e4pfel na\u00efve'); INSERT INTO g VALUES('\u65e5\u672c \u8a9e apple'); CREATE VIRTUAL TABLE vc USING fts5vocab(g, col); CREATE VIRTUAL TABLE vr USING fts5vocab(g, row); CREATE VIRTUAL TABLE vi USING fts5vocab(g, instance); CREATE VIEW f_config(k, v) AS SELECT 'version', (SELECT sum(rowid*7 + length(term)*13 + coalesce(unicode(term),0)*3 + doc*101 + cnt*1009 + coalesce(unicode(col),0)*31) FROM vc) % 1000000 UNION ALL SELECT 'version', (SELECT sum(rowid*7 + length(term)*13 + coalesce(unicode(term),0)*3 + doc*101 + cnt*1009) FROM vr) % 1000000 UNION ALL SELECT 'version', (SELECT sum((rowid+1)*7 + length(term)*13 + coalesce(unicode(term),0)*3 + doc*101 + coalesce(offset,-5)*1009 + coalesce(unicode(col),0)*31) FROM vi) % 1000000;"
 ],
 [
 "w11v_vocab_secure",
@@ -1259,5 +1259,113 @@
 [
 "w11v_vocab_quoted",
 "CREATE VIRTUAL TABLE g USING fts5(\"col one\", [b]); INSERT INTO g VALUES('p q', 'q r'); CREATE VIRTUAL TABLE vc USING fts5vocab(g, 'col'); CREATE VIEW f_config(k, v) AS SELECT 'version', (SELECT sum(rowid*7 + length(term)*13 + coalesce(unicode(term),0)*3 + doc*101 + cnt*1009 + coalesce(unicode(col),0)*31) FROM vc) % 1000000;"
+],
+[
+"s3_sub_flat",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT value AS x FROM json_each('[[1]]'))"
+],
+[
+"s3_sub_limit",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT value AS x FROM json_each('[[1]]') LIMIT 9)"
+],
+[
+"s3_sub_offset",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT value AS x FROM json_each('[[1]]') LIMIT 9 OFFSET 0)"
+],
+[
+"s3_sub_distinct",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT DISTINCT value AS x FROM json_each('[[1]]'))"
+],
+[
+"s3_sub_union",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT value AS x FROM json_each('[[1]]') UNION ALL SELECT value FROM json_each('[[1]]'))"
+],
+[
+"s3_sub_union_coll",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT value AS x FROM json_each('[[1]]') UNION ALL SELECT value COLLATE nocase FROM json_each('[[1]]'))"
+],
+[
+"s3_sub_expr",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT +value AS x FROM json_each('[[1]]') LIMIT 9)"
+],
+[
+"s3_sub_join",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT value AS x FROM json_each('[[1]]') LIMIT 9), (SELECT 1)"
+],
+[
+"s3_left_join",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT 1) LEFT JOIN (SELECT value AS x FROM json_each('[[1]]')) ON 1"
+],
+[
+"s3_cte_mat",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (WITH c AS MATERIALIZED (SELECT value AS x FROM json_each('[[1]]')) SELECT x FROM c)"
+],
+[
+"s3_cte_plain",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (WITH c AS (SELECT value AS x FROM json_each('[[1]]')) SELECT x FROM c)"
+],
+[
+"s3_limit_outer_order",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(x) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT x FROM (SELECT value AS x, key AS kk FROM json_each('[[1]]')) LIMIT 5) ORDER BY 1"
+],
+[
+"s3_scalar",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array((SELECT value FROM json_each('[[1]]'))) = '[[1]]' THEN 4 ELSE 100 END AS v "
+],
+[
+"s3_scalar_order",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array((SELECT value FROM json_each('[[1]]') ORDER BY key)) = '[[1]]' THEN 4 ELSE 100 END AS v "
+],
+[
+"s3_scalar_rowid",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array((SELECT value FROM json_each('[[1]]') ORDER BY rowid)) = '[[1]]' THEN 4 ELSE 100 END AS v "
+],
+[
+"s3_scalar_func",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array((SELECT json('[1]'))) = '[[1]]' THEN 4 ELSE 100 END AS v "
+],
+[
+"s3_scalar_union1",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array((SELECT value FROM json_each('[[1]]') UNION SELECT 1)) = '[[1]]' THEN 4 ELSE 100 END AS v "
+],
+[
+"s3_scalar_cols",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array((SELECT value, key FROM json_each('[[1]]'))) = '[[1]]' THEN 4 ELSE 100 END AS v FROM (SELECT 1) WHERE 0"
+],
+[
+"s3_scalar_cols_rows",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array((SELECT value, key FROM json_each('[[1]]'))) = '[[1]]' THEN 4 ELSE 100 END AS v "
+],
+[
+"s3_agg_max",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(max(value)) = '[[1]]' THEN 4 ELSE 100 END AS v FROM json_each('[[1]]')"
+],
+[
+"s3_scalar_max",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(max(value, '')) = '[[1]]' THEN 4 ELSE 100 END AS v FROM json_each('[[1]]')"
+],
+[
+"s3_nullif",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(nullif(value, 1)) = '[[1]]' THEN 4 ELSE 100 END AS v FROM json_each('[[1]]')"
+],
+[
+"s3_cast",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(CAST(value AS TEXT)) = '[[1]]' THEN 4 ELSE 100 END AS v FROM json_each('[[1]]')"
+],
+[
+"s3_window",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(first_value(value) OVER ()) = '[[1]]' THEN 4 ELSE 100 END AS v FROM json_each('[[1]]')"
+],
+[
+"s3_union_limit1",
+"CREATE TABLE t(a); INSERT INTO t VALUES(5),(9); CREATE VIEW f_config AS SELECT 'version' AS k, a AS v FROM (SELECT 4 AS a UNION SELECT 1 LIMIT 1)"
+],
+[
+"s3_scalar_limit_flat",
+"CREATE TABLE t(a); INSERT INTO t VALUES(5),(4),(1); CREATE VIEW f_config AS SELECT 'version' AS k, (SELECT x FROM (SELECT a AS x FROM t LIMIT 2) ORDER BY x) AS v"
+],
+[
+"s3_slot10",
+"CREATE TABLE w(c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,c10); INSERT INTO w VALUES(0,'[1]',0,0,0,0,0,0,0,0,74); CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(c1) = '[\"[1]\"]' THEN 4 ELSE 100 END AS v FROM w"
 ]
 ]
