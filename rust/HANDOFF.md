@@ -356,6 +356,17 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   `Unsupported`: planner-dependent `version` row orders (user decision); Windows `localtime`
   without `TZ` reads UTC. P4R verification (2026-12-13): fts4aux and fts5vocab rows ported
   (`eval/fts3aux.rs`, `eval/fts5vocab.rs`, 46 new Go-recorded fts5cfg cases, all identical).
+- Wave 11 package S3 (2026-12-13; sqlite-catalog, drivers-sqlite-rs, new
+  `crates/gosys/src/wintz.rs`; ledger section S3): no `Unsupported` left in either crate
+  (`sqlite_catalog::Error` lost the variant). Planner-dependent fts5 `version` rows use the
+  plain scan order (ADR-031 point 3; `tests/fixtures/fts5cfg/deviations.txt`: `pl_index`);
+  subtypes follow SQLite's flattener (`eval/flatten.rs`); `UNION ... LIMIT 1`, scalar-subquery
+  column errors; `pragma_integrity_check`/`quick_check` run SQLite's checks (`integrity.rs`,
+  read-only connections skip CHECK: `Pager::read_only`); Windows `localtime` follows msvcrt
+  (`GetTimeZoneInformation` via `gosys::wintz`, `windows-sys` feature `Win32_System_Time`
+  added to gosys); column `PRIMARY KEY DESC` of WITHOUT ROWID tables fixed. Open: integrity
+  checks over damaged table pages (garbage-cell reading) and fts `xIntegrity` of damaged
+  full-text indexes. fts5cfg 354 Go-recorded cases (1 approved deviation).
 - Wave 11 package P11 (2026-12-11; drivers-databricks-rs; ledger section P11): no Go fallback
   left (`Error::Unsupported` only for recorded Go panics). DSN driver options (incl. the
   user's `userAgentEntry`), session parameters in key order (D8), Reyden/`useKernel` as Go's

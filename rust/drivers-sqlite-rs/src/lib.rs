@@ -11,8 +11,8 @@
 //! # Ok::<(), schema_rs::Error>(())
 //! ```
 //!
-//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`, and
-//! `Unsupported(reason)` means the caller must fall back to the Go original.
+//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`. Nothing is
+//! handed to the Go original: every path answers in Rust.
 //!
 //! The database is read by [`sqlite_catalog`], a pure-Rust reader of the SQLite file format
 //! that answers the driver's statements like SQLite 3.54.1 (the SQLite of the Go build); no C

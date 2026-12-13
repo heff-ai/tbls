@@ -393,25 +393,7 @@ impl WorkspaceClient {
     /// SDK's `err.Error()`.
     pub fn get_table(&mut self, full_name: &str) -> Result<TableInfo> {
         // http.NewRequestWithContext(ctx, "GET", "/api/2.1/unity-catalog/tables/<name>?").
-        let path = format!("/api/2.1/unity-catalog/tables/{full_name}?");
-        let target = match neturl::parse(&path) {
-            Err(datasource_rs::Error::Go(m)) => {
-                return Err(Error::Go(format!("failed creating new request: {m}")));
-            }
-            Err(datasource_rs::Error::Unsupported(m)) => {
-                return Err(Error::Go(format!("failed creating new request: {m}")));
-            }
-            Ok(u) => {
-                // The client sets the URL's scheme and host; a fragment (`#` in the name) is
-                // not sent.
-                let mut t = u.escaped_path();
-                if u.force_query || !u.raw_query.is_empty() {
-                    t.push('?');
-                    t.push_str(&u.raw_query);
-                }
-                t
-            }
-        };
+        let target = table_request_target(full_name)?;
         let url = format!("{}{target}", self.cfg.host());
         let ws_id = self.cfg.get("workspace_id").to_string();
         let env = self.env.clone();
@@ -456,6 +438,26 @@ impl WorkspaceClient {
                     "json: cannot unmarshal into Go value of type catalog.TableInfo",
                 ))
             }),
+        }
+    }
+}
+
+/// The request target of `Tables.Get` for `full_name`: `"/api/2.1/unity-catalog/tables/<name>?"`
+/// parsed as Go's `url.Parse` does (the client sets the URL's scheme and host; a fragment, `#`
+/// in the name, is not sent).
+fn table_request_target(full_name: &str) -> Result<String> {
+    let path = format!("/api/2.1/unity-catalog/tables/{full_name}?");
+    match neturl::parse(&path) {
+        Err(datasource_rs::Error::Go(m) | datasource_rs::Error::Unsupported(m)) => {
+            Err(Error::Go(format!("failed creating new request: {m}")))
+        }
+        Ok(u) => {
+            let mut t = u.escaped_path();
+            if u.force_query || !u.raw_query.is_empty() {
+                t.push('?');
+                t.push_str(&u.raw_query);
+            }
+            Ok(t)
         }
     }
 }
@@ -508,4 +510,34 @@ fn parse_table_info(j: &JValue) -> Option<TableInfo> {
         Some(_) => return None,
     }
     Some(t)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `RequestURI()` of Go's request for each table name (net/http, Go 1.27.3): a `#` ends
+    /// the path, `?` starts a query, other bytes are escaped as `URL.EscapedPath` does.
+    #[test]
+    fn table_request_targets_as_go() {
+        let base = "/api/2.1/unity-catalog/tables/";
+        for (name, want) in [
+            ("c.s.t#x", "c.s.t"),
+            ("c.s.t?x=1#f", "c.s.t?x=1"),
+            ("c.s.t%41", "c.s.t%41?"),
+            ("c.s.t y", "c.s.t%20y?"),
+            ("c.s.\u{fc}", "c.s.%C3%BC?"),
+            ("c.s.http://x", "c.s.http://x?"),
+            ("c.s.t;p", "c.s.t;p?"),
+            ("c.s.a/b", "c.s.a/b?"),
+            ("c.s.%2F", "c.s.%2F?"),
+        ] {
+            assert_eq!(
+                table_request_target(name).ok(),
+                Some(format!("{base}{want}")),
+                "{name}"
+            );
+        }
+        assert!(table_request_target("c.s.t%zz").is_err());
+    }
 }

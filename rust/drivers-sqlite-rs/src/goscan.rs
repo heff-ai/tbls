@@ -45,7 +45,6 @@ pub(crate) fn catalog_error(e: sqlite_catalog::Error) -> Error {
             Error::Go(format!("{prefix}: {text}"))
         }
         sqlite_catalog::Error::Internal(m) => Error::Go(format!("sqlite: internal error: {m}")),
-        sqlite_catalog::Error::Unsupported(m) => Error::Unsupported(format!("sqlite-catalog: {m}")),
     }
 }
 

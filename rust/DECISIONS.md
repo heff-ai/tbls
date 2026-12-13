@@ -619,6 +619,16 @@ signal mask and defaults, the context deadline's SIGKILL, `ProcessState` texts).
 | 4 keychain token cache | `drivers-snowflake-rs` `keyring.rs`, `credcache.rs` | macOS: generic password, service `snowflake_credential_cache`, account = the v2 key, created with `SecAccessCreate("", [])` (no trusted application, as go-keychain), update on duplicate; Windows: `CredWriteW`/`CredReadW`/`CredDeleteW` on `snowflake_credential_cache:snowflake_credential_cache:<key>` (`CRED_PERSIST_LOCAL_MACHINE`); darwin/windows turn the cache on by default for the browser/OAuth authenticators and the MFA token as Go does | logic: `MemKeyring` unit tests; `cargo clippy --target {aarch64,x86_64}-apple-darwin,x86_64-pc-windows-gnu` clean; needs a live Mac/Windows run (see the crate README) |
 | 5 GitHub `gh auth token` | `datasource-github-rs` `auth.rs` | `GH_PATH` or `safeexec.LookPath("gh")`, `exec.Command(gh, "auth", "token", "--secure-storage", "--hostname", <host>).Output()` (stdin /dev/null, stderr captured and dropped), `strings.TrimSpace`; any failure = no token; gh's `config.yml`/`hosts.yml` (default host, `oauth_token`) for the YAML subset gh writes | `tests/probes/gen_cases_ghauth.py`: 70 cases, 67 identical, 3 declined (GitHub App auth, YAML outside the subset) |
 
+Addendum (wave 12 pre-lift audit, 2026-12-13): three more programs run where Go runs them,
+user-configured and through `crates/goexec` like the items above (D1: existing
+authentication integrations only): azidentity's developer-tool credentials (`az`, `azd`,
+`pwsh`/`powershell`, `crates/azidentity/src/devtools.rs`, `azuresql://`); Google
+executable-sourced external-account credentials (`credential_source.executable.command`,
+only with `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1`, `crates/gcpauth/src/execsubject.rs`);
+the enterprise-certificate-proxy signer binary named in `certificate_config.json`
+(`crates/gcpauth/src/ecp.rs`, `cert.rs`). Item 3 "Google strategies" is ported (wave 11 P11,
+no program). No other crate of the cloud group starts a process.
+
 Correction to the proposal: gosnowflake does **not** print the sign-in URL when the opener
 fails; it logs `failed to open a browser. err: ...` (ERROR level) and the login fails with
 the opener's error. The port does exactly that.
@@ -685,10 +695,10 @@ Found and fixed:
 | PostgreSQL auth | cleartext, MD5, SCRAM-SHA-256(-PLUS not offered), GSS/SSPI: `pq: kerberos error: no GSSAPI provider registered`; `PGGSS*`/`PGKRBSRVNAME` env: not supported error | same texts, no GSS fallback to password (`pq/conn.rs:1300`) | no |
 | MySQL | `tls=false` default; `preferred` = fallback to plain only when the server has no TLS; cleartext/old passwords only with `allowCleartextPasswords`/`allowOldPasswords`; caching_sha2 full auth only over TLS/unix socket or RSA-encrypted | same (`proto.rs` 787-830, `tls.rs`) | no |
 | SQL Server | `encrypt` default (TLS for login), `strict`, `disable`; NTLM only when the user has a domain or `authenticator=ntlm`; no other integrated-auth provider is registered (`authenticator=krb5` etc.: `provider krb5 not found`) | same (`connect.rs` 800-840); `azuresql://` fedauth flows in `crates/azidentity` | no |
-| SQL Server Azure AD | `DefaultAzureCredential`: Environment, WorkloadIdentity, ManagedIdentity, then Azure CLI / azd / PowerShell (external programs); Interactive (browser), DeviceCode | the first three ported; the developer-tool credentials and the interactive/device-code flows still decline (Go fallback) | no (declined, not downgraded) |
+| SQL Server Azure AD | `DefaultAzureCredential`: Environment, WorkloadIdentity, ManagedIdentity, then Azure CLI / azd / PowerShell (external programs); Interactive (browser), DeviceCode | all ported (wave 11 P6: `crates/azidentity` `devtools.rs` runs `az`/`azd`/`pwsh` through goexec where Go runs them; `public.rs` interactive/device code) | no |
 | MongoDB | SCRAM negotiation (`saslSupportedMechs`), MONGODB-CR, PLAIN, X509, AWS (own chain: env, web identity, ECS, EC2), OIDC; GSSAPI: `GSSAPI support not enabled during build (-tags gssapi)`; TLS per URI options | same (`auth.rs`, `options.rs:472`, `awscreds.rs`) | no |
 | Snowflake | password, MFA (passcode, token cache), OKTA native SAML (URL prefix checks), JWT, OAuth, PAT, OAuth client credentials, WIF, externalbrowser, OAuth authorization code; OCSP fail-open default, CRL modes, `insecureMode` | all ported with the same caches and checks; no authenticator falls back to another | no |
-| Databricks | chain pat, basic, oauth-m2m, databricks-cli, metadata-service (localhost only), OIDC x4, azure-msi, azure-client-secret, azure-cli, google x2, in this order; an explicit `auth_type` never falls through | same order (`sdkauth.rs` `STRATEGIES`); google strategies decline | no |
+| Databricks | chain pat, basic, oauth-m2m, databricks-cli, metadata-service (localhost only), OIDC x4, azure-msi, azure-client-secret, azure-cli, google x2, in this order; an explicit `auth_type` never falls through | same order (`sdkauth.rs` `STRATEGIES`); google strategies ported (wave 11 P11, `google.rs` on gcpauth, no program) | no |
 | DynamoDB (AWS) | env keys, web identity, profile chain (source profile, credential source, web identity, SSO, login, credential_process, container, IMDS), assume role | same order (`credchain.rs`) | no |
 | BigQuery / Spanner (GCP ADC) | `GOOGLE_APPLICATION_CREDENTIALS`, gcloud ADC file, metadata server | `crates/gcpauth` (same order; no gcloud program is run by Go either) | no |
 | GitHub | `GH_TOKEN`/`GITHUB_TOKEN` (or enterprise), gh config `oauth_token`, `gh auth token`, GitHub App | env and `gh auth token` ported; gh config files and GitHub App decline | no |
@@ -1384,6 +1394,16 @@ Both decided in ADR-031 and implemented in G2 (proof there).
    view's rows as the evaluator produces them) instead of modelling the planner. Ordinary,
    unambiguous configurations stay identical to Go and are verified. Deliberate, narrow
    deviation.
+   Implemented (S3, 2026-12-13): `sqlite-catalog` no longer answers `Unsupported` for these
+   rows; the evaluator's plain nested loops (FROM order, rowid / storage order inside each
+   table, no index or reordered join) decide which `version` row is last (`vtab.rs` fts5,
+   `lib.rs` `query_table`; the dead join-permutation tracking was removed). Proof:
+   `drivers-sqlite-rs/tests/fts5cfg.rs`, 354 Go-recorded databases: every case matches Go
+   except the one listed in `tests/fixtures/fts5cfg/deviations.txt` (`pl_index`: SQLite scans
+   the DESC index `kv_v` and keeps 4, Rust keeps 9: `invalid fts5 file format (found 9, ...)`,
+   exit 1); `s_join_filter_perm`, the other formerly listed case, now matches Go. Random view
+   corpora (about 10,000 views compared with go-sqlite3) differ from SQLite only in the order of
+   rows of joins the planner reorders, never in values.
 
 
 ## ADR-032: Windows GCE detection from the registry instead of PowerShell (deliberate deviation, R2, 2026-12-13)

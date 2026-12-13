@@ -71,7 +71,13 @@ fn fts5_config_views_match_go() {
             }
             None => match (&r, case["go"]["error"].as_str()) {
                 (Err(Error::Go(m)), Some(g)) => m == g,
-                (Ok(_), None) => answer == format!("json_fnv: {}", case["go"]["json_fnv"].as_str().unwrap_or("")),
+                (Ok(_), None) => {
+                    answer
+                        == format!(
+                            "json_fnv: {}",
+                            case["go"]["json_fnv"].as_str().unwrap_or("")
+                        )
+                }
                 _ => false,
             },
         };
@@ -94,4 +100,32 @@ fn fts5_config_views_match_go() {
         bad.len(),
         bad.join("\n")
     );
+}
+
+/// `PRAGMA integrity_check` on a read-only connection (`file:...?mode=ro`): SQLite does not
+/// load CHECK constraints there (`sqlite3AddCheckConstraint` on a read-only b-tree), so the
+/// check reports `ok`; Go's `./tbls out -t json "sq://file:<db>?mode=ro"` answers the same
+/// error as below (recorded 2026-12-13), while the read-write open matches `expected.jsonl`.
+#[test]
+fn integrity_check_on_a_read_only_connection_ignores_check_constraints() {
+    let dir = std::env::temp_dir().join(format!("drivers-sqlite-rs-s3ro-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("dir");
+    let db = dir.join("x");
+    fs::copy(fixtures().join("s3_ic_t_check.db"), &db).expect("copy");
+    schema_rs::gostr::allow_go_bytes(true);
+    let r = Sqlite::open(&format!("file:{}?mode=ro", db.display())).and_then(|d| {
+        let mut s = schema_rs::Schema::new();
+        s.name = "x".into();
+        d.analyze_with_shadow_tables(&mut s, &mut Vec::new())?;
+        Ok(s)
+    });
+    let _ = fs::remove_dir_all(&dir);
+    match r {
+        Err(Error::Go(m)) => assert_eq!(
+            m,
+            "invalid fts5 file format (found 100, expected 4 or 5) - run 'rebuild'"
+        ),
+        other => panic!("unexpected: {other:?}"),
+    }
 }

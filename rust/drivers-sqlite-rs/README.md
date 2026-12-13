@@ -82,8 +82,8 @@ driver.analyze(&mut s)?;
   list), `Sqlite::info()` (Go `Info`), `shadow_tables()` (snapshot of the process-wide list).
 - `GO_SQLITE_VERSION` (`3.54.1`).
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
-  `err.Error()`; `Error::Unsupported(reason)` remains only for the items listed under
-  "What is left" below.
+  `err.Error()`. No path answers `Error::Unsupported` any more (wave 11 S3): what used to
+  is answered by the Rust code (see "What is left" below).
 
 Each `analyze`/`info` call reads the file afresh (one consistent snapshot per call, like
 one go-sqlite3 connection). The files are never written: see "Files Go writes" below.
@@ -97,9 +97,9 @@ sends (`sqlite_version()`, the `sqlite_master` queries, `PRAGMA table_xinfo` /
 3.54.1 does with the Go build's compile options (go-sqlite3 v1.14.53, tags
 `sqlite_fts5 sqlite_json1`): `driver.database_version` is `3.54.1`, a view using
 `soundex()` fails with `no such function: soundex`, a `dbstat` table with
-`no such module: dbstat`, and so on. Where that crate cannot be sure to answer like SQLite
-(the planner-dependent fts5 config rows, awaiting the user's decision) it answers `Unsupported`,
-which this driver passes on. See
+`no such module: dbstat`, and so on. Where only SQLite's query planner would decide the
+order of fts5 `%_config` rows that disagree, the crate reads them in its plain scan order
+(ADR-031 point 3, approved deviation). See
 `rust/crates/sqlite-catalog/src/lib.rs` and `rust/research/pure-rust-sqlite.md`.
 
 ## Faithfulness notes (all kept from Go)
@@ -145,10 +145,10 @@ The answers are identical, but go-sqlite3 changes the files and this port only r
   directory, a file created for `modeof=` (this one is created, with the mode, as before for
   missing files).
 
-## What is left (feature-parity ledger P4, P4R)
+## What is left (feature-parity ledger P4, P4R, S3)
 
 Everything that used to be handed to the Go original is answered by the Rust code (waves 11,
-P4R). What remains `Unsupported` (the Go original answers until the app lift):
+P4R, S3); nothing answers `Unsupported`.
 
 - An fts5 `%_config` that is a view or virtual table is evaluated by `sqlite-catalog`
   (`src/eval/`, ADR-029 point 2; `tests/fts5cfg.rs`, 268 Go-recorded databases, 266 identical):
@@ -156,9 +156,12 @@ P4R). What remains `Unsupported` (the Go original answers until the app lift):
   library's TZ rules), `pragma_*` table-valued functions, `json_each`/`json_tree`, UTF-16
   databases, deep rtree scans, `rtreecheck`, fts4/fts5 `content=` and contentless tables,
   VIRTUAL generated columns, ALTER TABLE ADD COLUMN defaults, recursive CTEs with ORDER BY,
-  the LIMIT-subquery flattening. Still `Unsupported`: `version` rows that disagree in an order
-  only SQLite's query planner decides (index scans, join loop order; awaiting the user's
-  decision, `rust/research/fts5-config-view.md`). The rows of fts4aux and fts5vocab tables
+  the LIMIT-subquery flattening, subtypes across flattened and scalar subqueries (S3),
+  `pragma_integrity_check` / `pragma_quick_check` with SQLite's checks (S3), Windows
+  `localtime` with the C runtime's rules (S3). `version` rows that disagree in an order only
+  SQLite's query planner decides (index scans, join loop order) are read in the evaluator's
+  plain scan order (ADR-031 point 3, approved deviation; `tests/fixtures/fts5cfg/deviations.txt`
+  lists the one recorded case, `pl_index`). The rows of fts4aux and fts5vocab tables
   read by such a view are decoded from the FTS3/FTS5 index (`eval/fts3aux.rs`,
   `eval/fts5vocab.rs`: segment merge, newest entry wins, deletes, tombstones, all three
   detail modes and vocab types, the `languageid =` constraint of fts4aux); fts5cfg cases

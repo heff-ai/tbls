@@ -6,7 +6,7 @@
 //! the actions build them (LIKE becomes a function call, `x IN ()` a constant, and so on).
 //!
 //! Anything the grammar does not accept is an error; the caller treats an error as a schema
-//! SQLite could not load either (or one this port cannot read) and answers `Unsupported`.
+//! SQLite could not load either and reports it.
 
 use crate::ast::{Cte, Expr, Item, Select, SortItem, SrcItem, Window, ep, jt, sf};
 use crate::ast::{ENAME_NAME, ENAME_SPAN};

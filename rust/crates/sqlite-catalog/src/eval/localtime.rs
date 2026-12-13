@@ -450,7 +450,10 @@ pub fn localtime(t: i64) -> Tm {
     static Z: OnceLock<crt::Zone> = OnceLock::new();
     let z = Z.get_or_init(|| {
         let tz = std::env::var_os("TZ").map(|s| s.to_string_lossy().into_owned());
-        crt::Zone::new(tz.as_deref(), gosys::wintz::time_zone_information().map(crt::Tzi::from))
+        crt::Zone::new(
+            tz.as_deref(),
+            gosys::wintz::time_zone_information().map(crt::Tzi::from),
+        )
     });
     z.localtime(t)
 }
@@ -581,15 +584,13 @@ pub mod crt {
                 }
                 let rest = b.get(i..).unwrap_or_default();
                 let mut tzsec: i32 = atol(rest).wrapping_mul(3600);
-                while b
-                    .get(i)
-                    .is_some_and(|&c| c == b'+' || c.is_ascii_digit())
-                {
+                while b.get(i).is_some_and(|&c| c == b'+' || c.is_ascii_digit()) {
                     i += 1;
                 }
                 if b.get(i) == Some(&b':') {
                     i += 1;
-                    tzsec = tzsec.wrapping_add(atol(b.get(i..).unwrap_or_default()).wrapping_mul(60));
+                    tzsec =
+                        tzsec.wrapping_add(atol(b.get(i..).unwrap_or_default()).wrapping_mul(60));
                     while b.get(i).is_some_and(u8::is_ascii_digit) {
                         i += 1;
                     }
@@ -666,12 +667,32 @@ pub mod crt {
                     let d = z.daylight_date;
                     let s = z.standard_date;
                     let start = if d.year == 0 {
-                        cvtdate(true, true, year, d.month, d.day, d.day_of_week, 0, d, self.dstbias)
+                        cvtdate(
+                            true,
+                            true,
+                            year,
+                            d.month,
+                            d.day,
+                            d.day_of_week,
+                            0,
+                            d,
+                            self.dstbias,
+                        )
                     } else {
                         cvtdate(true, false, year, d.month, 0, 0, d.day, d, self.dstbias)
                     };
                     let end = if s.year == 0 {
-                        cvtdate(false, true, year, s.month, s.day, s.day_of_week, 0, s, self.dstbias)
+                        cvtdate(
+                            false,
+                            true,
+                            year,
+                            s.month,
+                            s.day,
+                            s.day_of_week,
+                            0,
+                            s,
+                            self.dstbias,
+                        )
                     } else {
                         cvtdate(false, false, year, s.month, 0, 0, s.day, s, self.dstbias)
                     };
@@ -711,7 +732,8 @@ pub mod crt {
                     return false;
                 }
             }
-            let ms = 1000 * (i64::from(tm.sec) + 60 * i64::from(tm.min) + 3600 * i64::from(tm.hour));
+            let ms =
+                1000 * (i64::from(tm.sec) + 60 * i64::from(tm.min) + 3600 * i64::from(tm.hour));
             if yday == start.0 {
                 ms >= start.1
             } else {
@@ -766,9 +788,7 @@ pub mod crt {
             yday = days(year, month - 1) + i64::from(date);
         }
         let mut ms = i64::from(at.milliseconds)
-            + 1000
-                * (i64::from(at.second)
-                    + 60 * (i64::from(at.minute) + 60 * i64::from(at.hour)));
+            + 1000 * (i64::from(at.second) + 60 * (i64::from(at.minute) + 60 * i64::from(at.hour)));
         if !start {
             ms += dstbias * 1000;
             if ms < 0 {
@@ -955,7 +975,10 @@ mod crt_tests {
     #[test]
     fn tz_variable_uses_the_us_rules() {
         let crt = Zone::new(Some("EST5EDT"), None);
-        assert_eq!((crt.timezone, crt.daylight, crt.dstbias), (18000, true, -3600));
+        assert_eq!(
+            (crt.timezone, crt.daylight, crt.dstbias),
+            (18000, true, -3600)
+        );
         let Ok(d) = std::fs::read("/usr/share/zoneinfo/America/New_York") else {
             return;
         };

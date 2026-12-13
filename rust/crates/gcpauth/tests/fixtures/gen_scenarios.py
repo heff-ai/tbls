@@ -183,6 +183,24 @@ for svc, p in (("bigquery", "bq"), ("spanner", "sp")):
     # impersonation (google.golang.org/api/impersonate)
     IMP = {"GOOGLE_IMPERSONATE_SERVICE_ACCOUNT": TARGET}
     add(f"{p}_imp_sa", svc, dict(GAC, **IMP), {"creds.json": sa()}, [tok(), imp_ok()], 2)
+    # wave 12 audit: impersonation over a self-signed JWT (universe other than
+    # googleapis.com) and id_token handling in x/oauth2/jwt's token response.
+    add(f"{p}_imp_sa_universe_env", svc, dict(GAC, GOOGLE_CLOUD_UNIVERSE_DOMAIN="example.com", **IMP),
+        {"creds.json": sa(universe_domain="example.com")}, [tok(), imp_ok()], 2)
+    add(f"{p}_imp_sa_universe_google", svc, dict(GAC, GOOGLE_CLOUD_UNIVERSE_DOMAIN="googleapis.com", **IMP),
+        {"creds.json": sa()}, [tok(), imp_ok()], 1)
+    _claims = base64.urlsafe_b64encode(b'{"exp":4102444800,"iss":"x"}').decode().rstrip("=")
+    add(f"{p}_imp_sa_id_token", svc, dict(GAC, **IMP), {"creds.json": sa()},
+        [tok(body=json.dumps({"access_token": "t", "token_type": "Bearer", "expires_in": 3599,
+                              "id_token": "aGVhZA." + _claims + ".c2ln"})), imp_ok()], 2)
+    add(f"{p}_imp_sa_id_token_parts", svc, dict(GAC, **IMP), {"creds.json": sa()},
+        [tok(body=json.dumps({"access_token": "t", "token_type": "Bearer", "id_token": "a.b"})), imp_ok()], 1)
+    add(f"{p}_imp_sa_id_token_b64", svc, dict(GAC, **IMP), {"creds.json": sa()},
+        [tok(body=json.dumps({"access_token": "t", "id_token": "a.!!!.c"})), imp_ok()], 1)
+    add(f"{p}_imp_sa_id_token_json", svc, dict(GAC, **IMP), {"creds.json": sa()},
+        [tok(body=json.dumps({"access_token": "t", "id_token": "a."
+                              + base64.urlsafe_b64encode(b'{"exp":"x"}').decode().rstrip("=") + ".c"})),
+         imp_ok()], 1)
     add(f"{p}_imp_au", svc, dict(GAC, **IMP), {"creds.json": au(token_uri="http://{{HTTP}}/token", quota_project_id="qp2")},
         [tok(value="au-tok"), imp_ok()], 1)
     add(f"{p}_imp_lifetime", svc, dict(GAC, GOOGLE_IMPERSONATE_SERVICE_ACCOUNT_LIFETIME="1.5 h", **IMP),

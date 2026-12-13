@@ -1,5 +1,5 @@
 //! Robustness: mutated database images (and WAL images) never make the reader panic or loop;
-//! every statement of the tbls driver answers rows, an SQLite error, or `Unsupported`.
+//! every statement of the tbls driver answers rows or an SQLite error (or an internal error).
 //!
 //! `SQLITE_CATALOG_FUZZ_ITERS` sets the number of mutated images (default 4000) and
 //! `SQLITE_CATALOG_FUZZ_SEED` the generator seed.
@@ -69,7 +69,7 @@ fn text(v: &Value) -> String {
     }
 }
 
-/// The driver's statement sequence (errors and Unsupported are fine).
+/// The driver's statement sequence (errors are fine).
 fn exercise(db: &Database) {
     let _ = db.query(sql::VERSION, &[]);
     let Ok(tables) = db.query(sql::MASTER_TABLES, &[]) else {

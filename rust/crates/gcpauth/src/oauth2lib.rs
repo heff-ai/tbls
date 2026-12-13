@@ -315,11 +315,11 @@ impl Source for JwtSource {
                     return Err("jws: invalid token received".into());
                 };
                 let decoded = crate::keys::go_raw_url_decode(claims)?;
-                let c = gojson::decoder_decode_struct(&decoded, &crate::structs::AUTH_JWT_CLAIMS)
+                let c = gojson::decoder_decode_struct(&decoded, &crate::structs::JWS_CLAIM_SET)
                     .map_err(|e| match e {
-                    crate::gojson::DecodeError::Go(t)
-                    | crate::gojson::DecodeError::Unsupported(t) => t,
-                })?;
+                        crate::gojson::DecodeError::Go(t)
+                        | crate::gojson::DecodeError::Unsupported(t) => t,
+                    })?;
                 Ok(c.int("exp"))
             })()
             .map_err(|e| go(format!("oauth2: error decoding JWT token: {e}")))?;

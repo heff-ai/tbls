@@ -322,10 +322,12 @@ impl Signer {
 /// One DER TLV: tag, contents, rest.
 fn tlv(b: &[u8]) -> Result<(u8, &[u8], &[u8]), String> {
     let short = || "asn1: syntax error: data truncated".to_string();
+    // parseTagAndLength: a missing length byte is a truncated header, not truncated data.
+    let header = || "asn1: syntax error: truncated tag or length".to_string();
     let tag = *b
         .first()
         .ok_or_else(|| "asn1: syntax error: sequence truncated".to_string())?;
-    let l0 = *b.get(1).ok_or_else(short)?;
+    let l0 = *b.get(1).ok_or_else(header)?;
     let (len, hdr) = if l0 & 0x80 == 0 {
         (usize::from(l0), 2usize)
     } else {
@@ -338,7 +340,7 @@ fn tlv(b: &[u8]) -> Result<(u8, &[u8], &[u8]), String> {
         }
         let mut len = 0usize;
         for i in 0..n {
-            len = (len << 8) | usize::from(*b.get(2 + i).ok_or_else(short)?);
+            len = (len << 8) | usize::from(*b.get(2 + i).ok_or_else(header)?);
         }
         (len, 2 + n)
     };
@@ -362,6 +364,27 @@ fn want(b: &[u8], tag: u8) -> Result<(&[u8], &[u8]), String> {
         ));
     }
     Ok((body, rest))
+}
+
+/// `encoding/asn1`'s error when the outermost element of `der` is not the SEQUENCE the Go
+/// struct `name` (`pkcs8`, `pkcs1PrivateKey`, `ecPrivateKey`) expects: `tags don't match
+/// (16 vs {class tag length isCompound}) <fieldParameters> <name> @<offset>`. `None` when the
+/// outer element is a SEQUENCE or its header cannot be read (those keep their own texts).
+fn go_outer_mismatch(der: &[u8], name: &str) -> Option<String> {
+    let (t, body, rest) = tlv(der).ok()?;
+    if t == 0x30 || t & 0x1f == 0x1f {
+        return None;
+    }
+    let hdr = der.len() - body.len() - rest.len();
+    Some(format!(
+        "asn1: structure error: tags don't match (16 vs {{class:{} tag:{} length:{} isCompound:{}}}) \
+         {{optional:false explicit:false application:false private:false defaultValue:<nil> \
+         tag:<nil> stringType:0 timeType:0 set:false omitEmpty:false}} {name} @{hdr}",
+        t >> 6,
+        t & 0x1f,
+        body.len(),
+        t & 0x20 != 0
+    ))
 }
 
 const OID_RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01];
@@ -431,6 +454,9 @@ fn parse_pkcs8(der: &[u8]) -> Result<Parsed, String> {
     let (oid, params, key) = match inner {
         Ok(x) => x,
         Err(e) => {
+            if let Some(m) = go_outer_mismatch(der, "pkcs8") {
+                return Err(m);
+            }
             if is_sec1(der) && !is_pkcs1(der) {
                 return Err(HINT_EC.into());
             }
@@ -520,6 +546,13 @@ fn parse_pkcs1(der: &[u8]) -> Result<RsaPrivateKey, String> {
     let raw = match rsa::pkcs1::RsaPrivateKey::try_from(der) {
         Ok(r) => r,
         Err(e) => {
+            if let Some(m) = go_outer_mismatch(der, "pkcs1PrivateKey") {
+                return Err(m);
+            }
+            // An unreadable outer header: encoding/asn1's own syntax error.
+            if let Err(t) = tlv(der) {
+                return Err(t);
+            }
             if is_sec1(der) && !is_pkcs1(der) {
                 return Err(HINT_EC.into());
             }
@@ -592,6 +625,9 @@ fn parse_ec(der: &[u8], curve_from_alg: Option<&[u8]>) -> Result<Signer, String>
         Ok((v.to_vec(), k.to_vec(), curve))
     })()
     .map_err(|e| {
+        if let Some(m) = go_outer_mismatch(der, "ecPrivateKey") {
+            return format!("x509: failed to parse EC private key: {m}");
+        }
         if is_pkcs8(der) {
             return HINT_PKCS8.to_string();
         }
@@ -964,6 +1000,55 @@ mod tests {
         assert_eq!(
             parse_signer(&x).err().as_deref(),
             Some("private key is not a signer")
+        );
+    }
+
+    /// `x509.ParsePKCS8PrivateKey` / `ParsePKCS1PrivateKey` / `ParseECPrivateKey` on DER whose
+    /// outer element is not a SEQUENCE, as Go 1.27.3 prints them (wave 12 audit).
+    #[test]
+    fn outer_tag_mismatch_texts_as_go() {
+        const P: &str = "{optional:false explicit:false application:false private:false defaultValue:<nil> tag:<nil> stringType:0 timeType:0 set:false omitEmpty:false}";
+        for (der, found) in [
+            (
+                &[0u8, 0, 0][..],
+                "{class:0 tag:0 length:0 isCompound:false}",
+            ),
+            (&[2, 1, 0][..], "{class:0 tag:2 length:1 isCompound:false}"),
+            (&[4, 0][..], "{class:0 tag:4 length:0 isCompound:false}"),
+            (&[0xa1, 0][..], "{class:2 tag:1 length:0 isCompound:true}"),
+            (
+                &[5, 0, 0xff][..],
+                "{class:0 tag:5 length:0 isCompound:false}",
+            ),
+            (
+                &[0x31, 2, 5, 0][..],
+                "{class:0 tag:17 length:2 isCompound:true}",
+            ),
+        ] {
+            let m = |n: &str| {
+                format!("asn1: structure error: tags don't match (16 vs {found}) {P} {n} @2")
+            };
+            assert_eq!(parse_pkcs8(der).err(), Some(m("pkcs8")), "{der:?}");
+            assert_eq!(
+                parse_pkcs1(der).err(),
+                Some(m("pkcs1PrivateKey")),
+                "{der:?}"
+            );
+            assert_eq!(
+                parse_ec(der, None).err(),
+                Some(format!(
+                    "x509: failed to parse EC private key: {}",
+                    m("ecPrivateKey")
+                )),
+                "{der:?}"
+            );
+        }
+        let t = "asn1: syntax error: truncated tag or length";
+        assert_eq!(parse_pkcs8(&[0x2a]).err().as_deref(), Some(t));
+        assert_eq!(parse_pkcs1(&[0x2a]).err().as_deref(), Some(t));
+        assert_eq!(
+            parse_ec(&[0x2a], None).err(),
+            Some(format!("x509: failed to parse EC private key: {t}"))
         );
     }
 

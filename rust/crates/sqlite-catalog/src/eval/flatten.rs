@@ -100,7 +100,10 @@ fn complex_expr(e: &Expr) -> bool {
 fn order_agg(e: &Expr) -> bool {
     if e.op == tk::AGG_FUNCTION
         && e.win.is_none()
-        && !matches!(e.token.to_ascii_lowercase().as_str(), "count" | "min" | "max")
+        && !matches!(
+            e.token.to_ascii_lowercase().as_str(),
+            "count" | "min" | "max"
+        )
     {
         return true;
     }
@@ -117,11 +120,7 @@ fn parent_of(p: &Select) -> Parent {
         where_: p.where_.is_some(),
         limit: p.limit.is_some(),
         order_by: p.order_by.is_some(),
-        order_by_cols: p
-            .order_by
-            .iter()
-            .flatten()
-            .all(|t| t.order_by_col > 0),
+        order_by_cols: p.order_by.iter().flatten().all(|t| t.order_by_col > 0),
         agg,
         distinct: is_distinct(p),
         complex: p.elist.iter().any(|it| complex_expr(&it.expr)),
@@ -131,11 +130,7 @@ fn parent_of(p: &Select) -> Parent {
         order_reqd: agg
             && (p.elist.iter().any(|it| order_agg(&it.expr))
                 || p.having.as_ref().is_some_and(order_agg)
-                || p
-                    .order_by
-                    .iter()
-                    .flatten()
-                    .any(|t| order_agg(&t.expr))),
+                || p.order_by.iter().flatten().any(|t| order_agg(&t.expr))),
     }
 }
 
@@ -256,7 +251,8 @@ impl Engine<'_> {
             return;
         }
         // The SELECT whose ORDER BY the parent ends up with.
-        let mut order_src: Option<&'s Select> = own.first().copied().filter(|p| p.order_by.is_some());
+        let mut order_src: Option<&'s Select> =
+            own.first().copied().filter(|p| p.order_by.is_some());
         let mut i = 0usize;
         while i < items.len() {
             let Some(&term) = items.get(i) else { break };
@@ -400,12 +396,7 @@ impl Engine<'_> {
             }
             outer_join = true;
         }
-        if i > 0
-            && sub
-                .src
-                .first()
-                .is_some_and(|t| t.jointype & jt::LTORJ != 0)
-        {
+        if i > 0 && sub.src.first().is_some_and(|t| t.jointype & jt::LTORJ != 0) {
             return false; // (27a)
         }
         if sub.prior.is_some() {
@@ -513,7 +504,10 @@ impl Engine<'_> {
             let limit = matches!(e.op, tk::SELECT_E | tk::EXISTS_E);
             self.plan_select(s, limit, plan, deleted, depth + 1);
         }
-        for x in [e.left.as_deref(), e.right.as_deref()].into_iter().flatten() {
+        for x in [e.left.as_deref(), e.right.as_deref()]
+            .into_iter()
+            .flatten()
+        {
             self.plan_expr(x, e.op, plan, deleted, depth + 1);
         }
         for x in e.list.iter().flatten() {

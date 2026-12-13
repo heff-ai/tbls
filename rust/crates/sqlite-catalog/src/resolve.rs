@@ -16,7 +16,7 @@
 //! too deep` (`pParse->nNestSel`). The sixth and later result columns of one name get a
 //! random suffix in SQLite (`sqlite3_randomness`); with deterministic suffixes (the default,
 //! ADR-017) the counter goes on instead, advanced past every name of the result; with them off
-//! those names answer `Unsupported` (the exact model of SQLite for the differential tests).
+//! those names answer `Error::Internal` (the exact model of SQLite for the differential tests).
 
 use std::collections::HashMap;
 
@@ -323,7 +323,7 @@ impl ViewCache {
 /// it differs between runs of the same program. Each draw is represented here by a number
 /// SQLite can never print (`%u` of a u32 has at most 10 digits), starting at this base, so
 /// that the names still collide, strip (`:digits`) and propagate exactly as SQLite's do; a
-/// view whose own columns still carry one answers `Unsupported` (unless deterministic suffixes
+/// view whose own columns still carry one answers `Error::Internal` (unless deterministic suffixes
 /// were asked for).
 const RANDOM_SUFFIX_BASE: u64 = 90_000_000_000;
 
@@ -433,8 +433,8 @@ pub fn view_columns(
                 // Only with deterministic suffixes switched off, the model of SQLite's random
                 // draw used by the differential tests against C SQLite; the driver never
                 // switches them off (ADR-017).
-                return Err(Error::Unsupported(
-                    "a column name with SQLite's random suffix (more than five result columns of one name)"
+                return Err(Error::Internal(
+                    "a column name with SQLite's random suffix (more than five result columns of one name; deterministic suffixes off)"
                         .into(),
                 ));
             }

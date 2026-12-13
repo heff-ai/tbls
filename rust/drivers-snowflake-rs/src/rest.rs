@@ -857,3 +857,42 @@ pub fn decode(body: &[u8], t: &'static gojson::GoType) -> Result<Value> {
 pub fn since(t: Instant) -> i64 {
     t.elapsed().as_nanos() as i64
 }
+
+#[cfg(test)]
+mod url_tests {
+    use super::*;
+
+    /// `getFullURL` + `url.URL.String()` for result paths that need escaping (Go 1.27.3):
+    /// the path is escaped as `URL.EscapedPath` does and a relative path gets its `/`.
+    #[test]
+    fn result_urls_escaped_as_go() {
+        let full = |path: &str| {
+            Url {
+                scheme: "https".into(),
+                opaque: String::new(),
+                user: None,
+                host: "acct.snowflakecomputing.com:443".into(),
+                path: path.into(),
+                fragment: String::new(),
+                raw_query: String::new(),
+                raw_path: String::new(),
+                raw_fragment: String::new(),
+                force_query: false,
+                omit_host: false,
+            }
+            .string()
+        };
+        let h = "https://acct.snowflakecomputing.com:443";
+        for (path, want) in [
+            (
+                "/queries/01a b?x#y/result",
+                "/queries/01a%20b%3Fx%23y/result",
+            ),
+            ("/queries/%zz/\u{fc}/result", "/queries/%25zz/%C3%BC/result"),
+            ("/queries/a:b@c;d=e/result", "/queries/a:b@c;d=e/result"),
+            ("queries/rel", "/queries/rel"),
+        ] {
+            assert_eq!(full(path), format!("{h}{want}"), "{path}");
+        }
+    }
+}

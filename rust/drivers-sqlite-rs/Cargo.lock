@@ -243,6 +243,9 @@ dependencies = [
 [[package]]
 name = "sqlite-catalog"
 version = "0.1.0"
+dependencies = [
+ "gosys",
+]
 
 [[package]]
 name = "syn"

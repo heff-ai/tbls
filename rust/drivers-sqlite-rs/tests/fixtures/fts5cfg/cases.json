@@ -1367,5 +1367,57 @@
 [
 "s3_slot10",
 "CREATE TABLE w(c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,c10); INSERT INTO w VALUES(0,'[1]',0,0,0,0,0,0,0,0,74); CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN json_array(c1) = '[\"[1]\"]' THEN 4 ELSE 100 END AS v FROM w"
+],
+[
+"s3_ic_all",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN integrity_check='ok' THEN 4 ELSE 100 END AS v FROM pragma_integrity_check"
+],
+[
+"s3_ic_quick_all",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN quick_check='ok' THEN 4 ELSE 100 END AS v FROM pragma_quick_check"
+],
+[
+"s3_ic_t_ok",
+"CREATE TABLE t(a NOT NULL, b); CREATE INDEX tb ON t(b); INSERT INTO t VALUES(1,2),(3,4); CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN integrity_check='ok' THEN 4 ELSE 100 END AS v FROM pragma_integrity_check('t')"
+],
+[
+"s3_ic_t_notnull",
+"CREATE TABLE t(a, b); INSERT INTO t VALUES(NULL,2),(3,4); PRAGMA writable_schema=1; UPDATE sqlite_master SET sql='CREATE TABLE t(a NOT NULL, b)' WHERE name='t'; PRAGMA writable_schema=0; CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN integrity_check='NULL value in t.a' THEN 4 ELSE 100 END AS v FROM pragma_integrity_check('t')"
+],
+[
+"s3_ic_t_index",
+"CREATE TABLE t(a, b); CREATE INDEX ti ON t(b); INSERT INTO t VALUES(1,2),(3,4); PRAGMA writable_schema=1; UPDATE sqlite_master SET sql='CREATE INDEX ti ON t(a)' WHERE name='ti'; PRAGMA writable_schema=0; CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN m='row 1 missing from index ti|row 2 missing from index ti' THEN 4 ELSE 100 END AS v FROM (SELECT group_concat(integrity_check, '|') AS m FROM pragma_integrity_check('t'))"
+],
+[
+"s3_ic_t_quick_index",
+"CREATE TABLE t(a, b); CREATE INDEX ti ON t(b); INSERT INTO t VALUES(1,2),(3,4); PRAGMA writable_schema=1; UPDATE sqlite_master SET sql='CREATE INDEX ti ON t(a)' WHERE name='ti'; PRAGMA writable_schema=0; CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN quick_check='ok' THEN 4 ELSE 100 END AS v FROM pragma_quick_check('t')"
+],
+[
+"s3_ic_t_check",
+"CREATE TABLE t(a, b); INSERT INTO t VALUES(1,2),(3,4); PRAGMA writable_schema=1; UPDATE sqlite_master SET sql='CREATE TABLE t(a, b CHECK(b < 3))' WHERE name='t'; PRAGMA writable_schema=0; CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN integrity_check='CHECK constraint failed in t' THEN 4 ELSE 100 END AS v FROM pragma_integrity_check('t')"
+],
+[
+"s3_ic_t_types",
+"CREATE TABLE t(a INT, b TEXT); INSERT INTO t VALUES('7',2),(3,'4x'); PRAGMA writable_schema=1; UPDATE sqlite_master SET sql='CREATE TABLE t(a TEXT, b INT)' WHERE name='t'; PRAGMA writable_schema=0; CREATE VIEW f_config AS SELECT 'version' AS k, length(integrity_check) AS v FROM pragma_integrity_check('t')"
+],
+[
+"s3_ic_rtree",
+"CREATE VIRTUAL TABLE r USING rtree(id, x0, x1); INSERT INTO r VALUES(1, 0, 5); CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN integrity_check='ok' THEN 4 ELSE 100 END AS v FROM pragma_integrity_check('r')"
+],
+[
+"s3_ic_master",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN integrity_check='ok' THEN 4 ELSE 100 END AS v FROM pragma_integrity_check('sqlite_master')"
+],
+[
+"s3_ic_self",
+"CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN integrity_check='ok' THEN 4 ELSE 100 END AS v FROM pragma_integrity_check('f')"
+],
+[
+"s3_ic_nosuch",
+"CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v FROM pragma_integrity_check('nosuch')"
+],
+[
+"s3_pk_desc_xinfo",
+"CREATE TABLE w(k TEXT PRIMARY KEY DESC, v) WITHOUT ROWID; CREATE VIEW f_config AS SELECT 'version' AS k, CASE WHEN desc=1 OR cid<>0 THEN 4 ELSE 100 END AS v FROM pragma_index_xinfo('sqlite_autoindex_w_1')"
 ]
 ]

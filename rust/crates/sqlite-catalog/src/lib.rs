@@ -22,9 +22,8 @@
 //! changes the SQL: syntax errors, several statements, other pragmas; see `gostmt.rs`). Every
 //! answer is either the rows SQLite returns, the error message SQLite reports
 //! ([`Error::Sqlite`]), an OS error with its errno ([`Error::Os`]: go-sqlite3 appends the
-//! errno text), [`Error::Internal`] for a broken invariant of this crate, or
-//! [`Error::Unsupported`] for the few statements this crate cannot run (see below). There is
-//! no SQLite to fall back to.
+//! errno text), or [`Error::Internal`] for a broken invariant of this crate (or a statement
+//! the driver never sends). There is no SQLite to fall back to, and nothing is declined.
 //!
 //! Text that is not valid UTF-8 (in a UTF-8 database, or after SQLite's own UTF-16 to UTF-8
 //! translation) is answered as the bytes SQLite hands go-sqlite3, carried in Rust strings as
@@ -32,12 +31,16 @@
 //! of one name are named with a counter instead of SQLite's random number (ADR-017, see
 //! [`Database::set_deterministic_suffixes`]).
 //!
-//! What is still `Unsupported` (reported to the user): an fts5 `%_config` view whose
-//! `version` rows disagree in an order only SQLite's query planner decides, and view columns
-//! with SQLite's random
-//! suffix when [`Database::set_deterministic_suffixes`] is off (the model the tests against C
-//! SQLite use; the driver never switches it off). The driver escapes the names it puts in its
-//! PRAGMAs (ADR-029 point 1), so a statement other than one PRAGMA is an internal error here.
+//! Where SQLite's query planner alone would decide the order of fts5 `%_config` rows that
+//! disagree, the evaluator's plain scan order is the answer (ADR-031 point 3, approved). The
+//! sixth and later same-named view columns get SQLite's random suffix only with
+//! [`Database::set_deterministic_suffixes`] off (the model the tests against C SQLite use; it
+//! answers `Error::Internal` there); the driver never switches it off. The driver escapes the
+//! names it puts in its PRAGMAs (ADR-029 point 1), so a statement other than one PRAGMA is an
+//! internal error here. `PRAGMA integrity_check` / `quick_check` (through `pragma_*`
+//! table-valued functions) run SQLite's checks (`integrity.rs`), subtypes cross subqueries
+//! the way the query flattener lets them (`eval/flatten.rs`), and Windows `localtime` follows
+//! the C runtime (`eval/localtime.rs`, `gosys::wintz`).
 //! SQLite's limits are reproduced (expression height 1000 across subqueries and inlined
 //! views, VIEW/subquery nesting 1000, the parser's `Recursion limit`), and the schema load's
 //! build errors are SQLite's (CREATE TABLE AS, TEMP rows, triggers, CHECK and generated column
@@ -78,6 +81,7 @@ mod eval;
 mod file;
 mod functions;
 mod gostmt;
+mod integrity;
 mod parser;
 mod resolve;
 mod scan;
@@ -165,12 +169,11 @@ pub enum Error {
         code: Option<i32>,
         detail: String,
     },
-    /// A broken internal invariant of this crate (never an answer SQLite gives).
+    /// A broken internal invariant of this crate (never an answer SQLite gives), or a
+    /// statement the tbls driver never sends (a PRAGMA a crafted name would turn into another
+    /// statement: the driver escapes names, ADR-029 point 1). There is no other kind of
+    /// answer: nothing is left for a fallback.
     Internal(String),
-    /// A statement this crate cannot run: a table or index name spliced into the driver's
-    /// PRAGMA that turns it into another kind of statement (go-sqlite3 runs it; this crate has
-    /// no SQL engine). Reported to the user for approval (feature-parity ledger, P4).
-    Unsupported(String),
 }
 
 impl Error {
@@ -191,7 +194,6 @@ impl fmt::Display for Error {
             Error::Sqlite(m) => f.write_str(m),
             Error::Os { prefix, detail, .. } => write!(f, "{prefix}: {detail}"),
             Error::Internal(m) => write!(f, "internal error: {m}"),
-            Error::Unsupported(m) => write!(f, "unsupported: {m}"),
         }
     }
 }
@@ -358,6 +360,10 @@ impl eval::Source for PagerRows<'_> {
         let main = schema.is_none_or(|s| s.eq_ignore_ascii_case("main"));
         if name.eq_ignore_ascii_case("foreign_key_check") && main {
             return self.foreign_key_check(arg);
+        }
+        let lname = name.to_ascii_lowercase();
+        if (lname == "integrity_check" || lname == "quick_check") && main {
+            return self.integrity_check(lname == "quick_check", arg);
         }
         // Every virtual table's columns (as sqlite3_prepare connects them on demand).
         for t in &self.schema.tables {
@@ -1036,7 +1042,7 @@ impl Database {
     /// starts from, so the names continue `name:5`, `name:6`, ... and never collide or
     /// rename a later column: one of the answers SQLite can give, the same on every run.
     /// Off, the draw is modelled by a number SQLite can never print, and a view whose
-    /// columns carry one answers `Unsupported` (the exact model of SQLite the differential
+    /// columns carry one answers `Error::Internal` (the exact model of SQLite the differential
     /// tests against SQLite use, where an error or an outer query hides the suffix).
     pub fn set_deterministic_suffixes(&self, on: bool) {
         if let Ok(mut v) = self.views.lock()
@@ -1385,8 +1391,8 @@ impl Database {
         Ok(Rows::new(&cols, rows))
     }
 
-    /// `sqlite3Pragma` for the pragmas the driver sends (any other known pragma is
-    /// `Unsupported`; an unknown one is a no-op).
+    /// `sqlite3Pragma` for the pragmas the driver sends and the read-only ones a `pragma_*`
+    /// table-valued function runs (an unknown one is a no-op).
     fn pragma(&self, schema: Option<&str>, name: &str, arg: Option<&str>) -> Result<Rows> {
         let mut temp = false;
         if let Some(db) = schema {
@@ -1845,7 +1851,7 @@ impl Database {
     }
 
     /// Answer one of the driver's statements (see the crate documentation). Any other
-    /// statement is `Unsupported`.
+    /// statement is an internal error (the driver never sends one).
     pub fn query(&self, sql: &str, params: &[&str]) -> Result<Rows> {
         let p = |i: usize| params.get(i).copied();
         let n = params.len();

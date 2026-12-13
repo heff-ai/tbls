@@ -491,6 +491,9 @@ pub struct Pager {
     pub fingerprint: Fingerprint,
     /// `PRAGMA database_list`'s file (set by the opener; empty for images).
     pub file_name: String,
+    /// The connection is read-only (`sqlite3BtreeIsReadonly`: CHECK constraints are not
+    /// loaded, so `integrity_check` does not test them).
+    pub read_only: bool,
 }
 
 impl Pager {
@@ -607,6 +610,7 @@ impl Pager {
             cache: HashMap::new(),
             fingerprint,
             file_name: String::new(),
+            read_only,
         };
         if file_len == 0 {
             // An empty database (SQLite deletes a WAL that belongs to an empty file).

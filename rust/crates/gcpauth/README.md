@@ -251,8 +251,9 @@ TLS gRPC server for Spanner), one process per scenario. It records every request
 host, URI, headers, form/JSON bodies; JWTs decoded with `iat`/`exp` made relative and the
 RS256 signature verified) and the construction and per-request errors.
 
-- `tests/go_oracle.rs`: 182 scenarios (`tests/fixtures/scenarios`, generator
-  `tests/fixtures/gen_scenarios.py`): 182 identical to Go (gdch included), 0
+- `tests/go_oracle.rs`: 194 scenarios (`tests/fixtures/scenarios`, generator
+  `tests/fixtures/gen_scenarios.py`; wave 12 added impersonation over a self-signed JWT in
+  another universe and x/oauth2/jwt `id_token` decoding): 194 identical to Go (gdch included), 0
   mismatches.
 - `tests/go_batch.rs`: 141 `encoding/json` cases (Unmarshal/Decoder into the credential
   structs), 28 `time.Parse(RFC3339)`, 36 `duration.Parse`: 0 mismatches.

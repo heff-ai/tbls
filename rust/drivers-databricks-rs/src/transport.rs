@@ -11,6 +11,20 @@ use crate::env::{ClientKind, HttpRequest, HttpResponse, TransportError, canonica
 /// Largest response body accepted.
 const MAX_BODY: usize = 512 * 1024 * 1024;
 
+/// Whether the SDK client chosen for `skip_verify` turns verification off (and only it).
+#[cfg(test)]
+pub(crate) fn sdk_client_skips_verify() -> bool {
+    let skips = |c: &gohttp::http::Client| {
+        c.transport
+            .tls_client_config
+            .as_ref()
+            .is_some_and(|t| t.insecure_skip_verify)
+    };
+    skips(client_for(ClientKind::Sdk, true))
+        && !skips(client_for(ClientKind::Sdk, false))
+        && !skips(client_for(ClientKind::SqlDriver, true))
+}
+
 /// The Go `http.Client`s, one per kind (each keeps its own idle-connection pool, as the
 /// Go program's separate clients do).
 fn client_for(kind: ClientKind, insecure: bool) -> &'static gohttp::http::Client {

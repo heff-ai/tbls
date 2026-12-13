@@ -648,7 +648,7 @@ fn parse_fk(def: &str) -> Result<(Vec<String>, String, Vec<String>)> {
 /// the query. `_loc` only changes values scanned into `time.Time`, from result columns declared
 /// `timestamp`, `datetime` or `date` (`sqlite3.go:3112-3170`); the driver reads only
 /// `sqlite_master`, `sqlite_version()` and pragmas, none declared that way, so the parameter
-/// changes nothing it reads. Any other parameter stays and is answered `Unsupported`.
+/// changes nothing it reads. The other parameters are go-sqlite3's (see `open.rs`).
 #[cfg(test)]
 mod tests {
     use super::*;

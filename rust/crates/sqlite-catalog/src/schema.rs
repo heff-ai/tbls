@@ -335,13 +335,16 @@ impl Builder {
     }
 
     /// `sqlite3CreateIndex` for a PRIMARY KEY or UNIQUE constraint (`pTblName == 0`).
+    /// `desc`: the sort order of a column constraint's index (`list` None; a column
+    /// PRIMARY KEY DESC of a table whose key is not the rowid).
     fn create_auto_index(
         &mut self,
         list: Option<&[SortItem]>,
         on_error: u8,
         idx_type: u8,
+        desc: bool,
     ) -> BResult {
-        let r = self.create_auto_index_inner(list, on_error, idx_type);
+        let r = self.create_auto_index_inner(list, on_error, idx_type, desc);
         reorder_replace(&mut self.tab.indexes);
         r
     }
@@ -351,6 +354,7 @@ impl Builder {
         list: Option<&[SortItem]>,
         on_error: u8,
         idx_type: u8,
+        desc: bool,
     ) -> BResult {
         if self.in_vtab_decl && idx_type != IDX_PK {
             return Ok(());
@@ -370,7 +374,7 @@ impl Builder {
                     c.unique = true;
                 }
                 cols.push(i32::try_from(last).map_err(|e| e.to_string())?);
-                descs.push(false);
+                descs.push(desc);
                 colls.push(
                     self.tab
                         .cols
@@ -510,7 +514,7 @@ impl Builder {
         } else if autoinc {
             Err("AUTOINCREMENT is only allowed on an INTEGER PRIMARY KEY".into())
         } else {
-            self.create_auto_index(list, on_error, IDX_PK)
+            self.create_auto_index(list, on_error, IDX_PK, desc)
         }
     }
 
@@ -551,7 +555,7 @@ impl Builder {
                 desc,
             } => self.add_primary_key(list.as_deref(), *on_error, *autoinc, *desc),
             Action::Unique { list, on_error } => {
-                self.create_auto_index(list.as_deref(), *on_error, IDX_UNIQUE)
+                self.create_auto_index(list.as_deref(), *on_error, IDX_UNIQUE, false)
             }
             Action::Collate(name) => {
                 let i = self.tab.cols.len().checked_sub(1).ok_or("no column")?;
@@ -718,7 +722,7 @@ impl Builder {
                 ..Default::default()
             };
             let kc = self.tab.key_conf;
-            self.create_auto_index(Some(std::slice::from_ref(&item)), kc, IDX_PK)?;
+            self.create_auto_index(Some(std::slice::from_ref(&item)), kc, IDX_PK, false)?;
         } else if let Some(pk) = self.tab.indexes.iter_mut().find(|i| i.idx_type == IDX_PK) {
             let mut cols: Vec<i32> = Vec::new();
             let mut colls: Vec<String> = Vec::new();
@@ -872,7 +876,7 @@ fn get_uint32(z: &str) -> Option<u32> {
 /// Load the schema from the rows of `sqlite_schema` (rowid order), as `sqlite3InitOne` and
 /// `sqlite3InitCallback` do. `mx_page` is the database size in pages. The first row SQLite
 /// reports as a malformed schema decides the error (`corruptSchema` keeps its first message);
-/// what this port cannot reproduce is `Unsupported`.
+/// every message is SQLite's.
 pub fn load(rows: &[MasterRow], mx_page: u32, encoding: u32) -> Result<Schema, Error> {
     let mut schema = Schema::default();
     // UTF-16 database: big-endian (3) or little-endian (2).
@@ -956,7 +960,7 @@ pub fn load(rows: &[MasterRow], mx_page: u32, encoding: u32) -> Result<Schema, E
 }
 
 /// Build errors of build.c whose text this port reproduces exactly (the others, if any are
-/// produced, answer `Unsupported`).
+/// produced, are internal errors).
 fn exact_build_error(m: &str) -> bool {
     const EXACT: &[&str] = &[
         "too many columns on ",
@@ -986,8 +990,7 @@ fn exact_build_error(m: &str) -> bool {
 }
 
 /// `sqlite3Prepare` of one schema statement during the load (`db->init.busy`): Ok, or the
-/// error `sqlite3_errmsg` gives (`Error::Sqlite`, "" when corruptSchema adds no detail), or
-/// `Unsupported`.
+/// error `sqlite3_errmsg` gives (`Error::Sqlite`, "" when corruptSchema adds no detail).
 fn load_stmt(
     schema: &mut Schema,
     ty: Option<&str>,

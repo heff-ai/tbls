@@ -3,8 +3,9 @@
 //! and `tests/fixtures/<corpus>.jsonl` holds the answers go-sqlite3 gave to the statements of
 //! the tbls SQLite driver (see `tests/fixtures/generator/main.go.txt`).
 //!
-//! An answer must be identical to SQLite's (rows, or error text), or `Unsupported`. A
-//! different answer is a failure. `Unsupported` is allowed only where the crate documents it:
+//! An answer must be identical to SQLite's (rows, or error text), or a documented internal
+//! error. A different answer is a failure. An internal error is allowed only where the crate
+//! documents it (statements the driver never sends, the random-suffix model):
 //! view columns this port does not model, and files SQLite itself would first repair or reject
 //! (hot journals, corruption).
 
@@ -143,7 +144,7 @@ struct Stats {
 }
 
 /// Open a corpus database with SQLite's own column naming: the sixth and later result columns
-/// of one name carry a modelled random suffix and answer `Unsupported` (the reference answers
+/// of one name carry a modelled random suffix and answer `not answered (internal)` (the reference answers
 /// hold SQLite's random digits). `deterministic_corpus` checks the deterministic names (ADR-017).
 fn open(corpus: &str, db: &str) -> Result<Database, Error> {
     let db = open_deterministic(corpus, db)?;
@@ -202,8 +203,11 @@ fn run_corpus(corpus: &str) -> Stats {
                 Error::Os { prefix, .. } => Error::Sqlite(prefix),
                 // The driver escapes names (ADR-029 point 1): a statement a backtick turns into
                 // something other than one PRAGMA never reaches the crate from the driver.
-                Error::Internal(m) if m.starts_with("statement other than PRAGMA") => {
-                    Error::Unsupported(m)
+                Error::Internal(m)
+                    if m.starts_with("statement other than PRAGMA")
+                        || m.contains("random suffix") =>
+                {
+                    Error::Internal(m)
                 }
                 Error::Internal(m) => Error::Sqlite(format!("internal error: {m}")),
                 e => e,
@@ -212,11 +216,13 @@ fn run_corpus(corpus: &str) -> Stats {
             let at_next = q.get("at").is_some();
             let ctx = format!("{corpus}/{name}: {} {:?}", kind, args);
             match got {
-                Err(Error::Unsupported(why)) => {
+                // Not answered here: the driver escapes names, and the random suffix is the
+                // test model of SQLite's random draw (the driver names deterministically).
+                Err(Error::Internal(why)) => {
                     st.unsupported += 1;
                     all_identical = false;
                     // A name with a backtick spliced into ``PRAGMA ...(`name`)`` is a different
-                    // statement; the driver answers Unsupported before asking.
+                    // statement; the driver answers not answered (internal) before asking.
                     let class = if opened.is_err() {
                         format!("{kind} (database)")
                     } else if sql.starts_with("PRAGMA") && args.iter().any(|a| a.contains('`')) {
@@ -232,7 +238,7 @@ fn run_corpus(corpus: &str) -> Stats {
                         ));
                     }
                 }
-                Err(Error::Os { prefix: m, .. } | Error::Internal(m) | Error::Sqlite(m)) => {
+                Err(Error::Os { prefix: m, .. } | Error::Sqlite(m)) => {
                     if want_err == Some(go_json_text(&m).as_str()) && !at_next {
                         st.identical += 1;
                     } else {
@@ -285,7 +291,7 @@ fn report(corpus: &str, st: &Stats) {
 }
 
 /// View-column statements (`x` and `p` on views) are the only ones allowed to be
-/// `Unsupported` on files SQLite reads without repairing them.
+/// `not answered (internal)` on files SQLite reads without repairing them.
 fn check(corpus: &str, st: &Stats, allow_db_unsupported: bool) {
     report(corpus, st);
     assert!(
@@ -353,7 +359,7 @@ fn formats_corpus() {
 
 #[test]
 fn mutated_corpus() {
-    // Corrupted files: Unsupported is always allowed, a different answer never is.
+    // Corrupted files: not answered (internal) is always allowed, a different answer never is.
     let st = run_corpus("mutated");
     report("mutated", &st);
     assert!(
@@ -361,7 +367,7 @@ fn mutated_corpus() {
         "mutated mismatches:\n{}",
         st.mismatches.join("\n")
     );
-    // What remains Unsupported: text that is not valid in the database encoding, and build
+    // What remains not answered (internal): text that is not valid in the database encoding, and build
     // errors whose message is not known to be SQLite's.
     assert!(
         st.unsupported <= 160,
@@ -405,7 +411,7 @@ fn journals_corpus() {
         st.mismatches.join("\n")
     );
     // A journal that is not played back leaves torn pages; only text that is not valid in
-    // the database encoding is left Unsupported there.
+    // the database encoding is left not answered (internal) there.
     for e in &st.unsupported_examples {
         assert!(
             e.contains("not valid in the database encoding"),
@@ -426,7 +432,7 @@ fn names_corpus() {
         st.mismatches.join("\n")
     );
     // Only the statements this crate does not run (EXPLAIN, other pragmas, the temp schema)
-    // may be Unsupported.
+    // may be not answered (internal).
     for e in &st.unsupported_examples {
         assert!(
             e.contains("EXPLAIN") || e.contains("journal_mode") || e.contains("temp."),
@@ -509,7 +515,7 @@ fn deterministic_corpus(corpus: &str) -> (usize, usize, Vec<String>) {
             let got = det.query(&sql, &params);
             let ctx = format!("{corpus}/{name}: {kind} {args:?}");
             match &want {
-                Err(Error::Unsupported(why)) if why.contains("random suffix") => {}
+                Err(Error::Internal(why)) if why.contains("random suffix") => {}
                 _ => {
                     if want != got {
                         other.push(format!("{ctx}: model {want:?}, deterministic {got:?}"));
@@ -591,7 +597,7 @@ fn deterministic_suffix_views6() {
 #[test]
 fn suffix_corpus() {
     // The SQLite model answers every statement of `suffix/` as SQLite did, the views with a
-    // random suffix excepted (Unsupported there).
+    // random suffix excepted (not answered (internal) there).
     let st = run_corpus("suffix");
     check("suffix", &st, false);
     let (_, suffixed, other) = deterministic_corpus("suffix");

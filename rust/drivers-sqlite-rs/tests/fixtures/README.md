@@ -39,5 +39,9 @@ named `x`: the error text or the FNV-1a hash of the JSON) in `expected.jsonl`:
     python3 mkcases.py.txt > cases.json
     python3 gen.py.txt /path/to/tbls/tbls cases.json
 
-`unsupported.txt` lists the cases the port must answer `Unsupported`
-(`rust/research/fts5-config-view.md`); `tests/fts5cfg.rs` requires every other case to match.
+`deviations.txt` lists the approved ADR-031 point 3 deviations with Rust's answer (`version`
+rows that disagree in an order only SQLite's query planner decides are read in plain scan
+order); `tests/fts5cfg.rs` requires every other case to match Go. Cases added later without
+rebuilding the others (`s3_*`, wave 11 S3: subtypes, scalar subqueries, UNION LIMIT 1,
+`pragma_integrity_check`, PRIMARY KEY DESC) were built and recorded the same way and appended
+to `cases.json` / `expected.jsonl`.

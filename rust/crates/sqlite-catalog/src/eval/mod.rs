@@ -14,8 +14,8 @@
 //! than the plain nested loops here (an index, an automatic index, a reordered join). The
 //! order only matters to the caller when rows disagree (FTS5 keeps the last `version` row); the
 //! evaluator therefore tracks whether the order (and the rows chosen by LIMIT, scalar
-//! subqueries, bare columns and order-sensitive aggregates) is the one SQLite must produce, and
-//! the caller answers `Unsupported` when it is not and it matters.
+//! subqueries, bare columns and order-sensitive aggregates) is the one SQLite must produce;
+//! where it is not, the plain scan order stands (ADR-031 point 3, approved deviation).
 
 pub mod date;
 mod flatten;
@@ -580,10 +580,7 @@ impl<'a> Engine<'a> {
                 let ordered = left.ordered && right.ordered;
                 let mut rows = left.rows;
                 rows.extend(right.rows);
-                Rows {
-                    rows,
-                    ordered,
-                }
+                Rows { rows, ordered }
             }
             tk::UNION => {
                 let mut all = left.rows;
@@ -2285,10 +2282,7 @@ impl<'a> Engine<'a> {
                 push(r, &mut queue);
             }
         }
-        Ok(Rows {
-            rows: out,
-            ordered,
-        })
+        Ok(Rows { rows: out, ordered })
     }
 
     // ------------------------------------------------------------------ GROUP BY
@@ -3271,9 +3265,18 @@ impl<'a> Engine<'a> {
                 // sqlite3CodeSubselect (SRT_Mem): the value keeps its subtype unless the
                 // expression could produce one itself (then OP_ClrSubtype). A compound other
                 // than UNION ALL or a DISTINCT goes through an ephemeral table.
-                let keeps = s.elist.first().is_some_and(|it| !flatten::can_return_subtype(&it.expr))
-                    && !self.plan.borrow().as_ref().is_some_and(|p| p.sorted.contains(&flatten::ptr(s)))
-                    && flatten::arms(s).iter().all(|a| !a.distinct && a.flags & sf::DISTINCT == 0)
+                let keeps = s
+                    .elist
+                    .first()
+                    .is_some_and(|it| !flatten::can_return_subtype(&it.expr))
+                    && !self
+                        .plan
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|p| p.sorted.contains(&flatten::ptr(s)))
+                    && flatten::arms(s)
+                        .iter()
+                        .all(|a| !a.distinct && a.flags & sf::DISTINCT == 0)
                     && (flatten::arms(s).iter().skip(1).all(|a| a.op == tk::ALL)
                         || (s.op == tk::UNION
                             && s.order_by.is_none()
@@ -3827,7 +3830,9 @@ impl<'a> Engine<'a> {
                         break;
                     };
                     let o = mem_compare(b, x, c);
-                    if (name == "min" && o != Ordering::Less) || (name == "max" && o == Ordering::Less) {
+                    if (name == "min" && o != Ordering::Less)
+                        || (name == "max" && o == Ordering::Less)
+                    {
                         best = i;
                     }
                 }

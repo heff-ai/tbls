@@ -80,3 +80,34 @@ fn encrypted_client_keys_match_go() {
     assert!(diffs.is_empty(), "{}", diffs.join("\n"));
     assert!(same >= 149);
 }
+
+/// Multi-prime (3-prime) RSA client keys, PKCS#1 and PKCS#8: Go loads both (the key pair
+/// matches the certificate) and the run ends in the server selection timeout, as checked
+/// with Go `./tbls` (wave 12 audit). The PEM armour is added here at run time (no private
+/// key block in the repository).
+#[test]
+fn multi_prime_rsa_client_keys_load_as_go() {
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fx = crate_dir.join("tests/fixtures/multiprime");
+    let cert = fs::read_to_string(fx.join("cert.pem")).unwrap();
+    let dir = std::env::temp_dir().join(format!("enckeys-mp-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    for (file, label) in [("key_pkcs1.b64", "RSA PRIVATE KEY"), ("key_pkcs8.b64", "PRIVATE KEY")] {
+        let body = fs::read_to_string(fx.join(file)).unwrap();
+        let begin = format!("-----{} {label}-----", "BEGIN");
+        let end = format!("-----{} {label}-----", "END");
+        let p = dir.join(file.replace(".b64", ".pem"));
+        fs::write(&p, format!("{cert}{begin}\n{body}{end}\n")).unwrap();
+        let dsn = format!(
+            "mongodb://127.0.0.1:1/test?tls=true&tlsCertificateKeyFile={}&serverSelectionTimeoutMS=100",
+            p.display()
+        );
+        let got = analyze(&dsn);
+        let want = "server selection error: server selection timeout, current topology: { Type: Unknown, Servers: [{ Addr: 127.0.0.1:1, Type: Unknown, Last error: dial tcp 127.0.0.1:1: connect: connection refused }, ] }";
+        assert!(
+            matches!(&got, Err(Error::Go(m)) if m == want),
+            "{file}: {got:?}"
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

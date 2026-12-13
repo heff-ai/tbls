@@ -2028,6 +2028,125 @@ mod tests {
         assert_eq!(*env.clock.lock().unwrap(), 300 * SEC);
     }
 
+    /// `skip_verify` in the configuration: every SDK request carries the transport option
+    /// (`InsecureSkipVerify` on the SDK's `http.Transport`); without it, none does.
+    #[test]
+    fn skip_verify_reaches_the_sdk_transport() {
+        struct Rec(Mutex<Vec<bool>>);
+        impl Env for Rec {
+            fn round_trip(
+                &self,
+                r: &HttpRequest,
+            ) -> std::result::Result<HttpResponse, TransportError> {
+                self.0.lock().unwrap().push(r.insecure_skip_verify);
+                Ok(HttpResponse {
+                    status_code: 200,
+                    status: "200 OK".into(),
+                    headers: Vec::new(),
+                    body: b"{}".to_vec(),
+                })
+            }
+            fn sleep(&self, _: Duration) {}
+            fn getenv(&self, _: &str) -> Option<String> {
+                None
+            }
+            fn now_unix(&self) -> i64 {
+                0
+            }
+            fn now_nanos(&self) -> i128 {
+                0
+            }
+            fn random_bytes(&self, buf: &mut [u8]) {
+                buf.fill(0);
+            }
+        }
+        for (set, want) in [(Some("true"), true), (Some("false"), false), (None, false)] {
+            let env = Rec(Mutex::new(Vec::new()));
+            let mut cfg = Config::default();
+            cfg.set("host", "https://x.cloud.databricks.com");
+            if let Some(v) = set {
+                cfg.set("skip_verify", v);
+            }
+            let api = ApiClient::new(&cfg).unwrap();
+            let mut build = || -> R<Built> {
+                Ok(Built {
+                    req: HttpRequest::new(
+                        "GET",
+                        "https://x.cloud.databricks.com/api",
+                        ClientKind::Sdk,
+                    ),
+                    user_agent: "ua".into(),
+                })
+            };
+            assert!(
+                api.perform(&env, &cfg, Mode::Workspace, None, &mut build)
+                    .is_ok()
+            );
+            assert_eq!(*env.0.lock().unwrap(), vec![want], "{set:?}");
+        }
+        assert!(crate::transport::sdk_client_skips_verify());
+    }
+
+    /// `Config.mapAzureResourceManagerError` (databricks-sdk-go v0.199.0 config/azure.go):
+    /// the ARM `error.message` without its final dot; a body `json.Unmarshal` rejects keeps
+    /// the `http <status>: <body>` error.
+    #[test]
+    fn azure_resource_manager_errors_as_go() {
+        let mut cfg = Config::default();
+        cfg.set("host", "https://adb-1.2.azuredatabricks.net");
+        assert!(cfg.is_azure());
+        let arm = cfg.environment().arm_endpoint();
+        assert!(!arm.is_empty());
+        let req = HttpRequest::new(
+            "GET",
+            &format!("{}subscriptions/s?api-version=2018-04-01", arm),
+            ClientKind::Sdk,
+        );
+        let msg = |body: &str| {
+            let resp = HttpResponse {
+                status_code: 403,
+                status: "403 Forbidden".into(),
+                headers: Vec::new(),
+                body: body.as_bytes().to_vec(),
+            };
+            refresh_error(&cfg, &req, &resp).unwrap().msg
+        };
+        assert_eq!(
+            msg(r#"{"error":{"code":"AuthorizationFailed","message":"No access."}}"#),
+            "No access"
+        );
+        assert_eq!(msg(r#"{"error":null}"#), "");
+        assert_eq!(msg("null"), "");
+        assert_eq!(msg("oops"), "http 403: oops");
+        assert_eq!(msg("[]"), "http 403: []");
+        assert_eq!(
+            msg(r#"{"error":{"code":1,"message":"x"}}"#),
+            r#"http 403: {"error":{"code":1,"message":"x"}}"#
+        );
+    }
+
+    /// `http.ParseTime` (Retry-After as an HTTP date): the three layouts of RFC 7231's
+    /// example instant (784111777, as Go parses them), anything else is no date.
+    #[test]
+    fn retry_after_http_dates() {
+        const T: i128 = 784_111_777 * 1_000_000_000;
+        for v in [
+            "Sun, 06 Nov 1994 08:49:37 GMT",
+            "Sunday, 06-Nov-94 08:49:37 GMT",
+            "Sun Nov  6 08:49:37 1994",
+        ] {
+            assert_eq!(crate::goutil::http_parse_time(v), Some(T), "{v}");
+        }
+        for v in [
+            "",
+            "120x",
+            "Sun, 06 Nov 1994 08:49:37 UTC",
+            "1994-11-06T08:49:37Z",
+        ] {
+            assert_eq!(crate::goutil::http_parse_time(v), None, "{v}");
+        }
+    }
+
     #[test]
     fn api_error_parsers() {
         let resp = |status: u16, line: &str, body: &str| HttpResponse {

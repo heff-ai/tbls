@@ -120,6 +120,27 @@ a table-valued function, the LIMIT-subquery flattening, `printf` `%r`/`%#Q`/`%j`
 that depend on what the connection used before, subtypes through materialized subqueries,
 `integrity_check` answers `ok`, Windows `localtime` without `TZ` reads UTC.
 
+## 3b. S3 additions (2026-12-13)
+
+Closed since: planner-dependent `version` row orders (ADR-031 point 3: plain scan order, the
+one deviation `pl_index`); subtypes across subqueries (`eval/flatten.rs` simulates
+`flattenSubquery` and the `sqlite3Select` loop around it: a `json_each` value keeps its
+subtype through flattened subqueries and views as a bare column, scalar subqueries keep it
+unless their expression can produce one, sorters, co-routines and materialized subqueries clear
+it; `nullif`, scalar and aggregate `min`/`max` and `CAST AS TEXT` pass it on, window results
+do not); `UNION ... LIMIT 1` and scalar `UNION` subqueries (`unionWithLimitOne`); `sub-select
+returns N columns - expected 1` at prepare time; `PRAGMA integrity_check` / `quick_check`
+(`integrity.rs`: `sqlite3BtreeIntegrityCheck`, entry counts, NOT NULL / STRICT / affinity
+checks with the VDBE's row-header cache, CHECK constraints unless read-only, index lookups
+through an emulated index cursor, UNIQUE, WITHOUT ROWID key order, rtree `xIntegrity`, the
+recursion of a constructor checking its own table); Windows `localtime` (C runtime rules,
+`gosys::wintz`); a column `PRIMARY KEY DESC` of a WITHOUT ROWID table keeps DESC in its index
+(`index_xinfo`, integrity checks). Residue: integrity checks of tables whose b-tree pages are
+damaged so that SQLite reads garbage cells (Rust reports `database disk image is malformed`
+for the statement), fts3/fts4/fts5 `xIntegrity` (a consistent full-text index reports nothing,
+as in SQLite; a damaged one is not detected), a lone surrogate in UTF-16 text,
+`module_list`/`table_list` details that depend on the connection's history.
+
 ## 4. What still needs SQLite's machinery, and alternatives
 
 | Residue | Why | Alternatives (effort) |

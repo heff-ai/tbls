@@ -250,6 +250,22 @@ pub static AUTH_JWT_CLAIMS: StructDef = StructDef {
     ],
 };
 
+/// `golang.org/x/oauth2/jws.ClaimSet` (`jws.Decode` of a token response's `id_token`).
+pub static JWS_CLAIM_SET: StructDef = StructDef {
+    name: "ClaimSet",
+    type_string: "jws.ClaimSet",
+    fields: &[
+        f("iss", Ty::Str),
+        f("scope", Ty::Str),
+        f("aud", Ty::Str),
+        f("exp", Ty::Int("int64")),
+        f("iat", Ty::Int("int64")),
+        f("typ", Ty::Str),
+        f("sub", Ty::Str),
+        f("prn", Ty::Str),
+    ],
+};
+
 pub static METADATA_TOKEN_RESP: StructDef = StructDef {
     name: "metadataTokenResp",
     type_string: "credentials.metadataTokenResp",
