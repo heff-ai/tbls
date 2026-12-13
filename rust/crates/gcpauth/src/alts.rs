@@ -180,7 +180,9 @@ pub fn client_handshake<S: Read + Write>(
             Err(e) => return Err(io_text(&e)),
         };
         if resp.out_frames.is_empty() && n == 0 {
-            return Err("peer server is not responding and re-connection should be attempted.".into());
+            return Err(
+                "peer server is not responding and re-connection should be attempted.".into(),
+            );
         }
         let mut p = std::mem::take(&mut extra);
         p.extend_from_slice(buf.get(..n).unwrap_or_default());
@@ -195,7 +197,9 @@ pub fn client_handshake<S: Read + Write>(
     let r = Msg::parse(&result)?;
     let record_protocol = r.string(2);
     if record_protocol != REKEY_RECORD_PROTOCOL {
-        return Err(format!("unknown resulted record protocol {record_protocol}"));
+        return Err(format!(
+            "unknown resulted record protocol {record_protocol}"
+        ));
     }
     let key = r.bytes(3).unwrap_or_default();
     let Some(key) = key.get(..44) else {
@@ -207,7 +211,11 @@ pub fn client_handshake<S: Read + Write>(
         ));
     };
     let peer_max = usize::try_from(r.uint(8)).unwrap_or(usize::MAX);
-    let max_frame = if peer_max > 0 { local_max_frame.min(peer_max) } else { local_max_frame };
+    let max_frame = if peer_max > 0 {
+        local_max_frame.min(peer_max)
+    } else {
+        local_max_frame
+    };
     let conn = Conn::new(sock, key, extra, max_frame)?;
     // checkRPCVersions(local 2.1..2.1, peer).
     let pv = r.bytes(7).and_then(|b| Msg::parse(b).ok());
@@ -216,13 +224,25 @@ pub fn client_handshake<S: Read + Write>(
         None => ((0, 0), (0, 0)),
     };
     let local = (2u64, 1u64);
-    let max_common = if compare(local, pmax).is_gt() { pmax } else { local };
-    let min_common = if compare(local, pmin).is_gt() { local } else { pmin };
+    let max_common = if compare(local, pmax).is_gt() {
+        pmax
+    } else {
+        local
+    };
+    let min_common = if compare(local, pmin).is_gt() {
+        local
+    } else {
+        pmin
+    };
     if pv.is_none() || compare(max_common, min_common).is_lt() {
         return Err(format!(
             "server-side RPC versions are not compatible with this client, local versions: {}, peer versions: {}",
             versions_text(local, local),
-            if pv.is_some() { versions_text(pmax, pmin) } else { "<nil>".into() }
+            if pv.is_some() {
+                versions_text(pmax, pmin)
+            } else {
+                "<nil>".into()
+            }
         ));
     }
     let info = AuthInfo {
@@ -245,7 +265,10 @@ fn versions_text(max: (u64, u64), min: (u64, u64)) -> String {
 /// `envconfig.ALTSMaxFrameSize`: `uint64FromEnv("GRPC_GO_EXPERIMENTAL_ALTS_MAX_FRAME_SIZE",
 /// 4096, 4096, 512*1024)`.
 pub fn local_max_frame_size(env: &dyn crate::Env) -> usize {
-    let n = match env.get("GRPC_GO_EXPERIMENTAL_ALTS_MAX_FRAME_SIZE").parse::<u64>() {
+    let n = match env
+        .get("GRPC_GO_EXPERIMENTAL_ALTS_MAX_FRAME_SIZE")
+        .parse::<u64>()
+    {
         Ok(n) => n.clamp(4096, 512 * 1024),
         Err(_) => 4096,
     };
@@ -273,7 +296,9 @@ struct Direction {
 
 impl Direction {
     fn new(key: &[u8], server_bit: bool) -> Result<Direction, String> {
-        let (kdf, mask) = key.split_at_checked(32).ok_or("alts/conn: invalid key size")?;
+        let (kdf, mask) = key
+            .split_at_checked(32)
+            .ok_or("alts/conn: invalid key size")?;
         let mut counter = [0u8; 12];
         if server_bit {
             counter[11] = 0x80;
@@ -308,7 +333,8 @@ impl Direction {
         }
         let mut n = [0u8; 12];
         for (i, b) in n.iter_mut().enumerate() {
-            *b = self.counter.get(i).copied().unwrap_or(0) ^ self.nonce_mask.get(i).copied().unwrap_or(0);
+            *b = self.counter.get(i).copied().unwrap_or(0)
+                ^ self.nonce_mask.get(i).copied().unwrap_or(0);
         }
         Ok(n)
     }

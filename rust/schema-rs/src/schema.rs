@@ -242,6 +242,7 @@ impl Schema {
     pub fn clone_schema(&self) -> Result<Schema> {
         let b = self.marshal_json();
         let mut c = Schema::unmarshal_json(&b)?;
+        c.non_nil = self.cloned_non_nil();
         c.repair()?;
         Ok(c)
     }
@@ -251,8 +252,21 @@ impl Schema {
     pub fn clone_without_viewpoints(&self) -> Result<Schema> {
         let b = self.marshal_json();
         let mut c = Schema::unmarshal_json(&b)?;
+        c.non_nil = self.cloned_non_nil();
         c.repair_without_viewpoints()?;
         Ok(c)
+    }
+
+    /// The [`crate::NonNilSlices`] of a Go `Clone` of `self`: `json.Marshal` writes `Tables`
+    /// (`json:"tables"`) as `[]` or `null`, so its nil-ness survives the round trip;
+    /// `Relations` (`omitempty`) and the columns' relations (`json:"-"`, rebuilt by
+    /// `Repair` with `append`) come back nil when empty.
+    fn cloned_non_nil(&self) -> crate::NonNilSlices {
+        crate::NonNilSlices {
+            tables: self.non_nil.tables,
+            relations: false,
+            column_relations: false,
+        }
     }
 
     fn repair_without_viewpoints(&mut self) -> Result<()> {
@@ -430,6 +444,13 @@ impl Schema {
             let d = frame.2;
             relations.push(r);
             tables.push(next);
+            // A nil `ParentTable` / `Table` (`NilElements::relation_tables`): Go calls
+            // `CollectTablesAndRelations` on the nil pointer, which reads `t.Columns` when
+            // the distance left is not 0, and the root call reads `t.Name` of every table
+            // it collected (ADR-024).
+            if (d != 0 || root) && self.edge_to_nil_table(r, next) {
+                return Err(Error::unsupported(godiag::crash::nil_dereference()));
+            }
             if d != 0 {
                 stack.push((self.collect_edges(next), 0, d.wrapping_sub(1)));
             }
@@ -488,6 +509,19 @@ impl Schema {
 
     /// The relations `CollectTablesAndRelations` follows from `t`, in Go's order (per column:
     /// parent relations, then child relations) with the table at the other end.
+    /// Whether edge `(r, next)` of [`Schema::collect_edges`] leads to a nil table pointer:
+    /// `next` is `r`'s parent side when `r` is a parent relation of a column of the table
+    /// the edge left from (`ParentRelations` are followed to `ParentTable`).
+    fn edge_to_nil_table(&self, r: RelationId, next: TableId) -> bool {
+        let n = &self.nils;
+        if n.relation_tables.is_empty() && n.relation_parent_tables.is_empty() {
+            return false;
+        }
+        let rel = self.relation(r);
+        (n.relation_side_nil(r, true) && rel.parent_table == next)
+            || (n.relation_side_nil(r, false) && rel.table == next)
+    }
+
     fn collect_edges(&self, t: TableId) -> Vec<(RelationId, TableId)> {
         let mut out = Vec::new();
         for (_, c) in self.table_columns(t) {
@@ -1127,5 +1161,83 @@ mod tests {
         let c = s.clone_schema().unwrap();
         assert_eq!(c.marshal_json(), s.marshal_json());
         assert_eq!(c, s);
+    }
+
+    /// Integration pass: `json.Unmarshal` keeps `"tables": []` / `"relations": []` non-nil
+    /// and a missing key nil; `Clone` keeps the nil-ness of `Tables` only; `Filter`'s
+    /// `excludeTableFromSchema` makes every slice non-nil.
+    #[test]
+    fn non_nil_slices_like_go() {
+        let s = Schema::unmarshal_json(br#"{"name":"a","tables":[],"relations":[]}"#).unwrap();
+        assert_eq!(
+            s.non_nil_slices(),
+            crate::NonNilSlices {
+                tables: true,
+                relations: true,
+                column_relations: false
+            }
+        );
+        let s = Schema::unmarshal_json(br#"{"name":"a","tables":null}"#).unwrap();
+        assert_eq!(s.non_nil_slices(), crate::NonNilSlices::default());
+        let mut s = Schema::unmarshal_json(br#"{"name":"a","tables":[],"relations":[]}"#).unwrap();
+        let c = s.clone_without_viewpoints().unwrap();
+        assert_eq!(
+            c.non_nil_slices(),
+            crate::NonNilSlices {
+                tables: true,
+                relations: false,
+                column_relations: false
+            }
+        );
+        s.push_table(Table {
+            name: "x".into(),
+            ..Default::default()
+        });
+        s.exclude_table_from_schema("x");
+        assert!(s.tables.is_empty());
+        assert_eq!(
+            s.non_nil_slices(),
+            crate::NonNilSlices {
+                tables: true,
+                relations: true,
+                column_relations: true
+            }
+        );
+    }
+
+    /// Integration pass: a relation whose `ParentTable` / `Table` is a nil pointer (a
+    /// Databricks foreign key to or from a table that was not analyzed) makes
+    /// `CollectTablesAndRelations` dereference nil (Go's panic, ADR-024); distance 0 does not
+    /// follow it.
+    #[test]
+    fn collect_tables_and_relations_with_a_nil_table() {
+        for parent_nil in [true, false] {
+            let mut s = Schema::new();
+            let a = s.push_table(Table {
+                name: "a".into(),
+                ..Default::default()
+            });
+            let c = s.push_column(
+                a,
+                Column {
+                    name: "id".into(),
+                    ..Default::default()
+                },
+            );
+            let r = s.alloc_relation(Relation::new(a, a));
+            if parent_nil {
+                s.column_mut(c).parent_relations.push(r);
+                s.nil_elements_mut().relation_parent_tables.insert(r);
+            } else {
+                s.column_mut(c).child_relations.push(r);
+                s.nil_elements_mut().relation_tables.insert(r);
+            }
+            assert!(s.collect_tables_and_relations(a, 0, true).is_ok());
+            match s.collect_tables_and_relations(a, 1, true) {
+                Err(Error::Unsupported(m)) => assert!(m.contains("nil pointer"), "{m}"),
+                other => panic!("{other:?}"),
+            }
+            let _ = godiag::crash::take();
+        }
     }
 }

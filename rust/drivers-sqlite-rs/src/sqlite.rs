@@ -540,10 +540,15 @@ fn primary_key_columns(db: &Database, table_name: &str) -> Result<Vec<String>> {
     Ok(columns)
 }
 
-/// A name spliced into ``PRAGMA ...(`name`)`` with Go's `fmt.Sprintf`. A backtick or NUL in
-/// it changes the SQL text; `sqlite-catalog` runs the result the way go-sqlite3 does.
-fn ident(name: &str) -> Result<&str> {
-    Ok(name)
+/// A name in ``PRAGMA ...(`name`)``, escaped (ADR-029 point 1, approved security fix): Go's
+/// `fmt.Sprintf` splices it unescaped, so a backtick in a crafted name makes go-sqlite3 run the
+/// SQL it carries (writes included); here a backtick is doubled and every name reads its own
+/// object. A NUL still ends the C string SQLite sees, as in Go.
+fn ident(name: &str) -> Result<std::borrow::Cow<'_, str>> {
+    if name.contains('`') {
+        return Ok(std::borrow::Cow::Owned(name.replace('`', "``")));
+    }
+    Ok(std::borrow::Cow::Borrowed(name))
 }
 
 /// Go `convertColumnNullable`.

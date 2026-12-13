@@ -156,9 +156,22 @@ BigQuery front-door harness (`drivers-bq-rs/tests/probes/frontdoor.py --spanner`
   - `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true`: off Compute Engine (or with
     `GOOGLE_CLOUD_DISABLE_DIRECT_PATH`) the client uses the public endpoint, as the port does,
     with grpctransport's warning (`DirectPath is disabled. DirectPath is only available in a
-    GCE environment.` / `... To enable, ...`). On Compute Engine (or over Interconnect) Go
-    dials through xDS + ALTS, which is not ported: the port fails with `DirectPath (...) is not
-    implemented in this build of tbls` (gcpauth, open item).
+    GCE environment.` / `... To enable, ...`). On Compute Engine (or over Interconnect) the
+    channels are DirectPath channels as in Go (P6R2): `Endpoint::DirectPath` resolves
+    `google-c2p:///<host>` through Traffic Director (gcpauth `xds`), routes each RPC to its
+    cluster and dials that cluster's prioritized endpoints with ALTS (gcpauth `alts`;
+    DirectPath clusters, refused off Compute Engine with grpc-go's `ALTS: untrusted platform`
+    text) or TLS (CFE clusters); xDS failures are `Unavailable` with grpc-go's texts (node ID
+    annotated). Proof: `tests/dp_probe.rs` (`SPANNER_DP_PROBE`), against Go-built fakes and
+    grpc-go's own google-c2p client: an EDS DirectPath cluster over ALTS (Interconnect form),
+    ALTS refused off Compute Engine, an aggregate cluster falling back from a dead DirectPath
+    endpoint to a CFE LOGICAL_DNS cluster over TLS (Compute Engine form, zone and IPv6 from a
+    fake metadata server), a NACKed cluster (MAGLEV) and a missing virtual host (text
+    identical). The probe is a scratch copy of google.golang.org/grpc v1.84.0 with
+    `credentials/alts/dpprobe/main.go` (go-control-plane snapshot server over TLS, grpc-go's
+    `testutil.FakeHandshaker`, an ALTS and a TLS echo backend, a metadata server; `-mode
+    client` is grpc-go's client with `google.NewDefaultCredentialsWithOptions`) and three
+    test-only switches in the copy: `DPPROBE_ON_GCE`, `DPPROBE_HANDSHAKER`, `DPPROBE_METADATA`.
   - `EXPERIMENTAL_GOOGLE_API_USE_S2A=true` with S2A addresses from the metadata server: the
     channels are secured through S2A (gcpauth `s2a`), endpoint `spanner.mtls.googleapis.com`;
     S2A failures are `transport: authentication handshake failed: ...`. Client certificates

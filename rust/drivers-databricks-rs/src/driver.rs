@@ -390,15 +390,25 @@ impl Databricks<'_> {
                     let parent = table_map.get(&rtname).copied();
                     // A relation with one table not analyzed: Go keeps it with a nil Table or
                     // ParentTable on the other table's columns (never in the schema's
-                    // relations). Here the missing side is a placeholder (the other table);
-                    // the relation is allocated but not listed, as in Go.
+                    // relations). Here the missing side is a placeholder (the other table),
+                    // recorded as Go's nil pointer (`NilElements::relation_tables`): outputs
+                    // that dereference it crash as Go does (ADR-024); the relation is
+                    // allocated but not listed, as in Go.
                     let id = table.or(parent).map(|t| {
                         let mut rel = Relation::new(t, parent.unwrap_or(t));
                         if let Some(own) = table {
                             rel.table = own;
                         }
                         rel.def = format!("FOREIGN KEY REFERENCES {rtname}");
-                        s.alloc_relation(rel)
+                        let id = s.alloc_relation(rel);
+                        let nils = s.nil_elements_mut();
+                        if table.is_none() {
+                            nils.relation_tables.insert(id);
+                        }
+                        if parent.is_none() {
+                            nils.relation_parent_tables.insert(id);
+                        }
+                        id
                     });
                     order.push(cname.clone());
                     map.insert(

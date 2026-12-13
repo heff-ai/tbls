@@ -439,6 +439,26 @@ pub fn parse(dsn: &str) -> Result<Options> {
     };
     let mut addrs: Vec<String> = u.host.split(',').map(str::to_string).collect();
     let mut database = u.path.strip_prefix('/').unwrap_or(&u.path).to_string();
+    // `%XX` that decodes to bytes that are not UTF-8: Go's url.Parse keeps the bytes (gohttp's
+    // parser reads them as U+FFFD); the byte-preserving parser gives them as `gostr` escapes,
+    // which the native protocol writes as Go's bytes (`wire::Writer::string`).
+    if dsn.contains('%')
+        && let Ok(g) = datasource_rs::neturl::parse(dsn)
+    {
+        let esc = datasource_rs::gobytes::has_escapes;
+        if let Some(ui) = &g.user {
+            if esc(&ui.username) {
+                username.clone_from(&ui.username);
+            }
+            if esc(&ui.password) {
+                password.clone_from(&ui.password);
+            }
+        }
+        let db = g.path.strip_prefix('/').unwrap_or(&g.path);
+        if esc(db) {
+            database = db.to_string();
+        }
+    }
     // dsn.Query(): parse errors drop the pair.
     let (params, _) = url::parse_query(&u.raw_query).map_err(from_gohttp)?;
 
@@ -619,6 +639,19 @@ pub fn client_name(products: &[(String, String)]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// Integration pass: user, password and database decoded to bytes that are not UTF-8
+    /// keep Go's bytes (gostr escapes; the native protocol writes them as bytes).
+    #[test]
+    fn percent_bytes_stay_go_bytes() {
+        let o = parse("clickhouse://u%FF:p%E9@h:9000/db%FF").unwrap();
+        assert_eq!(&*schema_rs::gostr::unescape(&o.username), b"u\xff");
+        assert_eq!(&*schema_rs::gostr::unescape(&o.password), b"p\xe9");
+        assert_eq!(&*schema_rs::gostr::unescape(&o.database), b"db\xff");
+        let mut w = crate::wire::Buffer::default();
+        w.string(&o.database);
+        assert_eq!(w.buf, b"\x03db\xff");
+    }
+
     use super::*;
 
     fn go_err(dsn: &str) -> String {

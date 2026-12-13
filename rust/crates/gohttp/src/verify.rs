@@ -91,14 +91,18 @@ pub fn verify(c: &Certificate, opts: &VerifyOptions) -> Result<()> {
 
 /// `Certificate.Verify(opts)`: the verified chains in Go's order (leaf first, root last).
 pub fn verify_chains(c: &Certificate, opts: &VerifyOptions) -> Result<Vec<Vec<Arc<Certificate>>>> {
-    // windows: no roots, or roots from `SystemCertPool()`, go to the platform verifier
-    // (`systemVerify`); with extra roots in a system pool, Go's own algorithm runs when the
-    // platform verifier fails.
-    #[cfg(windows)]
+    // windows and macOS: no roots, or roots from `SystemCertPool()`, go to the platform
+    // verifier (`systemVerify`); with extra roots in a system pool, Go's own algorithm runs
+    // when the platform verifier fails.
+    #[cfg(any(windows, target_os = "macos"))]
     {
         let system = opts.roots.as_ref().is_none_or(|r| r.system);
         if system {
-            let r = crate::winverify::system_verify(
+            #[cfg(target_os = "macos")]
+            use crate::darwinverify::system_verify;
+            #[cfg(windows)]
+            use crate::winverify::system_verify;
+            let r = system_verify(
                 c,
                 &opts.intermediates.certs,
                 &opts.dns_name,
@@ -201,7 +205,7 @@ pub fn verify_chains(c: &Certificate, opts: &VerifyOptions) -> Result<Vec<Vec<Ar
     Ok(chains)
 }
 
-fn contains_distrusted_spki_hash(chain: &[Arc<Certificate>]) -> bool {
+pub(crate) fn contains_distrusted_spki_hash(chain: &[Arc<Certificate>]) -> bool {
     chain.iter().any(|c| {
         let h = sha2::Sha256::digest(&c.raw_spki);
         let hex: String = h.iter().map(|b| format!("{b:02x}")).collect();
@@ -210,7 +214,10 @@ fn contains_distrusted_spki_hash(chain: &[Arc<Certificate>]) -> bool {
 }
 
 /// `checkChainForKeyUsage`.
-fn check_chain_for_key_usage(chain: &[Arc<Certificate>], key_usages: &[ExtKeyUsage]) -> bool {
+pub(crate) fn check_chain_for_key_usage(
+    chain: &[Arc<Certificate>],
+    key_usages: &[ExtKeyUsage],
+) -> bool {
     let mut usages: Vec<Option<ExtKeyUsage>> = key_usages.iter().copied().map(Some).collect();
     if chain.is_empty() {
         return false;

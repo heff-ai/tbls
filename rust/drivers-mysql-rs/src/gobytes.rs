@@ -22,26 +22,24 @@ pub(crate) fn go_value(b: &[u8]) -> String {
     s.into_owned()
 }
 
+/// Go's bytes of a driver string for the wire (DSN parts, queries, arguments): every
+/// escape (`schema_rs::gostr`, `config_rs::argbytes`; one escape per byte that is not
+/// UTF-8, collision-free) is its byte, as Go's string holds it (`testdb%FF` sends 0xFF).
+pub(crate) fn wire(s: &str) -> std::borrow::Cow<'_, [u8]> {
+    schema_rs::gostr::unescape(s)
+}
+
 /// Whether [`go_value`] escaped bytes since the last call (and resets the note).
 pub(crate) fn take_go_bytes() -> bool {
     SAW_GO_BYTES.with(|c| c.replace(false))
 }
 
-/// ADR-018: an answer that carries Go's bytes (escaped values in the schema, or an error text
-/// with escapes) is only handed out when the command prints them as Go's bytes
-/// (`schema_rs::gostr::allow_go_bytes`, set by cmd-rs per command); `Ok(true)` asks the
-/// caller to mark the schema. The same gate as `drivers-sqlite-rs` and `drivers-postgres-rs`.
-pub(crate) fn go_bytes_gate(saw_values: bool, err: Option<&Error>) -> Result<bool> {
-    let in_err = matches!(err, Some(Error::Go(m)) if schema_rs::gostr::has_escapes(m));
-    if !saw_values && !in_err {
-        return Ok(false);
-    }
-    if !schema_rs::gostr::go_bytes_allowed() {
-        return Err(Error::Unsupported(
-            "text that is not valid UTF-8 (this command does not print it as Go's bytes yet)"
-                .into(),
-        ));
-    }
+/// ADR-018: whether a driver answer carries Go's bytes (escaped values in the schema, or an
+/// error text with escapes); `Ok(true)` asks the caller to mark the schema
+/// (`Schema::holds_go_bytes`). The front door turns `schema_rs::gostr::allow_go_bytes` on
+/// for every command before anything runs, so such an answer is always printed as Go's
+/// bytes (formerly a stop for library callers without the switch; never a fallback).
+pub(crate) fn go_bytes_gate(saw_values: bool, _err: Option<&Error>) -> Result<bool> {
     Ok(saw_values)
 }
 

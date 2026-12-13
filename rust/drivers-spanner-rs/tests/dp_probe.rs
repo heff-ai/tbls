@@ -17,7 +17,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use drivers_spanner_rs::grpc::{Call, CallError, DirectPath, H2Transport, Endpoint, Transport};
+use drivers_spanner_rs::grpc::{Call, CallError, DirectPath, Endpoint, H2Transport, Transport};
 
 struct Probe {
     child: Child,
@@ -125,7 +125,9 @@ fn rust_client(p: &Probe, target: &str, authority: &str, force_xds: bool, on_gce
             drivers_spanner_rs::grpc::connection_desc(&e)
         ),
         Err(CallError::Unavailable(e)) => format!("ERR rpc error: code = Unavailable desc = {e}"),
-        Err(CallError::Deadline) => "ERR rpc error: code = DeadlineExceeded desc = context deadline exceeded".into(),
+        Err(CallError::Deadline) => {
+            "ERR rpc error: code = DeadlineExceeded desc = context deadline exceeded".into()
+        }
         Err(CallError::Other(e)) => format!("ERR {e}"),
     }
 }
@@ -138,55 +140,105 @@ fn direct_path_as_go() {
     };
     // Over Interconnect (force-xds): spanner-direct.googleapis.com, authority
     // spanner.googleapis.com; an EDS DirectPath cluster served over ALTS.
-    let p = start(&bin, &["-scenario", "eds", "-target", "spanner-direct.googleapis.com"]);
+    let p = start(
+        &bin,
+        &[
+            "-scenario",
+            "eds",
+            "-target",
+            "spanner-direct.googleapis.com",
+        ],
+    );
     let conn = "google-c2p:///spanner-direct.googleapis.com?force-xds";
     let go = go_client(&bin, &p, conn, "spanner.googleapis.com", true);
     assert_eq!(go, "OK alts:/google.spanner.v1.Spanner/CreateSession:ping");
-    let rs = rust_client(&p, "spanner-direct.googleapis.com", "spanner.googleapis.com", true, true);
+    let rs = rust_client(
+        &p,
+        "spanner-direct.googleapis.com",
+        "spanner.googleapis.com",
+        true,
+        true,
+    );
     assert_eq!(rs, go);
     // Off Compute Engine ALTS is refused (as over Interconnect without GCE).
     let go = go_client(&bin, &p, conn, "spanner.googleapis.com", false);
     assert!(go.contains("ALTS: untrusted platform"), "{go}");
-    let rs = rust_client(&p, "spanner-direct.googleapis.com", "spanner.googleapis.com", true, false);
+    let rs = rust_client(
+        &p,
+        "spanner-direct.googleapis.com",
+        "spanner.googleapis.com",
+        true,
+        false,
+    );
     assert_eq!(rs, go);
     drop(p);
 
     // On Compute Engine (zone and IPv6 from the metadata server), an aggregate cluster whose
     // DirectPath endpoint is down: the CFE (LOGICAL_DNS, TLS) priority answers.
-    let p = start(&bin, &["-scenario", "agg", "-target", "spanner.googleapis.com"]);
+    let p = start(
+        &bin,
+        &["-scenario", "agg", "-target", "spanner.googleapis.com"],
+    );
     let conn = "google-c2p:///spanner.googleapis.com";
     let go = go_client(&bin, &p, conn, "", true);
     assert_eq!(go, "OK cfe:/google.spanner.v1.Spanner/CreateSession:ping");
-    let rs = rust_client(&p, "spanner.googleapis.com", "spanner.googleapis.com", false, true);
+    let rs = rust_client(
+        &p,
+        "spanner.googleapis.com",
+        "spanner.googleapis.com",
+        false,
+        true,
+    );
     assert_eq!(rs, go);
     drop(p);
 
     // A cluster grpc-go refuses (MAGLEV): both fail with Unavailable.
-    let p = start(&bin, &["-scenario", "maglev", "-target", "spanner.googleapis.com"]);
+    let p = start(
+        &bin,
+        &["-scenario", "maglev", "-target", "spanner.googleapis.com"],
+    );
     let go = go_client(&bin, &p, conn, "", true);
-    let rs = rust_client(&p, "spanner.googleapis.com", "spanner.googleapis.com", false, true);
-    assert!(go.starts_with("ERR rpc error: code = Unavailable desc = "), "{go}");
-    assert!(rs.starts_with("ERR rpc error: code = Unavailable desc = "), "{rs}");
+    let rs = rust_client(
+        &p,
+        "spanner.googleapis.com",
+        "spanner.googleapis.com",
+        false,
+        true,
+    );
+    assert!(
+        go.starts_with("ERR rpc error: code = Unavailable desc = "),
+        "{go}"
+    );
+    assert!(
+        rs.starts_with("ERR rpc error: code = Unavailable desc = "),
+        "{rs}"
+    );
     assert!(go.contains("MAGLEV") && rs.contains("MAGLEV"), "{go}\n{rs}");
     drop(p);
 
     // No virtual host for the authority.
     let p = start(&bin, &["-scenario", "eds", "-domain", "other.example.com"]);
     let go = go_client(&bin, &p, conn, "", true);
-    let rs = rust_client(&p, "spanner.googleapis.com", "spanner.googleapis.com", false, true);
-    assert!(go.contains("could not find VirtualHost for \"spanner.googleapis.com\""), "{go}");
-    assert!(rs.contains("could not find VirtualHost for \"spanner.googleapis.com\""), "{rs}");
-}
-
-#[test]
-fn dbg_resolve() {
-    let Ok(bin) = std::env::var("SPANNER_DP_PROBE") else { return };
-    let p = start(&bin, &["-scenario", "agg", "-target", "spanner.googleapis.com"]);
-    let mut roots = gohttp::x509::CertPool::new();
-    roots.append_certs_from_pem(&std::fs::read(p.get("ca")).unwrap());
-    let s = gcpauth::xds::Settings { td_target: format!("dns:///{}", p.get("td")), metadata_base: p.get("metadata"), roots: Some(roots) };
-    let plan = gcpauth::DirectPathPlan { target: "spanner.googleapis.com".into(), authority: "spanner.googleapis.com".into(), force_xds: false };
-    let t0 = Instant::now();
-    let r = gcpauth::xds::resolve(&plan, &s, None, Some(Instant::now() + Duration::from_secs(5)));
-    eprintln!("{:?} {:?}", t0.elapsed(), r.as_ref().map(|c| c.priorities(&c.route("/google.spanner.v1.Spanner/CreateSession", &[]).unwrap())));
+    let rs = rust_client(
+        &p,
+        "spanner.googleapis.com",
+        "spanner.googleapis.com",
+        false,
+        true,
+    );
+    assert!(
+        go.contains("could not find VirtualHost for \"spanner.googleapis.com\""),
+        "{go}"
+    );
+    let strip = |t: &str| {
+        // The node IDs are random (`C2P-<n>`).
+        let mut o = String::new();
+        let mut rest = t;
+        while let Some(i) = rest.find("C2P-") {
+            o.push_str(&rest[..i + 4]);
+            rest = rest[i + 4..].trim_start_matches(|c: char| c.is_ascii_digit());
+        }
+        o + rest
+    };
+    assert_eq!(strip(&rs), strip(&go));
 }

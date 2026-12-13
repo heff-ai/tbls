@@ -819,7 +819,7 @@ impl Conn {
                 if !self.cfg.allow_cleartext_passwords {
                     return Err(Error::Go("this user requires clear text authentication. If you still want to use it, please add 'allowCleartextPasswords=1' to your DSN".into()));
                 }
-                let mut p = passwd.into_bytes();
+                let mut p = crate::gobytes::wire(&passwd).into_owned();
                 p.push(0);
                 Ok(p)
             }
@@ -838,7 +838,7 @@ impl Conn {
                 }
                 if self.tls.is_some() {
                     // cleartext over TLS
-                    let mut p = passwd.into_bytes();
+                    let mut p = crate::gobytes::wire(&passwd).into_owned();
                     p.push(0);
                     return Ok(p);
                 }
@@ -873,12 +873,12 @@ impl Conn {
             self.write_packet(&data)?;
             self.start_tls()?;
         }
-        data.extend_from_slice(self.cfg.user.as_bytes());
+        data.extend_from_slice(&crate::gobytes::wire(&self.cfg.user));
         data.push(0);
         append_lenenc_int(&mut data, auth_resp.len() as u64);
         data.extend_from_slice(auth_resp);
         if self.capabilities & CLIENT_CONNECT_WITH_DB != 0 {
-            data.extend_from_slice(self.cfg.db_name.as_bytes());
+            data.extend_from_slice(&crate::gobytes::wire(&self.cfg.db_name));
             data.push(0);
         }
         data.extend_from_slice(plugin.as_bytes());
@@ -908,12 +908,12 @@ impl Conn {
             && !host.is_empty()
         {
             append_lenenc_str(&mut attrs, b"_server_host");
-            append_lenenc_str(&mut attrs, host.as_bytes());
+            append_lenenc_str(&mut attrs, &crate::gobytes::wire(&host));
         }
         for a in self.cfg.connection_attributes.split(',') {
             if let Some((k, v)) = a.split_once(':') {
-                append_lenenc_str(&mut attrs, k.as_bytes());
-                append_lenenc_str(&mut attrs, v.as_bytes());
+                append_lenenc_str(&mut attrs, &crate::gobytes::wire(k));
+                append_lenenc_str(&mut attrs, &crate::gobytes::wire(v));
             }
         }
         attrs
@@ -1056,7 +1056,7 @@ impl Conn {
                 [CACHING_SHA2_PERFORM_FULL_AUTHENTICATION] => {
                     if self.tls.is_some() || self.cfg.net == "unix" {
                         // cleartext auth packet
-                        let mut p = self.cfg.passwd.as_bytes().to_vec();
+                        let mut p = crate::gobytes::wire(&self.cfg.passwd).into_owned();
                         p.push(0);
                         self.write_packet(&p)?;
                     } else {
@@ -1867,7 +1867,7 @@ impl Conn {
         if self.closed {
             return Err(Error::Go(ERR_BAD_CONN.into()));
         }
-        self.write_command(COM_QUERY, query.as_bytes())?;
+        self.write_command(COM_QUERY, &crate::gobytes::wire(query))?;
         self.result_set(false)
     }
 
@@ -1932,7 +1932,7 @@ impl Conn {
         if 1 + query.len() as i64 > self.max_allowed_packet {
             return self.prepare_too_large();
         }
-        if let Err(e) = self.write_command(COM_STMT_PREPARE, query.as_bytes()) {
+        if let Err(e) = self.write_command(COM_STMT_PREPARE, &crate::gobytes::wire(query)) {
             // `mc.Prepare`: logs the write error and returns driver.ErrBadConn.
             if let Error::Go(t) = &e {
                 let t = if t == ERR_BAD_CONN {
@@ -2014,9 +2014,9 @@ impl Conn {
             }
             for (i, a) in args.iter().enumerate() {
                 if (a.len() as i64) < long_data_size {
-                    append_lenenc_str(&mut data, a.as_bytes());
+                    append_lenenc_str(&mut data, &crate::gobytes::wire(a));
                 } else {
-                    self.write_long_data(stmt_id, i, a.as_bytes())?;
+                    self.write_long_data(stmt_id, i, &crate::gobytes::wire(a))?;
                 }
             }
         }
@@ -2070,7 +2070,8 @@ impl Conn {
             Backtick,
         }
         let no_backslash_escapes = self.status & STATUS_NO_BACKSLASH_ESCAPES != 0;
-        let q = query.as_bytes();
+        let qb = crate::gobytes::wire(query);
+        let q: &[u8] = &qb;
         let mut buf: Vec<u8> = Vec::with_capacity(q.len() + 64);
         let mut state = St::Normal;
         let mut single_quotes = false;
@@ -2151,7 +2152,7 @@ impl Conn {
                         buf.extend_from_slice(&q[last_idx..i]);
                         arg_pos += 1;
                         buf.push(b'\'');
-                        for &b in arg.as_bytes() {
+                        for &b in crate::gobytes::wire(arg).iter() {
                             if no_backslash_escapes {
                                 if b == b'\'' {
                                     buf.extend_from_slice(b"''");

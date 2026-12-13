@@ -9,6 +9,62 @@ use std::cmp::Ordering;
 use crate::file::Value;
 use crate::schema::{AFF_BLOB, AFF_INTEGER, AFF_NONE, AFF_NUMERIC, AFF_REAL, AFF_TEXT};
 
+thread_local! {
+    /// The database's text encoding while a statement is evaluated (1 UTF-8, 2 UTF-16le,
+    /// 3 UTF-16be): SQLite keeps TEXT values in it, so their bytes (`sqlite3_value_blob`,
+    /// `CAST(t AS BLOB)`, `hex()`), BINARY comparisons and the text of a BLOB depend on it.
+    static ENC: std::cell::Cell<u8> = const { std::cell::Cell::new(1) };
+}
+
+/// The current text encoding (see `ENC`).
+pub fn enc() -> u8 {
+    ENC.with(std::cell::Cell::get)
+}
+
+/// Set the text encoding for this thread; returns the previous one.
+pub fn set_enc(e: u8) -> u8 {
+    ENC.with(|c| c.replace(e))
+}
+
+/// Sets the text encoding for a statement's evaluation and restores the previous one.
+pub struct EncGuard(u8);
+
+impl EncGuard {
+    pub fn new(e: u8) -> EncGuard {
+        EncGuard(set_enc(e))
+    }
+}
+
+impl Drop for EncGuard {
+    fn drop(&mut self) {
+        set_enc(self.0);
+    }
+}
+
+/// The bytes of a TEXT value in the database encoding (`sqlite3VdbeMemTranslate` from UTF-8).
+pub fn text_to_db(t: &[u8]) -> Vec<u8> {
+    match enc() {
+        2 | 3 => {
+            let be = enc() == 3;
+            let mut out = Vec::with_capacity(t.len() * 2);
+            for u in crate::text::utf8_to_utf16(t) {
+                let b = if be { u.to_be_bytes() } else { u.to_le_bytes() };
+                out.extend_from_slice(&b);
+            }
+            out
+        }
+        _ => t.to_vec(),
+    }
+}
+
+/// The text of bytes held in the database encoding (`sqlite3VdbeMemTranslate` to UTF-8).
+pub fn db_to_text(b: &[u8]) -> Vec<u8> {
+    match enc() {
+        2 | 3 => crate::text::utf16_to_utf8(b, enc() == 3),
+        _ => b.to_vec(),
+    }
+}
+
 /// One value. TEXT holds the bytes SQLite holds (UTF-8, possibly invalid).
 #[derive(Debug, Clone, PartialEq)]
 pub enum V {
@@ -59,19 +115,25 @@ impl V {
         }
     }
 
-    /// `sqlite3_value_text` (None for NULL).
+    /// `sqlite3_value_text` (None for NULL; a BLOB's bytes are read in the database
+    /// encoding).
     pub fn as_text(&self) -> Option<Vec<u8>> {
         match self {
             V::Null => None,
             V::Int(i) => Some(i.to_string().into_bytes()),
             V::Real(r) => Some(crate::text::real_text(*r).into_bytes()),
-            V::Text(t) | V::Blob(t) => Some(t.clone()),
+            V::Text(t) => Some(t.clone()),
+            V::Blob(b) => Some(db_to_text(b)),
         }
     }
 
-    /// `sqlite3_value_blob` bytes (numbers as their text).
+    /// `sqlite3_value_blob` bytes (numbers as their text; TEXT in the database encoding).
     pub fn as_bytes(&self) -> Vec<u8> {
-        self.as_text().unwrap_or_default()
+        match self {
+            V::Text(t) => text_to_db(t),
+            V::Blob(b) => b.clone(),
+            _ => self.as_text().map(|t| text_to_db(&t)).unwrap_or_default(),
+        }
     }
 
     /// `sqlite3VdbeIntValue`.
@@ -414,7 +476,10 @@ pub fn cast(v: &V, aff: u8) -> V {
         AFF_INTEGER => V::Int(v.as_int()),
         AFF_REAL => V::Real(v.as_real()),
         // TEXT (and FLEXNUM never comes from a type name).
-        _ if aff == AFF_TEXT => V::Text(v.as_bytes()),
+        _ if aff == AFF_TEXT => V::Text(match v {
+            V::Blob(b) => db_to_text(b),
+            _ => v.as_text().unwrap_or_default(),
+        }),
         _ => numerify(v),
     }
 }
@@ -438,6 +503,8 @@ impl Coll {
 
     pub fn compare(self, a: &[u8], b: &[u8]) -> Ordering {
         match self {
+            // BINARY is memcmp in the database encoding (NOCASE and RTRIM are UTF-8 only).
+            Coll::Binary if enc() != 1 => text_to_db(a).cmp(&text_to_db(b)),
             Coll::Binary => a.cmp(b),
             Coll::NoCase => {
                 let n = a.len().min(b.len());

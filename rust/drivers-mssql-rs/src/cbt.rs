@@ -104,6 +104,49 @@ pub(crate) fn tls_unique(
     Some(out)
 }
 
+/// `TLSUnique` of a gohttp connection (certificate verification, `tlsmin` below 1.2, the
+/// ADR-031 second connection): the client's Finished `verify_data` from the master secret its
+/// `KeyLogWriter` gave (`CLIENT_RANDOM`), the negotiated version and suite, and the handshake
+/// messages; crypto/tls's PRF for TLS 1.0/1.1 (MD5 and SHA-1) and TLS 1.2 (SHA-384 for the
+/// `*_GCM_SHA384` suites, else SHA-256). `None` for TLS 1.3 or a missing secret.
+pub(crate) fn tls_unique_of(
+    version: u16,
+    suite: u16,
+    secret: &MasterSecret,
+    transcript: &Transcript,
+) -> Option<[u8; 12]> {
+    let ms: [u8; 48] = secret.get()?.try_into().ok()?;
+    match version {
+        0x0301 | 0x0302 => Some(tlskit::tls10::finished_verify_data(
+            &ms,
+            true,
+            &transcript.messages,
+        )),
+        0x0303 => {
+            let prf = if matches!(suite, 0xc02c | 0xc030 | 0x009d) {
+                tlskit::tls12_msg::PrfHash::Sha384
+            } else {
+                tlskit::tls12_msg::PrfHash::Sha256
+            };
+            Some(tlskit::tls12::finished_verify_data(
+                prf,
+                &ms,
+                true,
+                &transcript.messages,
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// gohttp's `KeyLogWriter` keeping the master secret in `secret`.
+pub(crate) fn key_log_writer(secret: &Arc<MasterSecret>) -> gohttp::tls::KeyLogWriter {
+    let secret = secret.clone();
+    gohttp::tls::KeyLogWriter(Arc::new(move |label, client_random, s| {
+        rustls::KeyLog::log(&*secret, label, client_random, s);
+    }))
+}
+
 /// go-mssqldb's NTLM channel binding of `GenerateCBTFromTLSUnique(tlsUnique)`:
 /// `ChannelBindings.Md5Hash()` of `{TLSUnique, 0, nil, 0, nil, "tls-unique:" + tlsUnique}`.
 pub(crate) fn ntlm_binding(tls_unique: &[u8]) -> Vec<u8> {
@@ -141,6 +184,44 @@ mod tests {
             &[22, 3, 3, 0, 1, 4, 20, 3, 3, 0, 1, 1, 22, 3, 3, 0, 1, 7],
         );
         assert_eq!(t.messages, vec![1, 0, 0, 0, 2, 0, 14, 16]);
+    }
+
+    #[test]
+    fn tls_unique_of_gohttp_connections_matches_the_rustls_computation() {
+        // Same master secret and messages: the TLS 1.2 PRF by suite (SHA-256 / SHA-384), as
+        // for the rustls setups (whose values the Go probe checked).
+        let secret = MasterSecret::new();
+        rustls::KeyLog::log(&*secret, "CLIENT_RANDOM", &[1; 32], &[0x5a; 48]);
+        let t = Transcript {
+            messages: b"client hello, server hello, ...".to_vec(),
+            ..Transcript::default()
+        };
+        for (suite, rs) in [
+            (
+                0xc02f,
+                rustls_rustcrypto::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+            ),
+            (
+                0xc030,
+                rustls_rustcrypto::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+            ),
+        ] {
+            assert_eq!(
+                tls_unique_of(0x0303, suite, &secret, &t),
+                tls_unique(Some(rs), &secret, &t)
+            );
+        }
+        // A TLS 1.2 CBC suite (tlskit): SHA-256 PRF.
+        assert_eq!(
+            tls_unique_of(0x0303, 0xc013, &secret, &t),
+            tls_unique_of(0x0303, 0xc02f, &secret, &t)
+        );
+        assert!(tls_unique_of(0x0301, 0xc013, &secret, &t).is_some());
+        assert_eq!(tls_unique_of(0x0304, 0x1301, &secret, &t), None);
+        assert_eq!(
+            tls_unique_of(0x0303, 0xc02f, &MasterSecret::default(), &t),
+            None
+        );
     }
 
     #[test]

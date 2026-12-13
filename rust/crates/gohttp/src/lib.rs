@@ -14,6 +14,8 @@ pub mod url;
 pub mod x509;
 
 mod constraints;
+#[cfg(target_os = "macos")]
+mod darwinverify;
 mod goasn1;
 pub mod gotime;
 mod policies;
@@ -71,7 +73,6 @@ impl From<gonet::Error> for Error {
 
 /// Result with [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
-
 
 /// `GODEBUG` is ignored (D6: Go runtime knobs; the port behaves as Go with `GODEBUG`
 /// unset: `http2client`, `http2debug`, `tlsmlkem`, `tlssecpmlkem`, ... have no effect). The

@@ -160,7 +160,7 @@ impl Schema {
     }
 
     /// Go `excludeTableFromSchema`.
-    fn exclude_table_from_schema(&mut self, name: &str) {
+    pub(crate) fn exclude_table_from_schema(&mut self, name: &str) {
         let keep = |s: &Schema, r: RelationId| {
             let rel = s.relation(r);
             s.table(rel.table).name != name && s.table(rel.parent_table).name != name
@@ -200,6 +200,12 @@ impl Schema {
             .filter(|&r| keep(self, r))
             .collect();
         self.relations = relations;
+        // Every slice above is rebuilt as `[]*T{}` + `append`: non-nil even when empty.
+        self.non_nil = crate::NonNilSlices {
+            tables: self.tables.is_empty(),
+            relations: self.relations.is_empty(),
+            column_relations: true,
+        };
     }
 
     /// Go `SeparateFunctionsThatAreIncludedOrNot`: positions in `self.functions`.

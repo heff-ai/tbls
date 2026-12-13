@@ -147,7 +147,35 @@ impl std::fmt::Debug for Conn {
 }
 
 pub(crate) fn ucs2(s: &str) -> Vec<u8> {
-    s.encode_utf16().flat_map(u16::to_le_bytes).collect()
+    go_utf16(s).into_iter().flat_map(u16::to_le_bytes).collect()
+}
+
+/// Go `utf16.Encode([]rune(s))` (go-mssqldb `str2ucs2`, `utf16le`) of a driver string:
+/// a DSN part holding bytes that are not UTF-8 (`gostr` escapes, one per byte) is Go's
+/// bytes, each byte `utf8.DecodeRune` rejects one U+FFFD.
+pub(crate) fn go_utf16(s: &str) -> Vec<u16> {
+    if !schema_rs::gostr::has_escapes(s) {
+        return s.encode_utf16().collect();
+    }
+    let b = schema_rs::gostr::unescape(s);
+    let mut out = Vec::with_capacity(b.len());
+    let mut rest: &[u8] = &b;
+    while !rest.is_empty() {
+        let (valid, skip) = match std::str::from_utf8(rest) {
+            Ok(v) => (v, 0),
+            Err(e) => (
+                std::str::from_utf8(&rest[..e.valid_up_to()]).unwrap_or_default(),
+                1,
+            ),
+        };
+        out.extend(valid.encode_utf16());
+        rest = &rest[valid.len()..];
+        if skip == 1 && !rest.is_empty() {
+            out.push(0xFFFD);
+            rest = &rest[1..];
+        }
+    }
+    out
 }
 
 /// go-mssqldb `ucs22str` (invalid surrogates become U+FFFD, as `utf16.Decode` does).
@@ -1079,7 +1107,7 @@ impl Conn {
 
 /// An RPC parameter: name, flags 0, NVARCHAR TYPE_INFO (zero collation), value.
 fn write_nvarchar_param(p: &mut Vec<u8>, name: &str, value: &str) -> Result<()> {
-    let n = name.encode_utf16().count();
+    let n = go_utf16(name).len();
     p.push(u8::try_from(n).map_err(|_| malformed("parameter name"))?);
     p.extend_from_slice(&ucs2(name));
     p.push(0); // flags
@@ -1106,6 +1134,21 @@ fn write_nvarchar_param(p: &mut Vec<u8>, name: &str, value: &str) -> Result<()> 
 
 #[cfg(test)]
 mod tests {
+    /// Integration pass: a DSN part holding bytes that are not UTF-8 (escapes) is encoded as
+    /// go-mssqldb does (`utf16.Encode([]rune(s))`: one U+FFFD per invalid byte).
+    #[test]
+    fn ucs2_of_go_bytes() {
+        assert_eq!(go_utf16("a\u{10FFFF}b"), vec![0x61, 0xFFFD, 0x62]);
+        // A truncated 3-byte sequence is two invalid bytes in Go.
+        assert_eq!(go_utf16("\u{10FFE2}\u{10FF82}"), vec![0xFFFD, 0xFFFD]);
+        // A real character of the escape range is carried byte by byte and comes back.
+        assert_eq!(
+            go_utf16("\u{10FFF4}\u{10FF8F}\u{10FFBE}\u{10FF80}"),
+            "\u{10FF80}".encode_utf16().collect::<Vec<_>>()
+        );
+        assert_eq!(ucs2("ab"), vec![0x61, 0, 0x62, 0]);
+    }
+
     use super::*;
 
     #[test]

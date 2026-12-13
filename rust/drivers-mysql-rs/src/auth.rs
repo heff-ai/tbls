@@ -32,7 +32,7 @@ pub(crate) fn scramble_password(scramble: &[u8], password: &str) -> Result<Vec<u
             "crypto/sha1: use of SHA-1 is not allowed in FIPS 140-only mode",
         ));
     }
-    let stage1 = Sha1::digest(password.as_bytes());
+    let stage1 = Sha1::digest(crate::gobytes::wire(password));
     let hash = Sha1::digest(stage1);
     let mut h = Sha1::new();
     h.update(scramble);
@@ -50,7 +50,7 @@ pub(crate) fn scramble_sha256_password(scramble: &[u8], password: &str) -> Vec<u
     if password.is_empty() {
         return Vec::new();
     }
-    let message1 = Sha256::digest(password.as_bytes());
+    let message1 = Sha256::digest(crate::gobytes::wire(password));
     let message1_hash = Sha256::digest(message1);
     let mut h = Sha256::new();
     h.update(message1_hash);
@@ -137,7 +137,7 @@ fn pw_hash(password: &[u8]) -> [u32; 2] {
 pub(crate) fn scramble_old_password(scramble: &[u8], password: &str) -> Vec<u8> {
     const MAX: u32 = 0x3FFF_FFFF;
     let scramble = &scramble[..scramble.len().min(8)];
-    let hp = pw_hash(password.as_bytes());
+    let hp = pw_hash(&crate::gobytes::wire(password));
     let hs = pw_hash(scramble);
     let (mut s1, mut s2) = ((hp[0] ^ hs[0]) % MAX, (hp[1] ^ hs[1]) % MAX);
     let mut next = || {
@@ -161,7 +161,7 @@ pub(crate) fn scramble_old_password(scramble: &[u8], password: &str) -> Vec<u8> 
 pub(crate) fn auth_ed25519(scramble: &[u8], password: &str) -> Vec<u8> {
     use curve25519_dalek::{EdwardsPoint, Scalar, scalar::clamp_integer};
     use sha2::Sha512;
-    let h = Sha512::digest(password.as_bytes());
+    let h = Sha512::digest(crate::gobytes::wire(password));
     let mut lo = [0u8; 32];
     lo.copy_from_slice(&h[..32]);
     let s = Scalar::from_bytes_mod_order(clamp_integer(lo));

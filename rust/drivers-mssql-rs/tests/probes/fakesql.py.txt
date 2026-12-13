@@ -149,6 +149,15 @@ def server_ctx(alpn=None):
         ctx.minimum_version = ssl.TLSVersion.TLSv1_3
     if OPT.get("seclevel0"):
         ctx.set_ciphers("DEFAULT@SECLEVEL=0")
+    if OPT.get("tls10"):
+        # TLS 1.0 only (OpenSSL needs security level 0 for it).
+        ctx.set_ciphers("DEFAULT@SECLEVEL=0")
+        ctx.minimum_version = ssl.TLSVersion.TLSv1
+        ctx.maximum_version = ssl.TLSVersion.TLSv1
+    if OPT.get("ciphers"):
+        # e.g. ciphers=ECDHE-RSA-AES128-SHA with tls12=1: a TLS 1.2 server with only CBC
+        # suites (ADR-031: rustls is refused, gohttp retries with tlskit).
+        ctx.set_ciphers(OPT["ciphers"])
     ctx.num_tickets = 0
     if alpn:
         ctx.set_alpn_protocols(alpn)
@@ -167,6 +176,13 @@ def tls_in_prelogin(raw):
             done = True
         except ssl.SSLWantReadError:
             done = False
+        except ssl.SSLError:
+            # Send the fatal alert OpenSSL queued (handshake_failure for no shared cipher),
+            # as SQL Server does, then fail the connection.
+            d = outb.read()
+            if d:
+                raw.send(packets(0x12, d))
+            raise
         d = outb.read()
         if d:
             raw.send(packets(0x12, d))

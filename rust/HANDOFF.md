@@ -510,6 +510,23 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   counter (legacy handshakes take two ids, streaming start three more; were 5 low), and the
   URI's `serverMonitoringMode` is ignored as v1.17.10 ApplyURI ignores it
   (`tests/mlog.rs` `live_operation_ids_like_go`).
+- Wave 11 package P6R2 (2026-12-13; gohttp `tls/remote.rs` + darwin trust, gcpauth,
+  drivers-spanner-rs, drivers-bq-rs; ledger section P6R2): the last Go-succeeds errors of P6R
+  are gone. gohttp `tls::Certificate::with_signer` (remote `crypto.Signer`: Go's schemes,
+  digests, `SignerOpts`, error texts) carries ECP keys and S2A-issued certificates
+  (`ecp::NOT_IMPLEMENTED`, `s2a::REMOTE_KEY_NOT_IMPLEMENTED` deleted; `ecp_tls_probe` 12/12 and
+  `s2a_probe` identical to Go). DirectPath is ported: gcpauth `xds/` (google-c2p bootstrap,
+  ADS client, LDS/RDS/CDS/EDS with grpc-go's validations) and `alts.rs` (handshaker client,
+  ALTSRP_GCM_AES128_REKEY), drivers-spanner-rs `Endpoint::DirectPath` (ALTS for DirectPath
+  clusters, TLS for CFE ones), proved by `tests/dp_probe.rs` against go-control-plane, grpc-go's
+  fake handshaker and grpc-go's own client. macOS trust uses Security.framework
+  (`gohttp/src/darwinverify.rs`, needs a live Mac run). Shared edits: one line in
+  `gohttp/src/tls/legacy.rs` (`signing_key`, GoVerifier `tls12` field) for the legacy-TLS
+  package; gcpauth gained `aes-gcm`, `hmac`, `regex` (pure Rust, already in the lock), gohttp
+  `security-framework-sys`/`core-foundation-sys` on macOS only. Verifier: GCE detection for
+  DirectPath now per OS as Go (Windows runs `powershell.exe Get-WmiObject -Class Win32_BIOS`;
+  macOS: not GCE, no log); darwin trust gained Go's distrusted-SPKI check. Open: metadata.OnGCE
+  "try harder" on Windows reads the registry (needs a gosys registry reader; timing only).
 
 ## User-configurable logging (ADR-019), 2026-12-10
 

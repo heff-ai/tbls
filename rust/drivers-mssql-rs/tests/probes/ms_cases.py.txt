@@ -62,6 +62,17 @@ c("ntlm-epa-tls13", "ms://DOM%5Cu:secret@localhost:47503/master?epa+enabled=true
 # EPA over TLS 1.2 (tls-unique channel binding; fake.log must show "cbt match" for both)
 c("ntlm-epa-tls12", "ms://DOM%5Cu:secret@localhost:47513/master?epa+enabled=true")
 c("ntlm-epa-tls12-full", "ms://DOM%5Cu:secret@localhost:47514/master?epa+enabled=true")
+# G2 (ADR-031): EPA over gohttp TLS (certificate verification, tlsmin=1.0: tls-unique from
+# gohttp's KeyLogWriter), and the rustls-then-tlskit retry against a TLS 1.2 CBC-only front
+# (47515) and a TLS 1.0 front (47516); fake.log must show "cbt match" for both programs.
+V = f"encrypt=true&certificate={P}/ca.pem"
+c("g2-epa-verify-tls12", f"ms://DOM%5Cu:secret@localhost:47513/master?epa+enabled=true&{V}")
+c("g2-epa-verify-tlsmin10", f"ms://DOM%5Cu:secret@localhost:47513/master?epa+enabled=true&{V}&tlsmin=1.0")
+c("g2-epa-verify-cbc", f"ms://DOM%5Cu:secret@localhost:47515/master?epa+enabled=true&{V}")
+c("g2-epa-trust-cbc", "ms://DOM%5Cu:secret@localhost:47515/master?epa+enabled=true&encrypt=true&trustservercertificate=true")
+c("g2-cbc-default", "ms://DOM%5Cu:secret@localhost:47515/master")
+c("g2-epa-verify-tls10", f"ms://DOM%5Cu:secret@localhost:47516/master?epa+enabled=true&{V}&tlsmin=1.0")
+c("g2-verify-tls10-default", f"ms://DOM%5Cu:secret@localhost:47516/master?{V}")
 c("ntlm-epa-bad", "ms://DOM%5Cu:secret@localhost:47503/master?epa+enabled=maybe")
 c("ntlm-unicode", "ms://D%C3%96M%5C%C3%BC:s%C3%A9cret@localhost:47503/master")
 c("sql-auth-real-ntlm-user", f"ms://DOM%5Cu:x@localhost:47433/master")

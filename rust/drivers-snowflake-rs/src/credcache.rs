@@ -94,11 +94,19 @@ pub fn storage() -> Option<Box<dyn Store>> {
 static LINUX_STORAGE: std::sync::LazyLock<Option<FileCache>> =
     std::sync::LazyLock::new(FileCache::open);
 
+/// The warning gosnowflake's package initialization prints (`SF_TEMPORARY_CREDENTIAL_CACHE_DIR`
+/// set but unusable), until [`package_init`] hands it out.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+static INIT_WARNING: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 /// Runs gosnowflake's package initialization of the credential storage (see
-/// [`storage`]); called when the Snowflake driver starts.
-pub fn package_init() {
+/// [`storage`]): every Go tbls process does it (cmd-rs `golog::init`), and the driver
+/// again when it starts (a no-op then). Returns the slog line Go writes to stderr at that
+/// point, once (the first call that computed it).
+pub fn package_init() -> Option<String> {
     #[cfg(target_os = "linux")]
     std::sync::LazyLock::force(&LINUX_STORAGE);
+    INIT_WARNING.lock().ok().and_then(|mut w| w.take())
 }
 
 /// Kept for callers that check before using the cache: every platform tbls ships for is
@@ -356,15 +364,19 @@ mod fsimpl {
     use std::path::Path;
     use std::time::Duration;
 
-    /// `lookupCacheDir`.
-    fn lookup_cache_dir(var: &str, segments: &[&str]) -> std::result::Result<PathBuf, ()> {
+    /// `lookupCacheDir`, with Go's error texts.
+    fn lookup_cache_dir(var: &str, segments: &[&str]) -> std::result::Result<PathBuf, String> {
+        let pe = |op: &str, path: &str, e: &std::io::Error| {
+            gosys::oserror::path_error_any(op, path, e).unwrap_or_else(|t| t)
+        };
         let val = env(var);
         if val.is_empty() {
-            return Err(());
+            return Err(format!("environment variable {var} not set"));
         }
-        let md = std::fs::metadata(&val).map_err(|_| ())?;
+        let md = std::fs::metadata(&val)
+            .map_err(|e| format!("failed to stat {var}={val}, due to {}", pe("stat", &val, &e)))?;
         if !md.is_dir() {
-            return Err(());
+            return Err(format!("environment variable {var}={val} is not a directory"));
         }
         let mut p = val.clone();
         for s in segments {
@@ -376,12 +388,12 @@ mod fsimpl {
                 .recursive(true)
                 .mode(0o755)
                 .create(parent)
-                .map_err(|_| ())?;
+                .map_err(|e| pe("mkdir", &parent.to_string_lossy(), &e))?;
         }
         match std::fs::DirBuilder::new().mode(0o700).create(&cache_dir) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(_) => return Err(()),
+            Err(e) => return Err(pe("mkdir", &cache_dir.to_string_lossy(), &e)),
         }
         Ok(cache_dir)
     }
@@ -446,8 +458,22 @@ mod fsimpl {
                         let lock = PathBuf::from(format!("{}.lck", file.to_string_lossy()));
                         return Some(FileCache { dir, file, lock });
                     }
-                    Err(()) => {
+                    Err(e) => {
                         if var == "SF_TEMPORARY_CREDENTIAL_CACHE_DIR" && !env(var).is_empty() {
+                            // `logger.Warnf` during package variable initialization, before
+                            // driver.go's init lowers the level to error: it is printed.
+                            let msg = format!(
+                                "{var} is set but unusable; token caching is disabled. {e}"
+                            );
+                            if let Ok(mut w) = super::INIT_WARNING.lock() {
+                                *w = Some(crate::log::format_record(
+                                    &crate::log::now_rfc3339_nano(),
+                                    crate::log::WARN,
+                                    "secure_storage_manager.go:264",
+                                    &msg,
+                                    None,
+                                ));
+                            }
                             return None;
                         }
                     }

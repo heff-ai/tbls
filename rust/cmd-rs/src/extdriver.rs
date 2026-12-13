@@ -30,6 +30,9 @@ pub fn analyze(
     // The driver writes to fd 2 itself: what Go's package init functions wrote
     // (DATABRICKS_LOG_LEVEL) must be on stderr before it.
     crate::golog::flush();
+    if datasource_rs::gobytes::has_escapes(bin) {
+        return run_bytes_path(&datasource_rs::gobytes::unescape(bin), &env);
+    }
     match goexec::run_capture_stdout(bin, &env) {
         Ok(stdout) => Ok(datasource_rs::decode_ext_driver_output(&stdout)?),
         Err(goexec::Error::Go(m)) => {
@@ -38,5 +41,42 @@ pub fn analyze(
         }
         // goexec reports every failure on the platforms tbls is built for as Go's text.
         Err(goexec::Error::Unsupported(r)) => Err(Fail::Go(r)),
+    }
+}
+
+/// [`analyze`] for a driver found in a `PATH` directory whose name is not UTF-8: Go's
+/// `exec.Command(bin)` with the path's bytes (argv `[bin]`, stdin `/dev/null`, stdout
+/// captured, stderr inherited), errors with those bytes (`fork/exec <bin>: <errno>`).
+fn run_bytes_path(bin: &[u8], env: &[goexec::EnvEntry]) -> Result<Schema, Fail> {
+    let argv = vec![bin.to_vec()];
+    let spec = goexec::Spec {
+        path: bin,
+        argv: &argv,
+        env,
+        stdin: goexec::Stdin::Null,
+        stdout: goexec::Stdout::Capture,
+        stderr: goexec::Stderr::Inherit,
+        timeout: None,
+    };
+    let fail = |m: Vec<u8>| {
+        godiag::debug::raised(&String::from_utf8_lossy(&m));
+        match String::from_utf8(m) {
+            Ok(t) => Fail::Go(t),
+            Err(e) => Fail::GoBytes(e.into_bytes()),
+        }
+    };
+    match goexec::run_spec(&spec) {
+        Ok(f) => match f.wait_error() {
+            Some(t) => Err(fail(t.into_bytes())),
+            None => Ok(datasource_rs::decode_ext_driver_output(&f.stdout)?),
+        },
+        Err(goexec::StartError::Errno(n)) => {
+            let t = gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
+            Err(fail([b"fork/exec ".as_slice(), bin, b": ", t.as_bytes()].concat()))
+        }
+        // goexec reports every failure on the platforms tbls is built for as Go's text.
+        Err(goexec::StartError::Go(t) | goexec::StartError::Unsupported(t)) => {
+            Err(fail(t.into_bytes()))
+        }
     }
 }

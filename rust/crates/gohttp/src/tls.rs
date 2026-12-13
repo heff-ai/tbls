@@ -32,6 +32,9 @@ pub const VERSION_TLS11: u16 = 0x0302;
 pub const VERSION_TLS12: u16 = 0x0303;
 pub const VERSION_TLS13: u16 = 0x0304;
 
+// ML-DSA client keys (Go 1.27 `tls.X509KeyPair`, TLS 1.3 CertificateVerify).
+mod mldsa;
+
 // Client certificates whose key is held elsewhere (a `crypto.Signer` callback).
 mod remote;
 pub use remote::{SignFn, SignHash, SignerOpts};
@@ -84,7 +87,11 @@ impl Certificate {
     ) -> std::result::Result<Arc<dyn rustls::sign::SigningKey>, rustls::Error> {
         match &self.remote {
             Some(r) => Ok(Arc::new(r.key(conn))),
-            None => provider.key_provider.load_private_key(self.key.clone_key()),
+            None => match mldsa::from_pkcs8(self.key.secret_der()) {
+                // rustls-rustcrypto has no ML-DSA keys.
+                Some((level, seed)) => Ok(Arc::new(mldsa::MlDsaKey::new(level, seed))),
+                None => provider.key_provider.load_private_key(self.key.clone_key()),
+            },
         }
     }
 }
@@ -408,6 +415,17 @@ pub fn x509_key_pair(cert_pem: &[u8], key_pem: &[u8]) -> Result<Certificate> {
             leaf.spki_alg.ends_with(curve) && &leaf.public_key == public
         }
         (PublicKeyAlgorithm::Ed25519, KeyKind::Ed25519 { public }) => &leaf.public_key == public,
+        // `*mldsa.PublicKey`: the parameter set and the key must match.
+        (_, KeyKind::MlDsa { level, public })
+            if mldsa::Level::of_spki_alg(&leaf.spki_alg).is_some() =>
+        {
+            mldsa::Level::of_spki_alg(&leaf.spki_alg) == Some(*level) && &leaf.public_key == public
+        }
+        (_, _) if mldsa::Level::of_spki_alg(&leaf.spki_alg).is_some() => {
+            return Err(Error::Go(
+                "tls: private key type does not match public key type".into(),
+            ));
+        }
         (PublicKeyAlgorithm::Rsa | PublicKeyAlgorithm::Ecdsa | PublicKeyAlgorithm::Ed25519, _) => {
             return Err(Error::Go(
                 "tls: private key type does not match public key type".into(),
@@ -452,6 +470,10 @@ enum KeyKind {
         public: Option<Vec<u8>>,
     },
     Ed25519 {
+        public: Vec<u8>,
+    },
+    MlDsa {
+        level: mldsa::Level,
         public: Vec<u8>,
     },
 }
@@ -605,6 +627,13 @@ fn parse_pkcs8(der: &[u8]) -> Option<KeyKind> {
     if oid == OID_EC {
         return parse_ec(key, Some(params));
     }
+    if let Some(level) = mldsa::Level::of_oid(oid) {
+        let seed = mldsa::parse_private(params, key).ok()?;
+        return Some(KeyKind::MlDsa {
+            level,
+            public: mldsa::public_of(level, &seed),
+        });
+    }
     if oid == OID_ED25519 {
         let (t, seed, _) = der_next(key)?;
         if t != 0x04 || seed.len() != 32 {
@@ -650,6 +679,12 @@ fn pkcs8_error(der: &[u8]) -> String {
             .and_then(|(_, _, r)| der_next(r))
             .and_then(|(_, alg, _)| der_next(alg))
             .map(|(_, oid, _)| oid);
+        if let Some(e) = alg
+            .and_then(mldsa::Level::of_oid)
+            .and_then(|_| mldsa_pkcs8_error(der))
+        {
+            return e;
+        }
         return match alg {
             Some(OID_RSA) => "x509: failed to parse RSA private key embedded in PKCS#8".into(),
             Some(OID_EC) => "x509: failed to parse EC private key embedded in PKCS#8".into(),
@@ -668,6 +703,16 @@ fn pkcs8_error(der: &[u8]) -> String {
         return "x509: failed to parse private key (use ParsePKCS1PrivateKey instead for this key format)".into();
     }
     e
+}
+
+/// Go's ML-DSA PKCS #8 error text of `der` (`None`: the key parses).
+fn mldsa_pkcs8_error(der: &[u8]) -> Option<String> {
+    let (_, seq, _) = der_next(der)?;
+    let (_, _ver, r) = der_next(seq)?;
+    let (_, alg, r) = der_next(r)?;
+    let (_, key, _) = der_next(r)?;
+    let (_, _oid, params) = der_next(alg)?;
+    mldsa::parse_private(params, key).err()
 }
 
 /// `asn1.ObjectIdentifier.String` of OID content bytes.
@@ -802,8 +847,7 @@ impl ServerCertVerifier for GoVerifier {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
-        self.tls12
-            .store(true, std::sync::atomic::Ordering::Relaxed);
+        self.tls12.store(true, std::sync::atomic::Ordering::Relaxed);
         rustls::crypto::verify_tls12_signature(
             message,
             cert,
@@ -876,6 +920,10 @@ impl ResolvesClientCert for GoClientCert {
                 }),
                 PublicKeyAlgorithm::Ecdsa => ck.key.choose_scheme(sigschemes).is_some(),
                 PublicKeyAlgorithm::Ed25519 => sigschemes.contains(&SignatureScheme::ED25519),
+                // ML-DSA (Go 1.27): the key's own scheme (`mldsa::MlDsaKey`).
+                _ if mldsa::Level::of_spki_alg(&c.leaf.spki_alg).is_some() => {
+                    ck.key.choose_scheme(sigschemes).is_some()
+                }
                 _ => false,
             };
             if !key_ok {

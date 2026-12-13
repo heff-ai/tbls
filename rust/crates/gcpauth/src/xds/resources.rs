@@ -61,7 +61,8 @@ pub struct Listener {
 
 /// `processClientSideListener`.
 pub fn listener(b: &[u8]) -> Result<(String, Listener), (String, String)> {
-    let m = Msg::parse(b).map_err(|e| (String::new(), format!("failed to unmarshal resource: {e}")))?;
+    let m =
+        Msg::parse(b).map_err(|e| (String::new(), format!("failed to unmarshal resource: {e}")))?;
     let name = m.string(1);
     if name.is_empty() {
         return Err((name, "empty resource name in listener resource".into()));
@@ -80,7 +81,8 @@ pub fn listener(b: &[u8]) -> Result<(String, Listener), (String, String)> {
                 a.type_url
             ));
         }
-        let hcm = Msg::parse(&a.value).map_err(|e| format!("failed to unmarshal api_listener: {e}"))?;
+        let hcm =
+            Msg::parse(&a.value).map_err(|e| format!("failed to unmarshal api_listener: {e}"))?;
         if hcm.uint(19) != 0 {
             return Err("xff_num_trusted_hops must be unset or zero".into());
         }
@@ -101,7 +103,8 @@ pub fn listener(b: &[u8]) -> Result<(String, Listener), (String, String)> {
                 inline: None,
             }
         } else if let Some(rc) = hcm.bytes(4) {
-            let rc = route_config_body(rc).map_err(|e| format!("failed to parse inline RDS resp: {e}"))?;
+            let rc = route_config_body(rc)
+                .map_err(|e| format!("failed to parse inline RDS resp: {e}"))?;
             Listener {
                 route_config_name: None,
                 inline: Some(rc),
@@ -135,14 +138,19 @@ fn http_filters(hcm: &Msg<'_>) -> Result<(), String> {
         let optional = f.uint(6) != 0;
         if a.type_url == ROUTER {
             if i != n - 1 {
-                return Err(format!("http filter {name:?} is a terminal filter but it is not last in the filter chain"));
+                return Err(format!(
+                    "http filter {name:?} is a terminal filter but it is not last in the filter chain"
+                ));
             }
             continue;
         }
         if optional {
             continue;
         }
-        return Err(format!("no filter implementation found for {:?}", a.type_url));
+        return Err(format!(
+            "no filter implementation found for {:?}",
+            a.type_url
+        ));
     }
     if n == 0 {
         return Err("http filters list is empty".into());
@@ -186,7 +194,8 @@ impl StringMatcher {
 
 /// RE2 full match (grpc-go `grpcutil.FullMatchWithRegex`).
 pub fn full_match(r: &regex::Regex, v: &str) -> bool {
-    r.find(v).is_some_and(|m| m.start() == 0 && m.end() == v.len())
+    r.find(v)
+        .is_some_and(|m| m.start() == 0 && m.end() == v.len())
 }
 
 fn compile(re: &str) -> Option<regex::Regex> {
@@ -203,7 +212,9 @@ fn string_matcher(m: &Msg<'_>) -> Result<StringMatcher, String> {
         StringMatch::Suffix(String::from_utf8_lossy(b).into_owned())
     } else if let Some(r) = sub(m, 5) {
         let re = r.string(2);
-        StringMatch::Regex(compile(&re).ok_or_else(|| format!("safe_regex matcher {re:?} is invalid"))?)
+        StringMatch::Regex(
+            compile(&re).ok_or_else(|| format!("safe_regex matcher {re:?} is invalid"))?,
+        )
     } else if let Some(Val::Bytes(b)) = field(m, 7) {
         StringMatch::Contains(String::from_utf8_lossy(b).into_owned())
     } else {
@@ -219,7 +230,10 @@ fn string_matcher(m: &Msg<'_>) -> Result<StringMatcher, String> {
 }
 
 fn field<'a>(m: &Msg<'a>, f: u32) -> Option<Val<'a>> {
-    m.0.iter().rev().find(|(n, _)| *n == f).map(|(_, v)| v.clone())
+    m.0.iter()
+        .rev()
+        .find(|(n, _)| *n == f)
+        .map(|(_, v)| v.clone())
 }
 
 #[derive(Debug, Clone)]
@@ -275,12 +289,15 @@ pub struct RouteConfig {
 
 /// `unmarshalRouteConfigResource`.
 pub fn route_config(b: &[u8]) -> Result<(String, RouteConfig), (String, String)> {
-    let m = Msg::parse(b).map_err(|e| (String::new(), format!("failed to unmarshal resource: {e}")))?;
+    let m =
+        Msg::parse(b).map_err(|e| (String::new(), format!("failed to unmarshal resource: {e}")))?;
     let name = m.string(1);
     if name.is_empty() {
         return Err((name, "empty resource name in route config resource".into()));
     }
-    route_config_body(b).map(|r| (name.clone(), r)).map_err(|e| (name, e))
+    route_config_body(b)
+        .map(|r| (name.clone(), r))
+        .map_err(|e| (name, e))
 }
 
 fn route_config_body(b: &[u8]) -> Result<RouteConfig, String> {
@@ -331,15 +348,17 @@ fn routes(vh: &Msg<'_>) -> Result<Vec<Route>, String> {
             PathMatch::Path(String::from_utf8_lossy(p).into_owned())
         } else if let Some(re) = sub(&mt, 10) {
             let s = re.string(2);
-            PathMatch::Regex(compile(&s).ok_or_else(|| format!("route contains an invalid regex {s:?}"))?)
+            PathMatch::Regex(
+                compile(&s).ok_or_else(|| format!("route contains an invalid regex {s:?}"))?,
+            )
         } else if mt.has(12) || mt.has(14) {
             return Err("route has an unrecognized path specifier".into());
         } else {
             return Err("route doesn't have a path specifier".into());
         };
-        let case_insensitive = mt.bytes(4).is_some_and(|b| {
-            Msg::parse(b).map(|w| w.uint(1) == 0).unwrap_or(true)
-        });
+        let case_insensitive = mt
+            .bytes(4)
+            .is_some_and(|b| Msg::parse(b).map(|w| w.uint(1) == 0).unwrap_or(true));
         let mut headers = Vec::new();
         for h in all_sub(&mt, 6)? {
             let kind = if let Some(Val::Bytes(v)) = field(&h, 4) {
@@ -349,7 +368,9 @@ fn routes(vh: &Msg<'_>) -> Result<Vec<Route>, String> {
                 })
             } else if let Some(re) = sub(&h, 11) {
                 let s = re.string(2);
-                HeaderMatch::Regex(compile(&s).ok_or_else(|| format!("route contains an invalid regex {s:?}"))?)
+                HeaderMatch::Regex(
+                    compile(&s).ok_or_else(|| format!("route contains an invalid regex {s:?}"))?,
+                )
             } else if let Some(rg) = sub(&h, 6) {
                 HeaderMatch::Range(rg.uint(1) as i64, rg.uint(2) as i64)
             } else if let Some(Val::Varint(v)) = field(&h, 7) {
@@ -371,7 +392,8 @@ fn routes(vh: &Msg<'_>) -> Result<Vec<Route>, String> {
                 })
             } else if let Some(sm) = sub(&h, 13) {
                 HeaderMatch::String(
-                    string_matcher(&sm).map_err(|e| format!("route has an invalid header matcher: {e}"))?,
+                    string_matcher(&sm)
+                        .map_err(|e| format!("route has an invalid header matcher: {e}"))?,
                 )
             } else {
                 return Err("route has an unrecognized header matcher".into());
@@ -454,7 +476,8 @@ pub struct Cluster {
 /// `validateClusterAndConstructClusterUpdate` (the parts that decide the cluster's shape and
 /// the configurations this client refuses).
 pub fn cluster(b: &[u8]) -> Result<(String, Cluster), (String, String)> {
-    let m = Msg::parse(b).map_err(|e| (String::new(), format!("failed to unmarshal resource: {e}")))?;
+    let m =
+        Msg::parse(b).map_err(|e| (String::new(), format!("failed to unmarshal resource: {e}")))?;
     let name = m.string(1);
     if name.is_empty() {
         return Err((name, "empty resource name in Cluster resource".into()));
@@ -469,7 +492,12 @@ pub fn cluster(b: &[u8]) -> Result<(String, Cluster), (String, String)> {
                     return Err("unsupported ring_hash hash function".into());
                 }
             }
-            p => return Err(format!("unexpected lbPolicy {} in response", lb_policy_name(p))),
+            p => {
+                return Err(format!(
+                    "unexpected lbPolicy {} in response",
+                    lb_policy_name(p)
+                ));
+            }
         }
         if let Some(lc) = sub(&m, 41) {
             load_balancing_policy(&lc)?;
@@ -490,7 +518,12 @@ pub fn cluster(b: &[u8]) -> Result<(String, Cluster), (String, String)> {
         if let Some(ct) = sub(&m, 38)
             && ct.string(1) == AGGREGATE
         {
-            let tc = ct.bytes(2).map(any).transpose()?.map(|a| a.value).unwrap_or_default();
+            let tc = ct
+                .bytes(2)
+                .map(any)
+                .transpose()?
+                .map(|a| a.value)
+                .unwrap_or_default();
             let cc = Msg::parse(&tc).map_err(|e| format!("failed to unmarshal resource: {e}"))?;
             let children: Vec<String> = cc
                 .all_bytes(1)
@@ -513,7 +546,9 @@ pub fn cluster(b: &[u8]) -> Result<(String, Cluster), (String, String)> {
                 }
                 let svc = eds.as_ref().map(|e| e.string(2)).unwrap_or_default();
                 if name.starts_with("xdstp:") && svc.is_empty() {
-                    return Err("CDS's EDS service name is not set with a new-style cluster name".into());
+                    return Err(
+                        "CDS's EDS service name is not set with a new-style cluster name".into(),
+                    );
                 }
                 Ok(Cluster {
                     kind: ClusterKind::Eds(svc),
@@ -522,7 +557,10 @@ pub fn cluster(b: &[u8]) -> Result<(String, Cluster), (String, String)> {
             2 => Ok(Cluster {
                 kind: ClusterKind::LogicalDns(dns_host_name(&m)?),
             }),
-            t => Err(format!("unsupported cluster type ({}, <nil>) in response", discovery_type(t))),
+            t => Err(format!(
+                "unsupported cluster type ({}, <nil>) in response",
+                discovery_type(t)
+            )),
         }
     })();
     r.map(|c| (name.clone(), c)).map_err(|e| (name, e))
@@ -577,7 +615,9 @@ fn dns_host_name(m: &Msg<'_>) -> Result<String, String> {
     };
     let locs = all_sub(&la, 2)?;
     let [loc] = locs.as_slice() else {
-        return Err("load_assignment for LOGICAL_DNS cluster must have exactly one locality".into());
+        return Err(
+            "load_assignment for LOGICAL_DNS cluster must have exactly one locality".into(),
+        );
     };
     let eps = all_sub(loc, 2)?;
     let [ep] = eps.as_slice() else {
@@ -633,7 +673,8 @@ pub struct Locality {
 
 /// `parseEDSRespProto`.
 pub fn endpoints(b: &[u8]) -> Result<(String, Vec<Locality>), (String, String)> {
-    let m = Msg::parse(b).map_err(|e| (String::new(), format!("failed to unmarshal resource: {e}")))?;
+    let m =
+        Msg::parse(b).map_err(|e| (String::new(), format!("failed to unmarshal resource: {e}")))?;
     let name = m.string(1);
     if name.is_empty() {
         return Err((name, "empty resource name in endpoints resource".into()));
@@ -676,13 +717,17 @@ pub fn endpoints(b: &[u8]) -> Result<(String, Vec<Locality>), (String, String)> 
                 lid.string(3)
             );
             if !seen_loc.insert((priority, id.clone())) {
-                return Err(format!("duplicate locality {id} with the same priority {priority}"));
+                return Err(format!(
+                    "duplicate locality {id} with the same priority {priority}"
+                ));
             }
             let mut eps = Vec::new();
             let mut total: u64 = 0;
             for e in all_sub(&l, 2)? {
                 let w = match wrapped_u32(&e, 4) {
-                    Some(0) => return Err("EDS response contains an endpoint with zero weight".into()),
+                    Some(0) => {
+                        return Err("EDS response contains an endpoint with zero weight".into());
+                    }
                     Some(w) => w,
                     None => 1,
                 };

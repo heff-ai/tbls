@@ -20,11 +20,14 @@ use std::time::{Duration, Instant};
 
 use crate::h2bidi::Channel;
 use crate::pb::{Enc, Msg};
-use resources::{Action, Cluster, ClusterKind, HeaderMatch, Listener, Locality, PathMatch, RouteConfig};
+use resources::{
+    Action, Cluster, ClusterKind, HeaderMatch, Listener, Locality, PathMatch, RouteConfig,
+};
 
 /// `c2pAuthority`.
 pub const C2P_AUTHORITY: &str = "traffic-director-c2p.xds.googleapis.com";
-const ADS: &str = "/envoy.service.discovery.v3.AggregatedDiscoveryService/StreamAggregatedResources";
+const ADS: &str =
+    "/envoy.service.discovery.v3.AggregatedDiscoveryService/StreamAggregatedResources";
 const IPV6_CAPABLE: &str = "TRAFFICDIRECTOR_DIRECTPATH_C2P_IPV6_CAPABLE";
 /// The xDS client's watch expiry timer (`defaultWatchExpiryTimeout`).
 const WATCH_EXPIRY: Duration = Duration::from_secs(15);
@@ -40,7 +43,8 @@ pub struct Settings {
     pub td_target: String,
     /// `http://metadata.google.internal` (zone and IPv6 lookups).
     pub metadata_base: String,
-    /// Roots for the Traffic Director TLS connection (None: the system roots).
+    /// Roots for the TLS connections (Traffic Director, CFE backends; None: the system
+    /// roots, as grpc-go's `google_default` credentials use).
     pub roots: Option<gohttp::x509::CertPool>,
 }
 
@@ -76,7 +80,20 @@ fn percent_encode(t: &str) -> String {
             let mut o = String::new();
             for b in seg.bytes() {
                 let keep = b.is_ascii_alphanumeric()
-                    || matches!(b, b'-' | b'_' | b'.' | b'~' | b'$' | b'&' | b'+' | b',' | b';' | b'=' | b':' | b'@');
+                    || matches!(
+                        b,
+                        b'-' | b'_'
+                            | b'.'
+                            | b'~'
+                            | b'$'
+                            | b'&'
+                            | b'+'
+                            | b','
+                            | b';'
+                            | b'='
+                            | b':'
+                            | b'@'
+                    );
                 if keep {
                     o.push(char::from(b));
                 } else {
@@ -110,7 +127,10 @@ fn metadata_get(base: &str, path: &str) -> Result<Vec<u8>, String> {
         .do_request(req)
         .map_err(|e| format!("failed communicating with metadata server: {e}"))?;
     if resp.status_code != 200 {
-        return Err(format!("metadata server returned resp with non-OK: {}", resp.status_code));
+        return Err(format!(
+            "metadata server returned resp with non-OK: {}",
+            resp.status_code
+        ));
     }
     resp.body
         .read_all()
@@ -130,8 +150,11 @@ pub fn get_zone(base: &str) -> String {
 
 /// `getIPv6Capable`: the first interface has an IPv6 address.
 pub fn get_ipv6_capable(base: &str) -> bool {
-    metadata_get(base, "/computeMetadata/v1/instance/network-interfaces/0/ipv6s")
-        .is_ok_and(|b| !String::from_utf8_lossy(&b).trim().is_empty())
+    metadata_get(
+        base,
+        "/computeMetadata/v1/instance/network-interfaces/0/ipv6s",
+    )
+    .is_ok_and(|b| !String::from_utf8_lossy(&b).trim().is_empty())
 }
 
 /// `newNodeConfig` as the xDS client sends it (`Node` proto, with grpc-go's user agent and
@@ -206,11 +229,15 @@ pub fn is_direct_path_cluster(cluster: &str) -> bool {
         return !cluster.starts_with("xdstp:");
     };
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
-    host != C2P_AUTHORITY || !format!("/{path}").starts_with("/envoy.config.cluster.v3.Cluster/google_cfe_")
+    host != C2P_AUTHORITY
+        || !format!("/{path}").starts_with("/envoy.config.cluster.v3.Cluster/google_cfe_")
 }
 
 /// `FindBestMatchingVirtualHost`.
-fn best_virtual_host<'a>(host: &str, vhs: &'a [resources::VirtualHost]) -> Option<&'a resources::VirtualHost> {
+fn best_virtual_host<'a>(
+    host: &str,
+    vhs: &'a [resources::VirtualHost],
+) -> Option<&'a resources::VirtualHost> {
     // exact > suffix > prefix > universal; longer is better within a type.
     let mut best: Option<(&resources::VirtualHost, u8, usize)> = None;
     for vh in vhs {
@@ -287,7 +314,9 @@ impl Config {
                     _ if !present => false,
                     HeaderMatch::String(sm) => sm.matches(&joined),
                     HeaderMatch::Regex(re) => resources::full_match(re, &joined),
-                    HeaderMatch::Range(a, b) => joined.parse::<i64>().is_ok_and(|v| v >= *a && v < *b),
+                    HeaderMatch::Range(a, b) => {
+                        joined.parse::<i64>().is_ok_and(|v| v >= *a && v < *b)
+                    }
                 };
                 m != h.invert
             });
@@ -309,7 +338,9 @@ impl Config {
                         }
                         x -= u64::from(*w);
                     }
-                    cs.first().map(|(c, _)| c.clone()).ok_or_else(|| "no cluster".to_string())
+                    cs.first()
+                        .map(|(c, _)| c.clone())
+                        .ok_or_else(|| "no cluster".to_string())
                 }
                 _ => Err("matched route does not have a supported route action type".into()),
             };
@@ -356,9 +387,17 @@ impl Config {
         Ok(out)
     }
 
-    fn leaves(&self, c: &str, depth: usize, seen: &mut BTreeSet<String>, out: &mut Vec<String>) -> Result<(), String> {
+    fn leaves(
+        &self,
+        c: &str,
+        depth: usize,
+        seen: &mut BTreeSet<String>,
+        out: &mut Vec<String>,
+    ) -> Result<(), String> {
         if depth > 16 {
-            return Err(format!("aggregate cluster graph exceeds max depth (16) at cluster {c:?}"));
+            return Err(format!(
+                "aggregate cluster graph exceeds max depth (16) at cluster {c:?}"
+            ));
         }
         if !seen.insert(c.to_string()) {
             return Ok(());
@@ -388,7 +427,12 @@ struct TypeState {
     nonce: String,
 }
 
-fn discovery_request(type_url: &str, st: &TypeState, node: Option<&Enc>, nack: Option<&str>) -> Enc {
+fn discovery_request(
+    type_url: &str,
+    st: &TypeState,
+    node: Option<&Enc>,
+    nack: Option<&str>,
+) -> Enc {
     let mut r = Enc::new().bytes(1, st.version.as_bytes());
     if let Some(n) = node {
         r = r.msg(2, n);
@@ -396,7 +440,9 @@ fn discovery_request(type_url: &str, st: &TypeState, node: Option<&Enc>, nack: O
     for n in &st.names {
         r = r.bytes_always(3, n.as_bytes());
     }
-    r = r.bytes(4, type_url.as_bytes()).bytes(5, st.nonce.as_bytes());
+    r = r
+        .bytes(4, type_url.as_bytes())
+        .bytes(5, st.nonce.as_bytes());
     if let Some(e) = nack {
         // google.rpc.Status{code: INVALID_ARGUMENT, message}.
         r = r.msg(6, &Enc::new().uint(1, 3).bytes(2, e.as_bytes()));
@@ -417,23 +463,46 @@ pub fn resolve(
     let (zone, ipv6) = if plan.force_xds {
         (String::new(), true)
     } else {
-        (get_zone(&s.metadata_base), get_ipv6_capable(&s.metadata_base))
+        (
+            get_zone(&s.metadata_base),
+            get_ipv6_capable(&s.metadata_base),
+        )
     };
     let prefix = if plan.force_xds { "C2P-non-gcp" } else { "C2P" };
     let node_id = format!("{prefix}-{}", rand_int());
     let node = node_proto(&node_id, &zone, ipv6);
-    let annotate = |e: String| format!("{e} [xDS node id: {node_id}]");
+    // grpc-go's texts: errors of the resolver (Listener, RouteConfiguration, virtual host,
+    // the management server) as `name resolver error: ...`, cluster ones annotated.
+    let annotate = |e: String| {
+        format!(
+            "name resolver error: [xDS node id: {node_id}]: rpc error: code = Unavailable desc = [xDS node id: {node_id}]: {e}"
+        )
+    };
+    let annotate_cluster = |e: String| format!("[xDS node id: {node_id}]: {e}");
     let (addr, authority) = td_address(&s.td_target);
     let host = gonet::dial::split_host_port(&addr)
         .map(|(h, _)| h)
         .unwrap_or_else(|_| addr.clone());
     let left = deadline.map(|d| d.saturating_duration_since(Instant::now()));
     let tcp = gonet::Dialer {
-        timeout: left.map(|l| l.min(Duration::from_secs(20))).or(Some(Duration::from_secs(20))),
+        timeout: left
+            .map(|l| l.min(Duration::from_secs(20)))
+            .or(Some(Duration::from_secs(20))),
         ..gonet::Dialer::default()
     }
     .dial("tcp", &addr)
-    .map_err(|e| annotate(format!("xds: failed to connect to the management server {addr}: {e}")))?;
+    .map_err(|e| {
+        annotate(format!(
+            "xds: failed to connect to the management server {addr}: {e}"
+        ))
+    })?;
+    // The waits for responses (watch expiry, deadline) as read timeouts on the socket.
+    let timer = tcp.try_clone().ok();
+    let set_rt = move |d: Duration| {
+        if let Some(t) = &timer {
+            let _ = t.set_read_timeout(Some(d.max(Duration::from_millis(1))));
+        }
+    };
     let cfg = gohttp::tls::Config {
         server_name: host,
         root_cas: s.roots.clone(),
@@ -449,12 +518,22 @@ pub fn resolve(
         ))
     })?;
     let mut ch = Channel::new(tls, &authority, true).map_err(annotate)?;
-    let md: Vec<(String, String)> = token.map(|t| vec![("authorization".into(), t)]).unwrap_or_default();
+    let md: Vec<(String, String)> = token
+        .map(|t| vec![("authorization".into(), t)])
+        .unwrap_or_default();
     ch.start(ADS, &md).map_err(annotate)?;
-    ads(&mut ch, plan, &node, deadline).map_err(annotate).map(|mut c| {
-        c.node_id = node_id.clone();
-        c
-    })
+    ads(&mut ch, plan, &node, deadline, &set_rt)
+        .map_err(|(resolver, e)| {
+            if resolver {
+                annotate(e)
+            } else {
+                annotate_cluster(e)
+            }
+        })
+        .map(|mut c| {
+            c.node_id = node_id.clone();
+            c
+        })
 }
 
 fn ads<S: std::io::Read + std::io::Write>(
@@ -462,11 +541,15 @@ fn ads<S: std::io::Read + std::io::Write>(
     plan: &DirectPathPlan,
     node: &Enc,
     deadline: Option<Instant>,
-) -> Result<Config, String> {
+    set_rt: &dyn Fn(Duration),
+) -> Result<Config, (bool, String)> {
     use resources::{CLUSTER, ENDPOINTS, LISTENER, ROUTE};
     let lds_name = listener_name(&plan.target);
     let mut st: BTreeMap<&'static str, TypeState> = BTreeMap::new();
-    st.entry(LISTENER).or_default().names.insert(lds_name.clone());
+    st.entry(LISTENER)
+        .or_default()
+        .names
+        .insert(lds_name.clone());
     let mut listener: Option<Listener> = None;
     let mut routes: BTreeMap<String, RouteConfig> = BTreeMap::new();
     let mut clusters: BTreeMap<String, Cluster> = BTreeMap::new();
@@ -480,7 +563,7 @@ fn ads<S: std::io::Read + std::io::Write>(
             if s.sent.as_ref() != Some(&s.names) {
                 let req = discovery_request(t, s, first.then_some(node), None);
                 first = false;
-                ch.send(&req.0)?;
+                ch.send(&req.0).map_err(|e| (true, e))?;
                 s.sent = Some(s.names.clone());
                 expiry = Instant::now() + WATCH_EXPIRY;
             }
@@ -495,8 +578,12 @@ fn ads<S: std::io::Read + std::io::Write>(
             None => None,
         };
         if let Some(rc) = &rc {
-            let vh = best_virtual_host(&plan.authority, &rc.virtual_hosts)
-                .ok_or_else(|| format!("could not find VirtualHost for {:?}", plan.authority))?;
+            let vh = best_virtual_host(&plan.authority, &rc.virtual_hosts).ok_or_else(|| {
+                (
+                    true,
+                    format!("could not find VirtualHost for {:?}", plan.authority),
+                )
+            })?;
             // Watch every cluster the routes name, and their children.
             let mut want: BTreeSet<String> = BTreeSet::new();
             for r in &vh.routes {
@@ -517,7 +604,11 @@ fn ads<S: std::io::Read + std::io::Write>(
                         }
                     }
                     Some(ClusterKind::Eds(svc)) => {
-                        let n = if svc.is_empty() { c.clone() } else { svc.clone() };
+                        let n = if svc.is_empty() {
+                            c.clone()
+                        } else {
+                            svc.clone()
+                        };
                         if !endpoints.contains_key(&n) {
                             missing = true;
                         }
@@ -555,14 +646,35 @@ fn ads<S: std::io::Read + std::io::Write>(
         // Wait for the next response (the watch expiry timer, the RPC deadline).
         let now = Instant::now();
         if deadline.is_some_and(|d| now >= d) {
-            return Err("context deadline exceeded".into());
+            return Err((true, "context deadline exceeded".into()));
         }
         if now >= expiry {
             let (t, n) = missing_resource(&st, &listener, &routes, &clusters, &endpoints);
-            return Err(format!("xds: resource {n:?} of type {t:?} does not exist"));
+            let resolver = matches!(t, "ListenerResource" | "RouteConfigResource");
+            return Err((
+                resolver,
+                format!("xds: resource {n:?} of type {t:?} does not exist"),
+            ));
         }
-        let resp = ch.recv()?;
-        let m = Msg::parse(&resp)?;
+        let mut wait = expiry.saturating_duration_since(now);
+        if let Some(d) = deadline {
+            wait = wait.min(d.saturating_duration_since(now));
+        }
+        set_rt(wait);
+        let resp = match ch.recv() {
+            Ok(r) => r,
+            Err(e) => {
+                let now = Instant::now();
+                if deadline.is_some_and(|d| now >= d) {
+                    return Err((true, "context deadline exceeded".into()));
+                }
+                if now >= expiry {
+                    continue;
+                }
+                return Err((true, e));
+            }
+        };
+        let m = Msg::parse(&resp).map_err(|e| (true, e))?;
         let type_url = m.string(4);
         let version = m.string(1);
         let nonce = m.string(5);
@@ -579,7 +691,10 @@ fn ads<S: std::io::Read + std::io::Write>(
                 errors.push(format!("unexpected resource type: {:?} ", a.type_url));
                 continue;
             }
-            let watched = |n: &str| st.get(type_url.as_str()).is_some_and(|s| s.names.contains(n));
+            let watched = |n: &str| {
+                st.get(type_url.as_str())
+                    .is_some_and(|s| s.names.contains(n))
+            };
             match type_url.as_str() {
                 LISTENER => match resources::listener(&a.value) {
                     Ok((n, l)) if n == lds_name => listener = Some(l),
@@ -626,12 +741,12 @@ fn ads<S: std::io::Read + std::io::Write>(
             if errors.is_empty() {
                 s.version = version;
                 let ack = discovery_request(t, s, None, None);
-                ch.send(&ack.0)?;
+                ch.send(&ack.0).map_err(|e| (true, e))?;
             } else {
                 let e = errors.join("; ");
                 let nack = discovery_request(t, s, None, Some(&e));
                 let _ = ch.send(&nack.0);
-                return Err(e);
+                return Err((t == LISTENER || t == ROUTE, e));
             }
         }
     }
@@ -650,7 +765,10 @@ fn missing_resource(
             .and_then(|s| s.names.iter().find(|n| !have(n)).cloned())
     };
     if listener.is_none() {
-        return ("ListenerResource", first_missing(LISTENER, &|_| false).unwrap_or_default());
+        return (
+            "ListenerResource",
+            first_missing(LISTENER, &|_| false).unwrap_or_default(),
+        );
     }
     if let Some(n) = first_missing(ROUTE, &|n| routes.contains_key(n)) {
         return ("RouteConfigResource", n);
@@ -678,7 +796,10 @@ mod tests {
         assert_eq!(percent_encode("a b/c?d"), "a%20b/c%3Fd");
         assert_eq!(
             td_address("dns:///directpath-pa.googleapis.com"),
-            ("directpath-pa.googleapis.com:443".into(), "directpath-pa.googleapis.com".into())
+            (
+                "directpath-pa.googleapis.com:443".into(),
+                "directpath-pa.googleapis.com".into()
+            )
         );
         assert_eq!(
             td_address("dns:///127.0.0.1:9"),
@@ -708,7 +829,11 @@ mod tests {
             domains: d.iter().map(|s| (*s).to_string()).collect(),
             routes: Vec::new(),
         };
-        let vhs = vec![vh(&["*"]), vh(&["*.googleapis.com"]), vh(&["spanner.googleapis.com"])];
+        let vhs = vec![
+            vh(&["*"]),
+            vh(&["*.googleapis.com"]),
+            vh(&["spanner.googleapis.com"]),
+        ];
         let b = best_virtual_host("spanner.googleapis.com", &vhs).unwrap();
         assert_eq!(b.domains[0], "spanner.googleapis.com");
         let b = best_virtual_host("x.googleapis.com", &vhs).unwrap();

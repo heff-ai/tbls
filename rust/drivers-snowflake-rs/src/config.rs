@@ -206,8 +206,11 @@ fn sub(s: &str, a: usize, b: usize) -> Result<&str> {
         .ok_or_else(|| crate::errors::internal(format!("DSN slice {a}..{b} out of range")))
 }
 
+/// `url.QueryUnescape`: bytes that are not UTF-8 are kept as `gostr` escapes (Go's string
+/// holds them; the login JSON writes each as `\ufffd`, URL parameters as `%XX`, logs as
+/// the bytes).
 fn query_unescape(s: &str) -> Result<String> {
-    datasource_rs::neturl::query_unescape(s).map_err(|e| match e {
+    datasource_rs::neturl::query_unescape_go(s).map_err(|e| match e {
         datasource_rs::Error::Go(m) => Error::Go(m),
         datasource_rs::Error::Unsupported(r) => Error::Unsupported(r),
     })
@@ -1105,4 +1108,18 @@ pub fn describe_proxy(c: &Config) -> String {
         );
     }
     "proxy was not configured".to_string()
+}
+
+#[cfg(test)]
+mod int_tests {
+    use super::*;
+
+    /// Integration pass (formerly declined): `%XX` in the DSN that decodes to bytes that are
+    /// not UTF-8 keeps Go's bytes (gostr escapes) instead of stopping.
+    #[test]
+    fn percent_bytes_stay_go_bytes() {
+        let c = parse_dsn("u%FF:p@acct/db%FF/sch").unwrap();
+        assert_eq!(&*schema_rs::gostr::unescape(&c.user), b"u\xff");
+        assert_eq!(&*schema_rs::gostr::unescape(&c.database), b"db\xff");
+    }
 }

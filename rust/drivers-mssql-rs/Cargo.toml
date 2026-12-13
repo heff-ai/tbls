@@ -32,6 +32,9 @@ md4 = "0.10"
 md-5 = "0.10"
 hmac = "0.12"
 des = "0.8"
+# `tls-unique` (EPA) of a gohttp TLS connection: the Finished PRF of TLS 1.0-1.2, from the
+# vendored tlskit gohttp uses (pure Rust, no dependencies).
+tlskit = { path = "../vendor/tlskit" }
 
 # TLS with InsecureSkipVerify (TrustServerCertificate, servercertificate): rustls without its
 # default aws-lc-rs provider, on the pure-Rust RustCrypto provider. No ring, no aws-lc, no C.

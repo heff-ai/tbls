@@ -349,9 +349,8 @@ impl ClientConfig {
             let session = self.session.clone();
             let leaf = leaf.clone();
             let chain = self.chain.iter().map(|(der, _)| der.clone()).collect();
-            let sign = move |digest: &[u8], opts| {
-                session.sign(&leaf, digest, SignOpts::from_tls(opts))
-            };
+            let sign =
+                move |digest: &[u8], opts| session.sign(&leaf, digest, SignOpts::from_tls(opts));
             certificates.push(
                 gohttp::tls::Certificate::with_signer(chain, Arc::new(sign))
                     .map_err(gohttp_text)?,

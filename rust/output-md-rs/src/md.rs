@@ -556,6 +556,11 @@ impl<'a> Md<'a> {
             let mut children: Vec<String> = Vec::new();
             let mut seen: Vec<&str> = Vec::new();
             for &r in &c.child_relations {
+                // `r.Table.Name` of a nil `Table` (an unanalyzed table, Databricks): Go's
+                // nil pointer dereference (ADR-024).
+                if s.nil_elements().relation_side_nil(r, false) {
+                    return Err(nil_deref());
+                }
                 let rt = s.table(s.relation(r).table);
                 if seen.contains(&rt.name.as_str()) {
                     continue;
@@ -570,6 +575,9 @@ impl<'a> Md<'a> {
             let mut parents: Vec<String> = Vec::new();
             let mut seen: Vec<&str> = Vec::new();
             for &r in &c.parent_relations {
+                if s.nil_elements().relation_side_nil(r, true) {
+                    return Err(nil_deref());
+                }
                 let pt = s.table(s.relation(r).parent_table);
                 if seen.contains(&pt.name.as_str()) {
                     continue;

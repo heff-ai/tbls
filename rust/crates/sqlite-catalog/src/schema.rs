@@ -135,6 +135,8 @@ pub struct Table {
     pub key_conf: u8,
     /// `iPkSortOrder`.
     pub pk_desc: bool,
+    /// The expressions of the generated columns, in column order.
+    pub gen_exprs: Vec<crate::ast::Expr>,
 }
 
 impl Table {
@@ -154,6 +156,7 @@ impl Table {
             tnum: 0,
             key_conf: 0,
             pk_desc: false,
+            gen_exprs: Vec::new(),
         }
     }
 
@@ -1127,7 +1130,7 @@ fn load_stmt(
             if !start_table(schema, &def.name)? {
                 return Ok(());
             }
-            let t = build_table(&def, false, root).map_err(|e| {
+            let mut t = build_table(&def, false, root).map_err(|e| {
                 if exact_build_error(&e) {
                     sql_err(e)
                 } else {
@@ -1141,6 +1144,7 @@ fn load_stmt(
             {
                 return Err(sql_err(m));
             }
+            t.gen_exprs = parser.gen_exprs.clone();
             schema.tables.push(Arc::new(t));
         }
         Stmt::Virtual {

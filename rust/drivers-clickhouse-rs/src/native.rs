@@ -232,7 +232,9 @@ fn read_exception(r: &mut Reader) -> Result<(i32, Error)> {
     loop {
         let code = r.i32()?;
         let name = r.string()?;
-        let message = r.string()?;
+        // Go prints the server's bytes (`code: 81, message: Database `db\xff` ...`): bytes
+        // that are not UTF-8 are carried as `gostr` escapes (printed as Go's bytes).
+        let message = schema_rs::gostr::from_go_bytes(&r.str_bytes()?).into_owned();
         let _stack = r.str_bytes()?;
         let nested = r.bool()?;
         let message = message

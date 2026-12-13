@@ -475,6 +475,14 @@ impl<S: Socket> LegacyConn<S> {
         let flushed = self.write_out();
         let events = self.drain_events();
         if let Err(e) = fed {
+            // The server's (encrypted, TLS 1.3) alert: `remote error: ...`, as Go reports it,
+            // unless Go's verification failed first.
+            if let Some(v) = self.shared.verifier.take() {
+                return Err(he(v));
+            }
+            if let Err(remote) = events {
+                return Err(he(remote));
+            }
             return Err(he(self.map_error(&e, typ, &rec)));
         }
         events.map_err(he)?;
@@ -553,10 +561,22 @@ impl<S: Socket> LegacyConn<S> {
             w.log("CLIENT_RANDOM", cr, ms);
         } else if let Some(s) = self.tls.tls13_secrets() {
             for (label, secret) in [
-                ("CLIENT_HANDSHAKE_TRAFFIC_SECRET", s.client_handshake_traffic_secret()),
-                ("SERVER_HANDSHAKE_TRAFFIC_SECRET", s.server_handshake_traffic_secret()),
-                ("CLIENT_TRAFFIC_SECRET_0", s.client_application_traffic_secret()),
-                ("SERVER_TRAFFIC_SECRET_0", s.server_application_traffic_secret()),
+                (
+                    "CLIENT_HANDSHAKE_TRAFFIC_SECRET",
+                    s.client_handshake_traffic_secret(),
+                ),
+                (
+                    "SERVER_HANDSHAKE_TRAFFIC_SECRET",
+                    s.server_handshake_traffic_secret(),
+                ),
+                (
+                    "CLIENT_TRAFFIC_SECRET_0",
+                    s.client_application_traffic_secret(),
+                ),
+                (
+                    "SERVER_TRAFFIC_SECRET_0",
+                    s.server_application_traffic_secret(),
+                ),
             ] {
                 if let Some(secret) = secret {
                     w.log(label, cr, secret);
@@ -950,6 +970,107 @@ mod tests {
         // MaxVersion below TLS 1.2 with the default MinVersion (1.2): no version at all,
         // Go's makeClientHello error on the rustls path.
         assert!(!wanted(&cfg(0, VERSION_TLS11)));
+    }
+
+    #[test]
+    fn retry_only_for_cipher_suite_or_version_refusals() {
+        use rustls::{AlertDescription as A, Error as E, PeerIncompatible as PI};
+        // The server's refusal of the ClientHello: retried.
+        for a in [
+            A::HandshakeFailure,
+            A::InsufficientSecurity,
+            A::ProtocolVersion,
+        ] {
+            assert!(negotiation_failure(&E::AlertReceived(a), false));
+            // The same alert after the ServerHello (a client certificate refused, ...): not.
+            assert!(!negotiation_failure(&E::AlertReceived(a), true));
+        }
+        assert!(negotiation_failure(
+            &E::PeerIncompatible(PI::ServerTlsVersionIsDisabledByOurConfig),
+            true
+        ));
+        assert!(negotiation_failure(
+            &E::PeerMisbehaved(rustls::PeerMisbehaved::SelectedUnofferedCipherSuite),
+            true
+        ));
+        // Certificates, authentication and every other failure: never.
+        for e in [
+            E::AlertReceived(A::BadCertificate),
+            E::AlertReceived(A::CertificateRequired),
+            E::AlertReceived(A::UnknownCA),
+            E::AlertReceived(A::AccessDenied),
+            E::AlertReceived(A::DecryptError),
+            E::InvalidCertificate(rustls::CertificateError::Expired),
+            E::InvalidCertificate(rustls::CertificateError::NotValidForName),
+            E::General("x".into()),
+        ] {
+            assert!(!negotiation_failure(&e, false), "{e:?}");
+        }
+        // Go offers more than rustls only when TLS 1.2 is offered (CBC suites), outside FIPS.
+        assert!(retry_permitted(&cfg(0, 0)));
+        assert!(retry_permitted(&cfg(VERSION_TLS12, VERSION_TLS12)));
+        assert!(!retry_permitted(&cfg(VERSION_TLS13, 0)));
+    }
+
+    #[test]
+    fn the_retry_keeps_the_configured_versions() {
+        // Default configuration: TLS 1.3 and 1.2 with Go's suites (CBC included), no TLS
+        // 1.0/1.1.
+        let c = cfg(0, 0);
+        let allowed = versions(&c);
+        assert_eq!(allowed, vec![VERSION_TLS13, VERSION_TLS12]);
+        let tk = tk_config(&c, &allowed).unwrap_or_else(|e| panic!("{e}"));
+        assert!(tk.cipher_suites().contains(&0xc013));
+        let c = cfg(VERSION_TLS12, VERSION_TLS12);
+        assert_eq!(versions(&c), vec![VERSION_TLS12]);
+        assert!(tk_config(&c, &versions(&c)).is_ok());
+    }
+
+    #[test]
+    fn legacy_client_signatures_verify() {
+        use rsa::signature::hazmat::PrehashVerifier as _;
+        let digest: [u8; 36] = std::array::from_fn(|i| i as u8);
+        // RSA: PKCS #1 v1.5 over MD5 || SHA-1, no DigestInfo.
+        let mut rng = rand_core::UnwrapErr(getrandom::SysRng);
+        let sk = rsa::PrivateKey::new(&mut rng, 1024).unwrap_or_else(|e| panic!("{e}"));
+        let k = key::LegacyKey::Rsa(Box::new(sk.clone()));
+        let sig = k.sign(&digest).unwrap_or_default();
+        let pk = rsa::PublicKey::from(&sk);
+        assert!(
+            pk.verify(rsa::Pkcs1v15Sign::new_unprefixed(), &digest, &sig)
+                .is_ok()
+        );
+        assert_eq!(k.certificate_type(), Some(1));
+        // ECDSA (P-256, P-384): the SHA-1 half; P-384's 20 octets are below half its field.
+        let p256 =
+            p256::ecdsa::SigningKey::from_slice(&[3u8; 32]).unwrap_or_else(|e| panic!("{e}"));
+        let k = key::LegacyKey::P256(p256.clone());
+        let sig = p256::ecdsa::Signature::from_der(&k.sign(&digest).unwrap_or_default())
+            .unwrap_or_else(|e| panic!("{e}"));
+        let mut padded = vec![0u8; 12];
+        padded.extend_from_slice(&digest[16..]);
+        assert!(p256.verifying_key().verify_prehash(&padded, &sig).is_ok());
+        let p384 =
+            p384::ecdsa::SigningKey::from_slice(&[4u8; 48]).unwrap_or_else(|e| panic!("{e}"));
+        let k = key::LegacyKey::P384(p384.clone());
+        let sig = p384::ecdsa::Signature::from_der(&k.sign(&digest).unwrap_or_default())
+            .unwrap_or_else(|e| panic!("{e}"));
+        let mut padded = vec![0u8; 28];
+        padded.extend_from_slice(&digest[16..]);
+        assert!(p384.verifying_key().verify_prehash(&padded, &sig).is_ok());
+        assert_eq!(k.certificate_type(), Some(64));
+        // Go's certificate type check, and the callback that sends whatever was asked.
+        assert!(key::fits(Some(64), &[1, 64], false));
+        assert!(!key::fits(Some(64), &[1], false));
+        assert!(key::fits(None, &[1], true));
+        let refused = key::LegacyKey::Refused(
+            "tls: Ed25519 public keys are not supported before TLS 1.2".into(),
+        );
+        assert!(!key::fits(refused.certificate_type(), &[1, 64], false));
+        assert_eq!(
+            refused.sign(&digest),
+            Err("tls: Ed25519 public keys are not supported before TLS 1.2".into())
+        );
     }
 
     #[test]

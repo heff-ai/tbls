@@ -125,6 +125,17 @@ impl JsonWriter {
 
 /// Go's `encodeState.string` with `escapeHTML` true.
 pub fn write_go_string(out: &mut String, s: &str) {
+    // A Go string carried with `gostr` escapes (DSN parts, file contents holding bytes that
+    // are not UTF-8; one escape per byte): its bytes as `json.Marshal` writes them.
+    if schema_rs::gostr::has_escapes(s) {
+        write_go_bytes_string(out, &schema_rs::gostr::unescape(s));
+        return;
+    }
+    write_go_text(out, s);
+}
+
+/// [`write_go_string`] of text taken as it is.
+fn write_go_text(out: &mut String, s: &str) {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     out.push('"');
     for c in s.chars() {
@@ -154,7 +165,7 @@ pub fn write_go_string(out: &mut String, s: &str) {
 /// escape `\ufffd`.
 pub fn write_go_bytes_string(out: &mut String, b: &[u8]) {
     if let Ok(s) = std::str::from_utf8(b) {
-        write_go_string(out, s);
+        write_go_text(out, s);
         return;
     }
     out.push('"');
@@ -165,7 +176,7 @@ pub fn write_go_bytes_string(out: &mut String, b: &[u8]) {
             out.push_str("\\ufffd");
         } else {
             let mut one = String::new();
-            write_go_string(&mut one, c.encode_utf8(&mut [0u8; 4]));
+            write_go_text(&mut one, c.encode_utf8(&mut [0u8; 4]));
             out.push_str(&one[1..one.len() - 1]);
         }
         i += n.max(1);
@@ -776,6 +787,14 @@ pub fn format_float_g(f: f64) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// Integration pass: a DSN part decoded to bytes that are not UTF-8 (`gostr` escapes)
+    /// is written as `json.Marshal` writes Go's bytes (`\ufffd` per invalid byte).
+    #[test]
+    fn go_string_of_escapes() {
+        assert_eq!(go_string("u\u{10FFFF}<"), r#""u\ufffd\u003c""#);
+        assert_eq!(go_string("plain"), r#""plain""#);
+    }
+
     use super::*;
 
     #[test]

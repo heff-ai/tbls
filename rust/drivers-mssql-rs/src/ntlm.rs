@@ -55,7 +55,7 @@ pub(crate) fn get_auth(user: &str, password: &str, workstation: &str) -> Result<
 
 /// `utf16le` (UTF-16 little endian).
 fn utf16le(s: &str) -> Vec<u8> {
-    s.encode_utf16().flat_map(u16::to_le_bytes).collect()
+    crate::tds::ucs2(s)
 }
 
 fn put16(b: &mut [u8], at: usize, v: u16) {

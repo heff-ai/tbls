@@ -874,6 +874,7 @@ dependencies = [
  "rustls-rustcrypto",
  "schema-rs",
  "tbls-expr",
+ "tlskit",
 ]
 
 [[package]]
@@ -1262,6 +1263,7 @@ dependencies = [
 name = "gohttp"
 version = "0.1.0"
 dependencies = [
+ "core-foundation-sys",
  "crypto-common 0.2.2",
  "ecdsa 0.17.1",
  "ed25519-dalek",
@@ -1271,6 +1273,7 @@ dependencies = [
  "gosys",
  "idna",
  "miniz_oxide 0.8.9",
+ "ml-dsa",
  "ml-kem",
  "p224",
  "p256",
@@ -1281,6 +1284,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "rustls-rustcrypto",
+ "security-framework-sys",
  "sha1 0.11.0",
  "sha2 0.11.3",
  "tbls-expr",
@@ -1792,6 +1796,21 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "ml-dsa"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38e28827319205698f363692c269e81a627ed8a4817b0e2e94e26a062c39614f"
+dependencies = [
+ "crypto-common 0.2.2",
+ "ctutils",
+ "hybrid-array",
+ "module-lattice",
+ "pkcs8 0.11.0",
+ "shake",
+ "signature 3.0.0",
 ]
 
 [[package]]

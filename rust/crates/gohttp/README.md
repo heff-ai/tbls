@@ -278,9 +278,24 @@ Evaluation of the existing crates (purecrypto rejected, tlskit adopted):
 - A `Socket` whose reads/writes already fail with a `GoIoError` (go-mssqldb's TDS framing)
   has that error returned unchanged, as crypto/tls does, on both paths.
 
-Not done in this wave: macOS trust through `SecTrustEvaluateWithError` (darwin still loads the
-on-disk roots like Linux: keychain-only roots and admin distrust settings are not honoured;
-needs `security-framework-sys` and a Mac to verify).
+macOS trust (P6R2, 2026-12-13): `src/darwinverify.rs` is Go's `root_darwin.go`
+`systemVerify` through `security-framework-sys`/`core-foundation-sys` (no C compiled, the
+bindings approved for the Snowflake keychain): with no roots or `SystemCertPool()` roots the
+chain is built and evaluated by Security.framework (`SecTrustCreateWithCertificates`, SSL
+policy for the DNS name, `SecTrustSetVerifyDate`, `SecTrustEvaluateWithError`), so keychain-only
+roots and administrator distrust apply; `errSecCertificateExpired` / `errSecHostNameMismatch` /
+`errSecNotTrusted` / other codes map to Go's texts; then Go's host name and key usage checks.
+The system pool on macOS is empty and marked as the system's, as Go's (SSL_CERT_FILE is not
+read there). Type-checked and linted for aarch64-apple-darwin; needs a live Mac run (a
+keychain-only root, an admin-distrusted root, an expired leaf, a host name mismatch).
+
+Remote client keys (P6R2): `tls::Certificate::with_signer(chain, sign)` is a
+`tls.Certificate` whose `PrivateKey` is a `crypto.Signer` held elsewhere (`src/tls/remote.rs`):
+the signature schemes of `signatureSchemesForCertificate` for the leaf's key (TLS 1.2 vs 1.3,
+RSA modulus sizes, ECDSA curves), the peer's preference order (`selectSignatureScheme`), the
+digest and `SignerOpts` (`Hash`, `Pss` with salt length = hash) given to the callback, and the
+callback's error as Go returns it (`tls: failed to sign handshake: <e>` in TLS 1.3, `<e>` in
+TLS 1.2). gcpauth uses it for ECP keys and S2A-issued certificates.
 
 ## Platforms (D11, ADR-022; 2026-12-11)
 
@@ -294,11 +309,8 @@ needs `security-framework-sys` and a Mac to verify).
   ECDSA re-check (CVE-2020-0601) and the distrusted SPKI hashes. `SystemCertPool()` there is an
   empty pool marked as the system's; with extra roots appended, Go's own algorithm runs when
   CryptoAPI fails. `SSL_CERT_FILE`/`SSL_CERT_DIR` are not read on windows (as in Go).
-- System roots on darwin: Go asks Security.framework (`SecTrustEvaluateWithError`); this
-  crate still loads the on-disk list (`/etc/ssl/cert.pem` exists on macOS) and verifies with
-  Go's algorithm. Calling Security.framework needs `security-framework-sys` (in the tree for the
-  Snowflake keychain only), which needs the user's approval for this purpose (ADR-022 point 4); until then keychain-only roots (MDM, corporate
-  roots) are missing and failure texts are Go's Linux ones.
+- System roots on darwin: Security.framework evaluates the chain as in Go (`src/darwinverify.rs`,
+  P6R2); not yet run on a Mac.
 - File errors (`tls.LoadX509KeyPair`, root files): `gosys::osfile::read_file` (the running
   OS's `*PathError` texts); socket I/O errors name Go's system call (`wsarecv`/`wsasend` on
   windows, `gonet::io_syscall`) and a deadline is `i/o timeout` on every OS

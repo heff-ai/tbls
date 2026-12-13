@@ -2220,8 +2220,10 @@ impl<A: Authenticator> Handshake<A> {
             }
         }
         let cas: Vec<&[u8]> = authorities.iter().map(Vec::as_slice).collect();
+        // Vendored patch (tbls): a client key may also sign with ML-DSA-44/65/87 (0x0904-0x0906, Go 1.27
+        // crypto/tls; the signer makes the signature, so the engine only passes the scheme through).
         let chosen = select_credential(&self.credentials, &signature_algorithms, &cas, |s| {
-            valid_in_certificate_verify(s.0)
+            valid_in_certificate_verify(s.0) || matches!(s.0, 0x0904..=0x0906)
         });
         if chosen.is_none() {
             if let CertificateRequestPolicy::Abort(a) = self.cfg.certificate_request {

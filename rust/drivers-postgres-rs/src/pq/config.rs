@@ -693,7 +693,9 @@ fn from_dsn(cfg: &mut Config, dsn: &str) -> Result<()> {
 
 /// The key=value parser of lib/pq `fromDSN` (after libpq's `conninfo_parse`).
 pub fn parse_kv(dsn: &str) -> Result<BTreeMap<String, String>> {
-    let s: Vec<char> = dsn.chars().collect();
+    // lib/pq's scanner reads runes: each byte of Go's DSN that is not UTF-8 (a `gostr`
+    // escape, e.g. from `%FF` in the URL) is one U+FFFD (`utf8.RuneError`).
+    let s: Vec<char> = go_runes_lossy(dsn);
     let mut i = 0usize;
     let mut opt = BTreeMap::new();
     let next = |i: &mut usize| -> Option<char> {
@@ -784,6 +786,29 @@ pub fn parse_kv(dsn: &str) -> Result<BTreeMap<String, String>> {
         opt.insert(key, val);
     }
     Ok(opt)
+}
+
+/// `[]rune(s)` of Go's bytes of `s` (escapes are bytes): each invalid byte is U+FFFD.
+fn go_runes_lossy(s: &str) -> Vec<char> {
+    if !schema_rs::gostr::has_escapes(s) {
+        return s.chars().collect();
+    }
+    let b = schema_rs::gostr::unescape(s);
+    let mut out = Vec::with_capacity(b.len());
+    let mut rest: &[u8] = &b;
+    while !rest.is_empty() {
+        let n = match std::str::from_utf8(rest) {
+            Ok(v) => v.len(),
+            Err(e) => e.valid_up_to(),
+        };
+        out.extend(std::str::from_utf8(&rest[..n]).unwrap_or_default().chars());
+        rest = &rest[n..];
+        if !rest.is_empty() {
+            out.push('\u{FFFD}');
+            rest = &rest[1..];
+        }
+    }
+    out
 }
 
 /// Go `unicode.IsSpace`.
@@ -1045,6 +1070,15 @@ pub fn convert_url(url: &str) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
+    /// Integration pass: lib/pq scans the DSN by runes, so a byte that is not UTF-8 (`%FF`
+    /// in the URL, carried as a `gostr` escape) is U+FFFD on the wire, as in Go.
+    #[test]
+    fn dsn_bytes_are_runes() {
+        let o = parse_kv("dbname=testdb\u{10FFFF} application_name='a\u{10FFE9}'").unwrap();
+        assert_eq!(o["dbname"], "testdb\u{FFFD}");
+        assert_eq!(o["application_name"], "a\u{FFFD}");
+    }
+
     use super::*;
 
     fn env(vars: &[(&str, &str)]) -> Env {

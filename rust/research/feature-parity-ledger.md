@@ -592,3 +592,45 @@ lsids and one goroutine race), the offline harnesses (`tests/mock.rs` 143/143, `
 | drivers-mongodb-rs | (verifier) client.rs LogConfig.streaming | `serverMonitoringMode` in the URI is validated but ignored (v1.17.10 ApplyURI never copies it): `poll` still streams and logs the awaited heartbeat (Rust honoured it) | fixed; `live_operation_ids_like_go` (`serverMonitoringMode=poll`), front door vs `./tbls` with `MONGODB_LOG_ALL=debug` for poll/stream/invalid |
 | drivers-dynamo-rs | (re-scan) tests/fixtures/aws/unsupported.txt | `endpoint_discovery_enabled` (G): awscore sends every request to the regular endpoint | deterministic (awscore, P6); output/error identical, compared on those (`TIMING` in `tests/aws.rs`); Go's `DescribeEndpoints` request and its checksum WARN lines are not reproduced (awscore's decision) |
 | drivers-dynamo-rs | dynamo.rs:74 (X), 136, 198 (D7) | embedded models; `DescribeTable` without `Table` / missing fields | X: ordinary `Error::Go` (models always load); D7: Go's `panic:` line, exit 2 (`dynamo::tests`) |
+
+## P6R2: remote-key TLS, DirectPath, macOS trust (crates/gohttp tls/remote + darwin trust, crates/gcpauth, drivers-spanner-rs, drivers-bq-rs; wave 11, 2026-12-13)
+
+Residue of P6R (Go succeeds, Rust errored) and a re-scan of the four crates. No decline-to-Go
+path is left in gcpauth, drivers-spanner-rs or drivers-bq-rs: the remaining `Unsupported`
+constructors are ADR-024 crash records (`godiag::crash`). NEEDS USER APPROVAL: none. Proof
+probes (scratch, see the crate READMEs): `p6r2probe` (ECP), `s2aprobe` (s2a-go v0.1.11),
+`dpprobe` (grpc-go v1.84.0 copy). Gates: fmt, clippy -D warnings (native, windows-gnu,
+aarch64-apple-darwin), cargo test of the four crates, front door, replay 545/545, fallback 0.0%.
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| gohttp | (new) tls/remote.rs, tls.rs `Certificate::with_signer` | `tls.Certificate` with a remote `crypto.Signer`: Go's scheme list per key/version, peer order, digest + `SignerOpts`, signer error texts (TLS 1.3 wrapped, TLS 1.2 as is) | implemented — `tls::remote::tests::{schemes_as_go,peer_order_and_errors,digests_passed,tls13_schemes_as_rustls}`, gcpauth `tests/ecp_tls_probe.rs` |
+| gcpauth | ecp.rs `NOT_IMPLEMENTED` (P6R lib.rs:168/ecp row) | client certificate whose key is held by the ECP signer (`libs.ecp`) | implemented (`ecp::Key::tls_certificate` → `with_signer`, `SignOpts::from_tls`, `Hash::None`) — `tests/ecp_tls_probe.rs::ecp_key_tls_as_go`: 12 handshakes (RSA-2048, P-256, P-384 × TLS 1.3/1.2 × working/failing signer) identical to Go's ECP client against a Go mTLS server, exit path unchanged |
+| gcpauth | s2a.rs `REMOTE_KEY_NOT_IMPLEMENTED` (P6R lib.rs:168 row) | client certificate handed out by S2A, signed by S2A during the handshake | implemented (`ClientConfig::tls_config` adds the remote-key certificate) — `tests/s2a_probe.rs::s2a_as_go` (`OK 200 ok HTTP/2.0 1`, identical to Go) |
+| gcpauth | lib.rs:205, 234 (DirectPath) | `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS` on Compute Engine / over Interconnect: google-c2p resolver, xDS (LDS/RDS/CDS: EDS, LOGICAL_DNS, aggregate; EDS), ALTS handshaker client + `ALTSRP_GCM_AES128_REKEY` | implemented (`TransportPlan.direct_path`, `xds/`, `alts.rs`; drivers-spanner-rs `Endpoint::DirectPath`) — drivers-spanner-rs `tests/dp_probe.rs::direct_path_as_go` (ALTS EDS over Interconnect identical, untrusted-platform text identical, aggregate fallback to CFE/TLS on GCE identical, missing virtual host text identical, MAGLEV NACK both Unavailable), `lib::direct_path_tests::direct_path_plan_as_go`, `xds::tests::*`, `alts::tests::*` |
+| gcpauth | lib.rs:234, 239 (impersonation client) | `GOOGLE_API_USE_CLIENT_CERTIFICATE` for the impersonation client; S2A for it | implemented by P6R (`impersonation_client_cert`); S2A: Go never uses it there (no default mTLS endpoint), closed by analysis |
+| gcpauth | lib.rs:199 | client certificate sources | implemented (P6R, see that section) |
+| gcpauth | keys.rs:157, 164, 166 | EC / Ed25519 / multi-prime keys | implemented (P6, see that section) |
+| gcpauth | apiimpersonate.rs:68, 183; authlib.rs:154, 311, 832; external.rs:474, 522, 538; oauth2lib.rs:223, 436, 488, 495; lib.rs:168, 181 | as listed in the P6 / P6R sections | implemented there (re-checked: no decline left) |
+| gohttp | (P5 open item) darwin trust | macOS `systemVerify` through Security.framework (keychain-only roots, admin distrust, Go's error mapping, then Go's host name / key usage checks); system pool empty and marked system on macOS | implemented (`src/darwinverify.rs`) — type-checked and clippy-clean for aarch64-apple-darwin; NEEDS A LIVE MAC RUN (not approval) |
+| gohttp | tls.rs:501, 841 | P5 rows | as in the P5 section (TLS 1.0/1.1 now the legacy-TLS package's) |
+| drivers-spanner-rs | env.rs:100, 186; (new) grpc.rs DirectPath | P12 rows; DirectPath channels | P12 rows as there; DirectPath implemented (above) |
+| drivers-bq-rs | api.rs:73, 411; bq.rs:103 | P12 rows | as in the P12 section (BigQuery has no DirectPath in Go: REST transport) |
+
+Deliberate differences (no failure where Go succeeds): xDS configuration fetched once per
+channel (Go keeps watching); RPCs rotate over a priority's endpoints instead of grpc-go's
+weighted round-robin; EDS drop overloads not applied (Go drops at random, class G); xDS errors
+of clusters are annotated `[xDS node id: ...]: <cause>` without grpc-go's balancer-internal
+prefix (`failed to push new configuration ...`).
+
+Verifier (P6R2 light check, 2026-12-13): Compute Engine detection for DirectPath now follows
+`internal/compute.manufacturer()` per OS (Linux DMI file; Windows `powershell.exe "Get-WmiObject
+-Class Win32_BIOS"` parsed as Go does; other systems: not GCE, no log) — implemented,
+`direct_path_tests::manufacturer_parse_as_go`; earlier the port read the Linux file everywhere
+(DirectPath off on Windows GCE, a spurious log line on macOS/Windows). macOS `systemVerify` now
+also applies `containsDistrustedSPKIHash` (`x509: no valid chains built`) and Go's internal-error
+text. Open (shared crate): metadata.OnGCE's `systemInfoSuggestsGCE` on Windows reads the
+registry (`SYSTEM\HardwareConfig\Current` SystemProductName); gcpauth forbids unsafe and
+gosys has no registry reader, so on Windows the port never "tries harder" (waits up to 5 s for
+the second metadata probe when the first says not-GCE); only affects a Windows GCE VM whose
+first probe fails while the second succeeds.

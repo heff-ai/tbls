@@ -1339,9 +1339,10 @@ static SYSTEM_ROOTS: OnceLock<std::result::Result<CertPool, Error>> = OnceLock::
 /// `systemRootsPool()`: loaded once; `Err` holds the `SystemRootsError` cause text.
 pub(crate) fn system_roots() -> &'static std::result::Result<CertPool, Error> {
     SYSTEM_ROOTS.get_or_init(|| {
-        if cfg!(windows) {
-            // `loadSystemRoots` on windows: an empty pool marked as the system's; `Verify`
-            // asks CryptoAPI (`systemVerify`).
+        if cfg!(windows) || cfg!(target_os = "macos") {
+            // `loadSystemRoots` on windows and macOS: an empty pool marked as the system's
+            // (SSL_CERT_FILE/SSL_CERT_DIR are not read); `Verify` asks CryptoAPI or
+            // Security.framework (`systemVerify`).
             return Ok(CertPool {
                 certs: Vec::new(),
                 system: true,

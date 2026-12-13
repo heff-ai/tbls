@@ -10,6 +10,8 @@
 //! [`ClientAuth::authorization`] before every API request (what the auth transport does
 //! per request). Errors are Go's texts; nothing declines to Go.
 
+#[cfg(feature = "gohttp")]
+pub mod alts;
 pub mod apiimpersonate;
 pub mod authlib;
 pub mod awssubject;
@@ -23,8 +25,6 @@ pub mod gojson;
 pub mod goquote;
 pub mod gotime;
 #[cfg(feature = "gohttp")]
-pub mod alts;
-#[cfg(feature = "gohttp")]
 pub mod h2bidi;
 pub mod http;
 pub mod internallog;
@@ -35,11 +35,11 @@ pub mod pb;
 pub mod rab;
 #[cfg(feature = "gohttp")]
 pub mod s2a;
-#[cfg(feature = "gohttp")]
-pub mod xds;
 pub mod structs;
 pub mod token;
 pub mod x509subject;
+#[cfg(feature = "gohttp")]
+pub mod xds;
 
 #[cfg(feature = "gohttp")]
 pub mod gohttp_transport;
@@ -195,21 +195,72 @@ pub fn grpc_on_gce(ctx: &Ctx) -> bool {
 
 fn on_compute_engine(ctx: &Ctx) -> bool {
     static ONCE: OnceLock<bool> = OnceLock::new();
-    *ONCE.get_or_init(|| match std::fs::read(&ctx.process.product_name_path) {
-        Ok(b) => {
-            let n = String::from_utf8_lossy(&b);
-            let n = n.trim();
-            n == "Google" || n == "Google Compute Engine"
-        }
-        Err(e) => {
-            let t = gofs::read_file(&ctx.process.product_name_path, None)
-                .err()
-                .map(|gofs::FsError::Go(t)| t)
-                .unwrap_or_else(|| e.to_string());
+    *ONCE.get_or_init(|| match manufacturer(ctx) {
+        Ok(Some(b)) => is_running_on_gce(&b, cfg!(windows)),
+        // Neither Linux nor Windows: `manufacturer()` returns nil, nil (not GCE, no log).
+        Ok(None) => false,
+        Err(t) => {
             std_log(&format!("Failed to read manufacturer, vmOnGCE=false: {t}"));
             false
         }
     })
+}
+
+/// `internal/compute.manufacturer()`: the DMI product name on Linux, the `Manufacturer`
+/// line of `powershell.exe "Get-WmiObject -Class Win32_BIOS"` on Windows, nothing elsewhere.
+fn manufacturer(ctx: &Ctx) -> std::result::Result<Option<Vec<u8>>, String> {
+    if cfg!(windows) {
+        let cmd = [
+            "powershell.exe".to_string(),
+            "Get-WmiObject -Class Win32_BIOS".to_string(),
+        ];
+        let out = cert::run_helper_env(ctx.env.as_ref(), &cmd)?;
+        return windows_manufacturer(&out)
+            .map(Some)
+            .ok_or_else(|| "cannot determine the machine's manufacturer".to_string());
+    }
+    if !cfg!(target_os = "linux") {
+        return Ok(None);
+    }
+    match std::fs::read(&ctx.process.product_name_path) {
+        Ok(b) => Ok(Some(b)),
+        Err(e) => Err(gofs::read_file(&ctx.process.product_name_path, None)
+            .err()
+            .map(|gofs::FsError::Go(t)| t)
+            .unwrap_or_else(|| e.to_string())),
+    }
+}
+
+/// The Windows `manufacturer()` parse: the first line (after trimming one trailing `\n`)
+/// that starts with `Manufacturer`, from its first `:` on, leading colons trimmed.
+fn windows_manufacturer(out: &[u8]) -> Option<Vec<u8>> {
+    let out = out.strip_suffix(b"\n").unwrap_or(out);
+    out.split(|&c| c == b'\n')
+        .find(|l| l.starts_with(b"Manufacturer"))
+        .map(|l| match l.iter().position(|&c| c == b':') {
+            Some(i) => {
+                let rest = l.get(i..).unwrap_or_default();
+                let n = rest.iter().take_while(|&&c| c == b':').count();
+                rest.get(n..).unwrap_or_default().to_vec()
+            }
+            None => Vec::new(),
+        })
+}
+
+/// `isRunningOnGCE`: Linux trims spaces and accepts "Google" or "Google Compute Engine";
+/// Windows drops spaces, `\n` and `\r` and accepts "Google".
+fn is_running_on_gce(name: &[u8], windows: bool) -> bool {
+    if windows {
+        let n: Vec<u8> = name
+            .iter()
+            .copied()
+            .filter(|c| !matches!(c, b' ' | b'\n' | b'\r'))
+            .collect();
+        return n == b"Google";
+    }
+    let n = String::from_utf8_lossy(name);
+    let n = n.trim();
+    n == "Google" || n == "Google Compute Engine"
 }
 
 /// `getMetadataMTLSAutoConfig` (EXPERIMENTAL_GOOGLE_API_USE_S2A): the S2A addresses from
@@ -903,6 +954,23 @@ impl ClientAuth {
 mod direct_path_tests {
     use super::*;
 
+    /// grpc-go / cloud.google.com/go/auth `manufacturer()` + `isRunningOnGCE` per OS (Go's
+    /// own googlecloud_test.go cases plus the powershell parse).
+    #[test]
+    fn manufacturer_parse_as_go() {
+        let ps = b"\r\nSMBIOSBIOSVersion : Google\r\nManufacturer      : Google\r\nName              : Google\r\n";
+        let m = windows_manufacturer(ps).unwrap();
+        assert_eq!(m, b" Google\r");
+        assert!(is_running_on_gce(&m, true));
+        assert!(!is_running_on_gce(b"Dell Inc.", true));
+        assert_eq!(windows_manufacturer(b"Name : x\n"), None);
+        assert_eq!(windows_manufacturer(b"Manufacturer\n").unwrap(), b"");
+        assert!(is_running_on_gce(b"Google\n", false));
+        assert!(is_running_on_gce(b"Google Compute Engine\n", false));
+        assert!(!is_running_on_gce(b"Google Compute Engine", true));
+        assert!(!is_running_on_gce(b"Box", false));
+    }
+
     struct NoHttp;
     impl Transport for NoHttp {
         fn round_trip(&self, _: &Request) -> std::result::Result<Response, HttpError> {
@@ -1015,5 +1083,46 @@ mod direct_path_tests {
             })
         );
         assert_eq!(s2a_plan("", "127.0.0.1:2"), None);
+    }
+
+    /// `configureDirectPath`'s target and authority (the c2p target drops the port; over
+    /// Interconnect the `-direct.` host with the original authority).
+    #[test]
+    fn direct_path_plan_as_go() {
+        let p = direct_path_plan("spanner.googleapis.com:443", false);
+        assert_eq!(p.target, "spanner.googleapis.com");
+        assert_eq!(p.authority, "spanner.googleapis.com");
+        assert!(!p.force_xds);
+        let p = direct_path_plan("spanner.googleapis.com:443", true);
+        assert_eq!(p.target, "spanner-direct.googleapis.com");
+        assert_eq!(p.authority, "spanner.googleapis.com");
+        assert!(p.force_xds);
+        let p = direct_path_plan("spanner-direct.googleapis.com:443", true);
+        assert_eq!(p.target, "spanner-direct.googleapis.com");
+        assert_eq!(p.authority, "spanner.googleapis.com");
+        let p = direct_path_plan("spanner.mtls.googleapis.com:443", false);
+        assert_eq!(p.target, "spanner.mtls.googleapis.com");
+        // Over Interconnect the plan carries no client certificate or S2A (DirectPath
+        // replaces the dial options): transport_plan.
+        let plan = transport_plan(
+            &ctx(&[
+                ("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS", "true"),
+                (
+                    "GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT",
+                    "true",
+                ),
+            ]),
+            Service::Spanner,
+        )
+        .unwrap();
+        assert_eq!(
+            plan.direct_path,
+            Some(DirectPathPlan {
+                target: "spanner-direct.googleapis.com".into(),
+                authority: "spanner.googleapis.com".into(),
+                force_xds: true,
+            })
+        );
+        assert!(plan.client_cert.is_none() && plan.s2a.is_none());
     }
 }

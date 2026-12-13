@@ -177,18 +177,33 @@ Go's retry/cooldown/cache, `x-allowed-locations` on Spanner requests and through
   The requests are byte-identical to Go's client except the message framing of the first PSS
   call (Go splits the interface type definition into its own message; Go's decoder accepts
   both).
-- **Still an error where Go succeeds** (see the P6R section of
-  rust/research/feature-parity-ledger.md):
-  - a client key held remotely (an ECP key, or a certificate chain handed out by S2A): the TLS
-    handshake must sign through the signer/S2A, and gohttp's TLS client has no remote-signing
-    hook yet (crates/gohttp is another package's; the needed change is a `tls::Certificate`
-    built from a chain and a signing callback). Texts: `ecp::NOT_IMPLEMENTED`,
-    `s2a::REMOTE_KEY_NOT_IMPLEMENTED`. S2A without a client certificate works.
-  - DirectPath (`GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true` on Compute Engine, or with
-    `GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT=true`): the google-c2p xDS resolver
-    and ALTS are not ported; `DirectPath (...) is not implemented in this build of tbls`. The
-    decision itself is Go's (`spanner_direct_path`: `GOOGLE_CLOUD_DISABLE_DIRECT_PATH`,
-    universe, Interconnect, Compute Engine) with `logDirectPathMisconfig`'s warnings.
+- **Remote client keys** (P6R2): an ECP key (`ecp::Key::tls_certificate`) and a chain handed
+  out by S2A (`s2a::ClientConfig::tls_config`) become a gohttp `tls::Certificate::with_signer`:
+  crypto/tls's signature schemes for the leaf's key (`signatureSchemesForCertificate`, the
+  peer's order), the digest and `crypto.SignerOpts` passed to the signer / S2A, the signer's
+  error failing the handshake with Go's text (`tls: failed to sign handshake: ...` in TLS
+  1.3, the error itself in TLS 1.2). `tests/ecp_tls_probe.rs` (12 handshakes: RSA, P-256,
+  P-384 keys, TLS 1.3 and 1.2, a failing signer; identical to Go's ECP client against a Go
+  mTLS server) and `tests/s2a_probe.rs` (an S2A-issued certificate: `OK 200 ok HTTP/2.0 1`,
+  identical to Go).
+- **DirectPath** (P6R2; `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true` on Compute Engine, or
+  over Interconnect): `TransportPlan.direct_path` (`configureDirectPath`'s
+  `google-c2p:///<host>` target, the `-direct.` host and authority over Interconnect, no client
+  certificate or S2A); `xds/` is grpc-go's google-c2p resolver (bootstrap, C2P node with the
+  zone and IPv6 capability from the metadata server, `GRPC_TEST_ONLY_GOOGLE_C2P_RESOLVER_TRAFFIC_DIRECTOR_URI`)
+  and xDS client (one ADS stream over TLS with Application Default Credentials; Listener,
+  RouteConfiguration, Cluster: EDS, LOGICAL_DNS, aggregate; ClusterLoadAssignment; grpc-go's
+  validations, NACKs, 15 s watch expiry, virtual host and route matching, prioritized
+  endpoints); `alts.rs` is the ALTS handshaker client (`grpc.gcp.HandshakerService`) and the
+  `ALTSRP_GCM_AES128_REKEY` record protocol. drivers-spanner-rs dials each endpoint with ALTS
+  (DirectPath clusters, Compute Engine only: `ALTS: untrusted platform` elsewhere, as Go) or
+  TLS (CFE clusters). Proved against Go-built fakes in drivers-spanner-rs `tests/dp_probe.rs`.
+  Deliberate differences (no failure where Go succeeds): the configuration is fetched once per
+  channel (grpc-go keeps the stream for updates); RPCs rotate over a priority's endpoints
+  instead of grpc-go's weighted pickers; EDS drop overloads are not applied (Go drops RPCs at
+  random). Compute Engine detection (`compute.OnComputeEngine`, grpc-go `googlecloud.OnGCE`)
+  is per OS as Go: the Linux DMI product name, on Windows the `Manufacturer` line of
+  `powershell.exe "Get-WmiObject -Class Win32_BIOS"`, elsewhere not GCE (no log).
 
 Probes for the tests above (outside the repository, scratch Go modules): s2a-go v0.1.11
 copied with a `cmd/s2aprobe` main (`-mode server -certs <fakes2av2/testdata>` starts the fake
@@ -200,6 +215,18 @@ enterprise-certificate-proxy test signer with `gob.Register` of the hash/PSS typ
 real signers), and cloud.google.com/go/auth copied with an exported wrapper of
 `x509Provider.subjectToken`. Env: `GCPAUTH_S2A_PROBE`, `GCPAUTH_S2A_CERTS`,
 `GCPAUTH_ECP_SIGNER`, `GCPAUTH_ECP_CERT`, `GCPAUTH_X509_PROBE` (skipped when unset).
+
+P6R2 probe (`tests/ecp_tls_probe.rs`, `GCPAUTH_P6R2_PROBE`, `GCPAUTH_P6R2_CERTS`): a scratch
+module requiring enterprise-certificate-proxy v0.3.23 with one main and four modes:
+`gencerts DIR` (a CA, an ECDSA server certificate for 127.0.0.1, RSA-2048, P-256 and P-384
+client certificates as cert+key PEMs), `ecpsigner CERT` (the test signer's net/rpc protocol
+signing with the key for real; `P6R2_ECP_FAIL=1` makes `Sign` fail, `P6R2_ECP_ECHO=1` echoes
+the digest as the original test signer, usable as `GCPAUTH_ECP_SIGNER` through a wrapper
+script), `mtlsserver -ca -cert -max 12|13` (`RequireAndVerifyClientCert`, answers
+`ok <proto> <version> <client CN>`), `ecpclient -config -ca -url` (Go's `client.Cred` with
+`GetClientCertificate` on an `http.Transport`). The s2aprobe's server requests client
+certificates (`VerifyClientCertIfGiven` with `client_root_cert.pem`) and answers
+`ok <proto> <number of client certificates>`.
 
 ## Proof (ADR-008)
 

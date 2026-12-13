@@ -1,5 +1,5 @@
-//! `cmd/cmd.go` `getSchemaFromJSONorDSN` and the part of `datasource.Analyze` the port can
-//! open: `json://` and SQLite. Other data sources decline.
+//! `cmd/cmd.go` `getSchemaFromJSONorDSN` and `datasource.Analyze`: every data source (JSON
+//! files and URLs, GitHub, the SQL and cloud drivers, external `tbls-driver-*` programs).
 
 use config_rs::Config;
 use datasource_rs::{Analysis, DriverKind};
@@ -68,6 +68,7 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             telemetry: drivers_databricks_rs::TelemetryPolicy::Off,
         };
         let env = std::sync::Arc::new(drivers_databricks_rs::SystemEnv);
+        // databricks.go appends both from nil (`var tables`, `var relations`).
         return Ok(drivers_databricks_rs::analyze_databricks_with(
             &t, env, opts,
         )?);
@@ -77,15 +78,10 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
         Analysis::Sql(t) => {
             s.name.clone_from(&t.schema_name);
             match t.kind {
-                DriverKind::Sqlite => {
-                    if c.escaped() && config_rs::argbytes::has_escapes(&t.driver_dsn) {
-                        // drivers-sqlite-rs opens the file name's UTF-8, not Go's bytes of
-                        // an escaped name (it would create a wrong file): until it does
-                        // (open.rs: `parse_uri(&gostr::unescape(name))`, P4), Go answers.
-                        return decline("sqlite: a database path that is not UTF-8");
-                    }
-                    Sqlite::open(&t.driver_dsn)?.analyze(&mut s)?
-                }
+                // A file name holding bytes that are not UTF-8 (an escaped run's argument,
+                // or `%FF` in the DSN) is carried as escapes: drivers-sqlite-rs opens
+                // exactly Go's bytes (`gostr::unescape(name)`).
+                DriverKind::Sqlite => Sqlite::open(&t.driver_dsn)?.analyze(&mut s)?,
                 DriverKind::Postgres | DriverKind::Redshift => {
                     drivers_postgres_rs::Postgres::open_target(&t)?.analyze(&mut s)?
                 }
@@ -126,6 +122,19 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
                     db.analyze(&mut s)?
                 }
             }
+            // `tables := []*schema.Table{}` / `relations := []*schema.Relation{}` in
+            // postgres.go (Redshift too), mysql.go (MariaDB too), sqlite.go and mssql.go;
+            // snowflake.go builds only `Tables` so; clickhouse.go appends both from nil.
+            // A schema name taken from a DSN that decodes to bytes that are not UTF-8
+            // (`sq:/tmp/a%FF.db`): Go's bytes in every output (ADR-018).
+            if schema_rs::gostr::has_escapes(&s.name) {
+                s.set_holds_go_bytes(true);
+            }
+            s = match t.kind {
+                DriverKind::Clickhouse => s,
+                DriverKind::Snowflake => with_slices(s, true, false),
+                _ => with_slices(s, true, true),
+            };
         }
         Analysis::Mongodb {
             uri,
@@ -135,13 +144,14 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
         } => {
             // MONGODB-AWS reads AWS_* through os.Getenv: what earlier DSNs set is visible.
             let env = drivers_mongodb_rs::Env::process(&setenv(Vec::new()));
-            return Ok(drivers_mongodb_rs::analyze_mongodb_env(
+            let s = drivers_mongodb_rs::analyze_mongodb_env(
                 &uri,
                 &db_name,
                 sample_size,
                 multiple_field_type,
                 env,
-            )?);
+            )?;
+            return Ok(with_slices(s, true, false));
         }
         Analysis::Dynamodb {
             region,
@@ -149,11 +159,8 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             env,
         } => {
             let env = setenv(env);
-            return Ok(drivers_dynamo_rs::analyze_dynamodb(
-                &region,
-                &schema_name,
-                &env,
-            )?);
+            let s = drivers_dynamo_rs::analyze_dynamodb(&region, &schema_name, &env)?;
+            return Ok(with_slices(s, true, false));
         }
         Analysis::Bigquery {
             project_id,
@@ -162,16 +169,14 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             env,
         } => {
             let env = setenv(env);
-            return Ok(drivers_bq_rs::analyze_bigquery(
-                &project_id,
-                &dataset_id,
-                &schema_name,
-                &env,
-            )?);
+            let s =
+                drivers_bq_rs::analyze_bigquery(&project_id, &dataset_id, &schema_name, &env)?;
+            return Ok(with_slices(s, true, false));
         }
         Analysis::Spanner { db, env, .. } => {
             let env = setenv(env);
-            return Ok(drivers_spanner_rs::analyze_spanner(&db, &env)?);
+            let s = drivers_spanner_rs::analyze_spanner(&db, &env)?;
+            return Ok(with_slices(s, true, true));
         }
         Analysis::ExtDriver { bin, url } => {
             // tbls-driver-<scheme>: sees what earlier DSNs set with os.Setenv.
@@ -179,9 +184,10 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
         }
         Analysis::AzureSql { url, schema_name } => {
             // datasource.AnalyzeAzureSQL: go-mssqldb's azuread connector (Azure AD tokens
-            // from crates/azidentity; az/azd CLI and browser sign-in decline, ADR-020).
+            // from crates/azidentity, every `fedauth=` flow, ADR-020).
             s.name = schema_name;
             drivers_mssql_rs::Mssql::open_azuresql_env(&url, go_getenv())?.analyze(&mut s)?;
+            s = with_slices(s, true, true);
         }
         // `Analysis` has no other variant that reaches here: `Analysis::Databricks` was
         // taken by `Target::from_analysis` above.
@@ -263,4 +269,16 @@ fn schema_from_escaped_doc_path(c: &mut Config) -> Result<Schema, Fail> {
     let mut s = Schema::load_json(&b)?;
     c.filter_tables(&mut s)?;
     Ok(s)
+}
+
+/// `s` with the slices its Go driver builds as `[]*T{}` marked non-nil
+/// (`schema_rs::NonNilSlices`; templates tell an empty slice from nil).
+fn with_slices(mut s: Schema, tables: bool, relations: bool) -> Schema {
+    let n = s.non_nil_slices();
+    s.set_non_nil_slices(schema_rs::NonNilSlices {
+        tables: n.tables || tables,
+        relations: n.relations || relations,
+        column_relations: n.column_relations,
+    });
+    s
 }

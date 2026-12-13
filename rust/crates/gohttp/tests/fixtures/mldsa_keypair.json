@@ -1,0 +1,164 @@
+{
+ "cases": [
+  {
+   "name": "ok44",
+   "cert": "mldsa44",
+   "key": {
+    "alg": "mldsa44",
+    "seed": 7,
+    "form": "seed",
+    "params": false
+   },
+   "go": "ok"
+  },
+  {
+   "name": "ok65",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 7,
+    "form": "seed",
+    "params": false
+   },
+   "go": "ok"
+  },
+  {
+   "name": "ok87",
+   "cert": "mldsa87",
+   "key": {
+    "alg": "mldsa87",
+    "seed": 7,
+    "form": "seed",
+    "params": false
+   },
+   "go": "ok"
+  },
+  {
+   "name": "other-seed",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 8,
+    "form": "seed",
+    "params": false
+   },
+   "go": "tls: private key does not match public key"
+  },
+  {
+   "name": "other-level",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa44",
+    "seed": 7,
+    "form": "seed",
+    "params": false
+   },
+   "go": "tls: private key does not match public key"
+  },
+  {
+   "name": "expanded",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 7,
+    "form": "expanded",
+    "params": false
+   },
+   "go": "tls: failed to parse private key: x509: semi-expanded ML-DSA private keys without seed are not supported"
+  },
+  {
+   "name": "both",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 7,
+    "form": "both",
+    "params": false
+   },
+   "go": "tls: failed to parse private key: x509: ML-DSA private keys with both seed and expanded key are not supported, use e.g. \"openssl pkey -provparam ml-dsa.output_formats=seed-only\" to convert to a seed-only key"
+  },
+  {
+   "name": "bad-tag",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 7,
+    "form": "badtag",
+    "params": false
+   },
+   "go": "tls: failed to parse private key: x509: invalid ML-DSA private key: invalid ASN.1 tag 81"
+  },
+  {
+   "name": "short",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 7,
+    "form": "short",
+    "params": false
+   },
+   "go": "tls: failed to parse private key: x509: invalid ML-DSA private key length: 18"
+  },
+  {
+   "name": "length-byte",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 7,
+    "form": "lenbyte",
+    "params": false
+   },
+   "go": "tls: failed to parse private key: x509: invalid ML-DSA private key ASN.1 encoding"
+  },
+  {
+   "name": "empty",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 7,
+    "form": "empty",
+    "params": false
+   },
+   "go": "tls: failed to parse private key: x509: invalid ML-DSA private key length: 0"
+  },
+  {
+   "name": "params",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 7,
+    "form": "seed",
+    "params": true
+   },
+   "go": "tls: failed to parse private key: x509: invalid ML-DSA private key parameters"
+  },
+  {
+   "name": "ed25519-key-mldsa-cert",
+   "cert": "mldsa65",
+   "key": {
+    "alg": "ed25519",
+    "seed": 7,
+    "form": "",
+    "params": false
+   },
+   "go": "tls: private key type does not match public key type"
+  },
+  {
+   "name": "mldsa-key-ed25519-cert",
+   "cert": "ed25519",
+   "key": {
+    "alg": "mldsa65",
+    "seed": 9,
+    "form": "seed",
+    "params": false
+   },
+   "go": "tls: private key type does not match public key type"
+  }
+ ],
+ "certs": {
+  "ed25519": "-----BEGIN CERTIFICATE-----\nMIIBDDCBsqADAgECAgEFMAoGCCqGSM49BAMCMBMxETAPBgNVBAMTCG1sZHNhIENB\nMB4XDTIzMTExNDIyMTMyMFoXDTMzMDUxODAzMzMyMFowEjEQMA4GA1UEAxMHZWQy\nNTUxOTAqMAUGAytlcAMhAP0XJDhaoMdbZPt4zWAvodmR/ev3axPFjtcC6sg16fYY\noycwJTAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwIwCgYIKoZI\nzj0EAwIDSQAwRgIhAMflg9FmV8Jw4L5vPF+r+w+AqsyBuwkjYAXpYv4nyCoQAiEA\n44wt86+hIjv4GiZHzEAyjpRULxciipkC5YsH5F7/Vz8=\n-----END CERTIFICATE-----\n",
+  "mldsa44": "-----BEGIN CERTIFICATE-----\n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\nLl+lN9fXMHnfBFCr1xWZOoz/QRkKwY3S6hw=\n-----END CERTIFICATE-----\n",
+  "mldsa65": "-----BEGIN CERTIFICATE-----\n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\n-----END CERTIFICATE-----\n",
+  "mldsa87": "-----BEGIN CERTIFICATE-----\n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\ngIB15MnSpgmn\n-----END CERTIFICATE-----\n"
+ }
+}

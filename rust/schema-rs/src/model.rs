@@ -403,6 +403,13 @@ pub struct NilElements {
     pub column_labels: std::collections::BTreeMap<ColumnId, std::collections::BTreeSet<usize>>,
     /// Positions in a viewpoint's `groups`, by the viewpoint's position in `Schema.viewpoints`.
     pub viewpoint_groups: std::collections::BTreeMap<usize, std::collections::BTreeSet<usize>>,
+    /// Relations whose `Table` is a nil pointer (a Databricks foreign key from a table the
+    /// driver did not analyze): the model holds a placeholder table there. Such relations
+    /// are only reachable through columns' `ChildRelations` / `ParentRelations`.
+    pub relation_tables: std::collections::BTreeSet<RelationId>,
+    /// Relations whose `ParentTable` is a nil pointer (a foreign key to a table the driver
+    /// did not analyze), as [`NilElements::relation_tables`].
+    pub relation_parent_tables: std::collections::BTreeSet<RelationId>,
 }
 
 impl NilElements {
@@ -414,6 +421,45 @@ impl NilElements {
             && self.table_triggers.values().all(|s| s.is_empty())
             && self.column_labels.values().all(|s| s.is_empty())
             && self.viewpoint_groups.values().all(|s| s.is_empty())
+            && self.relation_tables.is_empty()
+            && self.relation_parent_tables.is_empty()
+    }
+
+    /// Whether the table on the far side of relation `r` is a nil pointer: its
+    /// `ParentTable` when `parent`, else its `Table`.
+    pub fn relation_side_nil(&self, r: RelationId, parent: bool) -> bool {
+        if parent {
+            self.relation_parent_tables.contains(&r)
+        } else {
+            self.relation_tables.contains(&r)
+        }
+    }
+}
+
+/// Which of a schema's slices are non-nil in Go even when empty (the model keeps vectors;
+/// Go tells a nil slice from an empty one in templates: `ne .Relations nil`, `%#v`).
+/// Drivers build `Tables` and most build `Relations` with `[]*T{}`; `json.Unmarshal` gives a
+/// non-nil slice for `"tables": []` and nil for a missing key or `null`; `Filter`'s
+/// `excludeTableFromSchema` rebuilds `Tables`, `Relations` and every column's relations
+/// with `[]*T{}`. Only meaningful for an empty slice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NonNilSlices {
+    /// `Schema.Tables`.
+    pub tables: bool,
+    /// `Schema.Relations`.
+    pub relations: bool,
+    /// Every column's `ChildRelations` and `ParentRelations`.
+    pub column_relations: bool,
+}
+
+impl NonNilSlices {
+    /// Both or either of two records (a slice is non-nil when either says so).
+    pub fn or(self, o: NonNilSlices) -> NonNilSlices {
+        NonNilSlices {
+            tables: self.tables || o.tables,
+            relations: self.relations || o.relations,
+            column_relations: self.column_relations || o.column_relations,
+        }
     }
 }
 
@@ -442,6 +488,7 @@ pub struct Schema {
     /// Text that is not UTF-8 is carried with escapes (see [`crate::gostr`]).
     pub(crate) go_bytes: bool,
     pub(crate) nils: NilElements,
+    pub(crate) non_nil: NonNilSlices,
 }
 
 impl Schema {
@@ -458,6 +505,16 @@ impl Schema {
     /// Whether some `[]*T` element is a nil pointer in Go ([`NilElements`]).
     pub fn holds_nil_elements(&self) -> bool {
         !self.nils.is_empty()
+    }
+
+    /// Which empty slices are non-nil in Go ([`NonNilSlices`]).
+    pub fn non_nil_slices(&self) -> NonNilSlices {
+        self.non_nil
+    }
+
+    /// Records which slices are non-nil in Go (the data source's choice, [`NonNilSlices`]).
+    pub fn set_non_nil_slices(&mut self, n: NonNilSlices) {
+        self.non_nil = n;
     }
 
     /// Mutable [`NilElements`] (for a caller that rearranges the vectors).

@@ -32,9 +32,12 @@ impl Buffer {
         self.buf.push(v as u8);
     }
 
+    /// A Go string: escapes (`schema_rs::gostr`, one per byte that is not UTF-8) are written
+    /// as their bytes.
     pub(crate) fn string(&mut self, s: &str) {
-        self.uvarint(s.len() as u64);
-        self.buf.extend_from_slice(s.as_bytes());
+        let b = schema_rs::gostr::unescape(s);
+        self.uvarint(b.len() as u64);
+        self.buf.extend_from_slice(&b);
     }
 
     pub(crate) fn bool(&mut self, b: bool) {

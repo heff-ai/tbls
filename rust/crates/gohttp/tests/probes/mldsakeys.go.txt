@@ -1,0 +1,151 @@
+// Go 1.27.3 oracle for ML-DSA client key pairs (G2): tls.X509KeyPair on ML-DSA-44/65/87
+// leaves and PKCS #8 private keys built from a recipe (no key bytes are stored: the Rust
+// test builds the same DER from the same recipe). Writes tests/fixtures/mldsa_keypair.json.
+// Build: copy to main.go in an empty module (go 1.27.3); run: probe > mldsa_keypair.json.
+package main
+
+import (
+	"bytes"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"math/big"
+	"os"
+	"time"
+)
+
+// der: tag, length, content (short and long lengths).
+func der(tag byte, content []byte) []byte {
+	n := len(content)
+	var hdr []byte
+	switch {
+	case n < 0x80:
+		hdr = []byte{tag, byte(n)}
+	case n < 0x100:
+		hdr = []byte{tag, 0x81, byte(n)}
+	default:
+		hdr = []byte{tag, 0x82, byte(n >> 8), byte(n)}
+	}
+	return append(hdr, content...)
+}
+
+var oids = map[string][]byte{
+	"mldsa44": {0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x11},
+	"mldsa65": {0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x12},
+	"mldsa87": {0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13},
+	"ed25519": {0x2b, 0x65, 0x70},
+}
+
+// Recipe of a PKCS #8 key; the Rust test has the same function (mldsa_keypair.rs).
+type Key struct {
+	Alg    string `json:"alg"`
+	Seed   byte   `json:"seed"`
+	Form   string `json:"form"`
+	Params bool   `json:"params"`
+}
+
+func (k Key) private() []byte {
+	seed := bytes.Repeat([]byte{k.Seed}, 32)
+	if k.Alg == "ed25519" {
+		return der(0x04, seed)
+	}
+	switch k.Form {
+	case "seed":
+		return append([]byte{0x80, 32}, seed...)
+	case "expanded":
+		return []byte{0x04, 0x01, 0x00}
+	case "both":
+		return []byte{0x30, 0x00}
+	case "badtag":
+		return append([]byte{0x81, 32}, seed...)
+	case "short":
+		return append([]byte{0x80, 16}, seed[:16]...)
+	case "lenbyte":
+		return append([]byte{0x80, 33}, seed...)
+	}
+	return nil
+}
+
+func (k Key) pkcs8() []byte {
+	alg := der(0x06, oids[k.Alg])
+	if k.Params {
+		alg = append(alg, 0x05, 0x00)
+	}
+	body := append([]byte{0x02, 0x01, 0x00}, der(0x30, alg)...)
+	body = append(body, der(0x04, k.private())...)
+	return der(0x30, body)
+}
+
+type Case struct {
+	Name string `json:"name"`
+	Cert string `json:"cert"`
+	Key  Key    `json:"key"`
+	Go   string `json:"go"`
+}
+
+func main() {
+	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	ca := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "mldsa CA"},
+		NotBefore: time.Unix(1700000000, 0), NotAfter: time.Unix(2000000000, 0),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+	}
+	certs := map[string]string{}
+	leaf := func(name string, pub crypto.PublicKey) {
+		t := &x509.Certificate{
+			SerialNumber: big.NewInt(int64(len(certs) + 2)), Subject: pkix.Name{CommonName: name},
+			NotBefore: time.Unix(1700000000, 0), NotAfter: time.Unix(2000000000, 0),
+			KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+		}
+		d, err := x509.CreateCertificate(rand.Reader, t, ca, pub, caKey)
+		if err != nil {
+			panic(err)
+		}
+		certs[name] = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: d}))
+	}
+	seed7 := bytes.Repeat([]byte{7}, 32)
+	for name, p := range map[string]mldsa.Parameters{"mldsa44": mldsa.MLDSA44(), "mldsa65": mldsa.MLDSA65(), "mldsa87": mldsa.MLDSA87()} {
+		k, err := mldsa.NewPrivateKey(p, seed7)
+		if err != nil {
+			panic(err)
+		}
+		leaf(name, k.Public())
+	}
+	leaf("ed25519", ed25519.NewKeyFromSeed(bytes.Repeat([]byte{9}, 32)).Public())
+	m := func(alg string, seed byte, form string) Key { return Key{Alg: alg, Seed: seed, Form: form} }
+	cases := []Case{
+		{Name: "ok44", Cert: "mldsa44", Key: m("mldsa44", 7, "seed")},
+		{Name: "ok65", Cert: "mldsa65", Key: m("mldsa65", 7, "seed")},
+		{Name: "ok87", Cert: "mldsa87", Key: m("mldsa87", 7, "seed")},
+		{Name: "other-seed", Cert: "mldsa65", Key: m("mldsa65", 8, "seed")},
+		{Name: "other-level", Cert: "mldsa65", Key: m("mldsa44", 7, "seed")},
+		{Name: "expanded", Cert: "mldsa65", Key: m("mldsa65", 7, "expanded")},
+		{Name: "both", Cert: "mldsa65", Key: m("mldsa65", 7, "both")},
+		{Name: "bad-tag", Cert: "mldsa65", Key: m("mldsa65", 7, "badtag")},
+		{Name: "short", Cert: "mldsa65", Key: m("mldsa65", 7, "short")},
+		{Name: "length-byte", Cert: "mldsa65", Key: m("mldsa65", 7, "lenbyte")},
+		{Name: "empty", Cert: "mldsa65", Key: m("mldsa65", 7, "empty")},
+		{Name: "params", Cert: "mldsa65", Key: Key{Alg: "mldsa65", Seed: 7, Form: "seed", Params: true}},
+		{Name: "ed25519-key-mldsa-cert", Cert: "mldsa65", Key: m("ed25519", 7, "")},
+		{Name: "mldsa-key-ed25519-cert", Cert: "ed25519", Key: m("mldsa65", 9, "seed")},
+	}
+	for i, c := range cases {
+		keyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: c.Key.pkcs8()})
+		if _, err := tls.X509KeyPair([]byte(certs[c.Cert]), keyPEM); err != nil {
+			cases[i].Go = err.Error()
+		} else {
+			cases[i].Go = "ok"
+		}
+	}
+	e := json.NewEncoder(os.Stdout)
+	e.SetIndent("", " ")
+	_ = e.Encode(map[string]any{"certs": certs, "cases": cases})
+}

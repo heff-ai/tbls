@@ -457,14 +457,21 @@ pub fn note_viewpoint_schemas(s: &Schema) {
     }
 }
 
-/// What [`note_non_nil_slices`] recorded for `s`.
+/// What [`note_non_nil_slices`] recorded for `s`, or what its data source recorded in the
+/// schema itself ([`Schema::non_nil_slices`]: driver, JSON, `Filter`).
 fn non_nil_slices(s: &Schema) -> NonNil {
-    NON_NIL_SLICES.with(|m| {
+    let noted = NON_NIL_SLICES.with(|m| {
         m.borrow()
             .get(&(std::ptr::from_ref(s) as usize))
             .copied()
             .unwrap_or_default()
-    })
+    });
+    let own = s.non_nil_slices();
+    NonNil {
+        tables: noted.tables || own.tables,
+        relations: noted.relations || own.relations,
+        column_relations: noted.column_relations || own.column_relations,
+    }
 }
 
 /// Forgets the address-keyed records of one output run (a later schema can reuse an

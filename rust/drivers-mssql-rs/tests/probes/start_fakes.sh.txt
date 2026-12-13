@@ -7,7 +7,8 @@ for spec in "47501 sql" "47502 sql enc=1" "47503 ntlm pass=secret" "47504 ntlm p
   "47505 ntlm pass=secret flags=0x00008201" "47506 route route=localhost:47501" "47507 strict" \
   "47508 ntlm pass=secret enc=2" "47509 route route=127.0.0.1\\INSTX:47501" "47510 sql db=master" \
   "47511 badprelogin body=" "47512 badprelogin body=x" "47520 fedauth enc=1 fedreq=01" \
-  "47513 ntlm pass=secret tls12=1 noup=1" "47514 ntlm pass=secret tls12=1 enc=1 noup=1"; do
+  "47513 ntlm pass=secret tls12=1 noup=1" "47514 ntlm pass=secret tls12=1 enc=1 noup=1" \
+  "47515 ntlm pass=secret tls12=1 ciphers=ECDHE-RSA-AES128-SHA noup=1" "47516 ntlm pass=secret tls10=1 noup=1"; do
   nohup python3 fakesql.py $spec $L >/dev/null 2>&1 &
 done
 nohup python3 fakebrowser.py INSTX=47510 SqlExpress=47510 OTHER=0x >/dev/null 2>&1 &

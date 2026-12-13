@@ -337,15 +337,6 @@ fn analyze_impl(
         "clickhouse" => (DriverKind::Clickhouse, splitted[1]),
         other => return Err(Error::go(format!("unsupported driver '{other}'"))),
     };
-    if kind == DriverKind::Sqlite && crate::gobytes::has_escapes(&opened.dsn) {
-        // A file name holding bytes that are not UTF-8 (`sq:/tmp/a%FF.db`): drivers-sqlite-rs
-        // opens the UTF-8 of the escapes, which would open or create another file than Go's
-        // (cmd-rs stops escaped runs here for the same reason). Lifted once drivers-sqlite-rs
-        // opens `gobytes::unescape(name)` (P4) and cmd-rs prints such runs as Go's bytes (P1).
-        return Err(Error::unsupported(
-            "sqlite: a database path that is not UTF-8 (drivers-sqlite-rs opens UTF-8 names)",
-        ));
-    }
     Ok(Analysis::Sql(Box::new(SqlTarget {
         panic_after_ping,
         kind,
@@ -568,11 +559,17 @@ pub fn analyze_with_ext_driver(urlstr: &str, path_env: &str) -> Result<Analysis>
             bin,
             url: urlstr.to_string(),
         }),
-        // The driver's path is not UTF-8: the runner (`cmd-rs` / `goexec`) takes a UTF-8
-        // path, so this match cannot be executed from here yet (P1: bytes end to end).
-        Some(Found::Bytes(bin)) => Err(Error::unsupported(format!(
-            "tbls-driver-{scheme} found at a path that is not UTF-8 ({bin:?})"
+        // A match in a PATH directory that is not UTF-8: `bin` holds Go's bytes as `gobytes`
+        // escapes, and cmd-rs runs exactly those bytes (`goexec::run_spec`). A relative
+        // match is ErrDot as above.
+        Some(Found::Bytes(bin)) if !bin.contains('/') => Err(Error::go(format!(
+            "exec: {}: cannot run executable found relative to current directory",
+            crate::goquote::go_quote_go(&bin)?
         ))),
+        Some(Found::Bytes(bin)) => Ok(Analysis::ExtDriver {
+            bin,
+            url: urlstr.to_string(),
+        }),
         None => Err(Error::go(format!("unsupported driver '{scheme}'"))),
     }
 }
@@ -886,11 +883,11 @@ fn apply_tls_config(u: &mut DbUrl, t: &Tls, mysql_tls: Option<MysqlTlsRegister<'
                 )));
             }
             // The tbls front door always passes the MySQL driver's registration
-            // (`analyze_with_mysql_tls`); only library callers of `analyze` /
-            // `analyze_with_path` reach this internal error (never Go).
+            // (`analyze_with_mysql_tls`, cmd-rs `source.rs`); only library callers of
+            // `analyze` / `analyze_with_path` reach this internal error (never Go).
             let Some(register) = mysql_tls else {
-                return Err(Error::unsupported(
-                    "internal: dsn.tls for mysql needs analyze_with_mysql_tls",
+                return Err(Error::go(
+                    "internal error: dsn.tls for mysql needs analyze_with_mysql_tls",
                 ));
             };
             let identity = t.verify == "identity" || explicit == "true";
@@ -1030,7 +1027,8 @@ mod tests {
     }
 
     /// Formerly declined: percent-decoded bytes that are not UTF-8 reach the driver DSN as
-    /// Go's bytes (`gobytes` escapes); a SQLite file name holding them stops (see `analyze`).
+    /// Go's bytes (`gobytes` escapes), SQLite file names included (drivers-sqlite-rs opens
+    /// exactly those bytes).
     #[test]
     fn percent_decoded_bytes_in_driver_dsns() {
         let a = analyze(&Dsn::new("pg://h/db?application_name=a%FFb")).unwrap();
@@ -1042,11 +1040,35 @@ mod tests {
         let a = analyze(&Dsn::new("my://u:p%E9@h/db?x=%FF")).unwrap();
         let Analysis::Sql(t) = a else { panic!("{a:?}") };
         assert_eq!(t.driver_dsn, "u:p\u{10FFE9}@tcp(h)/db?x=%FF");
-        assert!(
-            analyze(&Dsn::new("sq:/tmp/x%FF.db"))
-                .unwrap_err()
-                .is_unsupported()
-        );
+        let a = analyze(&Dsn::new("sq:/tmp/x%FF.db")).unwrap();
+        let Analysis::Sql(t) = a else { panic!("{a:?}") };
+        assert_eq!(crate::gobytes::unescape(&t.driver_dsn), b"/tmp/x\xff.db?_loc=auto");
+    }
+
+    /// Formerly declined: a `tbls-driver-*` found in a PATH directory whose name is not
+    /// UTF-8 is handed to cmd-rs with Go's bytes (escapes); a relative one is ErrDot.
+    #[cfg(unix)]
+    #[test]
+    fn ext_driver_in_a_non_utf8_directory() {
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::fs::PermissionsExt;
+        let base = std::env::temp_dir().join(format!("ds-extdrv-{}", std::process::id()));
+        let dir = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(
+            &[base.as_os_str().as_bytes(), b"/d\xff"].concat(),
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("tbls-driver-zz");
+        std::fs::write(&bin, b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = escape_os(dir.as_os_str());
+        match analyze_with_ext_driver("zz://x", &path) {
+            Ok(Analysis::ExtDriver { bin: b, url }) => {
+                assert_eq!(crate::gobytes::unescape(&b), bin.as_os_str().as_bytes());
+                assert_eq!(url, "zz://x");
+            }
+            other => panic!("{other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// D8-free Unicode case mapping of DSN keys (formerly declined): Go's simple mappings.

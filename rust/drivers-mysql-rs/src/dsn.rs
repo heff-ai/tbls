@@ -171,7 +171,7 @@ pub fn parse_dsn(dsn: &str) -> Result<Config> {
             }
             None => rest,
         };
-        cfg.db_name = gohttp::url::path_unescape(dbname).map_err(|e| match e {
+        cfg.db_name = go_unescape(dbname, false).map_err(|e| match e {
             gohttp::Error::Go(t) => go(format!("invalid dbname {}: {t}", go_quote(dbname))),
             u => from_http(u),
         })?;
@@ -200,7 +200,42 @@ fn bool_param(dst: &mut bool, value: &str) -> Result<()> {
 
 /// `url.QueryUnescape` with its error text.
 fn query_unescape(v: &str) -> Result<String> {
-    gohttp::url::query_unescape(v).map_err(from_http)
+    go_unescape(v, true).map_err(from_http)
+}
+
+/// Go `url.QueryUnescape` (`query`) / `url.PathUnescape` with gohttp's checks and error
+/// texts, keeping Go's bytes: decoded bytes that are not UTF-8 are `gostr` escapes (one per
+/// byte), written as those bytes on the wire (`gobytes::wire`; `testdb%FF` is 0xFF).
+fn go_unescape(v: &str, query: bool) -> std::result::Result<String, gohttp::Error> {
+    let checked = if query {
+        gohttp::url::query_unescape(v)?
+    } else {
+        gohttp::url::path_unescape(v)?
+    };
+    if !v.contains('%') {
+        return Ok(checked);
+    }
+    let b = schema_rs::gostr::unescape(v);
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while let Some(&c) = b.get(i) {
+        let hex = |at: usize| b.get(at).and_then(|&h| char::from(h).to_digit(16));
+        match (c, hex(i + 1), hex(i + 2)) {
+            (b'%', Some(h), Some(l)) => {
+                out.push(((h << 4) | l) as u8);
+                i += 3;
+            }
+            (b'+', _, _) if query => {
+                out.push(b' ');
+                i += 1;
+            }
+            _ => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    Ok(schema_rs::gostr::from_go_bytes(&out).into_owned())
 }
 
 /// A Go `time.Duration` as a timeout: `None` unless positive.
@@ -258,7 +293,7 @@ fn parse_params(cfg: &mut Config, params: &str) -> Result<()> {
             "readTimeout" => cfg.read_timeout = positive(parse_duration(value).map_err(go)?),
             "rejectReadOnly" => bool_param(&mut cfg.reject_read_only, value)?,
             "serverPubKey" => {
-                cfg.server_pub_key = gohttp::url::query_unescape(value).map_err(|e| match e {
+                cfg.server_pub_key = go_unescape(value, true).map_err(|e| match e {
                     gohttp::Error::Go(t) => {
                         go(format!("invalid value for server pub key name: {t}"))
                     }
@@ -281,7 +316,7 @@ fn parse_params(cfg: &mut Config, params: &str) -> Result<()> {
                         if vl == "skip-verify" || vl == "preferred" {
                             vl
                         } else {
-                            gohttp::url::query_unescape(value).map_err(|e| match e {
+                            go_unescape(value, true).map_err(|e| match e {
                                 gohttp::Error::Go(t) => {
                                     go(format!("invalid value for TLS config name: {t}"))
                                 }
@@ -296,7 +331,7 @@ fn parse_params(cfg: &mut Config, params: &str) -> Result<()> {
             "maxAllowedPacket" => cfg.max_allowed_packet = atoi(value)?,
             "connectionAttributes" => {
                 cfg.connection_attributes =
-                    gohttp::url::query_unescape(value).map_err(|e| match e {
+                    go_unescape(value, true).map_err(|e| match e {
                         gohttp::Error::Go(t) => {
                             go(format!("invalid connectionAttributes value: {t}"))
                         }
@@ -586,6 +621,24 @@ pub fn load_location(name: &str) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    /// Integration pass: `%XX` that decodes to bytes that are not UTF-8 keeps Go's bytes
+    /// (`testdb%FF` is sent as 0xFF; formerly U+FFFD or the escape's UTF-8).
+    #[test]
+    fn percent_bytes_stay_go_bytes() {
+        let c = parse_dsn("u:p@tcp(h:1)/testdb%FF?x=%FFy").unwrap();
+        assert_eq!(&*crate::gobytes::wire(&c.db_name), b"testdb\xff");
+        let v = &c.params.iter().find(|(k, _)| k == "x").unwrap().1;
+        assert_eq!(&*crate::gobytes::wire(v), b"\xffy");
+        // An escape handed over by datasource-rs (Go's byte already decoded).
+        let c = parse_dsn("u:p\u{10FFE9}@tcp(h:1)/d\u{10FFFF}").unwrap();
+        assert_eq!(&*crate::gobytes::wire(&c.passwd), b"p\xe9");
+        assert_eq!(&*crate::gobytes::wire(&c.db_name), b"d\xff");
+        assert_eq!(
+            parse_dsn("u:p@tcp(h:1)/d%zz").unwrap_err(),
+            Error::Go(r#"invalid dbname "d%zz": invalid URL escape "%zz""#.into())
+        );
+    }
+
     use super::*;
 
     fn ok(d: &str) -> Config {

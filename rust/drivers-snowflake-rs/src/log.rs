@@ -211,14 +211,21 @@ impl Logger {
         match &s.output {
             Output::Stderr => {
                 goslog::prelude::flush();
-                gostdio::print(gostdio::Stream::Stderr, line.as_bytes());
+                gostdio::print(
+                    gostdio::Stream::Stderr,
+                    &schema_rs::gostr::unescape(&line),
+                );
             }
             Output::Stdout => {
                 goslog::prelude::flush();
-                gostdio::print(gostdio::Stream::Stdout, line.as_bytes());
+                gostdio::print(
+                    gostdio::Stream::Stdout,
+                    &schema_rs::gostr::unescape(&line),
+                );
             }
             Output::File(f) => {
-                let _ = (&**f).write_all(line.as_bytes());
+                // Go's bytes of the line (`gostr` escapes of DSN parts).
+                let _ = (&**f).write_all(&schema_rs::gostr::unescape(&line));
             }
         }
     }

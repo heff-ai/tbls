@@ -466,7 +466,13 @@ pub fn output_schema(sc: &Schema) -> Result<Vec<u8>> {
     let mut arena = Arena::new();
     let mut fix = Vec::new();
     let v = encodable(sc, schema_value(sc), &mut fix)?;
-    Ok(apply_quote_fixes(marshal(&mut arena, &v)?, &fix)?.into_bytes())
+    let out = apply_quote_fixes(marshal(&mut arena, &v)?, &fix)?.into_bytes();
+    if !sc.holds_go_bytes() {
+        return Ok(out);
+    }
+    // ADR-018: the scalars goccy writes unquoted keep Go's bytes (escapes in the text).
+    let _go_bytes = schema_rs::gostr::Scope::new(true);
+    Ok(schema_rs::gostr::unescape_buffer(out))
 }
 
 /// `(*yaml.YAML).OutputTable`.

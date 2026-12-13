@@ -6,7 +6,7 @@
 use std::cmp::Ordering;
 
 use super::value::{Coll, V, atof, mem_compare, numeric_affinity};
-use super::{Engine, runtime, unsupported};
+use super::{Engine, runtime};
 use crate::Error;
 
 /// `SQLITE_MAX_LENGTH` of the build.
@@ -290,7 +290,8 @@ fn pattern_compare(pat: &[u8], s: &[u8], info: &CompareInfo, match_other: u32) -
 fn like(args: &[V], glob: bool) -> Result<V, Error> {
     let pat = args.first().cloned().unwrap_or(V::Null);
     let s = args.get(1).cloned().unwrap_or(V::Null);
-    let pb = pat.as_bytes();
+    // sqlite3_value_bytes: the pattern's UTF-8 length.
+    let pb = pat.as_text().unwrap_or_default();
     if pb.len() > MAX_LIKE_PATTERN {
         return Err(runtime("LIKE or GLOB pattern too complex"));
     }
@@ -743,9 +744,9 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
         let t = at(i);
         i += 1;
         match t {
-            b'd' | b'i' | b'u' | b'x' | b'X' | b'o' | b'p' => {
+            b'd' | b'i' | b'r' | b'u' | b'x' | b'X' | b'o' | b'p' => {
                 let v = next_arg().map(|v| v.as_int()).unwrap_or(0);
-                let (neg, mut mag) = if t == b'd' || t == b'i' {
+                let (neg, mut mag) = if t == b'd' || t == b'i' || t == b'r' {
                     (v < 0, v.unsigned_abs())
                 } else {
                     (false, v as u64)
@@ -756,6 +757,16 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
                     _ => 10,
                 };
                 let mut digits: Vec<u8> = Vec::new();
+                if t == b'r' {
+                    // etORDINAL: the suffix (counted by the precision), no thousands groups.
+                    const ORD: &[u8; 8] = b"thstndrd";
+                    let mut x = (mag % 10) as usize;
+                    if x >= 4 || (mag / 10) % 10 == 1 {
+                        x = 0;
+                    }
+                    digits.push(ORD[x * 2 + 1]);
+                    digits.push(ORD[x * 2]);
+                }
                 if mag == 0 {
                     digits.push(b'0');
                 }
@@ -775,7 +786,7 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
                         digits.push(b'0');
                     }
                 }
-                if f.thousands && base == 10 {
+                if f.thousands && base == 10 && t != b'r' {
                     let mut g = Vec::new();
                     for (k, d) in digits.iter().enumerate() {
                         if k > 0 && k % 3 == 0 {
@@ -801,7 +812,7 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
                 }
                 let prefix = if neg {
                     Some(b'-')
-                } else if t == b'd' || t == b'i' {
+                } else if t == b'd' || t == b'i' || t == b'r' {
                     f.prefix
                 } else {
                     None
@@ -890,38 +901,145 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
             b'q' | b'Q' | b'w' => {
                 let v = next_arg();
                 let s = v.as_ref().and_then(V::as_text);
-                let quote = if t == b'w' { b'"' } else { b'\'' };
-                let b = match s {
-                    None if t == b'Q' => b"NULL".to_vec(),
-                    None => b"(NULL)".to_vec(),
-                    Some(s) => {
-                        let s = cstr(&s);
-                        let s = match precision {
-                            Some(p) => s.get(..(p as usize).min(s.len())).unwrap_or_default(),
-                            None => s,
-                        };
-                        let mut b = Vec::new();
-                        if t == b'Q' {
-                            b.push(quote);
+                let q = if t == b'w' { b'"' } else { b'\'' };
+                let alt = f.alternate && t != b'w';
+                let (esc, mut need_quote): (Vec<u8>, u8) = match s {
+                    None if t == b'Q' => (b"NULL".to_vec(), 0),
+                    None => (b"(NULL)".to_vec(), 0),
+                    Some(s) => (cstr(&s).to_vec(), u8::from(t == b'Q')),
+                };
+                // The bytes used: the precision counts bytes (characters with `!`).
+                let mut k: i64 = precision.unwrap_or(-1);
+                let mut i = 0usize;
+                while k != 0 && i < esc.len() {
+                    let ch = esc.get(i).copied().unwrap_or(0);
+                    if f.altform2 && ch & 0xc0 == 0xc0 {
+                        while esc.get(i + 1).is_some_and(|c| c & 0xc0 == 0x80) {
+                            i += 1;
                         }
-                        for &c in s {
-                            b.push(c);
-                            if c == quote {
-                                b.push(c);
+                    }
+                    i += 1;
+                    k -= 1;
+                }
+                let used = esc.get(..i).unwrap_or_default();
+                let mut alt_on = alt;
+                if alt {
+                    let n_ctrl = used.iter().filter(|&&c| c <= 0x1f).count();
+                    if n_ctrl > 0 || t == b'q' {
+                        if t == b'Q' {
+                            need_quote = 2;
+                        }
+                    } else {
+                        alt_on = false;
+                    }
+                }
+                let mut b = Vec::new();
+                match need_quote {
+                    2 => b.extend_from_slice(b"unistr('"),
+                    1 => b.push(b'\''),
+                    _ => {}
+                }
+                const HX: &[u8; 16] = b"0123456789abcdef";
+                for &ch in used {
+                    if alt_on && ch <= 0x1f {
+                        b.extend_from_slice(b"\\u00");
+                        b.push(if ch >= 0x10 { b'1' } else { b'0' });
+                        b.push(HX[usize::from(ch & 0xf)]);
+                        continue;
+                    }
+                    b.push(ch);
+                    if ch == q {
+                        b.push(ch);
+                    } else if alt_on && ch == b'\\' {
+                        b.push(b'\\');
+                    }
+                }
+                match need_quote {
+                    2 => b.extend_from_slice(b"')"),
+                    1 => b.push(b'\''),
+                    _ => {}
+                }
+                let w = if f.altform2 {
+                    width + (b.len() as i64 - char_len(&b) as i64)
+                } else {
+                    width
+                };
+                pad(&mut out, &b, w, f.left, false, None);
+            }
+            b'j' | b'J' => {
+                let v = next_arg();
+                let s = v.as_ref().and_then(V::as_text).map(|s| cstr(&s).to_vec());
+                let mut b = Vec::new();
+                match s {
+                    None => {
+                        if t == b'J' {
+                            b.extend_from_slice(b"null");
+                        }
+                    }
+                    Some(esc) => {
+                        if t == b'J' {
+                            b.push(b'"');
+                        }
+                        let mut px: i64 = match precision {
+                            None => i64::from(i32::MAX),
+                            Some(p) => p,
+                        };
+                        if precision.is_some() && f.altform2 {
+                            let mut i = 0i64;
+                            while i < px && esc.get(i as usize).is_some_and(|&c| c != 0) {
+                                if esc.get(i as usize).is_some_and(|c| c & 0xc0 == 0x80) {
+                                    px += 1;
+                                }
+                                i += 1;
+                            }
+                            if i == px {
+                                while esc.get(px as usize).is_some_and(|c| c & 0xc0 == 0x80) {
+                                    px += 1;
+                                }
                             }
                         }
-                        if t == b'Q' {
-                            b.push(quote);
+                        const HX: &[u8; 16] = b"0123456789abcdef";
+                        let mut i = 0i64;
+                        while i < px {
+                            let Some(&ch) = esc.get(i as usize) else { break };
+                            if ch <= 0x1f || ch == b'"' || ch == b'\\' {
+                                b.push(b'\\');
+                                if ch > 0x1f {
+                                    b.push(ch);
+                                } else if (1u32 << ch) & 0x3700 != 0 {
+                                    b.push(b"btn?fr"[usize::from(ch - 8)]);
+                                } else {
+                                    b.extend_from_slice(b"u00");
+                                    b.push(HX[usize::from(ch >> 4)]);
+                                    b.push(HX[usize::from(ch & 0xf)]);
+                                }
+                            } else {
+                                b.push(ch);
+                            }
+                            i += 1;
                         }
-                        b
+                        if t == b'J' {
+                            b.push(b'"');
+                        }
                     }
-                };
-                pad(&mut out, &b, width, f.left, false, None);
+                }
+                let len = if f.altform2 { char_len(&b) as i64 } else { b.len() as i64 };
+                if width > len {
+                    let sp = (width - len) as usize;
+                    if f.left || b.is_empty() {
+                        out.extend_from_slice(&b);
+                        out.extend(std::iter::repeat_n(b' ', sp));
+                    } else {
+                        out.extend(std::iter::repeat_n(b' ', sp));
+                        out.extend_from_slice(&b);
+                    }
+                } else {
+                    out.extend_from_slice(&b);
+                }
             }
             b'%' => out.push(b'%'),
-            b'T' | b'S' | b'r' => {
-                return Err(unsupported(format!("printf conversion %{}", t as char)));
-            }
+            // etTOKEN / etSRCITEM outside SQLITE_PRINTF_INTERNAL: the output ends here.
+            b'T' | b'S' => break,
             _ => {
                 // An unknown conversion ends the output.
                 break;
@@ -1035,7 +1153,12 @@ fn substr(args: &[V]) -> V {
     let p1v = args.get(1).cloned().unwrap_or(V::Null);
     let mut p1 = p1v.as_int();
     let is_blob = matches!(x, V::Blob(_));
-    let Some(z) = x.as_text() else { return V::Null };
+    let Some(z) = (match x {
+        V::Blob(b) => Some(b.clone()),
+        _ => x.as_text(),
+    }) else {
+        return V::Null;
+    };
     if is_blob && z.is_empty() {
         // sqlite3_value_blob of an empty BLOB is a NULL pointer.
         return V::Null;
@@ -1171,6 +1294,76 @@ fn quote(v: &V) -> V {
     })
 }
 
+/// `unistrFunc`.
+fn unistr(z: &[u8]) -> Result<V, Error> {
+    let z = cstr(z);
+    let at = |k: usize| z.get(k).copied().unwrap_or(0);
+    let nhex = |from: usize, n: usize| -> Option<u32> {
+        let mut v: u32 = 0;
+        for k in 0..n {
+            let c = at(from + k);
+            if !c.is_ascii_hexdigit() {
+                return None;
+            }
+            v = (v << 4) + (c as char).to_digit(16).unwrap_or(0);
+        }
+        Some(v)
+    };
+    let bad = || Err(runtime("invalid Unicode escape"));
+    let mut out = Vec::with_capacity(z.len());
+    let mut i = 0usize;
+    while i < z.len() {
+        let c = at(i);
+        if c != b'\\' {
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        let (v, step) = match at(i + 1) {
+            b'\\' => {
+                out.push(b'\\');
+                i += 2;
+                continue;
+            }
+            x if x.is_ascii_hexdigit() => match nhex(i + 1, 4) {
+                Some(v) => (v, 5),
+                None => return bad(),
+            },
+            b'+' => match nhex(i + 2, 6) {
+                Some(v) => (v, 8),
+                None => return bad(),
+            },
+            b'u' => match nhex(i + 2, 4) {
+                Some(v) => (v, 6),
+                None => return bad(),
+            },
+            b'U' => match nhex(i + 2, 8) {
+                Some(v) => (v, 10),
+                None => return bad(),
+            },
+            _ => return bad(),
+        };
+        // sqlite3AppendOneUtf8Character.
+        if v < 0x80 {
+            out.push(v as u8);
+        } else if v < 0x800 {
+            out.push(0xc0 + ((v >> 6) & 0x1f) as u8);
+            out.push(0x80 + (v & 0x3f) as u8);
+        } else if v < 0x10000 {
+            out.push(0xe0 + ((v >> 12) & 0x0f) as u8);
+            out.push(0x80 + ((v >> 6) & 0x3f) as u8);
+            out.push(0x80 + (v & 0x3f) as u8);
+        } else {
+            out.push(0xf0 + ((v >> 18) & 0x07) as u8);
+            out.push(0x80 + ((v >> 12) & 0x3f) as u8);
+            out.push(0x80 + ((v >> 6) & 0x3f) as u8);
+            out.push(0x80 + (v & 0x3f) as u8);
+        }
+        i += step;
+    }
+    Ok(V::Text(out))
+}
+
 /// A scalar function call.
 pub fn scalar(
     eng: &Engine,
@@ -1244,7 +1437,12 @@ pub fn scalar(
                 return Ok(V::Null);
             }
             let is_text = !(matches!(h, V::Blob(_)) && matches!(n, V::Blob(_)));
-            let (hb, nb) = (h.as_bytes(), n.as_bytes());
+            // Two BLOBs compare bytes (sqlite3_value_blob); otherwise the UTF-8 text.
+            let (hb, nb) = if is_text {
+                (h.as_text().unwrap_or_default(), n.as_text().unwrap_or_default())
+            } else {
+                (h.as_bytes(), n.as_bytes())
+            };
             let mut pos: i64 = 1;
             if !nb.is_empty() {
                 let mut k = 0usize;
@@ -1271,7 +1469,7 @@ pub fn scalar(
             V::Null => V::Null,
             V::Blob(b) => V::Int(b.len() as i64),
             V::Text(t) => V::Int(char_len(&t) as i64),
-            v => V::Int(v.as_bytes().len() as i64),
+            v => V::Int(v.as_text().unwrap_or_default().len() as i64),
         },
         "octet_length" => match arg(0) {
             V::Null => V::Null,
@@ -1457,8 +1655,141 @@ pub fn scalar(
             )));
         }
         "load_extension" => return Err(runtime("not authorized")),
+        "unistr" => {
+            let Some(z) = arg(0).as_text() else {
+                return Ok(V::Null);
+            };
+            return unistr(&z);
+        }
+        "unistr_quote" => match arg(0) {
+            V::Text(t) => {
+                let r = printf(&[V::text("%#Q"), V::Text(t)])?;
+                check_size(r.as_bytes().len())?;
+                r
+            }
+            v => quote(&v),
+        },
+        "sqlite_compileoption_used" => match arg(0).as_text() {
+            None => V::Null,
+            Some(z) => {
+                let z = cstr(&z);
+                let z = if z.len() >= 7 && z.get(..7).is_some_and(|p| p.eq_ignore_ascii_case(b"SQLITE_")) {
+                    z.get(7..).unwrap_or_default()
+                } else {
+                    z
+                };
+                let n = z.len();
+                V::Int(i64::from(crate::COMPILE_OPTIONS.iter().any(|o| {
+                    let o = o.as_bytes();
+                    o.len() >= n
+                        && o.get(..n).is_some_and(|p| p.eq_ignore_ascii_case(z))
+                        && !o.get(n).is_some_and(|&c| c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80)
+                })))
+            }
+        },
+        "sqlite_compileoption_get" => {
+            let n = arg(0).as_int() as i32;
+            match usize::try_from(n).ok().and_then(|n| crate::COMPILE_OPTIONS.get(n)) {
+                Some(o) => V::text(*o),
+                None => V::Null,
+            }
+        }
+        // go-sqlite3's user-authentication callbacks (no-ops returning 0; typed arguments).
+        "authenticate" | "auth_user_add" | "auth_user_change" | "auth_user_delete" | "auth_enabled" => {
+            let strings = match name {
+                "auth_enabled" => 0,
+                "auth_user_delete" => 1,
+                _ => 2,
+            };
+            for (k, v) in a.iter().enumerate() {
+                if k < strings {
+                    if !matches!(v, V::Text(_) | V::Blob(_)) {
+                        return Err(runtime("argument must be BLOB or TEXT"));
+                    }
+                } else if !matches!(v, V::Int(_)) {
+                    return Err(runtime("argument must be an INTEGER"));
+                }
+            }
+            V::Int(0)
+        }
+        "fts3_tokenizer" => {
+            let z = arg(0).as_text().map(|t| cstr(&t).to_vec()).unwrap_or_default();
+            if a.len() == 2 {
+                return Err(runtime("fts3tokenize disabled"));
+            }
+            if !matches!(z.as_slice(), b"simple" | b"porter" | b"unicode61") {
+                return Err(runtime(format!(
+                    "unknown tokenizer: {}",
+                    crate::text::from_go_bytes(&z)
+                )));
+            }
+            // SQLITE_ENABLE_FTS3_TOKENIZER is off: the pointer is not handed out.
+            V::Null
+        }
+        "rtreedepth" => match arg(0) {
+            V::Blob(b) if b.len() >= 2 => {
+                V::Int(i64::from(u16::from_be_bytes([b[0], b[1]])))
+            }
+            _ => return Err(runtime("Invalid argument to rtreedepth()")),
+        },
+        "rtreenode" => {
+            let ndim = arg(0).as_int();
+            if !(1..=5).contains(&ndim) {
+                return Ok(V::Null);
+            }
+            let z = arg(1).as_bytes();
+            if z.is_empty() || z.len() < 4 {
+                return Ok(V::Null);
+            }
+            let ncell = usize::from(u16::from_be_bytes([z[2], z[3]]));
+            let per = 8 + 8 * ndim as usize;
+            if z.len() < 4 + ncell * per {
+                return Ok(V::Null);
+            }
+            let mut o = Vec::new();
+            for c in 0..ncell {
+                let off = 4 + c * per;
+                if c > 0 {
+                    o.push(b' ');
+                }
+                let mut rid = [0u8; 8];
+                rid.copy_from_slice(z.get(off..off + 8).unwrap_or(&[0; 8]));
+                o.push(b'{');
+                o.extend(i64::from_be_bytes(rid).to_string().bytes());
+                for k in 0..(2 * ndim as usize) {
+                    let mut f = [0u8; 4];
+                    f.copy_from_slice(z.get(off + 8 + 4 * k..off + 12 + 4 * k).unwrap_or(&[0; 4]));
+                    o.push(b' ');
+                    if let V::Text(t) = printf(&[V::text("%g"), V::Real(f64::from(f32::from_be_bytes(f)))])? {
+                        o.extend(t);
+                    }
+                }
+                o.push(b'}');
+            }
+            V::Text(o)
+        }
+        "rtreecheck" => {
+            // rtreeCheckTable: the table's %_node must exist (else SQLITE_ERROR).
+            let tab = match a.len() {
+                1 => arg(0).as_text(),
+                _ => {
+                    let db = arg(0).as_text().unwrap_or_default();
+                    if !db.eq_ignore_ascii_case(b"main") {
+                        return Err(runtime("SQL logic error"));
+                    }
+                    arg(1).as_text()
+                }
+            };
+            let tab = tab.map(|t| crate::text::from_go_bytes(cstr(&t)).into_owned()).unwrap_or_default();
+            if eng.schema().find_table(&tab).is_none() {
+                return Err(runtime("SQL logic error"));
+            }
+            eng.rtree_check(&tab)?
+        }
         other => {
-            return Err(unsupported(format!("the SQL function {other}()")));
+            return Err(Error::Internal(format!(
+                "query evaluation: the SQL function {other}() of the build is not dispatched"
+            )));
         }
     })
 }
@@ -1638,6 +1969,10 @@ pub fn aggregate(name: &str, nargs: usize, rows: &[Vec<V>], coll: Coll) -> Resul
                 None => V::Null,
             }
         }
-        other => return Err(unsupported(format!("the aggregate {other}()"))),
+        other => {
+            return Err(Error::Internal(format!(
+                "query evaluation: the aggregate {other}() is not dispatched"
+            )));
+        }
     })
 }

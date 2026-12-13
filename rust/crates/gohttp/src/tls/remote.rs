@@ -328,7 +328,9 @@ fn opts_of(s: SignatureScheme) -> Option<SignerOpts> {
 impl RustlsSigner for RemoteSigner {
     fn sign(&self, message: &[u8]) -> std::result::Result<Vec<u8>, rustls::Error> {
         let Some(opts) = opts_of(self.scheme) else {
-            return Err(rustls::Error::General("unsupported signature scheme".into()));
+            return Err(rustls::Error::General(
+                "unsupported signature scheme".into(),
+            ));
         };
         let digest = opts.hash().digest(message);
         (self.remote.sign)(&digest, opts).map_err(|e| {
@@ -384,11 +386,19 @@ mod tests {
         );
         assert_eq!(r.schemes(true).len(), 7);
         // A 1024-bit key cannot do PSS-SHA512 (2*64+2 = 130 > 128).
-        assert!(!remote(PubKind::Rsa(128)).schemes(true).contains(&S::RSA_PSS_SHA512));
+        assert!(
+            !remote(PubKind::Rsa(128))
+                .schemes(true)
+                .contains(&S::RSA_PSS_SHA512)
+        );
         let e = remote(PubKind::Ecdsa(Curve::P384));
         assert_eq!(e.schemes(false), [S::ECDSA_NISTP384_SHA384]);
         assert_eq!(e.schemes(true)[0], S::ECDSA_NISTP256_SHA256);
-        assert!(remote(PubKind::Ecdsa(Curve::Other)).schemes(false).is_empty());
+        assert!(
+            remote(PubKind::Ecdsa(Curve::Other))
+                .schemes(false)
+                .is_empty()
+        );
     }
 
     #[test]

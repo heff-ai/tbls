@@ -49,9 +49,7 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::auth::{
-    Authenticator, ClientCredential, ProtocolVersion, ServerAuth, SignatureScheme, Verdict,
-};
+use crate::auth::{Authenticator, ClientCredential, ProtocolVersion, ServerAuth, SignatureScheme, Verdict};
 use crate::error::{Alert, Error, Result};
 use crate::hash::Hash;
 use crate::md5::Md5;
@@ -62,11 +60,11 @@ use crate::rsa::RsaPublicKey;
 use crate::sha1::Sha1;
 use crate::sigverify::{ECDSA_SHA1, LEGACY_RSA_MD5_SHA1};
 use crate::tls10_msg::{self as m10, HelloParams};
-use crate::wire::Writer;
 pub use crate::tls12::Random;
 use crate::tls12::{DOWNGRADE_TLS11, DOWNGRADE_TLS12, alert_body};
 pub use crate::tls12_events::HelloRequestPolicy;
 use crate::tls12_msg::{self as msg, CipherSuite, NamedGroup, extension_type, handshake_type};
+use crate::wire::Writer;
 use crate::{ct, p256, p384, x25519};
 
 /// The `ProtocolVersion` of TLS 1.0 on the wire, `{3,1}` (RFC 2246 section 6.2.1 and appendix A.1).
@@ -1500,11 +1498,7 @@ impl<A: Authenticator> Client<A> {
             return fail(Alert::InternalError, "no suite");
         };
         // Vendored patch (tbls): the credential that answers the CertificateRequest, if one fits.
-        let chosen = if self.cert_requested {
-            self.choose_credential()
-        } else {
-            None
-        };
+        let chosen = if self.cert_requested { self.choose_credential() } else { None };
         if self.cert_requested {
             // The chosen chain, or no client certificate: an empty Certificate (RFC 2246 section 7.4.6).
             let mut w = Writer::new();
@@ -1522,10 +1516,7 @@ impl<A: Authenticator> Client<A> {
             {
                 return fail(Alert::InternalError, "client certificate chain too long");
             }
-            let m = dec(msg::encode_handshake(
-                handshake_type::CERTIFICATE,
-                &w.into_vec(),
-            ))?;
+            let m = dec(msg::encode_handshake(handshake_type::CERTIFICATE, &w.into_vec()))?;
             self.transcript.extend_from_slice(&m);
             self.queue(ContentType::Handshake, &m)?;
         }
@@ -1536,17 +1527,17 @@ impl<A: Authenticator> Client<A> {
         ))?;
         self.transcript.extend_from_slice(&cke);
         self.queue(ContentType::Handshake, &cke)?;
+
+        // The session hash covers the messages up to and including ClientKeyExchange (RFC 7627 section 3).
+        let session_hash = handshake_hash(&self.transcript);
         if let Some(i) = chosen {
-            // CertificateVerify (RFC 2246 section 7.4.8): `digitally-signed struct { MD5 || SHA-1 of the handshake
+            // Vendored patch (tbls). CertificateVerify (RFC 2246 section 7.4.8), after the session hash (RFC 7627
+            // section 3 ends it at ClientKeyExchange): `digitally-signed struct { MD5 || SHA-1 of the handshake
             // messages so far }`, no algorithm field; ECDSA signs the SHA-1 half (RFC 4492 section 5.8).
-            let digest = handshake_hash(&self.transcript);
             let signature = self.credentials[i]
                 .signer
-                .sign_legacy(&digest)
-                .map_err(|error| Fail {
-                    alert: Alert::InternalError,
-                    error,
-                })?;
+                .sign_legacy(&session_hash)
+                .map_err(|error| Fail { alert: Alert::InternalError, error })?;
             let mut w = Writer::new();
             if w.vec16(|w| {
                 w.bytes(&signature);
@@ -1556,16 +1547,10 @@ impl<A: Authenticator> Client<A> {
             {
                 return fail(Alert::InternalError, "client signature too long");
             }
-            let cv = dec(msg::encode_handshake(
-                handshake_type::CERTIFICATE_VERIFY,
-                &w.into_vec(),
-            ))?;
+            let cv = dec(msg::encode_handshake(handshake_type::CERTIFICATE_VERIFY, &w.into_vec()))?;
             self.transcript.extend_from_slice(&cv);
             self.queue(ContentType::Handshake, &cv)?;
         }
-
-        // The session hash covers the messages up to and including ClientKeyExchange (RFC 7627 section 3).
-        let session_hash = handshake_hash(&self.transcript);
         let mut master = derive_master_secret(
             &pms.0,
             &self.client_random,
@@ -1604,9 +1589,7 @@ impl<A: Authenticator> Client<A> {
         let (types, authorities) = &self.cert_request;
         self.credentials.iter().position(|c| {
             c.signer.legacy_fits(types)
-                && (authorities.is_empty()
-                    || c.issuers.is_empty()
-                    || c.issuers.iter().any(|i| authorities.contains(i)))
+                && (authorities.is_empty() || c.issuers.is_empty() || c.issuers.iter().any(|i| authorities.contains(i)))
         })
     }
 

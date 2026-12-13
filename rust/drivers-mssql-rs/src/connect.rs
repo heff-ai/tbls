@@ -757,6 +757,11 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
         0 => DEFAULT_PACKET_SIZE,
         n => usize::from(n.clamp(512, 32767)),
     };
+    // ADR-031: after a rustls handshake the server refused for lack of a shared cipher suite
+    // (a TLS 1.2 server with only CBC suites, which Go's ClientHello offers), the session is
+    // opened again (dial, PRELOGIN) and the handshake made with Go's ClientHello (tlskit).
+    // Go makes one connection; the server sees two.
+    let mut force_tlskit = false;
     loop {
         let dt = if p.dial_timeout.is_zero() {
             Duration::from_secs(15)
@@ -787,7 +792,15 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
         let strict = p.encryption == Encryption::Strict;
         if strict {
             let setup = p.tls.clone().unwrap_or_else(|| default_tls(&p.host));
-            (tls_version, tls_unique) = conn.tls_handshake(&setup, true)?;
+            let mut again = false;
+            match conn.tls_handshake(&setup, true, force_tlskit, &mut again) {
+                Ok(v) => (tls_version, tls_unique) = v,
+                Err(_) if again => {
+                    force_tlskit = true;
+                    continue;
+                }
+                Err(e) => return Err(e),
+            }
             conn.negotiated = Negotiated::Full;
         }
 
@@ -871,7 +884,15 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
         }
         if !strict && server_encrypt != ENCRYPT_NOT_SUP {
             let setup = p.tls.clone().unwrap_or_else(|| default_tls(&p.host));
-            (tls_version, tls_unique) = conn.tls_handshake(&setup, false)?;
+            let mut again = false;
+            match conn.tls_handshake(&setup, false, force_tlskit, &mut again) {
+                Ok(v) => (tls_version, tls_unique) = v,
+                Err(_) if again => {
+                    force_tlskit = true;
+                    continue;
+                }
+                Err(e) => return Err(e),
+            }
             if server_encrypt == ENCRYPT_OFF {
                 conn.downgrade_after_first = true;
                 conn.negotiated = Negotiated::LoginOnly;
@@ -892,17 +913,10 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
             && tls_version != 0
             && tls_version != 0x0304
         {
-            match tls_unique {
-                Some(tu) => a.channel_binding = crate::cbt::ntlm_binding(&tu),
-                None => {
-                    // The verifying setups' handshake runs in gohttp, which does not give
-                    // the master secret yet (OPEN: ledger P8).
-                    return Err(Error::Go(
-                        "epa enabled: NTLM channel binding over TLS 1.2 (tls-unique) with certificate verification is not implemented in this build of tbls; use TLS 1.3 (tlsmin=1.3), trustservercertificate=true or epa enabled=false"
-                            .into(),
-                    ));
-                }
-            }
+            // Every handshake gives the master secret (rustls' or gohttp's key log), so
+            // `tls_unique` is known for TLS 1.0-1.2; an empty one is Go's for a resumed
+            // session (never: no session cache).
+            a.channel_binding = crate::cbt::ntlm_binding(&tls_unique.unwrap_or_default());
         }
 
         // prepareLogin + sendLogin
@@ -1049,8 +1063,18 @@ const FEATURE_COLUMN_ENCRYPTION: u8 = 0x04;
 impl Conn {
     /// The TLS handshake (`tls.Client(..).Handshake()`), in PRELOGIN packets or, with
     /// `strict`, directly on TCP with ALPN `tds/8.0`; then go-mssqldb's verification
-    /// callbacks. Returns the negotiated TLS version.
-    fn tls_handshake(&mut self, setup: &TlsSetup, strict: bool) -> Result<(u16, Option<[u8; 12]>)> {
+    /// callbacks. Returns the negotiated TLS version. `tlskit`: the second session of ADR-031
+    /// (Go's ClientHello through gohttp's tlskit engine, for every setup). `again` is set
+    /// (with an error) when the server refused rustls' offer for lack of a shared cipher
+    /// suite or version and Go's offer has more: the session is then opened again with
+    /// `tlskit`.
+    fn tls_handshake(
+        &mut self,
+        setup: &TlsSetup,
+        strict: bool,
+        tlskit: bool,
+        again: &mut bool,
+    ) -> Result<(u16, Option<[u8; 12]>)> {
         if !strict && self.packet_size < DEFAULT_PACKET_SIZE {
             // The server's handshake packets are up to 4096 bytes: go-mssqldb then fails
             // with "invalid packet size, it is longer than buffer size", or, when its
@@ -1074,7 +1098,7 @@ impl Conn {
         let legacy = setup.min_version != 0
             && setup.min_version < 0x0303
             && gohttp::fips140_mode().is_none();
-        let (peers, version, transport) = if setup.insecure_skip_verify && !legacy {
+        let (peers, version, transport) = if setup.insecure_skip_verify && !legacy && !tlskit {
             let alpn: &[&str] = if strict { &["tds/8.0"] } else { &[] };
             let config = crate::tls::skip_verify_config(setup.min_version, alpn)?;
             // The master secret for `tls-unique` (`epa enabled`).
@@ -1097,6 +1121,23 @@ impl Conn {
             };
             while st.conn.is_handshaking() {
                 if let Err(e) = st.conn.complete_io(&mut st.sock) {
+                    // ADR-031: no shared cipher suite / version with rustls' offer.
+                    let negotiation = e
+                        .get_ref()
+                        .and_then(|r| r.downcast_ref::<rustls::Error>())
+                        .is_some_and(|r| {
+                            gohttp::tls::negotiation_failure(
+                                r,
+                                st.conn.protocol_version().is_some(),
+                            )
+                        });
+                    let go_cfg = gohttp::tls::Config {
+                        min_version: setup.min_version,
+                        ..gohttp::tls::Config::default()
+                    };
+                    if negotiation && gohttp::tls::retry_permitted(&go_cfg) {
+                        *again = true;
+                    }
                     return Err(hs_err(&e));
                 }
             }
@@ -1133,11 +1174,29 @@ impl Conn {
                 pool.append_certs_from_pem(pem);
                 t.root_cas = Some(pool);
             }
-            let c = gohttp::tls::client(sock, &t).map_err(|e| match e {
+            // The master secret and the handshake messages for `tls-unique` (`epa enabled`).
+            let secret = crate::cbt::MasterSecret::new();
+            t.key_log_writer = Some(crate::cbt::key_log_writer(&secret));
+            let mut sock = sock;
+            sock.transcript = Some(crate::cbt::Transcript::default());
+            let mut retry = false;
+            let r = if tlskit {
+                gohttp::tls::client_tlskit(sock, &t, None)
+            } else {
+                // The second connection is a new session (`Hs::Tlskit`), not a new socket.
+                gohttp::tls::client_redial(sock, &t, None, &mut |_| {
+                    retry = true;
+                    None
+                })
+            };
+            *again = retry;
+            let mut c = r.map_err(|h| match h.error {
                 gohttp::Error::Go(m) => failed(m),
-                // gohttp's one refusal: TLS 1.0/1.1 with a client certificate (never here).
                 gohttp::Error::Unsupported(r) => Error::Unsupported(r),
             })?;
+            if let Some(tr) = c.get_mut().transcript.take() {
+                tls_unique = crate::cbt::tls_unique_of(c.version(), c.cipher_suite(), &secret, &tr);
+            }
             (
                 c.peer_certificates(),
                 c.version(),

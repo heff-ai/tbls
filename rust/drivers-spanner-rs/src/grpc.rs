@@ -703,9 +703,13 @@ impl H2Transport {
         let Some(cfg) = &self.xds else {
             return Err(CallError::Unavailable("xds: no configuration".into()));
         };
-        let annotate = |e: String| format!("{e} [xDS node id: {}]", cfg.node_id);
-        let cluster = cfg.route(method, metadata).map_err(|e| CallError::Unavailable(annotate(e)))?;
-        let prios = cfg.priorities(&cluster).map_err(|e| CallError::Unavailable(annotate(e)))?;
+        let annotate = |e: String| format!("[xDS node id: {}]: {e}", cfg.node_id);
+        let cluster = cfg
+            .route(method, metadata)
+            .map_err(|e| CallError::Unavailable(annotate(e)))?;
+        let prios = cfg
+            .priorities(&cluster)
+            .map_err(|e| CallError::Unavailable(annotate(e)))?;
         let mut last: Option<CallError> = None;
         for p in &prios {
             let n = p.endpoints.len();
@@ -723,9 +727,7 @@ impl H2Transport {
             }
         }
         Err(last.unwrap_or_else(|| {
-            CallError::Unavailable(annotate(format!(
-                "no endpoints for cluster {cluster:?}"
-            )))
+            CallError::Unavailable(annotate(format!("no endpoints for cluster {cluster:?}")))
         }))
     }
 
@@ -751,7 +753,9 @@ impl H2Transport {
         };
         if gcpauth::xds::is_direct_path_cluster(cluster) {
             if !dp.on_gce {
-                return Err(CallError::Handshake(gcpauth::alts::UNTRUSTED_PLATFORM.into()));
+                return Err(CallError::Handshake(
+                    gcpauth::alts::UNTRUSTED_PLATFORM.into(),
+                ));
             }
             let tcp = gonet::Dialer {
                 timeout,
@@ -920,7 +924,10 @@ impl H2Transport {
                         return Err(CallError::Connect(t));
                     }
                     Err(CallError::Handshake(t)) => {
-                        self.channels.failed(channel, &format!("transport: authentication handshake failed: {t}"));
+                        self.channels.failed(
+                            channel,
+                            &format!("transport: authentication handshake failed: {t}"),
+                        );
                         return Err(CallError::Handshake(t));
                     }
                     Err(e) => return Err(e),

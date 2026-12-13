@@ -477,6 +477,11 @@ impl<'s> Decoder<'s> {
         s.nils.schema_labels = nil_labels;
         s.name = name;
         s.desc = desc;
+        // `"tables": []` / `"relations": []` decode to non-nil slices; a missing key or
+        // `null` leaves them nil (templates tell them apart, `NonNilSlices`).
+        // Only an empty slice's nil-ness is recorded (a non-empty one is non-nil anyway).
+        s.non_nil.tables = tables.len == Some(0);
+        s.non_nil.relations = relations.len == Some(0);
         s.tables = tables.finish_vec();
         s.relations = relations.finish_vec();
         s.functions = functions.finish_vec();

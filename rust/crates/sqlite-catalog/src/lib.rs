@@ -268,6 +268,9 @@ struct PagerRows<'a> {
     busy: std::cell::RefCell<Vec<String>>,
     /// The `pragma_*` modules registered so far (`sqlite3PragmaVtabRegister`).
     pragma_modules: std::cell::RefCell<Vec<String>>,
+    /// Tables whose VIRTUAL generated columns are being computed (their stored values are
+    /// read raw meanwhile).
+    computing: std::cell::RefCell<Vec<String>>,
 }
 
 impl PagerRows<'_> {
@@ -310,7 +313,31 @@ impl eval::Source for PagerRows<'_> {
     }
 
     fn table_rows(&self, t: &Table) -> Result<Vec<(i64, Vec<Value>)>> {
+        let key = t.name.to_ascii_lowercase();
+        if t.cols.iter().any(|c| c.generated == 2) && !self.computing.borrow().contains(&key) {
+            self.computing.borrow_mut().push(key.clone());
+            let r = self.computed_rows(t);
+            self.computing.borrow_mut().retain(|k| k != &key);
+            return r;
+        }
         vtab::RowReader::rows(self, t)
+    }
+
+    fn query_sql(&self, sql: &str) -> Result<Vec<Vec<Value>>> {
+        let select = parser::Parser::new(sql)
+            .and_then(|mut p| p.select())
+            .map_err(Error::Sqlite)?;
+        let t = Table::new(
+            "\u{0}module statement".into(),
+            TabKind::View {
+                select: Box::new(select),
+                cols: None,
+            },
+        );
+        match self.query_table(&t, &[])? {
+            Some(q) => Ok(q.rows),
+            None => Err(Error::Sqlite(format!("cannot run: {sql}"))),
+        }
     }
 
     /// `pragmaVtabFilter`: `PRAGMA [schema.]name[=arg]` run on this connection.
@@ -575,15 +602,10 @@ impl PagerRows<'_> {
                 },
                 _ => return Err(Error::Internal(format!("{} is not a view", table.name))),
             };
-        // In a UTF-16 database SQLite compares, hexes and casts TEXT in that encoding
-        // (BINARY is memcmp of UTF-16 bytes, CAST(t AS BLOB) gives them); the evaluator works
-        // in UTF-8.
-        if self.pager.borrow().encoding != 1 {
-            return Err(Error::Unsupported(format!(
-                "{}: evaluating a statement in a UTF-16 database",
-                table.name
-            )));
-        }
+        // In a UTF-16 database SQLite keeps TEXT in that encoding: BINARY comparisons, hex()
+        // and casts between TEXT and BLOB see UTF-16 (eval::value::ENC).
+        let enc = u8::try_from(self.pager.borrow().encoding).unwrap_or(1);
+        let _enc = eval::value::EncGuard::new(enc);
         let mut idx = Vec::new();
         if cols.is_empty() {
             idx = (0..names.len()).collect();
@@ -658,60 +680,200 @@ impl vtab::RowReader for PagerRows<'_> {
     }
 
     fn rows(&self, table: &Table) -> Result<Vec<(i64, Vec<Value>)>> {
-        let mut pager = self.pager.borrow_mut();
-        let pager: &mut Pager = &mut pager;
+        // Cells a record does not hold (columns added by ALTER TABLE ADD COLUMN after the row
+        // was written): OP_Column gives the column's DEFAULT with its affinity.
+        let mut missing: Vec<(usize, usize)> = Vec::new();
         let mut out = Vec::new();
-        if table.without_rowid {
-            // Records hold the PRIMARY KEY columns, then the other non-VIRTUAL columns. A
-            // WITHOUT ROWID table always has one (the load reports `PRIMARY KEY missing`).
-            let Some(pk) = table.pk_index() else {
-                return Err(Error::Internal(format!(
-                    "WITHOUT ROWID table {} without PRIMARY KEY",
-                    table.name
-                )));
-            };
-            let mut order: Vec<usize> = Vec::new();
-            for &c in &pk.cols {
-                let c = usize::try_from(c).map_err(|_| {
-                    Error::Internal(format!("PRIMARY KEY of {} on an expression", table.name))
-                })?;
-                order.push(c);
-            }
-            for (i, c) in table.cols.iter().enumerate() {
-                if !order.contains(&i) && c.generated != 2 {
-                    order.push(i);
+        {
+            let mut pager = self.pager.borrow_mut();
+            let pager: &mut Pager = &mut pager;
+            if table.without_rowid {
+                // Records hold the PRIMARY KEY columns, then the other non-VIRTUAL columns. A
+                // WITHOUT ROWID table always has one (the load reports `PRIMARY KEY missing`).
+                let Some(pk) = table.pk_index() else {
+                    return Err(Error::Internal(format!(
+                        "WITHOUT ROWID table {} without PRIMARY KEY",
+                        table.name
+                    )));
+                };
+                let mut order: Vec<usize> = Vec::new();
+                for &c in &pk.cols {
+                    let c = usize::try_from(c).map_err(|_| {
+                        Error::Internal(format!("PRIMARY KEY of {} on an expression", table.name))
+                    })?;
+                    order.push(c);
                 }
-            }
-            for rec in pager.index_rows(table.tnum)? {
-                let vals = pager.record(&rec)?;
-                let mut row = vec![Value::Null; table.cols.len()];
-                for (v, &c) in vals.into_iter().zip(order.iter()) {
-                    if let Some(slot) = row.get_mut(c) {
-                        *slot = v;
-                    }
-                }
-                out.push((0, row));
-            }
-        } else {
-            for (rowid, rec) in pager.table_rows(table.tnum)? {
-                let mut vals = pager.record(&rec)?.into_iter();
-                let mut row = Vec::with_capacity(table.cols.len());
                 for (i, c) in table.cols.iter().enumerate() {
-                    if c.generated == 2 {
-                        row.push(Value::Null);
-                        continue;
-                    }
-                    let v = vals.next().unwrap_or(Value::Null);
-                    if i32::try_from(i).ok() == Some(table.ipkey) {
-                        row.push(Value::Integer(rowid));
-                    } else {
-                        row.push(v);
+                    if !order.contains(&i) && c.generated != 2 {
+                        order.push(i);
                     }
                 }
-                out.push((rowid, row));
+                for rec in pager.index_rows(table.tnum)? {
+                    let vals = pager.record(&rec)?;
+                    let n = vals.len();
+                    let mut row = vec![Value::Null; table.cols.len()];
+                    for (v, &c) in vals.into_iter().zip(order.iter()) {
+                        if let Some(slot) = row.get_mut(c) {
+                            *slot = v;
+                        }
+                    }
+                    for &c in order.iter().skip(n) {
+                        missing.push((out.len(), c));
+                    }
+                    out.push((0, row));
+                }
+            } else {
+                for (rowid, rec) in pager.table_rows(table.tnum)? {
+                    let mut vals = pager.record(&rec)?.into_iter();
+                    let mut row = Vec::with_capacity(table.cols.len());
+                    for (i, c) in table.cols.iter().enumerate() {
+                        if c.generated == 2 {
+                            row.push(Value::Null);
+                            continue;
+                        }
+                        let v = vals.next();
+                        if i32::try_from(i).ok() == Some(table.ipkey) {
+                            row.push(Value::Integer(rowid));
+                        } else {
+                            if v.is_none() {
+                                missing.push((out.len(), i));
+                            }
+                            row.push(v.unwrap_or(Value::Null));
+                        }
+                    }
+                    out.push((rowid, row));
+                }
+            }
+        }
+        if !missing.is_empty() {
+            let mut defaults: HashMap<usize, Value> = HashMap::new();
+            for &(r, c) in &missing {
+                if !defaults.contains_key(&c) {
+                    let v = match table.cols.get(c).and_then(|col| col.dflt.clone()) {
+                        None => Value::Null,
+                        Some(d) => {
+                            let rows = eval::Source::query_sql(self, &format!("SELECT {d}"))?;
+                            let v = rows
+                                .first()
+                                .and_then(|r| r.first())
+                                .map(eval::value::V::from_value)
+                                .unwrap_or(eval::value::V::Null);
+                            let aff = table.cols.get(c).map(|col| col.affinity).unwrap_or(0);
+                            eval::value::apply_affinity(v, aff).to_value()
+                        }
+                    };
+                    defaults.insert(c, v);
+                }
+                if let (Some(row), Some(v)) = (out.get_mut(r), defaults.get(&c))
+                    && let Some(slot) = row.1.get_mut(c)
+                {
+                    *slot = v.clone();
+                }
             }
         }
         Ok(out)
+    }
+
+}
+
+impl PagerRows<'_> {
+    /// The rows of a table with VIRTUAL generated columns: `SELECT rowid, <columns> FROM T
+    /// ORDER BY rowid` with each VIRTUAL column's expression in its place (SQLite computes
+    /// them when it reads the row).
+    fn computed_rows(&self, table: &Table) -> Result<Vec<(i64, Vec<Value>)>> {
+        let q = |x: &str| format!("\"{}\"", x.replace('"', "\"\""));
+        let key = if table.without_rowid {
+            match table.pk_index() {
+                Some(pk) => pk
+                    .cols
+                    .iter()
+                    .filter_map(|&c| usize::try_from(c).ok())
+                    .filter_map(|c| table.cols.get(c))
+                    .map(|c| q(&c.name))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                None => "1".into(),
+            }
+        } else {
+            "rowid".into()
+        };
+        let mut sql = format!("SELECT {}", if table.without_rowid { "0" } else { "rowid" });
+        for c in &table.cols {
+            sql.push_str(", ");
+            sql.push_str(&if c.generated == 2 { "NULL".to_string() } else { q(&c.name) });
+        }
+        sql.push_str(&format!(" FROM 'main'.{} ORDER BY {key}", q(&table.name)));
+        let mut select = parser::Parser::new(&sql)
+            .and_then(|mut p| p.select())
+            .map_err(Error::Sqlite)?;
+        // VIRTUAL column name -> expression (a VIRTUAL column used by another is computed
+        // in place too).
+        let mut virt: HashMap<String, ast::Expr> = HashMap::new();
+        let mut gens = table.gen_exprs.iter();
+        for c in &table.cols {
+            let g = if c.generated != 0 { gens.next() } else { None };
+            if c.generated == 2
+                && let Some(g) = g
+            {
+                virt.insert(c.name.to_ascii_lowercase(), g.clone());
+            }
+        }
+        fn subst(e: &mut ast::Expr, virt: &HashMap<String, ast::Expr>, depth: u32) {
+            if depth > 100 {
+                return;
+            }
+            if e.op == token::tk::ID
+                && let Some(g) = virt.get(&e.token.to_ascii_lowercase())
+            {
+                let mut g = g.clone();
+                subst(&mut g, virt, depth + 1);
+                *e = g;
+                return;
+            }
+            if let Some(l) = e.left.as_mut() {
+                subst(l, virt, depth);
+            }
+            if let Some(r) = e.right.as_mut() {
+                subst(r, virt, depth);
+            }
+            for x in e.list.iter_mut().flatten() {
+                subst(x, virt, depth);
+            }
+        }
+        for (i, c) in table.cols.iter().enumerate() {
+            if c.generated == 2
+                && let (Some(g), Some(item)) =
+                    (virt.get(&c.name.to_ascii_lowercase()), select.elist.get_mut(i + 1))
+            {
+                let mut g = g.clone();
+                subst(&mut g, &virt, 0);
+                item.expr = g;
+            }
+        }
+        let t = Table::new(
+            "\u{0}generated columns".into(),
+            TabKind::View {
+                select: Box::new(select),
+                cols: None,
+            },
+        );
+        let Some(qr) = self.query_table(&t, &[])? else {
+            return Err(Error::Sqlite(format!("cannot read {}", table.name)));
+        };
+        Ok(qr
+            .rows
+            .into_iter()
+            .map(|mut r| {
+                let rowid = match r.first() {
+                    Some(Value::Integer(i)) => *i,
+                    _ => 0,
+                };
+                if !r.is_empty() {
+                    r.remove(0);
+                }
+                (rowid, r)
+            })
+            .collect())
     }
 }
 
@@ -780,6 +942,7 @@ impl Database {
                 vtabs: std::cell::RefCell::new(HashMap::new()),
                 busy: std::cell::RefCell::new(Vec::new()),
                 pragma_modules: std::cell::RefCell::new(Vec::new()),
+                computing: std::cell::RefCell::new(Vec::new()),
             };
             for t in &schema.tables {
                 if matches!(t.kind, TabKind::Virtual { .. }) {
@@ -815,6 +978,7 @@ impl Database {
                 vtabs: std::cell::RefCell::new(HashMap::new()),
                 busy: std::cell::RefCell::new(Vec::new()),
                 pragma_modules: std::cell::RefCell::new(Vec::new()),
+                computing: std::cell::RefCell::new(Vec::new()),
             };
             for t in &schema.tables {
                 if matches!(t.kind, TabKind::Virtual { .. }) {
@@ -1732,7 +1896,7 @@ enum FkLookup<'b> {
 }
 
 /// `PRAGMA compile_options` of the Go build (go-sqlite3 v1.14.53 as tbls is built).
-const COMPILE_OPTIONS: &[&str] = &[
+pub(crate) const COMPILE_OPTIONS: &[&str] = &[
     "ATOMIC_INTRINSICS=1",
     "COMPILER=gcc-13.3.0",
     "DEFAULT_AUTOVACUUM",

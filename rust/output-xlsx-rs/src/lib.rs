@@ -201,6 +201,19 @@ impl Xlsx<'_> {
             string_with_border(w, sheet, row, 2, &c.r#type);
             string_with_border(w, sheet, row, 3, c.default.as_deref().unwrap_or(""));
             string_with_border(w, sheet, row, 4, if c.nullable { "true" } else { "false" });
+            // `child.Table.Name` / `parent.ParentTable.Name` of a nil table (a foreign key
+            // of a table the driver did not analyze, Databricks): Go's nil pointer
+            // dereference (ADR-024).
+            let nils = s.nil_elements();
+            if c.child_relations
+                .iter()
+                .any(|&r| nils.relation_side_nil(r, false))
+                || c.parent_relations
+                    .iter()
+                    .any(|&r| nils.relation_side_nil(r, true))
+            {
+                return Err(Error::Unsupported(godiag::crash::nil_dereference()));
+            }
             let children: Vec<&str> = c
                 .child_relations
                 .iter()
