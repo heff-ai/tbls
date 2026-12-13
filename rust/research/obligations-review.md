@@ -1989,3 +1989,19 @@ Environment note: during this review the Docker daemon was down. The reviewer st
 - Question (F:family:error-path): Attest the error-path family? Error paths in methods and unexported helpers (config validation, lint, schema filters, output writers, cobra flag errors) are not listed; many are recorded (300 traps, error cases).
 - Recommended answer: Attest after the group-B cases are recorded and the template, external-driver and TLS gaps listed under the cross-cutting findings are closed, with the reason 'called-code errors are exercised by the trap and error cases'.
 
+
+## D13: individually justified waivers (wave 12 additions)
+
+D13 (user, 2026-12-11): waive only items with an individual reason.
+
+#### `drivers-clickhouse-rs column.rs:132-187` (ClickHouse `Dynamic` / `JSON` / `QBit` / `SharedVariant` values)
+
+- What: clickhouse-go decodes the values of the self-describing column types `Dynamic`,
+  `JSON`, `QBit` and `SharedVariant`; the port parses these type names but answers an error
+  naming the type when a block carries their values.
+- Reason (waived, unreachable through tbls; orchestrator decision under D13, 2026-12-13): tbls
+  reads ClickHouse only through its four fixed metadata queries (`drivers/clickhouse`), which
+  select 29 `system.*` columns; on real ClickHouse these are typed `String` (22), `UInt8` (4),
+  `Array(String)` (2) and `UUID` (1). tbls never selects user table data, so no block with a
+  `Dynamic` / `JSON` / `QBit` / `SharedVariant` column reaches the decoder from a ClickHouse
+  server. Ledger: `feature-parity-ledger.md` T4 (and the P8 / W12-sql rows it closes).

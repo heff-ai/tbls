@@ -1097,3 +1097,16 @@ Nothing in T3 needs user approval: everything Go does here is pure Rust now. No 
 expectation was changed to a Rust-only message (the 9 new DynamoDB expected files are Go probe
 recordings; `endpoint_discovery_enabled`'s expected file is unchanged and now compared byte for
 byte).
+
+## T4: pre-lift audit items (datasource-rs invalid-DSN / `net/url` error texts, ADR-033; ClickHouse D13 waiver; wave 12, 2026-12-13)
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| datasource-rs | datasource.rs `analyze_impl` / `invalid_dsn` (was :267 `invalid DSN: parse {urlstr} -> {v}`), every `parse "<url>": ...` error `analyze` returns | Go fails too (exit 1, stderr) and prints the DSN's password in the URL and in `%#v`'s `DSN:` field | deliberate deviation ADR-033: same text with the userinfo password and credential query values as `***`; the `%#v` is Go's for the masked URL. Tests `datasource::tests::analyze_errors_mask_credentials`, `redact::tests::*`, DSN corpus 0 mismatches (169 inputs in `tests/fixtures/dsn_adr033_expected.jsonl`, from the Go probe); front door identical to Go's output for the masked DSN; no app case affected |
+| drivers-clickhouse-rs | column.rs:132-187 (P8 OPEN part, W12-sql row) | values of the self-describing `Dynamic` / `JSON` / `QBit` / `SharedVariant` types are not decoded (an error naming the type) | WAIVED under D13 (individually justified, orchestrator decision under existing user rules): unreachable through tbls. tbls' four ClickHouse metadata queries read only 29 `system.*` columns, typed `String` (22), `UInt8` (4), `Array(String)` (2) and `UUID` (1) on real ClickHouse; no query reads user table data, so no block with these types reaches the decoder from a ClickHouse server. Recorded in `obligations-review.md` (D13 section) |
+
+The other datasource-rs class F rows of the inventory (datasource.rs:369, 549, 672, 775) were
+implemented by P12 (lines above); this package changed only error texts. Nothing in T4 needs
+user approval. Harness expectations changed deliberately: the 169 DSN-corpus inputs above
+(listed in the fixture); rows of other harnesses that now differ from Go by the mask only are
+listed in ADR-033 (`sql_adv_w12.py` `my_no_db`).

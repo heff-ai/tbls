@@ -767,3 +767,15 @@ cloud drivers, and how to render Graphviz byte for byte
   `tests/fixtures/generator/record.py.txt` until Go's arrival order is its invocation order).
   (3) ADR-026 also records the idle-connection log line quoting fewer stray bytes than Go.
   Nothing open for the user from T3.
+- T4 pre-lift audit items (2026-12-13; ledger "T4", ADR-033): (1) datasource-rs masks
+  credentials in every `analyze` error (`src/redact.rs`): `invalid DSN: parse <url> -> %#v` and
+  `net/url`'s `parse "<url>": ...` print the userinfo password and credential query values as
+  `***`; the `%#v` is Go's own for the masked URL (`DSN:"host=h password=*** user=u"`). DSN
+  corpus 0 mismatches with 169 inputs expected masked (`tests/fixtures/dsn_adr033_expected.jsonl`,
+  regenerate with `generator/adr033_gen.py.txt`); no app case is affected; `sql_adv_w12.py`
+  `my_no_db` now differs from Go by the mask only (approved). The databricks driver's own
+  `invalid DSN: invalid format: parse "https://token:..."` texts are not masked yet (owner of
+  drivers-databricks-rs). (2) ClickHouse `Dynamic`/`JSON`/`QBit`/`SharedVariant` value decoding
+  waived under D13 (unreachable: tbls' four metadata queries read 29 `system.*` columns typed
+  String/UInt8/Array(String)/UUID), recorded in the ledger and `research/obligations-review.md`
+  "D13". Both items of the W12-sql "open for the user" note are closed.
