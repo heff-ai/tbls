@@ -3,6 +3,66 @@
 Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
 [DECISIONS.md](DECISIONS.md) (ADR-005 replay environment, ADR-008 hand-written crates).
 
+## Standalone binary (app lift, 2026-12-13)
+
+`rust/app` is now tbls in pure Rust: one binary, no Go original behind it (see
+[app/README.md](app/README.md)). The lift was done by hand (the steps of `rust-anything app
+lift`; the tool refuses a hand-written `main.rs`: it asks for `original::report_fallbacks()`
+to be removed and then for the build to report its fallbacks, which cannot both hold):
+
+- Removed: `app/src/original.rs` (the Go runner, `RUST_ANYTHING_FALLBACK_LOG`/`_JOURNAL`),
+  `app/src/cli.rs` and the `clap` pre-parser (it only routed; cobra-rs parses every argv),
+  the kill switches `RUST_ANYTHING_MODE=old` and `RUST_ANYTHING_UNIT_CMD=original`, and
+  `units/cmd.rs` `unanswered` with its `TBLS_RUST_NO_FALLBACK` switch (the probes that still
+  set the variable are unaffected: it is ignored). Every stop without an answer is now
+  `internal_error` (`tbls: internal error: <reason>` on stderr, exit 1); a recorded Go crash
+  (D7, ADR-024) still prints Go's first panic line, exit 2.
+- Renamed: `cmd_rs::answer::Fail::Decline` -> `Fail::Internal` (`decline()` -> `internal()`),
+  `cobra_rs::Outcome::Decline` -> `Outcome::Internal` (the probe prints `INTERNAL:`), and the
+  never-produced `Unsupported` variants of the crates that record no crash -> `Internal`:
+  `gonet::Error`, `gonet::dns::LookupError`, `gohttp::Error` (`is_internal()`), gohttp's
+  `VErr`, `azidentity::Error`, `gosys::user::UserError`, `gosys::osfile::FileError`,
+  `goexec::Error`, `goexec::StartError` (Display `internal error: ...`). The crash carriers
+  keep `Unsupported` (`schema_rs::Error`, `datasource_rs::Error`, and the crates that call
+  `godiag::crash`: awscore, gcpauth, goyaml, gotemplate, config-rs, tbls-expr, bq,
+  snowflake, ...): the front door prints the recorded crash, or the internal error.
+- Check: `rust/app/tests/no_fallback.rs` (`cargo test` in `rust/app`) fails if
+  `src/original.rs` comes back, or if any `src/**/*.rs` under `rust/` (outside `vendor/`)
+  names a kill switch, `original::`, `Fail::Decline`/`Outcome::Decline`/`decline(`, or an
+  `Unsupported(` variant in the renamed crates.
+- Not converted: `cmdutil-rs` and `ddl-rs` are still bridge crates (`cdylib`, Go bindings in
+  `go/`) used for `rust-anything diff`/`gate` against Go; the app compiles only their
+  `port.rs` (`#[path]` in cmd-rs), so the binary links no bridge or FFI. There is no
+  `rust/app/tests/app_cases.rs` (trycmd): the cases need the replay environment (ADR-005:
+  fresh copies, database containers); `rust-anything app replay . --build <binary>` is the
+  check.
+- Release build: `cargo build --release` in `rust/app` (`[profile.release] strip =
+  "symbols"`). Sizes 2026-12-13: Linux x86_64 37.6 MB (glibc dynamic: libc, libm, libgcc_s),
+  windows-gnu 42.5 MB (system DLLs only); Go's `-s -w` builds are 100.6 MB (linux, static)
+  and 101.9 MB (windows).
+- Standalone verification 2026-12-13: a copy of the repository without `./tbls` and with no
+  Go toolchain on `PATH` replays 738/738 against the release binary under
+  `strace -f -e trace=execve`: the only programs executed are the binary itself and the
+  recorded external driver/subcommand scripts (`testdata/bin/tbls-driver-foodb`,
+  `tbls-echo`, which run `cat`/`dirname`); nothing named `go` or `tbls` other than it.
+- Windows under Wine (`rust/scripts/wine_compare.py GO_EXE RUST_EXE SCRATCH`): Go's
+  `.goreleaser/windows.yml` build vs the Rust windows-gnu build, 41 command lines (version,
+  help, completion, out in every format, ls, doc with and without ER images, lint, diff,
+  coverage, error cases): 36 identical; the other 5 are approved deviations only (SVG bytes,
+  ADR-009/ADR-013, identical to each side's Linux output; xlsx relationship ids, ADR-028:
+  Go's Windows build takes excl's clock-based ids, contents equal after renumbering). Found
+  and fixed: `diff` with a missing doc directory said ERROR_PATH_NOT_FOUND (FindFirstFileW)
+  where Go's `os.ReadDir` says ERROR_FILE_NOT_FOUND (CreateFileW with
+  FILE_FLAG_BACKUP_SEMANTICS), and a doc path that is a file now gives Go 1.27's
+  `open <path>: ENOTDIR` (`output-md-rs/src/gofs.rs`). Note: `/usr/local/go/src` is an older
+  Go tree than the toolchain that builds `./tbls` (`go env GOROOT` =
+  `~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3...`); read Go sources there.
+- Wine here: Ubuntu's wine 9.0 aborted with `free(): invalid pointer` because
+  `/run/user/0` did not exist (it then falls back to a server directory in the prefix and
+  frees a bad pointer). `mkdir -m 700 /run/user/0`, a fresh `WINEPREFIX`, then
+  `/usr/lib/wine/wine64 wineboot -u` (no X server needed for console programs; there is no
+  `wine64` on `PATH`, use the full path). After a container restart, recreate `/run/user/0`.
+
 ## Where the port stands (2026-12-10)
 
 - Recording: 545 CLI cases in [app-cases/](app-cases/) (inputs from

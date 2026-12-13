@@ -51,9 +51,12 @@ CI is out of scope (the user's amendment to D11): the runs here stand in for it,
 native Linux tests and `cargo check`/`clippy` for the darwin and windows targets. The native
 tests of `osfile` (`read_file` texts for a missing file, a directory and a NUL byte;
 long-path prefixes) and `user` (`getpwuid_r` on darwin, `GetUserNameExW` on windows) have
-not run on macOS or windows: the `wine` 9.0 installed here aborts at start-up
-(`free(): invalid pointer`), so there is no emulated windows run either. They are on the
-list below.
+not run on macOS or windows. They are on the list below. (Wine: the `wine` 9.0 installed here
+aborted at start-up with `free(): invalid pointer` only because `/run/user/0` was missing; with
+it created, Go's and the Rust windows binaries run under `/usr/lib/wine/wine64`, see
+`rust/scripts/wine_compare.py` and the HANDOFF section "Standalone binary". Wine's results
+are evidence, not a substitute for a real Windows run: Wine has its own FormatMessage texts
+and file-system semantics.)
 
 ## Needs a real machine (not verifiable here)
 

@@ -939,9 +939,7 @@ fn read_certificate(path: &str) -> Result<Vec<u8>> {
     // `os.ReadFile` with the running OS's `*PathError` texts (`gosys`).
     let read = |p: &str| {
         gosys::osfile::read_file(p).map_err(|e| match e {
-            gosys::osfile::FileError::Go(t) | gosys::osfile::FileError::Internal(t) => {
-                Error::Go(t)
-            }
+            gosys::osfile::FileError::Go(t) | gosys::osfile::FileError::Internal(t) => Error::Go(t),
         })
     };
     match ext.as_str() {

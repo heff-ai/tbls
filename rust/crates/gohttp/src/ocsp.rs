@@ -1333,7 +1333,8 @@ pub fn parse_response_for_cert(
                 return Err(malformed_der());
             }
             let mut x = Reader::new(t.content);
-            let ty = oid_field(&x.expect(0x06).ok_or_else(malformed_der)?).ok_or_else(malformed_der)?;
+            let ty =
+                oid_field(&x.expect(0x06).ok_or_else(malformed_der)?).ok_or_else(malformed_der)?;
             let body = x.expect(0x04).ok_or_else(malformed_der)?.content;
             (Some(ty), body)
         }
@@ -1356,7 +1357,8 @@ pub fn parse_response_for_cert(
     let basic = top.expect(0x30).ok_or_else(malformed_der)?;
     let mut br = Reader::new(basic.content);
     let tbs = br.expect(0x30).ok_or_else(malformed_der)?;
-    let sig_alg = algorithm_identifier(&br.tlv().ok_or_else(malformed_der)?).ok_or_else(malformed_der)?;
+    let sig_alg =
+        algorithm_identifier(&br.tlv().ok_or_else(malformed_der)?).ok_or_else(malformed_der)?;
     let sig_t = br.expect(0x03).ok_or_else(malformed_der)?;
     let signature = bit_string(sig_t.content).ok_or_else(malformed_der)?;
     let mut certs: Vec<Tlv<'_>> = Vec::new();

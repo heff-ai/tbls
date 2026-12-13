@@ -114,14 +114,9 @@ fn coverage_like_the_go_binary() {
             failed += 1;
         }
     }
-    // config-rs declines go-yaml's duplicate-key message (testdata/spanner_tbls.yml); the
-    // front door sends those to the original.
-    assert!(
-        declined.iter().all(|d| d.contains("spanner_tbls.yml")
-            && d.ends_with(
-                "YAML decode error (go-yaml message not reproduced): duplicate map key"
-            )),
-        "declined: {declined:#?}"
-    );
-    assert_eq!((ok, failed, declined.len()), (1213, 1295, 88));
+    // Every case is answered as Go answers it (the 88 cases of testdata/spanner_tbls.yml with
+    // go-yaml's duplicate-key message included, since config-rs reproduces it); after the app
+    // lift there is no original to send a case to.
+    assert!(declined.is_empty(), "internal errors: {declined:#?}");
+    assert_eq!((ok, failed), (1213, 1383));
 }

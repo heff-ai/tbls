@@ -1120,3 +1120,17 @@ listed in ADR-033 (`sql_adv_w12.py` `my_no_db`).
 | cobra-rs | cli.rs `create_and_write` | `completion -o`: deferred `o.Close()` failure prints `<err>\n` on stderr, exit 1 (cmd/completion.go:74-78) | DONE, same proof |
 | crates/gosys | osfile.rs `close`, winapi.rs `close_handle` | `(*os.File).Close`'s system call (close(2) once; CloseHandle) | DONE (libc now a unix dependency of gosys: OS binding) |
 | (environment) | datasource.go:287, gviz.go:105, md.go:138, md.go:321 | open-after-stat failure, getwd failure | identical to Go under simulation (`env_faults.py`: unix socket, removed cwd) |
+
+## W12-lift: app lift and standalone verification (rust/app, cmd-rs, cobra-rs, output-md-rs; renames in gonet/gohttp/azidentity/gosys/goexec; 2026-12-13)
+
+The Go fallback is gone (HANDOFF "Standalone binary"): `app/src/original.rs`, the kill
+switches and `unanswered` are deleted; the decline vocabulary is renamed to `Internal`;
+`app/tests/no_fallback.rs` guards it. Replay without Go: 738/738 (release binary, scratch copy
+without `./tbls`, no Go on `PATH`, `strace -f -e trace=execve`: only the binary and the
+recorded external driver/subcommand scripts ran). Windows under Wine (`scripts/wine_compare.py`,
+Go's goreleaser windows build vs the Rust windows-gnu build): 41 command lines, 36 identical,
+5 approved deviations only (ADR-009/013 SVG bytes, ADR-028 xlsx relationship ids).
+
+| crate | file:line | Go behaviour | status |
+|---|---|---|---|
+| output-md-rs | gofs.rs `read_dir_names` (windows; found by the Wine comparison) | `os.ReadDir` opens with `syscall.Open(O_RDONLY\|O_DIRECTORY)` = CreateFileW(FILE_FLAG_BACKUP_SEMANTICS): a missing doc directory is `open <path>: ERROR_FILE_NOT_FOUND`; a regular file is `open <path>: ENOTDIR` (= ERROR_PATH_NOT_FOUND) | fixed: CreateFileW with FILE_FLAG_BACKUP_SEMANTICS first, then the directory check (was FindFirstFileW's ERROR_PATH_NOT_FOUND for both) — `wine_compare.py` `diff-none`, `diff-docpath-is-file` identical to Go under Wine; needs a real Windows run (gosys README list) |
