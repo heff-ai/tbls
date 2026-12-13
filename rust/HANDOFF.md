@@ -600,6 +600,7 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   `tls-unique` for the rustls (trustservercertificate) setups (`drivers-mssql-rs/src/cbt.rs`,
   proved against crypto/tls `TLSUnique`); the verifying setups still error until crates/gohttp
   exposes the master secret (key-log hook). Always Encrypted decrypt errors use Go's texts.
+- P3 verifier (2026-12-13): output-gviz-rs draws PNG/JPG ER diagrams above usvg's 1,000,000-node limit in parts (same pixels) and writes Go's 0x0 JPEG / empty PNG for an empty page (`pad=0` template) instead of failing; ledger "P3 verifier". Cross-package P3 items (`note_non_nil_slices` calls in cmd-rs/datasource-rs) still open.
 
 ## Open questions for the user
 

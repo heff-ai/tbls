@@ -548,6 +548,18 @@ regenerated corpus exposed 78 cases where the port now answered differently from
 
 NEEDS USER APPROVAL: none.
 
+### P3 verifier (wave 11, 2026-12-13)
+
+Two sites where Go succeeds and the port failed, found by the verifier (render.rs) and fixed:
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| output-gviz-rs | render.rs:217 (rasterizing the SVG; re-checked) | PNG/JPG ER drawing of more than 1,000,000 XML nodes (usvg's `NodesLimitReached`; cairo has no limit): very large schemas | implemented: `svg_trees` cuts the document between siblings (ancestor tags kept) and draws the parts in order onto one pixmap + `render::part_tests::{parts_draw_what_the_whole_draws,a_drawing_over_usvg_node_limit_is_drawn}` (same pixels) |
+| output-gviz-rs | render.rs:217 (re-checked) | empty page (template `digraph g { pad=0 }`, also with `dpi`): Go writes a 0x0 JPEG (591 bytes) per table, exit 0; the port failed with `SVG has an invalid size` | implemented: Go's frame (`src/go_empty.jpg`), empty PNG files + `render::part_tests::an_empty_page_is_what_go_writes`; front door vs `./tbls doc` on the testdb: same stdout, exit 0, identical table JPEGs |
+| output-gviz-rs | (G) | same with png: go-graphviz writes empty files, then fails at the 17th render with `failed to read wasm memory: (ptr, size) = ...` (wasm memory corruption) | deterministic: empty files for every image, exit 0 (as Go for up to 16 images) |
+
+NEEDS USER APPROVAL: none.
+
 ## P9: MongoDB + DynamoDB (drivers-mongodb-rs, drivers-dynamo-rs; wave 11, 2026-12-13)
 
 Class F rows of decline-inventory.json and further sites where Go succeeds. Proof: Go

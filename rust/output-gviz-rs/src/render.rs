@@ -790,7 +790,10 @@ mod part_tests {
         assert_eq!(whole.len(), 1);
         let parts = svg_trees(&svg, &opt, 12).unwrap();
         assert!(parts.len() > 5, "{}", parts.len());
-        let (w, h) = (whole[0].size().width() as u32, whole[0].size().height() as u32);
+        let (w, h) = (
+            whole[0].size().width() as u32,
+            whole[0].size().height() as u32,
+        );
         for p in &parts {
             assert_eq!(p.size(), whole[0].size());
         }

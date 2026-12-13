@@ -1305,3 +1305,21 @@ for the user to decide:
    route all configurations through tlskit, or rustls-then-tlskit with a second connection.
 2. TLS 1.0/1.1 with a client certificate: upstream request, a vendored patch, or accept.
 
+
+## ADR-031: legacy TLS fallback, vendored tlskit client certificates, FTS5 version-row order (user decisions, 2026-12-13)
+
+1. **rustls first, tlskit only for cipher-suite incompatibility.** rustls stays the default. A
+   second connection with tlskit is made only when the rustls handshake failed because no
+   cipher suite / protocol version is shared (server alert or missing AEAD suites), never after
+   a certificate, hostname, authentication or other security failure. The retry keeps every
+   configured setting (minimum and maximum version, roots, server name, client certificate,
+   FIPS); TLS 1.0/1.1 are offered only when the configuration permits them, as Go does. Go
+   connects to TLS-1.2-CBC-only servers with default settings; this makes Rust do the same.
+2. **Vendored tlskit patch for client certificates over TLS 1.0/1.1** (`rust/vendor/tlskit`):
+   narrowly scoped, pure Rust, documented, tested against Go (client-certificate
+   authentication and certificate validation). No upstream submission as part of the migration.
+3. **FTS5 `%_config` views with conflicting `version` rows whose order SQLite's planner
+   decides:** Rust uses a deterministic, documented order (the order of a plain scan of the
+   view's rows as the evaluator produces them) instead of modelling the planner. Ordinary,
+   unambiguous configurations stay identical to Go and are verified. Deliberate, narrow
+   deviation.

@@ -1,4 +1,5 @@
-//! S2A client against Go's fake S2Av2 service (github.com/google/s2a-go v0.1.11
+//! S2A client (including S2A-issued client certificates, signed remotely during the
+//! handshake) against Go's fake S2Av2 service (github.com/google/s2a-go v0.1.11
 //! `internal/v2/fakes2av2`) and a Go TLS server, compared with Go's own S2A client
 //! (`s2a.NewS2ADialTLSContextFunc` on an `http.Transport`, as cloud.google.com/go/auth's
 //! HTTP transport uses it).
@@ -140,13 +141,13 @@ fn s2a_as_go() {
         "{go4}"
     );
     assert_eq!(rust_client(&p4.s2a, &url4, &env), go4);
-    // S2A with a client certificate: remote signing over the session (the protocol); the
-    // TLS handshake with it needs gohttp's remote-signing hook.
+    // S2A with a client certificate: the TLS handshake's signature is made by S2A over the
+    // session (gohttp's remote-key certificate); the server sees one client certificate.
     let p3 = probe_server(&bin, &certs, &[]);
-    assert_eq!(
-        go_client(&bin, &p3.s2a, &format!("https://{}/x", p3.tls)),
-        "OK 200 ok HTTP/2.0 1"
-    );
+    let url3 = format!("https://{}/x", p3.tls);
+    let go3 = go_client(&bin, &p3.s2a, &url3);
+    assert_eq!(go3, "OK 200 ok HTTP/2.0 1");
+    assert_eq!(rust_client(&p3.s2a, &url3, &env), go3);
     let cfg = s2a::client_config_for(
         &Options {
             address: p3.s2a.clone(),
@@ -180,8 +181,5 @@ fn s2a_as_go() {
         e,
         "failed to offload signing with private key to S2A: 3, invalid signature algorithm: S2A_SSL_SIGN_RSA_PKCS1_SHA384"
     );
-    assert_eq!(
-        cfg.tls_config(&[]).unwrap_err(),
-        s2a::REMOTE_KEY_NOT_IMPLEMENTED
-    );
+    assert_eq!(cfg.tls_config(&[]).unwrap().certificates.len(), 1);
 }

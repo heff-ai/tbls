@@ -68,6 +68,14 @@ template Go cannot parse). Everything else is Go's result:
 - Write errors are Go's `write <path>: <errno>` / the errno text; a JPEG of 65,536 pixels or
   more per side is image/jpeg's `jpeg: image is too large to encode`; a drawing larger than
   one pixmap is drawn in strips.
+- A drawing of more than usvg's 1,000,000 XML nodes (the PNG/JPG ER diagram of a very large
+  schema; cairo has no such limit) is cut between sibling elements into parts that keep
+  their ancestors' tags and drawn one after the other onto the same pixmap: the same pixels
+  (`render::part_tests`).
+- An empty page (a template drawing an empty graph with `pad=0`): Go's 0x0 JPEG
+  (image/jpeg frame, no scan data, `src/go_empty.jpg`) and an empty PNG file, exit 0. Go's
+  go-graphviz fails from about the 17th empty PNG in one run with `failed to read wasm
+  memory: ...` (wasm memory corruption, class G): the port keeps writing empty files.
 - A template that changes the schema in place (output-rs) changes the later images and
   their file names: each image reads `output_rs::tmpl::current(s)`, as Go re-reads
   `s.Tables[i]`.

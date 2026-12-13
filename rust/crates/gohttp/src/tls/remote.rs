@@ -390,6 +390,16 @@ mod tests {
     }
 
     #[test]
+    fn tls13_schemes_as_rustls() {
+        use SignatureScheme as S;
+        assert!(tls13_scheme(S::RSA_PSS_SHA256) && tls13_scheme(S::ED25519));
+        // A scheme rustls does not know (ML-DSA, offered by Go 1.27 servers) stays in a
+        // TLS 1.3 list.
+        assert!(tls13_scheme(S::from(0x0905)));
+        assert!(!tls13_scheme(S::RSA_PKCS1_SHA256) && !tls13_scheme(S::ECDSA_SHA1_Legacy));
+    }
+
+    #[test]
     fn digests_passed() {
         let got = Arc::new(std::sync::Mutex::new(Vec::new()));
         let g2 = got.clone();
