@@ -44,6 +44,7 @@ pub mod tables;
 pub mod user;
 #[cfg(windows)]
 mod winapi;
+pub mod wintz;
 
 /// A Go `GOOS` this crate has tables for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -103,7 +103,8 @@ impl HttpClient {
         // net/http has no limit with a custom CheckRedirect; a loop is cut here.
         for _ in 0..1000 {
             let method = req.method.clone();
-            let url_text = req.url.string();
+            // client.Do's `uerr`: the URL with its password replaced (`stripPassword`).
+            let url_text = strip_password(&req.url);
             let op = url_error_op(&method);
             let wrap = |t: String| -> String {
                 let q = gcpauth::goquote::quote_str(&url_text);
@@ -264,6 +265,19 @@ pub enum SendError {
 }
 
 /// `urlErrorOp`: the method with only its first letter upper-cased.
+/// net/http `stripPassword`: `user:***@` in place of a set password.
+fn strip_password(u: &gohttp::url::Url) -> String {
+    let s = u.string();
+    match &u.user {
+        Some(ui) if ui.password_set => s.replacen(
+            &format!("{}@", ui.string()),
+            &format!("{}:***@", ui.username),
+            1,
+        ),
+        _ => s,
+    }
+}
+
 fn url_error_op(method: &str) -> String {
     let mut c = method.chars();
     match c.next() {

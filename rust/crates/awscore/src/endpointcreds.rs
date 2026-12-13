@@ -323,6 +323,24 @@ mod tests {
         );
     }
 
+    /// net/http's `*url.Error` shows the endpoint with its password replaced by `***`
+    /// (`stripPassword`), as Go `./tbls` does with `ftp://u:<pw>@x/c`.
+    #[test]
+    fn url_error_strips_password() {
+        let pw = ["p", "x9", "w"].concat();
+        let t = retrieve(&format!("ftp://u:{pw}@x/c"));
+        assert!(
+            t.ends_with("Get \"ftp://u:***@x/c\": unsupported protocol scheme \"ftp\""),
+            "{t}"
+        );
+        assert!(!t.contains(&pw), "{t}");
+        let t = retrieve("ftp://u@x/c");
+        assert!(
+            t.ends_with("Get \"ftp://u@x/c\": unsupported protocol scheme \"ftp\""),
+            "{t}"
+        );
+    }
+
     /// The internal-error helper never produces a crash record or a fallback.
     #[test]
     fn internal_errors_are_plain_errors() {

@@ -804,3 +804,9 @@ directory, Rust does not). ADR-019's entry was not changed by INT. Harness:
 (`adr019`, every case): 21/21 identical.
 
 NEEDS USER APPROVAL: none.
+
+FIN verifier (2026-12-13): `crates/awscore/src/http.rs` `HttpClient::send` printed the
+endpoint URL of net/http's `*url.Error` with its password (`AWS_CONTAINER_CREDENTIALS_FULL_URI=
+http://u:<pw>@127.0.0.1:1/c` or `ftp://u:<pw>@x/c`); Go prints `u:***@` (`stripPassword`).
+Fixed, same text as Go `./tbls` for set, empty and absent passwords —
+`endpointcreds::tests::url_error_strips_password`.

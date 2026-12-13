@@ -672,7 +672,8 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   (`cmd-rs golog::init`): per ADR-019 the cache directory and WARN line happen only in the
   Snowflake driver (`Db::open`); this closes the "cache-dir creation for non-Snowflake commands"
   open item above as a deliberate deviation. `w11_int_probe.py` compares against Go without
-  those side effects (21/21).
+  those side effects (21/21). Verifier: awscore's `*url.Error` texts now hide the endpoint
+  password as Go's `stripPassword` does (`u:***@`; `url_error_strips_password`).
 
 ## Open questions for the user
 

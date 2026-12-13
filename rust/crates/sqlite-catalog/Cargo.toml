@@ -12,6 +12,11 @@ name = "sqlite_catalog"
 
 [dependencies]
 
+# The system time zone that the Windows C runtime's localtime reads (GetTimeZoneInformation,
+# unsafe confined to gosys::wintz; OS bindings only, ADR-011).
+[target.'cfg(windows)'.dependencies]
+gosys = { path = "../gosys" }
+
 [dev-dependencies]
 serde_json = "1"
 
