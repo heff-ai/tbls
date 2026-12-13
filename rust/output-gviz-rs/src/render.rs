@@ -714,7 +714,10 @@ fn after_graph_line(dot: &[u8]) -> &[u8] {
                 continue;
             }
             b'/' if dot.get(i + 1) == Some(&b'*') => {
-                i = match dot.get(i + 2..).and_then(|r| r.windows(2).position(|w| w == b"*/")) {
+                i = match dot
+                    .get(i + 2..)
+                    .and_then(|r| r.windows(2).position(|w| w == b"*/"))
+                {
                     Some(k) => i + 2 + k + 2,
                     None => dot.len(),
                 };
@@ -737,7 +740,10 @@ fn after_graph_line(dot: &[u8]) -> &[u8] {
                 depth -= 1;
                 if depth == 0 {
                     let rest = dot.get(i + 1..).unwrap_or_default();
-                    let end = rest.iter().position(|&d| d == b'\n').map_or(rest.len(), |k| k + 1);
+                    let end = rest
+                        .iter()
+                        .position(|&d| d == b'\n')
+                        .map_or(rest.len(), |k| k + 1);
                     return rest.get(..end).unwrap_or_default();
                 }
             }
@@ -967,6 +973,7 @@ mod part_tests {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod lexer_carry_tests {
     use super::{ImageFormat, LEXER_CARRY, after_graph_line, render_go};
 
@@ -999,7 +1006,10 @@ mod lexer_carry_tests {
         ok("digraph g { a -> b; }");
         assert_eq!(err(bad), "syntax error in line 1 near 'Quoted'\n");
         ok("digraph g {\n a;\n} b -> c\n");
-        assert_eq!(err("digraph g { a -> b; }"), "syntax error in line 1 near 'b'\n");
+        assert_eq!(
+            err("digraph g { a -> b; }"),
+            "syntax error in line 1 near 'b'\n"
+        );
     }
 
     #[test]
@@ -1007,7 +1017,10 @@ mod lexer_carry_tests {
         assert_eq!(after_graph_line(b"digraph g {\n a;\n}\n\n"), b"\n");
         assert_eq!(after_graph_line(b"digraph g { a; } "), b" ");
         assert_eq!(after_graph_line(b"digraph g { a; }"), b"");
-        assert_eq!(after_graph_line(b"digraph g { subgraph s { a } } x\ny\n"), b" x\n");
+        assert_eq!(
+            after_graph_line(b"digraph g { subgraph s { a } } x\ny\n"),
+            b" x\n"
+        );
         assert_eq!(
             after_graph_line(b"digraph \"}\" { a [label=<<b>}</b>>]; /* } */ // }\n}\t\n"),
             b"\t\n"
