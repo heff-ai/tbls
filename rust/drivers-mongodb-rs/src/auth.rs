@@ -392,6 +392,7 @@ fn oidc(send: &mut Send<'_>, cred: &Credential) -> Result<()> {
                 &uri,
                 &[("Metadata", "true"), ("Accept", "application/json")],
                 "Azure",
+                true,
             )?;
             azure_token(&body, read_err)
                 .map_err(|e| prefixed("failed parsing result from Azure Identity Provider", e))?
@@ -408,7 +409,7 @@ fn oidc(send: &mut Send<'_>, cred: &Credential) -> Result<()> {
                 "http://metadata/computeMetadata/v1/instance/service-accounts/default/identity?audience={}",
                 gohttp::url::query_escape(r)
             );
-            let (body, read_err) = idp_get(&uri, &[("Metadata-Flavor", "Google")], "GCP")?;
+            let (body, read_err) = idp_get(&uri, &[("Metadata-Flavor", "Google")], "GCP", false)?;
             if let Some(e) = read_err {
                 return Err(prefixed(
                     "failed parsing reading response from GCP Identity Provider",
@@ -440,6 +441,7 @@ fn idp_get(
     uri: &str,
     headers: &[(&str, &str)],
     who: &str,
+    json: bool,
 ) -> Result<(Vec<u8>, Option<Error>)> {
     let g = crate::options::from_gohttp;
     let mut req = gohttp::http::Request::new("GET", uri, None).map_err(|e| {
@@ -465,18 +467,28 @@ fn idp_get(
             resp.status_code
         )));
     }
-    Ok(read_body(&mut resp.body))
+    Ok(read_body(&mut resp.body, json))
 }
 
-/// Read a response body to its end: the bytes read before an error, and the error.
-pub(crate) fn read_body(body: &mut gohttp::http::Body) -> (Vec<u8>, Option<Error>) {
+/// Read a response body to its end (`json`: only until its first JSON value is complete or
+/// malformed, as `json.NewDecoder(body).Decode` stops reading): the bytes read before an
+/// error, and the error.
+pub(crate) fn read_body(body: &mut gohttp::http::Body, json: bool) -> (Vec<u8>, Option<Error>) {
     use std::io::Read;
     let mut out = Vec::new();
     let mut buf = [0u8; 8192];
     loop {
         match body.read(&mut buf) {
             Ok(0) => return (out, None),
-            Ok(n) => out.extend_from_slice(buf.get(..n).unwrap_or_default()),
+            Ok(n) => {
+                out.extend_from_slice(buf.get(..n).unwrap_or_default());
+                if json {
+                    match gcpauth::gojson::decoder_first_value(&out) {
+                        Err(t) if t == "unexpected EOF" || t == "EOF" => {}
+                        _ => return (out, None),
+                    }
+                }
+            }
             Err(e) => {
                 return (
                     out,

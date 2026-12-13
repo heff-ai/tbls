@@ -46,8 +46,13 @@ type Rec struct {
 var syncMapRe = regexp.MustCompile(`\{\{\} \{\{\{\} \d+\} \{\d+ \d+\} \{\[\] \{\} 0x[0-9a-f]+\} 0x[0-9a-f]+ 0x[0-9a-f]+ \d+\}\}`)
 var ptrRe = regexp.MustCompile(`\b(0x[0-9a-f]{10,12}|2[0-9a-f]{11})\b`)
 
+// %d of a pointer: the address in decimal (0x2000_0000_0000..0x2fff_ffff_ffff); the port
+// prints 824633786368 (0xc000010000).
+var decPtrRe = regexp.MustCompile(`\b(3[5-9]|4[0-9]|5[0-2])[0-9]{12}\b`)
+
 func normalize(b []byte) []byte {
 	b = syncMapRe.ReplaceAll(b, []byte("0xc000010000"))
+	b = decPtrRe.ReplaceAll(b, []byte("824633786368"))
 	return ptrRe.ReplaceAllFunc(b, func(m []byte) []byte {
 		if bytes.HasPrefix(m, []byte("0x")) {
 			return []byte("0xc000010000")

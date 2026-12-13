@@ -115,9 +115,13 @@ pub struct Engine<'a> {
     rng: Cell<u64>,
     /// Bindings of recursive CTE cursors to the current queue row.
     recursive: RefCell<HashMap<i32, Vec<SrcRow>>>,
+    /// A cap on the rows of the recursive CTE read through this cursor.
+    cte_cap: Cell<Option<(i32, usize)>>,
+    /// The capped CTE had more rows.
+    cte_truncated: Cell<bool>,
 }
 
-const BUDGET: u64 = 20_000_000;
+const BUDGET: u64 = 4_000_000;
 
 impl<'a> Engine<'a> {
     pub fn new(src: &'a dyn Source, arena: &'a [Table]) -> Engine<'a> {
@@ -129,6 +133,8 @@ impl<'a> Engine<'a> {
             budget: Cell::new(0),
             rng: Cell::new(0x2545_f491_4f6c_dd1d),
             recursive: RefCell::new(HashMap::new()),
+            cte_cap: Cell::new(None),
+            cte_truncated: Cell::new(false),
         }
     }
 
@@ -363,6 +369,51 @@ impl<'a> Engine<'a> {
     /// One SELECT of a compound (or a simple SELECT, with its ORDER BY and LIMIT when
     /// `own_order`).
     fn select_core(&self, s: &Select, outer: &Cx, own_order: bool) -> Result<Rows, Error> {
+        // `SELECT ... FROM <recursive CTE> LIMIT n`: SQLite runs the CTE as a co-routine and
+        // stops when the LIMIT is reached (an endless CTE is fine); evaluate the CTE with a
+        // growing cap on its rows until the result no longer depends on the cap.
+        if own_order
+            && s.order_by.is_none()
+            && s.group_by.is_none()
+            && s.flags & (sf::AGGREGATE | sf::DISTINCT) == 0
+            && !s.distinct
+            && s.src.len() == 1
+            && self.cte_cap.get().is_none()
+            && let Some(limit) = &s.limit
+            && let Some(it) = s.src.first()
+            && it.subquery.as_deref().is_some_and(is_recursive_cte)
+            && s.elist.iter().all(|i| {
+                let mut w = Vec::new();
+                collect_windows(&i.expr, &mut w);
+                w.is_empty()
+            })
+        {
+            let mut cx = outer.with_frames(&[]);
+            let lim = self.expr(limit, &mut cx)?.as_int();
+            if lim >= 0 {
+                let mut cap = 16usize;
+                loop {
+                    self.cte_cap.set(Some((it.cursor, cap)));
+                    self.cte_truncated.set(false);
+                    let r = self.select_core_inner(s, outer, own_order);
+                    self.cte_cap.set(None);
+                    let r = r?;
+                    if !self.cte_truncated.get() || r.rows.len() as i64 >= lim {
+                        return Ok(r);
+                    }
+                    cap = cap.saturating_mul(4);
+                    if cap as u64 > BUDGET {
+                        return Err(unsupported(
+                            "the statement produces more rows than the evaluator's budget",
+                        ));
+                    }
+                }
+            }
+        }
+        self.select_core_inner(s, outer, own_order)
+    }
+
+    fn select_core_inner(&self, s: &Select, outer: &Cx, own_order: bool) -> Result<Rows, Error> {
         // 1. FROM and WHERE.
         let (combos, mut ordered, mut alts) = self.from_where(s, outer)?;
         self.spend(combos.len() as u64)?;
@@ -477,11 +528,20 @@ impl<'a> Engine<'a> {
         } else {
             rows_out = out.into_iter().map(|(_, r)| r).collect();
         }
+        // Other join orders carry through a plain projection only.
+        let plain = !is_agg
+            && win_exprs.is_empty()
+            && !(s.distinct || s.flags & sf::DISTINCT != 0)
+            && ob.is_empty()
+            && (s.limit.is_none() || !own_order);
+        if !plain || ordered {
+            alts.clear();
+        }
         let mut rows = Rows {
             rows: std::mem::take(&mut rows_out),
             ordered,
- alts: Vec::new(),
-};
+            alts,
+        };
         if own_order {
             self.apply_limit(s, outer, &mut rows)?;
         }
@@ -729,7 +789,11 @@ impl<'a> Engine<'a> {
         }
         if let Some(sub) = &it.subquery {
             if is_recursive_cte(sub) {
-                let r = self.recursive_cte(sub, cx)?;
+                let cap = match self.cte_cap.get() {
+                    Some((c, n)) if c == it.cursor => Some(n),
+                    _ => None,
+                };
+                let r = self.recursive_cte(sub, cx, cap)?;
                 return Ok((
                     r.rows.into_iter().map(|row| (0, Rc::new(row))).collect(),
                     r.ordered,
@@ -992,7 +1056,7 @@ impl<'a> Engine<'a> {
     }
 
     /// `generateWithRecursiveQuery`.
-    fn recursive_cte(&self, s: &Select, outer: &Cx) -> Result<Rows, Error> {
+    fn recursive_cte(&self, s: &Select, outer: &Cx, cap: Option<usize>) -> Result<Rows, Error> {
         // The recursive terms are the rightmost SELECTs with SF_RECURSIVE.
         let mut rec: Vec<&Select> = Vec::new();
         let mut p = Some(s);
@@ -1056,6 +1120,10 @@ impl<'a> Engine<'a> {
         let mut out: Vec<Vec<V>> = Vec::new();
         while let Some(row) = queue.pop_front() {
             if limit.is_some_and(|l| l >= 0 && out.len() as i64 >= l) {
+                break;
+            }
+            if cap.is_some_and(|c| out.len() >= c) {
+                self.cte_truncated.set(true);
                 break;
             }
             self.spend(1)?;

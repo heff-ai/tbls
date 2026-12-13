@@ -21,7 +21,18 @@ pub trait RowReader {
     /// Run `SELECT <cols> FROM 'main'.'<table>'` over a view or virtual table: None when the
     /// statement fails (to prepare or to run), else its rows and whether their order is the
     /// one SQLite must produce. `Unsupported` when the result cannot be known to be SQLite's.
-    fn query(&self, table: &Table, cols: &[&str]) -> Result<Option<(Vec<Vec<Value>>, bool)>, Error>;
+    fn query(&self, table: &Table, cols: &[&str]) -> Result<Option<QueryRows>, Error>;
+}
+
+/// The rows of a statement run inside a module constructor.
+#[derive(Debug, Clone)]
+pub struct QueryRows {
+    pub rows: Vec<Vec<Value>>,
+    /// The order of `rows` is the one SQLite must produce.
+    pub ordered: bool,
+    /// Otherwise, when known: every order SQLite's query planner may produce (permutations of
+    /// `rows`).
+    pub alts: Vec<Vec<usize>>,
 }
 
 /// What this crate cannot do inside a module constructor: read rows of a view or virtual
@@ -1032,7 +1043,7 @@ fn fts5(
     let Some(cfg) = schema.find_table(&cfg_name) else {
         return Err(ctor_failed(table));
     };
-    let (rows, ordered): (Vec<Vec<Value>>, bool) = match &cfg.kind {
+    let cfg_rows: QueryRows = match &cfg.kind {
         TabKind::Ordinary => {
             let (Some(k), Some(v)) = (col_or_rowid(cfg, "k"), col_or_rowid(cfg, "v")) else {
                 return Err(ctor_failed(table));
@@ -1048,7 +1059,11 @@ fn fts5(
                     vec![get(k), get(v)]
                 })
                 .collect();
-            (rows, true)
+            QueryRows {
+                rows,
+                ordered: true,
+                alts: Vec::new(),
+            }
         }
         // A view or a virtual table: SQLite runs the statement (ADR-029 point 2).
         _ => match reader.query(cfg, &["k", "v"])? {
@@ -1057,9 +1072,7 @@ fn fts5(
         },
     };
     // The last row whose key is `version` (sqlite3_stricmp of sqlite3_column_text) wins.
-    let mut version: i64 = 0;
-    let mut seen: Vec<i64> = Vec::new();
-    for row in rows {
+    let is_version = |row: &Vec<Value>| -> bool {
         let key = match row.first() {
             Some(Value::Text(t)) => Some(crate::text::to_go_bytes(t).into_owned()),
             Some(Value::Blob(b)) => Some(b.clone()),
@@ -1067,24 +1080,44 @@ fn fts5(
             Some(Value::Real(r)) => Some(crate::text::real_text(*r).into_bytes()),
             _ => None,
         };
-        let is_version = key.is_some_and(|k| {
+        key.is_some_and(|k| {
             let end = k.iter().position(|&c| c == 0).unwrap_or(k.len());
             k.get(..end).is_some_and(|k| k.eq_ignore_ascii_case(b"version"))
-        });
-        if is_version {
-            version = value_int(row.get(1).unwrap_or(&Value::Null));
-            if !seen.contains(&version) {
-                seen.push(version);
+        })
+    };
+    let last_version = |order: &mut dyn Iterator<Item = usize>| -> i64 {
+        let mut version: i64 = 0;
+        for i in order {
+            if let Some(row) = cfg_rows.rows.get(i)
+                && is_version(row)
+            {
+                version = value_int(row.get(1).unwrap_or(&Value::Null));
             }
         }
-    }
-    if seen.len() > 1 && !ordered {
-        return Err(unsupported(
-            M,
-            format!(
-                "{cfg_name} yields `version` rows with different values in an order SQLite's query planner chooses"
-            ),
-        ));
+        version
+    };
+    let version = last_version(&mut (0..cfg_rows.rows.len()));
+    if !cfg_rows.ordered {
+        // Every order the planner may choose must give the same answer: each known order, or
+        // (with no known set of orders) any order, i.e. all `version` rows agree.
+        let same = if cfg_rows.alts.is_empty() {
+            cfg_rows.rows
+                .iter()
+                .filter(|r| is_version(r))
+                .all(|r| value_int(r.get(1).unwrap_or(&Value::Null)) == version)
+        } else {
+            cfg_rows.alts
+                .iter()
+                .all(|a| last_version(&mut a.iter().copied()) == version)
+        };
+        if !same {
+            return Err(unsupported(
+                M,
+                format!(
+                    "{cfg_name} yields `version` rows with different values in an order SQLite's query planner chooses"
+                ),
+            ));
+        }
     }
     if version != 4 && version != 5 {
         return Err(module_error(format!(

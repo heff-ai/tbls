@@ -390,7 +390,7 @@ impl PagerRows<'_> {
         &self,
         table: &Table,
         cols: &[&str],
-    ) -> Result<Option<(Vec<Vec<Value>>, bool)>> {
+    ) -> Result<Option<vtab::QueryRows>> {
         let (arena, sel, names, vtab): (Vec<Table>, Option<ast::Select>, Vec<String>, bool) =
             match &table.kind {
                 TabKind::View { select, .. } => {
@@ -457,7 +457,11 @@ impl PagerRows<'_> {
                     .collect()
             })
             .collect();
-        Ok(Some((out, rows.ordered)))
+        Ok(Some(vtab::QueryRows {
+            rows: out,
+            ordered: rows.ordered,
+            alts: rows.alts,
+        }))
     }
 }
 
@@ -484,7 +488,7 @@ impl vtab::RowReader for PagerRows<'_> {
         }
     }
 
-    fn query(&self, table: &Table, cols: &[&str]) -> Result<Option<(Vec<Vec<Value>>, bool)>> {
+    fn query(&self, table: &Table, cols: &[&str]) -> Result<Option<vtab::QueryRows>> {
         self.query_table(table, cols)
     }
 
@@ -613,7 +617,7 @@ impl Database {
             let Some(t) = schema.find_table(name) else {
                 return Err(Error::Sqlite(format!("no such table: {name}")));
             };
-            reader.query_table(t, &[])
+            Ok(reader.query_table(t, &[])?.map(|q| (q.rows, q.ordered)))
         })
     }
 

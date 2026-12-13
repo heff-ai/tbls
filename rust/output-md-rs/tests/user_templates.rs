@@ -82,6 +82,17 @@ fn user_templates_match_go() {
             continue;
         }
         let s = &s;
+        // What the JSON data source leaves non-nil when empty (`"tables": []`): the front
+        // door's loader tells output-rs the same (`note_non_nil_slices`).
+        let doc: Value = serde_json::from_slice(raw).expect("schema json");
+        output_rs::tmpl::note_non_nil_slices(
+            s,
+            output_rs::tmpl::NonNil {
+                tables: doc["tables"].is_array(),
+                relations: doc["relations"].is_array(),
+                column_relations: false,
+            },
+        );
         let path = paths[ti].clone();
         let parts: Vec<&str> = kind.split('/').collect();
         let mut out = Vec::new();

@@ -160,7 +160,7 @@ impl AwsHttp {
     /// read to its end: its bytes and the read error, if any (`io.ReadAll` returns it,
     /// `json.NewDecoder(resp.Body)` only when it needs more bytes). `Ok(Err(status))` for a
     /// response that is not 200 OK (its `resp.Status`).
-    fn send(&self, req: Request) -> Result<std::result::Result<Body, String>> {
+    fn send(&self, req: Request, json: bool) -> Result<std::result::Result<Body, String>> {
         let client = self.client()?;
         let mut resp = match client.do_request(req) {
             Ok(r) => r,
@@ -170,7 +170,7 @@ impl AwsHttp {
         if resp.status_code != 200 {
             return Ok(Err(resp.status.clone()));
         }
-        let (bytes, err) = crate::auth::read_body(&mut resp.body);
+        let (bytes, err) = crate::auth::read_body(&mut resp.body, json);
         let err = err.map(|e| match e {
             Error::Go(t) => Error::Go(ctx_deadline_text(&t)),
             u => u,
@@ -519,7 +519,7 @@ fn assume_role(http: &AwsHttp) -> Result<(Value, Time)> {
     );
     let mut req = new_request("POST", &url)?;
     req.header.set("Accept", "application/json");
-    let body = match http.send(req)? {
+    let body = match http.send(req, true)? {
         Ok(b) => b,
         Err(status) => return Err(Error::Go(format!("response failure: {status}"))),
     };
@@ -607,7 +607,7 @@ fn ecs(http: &AwsHttp) -> Result<(Value, Time)> {
     }
     let mut req = new_request("GET", &format!("http://169.254.170.2/{rel}"))?;
     req.header.set("Accept", "application/json");
-    let body = match http.send(req)? {
+    let body = match http.send(req, true)? {
         Ok(b) => b,
         Err(status) => return Err(Error::Go(format!("response failure: {status}"))),
     };
@@ -622,11 +622,17 @@ const EC2: &str = "http://169.254.169.254/";
 const EC2_ROLE_PATH: &str = "latest/meta-data/iam/security-credentials/";
 
 /// One EC2 metadata request: the body of a 200 OK, else `<METHOD> <url> failed: <status>`.
-fn ec2_call(http: &AwsHttp, method: &str, url: &str, header: (&str, &str)) -> Result<Body> {
+fn ec2_call(
+    http: &AwsHttp,
+    method: &str,
+    url: &str,
+    header: (&str, &str),
+    json: bool,
+) -> Result<Body> {
     let mut req = new_request(method, url)?;
     req.header.set(header.0, header.1);
     let shown = req.url.string();
-    match http.send(req)? {
+    match http.send(req, json)? {
         Ok(b) => Ok(b),
         Err(status) => Err(Error::Go(format!("{method} {shown} failed: {status}"))),
     }
@@ -639,6 +645,7 @@ fn ec2(http: &AwsHttp) -> Result<(Value, Time)> {
         "PUT",
         &format!("{EC2}latest/api/token"),
         ("X-aws-ec2-metadata-token-ttl-seconds", "30"),
+        false,
     )?
     .read_all()?;
     if token.is_empty() {
@@ -654,6 +661,7 @@ fn ec2(http: &AwsHttp) -> Result<(Value, Time)> {
         "GET",
         &format!("{EC2}{EC2_ROLE_PATH}"),
         ("X-aws-ec2-metadata-token", &token),
+        false,
     )?
     .read_all()?;
     if role.is_empty() {
@@ -668,6 +676,7 @@ fn ec2(http: &AwsHttp) -> Result<(Value, Time)> {
         "GET",
         &format!("{EC2}{EC2_ROLE_PATH}{role}"),
         ("X-aws-ec2-metadata-token", &token),
+        true,
     )?;
     let (v, exp) = timed_value(&body, "EC2Provider")?;
     if !v.has_keys() {
