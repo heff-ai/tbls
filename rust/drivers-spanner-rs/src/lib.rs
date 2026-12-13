@@ -140,7 +140,7 @@ pub fn analyze_spanner_ctx(db: &str, ctx: &gcpauth::Ctx) -> Result<schema_rs::Sc
         gcpauth::client_auth(gcpauth::Service::Spanner, &forced)?;
         return Err(invalid_database_name_error(db)?);
     };
-    let endpoint = e.endpoint_with(Some(auth.transport_plan()))?;
+    let endpoint = e.endpoint_with(Some(auth.transport_plan()), Some(auth.ctx().env.clone()))?;
     let rand_id = client::rand_id_for_process()?;
     let mut transport = H2Transport::with_log(endpoint, e.grpc_log);
     let per_rpc: Option<&dyn PerRpcAuth> = if auth.is_no_auth() { None } else { Some(&auth) };
@@ -150,7 +150,7 @@ pub fn analyze_spanner_ctx(db: &str, ctx: &gcpauth::Ctx) -> Result<schema_rs::Sc
     // GOOGLE_SDK_GO_EXPERIMENTAL_LOGGING=true: gax's `gcp.client.request` warning when
     // CreateSession fails for good (`logging::gax_actionable`).
     if per_rpc.is_some() {
-        logging::directpath_warning_once(&log);
+        logging::directpath_warning_once(&log, gcpauth::spanner_direct_path(auth.ctx()).1);
     }
     // grpc-go creates the client's four channels in NewClient.
     transport.channels.start();

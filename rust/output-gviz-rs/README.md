@@ -37,31 +37,42 @@ pub use schema_rs::{Error, Result};
 `output` follows `gviz.Output`: `filepath.Abs(docPath)`, "output ER diagram files already
 exists" without `force`, `MkdirAll(0755)`, then for each image: print
 `filepath.Join(docPath, name)`, create the file (`0644`, truncate), write it. Every image is
-rendered before the first side effect, so `Error::Unsupported` leaves nothing behind (no
-line, no file); a Go error happens where Go reports it, after the lines and empty files Go
+rendered (in Go's order) before the first side effect; a Go error happens where Go reports it, after the lines and empty files Go
 printed and created before it (a template execution error, `er.font` not found or not
 parsable: Go resolves the font for every format, SVG included).
 
 `Gviz::output_*` write nothing on error (Go renders from a buffer).
 
-### What returns `Unsupported`
+### No fallback to Go
 
-- `er.format` other than `svg`, `png`, `jpg` (tbls validates it before).
-- Whatever `output-rs` returns `Unsupported` for (user `templates:` for dot, ...).
-- DOT with an empty HTML text element (`<font ...></font>`, `<b></b>`, ... as tbls'
-  template writes for a table whose name is empty, e.g. a BigQuery table listed from
-  another dataset): Graphviz 12.1.2 in go-graphviz rejects it as an HTML syntax error and tbls
-  fails with go-graphviz's first buffered message (`syntax error in line 1 ...` or an
-  earlier `Warning: no value for width of non-ASCII character 194 ...`), while
-  graphviz-pure draws it (`render::empty_html_text_element`; Go probe
-  `tests/fixtures/generator/emptyelem_main.go.txt`). Found by the BigQuery front-door
-  matrix (`drivers-bq-rs/tests/probes/frontdoor.py`, cases `crossref`, `fullid`).
-- A graphviz-pure error (tbls' own DOT otherwise never makes Graphviz fail; go-graphviz's
-  messages are not reproduced), DOT that is not UTF-8, a stdout or file write error, an errno whose
-  Go text is not in the table (`gostd.rs`).
-- `er.font`: an `.otf` that does not load (x/image/font/sfnt's messages are not
-  reproduced), a `.ttf` freetype accepts but fontdb does not, a font on which Go's
-  freetype parser would index out of range (Go panics).
+Nothing in this crate declines. `Error::Unsupported` only carries a recorded Go crash
+(`godiag`, D7): an `er.font` on which Go's freetype or x/image/sfnt parser indexes or
+slices out of range (Go panics; first line and exit 2), and what output-rs records (a user
+template Go cannot parse). Everything else is Go's result:
+
+- A schema holding text that is not UTF-8 (ADR-018): the image is written, then tbls fails
+  with go-graphviz's last Graphviz 12 message (`node NAME, port PORT unrecognized`, ...),
+  exit 1, for svg, png and jpg and in `tbls doc` (`gv12.rs`, `tests/gv12.rs`: 49 DOTs
+  against Go's messages; front door vs `./tbls` on the generator's databases: same stdout,
+  exit code and files).
+- An empty HTML text element in a label (`<font ...></font>`, `<b/>`, from a table with an
+  empty name): Graphviz 12.1.2's `syntax error in line N ...`, reproduced over graphviz-pure
+  (`gv12.rs` sentinels).
+- `er.font`: every font Go's parsers accept is drawn (a TrueType font without a `name`
+  table, which fontdb does not list, is registered under the drawing aliases with its
+  `OS/2` weight); every font they reject gives Go's error (`freetype: invalid TrueType
+  format: ...`, `freetype: unsupported TrueType feature: kern version: N`, `cmap format`,
+  `language`, encodings; x/image/sfnt's texts for `.otf`), checked on 413 mutated fonts
+  against Go (`tests/fixtures/go_freetype_mutations.jsonl`, `tests/fonts.rs`); `listFonts`
+  read errors are Go's `open`/`read` `*PathError`.
+- Write errors are Go's `write <path>: <errno>` / the errno text; a JPEG of 65,536 pixels or
+  more per side is image/jpeg's `jpeg: image is too large to encode`; a drawing larger than
+  one pixmap is drawn in strips.
+- A template that changes the schema in place (output-rs) changes the later images and
+  their file names: each image reads `output_rs::tmpl::current(s)`, as Go re-reads
+  `s.Tables[i]`.
+- `er.format` outside svg/png/jpg never reaches the renderer (tbls validates it): an
+  internal error if it did.
 
 ## The image path (differences from go-graphviz, all reviewed in ADR-012)
 
@@ -150,6 +161,8 @@ keep the escapes, which `cmd-rs` turns into Go's bytes.
 
 ## Text that is not UTF-8 (ADR-018)
 
-An ER image of a schema with `holds_go_bytes()` declines: go-graphviz hands the bytes to
-Graphviz C, whose HTML labels then fall back to plain text, so edges to their ports fail with
-`node NAME, port PORT unrecognized` after the image is written (exit 1). Not modelled yet.
+An ER image of a schema with `holds_go_bytes()` is rendered from Go's bytes: expat rejects
+the HTML label of every node holding such bytes, Graphviz falls back to a plain label, and an
+edge to a port of such a node warns `node NAME, port PORT unrecognized`; go-graphviz writes
+the image and returns its last message, so tbls fails with it after the image (exit 1). The
+port does the same (`gv12.rs`; see "No fallback to Go").

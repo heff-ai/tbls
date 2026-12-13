@@ -1,0 +1,1 @@
+{{ $s := .Schema }}A:{{ len $s.Viewpoints }}|{{ len ($s.Viewpoints.Merge (index $s.Viewpoints 0)) }}|{{ len ($s.Viewpoints.Merge (index $s.Viewpoints 1)) }}|{{ range ($s.Viewpoints.Merge (index $s.Viewpoints 1)) }}{{ .Name }},{{ end }}|{{ range $s.Viewpoints }}{{.Name}},{{end}}

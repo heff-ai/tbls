@@ -313,7 +313,7 @@ fn reply_compressed(s: &mut dyn Stream, to: i32, doc: &Document, id: u8) -> Opti
         2 => Compressor::Zlib(6),
         _ => Compressor::Zstd,
     };
-    let z = compress(c, &plain).ok()?;
+    let z = compress(c, &plain);
     let mut m = Vec::new();
     m.extend_from_slice(&i32::try_from(16 + 9 + z.len()).ok()?.to_le_bytes());
     m.extend_from_slice(&0i32.to_le_bytes());

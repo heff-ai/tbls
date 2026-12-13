@@ -86,6 +86,37 @@ fn norm_rtt(e: &str) -> String {
     out
 }
 
+/// Values that differ between runs in Go itself: connection ids (`addr[-N]`, a process-wide
+/// counter raced by the monitors), local ports in `net.OpError` texts (`L->R`), and the
+/// current time in OCSP validity texts.
+fn norm_run(e: &str) -> String {
+    let mut out = String::new();
+    let mut rest = e;
+    loop {
+        let next = [("[-", ']'), ("127.0.0.1:", '-'), ("current time ", '}')]
+            .iter()
+            .filter_map(|(p, end)| rest.find(p).map(|i| (i, *p, *end)))
+            .min_by_key(|(i, _, _)| *i);
+        let Some((i, p, end)) = next else { break };
+        out.push_str(&rest[..i + p.len()]);
+        rest = &rest[i + p.len()..];
+        let n = rest.find(end).unwrap_or(rest.len());
+        let field = &rest[..n];
+        // Only a local port (followed by "->") or a connection id is replaced.
+        let replace = match p {
+            "127.0.0.1:" => rest[n..].starts_with("->") && field.bytes().all(|b| b.is_ascii_digit()),
+            "[-" => field.bytes().all(|b| b.is_ascii_digit()),
+            _ => true,
+        };
+        if replace {
+            out.push_str("<n>");
+            rest = &rest[n..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn hex(s: &str) -> Vec<u8> {
     (0..s.len() / 2)
         .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap())
@@ -222,7 +253,9 @@ fn mock_servers_match_go() {
                 continue;
             }
             match (&got, exp["error"].as_str()) {
-                (Err(Error::Go(e)), Some(want)) => assert_eq!(norm_rtt(e), want, "case {n} {dsn}"),
+                (Err(Error::Go(e)), Some(want)) => {
+                    assert_eq!(norm_run(&norm_rtt(e)), norm_run(want), "case {n} {dsn}")
+                }
                 (Ok(s), None) => {
                     let json = String::from_utf8(s.to_json_output(false)).unwrap();
                     assert_eq!(Some(json.as_str()), exp["json"].as_str(), "case {n} {dsn}");

@@ -1183,8 +1183,12 @@ against Go:
   is made with mode 0700 like `os.MkdirTemp`. Tests: `lib.rs` `temp_files_like_go` (missing
   directory, a file as directory, injected create and write failures, an unknown errno, a
   directory named in unclean form).
-Kept as in ADR-015: the leaked copy `$TMPDIR/tbls.xlsx<random>` (0600, random name because the
-directory is shared). Removing it, a privacy improvement, still needs the user's approval.
+Superseded (wave 11c, P3, per the user's priority order of 2026-12-11: privacy before
+incidental Go behaviour): the copy `$TMPDIR/tbls.xlsx<random>` that Go leaks on every run is
+created and written as Go does (0600, random name, so the same failures happen) and removed at
+once. A deliberate deviation in the ADR-019 sense (the copy holds the whole schema in a shared
+directory and serves no user); output, errors and exit codes are unchanged. Test:
+`output-xlsx-rs` `lib::tests::temp_files_like_go`.
 Deviations where Go's workbook depends on its temporary directory (excl stages every part
 uncompressed in `$TMPDIR/excl_<clock><random>` and zips the directory; the port stages
 nothing and its workbook never depends on the directory). Found by the adversarial

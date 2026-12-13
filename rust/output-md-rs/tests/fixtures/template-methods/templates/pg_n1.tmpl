@@ -1,0 +1,5 @@
+{{- $s := .Schema -}}
+A:{{ (index $s.Viewpoints 0).Tables }}|{{ $s.NormalizeTableNames (index $s.Viewpoints 0).Tables }}|{{ (index $s.Viewpoints 0).Tables }}
+B:{{ (index (index $s.Viewpoints 0).Groups 0).Tables }}|{{ $s.NormalizeTableNames (index (index $s.Viewpoints 0).Groups 0).Tables }}|{{ (index (index $s.Viewpoints 0).Groups 0).Tables }}
+C:{{ (index $s.Driver.Meta.SearchPaths) }}|{{ $s.NormalizeTableNames $s.Driver.Meta.SearchPaths }}|{{ $s.Driver.Meta.SearchPaths }}
+D:{{ $s.NormalizeTableNames (slice (index (index $s.Tables 6).Constraints 1).ReferencedColumns 0 1) }}|{{ (index (index $s.Tables 6).Constraints 1).ReferencedColumns }}

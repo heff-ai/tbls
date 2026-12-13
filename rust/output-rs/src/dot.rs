@@ -224,7 +224,11 @@ fn render_schema_template(
         tname,
         &SCHEMA_INDEX,
     );
-    Rendered { out: o, err, raw: false }
+    Rendered {
+        out: o,
+        err,
+        raw: false,
+    }
 }
 
 impl<'a> Dot<'a> {
@@ -314,7 +318,11 @@ impl<'a> Dot<'a> {
             tname,
             &TABLE_INDEX,
         );
-        Ok(Rendered { out: o, err, raw: false })
+        Ok(Rendered {
+            out: o,
+            err,
+            raw: false,
+        })
     }
 
     /// Go `OutputViewpoint`, rendered into a buffer.
@@ -397,17 +405,20 @@ impl<'a> Dot<'a> {
 
     /// Go `OutputViewpoint`: the viewpoint's schema with its groups as clusters.
     pub fn output_viewpoint(&self, wr: &mut dyn Write, v: &Viewpoint) -> Result<()> {
+        let _run = crate::tmpl::Run::begin();
         self.render_viewpoint(v)?.emit(wr)
     }
 }
 
 impl Output for Dot<'_> {
     fn output_schema(&self, wr: &mut dyn Write, s: &Schema) -> Result<()> {
+        let _run = crate::tmpl::Run::begin();
         let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         self.render_schema(s)?.emit(wr)
     }
 
     fn output_table(&self, wr: &mut dyn Write, s: &Schema, t: TableId) -> Result<()> {
+        let _run = crate::tmpl::Run::begin();
         let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         self.render_table(s, t)?.emit(wr)
     }

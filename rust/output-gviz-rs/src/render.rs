@@ -152,10 +152,7 @@ pub fn render_svg_with(dot: &str, fix_labels: bool) -> Result<String> {
 
 /// The SVG of a decoded DOT (graphviz-pure's decoded form: raw bytes as U+10FF00 + byte), and
 /// every message Graphviz wrote for it.
-fn svg_decoded(
-    dot: &Decoded,
-    fix_labels: bool,
-) -> (Result<String>, Vec<diag::RawMessage>) {
+fn svg_decoded(dot: &Decoded, fix_labels: bool) -> (Result<String>, Vec<diag::RawMessage>) {
     let (r, _diagnostics) = diag::capture(|| -> std::result::Result<String, GraphvizError> {
         let (g, _) = layout(dot, fix_labels)?;
         decoded::render_graph_named(&g, OutputFormat::Svg, "svg")
@@ -211,9 +208,14 @@ pub fn render_raster_svg(
     font: Option<&CustomFont>,
     fix_labels: bool,
 ) -> Result<RasterSvg> {
-    raster_svg(&Decoded::from_text(dot), format, &fonts::drawing(font), fix_labels)
-        .0
-        .map(|(r, _)| r)
+    raster_svg(
+        &Decoded::from_text(dot),
+        format,
+        &fonts::drawing(font),
+        fix_labels,
+    )
+    .0
+    .map(|(r, _)| r)
 }
 
 /// [`render_raster_svg`] with the fonts given, and the laid-out graph.
@@ -406,7 +408,11 @@ fn xml_chars(s: &str) -> std::borrow::Cow<'_, str> {
     if !s.chars().any(bad) {
         return std::borrow::Cow::Borrowed(s);
     }
-    std::borrow::Cow::Owned(s.chars().map(|c| if bad(c) { '\u{FFFD}' } else { c }).collect())
+    std::borrow::Cow::Owned(
+        s.chars()
+            .map(|c| if bad(c) { '\u{FFFD}' } else { c })
+            .collect(),
+    )
 }
 
 /// Horizontal strips of a drawing too large for one pixmap.

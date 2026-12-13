@@ -214,7 +214,9 @@ pub(crate) fn remove_all(env: &GoEnv, path: &str) -> Result<()> {
         return Ok(());
     }
     // endsWithDot
-    if path == "." || (path.len() >= 2 && path.ends_with('.') && is_sep(path.as_bytes()[path.len() - 2])) {
+    if path == "."
+        || (path.len() >= 2 && path.ends_with('.') && is_sep(path.as_bytes()[path.len() - 2]))
+    {
         return Err(errno_error("RemoveAll", path, gosys::errno::consts::EINVAL));
     }
     let p = env.os_path(path);
@@ -234,7 +236,11 @@ pub(crate) fn remove_all(env: &GoEnv, path: &str) -> Result<()> {
         return Err(path_error("open", &parent, &e));
     }
     remove_all_from(env, &parent, &base).map_err(|(op, rel, e)| {
-        path_error(op, &format!("{parent}{}{rel}", std::path::MAIN_SEPARATOR), &e)
+        path_error(
+            op,
+            &format!("{parent}{}{rel}", std::path::MAIN_SEPARATOR),
+            &e,
+        )
     })
 }
 
@@ -296,11 +302,8 @@ fn remove_all_from(
             for name in names {
                 if let Err((op, rel, e)) = remove_all_from(env, &full, &name) {
                     if recurse_err.is_none() {
-                        recurse_err = Some((
-                            op,
-                            format!("{base}{}{rel}", std::path::MAIN_SEPARATOR),
-                            e,
-                        ));
+                        recurse_err =
+                            Some((op, format!("{base}{}{rel}", std::path::MAIN_SEPARATOR), e));
                     }
                 }
             }

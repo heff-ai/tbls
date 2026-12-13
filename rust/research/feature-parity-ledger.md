@@ -461,3 +461,59 @@ meaningful text, never a Go fallback.
 | drivers-mssql-rs | dsn.rs:351, 529; cp.rs:127; tls.rs:33 | `timezone` with `ZONEINFO`, timeouts that overflow `time.Duration` (Go wraps), Unicode-collation `varchar` bytes that are not UTF-8, `GODEBUG=fips140` in the InsecureSkipVerify TLS config | implemented; probe `tz-zoneinfo`, `tz-bad-zoneinfo`, `dial-huge`, `conn-huge`, `fips-on`, `fips-on-encrypt`; `dsn::tests::query_bytes_like_go` |
 | drivers-mssql-rs | connect.rs:807 | `epa enabled` with NTLM over TLS 1.2 (tls-unique channel binding) | OPEN: error `epa enabled: NTLM channel binding over TLS 1.2 (tls-unique) is not implemented in this build of tbls; ...`. Pure Rust is possible (compute the client Finished `verify_data` from rustls' KeyLog master secret and the plaintext handshake transcript seen by `TdsSock`); not done in this package. TLS 1.3 EPA and EPA without TLS are unaffected |
 | drivers-mssql-rs | (G) connect.rs:390, 938 | parallel `multiSubnetFailover` dial failures, TLS handshake with `packet size` < 4096 | deterministic (the last address's error; Go's usual `invalid packet size ...` text); probe `multisubnet`, `packet-512`; `tests/fixtures/expected/ms_testdb-packet-512.error` changed to that text |
+
+## P6R: residue of P6 (crates/gcpauth, drivers-bq-rs, drivers-spanner-rs, crates/awscore AssumeRole; wave 11, 2026-12-11)
+
+Go-succeeds sites of the P6 section that were OPEN, plus the BigQuery/Spanner wiring. Proof:
+gcpauth `cargo test --features gohttp` (unit tests and the Go-probe tests `s2a_probe`,
+`ecp_probe`, `x509_probe`, run with the scratch probes described in the gcpauth README),
+drivers-bq-rs / drivers-spanner-rs / awscore `cargo test`, replay 545/545 (fallback 0%).
+NEEDS USER APPROVAL: none (everything is pure Rust; two items are blocked on a change in a
+crate this package does not own, and one is not done yet; both are errors with a meaningful
+text, never a Go fallback).
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| gcpauth | lib.rs:181, 199 (client certificate sources, `GOOGLE_API_USE_MTLS_ENDPOINT=always/auto`) | workload certificate_config.json, SecureConnect `cert_provider_command`, both libraries' sources, mTLS endpoint selection and the non-GDU error | implemented (`cert.rs`, `TransportPlan`) — `cert::tests::{expand_env_as_go,cert_config_as_go}`, go_oracle scenarios |
+| drivers-bq-rs | api.rs, bq.rs (mTLS) | client certificate on the BigQuery transport, mTLS base path | implemented (`Api::set_client_cert`, `TransportPlan.endpoint`) — build + replay |
+| drivers-spanner-rs | env.rs, grpc.rs (mTLS) | client certificate on the gRPC channels, `spanner.mtls.googleapis.com:443` | implemented (`Endpoint::Tls.client_cert`) — build + replay |
+| drivers-bq-rs | api.rs (RAB) | `x-allowed-locations` through `ClientAuth::regional_access_boundary(url)` | implemented — gcpauth `rab::tests::header_as_go`; build |
+| gcpauth | external.rs:538 | X.509 external-account source (subject token, trust chain, mTLS STS client) | implemented (`x509subject.rs`) — `tests/x509_probe.rs::x509_subject_token_as_go` (14 scenarios identical to Go's `x509Provider.subjectToken`) |
+| gcpauth | lib.rs:168 (S2A) | `EXPERIMENTAL_GOOGLE_API_USE_S2A`: MDS auto-mTLS config, MDS mTLS credentials, S2Av2 `SetUpSession` (TLS config, server-chain validation, retries, `S2A_TIMEOUT`, `S2A_ACCESS_TOKEN`) | implemented (`s2a.rs`, `h2bidi/`, `pb.rs`; BigQuery dialer, Spanner channel dial) — `tests/s2a_probe.rs::s2a_as_go` (Go fake S2Av2 + Go client: identical output, `connection refused` text identical), `lib::direct_path_tests::s2a_plan_as_go`, spanner `grpc::s2a_tests::s2a_errors_are_handshake_failures`. Exit code of failures unchanged (the drivers' error path) |
+| gcpauth | lib.rs:168 (S2A with a client certificate), ecp.rs (`libs.ecp`) | TLS client key held by S2A / the ECP signer (remote signing) | protocol implemented and tested (`s2a_probe`: `OffloadPrivateKeyOperation` signatures and status text; `tests/ecp_probe.rs::ecp_signer_as_go`: chain, public key, Sign with SHA-256 / PSS-SHA384 against ECP's test signer; a gob type-definition decoding bug of the previous run fixed); the handshake still fails with `s2a::REMOTE_KEY_NOT_IMPLEMENTED` / `ecp::NOT_IMPLEMENTED`: BLOCKED on crates/gohttp (another package): `tls::Certificate` needs a constructor from a DER chain plus a signing callback (`Fn(digest, hash/PSS opts) -> Result<Vec<u8>, String>`) used as a rustls `SigningKey` |
+| gcpauth | lib.rs:205, 234 (DirectPath) | `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS` on Compute Engine / over Interconnect: google-c2p xDS + ALTS | OPEN (not done in this run; pure Rust is possible: ALTS handshaker client + record protocol, xDS ADS client for the c2p resources): error `DirectPath (...) is not implemented in this build of tbls`. The decision is now Go's (`GOOGLE_CLOUD_DISABLE_DIRECT_PATH`, universe, Interconnect without GCE, any service account) with `logDirectPathMisconfig`'s warnings — `lib::direct_path_tests::spanner_direct_path_as_go` |
+| drivers-spanner-rs | logging.rs | `logDirectPathMisconfig` text per configuration (was always the "To enable" text) | implemented (gcpauth `spanner_direct_path`) |
+| awscore | sts.rs, creds.rs | `sts.AssumeRole` without `DurationSeconds` (gosnowflake WIF chaining) while `AssumeRoleProvider` keeps sending it | implemented — `sts::tests::assume_role_duration_as_go` |
+
+## P3: outputs (output-rs, output-md-rs, output-gviz-rs, output-xlsx-rs, output-yaml-rs; wave 11c, 2026-12-11)
+
+Class F rows of decline-inventory.json for the output crates, plus the sites the re-scan found
+(the template methods were not inventoried: one `unsupported_method` entry stood for 30
+methods). Proof for the template rows: `output-md-rs/tests/template_methods.rs` (15 Go
+`tbls doc` cases, `tests/fixtures/generator/template_methods.py.txt`), and the same templates
+plus an ER-template case through the front door with `TBLS_RUST_NO_FALLBACK=1` against
+`./tbls` (same README, pages, stdout, exit code, `schema.json`).
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| output-gviz-rs | fonts.rs:95 | `er.font` accepted by freetype but not listed by fontdb (no `name` table) | implemented (registered under the drawing aliases with its `OS/2` weight) + `fonts::tests::a_font_without_a_name_table_is_drawn` |
+| output-gviz-rs | fonts.rs:501, 504, 509, 633, 647, 670, 681 | freetype `kern` version / nTables / coverage, cmap encodings, language, cmap format | Go fails there too: Go's texts (`freetype: unsupported TrueType feature: ...`), exit 1 + `tests/fonts.rs` (413 mutated fonts vs Go, `go_freetype_mutations.jsonl`) |
+| output-gviz-rs | render.rs:47, 217, 272, 275, 298; textfit.rs:147 | graphviz-pure / usvg / PNG / JPEG failures | usvg's XML error on characters XML forbids fixed (`xml_chars`, drawn as U+FFFD as go-graphviz draws them); Graphviz's own messages kept; encoder errors unreachable for the parameters used (internal text) |
+| output-gviz-rs | render.rs:283 | JPEG wider/taller than 65,535 px | Go fails too: image/jpeg's `jpeg: image is too large to encode` |
+| output-gviz-rs | render.rs:305 | empty HTML text element (`<font></font>`) | implemented: Graphviz 12.1.2's syntax error over graphviz-pure (`gv12.rs` sentinels) + `tests/gv12.rs` (`empty1`..`empty4`) |
+| output-gviz-rs | (wave 9) | ER image of a schema with text that is not UTF-8 | implemented: image written, then `node NAME, port PORT unrecognized`, exit 1, svg/png/jpg + `tests/gv12.rs` (49 DOTs vs Go); front door vs `./tbls` on the 5 generator databases x 3 formats: same stdout, exit, files |
+| output-rs | tmpl.rs:1428 | `NormalizeTableNames` rewriting its argument in place | implemented: a schema slice (viewpoint/group tables and labels, index/constraint columns, enum values, search paths) changes in the schema + `template_methods` `pg_n1` |
+| output-rs | tmpl.rs:971 (re-scan; 30 methods) | `MarshalJSON` (Column, Relation, `dict.Dict`), `MarshalYAML` (Table, Column, Relation), `dict.Dict.MarchalYAML`, `ToJSONObject` (Schema, Table, Column, Relation, Driver, DriverMeta), `Clone`, `CloneWithoutViewpoints`, `FindRelation`, `Filter(nil)`, `Viewpoints.Merge` | implemented (`tmpl_methods.rs`) + `template_methods` `t1`, `t6`, `pg_n2`, `pg_n4`..`pg_n6`, `pg_n9` |
+| output-rs | tmpl.rs:971 (re-scan) | `Sort`, `Repair` changing the schema for the rest of the run (page order, images, `schema.json`) | implemented (`tmpl::current`, `tmpl::Run`) + `template_methods` `t2`, `pg_n3`, `pg_n7` |
+| output-rs | tmpl.rs:971 (re-scan) | `sql.NullString/NullInt32/NullFloat64.Scan` (Go 1.27 convertAssign; failed scan clears `Valid`, keeps the value) | implemented + `template_methods` `t3` (17 conversions and errors) |
+| output-rs | tmpl.rs:971 (re-scan) | `UnmarshalJSON` / `UnmarshalYAML` of Table, Column, Relation, `dict.Dict` (detached tables/columns, appended referenced tables, Go's error values) | implemented + `template_methods` `t4` (13 cases, Go 1.27 json texts), `t5` (8 cases, goccy texts) |
+| output-rs | tmpl.rs:971 (re-scan) | 0- and 3-result methods (`Delete`, `Store`, `Merge`, `MergeIfNotPresent`, `Range`, `FindViewpoint`, `Separate*`, `CollectTablesAndRelations`) | Go cannot call them either (`goodFunc`): same error (`pg_n8`); entry is an internal error never reached |
+| output-rs | tmpl.rs:62 (re-scan) | template read error with an errno outside the common set | Go fails too: Go's `*PathError` with gosys's/Rust's errno text, exit 1 |
+| output-rs | (deviation) | Go's `index`/`range` results are addressable slots: a variable bound before an in-place change sees the new element | not kept: the variable keeps its value (expressions evaluated after the change see it); Go's own output there depends on reflect aliasing, recorded here for review |
+| output-xlsx-rs | excl.rs:229 | sheet-name NFKC/lowercase keys | implemented (ADR-028, `gonorm.rs`) + `tests/fold.rs` |
+| output-xlsx-rs | lib.rs:322, 345 | no free temporary name | Go fails too: `mkdirtemp ... file already exists`; `CreateTemp` exhaustion is Go's nil `*os.File` crash (D7) |
+| output-xlsx-rs | zip.rs:49 | Zip64 records | implemented (ADR-028) + `tests/zip64.rs` |
+| output-xlsx-rs | (deviation) | `$TMPDIR/tbls.xlsx<random>` copy Go leaves behind | created and written as Go does (same failures), then removed: privacy deviation (ADR-019 style, ADR-028 addendum) + `lib::tests::temp_files_like_go` |
+| output-md-rs | (wave 9, restored) | ER images + pages of a schema holding text that is not UTF-8 | implemented (the stopped run's decline was removed; doc renders the images through output-gviz-rs) |
+
+NEEDS USER APPROVAL: none.

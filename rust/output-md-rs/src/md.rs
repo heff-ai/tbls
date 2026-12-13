@@ -295,7 +295,11 @@ impl<'a> Md<'a> {
             ];
             if has_labels {
                 // output.LabelJoin reads every label's Name (a nil label panics, D7).
-                if s.nil_elements().table_labels.get(&t).is_some_and(|n| !n.is_empty()) {
+                if s.nil_elements()
+                    .table_labels
+                    .get(&t)
+                    .is_some_and(|n| !n.is_empty())
+                {
                     return Err(nil_deref());
                 }
                 d.push(label_join(&table.labels));
@@ -434,7 +438,9 @@ impl<'a> Md<'a> {
                 g.bool(self.config.format.show_only_first_paragraph),
             ));
             entries.push(("erDiagram", g.string(&er_diagram)));
-            return self.run_user("index", &text, g.map(entries)).map(|p| p.or_raw(er_raw));
+            return self
+                .run_user("index", &text, g.map(entries))
+                .map(|p| p.or_raw(er_raw));
         }
         let mut o = String::new();
         o.push_str("# ");
@@ -583,7 +589,11 @@ impl<'a> Md<'a> {
             ];
             // output.LabelJoin(c.Labels) is an argument of adjustData: evaluated (and a nil
             // label dereferenced, D7) whether the column is shown or not.
-            if s.nil_elements().column_labels.get(&cid).is_some_and(|n| !n.is_empty()) {
+            if s.nil_elements()
+                .column_labels
+                .get(&cid)
+                .is_some_and(|n| !n.is_empty())
+            {
                 return Err(nil_deref());
             }
             let values = [
@@ -669,7 +679,11 @@ impl<'a> Md<'a> {
             vec![self.lookup("Name"), self.lookup("Definition")],
             vec!["----".into(), "----------".into()],
         ];
-        if s.nil_elements().table_triggers.get(&t).is_some_and(|n| !n.is_empty()) {
+        if s.nil_elements()
+            .table_triggers
+            .get(&t)
+            .is_some_and(|n| !n.is_empty())
+        {
             // `t.Comment` of a nil *Trigger (D7).
             return Err(nil_deref());
         }
@@ -772,7 +786,9 @@ impl<'a> Md<'a> {
                 ("er", g.bool(!self.config.er.skip)),
                 ("erDiagram", g.string(&er_diagram)),
             ]);
-            return self.run_user(&table.name, &text, data).map(|p| p.or_raw(er_raw));
+            return self
+                .run_user(&table.name, &text, data)
+                .map(|p| p.or_raw(er_raw));
         }
         let mut o = String::new();
         o.push_str("# ");
@@ -796,7 +812,11 @@ impl<'a> Md<'a> {
             o.push_str("\n\n## ");
             o.push_str(&self.lookup("Labels"));
             o.push_str("\n\n");
-            if s.nil_elements().table_labels.get(&t).is_some_and(|n| !n.is_empty()) {
+            if s.nil_elements()
+                .table_labels
+                .get(&t)
+                .is_some_and(|n| !n.is_empty())
+            {
                 // table.md.tmpl:27 `{{ .Table.Labels | label_join }}`.
                 return Ok(Page {
                     out: o,
@@ -968,6 +988,7 @@ impl<'a> Md<'a> {
 
     /// Go `OutputSchema(wr, s)`.
     pub fn output_schema(&self, wr: &mut dyn Write, s: &Schema) -> Result<()> {
+        let _run = output_rs::tmpl::Run::begin();
         let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         emit_page(wr, self.render_schema_page(s)?)
     }
@@ -975,12 +996,14 @@ impl<'a> Md<'a> {
     /// Go `OutputTable(wr, t)`; `t` is a table of `s` (Go's `*Table` reaches the rest of the
     /// schema through its relations).
     pub fn output_table(&self, wr: &mut dyn Write, s: &Schema, t: TableId) -> Result<()> {
+        let _run = output_rs::tmpl::Run::begin();
         let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         emit_page(wr, self.render_table_page(s, t)?)
     }
 
     /// Go `OutputViewpoint(wr, i, v)`.
     pub fn output_viewpoint(&self, wr: &mut dyn Write, i: usize, v: &Viewpoint) -> Result<()> {
+        let _run = output_rs::tmpl::Run::begin();
         emit_page(wr, self.render_viewpoint_page(i, v)?)
     }
 }

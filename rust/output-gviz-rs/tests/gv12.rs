@@ -61,9 +61,10 @@ fn svg_errors_are_go_graphviz_last_messages() {
 
 #[test]
 fn raster_formats_report_the_same_error() {
-    for (name, dot, want) in cases().iter().filter(|c| {
-        ["lone", "e4", "r01", "empty3", "utf16le"].contains(&c.0.as_str())
-    }) {
+    for (name, dot, want) in cases()
+        .iter()
+        .filter(|c| ["lone", "e4", "r01", "empty3", "utf16le"].contains(&c.0.as_str()))
+    {
         for format in [ImageFormat::Png, ImageFormat::Jpg] {
             let img = render::render_go(dot, format, None).expect(name);
             assert!(!img.bytes.is_empty(), "{name}: the image is written");
@@ -83,8 +84,14 @@ fn utf8_dots_without_errors_stay_clean() {
 fn a_dot_that_does_not_parse_is_graphviz_s_message_and_writes_nothing() {
     // Go probe (go-graphviz v0.2.10 ParseBytes): these texts.
     for (dot, want) in [
-        (&b"digraph { a -> }"[..], "syntax error in line 1 near '}'\n"),
-        (b"digraph {\n a -> b\n c [label=\"x\"\n}", "syntax error in line 4 near '}'\n"),
+        (
+            &b"digraph { a -> }"[..],
+            "syntax error in line 1 near '}'\n",
+        ),
+        (
+            b"digraph {\n a -> b\n c [label=\"x\"\n}",
+            "syntax error in line 4 near '}'\n",
+        ),
     ] {
         match render::render_go(dot, ImageFormat::Svg, None) {
             Err(schema_rs::Error::Go(m)) => assert_eq!(m, want),

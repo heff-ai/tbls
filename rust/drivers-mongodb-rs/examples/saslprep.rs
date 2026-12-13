@@ -14,7 +14,6 @@ fn main() {
         let (o, e) = match prepare(&s) {
             Ok(o) => (o, String::new()),
             Err(Failure::Go(e)) => (String::new(), e),
-            Err(Failure::Unsupported(u)) => (String::new(), format!("UNSUPPORTED: {u}")),
         };
         writeln!(out, "{}", serde_json::to_string(&[s, o, e]).expect("json")).expect("stdout");
     }

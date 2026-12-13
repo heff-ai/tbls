@@ -8,8 +8,7 @@
 //! Entry point: [`client_auth`] (what `bigquery.NewClient` / Spanner's
 //! `gtransport.DialPool` do with credentials when tbls builds the client), then
 //! [`ClientAuth::authorization`] before every API request (what the auth transport does
-//! per request). Anything this crate does not reproduce exactly is
-//! `Error::Unsupported`; errors are Go's texts.
+//! per request). Errors are Go's texts; nothing declines to Go.
 
 pub mod apiimpersonate;
 pub mod authlib;
@@ -23,12 +22,17 @@ pub mod gofs;
 pub mod gojson;
 pub mod goquote;
 pub mod gotime;
+#[cfg(feature = "gohttp")]
+pub mod h2bidi;
 pub mod http;
 pub mod internallog;
 pub mod keys;
 pub mod metadata;
 pub mod oauth2lib;
+pub mod pb;
 pub mod rab;
+#[cfg(feature = "gohttp")]
+pub mod s2a;
 pub mod structs;
 pub mod token;
 pub mod x509subject;
@@ -266,6 +270,68 @@ pub struct TransportPlan {
     /// The client certificate the API transport presents when the server asks for one
     /// (`tls.Config.GetClientCertificate`), if a certificate source is enabled and found.
     pub client_cert: Option<cert::ClientCert>,
+    /// The S2A service the transport's connections are secured through
+    /// (`EXPERIMENTAL_GOOGLE_API_USE_S2A`), if Go uses it.
+    pub s2a: Option<S2aPlan>,
+}
+
+/// Where the S2A service is and how to reach it (`s2a.ClientOptions`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct S2aPlan {
+    /// `S2AAddress`.
+    pub address: String,
+    /// The mTLS address with the MDS credentials (`loadMTLSMDSTransportCreds` succeeded).
+    pub mtls: bool,
+}
+
+impl S2aPlan {
+    /// The client options (the MDS credentials loaded again, as the transport does).
+    #[cfg(feature = "gohttp")]
+    pub fn options(&self) -> std::result::Result<s2a::Options, String> {
+        let creds = if self.mtls {
+            Some(s2a::load_mtls_mds_creds(
+                s2a::MTLS_MDS_ROOT,
+                s2a::MTLS_MDS_KEY,
+            )?)
+        } else {
+            None
+        };
+        Ok(s2a::Options {
+            address: self.address.clone(),
+            creds,
+        })
+    }
+}
+
+/// `GetGRPCTransportCredsAndEndpoint` / `GetHTTPTransportConfig`: which S2A address the
+/// transport uses (the mTLS one when the MDS credentials load, else the plaintext one; a
+/// load failure is logged), None for the default transport.
+fn s2a_plan(plain: &str, mtls_addr: &str) -> Option<S2aPlan> {
+    if !mtls_addr.is_empty() {
+        #[cfg(feature = "gohttp")]
+        let loaded = s2a::load_mtls_mds_creds(s2a::MTLS_MDS_ROOT, s2a::MTLS_MDS_KEY).map(|_| ());
+        #[cfg(not(feature = "gohttp"))]
+        let loaded: std::result::Result<(), String> =
+            Err("the MDS credentials need the gohttp feature of gcpauth".into());
+        match loaded {
+            Ok(()) => {
+                return Some(S2aPlan {
+                    address: mtls_addr.into(),
+                    mtls: true,
+                });
+            }
+            Err(e) => {
+                std_log(&format!("Loading MTLS MDS credentials failed: {e}"));
+                if plain.is_empty() {
+                    return None;
+                }
+            }
+        }
+    }
+    (!plain.is_empty()).then(|| S2aPlan {
+        address: plain.into(),
+        mtls: false,
+    })
 }
 
 /// `transport.Options.defaultEndpoint` / `defaultMTLSEndpoint` of each client.
@@ -340,7 +406,7 @@ fn mtls_config(body: &str) -> std::result::Result<Option<(String, String)>, Stri
     Ok(Some((get("plaintext_address"), get("mtls_address"))))
 }
 
-/// The text of a path Go takes that this build does not implement yet (S2A, DirectPath on
+/// The text of a path Go takes that this build does not implement yet (DirectPath on
 /// Compute Engine): an error rather than a silent downgrade of the transport's security.
 fn not_implemented(what: &str) -> Error {
     go(format!("{what} is not implemented in this build of tbls"))
@@ -353,7 +419,7 @@ fn auth_transport_config(
     ctx: &Ctx,
     service: Service,
     direct_path: bool,
-) -> Result<(Option<cert::ClientCert>, String)> {
+) -> Result<(Option<cert::ClientCert>, String, Option<S2aPlan>)> {
     let universe = client_universe(ctx);
     let src = if cert::auth_cert_enabled(ctx, &universe) {
         cert::auth_default_provider(ctx).map_err(go)?
@@ -374,12 +440,13 @@ fn auth_transport_config(
         && !direct_path
         && let Some((plain, mtls_addr)) = s2a_addresses(ctx)
         && (!plain.is_empty() || !mtls_addr.is_empty())
+        && let Some(plan) = s2a_plan(&plain, &mtls_addr)
     {
-        return Err(not_implemented(
-            "the S2A transport (EXPERIMENTAL_GOOGLE_API_USE_S2A with an S2A address from the metadata server)",
-        ));
+        // S2A's connections go to the default mTLS endpoint (`s2aMTLSEndpoint`).
+        let (_, s2a_endpoint) = endpoints(service, &universe);
+        return Ok((None, s2a_endpoint, Some(plan)));
     }
-    Ok((src, endpoint))
+    Ok((src, endpoint, None))
 }
 
 /// BigQuery's endpoint as google.golang.org/api resolves it before handing over to the auth
@@ -420,7 +487,7 @@ fn api_bigquery_endpoint(ctx: &Ctx) -> Result<String> {
 }
 
 /// The client's transport (see [`TransportPlan`]), with Go's construction errors, logs and
-/// order; S2A and DirectPath on Compute Engine are reported as not implemented.
+/// order; DirectPath on Compute Engine is reported as not implemented.
 fn transport_plan(ctx: &Ctx, service: Service) -> Result<TransportPlan> {
     // GOOGLE_API_GO_EXPERIMENTAL_DISABLE_NEW_AUTH_LIB selects the old google.golang.org/api
     // auth path inside the Go clients, which obtains and sends the same credentials: an
@@ -431,16 +498,62 @@ fn transport_plan(ctx: &Ctx, service: Service) -> Result<TransportPlan> {
         Service::Bigquery => Some(api_bigquery_endpoint(ctx)?),
         Service::Spanner => None,
     };
-    let (client_cert, auth_endpoint) = auth_transport_config(ctx, service, direct_path)?;
-    if direct_path && client_universe(ctx) == "googleapis.com" && on_compute_engine(ctx) {
+    let (client_cert, auth_endpoint, s2a) = auth_transport_config(ctx, service, direct_path)?;
+    if direct_path && spanner_direct_path(ctx).0 {
         return Err(not_implemented(
-            "DirectPath (GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS on Compute Engine: xDS and ALTS)",
+            "DirectPath (GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS on Compute Engine or over Interconnect: the google-c2p xDS resolver and ALTS)",
         ));
     }
     Ok(TransportPlan {
         endpoint: api_endpoint.unwrap_or(auth_endpoint),
         client_cert,
+        s2a,
     })
+}
+
+/// `logDirectPathMisconfig` warning texts (grpctransport).
+pub const DIRECTPATH_NOT_ENABLED: &str = "DirectPath is disabled. To enable, please set the EnableDirectPath option along with the EnableDirectPathXds option.";
+pub const DIRECTPATH_NOT_GCE: &str =
+    "DirectPath is disabled. DirectPath is only available in a GCE environment.";
+pub const DIRECTPATH_INTERCONNECT_UNIVERSE: &str =
+    "DirectPath over Interconnect is disabled. Non-default universe domain is not supported.";
+
+/// Spanner's DirectPath decision for its authenticated channels (cloud.google.com/go/spanner
+/// `allClientOpts`: `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS` enables DirectPath + xDS and allows
+/// any service account; grpctransport `canUseDirectPath` / `logDirectPathMisconfig`):
+/// (whether Go dials through DirectPath, the warning `logDirectPathMisconfig` logs).
+pub fn spanner_direct_path(ctx: &Ctx) -> (bool, Option<&'static str>) {
+    let v = ctx.env.get("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS");
+    let enabled = !v.is_empty() && parse_bool(&v) == Some(true);
+    // isDirectPathXdsOverInterconnectUsed: the variable when it parses, else the endpoint
+    // (spanner.googleapis.com has no `-interconnect.` infix or `force-xds`).
+    let interconnect = ctx
+        .env
+        .lookup("GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT")
+        .and_then(|v| parse_bool(&v))
+        .unwrap_or(false);
+    let gdu = client_universe(ctx) == "googleapis.com";
+    // isDirectPathEnabled (the endpoint is spanner.<googleapis.com>:443 whenever the
+    // universe is the default one).
+    let dp_enabled = enabled && gdu && !env_true(ctx, "GOOGLE_CLOUD_DISABLE_DIRECT_PATH");
+    if interconnect {
+        let warn = if !gdu {
+            Some(DIRECTPATH_INTERCONNECT_UNIVERSE)
+        } else if !dp_enabled {
+            Some(DIRECTPATH_NOT_ENABLED)
+        } else {
+            None
+        };
+        return (dp_enabled, warn);
+    }
+    if !dp_enabled {
+        return (false, Some(DIRECTPATH_NOT_ENABLED));
+    }
+    // AllowNonDefaultServiceAccount: every token provider is compatible.
+    if !on_compute_engine(ctx) {
+        return (false, Some(DIRECTPATH_NOT_GCE));
+    }
+    (true, None)
 }
 
 fn client_universe(ctx: &Ctx) -> String {
@@ -536,6 +649,7 @@ pub fn client_auth(service: Service, ctx: &Ctx) -> Result<ClientAuth> {
                 plan: TransportPlan {
                     endpoint: String::new(),
                     client_cert: None,
+                    s2a: None,
                 },
             });
         }
@@ -708,5 +822,104 @@ impl ClientAuth {
         let rab = creds.rab.as_ref()?;
         let token = creds.tp.token().ok()?;
         Some(rab.header_value(req_url, &token)).filter(|v| !v.is_empty())
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod direct_path_tests {
+    use super::*;
+
+    struct NoHttp;
+    impl Transport for NoHttp {
+        fn round_trip(&self, _: &Request) -> std::result::Result<Response, HttpError> {
+            Err(HttpError::NewRequest("no network in this test".into()))
+        }
+        fn lookup_host(&self, _: &str) -> std::result::Result<Vec<String>, http::LookupFailed> {
+            Err(http::LookupFailed)
+        }
+    }
+
+    fn ctx(env: &[(&str, &str)]) -> Ctx {
+        Ctx {
+            http: Arc::new(NoHttp),
+            env: Arc::new(MapEnv(
+                env.iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect(),
+            )),
+            clock: Arc::new(SystemClock),
+            process: Arc::new(ProcessState::new()),
+        }
+    }
+
+    /// grpctransport's DirectPath decision and `logDirectPathMisconfig` texts for Spanner's
+    /// options (paths that do not read the DMI product name).
+    #[test]
+    fn spanner_direct_path_as_go() {
+        assert_eq!(
+            spanner_direct_path(&ctx(&[])),
+            (false, Some(DIRECTPATH_NOT_ENABLED))
+        );
+        assert_eq!(
+            spanner_direct_path(&ctx(&[("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS", "yes")])),
+            (false, Some(DIRECTPATH_NOT_ENABLED))
+        );
+        assert_eq!(
+            spanner_direct_path(&ctx(&[
+                ("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS", "true"),
+                ("GOOGLE_CLOUD_DISABLE_DIRECT_PATH", "1"),
+            ])),
+            (false, Some(DIRECTPATH_NOT_ENABLED))
+        );
+        assert_eq!(
+            spanner_direct_path(&ctx(&[
+                ("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS", "true"),
+                ("GOOGLE_CLOUD_UNIVERSE_DOMAIN", "example.com"),
+            ])),
+            (false, Some(DIRECTPATH_NOT_ENABLED))
+        );
+        // Over Interconnect DirectPath needs no Compute Engine.
+        assert_eq!(
+            spanner_direct_path(&ctx(&[
+                ("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS", "true"),
+                (
+                    "GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT",
+                    "true"
+                ),
+            ])),
+            (true, None)
+        );
+        assert_eq!(
+            spanner_direct_path(&ctx(&[
+                (
+                    "GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT",
+                    "true"
+                ),
+                ("GOOGLE_CLOUD_UNIVERSE_DOMAIN", "example.com"),
+            ])),
+            (false, Some(DIRECTPATH_INTERCONNECT_UNIVERSE))
+        );
+    }
+
+    #[test]
+    fn s2a_plan_as_go() {
+        assert_eq!(s2a_plan("", ""), None);
+        assert_eq!(
+            s2a_plan("127.0.0.1:1", ""),
+            Some(S2aPlan {
+                address: "127.0.0.1:1".into(),
+                mtls: false
+            })
+        );
+        // No MDS credentials here: logged, then the plaintext address (or none).
+        assert_eq!(
+            s2a_plan("127.0.0.1:1", "127.0.0.1:2"),
+            Some(S2aPlan {
+                address: "127.0.0.1:1".into(),
+                mtls: false
+            })
+        );
+        assert_eq!(s2a_plan("", "127.0.0.1:2"), None);
     }
 }

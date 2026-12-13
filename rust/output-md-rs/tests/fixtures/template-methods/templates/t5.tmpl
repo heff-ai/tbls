@@ -1,0 +1,9 @@
+{{- $s := .Schema -}}
+Y1:{{ (index (index $s.Tables 3).Columns 0).UnmarshalYAML (index $s.Relations 0).MarshalYAML }}|{{ printf "%s" (index (index $s.Tables 3).Columns 0).MarshalJSON }}
+Y2:{{ (index $s.Tables 3).UnmarshalYAML (index (index $s.Tables 6).Columns 0).MarshalYAML }}|{{ printf "%s" (index $s.Tables 3).MarshalJSON }}
+Y3:{{ (index $s.Relations 1).UnmarshalYAML (index $s.Tables 6).MarshalYAML }}
+Y4:{{ $s.Driver.Meta.Dict.UnmarshalYAML (index (index $s.Tables 6).Columns 1).MarshalYAML }}|{{ $s.Driver.Meta.Dict.Lookup "name" }}|{{ $s.Driver.Meta.Dict.Lookup "nullable" }}
+Y5:{{ (index $s.Tables 7).UnmarshalYAML (index $s.Tables 6).MarshalYAML }}|{{ printf "%s" (index $s.Tables 7).MarshalJSON }}
+Y6:{{ (index $s.Relations 2).UnmarshalYAML (index $s.Relations 0).MarshalYAML }}|{{ printf "%s" (index $s.Relations 2).MarshalJSON }}
+Y7:{{ (index $s.Tables 8).UnmarshalYAML (index $s.Relations 0).MarshalYAML }}
+Y8:{{ (index (index $s.Tables 9).Columns 0).UnmarshalYAML (slice (index $s.Tables 6).MarshalYAML 0 7) }}

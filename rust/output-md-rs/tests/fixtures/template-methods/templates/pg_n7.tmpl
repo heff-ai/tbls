@@ -1,0 +1,2 @@
+{{- $s := .Schema -}}
+V:{{ (index $s.Viewpoints 0).Schema.Sort }}|{{ range (index $s.Viewpoints 0).Schema.Tables }}{{ .Name }},{{ end }}

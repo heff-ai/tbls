@@ -122,12 +122,16 @@ impl Settings {
     /// The gRPC target: the emulator (`passthrough:///` + the host without
     /// `http://`/`https://`/`passthrough:///`, insecure) or `spanner.googleapis.com:443`.
     pub fn endpoint(&self) -> Result<Endpoint> {
-        self.endpoint_with(None)
+        self.endpoint_with(None, None)
     }
 
     /// [`Settings::endpoint`] with the auth library's transport decision (the mTLS endpoint
     /// and the client certificate of `GetGRPCTransportCredsAndEndpoint`).
-    pub fn endpoint_with(&self, plan: Option<&gcpauth::TransportPlan>) -> Result<Endpoint> {
+    pub fn endpoint_with(
+        &self,
+        plan: Option<&gcpauth::TransportPlan>,
+        env: Option<std::sync::Arc<dyn gcpauth::Env>>,
+    ) -> Result<Endpoint> {
         let ep = if self.emulator_host.is_empty() {
             // The endpoint template `spanner.UNIVERSE_DOMAIN:443`, or the auth library's
             // choice (`spanner.mtls.googleapis.com:443`).
@@ -144,17 +148,21 @@ impl Settings {
             let server_name = gonet::dial::split_host_port(&addr)
                 .map(|(h, _)| h)
                 .unwrap_or_else(|_| addr.clone());
-            let client_cert = plan.and_then(|p| p.client_cert.as_ref()).map(|c| {
-                match c.tls_certificate() {
-                    Ok(c) => crate::grpc::ClientCert::Cert(Box::new(c)),
-                    Err(e) => crate::grpc::ClientCert::Error(e),
-                }
-            });
+            let client_cert =
+                plan.and_then(|p| p.client_cert.as_ref())
+                    .map(|c| match c.tls_certificate() {
+                        Ok(c) => crate::grpc::ClientCert::Cert(Box::new(c)),
+                        Err(e) => crate::grpc::ClientCert::Error(e),
+                    });
             Endpoint::Tls {
                 addr,
                 server_name,
                 proxy: None,
                 client_cert,
+                s2a: plan
+                    .and_then(|p| p.s2a.clone())
+                    .zip(env)
+                    .map(|(plan, env)| crate::grpc::S2a { plan, env }),
             }
         } else {
             let h = &self.emulator_host;

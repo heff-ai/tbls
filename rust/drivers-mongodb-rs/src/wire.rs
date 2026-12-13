@@ -4,20 +4,18 @@
 //! compressor is negotiated (`crate::compress`).
 
 use std::io::{Read, Write};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use schema_rs::{Error, Result};
 
-use crate::bson::{Bson, Document, decode_document_prefix, encode_document};
+use crate::bson::{Bson, Document, encode_document};
 use crate::options::{Tls, from_gohttp};
 
 const OP_REPLY: i32 = 1;
 const OP_QUERY: i32 = 2004;
 const OP_MSG: i32 = 2013;
 const OP_COMPRESSED: i32 = 2012;
-/// Largest reply accepted (MongoDB's maxMessageSizeBytes is 48 MB).
-const MAX_MESSAGE: usize = 64 * 1024 * 1024;
 /// `wiremessage.SecondaryOK`.
 const SECONDARY_OK: i32 = 4;
 
@@ -28,16 +26,59 @@ fn next_request_id() -> i32 {
     REQUEST_ID.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
 }
 
-/// A byte stream to a server (TCP or TLS).
+/// A byte stream to a server (TCP, TLS or a Unix domain socket).
 pub trait Stream: Read + Write + Send {
     /// Sets the read and write timeouts of the socket.
     fn set_timeouts(&self, t: Option<Duration>);
+    /// The connection's ends as Go's `net.Conn` keeps them from the dial (local, remote),
+    /// read once when the connection is set up.
+    fn ends(&self) -> Option<(String, String)> {
+        None
+    }
+    /// Go's text for a failed read or write (`op` is `read` or `write`) given the cached
+    /// ends: the `net.OpError` (`read tcp L->R: read: connection reset by peer`,
+    /// `... i/o timeout`) or the TLS layer's error.
+    fn op_error(&self, ends: &Option<(String, String)>, op: &str, e: &std::io::Error) -> String;
+}
+
+/// `net.OpError` text for a socket with the given ends (`net` is `tcp` or `unix`).
+fn op_text(net: &str, ends: Option<(String, String)>, op: &str, e: &std::io::Error) -> String {
+    let prefix = match ends {
+        Some((l, r)) => format!("{op} {net} {l}->{r}"),
+        None => format!("{op} {net}"),
+    };
+    if gonet::is_deadline_error(e) {
+        return format!("{prefix}: i/o timeout");
+    }
+    match e.raw_os_error() {
+        Some(n) => format!(
+            "{prefix}: {}: {}",
+            gonet::io_syscall(op),
+            gonet::errno::errno_text(n)
+        ),
+        None => format!("{prefix}: {e}"),
+    }
+}
+
+fn tcp_ends(s: &std::net::TcpStream) -> Option<(String, String)> {
+    let l = s.local_addr().ok()?;
+    let r = s.peer_addr().ok()?;
+    Some((
+        gonet::ip::sockaddr_string(&l),
+        gonet::ip::sockaddr_string(&r),
+    ))
 }
 
 impl Stream for std::net::TcpStream {
     fn set_timeouts(&self, t: Option<Duration>) {
         let _ = self.set_read_timeout(t);
         let _ = self.set_write_timeout(t);
+    }
+    fn ends(&self) -> Option<(String, String)> {
+        tcp_ends(self)
+    }
+    fn op_error(&self, ends: &Option<(String, String)>, op: &str, e: &std::io::Error) -> String {
+        op_text("tcp", ends.clone(), op, e)
     }
 }
 
@@ -46,89 +87,150 @@ impl Stream for gohttp::tls::Conn<gohttp::tls::TcpConn> {
         let _ = self.get_ref().get_ref().set_read_timeout(t);
         let _ = self.get_ref().get_ref().set_write_timeout(t);
     }
+    fn op_error(&self, _: &Option<(String, String)>, _op: &str, e: &std::io::Error) -> String {
+        // gohttp carries Go's text (the net.OpError of the socket or the tls error).
+        gohttp::tls::go_error_of(e).to_string()
+    }
 }
 
 /// A Unix domain socket connection (`address.Address.Network()` is "unix" for an address
-/// ending in "sock").
-#[cfg(unix)]
-pub struct UnixConn(std::os::unix::net::UnixStream);
+/// ending in "sock"), dialed by `gonet::unix` as Go's `net.Dial("unix", ...)` on every OS
+/// (Linux and Windows abstract `@` names, macOS `@` as a file name, Windows `AF_UNIX`).
+pub struct UnixConn {
+    stream: gonet::unix::UnixStream,
+    /// The peer name Go's `net.OpError` prints (`read unix @->/tmp/mongodb.sock: ...`).
+    addr: String,
+}
 
-#[cfg(unix)]
 impl Read for UnixConn {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        self.0.read(buf)
+        self.stream.read(buf)
     }
 }
 
-#[cfg(unix)]
 impl Write for UnixConn {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.write(buf)
+        self.stream.write(buf)
     }
     fn flush(&mut self) -> std::io::Result<()> {
-        self.0.flush()
+        self.stream.flush()
     }
 }
 
-#[cfg(unix)]
 impl gohttp::tls::Socket for UnixConn {
     fn set_read_timeout(&self, t: Option<Duration>) -> std::io::Result<()> {
-        self.0.set_read_timeout(t)
+        self.stream.set_read_timeout(t)
     }
     fn set_write_timeout(&self, t: Option<Duration>) -> std::io::Result<()> {
-        self.0.set_write_timeout(t)
+        self.stream.set_write_timeout(t)
     }
 }
 
-#[cfg(unix)]
+/// The local name of an unbound client socket as Go prints it: Linux's `getsockname` gives
+/// an empty path, which `syscall.anyToSockaddr` shows as `@`; other systems print it empty.
+fn unix_local_name() -> &'static str {
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        "@"
+    } else {
+        ""
+    }
+}
+
 impl Stream for UnixConn {
     fn set_timeouts(&self, t: Option<Duration>) {
-        let _ = self.0.set_read_timeout(t);
-        let _ = self.0.set_write_timeout(t);
+        let _ = self.stream.set_read_timeout(t);
+        let _ = self.stream.set_write_timeout(t);
+    }
+    fn op_error(&self, _: &Option<(String, String)>, op: &str, e: &std::io::Error) -> String {
+        op_text(
+            "unix",
+            Some((unix_local_name().to_string(), self.addr.clone())),
+            op,
+            e,
+        )
     }
 }
 
-#[cfg(unix)]
 impl Stream for gohttp::tls::Conn<UnixConn> {
     fn set_timeouts(&self, t: Option<Duration>) {
-        let _ = self.get_ref().0.set_read_timeout(t);
-        let _ = self.get_ref().0.set_write_timeout(t);
+        let _ = self.get_ref().stream.set_read_timeout(t);
+        let _ = self.get_ref().stream.set_write_timeout(t);
+    }
+    fn op_error(&self, _: &Option<(String, String)>, _op: &str, e: &std::io::Error) -> String {
+        gohttp::tls::go_error_of(e).to_string()
     }
 }
 
-/// `net.Dialer.DialContext("unix", addr)`: Go's `dial unix <addr>: connect: <errno>` texts.
-/// A name longer than `sun_path` (108 bytes) is EINVAL in Go's `SockaddrUnix`; exactly 108
-/// bytes Go connects while Rust's std refuses (declined), as are abstract names (`@...`).
-#[cfg(unix)]
+/// `net.Dialer.DialContext("unix", addr)`: Go's `dial unix <addr>: connect: <errno>` texts,
+/// names of every length and kind as Go treats them on the running OS (`gonet::unix`).
 fn dial_unix(addr: &str) -> Result<UnixConn> {
-    let fail = |text: &str| Err(Error::Go(format!("dial unix {addr}: connect: {text}")));
-    if addr.len() > 108 {
-        return fail("invalid argument");
+    match gonet::unix::dial(addr) {
+        Ok(Ok(stream)) => Ok(UnixConn {
+            stream,
+            addr: addr.to_string(),
+        }),
+        Ok(Err(t)) => Err(Error::Go(format!("dial unix {addr}: {t}"))),
+        Err(gonet::Error::Go(t)) => Err(Error::Go(t)),
+        // gonet's own site, passed on unchanged.
+        Err(gonet::Error::Unsupported(t)) => Err(Error::Unsupported(t)),
     }
-    if addr.len() == 108 || addr.starts_with('@') || addr.contains('\0') {
-        return Err(Error::Unsupported(format!(
-            "a Unix socket name Go and Rust's std treat differently ({addr})"
-        )));
-    }
-    match std::os::unix::net::UnixStream::connect(addr) {
-        Ok(s) => Ok(UnixConn(s)),
-        Err(e) => match gosys::errno::io_errno_text(&e) {
-            Some(t) => fail(&t),
-            None => Err(Error::Unsupported(format!("dial unix {addr}: {e}"))),
+}
+/// `description.TopologyVersion`: (processId, counter).
+pub type TopologyVersion = ([u8; 12], i64);
+
+/// `TopologyVersion.CompareToIncoming`: -1 when either is missing or the process differs.
+pub fn compare_to_incoming(tv: Option<TopologyVersion>, incoming: Option<TopologyVersion>) -> i32 {
+    match (tv, incoming) {
+        (Some((p, c)), Some((ip, ic))) if p == ip => match c.cmp(&ic) {
+            std::cmp::Ordering::Equal => 0,
+            std::cmp::Ordering::Less => -1,
+            std::cmp::Ordering::Greater => 1,
         },
+        _ => -1,
     }
 }
 
-/// A server error reply (`ok: 0`). `Display` is Go's `mongo.CommandError.Error()`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A server error reply (`ok: 0`), or a network error of an operation (`NetworkError`
+/// label, no reply). `Display` is Go's `mongo.CommandError.Error()`.
+#[derive(Debug, Clone, PartialEq)]
 pub struct CommandError {
     pub code: i32,
     pub code_name: String,
     pub message: String,
     /// `errorLabels` strings (Go's `Error.Labels`; not part of the text).
     pub labels: Vec<String>,
-    /// The reply carries a `topologyVersion` (SDAM error handling compares it).
-    pub topology_version: bool,
+    /// The reply's `topologyVersion` (SDAM error handling compares it).
+    pub topology_version: Option<TopologyVersion>,
+    /// The reply (Go goes on with it when a NoWritesPerformed error ends the retries
+    /// without an earlier error).
+    pub reply: Option<Document>,
+}
+
+impl CommandError {
+    /// A network error of an operation (`Operation.networkError`).
+    pub fn network(text: String) -> CommandError {
+        CommandError {
+            code: 0,
+            code_name: String::new(),
+            message: text,
+            labels: vec!["NetworkError".into()],
+            topology_version: None,
+            reply: None,
+        }
+    }
+
+    /// `driver.Error.Error()`: `(Name) msg`, ` msg` without a name, and for a network error
+    /// ` <text>: <text>` (its message and the wrapped connection error).
+    pub fn driver_text(&self) -> String {
+        if self.reply.is_none() && self.labels.iter().any(|l| l == "NetworkError") {
+            return format!(" {}: {}", self.message, self.message);
+        }
+        if self.code_name.is_empty() {
+            format!(" {}", self.message)
+        } else {
+            format!("({}) {}", self.code_name, self.message)
+        }
+    }
 }
 
 impl std::fmt::Display for CommandError {
@@ -143,12 +245,6 @@ impl std::fmt::Display for CommandError {
 
 /// Result of one command: the reply, or the server's error.
 pub type CmdResult = std::result::Result<Document, CommandError>;
-
-fn io_unsupported(e: std::io::Error) -> Error {
-    Error::Unsupported(format!(
-        "network error talking to MongoDB ({e}); Go's text names its connection ids"
-    ))
-}
 
 /// `address.Address.String()` split for dialing: (host, port) of a canonical `host:port`.
 pub fn host_of(addr: &str) -> &str {
@@ -176,37 +272,20 @@ pub fn dial(
     let timeout = (!connect_timeout.is_zero()).then_some(connect_timeout);
     let deadline = timeout.map(|t| Instant::now() + t);
     if addr.ends_with("sock") {
-        #[cfg(unix)]
-        {
-            let unix = dial_unix(addr)?;
-            let Some(tls) = tls else {
-                return Ok(Box::new(unix));
-            };
-            let mut cfg = tls.config.clone();
-            if cfg.server_name.is_empty() {
-                cfg.server_name = tls_server_name(addr);
-            }
-            let conn = gohttp::tls::client_detailed(unix, &cfg, deadline)
-                .map_err(|h| from_gohttp(h.error))?;
-            if !cfg.insecure_skip_verify {
-                let Some(state) = &tls.ocsp else {
-                    return Err(Error::Unsupported(
-                        "OCSP verification without a client".into(),
-                    ));
-                };
-                crate::ocsp::verify(
-                    state,
-                    &conn.verified_chains(),
-                    &conn.ocsp_response(),
-                    tls.disable_ocsp_endpoint_check,
-                )?;
-            }
-            return Ok(Box::new(conn));
+        let unix = dial_unix(addr)?;
+        let Some(tls) = tls else {
+            return Ok(Box::new(unix));
+        };
+        let mut cfg = tls.config.clone();
+        if cfg.server_name.is_empty() {
+            cfg.server_name = tls_server_name(addr);
         }
-        #[cfg(not(unix))]
-        return Err(Error::Unsupported(
-            "a Unix domain socket address on this platform".into(),
-        ));
+        let conn = gohttp::tls::client_detailed(unix, &cfg, deadline)
+            .map_err(|h| from_gohttp(h.error))?;
+        if !cfg.insecure_skip_verify {
+            verify_ocsp(tls, &conn.verified_chains(), &conn.ocsp_response())?;
+        }
+        return Ok(Box::new(conn));
     }
     let tcp = gonet::Dialer {
         timeout,
@@ -228,29 +307,34 @@ pub fn dial(
     let conn = gohttp::tls::client_detailed(gohttp::tls::TcpConn::new(tcp), &cfg, deadline)
         .map_err(|h| from_gohttp(h.error))?;
     if !cfg.insecure_skip_verify {
-        let Some(state) = &tls.ocsp else {
-            return Err(Error::Unsupported(
-                "OCSP verification without a client".into(),
-            ));
-        };
-        crate::ocsp::verify(
-            state,
-            &conn.verified_chains(),
-            &conn.ocsp_response(),
-            tls.disable_ocsp_endpoint_check,
-        )?;
+        verify_ocsp(tls, &conn.verified_chains(), &conn.ocsp_response())?;
     }
     Ok(Box::new(conn))
 }
 
-/// `runtime.GOOS` of the Go build this port stands in for (the handshake's `os.type`).
-fn go_os() -> Result<&'static str> {
+/// `configureTLS`'s OCSP step (`ocsp.Verify`) after a verified handshake. The client sets
+/// the shared cache and HTTP client; a configuration built without one (the crate API's own
+/// tests) gets a fresh one, so verification always runs.
+fn verify_ocsp(tls: &Tls, chains: &[Vec<Vec<u8>>], staple: &[u8]) -> Result<()> {
+    let fresh;
+    let state = match &tls.ocsp {
+        Some(s) => s,
+        None => {
+            fresh = crate::ocsp::State::new(crate::awscreds::AwsHttp::new(
+                awscore::env::Env::process(&[]),
+            ));
+            &fresh
+        }
+    };
+    crate::ocsp::verify(state, chains, staple, tls.disable_ocsp_endpoint_check)
+}
+
+/// `runtime.GOOS` of the Go build this port stands in for (the handshake's `os.type`): Rust's
+/// target OS under Go's name (`macos` is `darwin`; the other names Rust and Go share).
+fn go_os() -> &'static str {
     match std::env::consts::OS {
-        "linux" => Ok("linux"),
-        "macos" => Ok("darwin"),
-        "windows" => Ok("windows"),
-        "freebsd" => Ok("freebsd"),
-        o => Err(Error::Unsupported(format!("client metadata for OS {o}"))),
+        "macos" => "darwin",
+        o => o,
     }
 }
 
@@ -267,7 +351,7 @@ fn go_os() -> Result<&'static str> {
 /// Go's document after all of its size-limit truncation steps; like Go, no `client` when
 /// even that exceeds 512 bytes.
 pub fn client_metadata(app_name: &str) -> Result<Option<Document>> {
-    let os = go_os()?;
+    let os = go_os();
     let mut d = Document::new();
     if !app_name.is_empty() {
         d.push(
@@ -326,22 +410,56 @@ pub fn hello_command(
     Ok(d)
 }
 
+/// `nextConnectionID` (process-wide, monitors' and pools' connections alike).
+static CONNECTION_ID: AtomicU64 = AtomicU64::new(0);
+
+/// `defaultMaxMessageSize`: the reply size limit before a hello set `maxMessageSizeBytes`.
+const DEFAULT_MAX_MESSAGE_SIZE: u32 = 48_000_000;
+
 /// One connection.
 pub struct Conn {
     stream: Box<dyn Stream>,
     /// The address it was dialed for.
     pub addr: String,
+    /// `connection.id`: `<addr>[-<n>]`, as Go's `ConnectionError` texts print it.
+    pub id: String,
     /// The compressor negotiated in the handshake.
     pub compressor: Option<crate::compress::Compressor>,
+    /// `desc.MaxMessageSize` once the handshake set it (0: Go's default).
+    pub max_message_size: u32,
+    /// The operation's deadline (timeoutMS) bounds the socket deadline: Go then reports a
+    /// socket timeout as `context deadline exceeded: <net error>`.
+    pub context_deadline: bool,
+    /// The last failure was a network error (Go labels it `NetworkError`).
+    pub network_error: bool,
+    /// The socket's ends from the dial (`net.OpError` texts).
+    ends: Option<(String, String)>,
+}
+
+/// How a read of `n` wanted bytes ended (`io.ReadFull`).
+enum Short {
+    /// `io.EOF`: nothing was read.
+    Eof,
+    /// `io.ErrUnexpectedEOF`: some bytes were read.
+    Unexpected,
+    /// The socket's own error.
+    Io(std::io::Error),
 }
 
 impl Conn {
     /// A dialed stream.
     pub fn new(stream: Box<dyn Stream>, addr: &str) -> Conn {
+        let n = CONNECTION_ID.fetch_add(1, Ordering::Relaxed) + 1;
+        let ends = stream.ends();
         Conn {
+            ends,
             stream,
             addr: addr.to_string(),
+            id: format!("{addr}[-{n}]"),
             compressor: None,
+            max_message_size: 0,
+            context_deadline: false,
+            network_error: false,
         }
     }
 
@@ -350,42 +468,128 @@ impl Conn {
         self.stream.set_timeouts(t);
     }
 
-    fn write_all(&mut self, msg: &[u8]) -> Result<()> {
-        self.stream.write_all(msg).map_err(io_unsupported)?;
-        self.stream.flush().map_err(io_unsupported)
+    /// `ConnectionError{ConnectionID, Wrapped, message}.Error()`.
+    fn conn_error(&mut self, message: &str, wrapped: &str) -> Error {
+        self.network_error = true;
+        if message.is_empty() {
+            Error::Go(format!("connection({}) {wrapped}", self.id))
+        } else {
+            Error::Go(format!("connection({}) {message}: {wrapped}", self.id))
+        }
     }
 
-    fn read_message(&mut self, request_id: i32) -> Result<(i32, Vec<u8>)> {
-        let mut header = [0u8; 16];
-        self.stream
-            .read_exact(&mut header)
-            .map_err(io_unsupported)?;
-        let len = i32::from_le_bytes([header[0], header[1], header[2], header[3]]);
-        let response_to = i32::from_le_bytes([header[8], header[9], header[10], header[11]]);
-        let op = i32::from_le_bytes([header[12], header[13], header[14], header[15]]);
-        let len = usize::try_from(len).unwrap_or(0);
-        if !(20..=MAX_MESSAGE).contains(&len) || response_to != request_id {
-            return Err(Error::Unsupported(
-                "unexpected MongoDB reply framing".to_string(),
+    /// `transformNetworkError`: a timeout under the operation's deadline is
+    /// `context deadline exceeded: <error>`.
+    fn transform(&self, op: &str, e: &std::io::Error) -> String {
+        let t = self.stream.op_error(&self.ends, op, e);
+        if self.context_deadline && (gonet::is_deadline_error(e) || t.ends_with("i/o timeout")) {
+            format!("context deadline exceeded: {t}")
+        } else {
+            t
+        }
+    }
+
+    fn write_all(&mut self, msg: &[u8]) -> Result<()> {
+        let r = self.stream.write_all(msg).and_then(|()| self.stream.flush());
+        if let Err(e) = r {
+            let t = self.transform("write", &e);
+            return Err(self.conn_error("unable to write wire message to network", &t));
+        }
+        Ok(())
+    }
+
+    /// `io.ReadFull`.
+    fn read_full(&mut self, buf: &mut [u8]) -> std::result::Result<(), Short> {
+        let mut n = 0;
+        while n < buf.len() {
+            match self.stream.read(&mut buf[n..]) {
+                Ok(0) => return Err(if n == 0 { Short::Eof } else { Short::Unexpected }),
+                Ok(k) => n += k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(Short::Io(e)),
+            }
+        }
+        Ok(())
+    }
+
+    /// The error of a failed read (`readWireMessage`): `socket was unexpectedly closed: EOF`
+    /// for `io.EOF`, `<what>: <error>` otherwise.
+    fn read_error(&mut self, what: &str, s: Short) -> Error {
+        match s {
+            Short::Eof => self.conn_error("socket was unexpectedly closed", "EOF"),
+            Short::Unexpected => self.conn_error(what, "unexpected EOF"),
+            Short::Io(e) => {
+                let t = self.transform("read", &e);
+                if t == "EOF" {
+                    return self.conn_error("socket was unexpectedly closed", "EOF");
+                }
+                self.conn_error(what, &t)
+            }
+        }
+    }
+
+    /// `connection.readWireMessage` + `Operation.readWireMessage`'s header and
+    /// `OP_COMPRESSED` steps: the opcode and the message after the header.
+    fn read_message(&mut self) -> Result<(i32, Vec<u8>)> {
+        self.network_error = false;
+        let mut size_buf = [0u8; 4];
+        if let Err(s) = self.read_full(&mut size_buf) {
+            return Err(self.read_error("incomplete read of message header", s));
+        }
+        let size = i32::from_le_bytes(size_buf);
+        if size < 4 {
+            let m = format!("malformed message length: {size}");
+            return Err(self.conn_error(&m, &m));
+        }
+        let max = match self.max_message_size {
+            0 => DEFAULT_MAX_MESSAGE_SIZE,
+            m => m,
+        };
+        if size as u32 > max {
+            let m = "length of read message too large";
+            return Err(self.conn_error(m, m));
+        }
+        let mut wm = vec![0u8; size as usize];
+        wm[..4].copy_from_slice(&size_buf);
+        if let Err(s) = self.read_full(&mut wm[4..]) {
+            return Err(self.read_error("incomplete read of full message", s));
+        }
+        // wiremessage.ReadHeader (responseTo is not checked, as in Go).
+        if wm.len() < 16 {
+            return Err(Error::Go(
+                "malformed wire message: insufficient bytes".into(),
             ));
         }
-        let mut body = vec![0u8; len - 16];
-        self.stream.read_exact(&mut body).map_err(io_unsupported)?;
-        if op == OP_COMPRESSED {
-            // originalOpcode, uncompressedSize, compressorId, compressedMessage
-            if body.len() < 9 {
-                return Err(Error::Unsupported("a malformed OP_COMPRESSED reply".into()));
-            }
-            let orig = i32::from_le_bytes([body[0], body[1], body[2], body[3]]);
-            let size = i32::from_le_bytes([body[4], body[5], body[6], body[7]]);
-            let body = crate::compress::decompress(body[8], size, &body[9..])?;
-            return Ok((orig, body));
+        let op = i32::from_le_bytes([wm[12], wm[13], wm[14], wm[15]]);
+        let body = wm.split_off(16);
+        if op != OP_COMPRESSED {
+            return Ok((op, body));
         }
-        Ok((op, body))
+        // decompressWireMessage
+        let Some(orig) = body.get(..4) else {
+            return Err(Error::Go(
+                "malformed OP_COMPRESSED: missing original opcode".into(),
+            ));
+        };
+        let orig = i32::from_le_bytes([orig[0], orig[1], orig[2], orig[3]]);
+        let Some(sz) = body.get(4..8) else {
+            return Err(Error::Go(
+                "malformed OP_COMPRESSED: missing uncompressed size".into(),
+            ));
+        };
+        let sz = i32::from_le_bytes([sz[0], sz[1], sz[2], sz[3]]);
+        let Some(&id) = body.get(8) else {
+            return Err(Error::Go(
+                "malformed OP_COMPRESSED: missing compressor ID".into(),
+            ));
+        };
+        let body = crate::compress::decompress(id, sz, &body[9..])?;
+        Ok((orig, body))
     }
 
     /// The legacy handshake: `OP_QUERY` on `admin.$cmd` (`SecondaryOK`, numberToReturn -1),
-    /// answered with `OP_REPLY`.
+    /// answered with `OP_REPLY` (`decodeResult`; a reply of another kind is decoded as
+    /// Go does whatever was asked).
     pub fn legacy_command(&mut self, cmd: &Document) -> Result<Document> {
         let body = encode_document(cmd)?;
         let request_id = next_request_id();
@@ -399,21 +603,11 @@ impl Conn {
         msg.extend_from_slice(&0i32.to_le_bytes());
         msg.extend_from_slice(&(-1i32).to_le_bytes());
         msg.extend_from_slice(&body);
-        let len = i32::try_from(msg.len())
-            .map_err(|_| Error::Unsupported("command too large".to_string()))?;
+        let len = len_i32(msg.len())?;
         msg[..4].copy_from_slice(&len.to_le_bytes());
         self.write_all(&msg)?;
-        let (op, body) = self.read_message(request_id)?;
-        if op != OP_REPLY || body.len() < 20 {
-            return Err(Error::Unsupported("unexpected reply to OP_QUERY".into()));
-        }
-        let flags = i32::from_le_bytes([body[0], body[1], body[2], body[3]]);
-        let n = i32::from_le_bytes([body[16], body[17], body[18], body[19]]);
-        if flags & 2 != 0 || n < 1 {
-            return Err(Error::Unsupported("OP_REPLY query failure".into()));
-        }
-        let (doc, _) = decode_document_prefix(&body[20..])?;
-        Ok(doc)
+        let (op, body) = self.read_message()?;
+        decode_result(op, &body)
     }
 
     /// One `OP_MSG` command (the document is sent as built), its reply.
@@ -421,8 +615,7 @@ impl Conn {
         let body = encode_document(cmd)?;
         let request_id = next_request_id();
         let len = 16 + 4 + 1 + body.len();
-        let len32 =
-            i32::try_from(len).map_err(|_| Error::Unsupported("command too large".to_string()))?;
+        let len32 = len_i32(len)?;
         let mut msg = Vec::with_capacity(len);
         msg.extend_from_slice(&len32.to_le_bytes());
         msg.extend_from_slice(&request_id.to_le_bytes());
@@ -438,64 +631,189 @@ impl Conn {
             // CompressWireMessage: the same header with opcode OP_COMPRESSED, then the
             // original opcode, the uncompressed size, the compressor id and the payload.
             let rem = &msg[16..];
-            let z = crate::compress::compress(c, rem)?;
+            let z = crate::compress::compress(c, rem);
             let mut out = Vec::with_capacity(16 + 9 + z.len());
             out.extend_from_slice(&0i32.to_le_bytes());
             out.extend_from_slice(&msg[4..12]);
             out.extend_from_slice(&OP_COMPRESSED.to_le_bytes());
             out.extend_from_slice(&OP_MSG.to_le_bytes());
-            out.extend_from_slice(&i32::try_from(rem.len()).unwrap_or(0).to_le_bytes());
+            out.extend_from_slice(&len_i32(rem.len())?.to_le_bytes());
             out.push(c.id());
             out.extend_from_slice(&z);
-            let n = i32::try_from(out.len())
-                .map_err(|_| Error::Unsupported("command too large".to_string()))?;
+            let n = len_i32(out.len())?;
             out[..4].copy_from_slice(&n.to_le_bytes());
             msg = out;
         }
         self.write_all(&msg)?;
-        let (op, body) = self.read_message(request_id)?;
-        if op != OP_MSG || body.len() < 5 {
-            return Err(Error::Unsupported("unexpected reply to OP_MSG".into()));
-        }
-        let flags = u32::from_le_bytes([body[0], body[1], body[2], body[3]]);
-        let mut sections = &body[4..];
-        if flags & 1 != 0 {
-            // checksumPresent: CRC-32C trailer (not verified).
-            sections = sections
-                .get(..sections.len().saturating_sub(4))
-                .unwrap_or_default();
-        }
-        if flags & !1 != 0 {
-            return Err(Error::Unsupported("unexpected OP_MSG flags".to_string()));
-        }
-        match sections.split_first() {
-            Some((0, rest)) => {
-                let (doc, used) = decode_document_prefix(rest)?;
-                if used != rest.len() {
-                    return Err(Error::Unsupported(
-                        "OP_MSG reply with document sequences".to_string(),
-                    ));
-                }
-                Ok(doc)
-            }
-            _ => Err(Error::Unsupported(
-                "OP_MSG reply without a body section".to_string(),
-            )),
-        }
+        let (op, body) = self.read_message()?;
+        decode_result(op, &body)
     }
 }
 
-/// `description.NewTopologyVersion` succeeds: a document whose every `processId` is an
-/// ObjectID and every `counter` an Int64.
-pub fn topology_version_ok(v: &Bson) -> bool {
+/// A message length as the wire's int32. A command over 2 GiB cannot be built: Go's
+/// `bsoncore` document builder fails first with the same text.
+fn len_i32(n: usize) -> Result<i32> {
+    i32::try_from(n).map_err(|_| Error::Go("document size (2147483648) is larger than the maximum size (2147483647)".into()))
+}
+
+/// `wiremessage.OpCode.String()`.
+fn opcode_name(op: i32) -> &'static str {
+    match op {
+        1 => "OP_REPLY",
+        2001 => "OP_UPDATE",
+        2002 => "OP_INSERT",
+        2004 => "OP_QUERY",
+        2005 => "OP_GET_MORE",
+        2006 => "OP_DELETE",
+        2007 => "OP_KILL_CURSORS",
+        2010 => "OP_COMMAND",
+        2011 => "OP_COMMANDREPLY",
+        2012 => "OP_COMPRESSED",
+        2013 => "OP_MSG",
+        _ => "<invalid opcode>",
+    }
+}
+
+/// `bsoncore.ReadDocument`: a length-prefixed slice (length >= 4, within the buffer).
+fn read_document(src: &[u8]) -> Option<(&[u8], &[u8])> {
+    let l = i32::from_le_bytes(src.get(..4)?.try_into().ok()?);
+    if l < 4 || src.len() < l as usize {
+        return None;
+    }
+    Some(src.split_at(l as usize))
+}
+
+/// `Document.Validate` and decoding of a reply document; Go wraps a fault with
+/// `NewCommandResponseError(msg, err)`.
+fn validated(doc: &[u8], what: &str) -> Result<Document> {
+    match crate::bson::decode_document(doc) {
+        Ok(d) => Ok(d),
+        Err(Error::Go(e)) => Err(Error::Go(format!("{what}: {e}"))),
+        Err(u) => Err(u),
+    }
+}
+
+/// `Operation.decodeResult` for `OP_REPLY` and `OP_MSG`.
+fn decode_result(op: i32, wm: &[u8]) -> Result<Document> {
+    let go = |m: &str| Err(Error::Go(m.to_string()));
+    match op {
+        OP_REPLY => {
+            // decodeOpReply: flags, cursorID, startingFrom, numberReturned, documents.
+            let Some(flags) = wm.get(..4) else {
+                return go("malformed OP_REPLY: missing flags");
+            };
+            let flags = i32::from_le_bytes([flags[0], flags[1], flags[2], flags[3]]);
+            if wm.len() < 12 {
+                return go("malformed OP_REPLY: missing cursorID");
+            }
+            if wm.len() < 16 {
+                return go("malformed OP_REPLY: missing startingFrom");
+            }
+            let Some(n) = wm.get(16..20) else {
+                return go("malformed OP_REPLY: missing numberReturned");
+            };
+            let n = i32::from_le_bytes([n[0], n[1], n[2], n[3]]);
+            let mut docs = Vec::new();
+            let mut rest = &wm[20..];
+            while let Some((d, r)) = read_document(rest) {
+                docs.push(d);
+                rest = r;
+            }
+            if flags & 2 != 0 {
+                // QueryFailureError{"command failure", documents[0]}; with no document Go
+                // indexes an empty slice and panics (D7).
+                let Some(first) = docs.first() else {
+                    return Err(Error::Unsupported(godiag::crash::index_out_of_range(0, 0)));
+                };
+                return Err(Error::Go(format!(
+                    "command failure: {}",
+                    crate::bson::raw_document_string(first)?
+                )));
+            }
+            if flags & 1 != 0 {
+                return go("cursor not found");
+            }
+            if usize::try_from(n).ok() != Some(docs.len()) {
+                return go("number of documents returned does not match numberReturned field");
+            }
+            match docs.as_slice() {
+                [] => go("command returned no documents"),
+                [d] => validated(d, "malformed OP_REPLY: invalid document"),
+                _ => go("command returned multiple documents"),
+            }
+        }
+        OP_MSG => {
+            let Some(mut rest) = wm.get(4..) else {
+                return go("malformed wire message: missing OP_MSG flags");
+            };
+            let mut res: &[u8] = &[];
+            while let Some((&stype, r)) = rest.split_first() {
+                rest = r;
+                match stype {
+                    0 => {
+                        let Some((d, r)) = read_document(rest) else {
+                            return go(
+                                "malformed wire message: insufficient bytes to read single document",
+                            );
+                        };
+                        res = d;
+                        rest = r;
+                    }
+                    1 => match read_document_sequence(rest) {
+                        Some(r) => rest = r,
+                        None => {
+                            return go(
+                                "malformed wire message: insufficient bytes to read document sequence",
+                            );
+                        }
+                    },
+                    t => {
+                        return Err(Error::Go(format!(
+                            "malformed wire message: unknown section type {t}"
+                        )));
+                    }
+                }
+            }
+            validated(res, "malformed OP_MSG: invalid document")
+        }
+        other => Err(Error::Go(format!(
+            "cannot decode result from {}",
+            opcode_name(other)
+        ))),
+    }
+}
+
+/// `wiremessage.ReadMsgSectionDocumentSequence`: the rest of the message after it.
+fn read_document_sequence(src: &[u8]) -> Option<&[u8]> {
+    let length = i32::from_le_bytes(src.get(..4)?.try_into().ok()?);
+    if length < 4 || length as usize > src.len() {
+        return None;
+    }
+    let (body, rest) = src[4..].split_at(length as usize - 4);
+    let nul = body.iter().position(|&b| b == 0)?;
+    let mut docs = &body[nul + 1..];
+    while let Some((_, r)) = read_document(docs) {
+        docs = r;
+    }
+    docs.is_empty().then_some(rest)
+}
+
+/// `description.NewTopologyVersion`: a document whose `processId` (when present) is an
+/// ObjectID and `counter` an Int64 (absent ones are zero), else none.
+pub fn topology_version_of(v: &Bson) -> Option<TopologyVersion> {
     let Bson::Document(doc) = v else {
-        return false;
+        return None;
     };
-    doc.0.iter().all(|(k, v)| match k.as_slice() {
-        b"processId" => matches!(v, Bson::ObjectId(_)),
-        b"counter" => matches!(v, Bson::Int64(_)),
-        _ => true,
-    })
+    let mut tv = ([0u8; 12], 0i64);
+    for (k, v) in &doc.0 {
+        match (k.as_slice(), v) {
+            (b"processId", Bson::ObjectId(o)) => tv.0 = *o,
+            (b"counter", Bson::Int64(c)) => tv.1 = *c,
+            (b"processId" | b"counter", _) => return None,
+            _ => {}
+        }
+    }
+    Some(tv)
 }
 
 /// `ok` check of mongo-go-driver's `ExtractErrorFromServerResponse` (the plain command
@@ -504,7 +822,7 @@ pub fn topology_version_ok(v: &Bson) -> bool {
 pub fn check_ok(reply: Document) -> CmdResult {
     let (mut ok, mut code, mut code_name, mut message) = (false, 0, String::new(), String::new());
     let mut labels = Vec::new();
-    let mut topology_version = false;
+    let mut topology_version = None;
     let text = |s: &[u8]| String::from_utf8_lossy(s).into_owned();
     for (k, v) in &reply.0 {
         match (k.as_slice(), v) {
@@ -519,7 +837,11 @@ pub fn check_ok(reply: Document) -> CmdResult {
                     _ => None,
                 }));
             }
-            (b"topologyVersion", tv) if topology_version_ok(tv) => topology_version = true,
+            (b"topologyVersion", tv) => {
+                if let Some(t) = topology_version_of(tv) {
+                    topology_version = Some(t);
+                }
+            }
             _ => {}
         }
     }
@@ -535,5 +857,6 @@ pub fn check_ok(reply: Document) -> CmdResult {
         message,
         labels,
         topology_version,
+        reply: Some(reply),
     })
 }

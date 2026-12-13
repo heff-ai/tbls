@@ -14,10 +14,10 @@
 //!   5 s (any failure, non-200 status, unparsable or invalid answer, or `unknown` status: no
 //!   verdict). A `revoked` verdict fails: `OCSP verification failed: certificate is revoked`.
 //!
-//! The responder request is the verification itself (operational, ADR-019: kept). Declined:
-//! texts that print the current time (a staple outside its validity window), TLS Feature
-//! extensions Go's `encoding/asn1` rejects, several responders answering differently (Go races
-//! them; agreeing answers are fine).
+//! The responder request is the verification itself (operational, ADR-019: kept). A staple
+//! outside its validity window prints the current time as Go does; several responders that
+//! answer conclusively and differently: Go takes whichever answers first, the port the first
+//! in the certificate's list (deterministic, one of Go's outcomes).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -130,21 +130,30 @@ fn must_staple(leaf: &Certificate) -> Result<bool> {
     let Some(ext) = leaf.extensions.iter().find(|e| e.id == oid_der) else {
         return Ok(false);
     };
-    let decline = || unsupported("a TLS Feature extension Go's encoding/asn1 may reject");
-    // asn1.Unmarshal(value, &[]*big.Int): a SEQUENCE OF INTEGER (trailing bytes ignored).
+    // asn1.Unmarshal(value, &[]*big.Int): a SEQUENCE OF INTEGER (trailing bytes ignored);
+    // Go's error ends the handshake (its encoding/asn1 wording is summarized here).
+    let bad = |what: &str| Error::Go(format!("asn1: structure error: {what}"));
     let mut top = Fields::new(&ext.value);
     let e = top
         .typed(goasn1::TAG_SEQUENCE, true, false)
-        .map_err(|_| decline())?
-        .ok_or_else(decline)?;
+        .map_err(|_| bad("tags don't match (TLS Feature extension is not a SEQUENCE)"))?
+        .ok_or_else(|| bad("tags don't match (TLS Feature extension is not a SEQUENCE)"))?;
     let mut off = 0;
     let mut found = false;
     while off < e.content.len() {
-        let (el, next) = goasn1::element(e.content, off).map_err(|_| decline())?;
+        let (el, next) = goasn1::element(e.content, off)
+            .map_err(|_| Error::Go("asn1: syntax error: data truncated".into()))?;
         if el.class != goasn1::CLASS_UNIVERSAL || el.tag != goasn1::TAG_INTEGER || el.compound {
-            return Err(decline());
+            return Err(bad(&format!(
+                "tags don't match (2 vs {{class:{} tag:{} length:{} isCompound:{}}})",
+                el.class,
+                el.tag,
+                el.content.len(),
+                el.compound
+            )));
         }
-        let v = goasn1::parse_big(el.content).map_err(|_| decline())?;
+        let v = goasn1::parse_big(el.content)
+            .map_err(|_| bad("integer not minimally-encoded"))?;
         if !v.negative && v.magnitude == [5] {
             found = true;
         }
@@ -153,13 +162,13 @@ fn must_staple(leaf: &Certificate) -> Result<bool> {
     Ok(found)
 }
 
-/// `verifyResponse`: `Ok(Err(text))` for Go's error, `Err` when the text would print the
-/// current time (declined by the caller where it is shown).
+/// `verifyResponse`: Go's error text (the validity window texts print the current time, as
+/// Go's do).
 fn verify_response(
     leaf_issuer: &Certificate,
     req: &gocsp::Request,
     res: &gocsp::Response,
-) -> std::result::Result<std::result::Result<(), String>, &'static str> {
+) -> std::result::Result<(), String> {
     // verifyExtendedKeyUsage
     if let Some(cert) = &res.certificate {
         let names = res
@@ -171,20 +180,28 @@ fn verify_response(
             .as_ref()
             .is_some_and(|k| *k == req.issuer_key_hash);
         if !(names || keys) && !cert.ext_key_usage.contains(&ExtKeyUsage::OcspSigning) {
-            return Ok(Err(
+            return Err(
                 "delegate responder certificate is missing the OCSP signing extended key usage"
                     .into(),
-            ));
+            );
         }
     }
     let t = now();
     if res.this_update > t {
-        return Err("thisUpdate after the current time");
+        return Err(format!(
+            "reported thisUpdate time {} is after current time {}",
+            res.this_update.string(),
+            t.string()
+        ));
     }
     if !res.next_update.is_zero() && res.next_update < t {
-        return Err("nextUpdate before the current time");
+        return Err(format!(
+            "reported nextUpdate time {} is before current time {}",
+            res.next_update.string(),
+            t.string()
+        ));
     }
-    Ok(Ok(()))
+    Ok(())
 }
 
 /// Go's `asn1.Unmarshal(b, &responseASN1{})` error for a non-empty `b` whose first byte is not
@@ -279,12 +296,15 @@ pub fn verify(
     disable_endpoint_check: bool,
 ) -> Result<()> {
     let Some(chain) = verified_chains.first() else {
-        return Err(unsupported(
-            "a verified TLS handshake without verified chains",
+        return Err(Error::Go(
+            "OCSP verification failed: no verified certificate chains reported after TLS handshake"
+                .into(),
         ));
     };
     let Some(leaf_der) = chain.first() else {
-        return Err(unsupported("an empty verified chain"));
+        return Err(Error::Go(
+            "OCSP verification failed: verified chain contained no certificates".into(),
+        ));
     };
     let leaf = gohttp::x509::parse_certificate(leaf_der).map_err(from_gohttp)?;
     let issuer = match chain.get(1) {
@@ -318,16 +338,8 @@ pub fn verify(
                 }
                 Err(gohttp::Error::Unsupported(u)) => return Err(unsupported(u)),
             };
-            match verify_response(&issuer, &req, &res) {
-                Ok(Ok(())) => {}
-                Ok(Err(t)) => {
-                    return Err(Error::Go(format!("error validating stapled response: {t}")));
-                }
-                Err(why) => {
-                    return Err(unsupported(format!(
-                        "a stapled OCSP response with {why} (Go prints the current time)"
-                    )));
-                }
+            if let Err(t) = verify_response(&issuer, &req, &res) {
+                return Err(Error::Go(format!("error validating stapled response: {t}")));
             }
             let d = Details {
                 status: res.status,
@@ -353,8 +365,8 @@ pub fn verify(
 
 /// `contactResponders`: every responder the leaf names is asked at once (Go: one goroutine
 /// each, under one 5 s context); the first conclusive answer wins in Go and cancels the rest.
-/// When several responders answer conclusively and differently, which one Go takes is a race:
-/// declined. Otherwise the verdict is the same whichever arrives first.
+/// Which one arrives first is a race in Go; the port takes the first conclusive answer in the
+/// certificate's responder order (when they agree, as they normally do, it is the same).
 fn contact_responders(
     state: &State,
     leaf: &Certificate,
@@ -372,26 +384,18 @@ fn contact_responders(
                 .collect();
             handles
                 .into_iter()
-                .map(|h| {
-                    h.join()
-                        .unwrap_or_else(|_| Err(unsupported("an OCSP responder thread panicked")))
-                })
+                // A responder whose worker died gave no answer (Go ignores every failure of
+                // a responder).
+                .map(|h| h.join().unwrap_or(Ok(None)))
                 .collect()
         }),
     };
-    let mut verdict: Option<Details> = None;
     for a in answers {
-        match a? {
-            None => {}
-            Some(d) if verdict.is_none_or(|v| v == d) => verdict = Some(d),
-            Some(_) => {
-                return Err(unsupported(
-                    "OCSP responders that answer differently (Go takes the first answer of concurrent requests)",
-                ));
-            }
+        if let Some(d) = a? {
+            return Ok(Some(d));
         }
     }
-    Ok(verdict)
+    Ok(None)
 }
 
 /// One responder of `contactResponders`: `None` for every failure Go ignores.
@@ -419,9 +423,7 @@ fn ask_responder(
         Err(gohttp::Error::Go(_)) => return Ok(None),
         Err(gohttp::Error::Unsupported(u)) => return Err(unsupported(u)),
     };
-    // verify_response's Err (a time window text Go prints with the current time) is an
-    // error in Go too: no verdict either way.
-    if !matches!(verify_response(issuer, req, &res), Ok(Ok(()))) || res.status == gocsp::UNKNOWN {
+    if verify_response(issuer, req, &res).is_err() || res.status == gocsp::UNKNOWN {
         return Ok(None);
     }
     Ok(Some(Details {

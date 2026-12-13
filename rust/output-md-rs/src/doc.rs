@@ -30,23 +30,31 @@ struct Page {
 
 /// Render README.md, every table and every viewpoint, in Go's order, up to the first
 /// error.
-fn render_pages(s: &Schema, md: &Md<'_>) -> Result<Vec<Page>> {
+///
+/// A template may change the schema in place (`.Schema.Sort`, ...): each page reads the
+/// schema as it is then (`output_rs::tmpl::current`), as Go re-reads `s.Tables[i]`.
+fn render_pages(s0: &Schema, md: &Md<'_>) -> Result<Vec<Page>> {
+    use output_rs::tmpl::current;
     let mut pages = Vec::new();
     let mut push = |file: String, body: Result<crate::md::Page>| -> Result<bool> {
         let ok = body.as_ref().is_ok_and(|p| p.err.is_none());
         pages.push(Page { file, body });
         Ok(ok)
     };
-    if !push("README.md".to_string(), md.render_schema_page(s))? {
+    if !push("README.md".to_string(), md.render_schema_page(current(s0)))? {
         return Ok(pages);
     }
-    for &t in &s.tables {
+    for i in 0..current(s0).tables.len() {
+        let s = current(s0);
+        let t = s.tables[i];
         let name = format!("{}.md", s.table(t).name);
         if !push(name, md.render_table_page(s, t))? {
             return Ok(pages);
         }
     }
-    for (i, v) in s.viewpoints.iter().enumerate() {
+    for i in 0..current(s0).viewpoints.len() {
+        let s = current(s0);
+        let v = &s.viewpoints[i];
         let name = format!("{}.md", viewpoint_name(&v.id, i as i64));
         if !push(name, md.render_viewpoint_page(i, v))? {
             return Ok(pages);
@@ -148,6 +156,7 @@ pub fn output(
     env: &GoEnv,
     stdout: &mut dyn Write,
 ) -> Result<()> {
+    let _run = output_rs::tmpl::Run::begin();
     let escaped_run = env.escaped;
     let (_go_bytes, env) = go_bytes_env(env, s);
     let env = &env;
@@ -192,6 +201,7 @@ pub fn doc(
     env: &GoEnv,
     stdout: &mut dyn Write,
 ) -> Result<()> {
+    let _run = output_rs::tmpl::Run::begin();
     if c.need_to_generate_er_images() && er.is_none() {
         // A caller error (`tbls doc` always passes output-gviz-rs's writer).
         return Err(Error::Go(format!(
@@ -210,7 +220,6 @@ pub fn doc(
     let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     output_rs::tmpl::register_nil_groups(s);
     env.abs(&c.doc_path)?;
-    let pages = render_pages(s, &md)?;
 
     if rm_dist && !c.doc_path.is_empty() && gofs::lstat_ok(env, &c.doc_path) {
         // Entry names are Go's bytes (escaped where they are not UTF-8): removed through an
@@ -225,12 +234,17 @@ pub fn doc(
     {
         er.output(s, c, force, stdout)?;
     }
-    write_pages(s, c, force, pages, env, stdout)?;
+    // Go renders the pages after the images (a template of either may change the schema in
+    // place, and reads its file then: after `--rm-dist`).
+    // Go's `outputExists` runs before the first page.
+    let before = output_rs::tmpl::current(s);
+    let pages = render_pages(s, &md)?;
+    write_pages(before, c, force, pages, env, stdout)?;
     if !c.disable_output_schema {
         let path = c.schema_file_path();
         let mut f = gofs::create(env, &path)?;
         let _ = writeln!(stdout, "{path}");
-        let json = normalized_groups(s).to_json_output(false);
+        let json = normalized_groups(output_rs::tmpl::current(s)).to_json_output(false);
         f.write_all(&json)
             .map_err(|e| gofs::path_error("write", &path, &e))?;
     }
@@ -277,6 +291,7 @@ pub fn diff_schemas(
     c2: &Config,
     env: &GoEnv,
 ) -> Result<Vec<u8>> {
+    let _run = output_rs::tmpl::Run::begin();
     let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     let md2 = Md::with_east_asian(c2, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     let mut diff = Vec::new();
@@ -357,6 +372,7 @@ pub fn diff_schema_and_docs(
     c: &Config,
     env: &GoEnv,
 ) -> Result<Vec<u8>> {
+    let _run = output_rs::tmpl::Run::begin();
     let (_go_bytes, env) = go_bytes_env(env, s);
     let env = &env;
     let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));

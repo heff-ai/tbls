@@ -1,0 +1,19 @@
+{{- $s := .Schema -}}
+SC1:{{ (index (index $s.Tables 3).Columns 0).Default.Scan "dflt" }}|{{ (index (index $s.Tables 3).Columns 0).Default }}
+SC2:{{ (index (index $s.Tables 3).Columns 0).Default.Scan 12 }}|{{ (index (index $s.Tables 3).Columns 0).Default.String }}
+SC3:{{ (index (index $s.Tables 3).Columns 0).Default.Scan 1.5 }}|{{ (index (index $s.Tables 3).Columns 0).Default.String }}
+SC4:{{ (index (index $s.Tables 3).Columns 0).Default.Scan true }}|{{ (index (index $s.Tables 3).Columns 0).Default.String }}
+SC5:{{ (index (index $s.Tables 3).Columns 0).Default.Scan $s }}|{{ (index (index $s.Tables 3).Columns 0).Default }}
+SC6:{{ (index (index $s.Tables 3).Columns 0).Occurrences.Scan "abc" }}|{{ (index (index $s.Tables 3).Columns 0).Occurrences }}
+SC7:{{ (index (index $s.Tables 3).Columns 0).Occurrences.Scan 7 }}|{{ (index (index $s.Tables 3).Columns 0).Occurrences }}
+SC8:{{ (index (index $s.Tables 3).Columns 0).Percents.Scan "2.5" }}|{{ (index (index $s.Tables 3).Columns 0).Percents }}
+SC9:{{ (index (index $s.Tables 3).Columns 0).Percents.Scan "x" }}|{{ (index (index $s.Tables 3).Columns 0).Percents }}
+SC10:{{ (index (index $s.Tables 3).Columns 0).Occurrences.Scan 99999999999 }}|{{ (index (index $s.Tables 3).Columns 0).Occurrences }}
+SC11:{{ (index (index $s.Tables 3).Columns 0).Default.Scan nil }}|{{ (index (index $s.Tables 3).Columns 0).Default }}
+SC12:{{ (index (index $s.Tables 3).Columns 0).Default.Scan (index (index $s.Tables 3).Columns 1).MarshalJSON }}|{{ (index (index $s.Tables 3).Columns 0).Default.String }}
+SC13:{{ (index (index $s.Tables 3).Columns 0).Percents.Scan "1e400" }}|{{ (index (index $s.Tables 3).Columns 0).Percents.Scan "-3" }}|{{ (index (index $s.Tables 3).Columns 0).Percents }}
+SC14:{{ (index (index $s.Tables 3).Columns 0).Default.Scan (index $s.Relations 0).Cardinality }}|{{ (index (index $s.Tables 3).Columns 0).Default }}
+SC15:{{ (index (index $s.Tables 3).Columns 0).Default.Scan $s.Driver.Meta.SearchPaths }}|{{ (index (index $s.Tables 3).Columns 0).Default }}
+SC16:{{ (index (index $s.Tables 3).Columns 0).Occurrences.Scan 2.0 }}|{{ (index (index $s.Tables 3).Columns 0).Occurrences.Scan "+12" }}|{{ (index (index $s.Tables 3).Columns 0).Occurrences }}
+SC17:{{ (index (index $s.Tables 3).Columns 0).Occurrences.Scan nil }}|{{ (index (index $s.Tables 3).Columns 0).Occurrences }}
+TJ:{{ (index (index $s.Tables 3).Columns 0).ToJSONObject.Default }}|{{ printf "%s" (index (index $s.Tables 3).Columns 0).MarshalJSON }}

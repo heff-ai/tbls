@@ -1,0 +1,14 @@
+{{- $s := .Schema -}}
+U1:{{ (index (index $s.Tables 3).Columns 0).UnmarshalJSON (index $s.Relations 0).MarshalJSON }}|{{ (index (index $s.Tables 3).Columns 0).Name }}|{{ printf "%s" (index (index $s.Tables 3).Columns 0).MarshalJSON }}
+U2:{{ (index $s.Tables 3).UnmarshalJSON (index $s.Relations 0).MarshalJSON }}|{{ (index $s.Tables 3).Name }}
+U3:{{ (index (index $s.Tables 4).Columns 0).UnmarshalJSON (index $s.Tables 6).MarshalJSON }}|{{ printf "%s" (index (index $s.Tables 4).Columns 0).MarshalJSON }}
+U4:{{ (index $s.Relations 1).UnmarshalJSON (index (index $s.Tables 6).Columns 1).MarshalJSON }}|{{ printf "%s" (index $s.Relations 1).MarshalJSON }}
+U5:{{ $s.Driver.Meta.Dict.UnmarshalJSON (index (index $s.Tables 6).Columns 1).MarshalJSON }}
+U6:{{ $s.Driver.Meta.Dict.UnmarshalJSON $s.Driver.Meta.Dict.MarshalJSON }}|{{ printf "%s" $s.Driver.Meta.Dict.MarshalJSON }}
+U7:{{ (index (index $s.Tables 5).Columns 0).UnmarshalJSON (slice (index (index $s.Tables 5).Columns 0).MarshalJSON 0 5) }}
+U8:{{ (index $s.Tables 7).UnmarshalJSON (index $s.Tables 6).MarshalJSON }}|{{ printf "%s" (index $s.Tables 7).MarshalJSON }}
+U9:{{ (index $s.Tables 8).UnmarshalJSON $s.MarshalJSON }}|{{ (index $s.Tables 8).Name }}|{{ len (index $s.Tables 8).Columns }}
+U10:{{ (index $s.Relations 2).UnmarshalJSON (index $s.Tables 6).MarshalJSON }}
+U11:{{ (index (index $s.Tables 9).Columns 0).UnmarshalJSON $s.Driver.Meta.Dict.MarshalJSON }}|{{ (index (index $s.Tables 9).Columns 0).Name }}
+U12:{{ (index $s.Tables 10).UnmarshalJSON (index (index $s.Tables 9).Columns 1).MarshalJSON }}|{{ (index $s.Tables 10).Name }}
+U13:{{ $s.Driver.Meta.Dict.UnmarshalJSON (index $s.Relations 3).MarshalJSON }}

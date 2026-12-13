@@ -25,16 +25,6 @@ pub(crate) fn md5() -> Result<()> {
     Ok(())
 }
 
-/// A SHA-1 `Sum` (`crypto/sha1`'s `checkSum` panics).
-pub(crate) fn sha1() -> Result<()> {
-    if only() {
-        return Err(crash(
-            "crypto/sha1: use of SHA-1 is not allowed in FIPS 140-only mode",
-        ));
-    }
-    Ok(())
-}
-
 /// `crypto/hmac.New(h, key)`: the key length is checked first, then the hash (SHA-2 and
 /// SHA-3 are approved).
 pub(crate) fn hmac(key_len: usize, sha2: bool) -> Result<()> {
@@ -49,30 +39,6 @@ pub(crate) fn hmac(key_len: usize, sha2: bool) -> Result<()> {
     if !sha2 {
         return Err(crash(
             "crypto/hmac: use of hash functions other than SHA-2 or SHA-3 is not allowed in FIPS 140-only mode",
-        ));
-    }
-    Ok(())
-}
-
-/// `golang.org/x/crypto/pbkdf2.Key` on Go 1.27.3: `crypto/pbkdf2.Key`'s FIPS checks (derived
-/// key length, salt length, hash), whose error x/crypto panics with.
-pub(crate) fn pbkdf2(key_len: usize, salt_len: usize, sha2: bool) -> Result<()> {
-    if !only() {
-        return Ok(());
-    }
-    if key_len < 112 / 8 {
-        return Err(crash(
-            "crypto/pbkdf2: use of keys shorter than 112 bits is not allowed in FIPS 140-only mode",
-        ));
-    }
-    if salt_len < 128 / 8 {
-        return Err(crash(
-            "crypto/pbkdf2: use of salts shorter than 128 bits is not allowed in FIPS 140-only mode",
-        ));
-    }
-    if !sha2 {
-        return Err(crash(
-            "crypto/pbkdf2: use of hash functions other than SHA-2 or SHA-3 is not allowed in FIPS 140-only mode",
         ));
     }
     Ok(())

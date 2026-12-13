@@ -1,0 +1,2 @@
+{{- $s := .Schema -}}
+R:{{ $s.FindRelation (index $s.Tables 1).Columns nil }}

@@ -12,8 +12,8 @@ Pure-Rust port of how tbls (Go 1.27.3) obtains Google credentials for `bq://` (B
 - `cloud.google.com/go/compute/metadata` v0.10.0 (`OnGCE`, metadata server, retries),
 - `github.com/k1LoW/duration` v1.2.0 (`GOOGLE_IMPERSONATE_SERVICE_ACCOUNT_LIFETIME`).
 
-Errors are `schema_rs::Error::Go(exact Go text)`; anything not reproduced is
-`Error::Unsupported(why)` (decline), never a silent difference. No unsafe, no C, no WASM.
+Errors are `schema_rs::Error::Go(exact Go text)`; no path declines to Go (the two open
+items below are errors with a meaningful text, never a silent difference). No unsafe, no C, no WASM.
 
 ## API
 
@@ -148,11 +148,54 @@ beyond `time.Duration`; `GOOGLE_API_GO_EXPERIMENTAL_{ENABLE,DISABLE}_NEW_AUTH_LI
 as tbls' path); Regional Access Boundary (`rab.rs`, `GOOGLE_AUTH_TRUST_BOUNDARY_ENABLED`:
 the per-credential lookup configs and their construction errors, the background lookup with
 Go's retry/cooldown/cache, `x-allowed-locations` on Spanner requests and through
-`ClientAuth::regional_access_boundary` for the BigQuery transport). Open (errors with
-meaningful texts; Go succeeds there, so they still break feature parity): the client
-certificate (mTLS) towards the API endpoints and `GOOGLE_API_USE_MTLS_ENDPOINT=always`, S2A,
-DirectPath on Compute Engine and the X.509 external-account source — see
-`rust/research/feature-parity-ledger.md` (P6).
+`ClientAuth::regional_access_boundary` for the BigQuery transport).
+
+### Certificate-based access, S2A, DirectPath (wave 11, P6R)
+
+- **Client certificates (mTLS)** (`cert.rs`): the workload `certificate_config.json`
+  (`GOOGLE_API_CERTIFICATE_CONFIG`, `cert_configs.workload`), SecureConnect
+  (`~/.secureConnect/context_aware_metadata.json`, `cert_provider_command`), both libraries'
+  `sync.Once` sources, `GOOGLE_API_USE_CLIENT_CERTIFICATE`, and `GOOGLE_API_USE_MTLS_ENDPOINT`
+  (`always`/`auto`/`never`, the mTLS endpoints, `mTLS is not supported in any universe other
+  than googleapis.com`). `TransportPlan` carries the endpoint and certificate to the BigQuery
+  and Spanner transports (both wired).
+- **X.509 external accounts** (`x509subject.rs`): subject token, trust chain checks and the
+  mTLS client for STS/impersonation; `tests/x509_probe.rs` (14 scenarios identical to Go's
+  `x509Provider.subjectToken`).
+- **S2A** (`s2a.rs`, `h2bidi/`, `pb.rs`; `EXPERIMENTAL_GOOGLE_API_USE_S2A`): the MDS
+  auto-mTLS configuration, the MDS mTLS credentials (`/run/google-mds-mtls/`, a load failure
+  logged as Go logs it), `S2A_TIMEOUT`, `S2A_ACCESS_TOKEN`, a bidirectional `SetUpSession`
+  stream (own minimal HTTP/2 client; HPACK copied from gohttp), `GetTlsConfigurationReq`,
+  server-chain validation by S2A as `VerifyPeerCertificate`, `OffloadPrivateKeyOperationReq`,
+  retries as `retry.Run`. BigQuery (dialer: the S2A configuration fetched at the first
+  connection, again after a failure) and Spanner (per channel dial, failures reported as
+  authentication handshake failures) use it. `tests/s2a_probe.rs` runs it against s2a-go's
+  fake S2Av2 service and compares with Go's `NewS2ADialTLSContextFunc` client.
+- **Enterprise Certificate Proxy** (`ecp.rs`, `libs.ecp`): the signer process and its
+  net/rpc+gob protocol (`CertificateChain`, `Public`, `Sign` with `crypto.Hash` and
+  `*rsa.PSSOptions`); `tests/ecp_probe.rs` against enterprise-certificate-proxy's test signer.
+  The requests are byte-identical to Go's client except the message framing of the first PSS
+  call (Go splits the interface type definition into its own message; Go's decoder accepts
+  both).
+- **Still an error where Go succeeds** (see the P6R section of
+  rust/research/feature-parity-ledger.md):
+  - a client key held remotely (an ECP key, or a certificate chain handed out by S2A): the TLS
+    handshake must sign through the signer/S2A, and gohttp's TLS client has no remote-signing
+    hook yet (crates/gohttp is another package's; the needed change is a `tls::Certificate`
+    built from a chain and a signing callback). Texts: `ecp::NOT_IMPLEMENTED`,
+    `s2a::REMOTE_KEY_NOT_IMPLEMENTED`. S2A without a client certificate works.
+  - DirectPath (`GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true` on Compute Engine, or with
+    `GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT=true`): the google-c2p xDS resolver
+    and ALTS are not ported; `DirectPath (...) is not implemented in this build of tbls`. The
+    decision itself is Go's (`spanner_direct_path`: `GOOGLE_CLOUD_DISABLE_DIRECT_PATH`,
+    universe, Interconnect, Compute Engine) with `logDirectPathMisconfig`'s warnings.
+
+Probes for the tests above (outside the repository, scratch Go modules): s2a-go v0.1.11
+copied with a `cmd/s2aprobe` main (fake S2Av2 server + TLS server + Go client), the
+enterprise-certificate-proxy test signer with `gob.Register` of the hash/PSS types (as the
+real signers), and cloud.google.com/go/auth copied with an exported wrapper of
+`x509Provider.subjectToken`. Env: `GCPAUTH_S2A_PROBE`, `GCPAUTH_S2A_CERTS`,
+`GCPAUTH_ECP_SIGNER`, `GCPAUTH_ECP_CERT`, `GCPAUTH_X509_PROBE` (skipped when unset).
 
 ## Proof (ADR-008)
 

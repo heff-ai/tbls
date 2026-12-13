@@ -24,8 +24,6 @@ fn unsupported(msg: impl Into<String>) -> Error {
     Error::Unsupported(msg.into())
 }
 
-/// How close timeoutMS and serverSelectionTimeoutMS may expire before the race is declined.
-const CSOT_RACE: Duration = Duration::from_millis(100);
 
 /// `ServerSelectionError` with `ErrServerSelectionTimeout`, up to the topology.
 const SELECTION_TIMEOUT: &str = "server selection error: server selection timeout, ";
@@ -86,6 +84,8 @@ pub struct Client {
     csot: Option<Option<Instant>>,
     /// The running command gets a CSOT `maxTimeMS` (not getMore, auth or endSessions).
     csot_max_time: bool,
+    /// The server a retry deprioritizes (sharded clusters).
+    deprioritized: Option<ServerDesc>,
 }
 
 /// `crypto/rand.Read`. Go 1.24+ cannot fail there: its runtime dies (`fatal error:
@@ -226,6 +226,7 @@ impl Client {
             aws_http,
             csot: None,
             csot_max_time: false,
+            deprioritized: None,
         })
     }
 
@@ -251,6 +252,7 @@ impl Client {
         Selector {
             read_pref: rp.clone(),
             latency: self.opts.local_threshold,
+            deprioritized: self.deprioritized.clone(),
         }
     }
 
@@ -263,37 +265,22 @@ impl Client {
         let Some(Some(deadline)) = self.csot else {
             return self.topo.select(&sel, sst);
         };
+        // Go races the two timers; the port lets the earlier one decide (the deadline on a
+        // tie), deterministically.
         let remaining = deadline.saturating_duration_since(Instant::now());
-        if sst.is_zero() || remaining < sst {
-            let close = !sst.is_zero() && sst - remaining < CSOT_RACE;
+        if sst.is_zero() || remaining <= sst {
             return match self
                 .topo
                 .select(&sel, remaining.max(Duration::from_nanos(1)))
             {
-                Err(Error::Go(t)) if t.starts_with(SELECTION_TIMEOUT) => {
-                    if close {
-                        return Err(unsupported(
-                            "timeoutMS and serverSelectionTimeoutMS expire together (Go races them)",
-                        ));
-                    }
-                    Err(Error::Go(format!(
-                        "server selection error: context deadline exceeded, {}",
-                        &t[SELECTION_TIMEOUT.len()..]
-                    )))
-                }
+                Err(Error::Go(t)) if t.starts_with(SELECTION_TIMEOUT) => Err(Error::Go(format!(
+                    "server selection error: context deadline exceeded, {}",
+                    &t[SELECTION_TIMEOUT.len()..]
+                ))),
                 r => r,
             };
         }
-        match self.topo.select(&sel, sst) {
-            Err(Error::Go(t))
-                if t.starts_with(SELECTION_TIMEOUT) && remaining - sst < CSOT_RACE =>
-            {
-                Err(unsupported(
-                    "timeoutMS and serverSelectionTimeoutMS expire together (Go races them)",
-                ))
-            }
-            r => r,
-        }
+        self.topo.select(&sel, sst)
     }
 
     /// Server selection for a retry: `None` when it fails in any way Go would report (the
@@ -302,7 +289,6 @@ impl Client {
         match self.select(rp) {
             Ok(s) => Ok(Some(s)),
             Err(Error::Go(_)) => Ok(None),
-            Err(Error::Unsupported(u)) if u.contains("expire together") => Ok(None),
             Err(u) => Err(u),
         }
     }
@@ -322,36 +308,20 @@ impl Client {
         self.csot_max_time = false;
     }
 
-    /// The deadline passed: whatever Go prints then holds timing (declined).
-    fn check_deadline(&self) -> Result<()> {
-        if let Some(Some(d)) = self.csot
-            && Instant::now() >= d
-        {
-            return Err(unsupported(
-                "the timeoutMS deadline passed (Go's texts then depend on where it expired)",
-            ));
-        }
-        Ok(())
-    }
-
     /// A pooled connection to `server`, created with the authentication handshake.
     fn conn(&mut self, server: &ServerDesc) -> Result<&mut AppConn> {
-        if !self.conns.contains_key(&server.addr) {
-            let c = self.new_conn(&server.addr)?;
-            self.conns.insert(server.addr.clone(), c);
-        }
-        self.conns
-            .get_mut(&server.addr)
-            .ok_or_else(|| unsupported("connection pool lookup"))
+        let c = match self.conns.remove(&server.addr) {
+            Some(c) => c,
+            None => self.new_conn(&server.addr)?,
+        };
+        Ok(self.conns.entry(server.addr.clone()).or_insert(c))
     }
 
     /// `connection.connect`: dial, TLS, hello (with the speculative authentication), auth.
+    /// Under timeoutMS an expired deadline shows in the error of the step it cut short (the
+    /// socket's `context deadline exceeded: ... i/o timeout`, the dial's `i/o timeout`).
     fn new_conn(&mut self, addr: &str) -> Result<AppConn> {
-        let r = self.new_conn_inner(addr);
-        if r.is_err() {
-            self.check_deadline()?;
-        }
-        r
+        self.new_conn_inner(addr)
     }
 
     fn new_conn_inner(&mut self, addr: &str) -> Result<AppConn> {
@@ -413,23 +383,75 @@ impl Client {
                     Document::new().with("mode", Bson::String(b"primaryPreferred".to_vec())),
                 ),
             );
-            conn.msg_command(&hello)?
+            conn.msg_command(&hello)
         } else {
-            conn.legacy_command(&hello)?
+            conn.legacy_command(&hello)
         };
+        // authHandshaker.GetHandshakeInformation wraps the hello's error as
+        // `handshake failure: <err>` when credentials are set (no wrapper otherwise); the
+        // operation's error is a driver.Error: a server error prints `(Name) msg` (or ` msg`
+        // without a name), a network error ` <text>: <text>` (its message and the wrapped
+        // connection error).
+        let auth_wrap = |t: String| -> Error {
+            handshake_err(Error::Go(if cred.is_some() {
+                format!("handshake failure: {t}")
+            } else {
+                t
+            }))
+        };
+        let reply = match reply {
+            Ok(r) => r,
+            Err(Error::Go(t)) => {
+                let t = if conn.network_error {
+                    format!(" {t}: {t}")
+                } else {
+                    t
+                };
+                return Err(auth_wrap(t));
+            }
+            Err(u) => return Err(u),
+        };
+        self.topo.advance_cluster_time(reply.get("$clusterTime"));
         let reply = match wire::check_ok(reply) {
             Ok(r) => r,
             Err(e) => {
-                return Err(unsupported(format!(
-                    "the handshake hello failed ({e}); Go's wrapping differs by authenticator"
-                )));
+                let t = if e.code_name.is_empty() {
+                    format!(" {}", e.message)
+                } else {
+                    format!("({}) {}", e.code_name, e.message)
+                };
+                return Err(auth_wrap(t));
             }
         };
-        self.topo.advance_cluster_time(reply.get("$clusterTime"));
+        // description.NewServer: a field of the wrong type stops the parse and is kept as
+        // the description's LastError, which the handshake does not check: the connection
+        // goes on with the fields read so far.
         let desc = ServerDesc::from_hello(addr, &reply);
-        if let Some(LastError::Unsupported(u) | LastError::Go(u)) = &desc.last_error {
-            return Err(unsupported(format!("handshake reply: {u}")));
+        // `maxMessageSizeBytes` bounds the replies read on this connection from now on.
+        if let Some(Bson::Int32(m)) = reply.get("maxMessageSizeBytes") {
+            conn.max_message_size = *m as u32;
         }
+        // bsonutil.StringSliceFromRawValue on `saslSupportedMechs` (authHandshaker only).
+        let mechs: Option<Vec<String>> = match (&cred, reply.get("saslSupportedMechs")) {
+            (Some(_), Some(Bson::Array(a))) => Some(
+                a.values()
+                    .map(|v| match v {
+                        Bson::String(s) => Ok(String::from_utf8_lossy(s).into_owned()),
+                        other => Err(auth_wrap(format!(
+                            "expected 'saslSupportedMechs' to be an array of strings, but found a BSON {}",
+                            crate::bson::type_name(other)
+                        ))),
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+            ),
+            (Some(_), Some(other)) => {
+                return Err(auth_wrap(format!(
+                    "expected 'saslSupportedMechs' to be an array but it's a BSON {}",
+                    crate::bson::type_name(other)
+                )));
+            }
+            _ => None,
+        };
         if lb && !desc.service_id {
             return Err(handshake_err(Error::Go(
                 "driver attempted to initialize in load balancing mode, but the server does not support this mode".into(),
@@ -448,20 +470,6 @@ impl Client {
             let spec_reply = match reply.get("speculativeAuthenticate") {
                 Some(Bson::Document(d)) => Some(d.clone()),
                 _ => None,
-            };
-            let mechs: Option<Vec<String>> = match reply.get("saslSupportedMechs") {
-                None => None,
-                Some(Bson::Array(a)) => Some(
-                    a.values()
-                        .map(|v| match v {
-                            Bson::String(s) => Ok(String::from_utf8_lossy(s).into_owned()),
-                            _ => Err(unsupported(
-                                "a saslSupportedMechs entry that is not a string",
-                            )),
-                        })
-                        .collect::<Result<Vec<_>>>()?,
-                ),
-                Some(_) => return Err(unsupported("saslSupportedMechs that is not an array")),
             };
             let wire_ok = desc.wire.is_some_and(|w| w.1 >= 6);
             let topo = &mut self.topo;
@@ -537,16 +545,24 @@ impl Client {
         if let Some(Some(deadline)) = self.csot {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if self.csot_max_time {
-                let ms = remaining.as_nanos().div_ceil(1_000_000);
+                // calculateMaxTimeMS with an RTT monitor that has no samples (Go measures
+                // the 90th percentile only for streaming monitors): the remaining time
+                // rounded up to the millisecond; omitted above MaxInt32.
+                let left = deadline.checked_duration_since(Instant::now());
+                let ms = left.map_or(0, |r| r.as_nanos().div_ceil(1_000_000));
                 if ms == 0 {
-                    return Err(unsupported(
-                        "no time left for maxTimeMS (Go's text prints the remaining time)",
-                    ));
+                    let nanos = match left {
+                        Some(r) => r.as_nanos() as i128,
+                        None => -(Instant::now().duration_since(deadline).as_nanos() as i128),
+                    };
+                    return Err(Error::Go(format!(
+                        "negative maxTimeMS: remaining time {} until context deadline is less than 90th percentile network round-trip time (network round-trip time stats: avg: 0s, min: 0s, 90th pct: 0s, stddev: 0s): operation not sent to server, as Timeout would be exceeded: context deadline exceeded",
+                        crate::gostr::duration_string(nanos)
+                    )));
                 }
-                cmd.push(
-                    "maxTimeMS",
-                    Bson::Int64(i64::try_from(ms).unwrap_or(i64::MAX)),
-                );
+                if ms <= i32::MAX as u128 {
+                    cmd.push("maxTimeMS", Bson::Int64(ms as i64));
+                }
             }
             io_timeout = Some(io_timeout.map_or(remaining, |t| t.min(remaining)));
         }
@@ -561,11 +577,22 @@ impl Client {
             c.conn
                 .set_timeouts(io_timeout.map(|t| t.max(Duration::from_millis(1))));
         }
+        c.conn.context_deadline = csot
+            && io_timeout.is_some()
+            && socket_timeout.is_none_or(|t| io_timeout.is_some_and(|i| i < t));
         let reply = c.conn.msg_command(&cmd);
         if csot {
             c.conn.set_timeouts(socket_timeout);
         }
-        let reply = reply?;
+        let reply = match reply {
+            Ok(r) => r,
+            // Operation.networkError: a NetworkError-labelled error carrying the
+            // connection's error text.
+            Err(Error::Go(t)) if c.conn.network_error => {
+                return Ok(Err(CommandError::network(t)));
+            }
+            Err(e) => return Err(e),
+        };
         self.topo.advance_cluster_time(reply.get("$clusterTime"));
         Ok(wire::check_ok(reply))
     }
@@ -602,7 +629,6 @@ impl Client {
         match r {
             Ok(_) => Ok(()),
             Err(e) => {
-                self.check_error_handling(&server, &e)?;
                 self.process_error(&server, &e);
                 Err(self.command_error(&e, false))
             }
@@ -646,19 +672,26 @@ impl Client {
                 op.wire_read_pref.as_ref(),
                 false,
             )?;
-            let err = match r {
+            let mut err = match r {
                 Err(e) => e,
                 ok => return Ok((ok, server)),
             };
-            self.check_error_handling(&server, &err)?;
+            // ReauthenticationRequired with credentials: Authenticator.Reauth, then the
+            // command again (on the same server and connection).
+            if err.code == 391
+                && let (Some(_), Some(mech)) = (&self.opts.auth, self.mech)
+            {
+                self.reauthenticate(&server, mech)?;
+                retries -= 1;
+                if prev_indefinite.is_none()
+                    || (!has(&err, "NoWritesPerformed") && has(&err, "RetryableWriteError"))
+                {
+                    prev_indefinite = Some(err.clone());
+                }
+                continue;
+            }
             self.process_error(&server, &err);
             if self.opts.retry_reads && retryable(&err) && retries != 0 {
-                if self.topo.desc.kind == TopologyKind::Sharded && self.topo.desc.servers.len() > 1
-                {
-                    return Err(unsupported(format!(
-                        "a retryable read error ({err}) in a sharded cluster with several routers: Go deprioritizes the failed one by description equality"
-                    )));
-                }
                 // resetForRetry
                 retries -= 1;
                 if prev_indefinite.is_none()
@@ -666,78 +699,128 @@ impl Client {
                 {
                     prev_indefinite = Some(err.clone());
                 }
-                server = match self.select_for_retry(&op.select)? {
+                // In a sharded cluster the failed router is deprioritized (its
+                // connection's description; the server's own when the connection is gone).
+                let dp = (self.topo.desc.kind == TopologyKind::Sharded).then(|| {
+                    self.conns
+                        .get(&server.addr)
+                        .map_or_else(|| server.clone(), |c| c.desc.clone())
+                });
+                self.deprioritized = dp;
+                let next = self.select_for_retry(&op.select);
+                self.deprioritized = None;
+                server = match next? {
                     Some(s) => s,
                     // A failed selection on a retry gives back the previous error.
                     None => return Ok((Err(err), server)),
                 };
                 continue;
             }
-            // The last error labelled NoWritesPerformed gives back the first indefinite one.
+            // The last error labelled NoWritesPerformed gives back the first indefinite one;
+            // without one Go goes on with no error and processes the reply as a result.
             if has(&err, "NoWritesPerformed") {
-                return match prev_indefinite {
-                    Some(e) => Ok((Err(e), server)),
-                    None => Err(unsupported(format!(
-                        "a NoWritesPerformed error on the first attempt ({err}): Go goes on with a nil error"
-                    ))),
-                };
+                match prev_indefinite.take() {
+                    Some(e) => err = e,
+                    None => {
+                        let reply = err.reply.clone().unwrap_or_default();
+                        return Ok((Ok(reply), server));
+                    }
+                }
             }
             return Ok((Err(err), server));
         }
     }
 
-    /// Error handling paths of `Operation.Execute` / `Server.ProcessError` the port does
-    /// not reproduce: reauthentication (391 with credentials) and comparing the topology
-    /// version of a state change error with the server's (when both have one).
-    fn check_error_handling(&self, server: &ServerDesc, e: &CommandError) -> Result<()> {
-        if e.code == 391 && self.opts.auth.is_some() {
-            return Err(unsupported(format!(
-                "a ReauthenticationRequired error ({e}): Go reauthenticates and retries"
-            )));
-        }
-        let described = |addr: &str| {
-            self.topo
+    /// `Authenticator.Reauth` after a ReauthenticationRequired (391) error: MONGODB-OIDC
+    /// authenticates the connection again (a fresh token); every other mechanism answers
+    /// that it cannot, which ends the operation.
+    fn reauthenticate(&mut self, server: &ServerDesc, mech: Mechanism) -> Result<()> {
+        let text = match mech {
+            Mechanism::Oidc => {
+                let cred = self.opts.auth.clone().unwrap_or_default();
+                let aws_http = self.aws_http.clone();
+                self.conn(server)?;
+                let Some(c) = self.conns.get_mut(&server.addr) else {
+                    return Ok(());
+                };
+                let wire_ok = c.desc.wire.is_some_and(|w| w.1 >= 6);
+                let conn = &mut c.conn;
+                let topo = &mut self.topo;
+                let mut send = |db: &str, mut cmd: Document| -> Result<CmdResult> {
+                    if wire_ok && let Some(ct) = &topo.cluster_time {
+                        cmd.push("$clusterTime", ct.clone());
+                    }
+                    cmd.push("$db", crate::bson::go_str(db));
+                    let r = conn.msg_command(&cmd)?;
+                    topo.advance_cluster_time(r.get("$clusterTime"));
+                    Ok(wire::check_ok(r))
+                };
+                return auth::authenticate(&mut send, mech, &cred, None, None, None, &aws_http)
+                    .map_err(|e| match e {
+                        Error::Go(t) => Error::Go(format!("error reauthenticating: {t}")),
+                        u => u,
+                    });
+            }
+            Mechanism::Default => "DefaultAuthenticator does not support reauthentication",
+            Mechanism::ScramSha1 | Mechanism::ScramSha256 => {
+                "SCRAM does not support reauthentication"
+            }
+            Mechanism::MongoDbCr => "MONGODB-CR does not support reauthentication",
+            Mechanism::Plain => "Plain authentication does not support reauthentication",
+            Mechanism::X509 => "X509 does not support reauthentication",
+            Mechanism::Aws => "AWS authentication does not support reauthentication",
+        };
+        Err(Error::Go(format!("error reauthenticating: {text}")))
+    }
+
+    /// `Server.ProcessError`. A "not primary" or "node is recovering" error newer than the
+    /// server's topology version (the newer of the server's and the connection's) marks the
+    /// server Unknown with the error as its last error and asks its monitor for an
+    /// immediate check; "node is shutting down" or a server older than 4.2 also clears its
+    /// connection pool. A network error that is not a timeout marks the server Unknown and
+    /// clears the pool.
+    fn process_error(&mut self, server: &ServerDesc, e: &CommandError) {
+        let conn_desc = self.conns.get(&server.addr).map(|c| c.desc.clone());
+        if not_primary(e) || node_is_recovering(e) {
+            let mut tv = self
+                .topo
                 .desc
                 .servers
                 .iter()
-                .any(|s| s.addr == addr && s.topology_version)
-                || self
-                    .conns
-                    .get(addr)
-                    .is_some_and(|c| c.desc.topology_version)
-        };
-        if e.topology_version
-            && (not_primary(e) || node_is_recovering(e))
-            && (server.topology_version || described(&server.addr))
-        {
-            return Err(unsupported(format!(
-                "a state change error with a topologyVersion ({e}): Go compares it with the server's"
-            )));
-        }
-        Ok(())
-    }
-
-    /// `Server.ProcessError` for a command error: a "not primary" or "node is recovering"
-    /// error marks the server Unknown with the error as its last error and asks its monitor
-    /// for an immediate check; "node is shutting down" or a server older than 4.2 also clears
-    /// its connection pool.
-    fn process_error(&mut self, server: &ServerDesc, e: &CommandError) {
-        if !(not_primary(e) || node_is_recovering(e)) {
+                .find(|s| s.addr == server.addr)
+                .and_then(|s| s.topology_version);
+            if let Some(ctv) = conn_desc.as_ref().and_then(|d| d.topology_version)
+                && wire::compare_to_incoming(tv, Some(ctv)) < 0
+            {
+                tv = Some(ctv);
+            }
+            if wire::compare_to_incoming(tv, e.topology_version) >= 0 {
+                return;
+            }
+            // Load balanced: the description stays (updateDescription does nothing), there
+            // is no monitor to wake; the pool is cleared for the connection's serviceId (one
+            // service here) under the same conditions.
+            let wire_max = conn_desc.and_then(|d| d.wire).map(|w| w.1);
+            self.topo.mark_unknown_tv(
+                &server.addr,
+                LastError::Go(e.driver_text()),
+                e.topology_version,
+            );
+            self.topo.request_immediate_check();
+            if node_is_shutting_down(e) || wire_max.is_none_or(|m| m < 8) {
+                self.conns.remove(&server.addr);
+            }
             return;
         }
-        // Load balanced: the description stays (updateDescription does nothing), there is no
-        // monitor to wake; the pool is cleared for the connection's serviceId (one service
-        // here) under the same conditions.
-        let wire_max = self
-            .conns
-            .get(&server.addr)
-            .and_then(|c| c.desc.wire)
-            .map(|w| w.1);
-        self.topo
-            .mark_unknown(&server.addr, LastError::Go(e.to_string()));
-        self.topo.request_immediate_check();
-        if node_is_shutting_down(e) || wire_max.is_none_or(|m| m < 8) {
+        if e.reply.is_none() && e.labels.iter().any(|l| l == "NetworkError") {
+            // The connection is closed after a network error (Go's c.close()).
             self.conns.remove(&server.addr);
+            let t = &e.message;
+            if t.ends_with("i/o timeout") || t.contains("context deadline exceeded") {
+                return;
+            }
+            self.topo
+                .mark_unknown(&server.addr, LastError::Go(e.driver_text()));
         }
     }
 
@@ -753,11 +836,7 @@ impl Client {
             Ok(r) => r,
             Err(e) => return Ok(Err(e)),
         };
-        let (mut id, ns, mut docs) = cursor_parts(&reply, "firstBatch")?;
-        let coll = ns
-            .split_once('.')
-            .map(|(_, c)| c.to_string())
-            .unwrap_or_default();
+        let (mut id, coll, mut docs) = first_batch(&reply)?;
         while id != 0 {
             let get_more = Document::new()
                 .with("getMore", Bson::Int64(id))
@@ -770,7 +849,7 @@ impl Client {
                 Ok(r) => r,
                 Err(e) => return Ok(Err(e)),
             };
-            let (next_id, _, batch) = cursor_parts(&reply, "nextBatch")?;
+            let (next_id, batch) = next_batch(&reply)?;
             id = next_id;
             docs.extend(batch);
         }
@@ -846,34 +925,106 @@ pub fn create_read_pref(
     Some(doc)
 }
 
-fn unsupported_reply(field: &str) -> Error {
-    Error::Unsupported(format!("unexpected MongoDB reply: missing or odd {field}"))
+/// The documents of a batch (`bsoncore.DocumentSequence` in array style): an element
+/// that is not a document stops the cursor.
+fn batch_docs(a: &Document) -> Result<Vec<Document>> {
+    a.values()
+        .map(|v| match v {
+            Bson::Document(d) => Ok(d.clone()),
+            _ => Err(Error::Go(
+                "invalid DocumentSequence: a non-document value was found in sequence".into(),
+            )),
+        })
+        .collect()
 }
 
-fn cursor_parts(reply: &Document, batch: &str) -> Result<(i64, String, Vec<Document>)> {
-    let Some(Bson::Document(c)) = reply.get("cursor") else {
-        return Err(unsupported_reply("cursor"));
+/// `driver.NewCursorResponse`: the cursor id, the collection of `ns` and the first batch;
+/// missing fields are zero (no `firstBatch`: no documents), fields of the wrong type are
+/// Go's errors.
+fn first_batch(reply: &Document) -> Result<(i64, String, Vec<Document>)> {
+    use crate::bson::type_name;
+    let cur = match reply.get("cursor") {
+        None => return Err(Error::Go("database response does not contain a cursor".into())),
+        Some(Bson::Document(c)) => c,
+        Some(other) => {
+            return Err(Error::Go(format!(
+                "cursor should be an embedded document but is BSON type {}",
+                type_name(other)
+            )));
+        }
     };
-    let id = match c.get("id") {
-        Some(Bson::Int64(i)) => *i,
-        Some(Bson::Int32(i)) => i64::from(*i),
-        _ => return Err(unsupported_reply("cursor.id")),
-    };
-    let ns = match c.get("ns") {
-        Some(Bson::String(s)) => String::from_utf8_lossy(s).into_owned(),
-        _ => return Err(unsupported_reply("cursor.ns")),
-    };
-    let Some(Bson::Array(a)) = c.get(batch) else {
-        return Err(unsupported_reply(batch));
-    };
-    let mut docs = Vec::new();
-    for v in a.values() {
-        match v {
-            Bson::Document(d) => docs.push(d.clone()),
-            _ => return Err(unsupported_reply("a cursor batch element")),
+    let (mut id, mut coll, mut docs) = (0i64, String::new(), Vec::new());
+    for (k, v) in &cur.0 {
+        match (k.as_slice(), v) {
+            (b"firstBatch", Bson::Array(a)) => docs = batch_docs(a)?,
+            (b"firstBatch", other) => {
+                return Err(Error::Go(format!(
+                    "firstBatch should be an array but is a BSON {}",
+                    type_name(other)
+                )));
+            }
+            (b"ns", Bson::String(ns)) => {
+                let ns = crate::bson::utf8(ns, "a namespace")?;
+                let Some((_, c)) = ns.split_once('.') else {
+                    return Err(Error::Go(
+                        "ns field must contain a valid namespace, but is missing '.'".into(),
+                    ));
+                };
+                coll = c.to_string();
+            }
+            (b"ns", other) => {
+                return Err(Error::Go(format!(
+                    "ns should be a string but is a BSON {}",
+                    type_name(other)
+                )));
+            }
+            (b"id", Bson::Int64(i)) => id = *i,
+            (b"id", other) => {
+                return Err(Error::Go(format!(
+                    "id should be an int64 but it is a BSON {}",
+                    type_name(other)
+                )));
+            }
+            (b"postBatchResumeToken", Bson::Document(_)) => {}
+            (b"postBatchResumeToken", other) => {
+                return Err(Error::Go(format!(
+                    "post batch resume token should be a document but it is a BSON {}",
+                    type_name(other)
+                )));
+            }
+            _ => {}
         }
     }
-    Ok((id, ns, docs))
+    Ok((id, coll, docs))
+}
+
+/// `BatchCursor.getMore`'s reply: `cursor.id` (Int64) and `cursor.nextBatch` (array);
+/// a missing value has BSON type `invalid` in Go's text.
+fn next_batch(reply: &Document) -> Result<(i64, Vec<Document>)> {
+    let lookup = |k: &str| match reply.get("cursor") {
+        Some(Bson::Document(c)) => c.get(k),
+        _ => None,
+    };
+    let name = |v: Option<&Bson>| v.map_or("invalid", crate::bson::type_name);
+    let id = match lookup("id") {
+        Some(Bson::Int64(i)) => *i,
+        other => {
+            return Err(Error::Go(format!(
+                "cursor.id should be an int64 but is a BSON {}",
+                name(other)
+            )));
+        }
+    };
+    let docs = match lookup("nextBatch") {
+        Some(Bson::Array(a)) => batch_docs(a)?,
+        other => {
+            return Err(Error::Go(format!(
+                "cursor.nextBatch should be an array but is a BSON {}",
+                name(other)
+            )));
+        }
+    };
+    Ok((id, docs))
 }
 
 #[cfg(test)]

@@ -1,0 +1,26 @@
+# Go side of tests/template_methods.rs. Run from a scratch directory (never inside the
+# repository): python3 -I template_methods.py.txt <path to Go ./tbls> <fixtures/template-methods>
+# For each templates/<name>.tmpl (pg_* over schema_pg.json, the others over schema.json) it runs
+#   tbls doc -c <cfg>   with dsn json://<schema>, docPath <scratch>/doc, er.skip, templates.md.index
+# and records README.md, stdout (the doc path as DOC), the exit code and stderr in expected.json.
+import json, os, subprocess, sys, shutil, tempfile
+tbls, fx = sys.argv[1], os.path.abspath(sys.argv[2])
+out = {}
+work = tempfile.mkdtemp()
+for name in sorted(os.listdir(fx + "/templates")):
+    schema = "schema_pg.json" if name.startswith("pg_") else "schema.json"
+    doc = work + "/doc"
+    shutil.rmtree(doc, ignore_errors=True)
+    cfg = work + "/c.yml"
+    open(cfg, "w").write(f"dsn: json://{fx}/{schema}\ndocPath: {doc}\ner:\n  skip: true\ntemplates:\n  md:\n    index: {fx}/templates/{name}\n")
+    p = subprocess.run([tbls, "doc", "-c", cfg], capture_output=True)
+    readme = doc + "/README.md"
+    out[name] = {
+        "schema": schema,
+        "rc": p.returncode,
+        "stdout": p.stdout.decode().replace(doc, "DOC"),
+        "readme": open(readme).read() if os.path.exists(readme) else None,
+        "stderr": p.stderr.decode(),
+    }
+json.dump(out, open(fx + "/expected.json", "w"), indent=1, sort_keys=True)
+shutil.rmtree(work)

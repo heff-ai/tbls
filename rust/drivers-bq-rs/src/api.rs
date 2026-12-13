@@ -66,6 +66,40 @@ pub struct Api {
     /// The client certificate's load error, when it could not be loaded (Go's
     /// `GetClientCertificate` fails the handshake with it when the server asks for one).
     cert_error: Option<String>,
+    /// `EXPERIMENTAL_GOOGLE_API_USE_S2A`: connections secured through S2A (the transport's
+    /// `DialTLSContext` is `s2a.NewS2ADialTLSContextFunc`).
+    s2a: Option<S2aDial>,
+}
+
+/// The S2A dialer: the S2A client configuration is fetched when a connection is first needed
+/// (a failure fails that request and is tried again on the next one, as Go dials again).
+struct S2aDial {
+    plan: gcpauth::S2aPlan,
+    env: std::sync::Arc<dyn gcpauth::Env>,
+    transport: Mutex<Option<Transport>>,
+}
+
+impl S2aDial {
+    fn transport(&self, base: &Transport, addr: &str) -> std::result::Result<Transport, String> {
+        let mut t = self
+            .transport
+            .lock()
+            .map_err(|_| "S2A dialer poisoned".to_string())?;
+        if let Some(t) = t.as_ref() {
+            return Ok(t.clone());
+        }
+        let opts = self.plan.options()?;
+        let cfg =
+            gcpauth::s2a::client_config_for(&opts, self.env.as_ref(), addr)?.tls_config(&[])?;
+        let tr = Transport {
+            tls_client_config: Some(cfg),
+            force_attempt_http2: true,
+            pool: gohttp::http::ConnPool::default(),
+            ..base.clone()
+        };
+        *t = Some(tr.clone());
+        Ok(tr)
+    }
 }
 
 /// A TLS alert that a missing client certificate causes.
@@ -413,7 +447,17 @@ impl Api {
             rng: Mutex::new(seed),
             log: goslog::internallog::Logger::off(),
             cert_error: None,
+            s2a: None,
         }
+    }
+
+    /// Secures the connections through S2A (`GetHTTPTransportConfig`'s dialer).
+    pub fn set_s2a(&mut self, plan: gcpauth::S2aPlan, env: std::sync::Arc<dyn gcpauth::Env>) {
+        self.s2a = Some(S2aDial {
+            plan,
+            env,
+            transport: Mutex::new(None),
+        });
     }
 
     /// `defaultBaseTransport(clientCertSource, ...)`: a `TLSClientConfig` whose
@@ -551,7 +595,35 @@ impl Api {
         if let Some(r) = referer {
             req.header.set("Referer", r);
         }
-        match self.transport.round_trip(&req) {
+        let s2a_transport;
+        let transport = match &self.s2a {
+            None => &self.transport,
+            Some(d) => {
+                let port = if u.port().is_empty() {
+                    if u.scheme == "http" { "80" } else { "443" }
+                } else {
+                    u.port()
+                };
+                let host = u.hostname();
+                let addr = if host.contains(':') {
+                    format!("[{host}]:{port}")
+                } else {
+                    format!("{host}:{port}")
+                };
+                match d.transport(&self.transport, &addr) {
+                    Ok(t) => {
+                        s2a_transport = t;
+                        &s2a_transport
+                    }
+                    Err(inner) => {
+                        let text = format!("Get {quoted}: {inner}");
+                        let retryable = url_error_retryable(&text, &inner);
+                        return Err(CallError::Go { text, retryable });
+                    }
+                }
+            }
+        };
+        match transport.round_trip(&req) {
             Ok(r) => Ok(r),
             Err(gohttp::Error::Go(inner)) => {
                 // A handshake that failed for want of the certificate that could not be

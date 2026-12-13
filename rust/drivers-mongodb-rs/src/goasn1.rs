@@ -57,9 +57,9 @@ fn base128(b: &[u8], mut off: usize) -> R<(u32, usize)> {
     Err(Bad)
 }
 
-/// `parseTagAndLength` followed by the `invalidLength` check: the element at `off`.
-pub fn element(b: &[u8], off: usize) -> R<(Elem<'_>, usize)> {
-    let start = off;
+/// `parseTagAndLength`: (class, compound, tag, length) of the element at `off` and the
+/// offset after its identifier and length (the length is not checked against the buffer).
+fn header(b: &[u8], off: usize) -> R<(u8, bool, u32, usize, usize)> {
     let &t0 = b.get(off).ok_or(Bad)?;
     let mut off = off + 1;
     let class = t0 >> 6;
@@ -99,6 +99,13 @@ pub fn element(b: &[u8], off: usize) -> R<(Elem<'_>, usize)> {
         }
         len
     };
+    Ok((class, compound, tag, len, off))
+}
+
+/// `parseTagAndLength` followed by the `invalidLength` check: the element at `off`.
+pub fn element(b: &[u8], off: usize) -> R<(Elem<'_>, usize)> {
+    let start = off;
+    let (class, compound, tag, len, off) = header(b, off)?;
     let end = off.checked_add(len).ok_or(Bad)?;
     let content = b.get(off..end).ok_or(Bad)?;
     let full = b.get(start..end).ok_or(Bad)?;
@@ -206,38 +213,41 @@ impl<'a> Fields<'a> {
     }
 
     /// A field `asn1:"optional,explicit,tag:N"` of a universal type: `Ok(None)` when absent.
-    /// Declines (`Err(Bad)` is not right then) are reported through `Unsure`.
+    /// As Go's `parseField`: the wrapper's header is read with `parseTagAndLength` alone (its
+    /// length is not checked), the inner element follows it directly and must fit in the
+    /// whole input, and parsing goes on after the inner element.
     pub fn explicit(&mut self, n: u32, tag: u32, compound: bool) -> Explicit<'a> {
         if self.off == self.b.len() {
             return Explicit::Absent;
         }
-        let Ok((outer, next)) = element(self.b, self.off) else {
-            // Go reads the explicit wrapper with parseTagAndLength alone; a wrapper whose
-            // length overruns is judged on the inner element. Not modeled.
-            return Explicit::Unsure;
+        let Ok((oc, ocomp, otag, olen, ohdr)) = header(self.b, self.off) else {
+            return Explicit::Bad;
         };
-        if outer.class != CLASS_CONTEXT
-            || outer.tag != n
-            || !(outer.content.is_empty() || outer.compound)
-        {
+        if oc != CLASS_CONTEXT || otag != n || !(olen == 0 || ocomp) {
             return Explicit::Absent;
         }
-        if outer.content.is_empty() {
+        if olen == 0 {
             // Go: "zero length explicit tag was not an asn1.Flag".
             return Explicit::Bad;
         }
-        let Ok((inner, inner_end)) = element(outer.content, 0) else {
-            return Explicit::Unsure;
+        let Ok((ic, icomp, itag, ilen, ihdr)) = header(self.b, ohdr) else {
+            return Explicit::Bad;
         };
-        if inner_end != outer.content.len() {
-            return Explicit::Unsure;
-        }
-        if inner.class != CLASS_UNIVERSAL || inner.tag != tag || inner.compound != compound {
+        if ic != CLASS_UNIVERSAL || itag != tag || icomp != compound {
             // Go resets to the field's start and leaves it at its default.
             return Explicit::Absent;
         }
-        self.off = next;
-        Explicit::Present(inner)
+        let Some(end) = ihdr.checked_add(ilen).filter(|&e| e <= self.b.len()) else {
+            return Explicit::Bad;
+        };
+        self.off = end;
+        Explicit::Present(Elem {
+            class: ic,
+            compound: icomp,
+            tag: itag,
+            content: &self.b[ihdr..end],
+            full: &self.b[ohdr..end],
+        })
     }
 }
 
@@ -246,7 +256,6 @@ pub enum Explicit<'a> {
     Absent,
     Present(Elem<'a>),
     Bad,
-    Unsure,
 }
 
 /// (class, compound, tag) of the element at `off` and the offset after its identifier and

@@ -17,6 +17,10 @@ schema-rs = { path = "../schema-rs" }
 config-rs = { path = "../config-rs" }
 gotemplate = { path = "../crates/gotemplate" }
 gosys = { path = "../crates/gosys" }
+# Unmarshal{JSON,YAML} and MarshalYAML of the template methods (tmpl_methods.rs).
+gojson = { path = "../crates/gojson" }
+goyaml = { path = "../crates/goyaml" }
+output-yaml-rs = { path = "../output-yaml-rs" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }

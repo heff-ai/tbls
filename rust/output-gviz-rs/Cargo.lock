@@ -419,8 +419,20 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "godiag",
+ "gojson",
  "gosys",
  "gotemplate",
+ "goyaml",
+ "output-yaml-rs",
+ "schema-rs",
+]
+
+[[package]]
+name = "output-yaml-rs"
+version = "0.1.0"
+dependencies = [
+ "config-rs",
+ "goyaml",
  "schema-rs",
 ]
 

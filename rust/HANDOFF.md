@@ -460,6 +460,28 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   texts. OPEN (errors): EPA over TLS 1.2 (tls-unique), ClickHouse `Dynamic`/`JSON`/`QBit`
   values. Probes: `drivers-clickhouse-rs/tests/probes/w11_p8_ch.py.txt` (36/36),
   `drivers-mssql-rs/tests/probes/w11_p8_ms.py.txt` (15/15).
+- Wave 11 package P6R (2026-12-11; gcpauth, drivers-bq-rs, drivers-spanner-rs, awscore
+  AssumeRole; ledger section P6R): restart of the P6R run stopped by the spend limit (its
+  cert/ECP/X.509 work kept; its ECP gob decoder fixed). S2Av2 client (`gcpauth::s2a`, own
+  bidirectional HTTP/2 gRPC client `h2bidi`) wired into BigQuery and Spanner and proved
+  against s2a-go's fake S2A + Go's client; X.509 subject token proved against Go (14 cases);
+  ECP RPC proved against ECP's test signer; DirectPath decision/warnings as Go. Still errors
+  where Go succeeds: remotely held client keys (ECP, S2A-issued certificates) need a gohttp
+  remote-signing hook (P5's crate), and DirectPath (xDS + ALTS) is not ported yet.
+- Wave 11 package P3 (2026-12-11; output-rs, output-md-rs, output-gviz-rs, output-xlsx-rs,
+  output-yaml-rs; ledger section P3): no Go fallback left; `Unsupported` only carries D7
+  crashes. New: every tbls method a user template can call (`output-rs/src/tmpl_methods.rs`:
+  marshaling, `ToJSONObject`, `Clone`, `FindRelation`, `Sort`, `Repair`, `Scan`,
+  `Unmarshal{JSON,YAML}`, in-place `NormalizeTableNames`/`Viewpoints.Merge`); in-place
+  changes reach later pages, images and `schema.json` through `tmpl::current` (md pages now
+  render after `--rm-dist` and the images, as in Go). The stopped run's work was audited
+  (its non-UTF-8 ER and font work kept; nothing it turned into an error was left so). The
+  xlsx temp copy Go leaks is removed (ADR-028 addendum). Shared files touched: none outside
+  the P3 crates except `app/Cargo.lock` (output-rs now depends on gojson, goyaml,
+  output-yaml-rs). Known deviation: variables bound by `index`/`range` before an in-place
+  change keep their values (Go's are reflect slots). Proof: `output-md-rs/tests/template_methods.rs`
+  (15 Go cases) and the front door vs `./tbls` (same templates, ER-template renames, non-UTF-8
+  ER images on 5 databases x svg/png/jpg).
 
 ## User-configurable logging (ADR-019), 2026-12-10
 

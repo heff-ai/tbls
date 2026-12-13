@@ -102,10 +102,9 @@ impl Mongodb {
     }
 
     fn with_client<T>(&self, f: impl FnOnce(&mut Client) -> Result<T>) -> Result<T> {
-        let mut c = self
-            .client
-            .lock()
-            .map_err(|_| Error::Unsupported("poisoned MongoDB client".to_string()))?;
+        // A poisoned lock means an earlier call panicked, which this crate never does;
+        // the client state is still usable.
+        let mut c = self.client.lock().unwrap_or_else(|p| p.into_inner());
         f(&mut c)
     }
 
@@ -175,15 +174,7 @@ impl Mongodb {
                 read_concern: true,
             };
             let reply = c.run(op)?.0.map_err(|e| c.command_error(&e, true))?;
-            // buildCountResult: "n" through AsInt64OK (int32, int64 or double).
-            match reply.get("n") {
-                Some(Bson::Int32(i)) => Ok(i64::from(*i)),
-                Some(Bson::Int64(i)) => Ok(*i),
-                Some(Bson::Double(f)) => Ok(*f as i64),
-                _ => Err(Error::Unsupported(
-                    "count reply without an integer n".to_string(),
-                )),
-            }
+            count_result(&reply)
         })
     }
 
@@ -247,7 +238,7 @@ impl Mongodb {
             };
             indexes.push(Index {
                 name: s.name,
-                def: go_document_string(&s.keys)?,
+                def: s.def,
                 comment: format!("{unique}, Version {}", s.version),
                 ..Index::default()
             });
@@ -336,36 +327,41 @@ fn add_column_type(columns: &mut [Column], name: &str, value_type: &str) {
     }
 }
 
-/// `CollectionSpecification` decoding: name and type ("collection" when empty).
+/// The struct codec's field lookup: the key as it is, else `strings.ToLower(key)` (so
+/// `NAME` fills `name`, but nothing matches `idIndex` or `readOnly` case-insensitively).
+fn field_of(key: &[u8], fields: &[&'static str]) -> Option<&'static str> {
+    if let Some(f) = fields.iter().find(|f| f.as_bytes() == key) {
+        return Some(f);
+    }
+    let lower = datasource_rs::gocase::to_lower(&String::from_utf8_lossy(key));
+    fields.iter().find(|f| **f == lower).copied()
+}
+
+/// A field decoding failure (`DecodeError`): `error decoding key a.b: <cause>`.
+fn key_error(path: &str, e: &str) -> Error {
+    Error::Go(crate::bson::godecode::key_error(path, e))
+}
+
+/// A `string` field.
+fn string_field(v: &Bson, path: &str) -> Result<String> {
+    let b = crate::bson::godecode::string(v).map_err(|e| key_error(path, &e))?;
+    utf8(&b, path)
+}
+
+/// `CollectionSpecification.UnmarshalBSON` (`unmarshalCollectionSpecification`): every
+/// element in order, missing fields zero (an entry without a name is the collection ""),
+/// Go's decoding errors.
 fn collection_spec(d: &Document) -> Result<(String, String)> {
-    let name = match d.get_last("name") {
-        Some(Bson::String(s)) => utf8(s, "a collection name")?,
-        _ => {
-            return Err(Error::Unsupported(
-                "a listCollections entry without a string name".to_string(),
-            ));
-        }
-    };
-    let typ = match d.get_last("type") {
-        None | Some(Bson::Null) => String::new(),
-        Some(Bson::String(s)) => utf8(s, "a collection type")?,
-        _ => {
-            return Err(Error::Unsupported(
-                "a listCollections entry with a non-string type".to_string(),
-            ));
-        }
-    };
-    if let Some(v) = d.get_last("idIndex") {
-        match v {
-            Bson::Document(idx) => {
-                index_spec(idx)?;
-            }
-            Bson::Null => {}
-            _ => {
-                return Err(Error::Unsupported(
-                    "a listCollections entry with an odd idIndex".to_string(),
-                ));
-            }
+    const FIELDS: &[&str] = &["name", "type", "info", "options", "idIndex"];
+    let (mut name, mut typ) = (String::new(), String::new());
+    for (k, v) in &d.0 {
+        match field_of(k, FIELDS) {
+            Some("name") => name = string_field(v, "name")?,
+            Some("type") => typ = string_field(v, "type")?,
+            Some("info") => collection_info(v)?,
+            Some("idIndex") => id_index(v)?,
+            // Options is a bson.Raw: any value.
+            _ => {}
         }
     }
     let typ = if typ.is_empty() {
@@ -376,82 +372,175 @@ fn collection_spec(d: &Document) -> Result<(String, String)> {
     Ok((name, typ))
 }
 
+/// `Info *struct{ReadOnly bool; UUID *primitive.Binary}`.
+fn collection_info(v: &Bson) -> Result<()> {
+    let d = match v {
+        Bson::Null | Bson::Undefined => return Ok(()),
+        Bson::Document(d) => d,
+        other => {
+            return Err(key_error(
+                "info",
+                &format!(
+                    "cannot decode {} into a struct {{ ReadOnly bool \"bson:\\\"readOnly\\\"\"; UUID *primitive.Binary \"bson:\\\"uuid\\\"\" }}",
+                    crate::bson::type_name(other)
+                ),
+            ));
+        }
+    };
+    for (k, v) in &d.0 {
+        match field_of(k, &["readOnly", "uuid"]) {
+            Some("readOnly") => {
+                crate::bson::godecode::boolean(v).map_err(|e| key_error("info.readOnly", &e))?;
+            }
+            Some("uuid") => match v {
+                Bson::Binary(..) | Bson::Null | Bson::Undefined => {}
+                other => {
+                    return Err(key_error(
+                        "info.uuid",
+                        &format!("cannot decode {} into a Binary", crate::bson::type_name(other)),
+                    ));
+                }
+            },
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// `IDIndex *IndexSpecification`: its `UnmarshalBSON` gets the value's bytes, which
+/// `bson.Unmarshal` reads as a document (`EOF` below four bytes, `invalid document
+/// length` when the first four do not give the size).
+fn id_index(v: &Bson) -> Result<()> {
+    let d = match v {
+        Bson::Null | Bson::Undefined => return Ok(()),
+        Bson::Document(d) | Bson::Array(d) => d.clone(),
+        other => {
+            let raw = crate::bson::encode_value(other)?;
+            let Some(l) = raw.get(..4) else {
+                return Err(key_error("idIndex", "EOF"));
+            };
+            if i32::from_le_bytes([l[0], l[1], l[2], l[3]]) as i64 != raw.len() as i64 {
+                return Err(key_error("idIndex", "invalid document length"));
+            }
+            match crate::bson::decode_document(&raw) {
+                Ok(d) => d,
+                Err(_) => return Err(key_error("idIndex", "EOF")),
+            }
+        }
+    };
+    index_spec_at(&d, "idIndex.").map(|_| ())
+}
+
 struct IndexSpec {
     name: String,
-    keys: Document,
+    def: String,
     version: i32,
     unique: Option<bool>,
 }
 
-fn decode_failure(field: &str) -> Error {
-    Error::Unsupported(format!(
-        "an index specification whose {field} Go's BSON decoder would reject or treat specially"
-    ))
-}
-
-/// The default int decoder (`intDecodeType`) into an int32.
-fn go_int32(v: &Bson, field: &str) -> Result<i32> {
-    let i = match v {
-        Bson::Int32(i) => i64::from(*i),
-        Bson::Int64(i) => *i,
-        Bson::Double(f) => {
-            if f.floor() != *f || *f > i64::MAX as f64 || f.is_nan() {
-                return Err(decode_failure(field));
-            }
-            *f as i64
-        }
-        Bson::Boolean(b) => i64::from(*b),
-        Bson::Null | Bson::Undefined => 0,
-        _ => return Err(decode_failure(field)),
-    };
-    i32::try_from(i).map_err(|_| decode_failure(field))
-}
-
-/// The default `*bool` decoder: null/undefined give nil, numbers compare with zero.
-fn go_opt_bool(v: Option<&Bson>, field: &str) -> Result<Option<bool>> {
-    Ok(match v {
-        None | Some(Bson::Null) | Some(Bson::Undefined) => None,
-        Some(Bson::Boolean(b)) => Some(*b),
-        Some(Bson::Int32(i)) => Some(*i != 0),
-        Some(Bson::Int64(i)) => Some(*i != 0),
-        Some(Bson::Double(f)) => Some(*f != 0.0),
-        Some(_) => return Err(decode_failure(field)),
-    })
-}
-
 /// `IndexSpecification.UnmarshalBSON` (`unmarshalIndexSpecification`).
 fn index_spec(d: &Document) -> Result<IndexSpec> {
-    let name = match d.get_last("name") {
-        Some(Bson::String(s)) => utf8(s, "an index name")?,
-        _ => return Err(decode_failure("name")),
+    index_spec_at(d, "")
+}
+
+fn index_spec_at(d: &Document, prefix: &str) -> Result<IndexSpec> {
+    const FIELDS: &[&str] = &[
+        "name",
+        "ns",
+        "key",
+        "v",
+        "expireAfterSeconds",
+        "sparse",
+        "unique",
+        "clustered",
+    ];
+    let mut spec = IndexSpec {
+        name: String::new(),
+        def: String::new(),
+        version: 0,
+        unique: None,
     };
-    match d.get_last("ns") {
-        None | Some(Bson::String(_)) | Some(Bson::Null) => {}
-        _ => return Err(decode_failure("ns")),
-    }
-    let keys = match d.get_last("key") {
-        Some(Bson::Document(k)) => k.clone(),
-        _ => return Err(decode_failure("key")),
-    };
-    let version = match d.get_last("v") {
-        None => 0,
-        Some(v) => go_int32(v, "v")?,
-    };
-    match d.get_last("expireAfterSeconds") {
-        None | Some(Bson::Null) | Some(Bson::Undefined) => {}
-        Some(v) => {
-            go_int32(v, "expireAfterSeconds")?;
+    for (k, v) in &d.0 {
+        let Some(f) = field_of(k, FIELDS) else {
+            continue;
+        };
+        let path = format!("{prefix}{f}");
+        let err = |e: String| key_error(&path, &e);
+        match f {
+            "name" => spec.name = string_field(v, &path)?,
+            "ns" => {
+                string_field(v, &path)?;
+            }
+            // KeysDocument bson.Raw: the value's bytes whatever its type; Raw.String()
+            // reads them as a document.
+            "key" => {
+                spec.def = match v {
+                    Bson::Document(k) => go_document_string(k)?,
+                    other => crate::bson::raw_document_string(&crate::bson::encode_value(other)?)?,
+                }
+            }
+            "v" => spec.version = crate::bson::godecode::int32(v).map_err(err)?,
+            "expireAfterSeconds" => {
+                if !matches!(v, Bson::Null | Bson::Undefined) {
+                    crate::bson::godecode::int32(v).map_err(err)?;
+                }
+            }
+            "unique" => spec.unique = crate::bson::godecode::opt_bool(v).map_err(err)?,
+            _ => {
+                crate::bson::godecode::opt_bool(v).map_err(err)?;
+            }
         }
     }
-    go_opt_bool(d.get_last("sparse"), "sparse")?;
-    go_opt_bool(d.get_last("clustered"), "clustered")?;
-    let unique = go_opt_bool(d.get_last("unique"), "unique")?;
-    Ok(IndexSpec {
-        name,
-        keys,
-        version,
-        unique,
-    })
+    Ok(spec)
+}
+
+/// `buildCountResult`: every element in order; `n` through `AsInt64OK`, or the `cursor`
+/// form (`$collStats`), whose lookups panic in Go when the shapes are wrong (D7).
+fn count_result(reply: &Document) -> Result<i64> {
+    let mut n = 0i64;
+    let wrong = |t: &Bson| {
+        Error::Go(format!(
+            "response field 'n' is type int64, but received BSON type {}",
+            crate::bson::type_name(t)
+        ))
+    };
+    for (k, v) in &reply.0 {
+        match k.as_slice() {
+            b"n" => n = crate::bson::as_int64_ok(v).ok_or_else(|| wrong(v))?,
+            b"cursor" => {
+                let Bson::Document(c) = v else {
+                    return Err(Error::Unsupported(godiag::crash::panic(format!(
+                        "Call of bsoncore.Value.Document on {} type",
+                        crate::bson::type_name(v)
+                    ))));
+                };
+                let Some(fb) = c.get("firstBatch") else {
+                    return Err(Error::Go("element not found".into()));
+                };
+                let Bson::Array(fb) = fb else {
+                    return Err(Error::Unsupported(godiag::crash::panic(format!(
+                        "Call of bsoncore.Value.Array on {} type",
+                        crate::bson::type_name(fb)
+                    ))));
+                };
+                let Some(first) = fb.values().next() else {
+                    return Err(Error::Unsupported(godiag::crash::panic("out of bounds")));
+                };
+                let Bson::Document(first) = first else {
+                    return Err(Error::Unsupported(godiag::crash::panic(format!(
+                        "Call of bsoncore.Value.Document on {} type",
+                        crate::bson::type_name(first)
+                    ))));
+                };
+                let Some(c) = first.get("n") else {
+                    return Err(Error::Go("element not found".into()));
+                };
+                n = crate::bson::as_int64_ok(c).ok_or_else(|| wrong(v))?;
+            }
+            _ => {}
+        }
+    }
+    Ok(n)
 }
 
 #[cfg(test)]
@@ -579,5 +668,92 @@ mod tests {
             ("type", Bson::String(b"view".to_vec())),
         ]);
         assert_eq!(collection_spec(&d).unwrap().1, "view");
+    }
+
+    /// `tests/fixtures/specs/cases.tsv`: BSON documents (generated, with mutated raw bytes)
+    /// and what Go's `bson.Unmarshal` into `mongo.CollectionSpecification` /
+    /// `mongo.IndexSpecification` and `bson.Raw.String()` give for them (the probe is
+    /// described in `tests/fixtures/specs/README.md`).
+    #[test]
+    fn specifications_match_go() {
+        let q = |s: &str| crate::gostr::quote(s).unwrap();
+        let mut n = 0;
+        let corpus = include_bytes!("../tests/fixtures/specs/cases.tsv");
+        for line in corpus.split(|&b| b == b'\n').filter(|l| !l.is_empty()) {
+            let tab = line.iter().position(|&b| b == b'\t').unwrap();
+            let input = std::str::from_utf8(&line[..tab]).unwrap();
+            let want = &line[tab + 1..];
+            let (kind, hex) = input.split_once(' ').unwrap();
+            let bytes: Vec<u8> = (0..hex.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+                .collect();
+            let got = match kind {
+                "raw" => format!(
+                    "OK {}",
+                    crate::bson::raw_document_string(&bytes).unwrap()
+                ),
+                _ => {
+                    let d = crate::bson::decode_document(&bytes).unwrap();
+                    let r = if kind == "coll" {
+                        collection_spec(&d).map(|(name, typ)| {
+                            format!("OK name={} type={}", q(&name), q(&typ))
+                        })
+                    } else {
+                        index_spec(&d).map(|s| {
+                            let u = s.unique.map_or("nil".to_string(), |b| b.to_string());
+                            format!(
+                                "OK name={} v={} unique={u} def={}",
+                                q(&s.name),
+                                s.version,
+                                s.def
+                            )
+                        })
+                    };
+                    match r {
+                        Ok(t) => t,
+                        Err(Error::Go(e)) => format!("ERR {e}"),
+                        Err(e) => panic!("{input}: {e:?}"),
+                    }
+                }
+            };
+            assert_eq!(
+                schema_rs::gostr::unescape(&got).as_ref(),
+                want,
+                "{input}: {got}"
+            );
+            n += 1;
+        }
+        assert!(n > 700);
+    }
+
+    #[test]
+    fn count_result_follows_build_count_result() {
+        let d = |pairs: &[(&str, Bson)]| doc(pairs);
+        assert_eq!(count_result(&d(&[])).unwrap(), 0);
+        assert_eq!(count_result(&d(&[("n", Bson::Double(3.9))])).unwrap(), 3);
+        assert_eq!(
+            count_result(&d(&[("n", Bson::Int32(1)), ("n", Bson::Int64(7))])).unwrap(),
+            7
+        );
+        match count_result(&d(&[("n", Bson::String(b"1".to_vec()))])) {
+            Err(Error::Go(m)) => assert_eq!(
+                m,
+                "response field 'n' is type int64, but received BSON type string"
+            ),
+            other => panic!("{other:?}"),
+        }
+        let cursor = |fb: Bson| d(&[("cursor", Bson::Document(doc(&[("firstBatch", fb)])))]);
+        let batch = Bson::Array(doc(&[("0", Bson::Document(doc(&[("n", Bson::Int32(4))])))]));
+        assert_eq!(count_result(&cursor(batch)).unwrap(), 4);
+        let _ = godiag::crash::take();
+        assert!(matches!(
+            count_result(&cursor(Bson::Array(Document::new()))),
+            Err(Error::Unsupported(_))
+        ));
+        assert_eq!(
+            godiag::crash::take().map(|c| c.first_line()).as_deref(),
+            Some("panic: out of bounds")
+        );
     }
 }

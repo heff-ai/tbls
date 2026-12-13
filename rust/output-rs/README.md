@@ -52,23 +52,50 @@ columns, dot only) writes the partial output first and then returns Go's exact m
 e.g. `template: NAME:41:33: executing "NAME" at <index $r.Columns 0>: error calling index:
 reflect: slice index out of range`, like Go writing straight to stdout.
 
-## What returns `Unsupported` (nothing is written)
+## No fallback to Go
 
-- A user template (`templates:` in the config) that Go cannot parse (Go panics in
-  `template.Must`), that is not UTF-8, or that reaches something the engine or the value
-  model declines (see `crates/gotemplate/README.md`; in the tbls model: printing the
-  address of a `*schema.X`, the `MarshalJSON`/`MarshalYAML`/`ToJSONObject`/`Clone`/
-  `Sort`/`Repair`/`Filter`/`Separate*`/`FindRelation`/`Scan`/`Viewpoints.Merge`/`dict.Dict`
-  write methods, `NormalizeTableNames` that would rewrite its argument, viewpoint table names
-  Go normalizes in place, `eq nil`/`%#v` of an empty schema slice (nil or empty is not
-  kept)), or a read error whose errno is outside the common set.
-- `er.distance` unset (`None`) in `output_table` (Go dereferences a nil `*int`).
-- `output_viewpoint` of a viewpoint without a schema (Go nil dereference).
-- A template execution error whose template name holds `%` (Go formats the location as a
-  format string).
-- `CollectTablesAndRelations` deeper than schema-rs's bound (negative distance; Go
-  overflows its stack).
-- A failing writer.
+Nothing in this crate declines. `Error::Unsupported` only carries a recorded Go crash
+(`godiag`, D7: the front door prints Go's `panic:` line and exits 2): a user template Go
+cannot parse (`template.Must` panics), `er.distance` unset in `output_table` (nil `*int`),
+`output_viewpoint` of a viewpoint without a schema, a nil viewpoint group. Everything else
+is Go's output or Go's error text:
+
+- A template file that cannot be read: Go's `*PathError` text for any errno (gosys's text,
+  or Rust's for an errno gosys does not name; both fail, exit 1). Bytes that are not UTF-8
+  are Go's bytes (ADR-018).
+- A failing writer: the errno text, as `text/template` returns the writer's error.
+- A template name holding `%`: printed as written (Go reads it as a format verb; both fail).
+
+### The tbls methods a template can call (`src/tmpl_methods.rs`)
+
+Every method of the tbls types in the template data is answered, as Go's `text/template`
+calls it (proof: `output-md-rs/tests/template_methods.rs`, 15 Go cases; front door vs
+`./tbls` with `TBLS_RUST_NO_FALLBACK=1` over the same templates and an ER-template case):
+
+- Read-only: `MarshalJSON` (Schema, Table, Column, Relation, `dict.Dict`), `MarshalYAML`
+  (Table, Column, Relation; output-yaml-rs) and `dict.Dict.MarchalYAML`, `ToJSONObject`
+  (the `schema.*JSON` structs; `(*Driver)`/`(*DriverMeta)` give nil for a nil receiver),
+  `Clone`, `CloneWithoutViewpoints`, `FindRelation` (pointer identity; its error prints
+  the port's fixed address where Go prints heap addresses), `Filter` (only a nil
+  `*FilterOption` exists in a template: Go's nil dereference error), `Viewpoints.Merge`.
+- In place: `Sort`, `Repair`, `sql.Null{String,Int32,Float64}.Scan` (Go 1.27's
+  `convertAssign`; a failed scan clears `Valid` and keeps the value), `UnmarshalJSON` /
+  `UnmarshalYAML` of Table, Column, Relation and `dict.Dict` (Go 1.27 `encoding/json` v1
+  texts, goccy texts through `crates/goyaml`), `NormalizeTableNames` of a schema slice
+  (a viewpoint's or group's tables or labels, index/constraint columns, enum values,
+  search paths), `Viewpoints.Merge` writing the slot of a same-named viewpoint. The
+  changed schema is a copy every later read sees (`tmpl::current`): the rest of the
+  template, the later pages and images of the run (output-md-rs, output-gviz-rs read
+  `current` before each page/image, as Go re-reads `s.Tables[i]`) and `schema.json`.
+  `tmpl::Run` scopes the changes to one output run.
+- Methods `text/template` refuses to call (no result: `dict.Dict.Delete/Store/Merge/
+  MergeIfNotPresent/Range`; three results: `FindViewpoint`, `Separate*`,
+  `CollectTablesAndRelations`) fail in gotemplate's `goodFunc` check, as in Go.
+
+Not kept (deliberate, recorded in the feature-parity ledger): Go's `index`/`range` results
+are addressable slots, so a variable bound before an in-place change sees the slot's new
+element (or a field's new value); the port's variables keep the value they were bound to.
+Expressions evaluated after the change see it in both.
 
 ## Proof (`cargo test`, no Go needed)
 
@@ -115,8 +142,8 @@ relation was turned virtual by an `override: true` config relation.
 For a schema with `holds_go_bytes()`, `output_schema`/`output_table` open a
 `schema_rs::gostr::Scope` and write Go's bytes: names and SQL raw, `escape` (`mdurl.Encode`)
 percent-encodes each byte of 0x80 or more, `escape_mermaid` reads each invalid byte as one rune.
-User templates over such a schema decline (`len`, `slice`, `printf` would need Go's bytes in
-`crates/gotemplate`). Proof: `drivers-sqlite-rs/tests/probes/bytes_probe.py`.
+User templates over such a schema run on Go's bytes (`crates/gotemplate` `parse_go_bytes` /
+`execute_bytes`). Proof: `drivers-sqlite-rs/tests/probes/bytes_probe.py`.
 
 ## Wave 9 (2026-12-11): Go panics are crashes (ADR-024)
 

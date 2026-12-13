@@ -536,6 +536,269 @@ pub fn go_value_string(v: &Bson) -> Result<String> {
     })
 }
 
+/// Go `bsoncore.Document.String()` over raw bytes, faults included: a value that is not a
+/// valid document (`bson.Raw` holds whatever bytes the server sent for a field decoded into
+/// it) prints as Go prints it (`""` below five bytes, elements read by their declared
+/// lengths, `""` for an element it cannot read).
+pub fn raw_document_string(d: &[u8]) -> Result<String> {
+    utf8(&raw::document(d), "a raw document")
+}
+
+/// The BSON bytes of one value (what `bsonrw.Copier` hands a `bson.Raw` field).
+pub fn encode_value(v: &Bson) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    write_value(&mut out, v)?;
+    Ok(out)
+}
+
+mod raw {
+    use super::{Bson, go_value_string};
+
+    /// `readi32` + `ReadLength`: the value, and whether it is usable (4 bytes, not negative).
+    fn read_length(s: &[u8]) -> (i32, bool) {
+        match s.get(..4) {
+            Some(b) => {
+                let l = i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                (l, l >= 0)
+            }
+            None => (0, false),
+        }
+    }
+
+    fn cstring(s: &[u8]) -> Option<(&[u8], &[u8])> {
+        let i = s.iter().position(|&b| b == 0)?;
+        Some((&s[..i], &s[i + 1..]))
+    }
+
+    /// `valueLength`.
+    fn value_length(src: &[u8], t: u8) -> Option<i32> {
+        let (l, ok) = match t {
+            0x03 | 0x04 | 0x0F => read_length(src),
+            0x05 => {
+                let (l, ok) = read_length(src);
+                (l.wrapping_add(5), ok)
+            }
+            0x08 => (1, true),
+            0x0C => {
+                let (l, ok) = read_length(src);
+                (l.wrapping_add(16), ok)
+            }
+            0x09 | 0x01 | 0x12 | 0x11 => (8, true),
+            0x13 => (16, true),
+            0x10 => (4, true),
+            0x0D | 0x02 | 0x0E => {
+                let (l, ok) = read_length(src);
+                (l.wrapping_add(4), ok)
+            }
+            0x7F | 0xFF | 0x0A | 0x06 => (0, true),
+            0x07 => (12, true),
+            0x0B => {
+                let r = src.iter().position(|&b| b == 0)?;
+                let p = src[r + 1..].iter().position(|&b| b == 0)?;
+                ((r + 1 + p + 1) as i32, true)
+            }
+            _ => return None,
+        };
+        ok.then_some(l)
+    }
+
+    /// `ReadElement`: the element and the rest.
+    fn read_element(src: &[u8]) -> Option<(&[u8], &[u8])> {
+        let t = *src.first()?;
+        let idx = src[1..].iter().position(|&b| b == 0)?;
+        let length = value_length(src.get(idx + 2..)?, t)?;
+        let n = 1 + idx as i64 + 1 + i64::from(length);
+        if n < 0 || n > src.len() as i64 {
+            return None;
+        }
+        Some(src.split_at(n as usize))
+    }
+
+    /// `readstring`: the bytes before the declared end (the terminator is not checked).
+    fn readstring(src: &[u8]) -> Option<(&[u8], &[u8])> {
+        let (l, ok) = read_length(src);
+        if !ok || src.len() - 4 < l as usize || l == 0 {
+            return None;
+        }
+        let rem = &src[4..];
+        Some((&rem[..l as usize - 1], &rem[l as usize..]))
+    }
+
+    /// `readLengthBytes` (`ReadDocument`, `ReadArray`).
+    fn length_bytes(src: &[u8]) -> Option<&[u8]> {
+        let (l, ok) = read_length(src);
+        if !ok || l < 4 || src.len() < l as usize {
+            return None;
+        }
+        Some(&src[..l as usize])
+    }
+
+    fn fixed<const N: usize>(d: &[u8]) -> Option<[u8; N]> {
+        d.get(..N)?.try_into().ok()
+    }
+
+    fn scalar(v: Bson) -> Vec<u8> {
+        go_value_string(&v)
+            .map(|s| schema_rs::gostr::unescape(&s).into_owned())
+            .unwrap_or_default()
+    }
+
+    /// `Value.String()` of a value of type `t` held in `d`.
+    fn value_string(t: u8, d: &[u8]) -> Vec<u8> {
+        let v = match t {
+            0x01 => fixed::<8>(d).map(|b| Bson::Double(f64::from_le_bytes(b))),
+            0x02 => readstring(d).map(|(s, _)| Bson::String(s.to_vec())),
+            0x03 => return length_bytes(d).map(document).unwrap_or_default(),
+            0x04 => return length_bytes(d).map(array).unwrap_or_default(),
+            0x05 => (|| {
+                let (mut l, ok) = read_length(d);
+                if !ok {
+                    return None;
+                }
+                let sub = *d.get(4)?;
+                let mut rem = &d[5..];
+                if sub == 0x02 {
+                    let (l2, ok) = read_length(rem);
+                    if !ok {
+                        return None;
+                    }
+                    l = l2;
+                    rem = &rem[4..];
+                }
+                if (rem.len() as i64) < i64::from(l) {
+                    return None;
+                }
+                Some(Bson::Binary(sub, rem[..l as usize].to_vec()))
+            })(),
+            0x06 => Some(Bson::Undefined),
+            0x07 => fixed::<12>(d).map(Bson::ObjectId),
+            0x08 => d.first().map(|&b| Bson::Boolean(b == 1)),
+            0x09 => fixed::<8>(d).map(|b| Bson::DateTime(i64::from_le_bytes(b))),
+            0x0A => Some(Bson::Null),
+            0x0B => (|| {
+                let (p, r) = cstring(d)?;
+                let (o, _) = cstring(r)?;
+                Some(Bson::Regex(p.to_vec(), o.to_vec()))
+            })(),
+            0x0C => (|| {
+                let (ns, r) = readstring(d)?;
+                Some(Bson::DbPointer(ns.to_vec(), fixed::<12>(r)?))
+            })(),
+            0x0D => readstring(d).map(|(s, _)| Bson::JavaScript(s.to_vec())),
+            0x0E => readstring(d).map(|(s, _)| Bson::Symbol(s.to_vec())),
+            0x0F => {
+                // ReadCodeWithScope; printed as `{"$code":<raw code>,"$scope":<scope>}`.
+                let (l, ok) = read_length(d);
+                if !ok || d.len() < l as usize {
+                    return Vec::new();
+                }
+                let Some((code, r)) = readstring(&d[4..]) else {
+                    return Vec::new();
+                };
+                let Some(scope) = length_bytes(r) else {
+                    return Vec::new();
+                };
+                let mut out = b"{\"$code\":".to_vec();
+                out.extend_from_slice(code);
+                out.extend_from_slice(b",\"$scope\":");
+                out.extend(document(scope));
+                out.push(b'}');
+                return out;
+            }
+            0x10 => fixed::<4>(d).map(|b| Bson::Int32(i32::from_le_bytes(b))),
+            0x11 => fixed::<8>(d).map(|b| {
+                let i = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                let t = u32::from_le_bytes([b[4], b[5], b[6], b[7]]);
+                Bson::Timestamp(t, i)
+            }),
+            0x12 => fixed::<8>(d).map(|b| Bson::Int64(i64::from_le_bytes(b))),
+            0x13 => fixed::<16>(d).map(Bson::Decimal128),
+            0xFF => Some(Bson::MinKey),
+            0x7F => Some(Bson::MaxKey),
+            _ => None,
+        };
+        v.map(scalar).unwrap_or_default()
+    }
+
+    /// `Element.String()`.
+    fn element_string(e: &[u8]) -> Vec<u8> {
+        let Some(&t) = e.first() else {
+            return Vec::new();
+        };
+        let Some(idx) = e[1..].iter().position(|&b| b == 0) else {
+            return Vec::new();
+        };
+        let (key, val) = (&e[1..idx + 1], &e[idx + 2..]);
+        let Some(l) = value_length(val, t) else {
+            return Vec::new();
+        };
+        if l as usize > val.len() || l < 0 {
+            return Vec::new();
+        }
+        let mut out = vec![b'"'];
+        out.extend_from_slice(key);
+        out.extend_from_slice(b"\": ");
+        out.extend(value_string(t, &val[..l as usize]));
+        out
+    }
+
+    /// `Document.String()`.
+    pub fn document(d: &[u8]) -> Vec<u8> {
+        if d.len() < 5 {
+            return Vec::new();
+        }
+        let (length, _) = read_length(d);
+        let mut length = i64::from(length) - 4;
+        let mut rem = &d[4..];
+        let mut out = vec![b'{'];
+        let mut first = true;
+        while length > 1 {
+            if !first {
+                out.push(b',');
+            }
+            let Some((elem, r)) = read_element(rem) else {
+                return Vec::new();
+            };
+            length -= elem.len() as i64;
+            rem = r;
+            out.extend(element_string(elem));
+            first = false;
+        }
+        out.push(b'}');
+        out
+    }
+
+    /// `Array.String()`: element values only, and the length must end exactly.
+    fn array(a: &[u8]) -> Vec<u8> {
+        if a.len() < 5 {
+            return Vec::new();
+        }
+        let (length, _) = read_length(a);
+        let mut length = i64::from(length) - 4;
+        let mut rem = &a[4..];
+        let mut out = vec![b'['];
+        while length > 1 {
+            let Some((elem, r)) = read_element(rem) else {
+                return Vec::new();
+            };
+            length -= elem.len() as i64;
+            rem = r;
+            // Element.Value(): an element whose value cannot be read is an empty Value.
+            let t = elem[0];
+            let idx = elem[1..].iter().position(|&b| b == 0).unwrap_or(0);
+            out.extend(value_string(t, &elem[idx + 2..]));
+            if length > 1 {
+                out.push(b',');
+            }
+        }
+        if length != 1 {
+            return Vec::new();
+        }
+        out.push(b']');
+        out
+    }
+}
+
 /// Go `primitive.Decimal128.String()` (the BSON bytes are little-endian: low word first).
 pub fn go_decimal128_string(b: &[u8; 16]) -> Result<String> {
     let mut lo = [0u8; 8];

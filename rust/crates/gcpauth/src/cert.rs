@@ -1,13 +1,13 @@
 //! Client certificate sources (certificate-based access, mTLS), as the two Google libraries
 //! tbls' clients go through find them:
 //!
-//! - [`auth_default_provider`]: `cloud.google.com/go/auth/internal/transport/cert.DefaultProvider`
+//! - [`auth_default_provider`], `cloud.google.com/go/auth/internal/transport/cert.DefaultProvider`
 //!   (the transport of both clients: BigQuery's HTTP transport, Spanner's gRPC channels):
 //!   the workload `certificate_config.json` (`cert_configs.workload.cert_path/key_path`),
 //!   then the Enterprise Certificate Proxy, then the SecureConnect helper command
 //!   (`~/.secureConnect/context_aware_metadata.json`, `cert_provider_command`), which is run
 //!   once here, as Go probes it.
-//! - [`api_default_source`]: `google.golang.org/api/internal/cert.DefaultSource` (BigQuery's
+//! - [`api_default_source`], `google.golang.org/api/internal/cert.DefaultSource` (BigQuery's
 //!   endpoint choice and the impersonation client): the Enterprise Certificate Proxy, then
 //!   SecureConnect (the command runs at the first TLS handshake that asks for a certificate).
 //!
@@ -24,6 +24,9 @@ use crate::gojson::{self, FieldDef, StructDef, Ty};
 
 /// `errSourceUnavailable`.
 pub const SOURCE_UNAVAILABLE: &str = "certificate source is unavailable";
+
+/// The certificate and key PEM texts of a source.
+pub type KeyPairPem = (Vec<u8>, Vec<u8>);
 
 /// A client certificate as the TLS layer gets it from the provider callback
 /// (`GetClientCertificate`).
@@ -47,7 +50,7 @@ pub enum ClientCert {
 impl ClientCert {
     /// The certificate and key PEM texts, with Go's errors (`open <path>: ...` of
     /// `os.ReadFile`, the helper command's failure). None for an ECP key (no key PEM).
-    pub fn key_pair_pem(&self, ctx: &Ctx) -> Option<Result<(Vec<u8>, Vec<u8>), String>> {
+    pub fn key_pair_pem(&self, ctx: &Ctx) -> Option<Result<KeyPairPem, String>> {
         match self {
             ClientCert::Files {
                 cert_path,

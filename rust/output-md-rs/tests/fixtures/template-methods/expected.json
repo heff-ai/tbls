@@ -1,0 +1,107 @@
+{
+ "pg_n1.tmpl": {
+  "rc": 0,
+  "readme": "A:[public.users public.posts]|[public.users public.posts]|[public.users public.posts]\nB:[users]|[public.users]|[public.users]\nC:[public]|[public.public]|[public.public]\nD:[public.id]|[public.id]\n",
+  "schema": "schema_pg.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/search_posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_users.md\nDOC/public.users.md\nDOC/user_options.md\nDOC/public.posts.md\nDOC/comments.md\nDOC/comment_stars.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/CamelizeTable.md\nDOC/hyphen-table.md\nDOC/check_constraints.md\nDOC/syslog.md\nDOC/access_log.md\nDOC/viewpoint-0.md\nDOC/schema.json\n"
+ },
+ "pg_n2.tmpl": {
+  "rc": 1,
+  "readme": "F:",
+  "schema": "schema_pg.json",
+  "stderr": "",
+  "stdout": "template: index:2:7: executing \"index\" at <$s.Filter>: error calling Filter: runtime error: invalid memory address or nil pointer dereference\n"
+ },
+ "pg_n3.tmpl": {
+  "rc": 0,
+  "readme": "S:<nil>\n",
+  "schema": "schema_pg.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/CamelizeTable.md\nDOC/access_log.md\nDOC/check_constraints.md\nDOC/comment_stars.md\nDOC/comments.md\nDOC/hyphen-table.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/public.posts.md\nDOC/public.users.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_posts.md\nDOC/search_users.md\nDOC/syslog.md\nDOC/user_options.md\nDOC/viewpoint-0.md\nDOC/schema.json\n"
+ },
+ "pg_n4.tmpl": {
+  "rc": 1,
+  "readme": "R:",
+  "schema": "schema_pg.json",
+  "stderr": "",
+  "stdout": "template: index:2:7: executing \"index\" at <$s.FindRelation>: error calling FindRelation: not found relation '[0xa6d6880e8f0], []'\n"
+ },
+ "pg_n5.tmpl": {
+  "rc": 0,
+  "readme": "D:{postgres 16 0x1f671a84faa0}|{public [public] map[]}\n",
+  "schema": "schema_pg.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/search_posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_users.md\nDOC/public.users.md\nDOC/user_options.md\nDOC/public.posts.md\nDOC/comments.md\nDOC/comment_stars.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/CamelizeTable.md\nDOC/hyphen-table.md\nDOC/check_constraints.md\nDOC/syslog.md\nDOC/access_log.md\nDOC/viewpoint-0.md\nDOC/schema.json\n"
+ },
+ "pg_n6.tmpl": {
+  "rc": 1,
+  "readme": "M:",
+  "schema": "schema_pg.json",
+  "stderr": "",
+  "stdout": "template: index:2:7: executing \"index\" at <$s.Driver.Meta.Dict.MarshalJSON>: error calling MarshalJSON: runtime error: invalid memory address or nil pointer dereference\n"
+ },
+ "pg_n7.tmpl": {
+  "rc": 0,
+  "readme": "V:<nil>|public.posts,public.users,\n",
+  "schema": "schema_pg.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/search_posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_users.md\nDOC/public.users.md\nDOC/user_options.md\nDOC/public.posts.md\nDOC/comments.md\nDOC/comment_stars.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/CamelizeTable.md\nDOC/hyphen-table.md\nDOC/check_constraints.md\nDOC/syslog.md\nDOC/access_log.md\nDOC/viewpoint-0.md\nDOC/schema.json\n"
+ },
+ "pg_n8.tmpl": {
+  "rc": 1,
+  "readme": "X:",
+  "schema": "schema_pg.json",
+  "stderr": "",
+  "stdout": "template: index:2:7: executing \"index\" at <$s.Delete>: can't evaluate field Delete in type *schema.Schema\n"
+ },
+ "pg_n9.tmpl": {
+  "rc": 0,
+  "readme": "X:4072<nil>CamelizeTable|search_posts\n",
+  "schema": "schema_pg.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/search_posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_users.md\nDOC/public.users.md\nDOC/user_options.md\nDOC/public.posts.md\nDOC/comments.md\nDOC/comment_stars.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/CamelizeTable.md\nDOC/hyphen-table.md\nDOC/check_constraints.md\nDOC/syslog.md\nDOC/access_log.md\nDOC/viewpoint-0.md\nDOC/schema.json\n"
+ },
+ "t1.tmpl": {
+  "rc": 0,
+  "readme": "MJS:16452\nMJT:{\"name\":\"search_users\",\"type\":\"virtual table\",\"columns\":[{\"name\":\"username\",\"type\":\"\",\"nullable\":true},{\"name\":\"email\",\"type\":\"\",\"nullable\":true}],\"def\":\"CREATE VIRTUAL TABLE search_users USING fts5(\\n  username,\\n  email UNINDEXED,\\n  detail=full\\n)\"}\nMJC:{\"name\":\"username\",\"type\":\"\",\"nullable\":true}\nMJR:{\"table\":\"user_options\",\"columns\":[\"user_id\"],\"cardinality\":\"zero_or_one\",\"parent_table\":\"users\",\"parent_columns\":[\"id\"],\"parent_cardinality\":\"zero_or_one\",\"def\":\"FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE\"}\nMYT:name: search_users\ntype: virtual table\ncolumns:\n- name: username\n  type: \"\"\n  nullable: true\n- name: email\n  type: \"\"\n  nullable: true\ndef: |-\n  CREATE VIRTUAL TABLE search_users USING fts5(\n    username,\n    email UNINDEXED,\n    detail=full\n  )\n\nMYC:name: username\ntype: \"\"\nnullable: true\n\nMYR:table: user_options\ncolumns:\n- user_id\ncardinality: zero_or_one\nparentTable: users\nparentColumns:\n- id\nparentCardinality: zero_or_one\ndef: FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE\nvirtual: false\n\nMYT2:name: posts\ntype: table\ncolumns:\n- name: id\n  type: INTEGER\n  nullable: true\n- name: user_id\n  type: INTEGER\n  nullable: false\n- name: title\n  type: TEXT\n  nullable: false\n- name: body\n  type: TEXT\n  nullable: false\n- name: created\n  type: NUMERIC\n  nullable: false\n- name: updated\n  type: NUMERIC\n  nullable: true\nindexes:\n- name: posts_user_id_idx\n  def: CREATE INDEX posts_user_id_idx ON posts(user_id)\n  table: posts\n  columns:\n  - user_id\nconstraints:\n- name: id\n  type: PRIMARY KEY\n  def: PRIMARY KEY (id)\n  table: posts\n  columns:\n  - id\n- name: \"- (Foreign key ID: 0)\"\n  type: FOREIGN KEY\n  def: FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE\n  table: posts\n  referencedTable: users\n  columns:\n  - user_id\n  referencedColumns:\n  - id\ntriggers:\n- name: update_posts_updated\n  def: |-\n    CREATE TRIGGER update_posts_updated AFTER UPDATE ON posts FOR EACH ROW\n    BEGIN\n      UPDATE posts SET updated = current_timestamp WHERE id = OLD.id;\n    END\n- name: posts_fts_insert\n  def: |-\n    CREATE TRIGGER posts_fts_insert AFTER INSERT ON posts BEGIN\n      INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);\n    END\n- name: posts_fts_delete\n  def: |-\n    CREATE TRIGGER posts_fts_delete AFTER DELETE ON posts BEGIN\n      INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);\n    END\n- name: posts_fts_update\n  def: |-\n    CREATE TRIGGER posts_fts_update AFTER UPDATE ON posts BEGIN\n      INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);\n      INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);\n    END\ndef: |-\n  CREATE TABLE posts (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    user_id INTEGER NOT NULL,\n    title TEXT NOT NULL,\n    body TEXT NOT NULL,\n    created NUMERIC NOT NULL,\n    updated NUMERIC,\n    CONSTRAINT posts_user_id_fk FOREIGN KEY(user_id) REFERENCES users(id) MATCH NONE ON UPDATE NO ACTION ON DELETE CASCADE\n  )\n\nTJS:db.sqlite3|16|sqlite|6|2\nTJT:search_users|2|[]|1\nTJC:{username  true <nil>  [] }\nTJC2:<nil>|{user_id INTEGER false <nil>  [] }\nTJR:{user_options [user_id] zero_or_one users [id] zero_or_one FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE false}\nTJD:sqlite|3.54.1\nTJM:{main [main x] map[a:<A>& b:B \"q\" yes:no]}\nDMJ:{\"a\":\"\\u003cA\\u003e\\u0026\",\"b\":\"B \\\"q\\\"\",\"yes\":\"no\"}\nDMY:a: <A>&\nb: B \"q\"\n\"yes\": \"no\"\n\nCL:db.sqlite3|16|false|2|db.sqlite3\nCLW:db.sqlite3|2|<nil>\nFR:FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE\nFR2:true\nVM:2\n",
+  "schema": "schema.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/search_posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_users.md\nDOC/users.md\nDOC/user_options.md\nDOC/posts.md\nDOC/comments.md\nDOC/comment_stars.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/CamelizeTable.md\nDOC/hyphen-table.md\nDOC/check_constraints.md\nDOC/syslog.md\nDOC/access_log.md\nDOC/viewpoint-0.md\nDOC/viewpoint-1.md\nDOC/schema.json\n"
+ },
+ "t2.tmpl": {
+  "rc": 0,
+  "readme": "S0:search_posts|username|vb|user_options\nSORT:<nil>|CamelizeTable|comment_post_id|va|comment_stars\nCamelizeTable,access_log,check_constraints,comment_stars,comments,hyphen-table,logs,post_comments,posts,search_comments,search_logs,search_posts,search_users,syslog,user_options,users,\nREP:<nil>|00 00 00 00 00 00 00 00 00 20 40 00 00 00 00 00 00 00 22 00 22 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 02 00 00 20 00 00 00 00 00 00 00 00 00 00 20 00 00 08 00 00 00 \n",
+  "schema": "schema.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/CamelizeTable.md\nDOC/access_log.md\nDOC/check_constraints.md\nDOC/comment_stars.md\nDOC/comments.md\nDOC/hyphen-table.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_posts.md\nDOC/search_users.md\nDOC/syslog.md\nDOC/user_options.md\nDOC/users.md\nDOC/viewpoint-0.md\nDOC/viewpoint-1.md\nDOC/schema.json\n"
+ },
+ "t3.tmpl": {
+  "rc": 0,
+  "readme": "SC1:<nil>|{dflt true}\nSC2:<nil>|12\nSC3:<nil>|1.5\nSC4:<nil>|true\nSC5:unsupported Scan, storing driver.Value type *schema.Schema into type *string|{true false}\nSC6:converting driver.Value type string (\"abc\") to a int32: invalid syntax|{0 false}\nSC7:<nil>|{7 true}\nSC8:<nil>|{2.5 true}\nSC9:converting driver.Value type string (\"x\") to a float64: invalid syntax|{2.5 false}\nSC10:converting driver.Value type int (\"99999999999\") to a int32: value out of range|{7 false}\nSC11:<nil>|{ false}\nSC12:<nil>|{\"name\":\"email\",\"type\":\"\",\"nullable\":true}\nSC13:converting driver.Value type string (\"1e400\") to a float64: value out of range|<nil>|{-3 true}\nSC14:<nil>|{zero_or_one true}\nSC15:unsupported Scan, storing driver.Value type []string into type *string|{zero_or_one false}\nSC16:<nil>|<nil>|{12 true}\nSC17:<nil>|{0 false}\nTJ:<nil>|{\"name\":\"username\",\"type\":\"\",\"nullable\":true}\n",
+  "schema": "schema.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/search_posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_users.md\nDOC/users.md\nDOC/user_options.md\nDOC/posts.md\nDOC/comments.md\nDOC/comment_stars.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/CamelizeTable.md\nDOC/hyphen-table.md\nDOC/check_constraints.md\nDOC/syslog.md\nDOC/access_log.md\nDOC/viewpoint-0.md\nDOC/viewpoint-1.md\nDOC/schema.json\n"
+ },
+ "t4.tmpl": {
+  "rc": 0,
+  "readme": "U1:<nil>||{\"name\":\"\",\"type\":\"\",\"nullable\":false}\nU2:json: cannot unmarshal string into Go value of type struct { Name string \"json:\\\"name\\\"\"; Type string \"json:\\\"type\\\"\"; Nullable bool \"json:\\\"nullable\\\"\"; Default *string \"json:\\\"default,omitempty\\\"\"; Comment string \"json:\\\"comment,omitempty\\\"\"; ExtraDef string \"json:\\\"extra_def,omitempty\\\"\"; Labels schema.Labels \"json:\\\"labels,omitempty\\\"\" }|search_users\nU3:<nil>|{\"name\":\"posts\",\"type\":\"table\",\"nullable\":false}\nU4:<nil>|{\"table\":\"\",\"columns\":null,\"parent_table\":\"\",\"parent_columns\":null,\"def\":\"\"}\nU5:json: cannot unmarshal bool into Go struct field .nullable of type string\nU6:<nil>|{\"a\":\"\\u003cA\\u003e\\u0026\",\"b\":\"B \\\"q\\\"\",\"yes\":\"no\"}\nU7:unexpected end of JSON input\nU8:<nil>|{\"name\":\"posts\",\"type\":\"table\",\"columns\":[{\"name\":\"id\",\"type\":\"INTEGER\",\"nullable\":true},{\"name\":\"user_id\",\"type\":\"INTEGER\",\"nullable\":false},{\"name\":\"title\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"body\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"created\",\"type\":\"NUMERIC\",\"nullable\":false},{\"name\":\"updated\",\"type\":\"NUMERIC\",\"nullable\":true}],\"indexes\":[{\"name\":\"posts_user_id_idx\",\"def\":\"CREATE INDEX posts_user_id_idx ON posts(user_id)\",\"table\":\"posts\",\"columns\":[\"user_id\"]}],\"constraints\":[{\"name\":\"id\",\"type\":\"PRIMARY KEY\",\"def\":\"PRIMARY KEY (id)\",\"table\":\"posts\",\"columns\":[\"id\"]},{\"name\":\"- (Foreign key ID: 0)\",\"type\":\"FOREIGN KEY\",\"def\":\"FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE\",\"table\":\"posts\",\"referenced_table\":\"users\",\"columns\":[\"user_id\"],\"referenced_columns\":[\"id\"]}],\"triggers\":[{\"name\":\"update_posts_updated\",\"def\":\"CREATE TRIGGER update_posts_updated AFTER UPDATE ON posts FOR EACH ROW\\nBEGIN\\n  UPDATE posts SET updated = current_timestamp WHERE id = OLD.id;\\nEND\"},{\"name\":\"posts_fts_insert\",\"def\":\"CREATE TRIGGER posts_fts_insert AFTER INSERT ON posts BEGIN\\n  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);\\nEND\"},{\"name\":\"posts_fts_delete\",\"def\":\"CREATE TRIGGER posts_fts_delete AFTER DELETE ON posts BEGIN\\n  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);\\nEND\"},{\"name\":\"posts_fts_update\",\"def\":\"CREATE TRIGGER posts_fts_update AFTER UPDATE ON posts BEGIN\\n  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);\\n  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);\\nEND\"}],\"def\":\"CREATE TABLE posts (\\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\\n  user_id INTEGER NOT NULL,\\n  title TEXT NOT NULL,\\n  body TEXT NOT NULL,\\n  created NUMERIC NOT NULL,\\n  updated NUMERIC,\\n  CONSTRAINT posts_user_id_fk FOREIGN KEY(user_id) REFERENCES users(id) MATCH NONE ON UPDATE NO ACTION ON DELETE CASCADE\\n)\"}\nU9:<nil>|db.sqlite3|0\nU10:json: cannot unmarshal object into .columns.0 of type string\nU11:<nil>|\nU12:<nil>|user_id\nU13:json: cannot unmarshal array into Go struct field .columns of type string\n",
+  "schema": "schema.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/search_posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_users.md\nDOC/users.md\nDOC/user_options.md\nDOC/posts.md\nDOC/posts.md\nDOC/db.sqlite3.md\nDOC/logs.md\nDOC/user_id.md\nDOC/CamelizeTable.md\nDOC/hyphen-table.md\nDOC/check_constraints.md\nDOC/syslog.md\nDOC/access_log.md\nDOC/viewpoint-0.md\nDOC/viewpoint-1.md\nDOC/schema.json\n"
+ },
+ "t5.tmpl": {
+  "rc": 0,
+  "readme": "Y1:<nil>|{\"name\":\"\",\"type\":\"\",\"nullable\":false}\nY2:<nil>|{\"name\":\"id\",\"type\":\"INTEGER\",\"columns\":null}\nY3:[4:7] cannot unmarshal map[string]interface {} into Go struct field .Columns of type string\n   1 | name: posts\n   2 | type: table\n   3 | columns:\n>  4 | - name: id\n             ^\n   5 |   type: INTEGER\n   6 |   nullable: true\n   7 | - name: user_id\n   8 |   \nY4:<nil>|user_id|false\nY5:<nil>|{\"name\":\"posts\",\"type\":\"table\",\"columns\":[{\"name\":\"id\",\"type\":\"INTEGER\",\"nullable\":true},{\"name\":\"user_id\",\"type\":\"INTEGER\",\"nullable\":false},{\"name\":\"title\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"body\",\"type\":\"TEXT\",\"nullable\":false},{\"name\":\"created\",\"type\":\"NUMERIC\",\"nullable\":false},{\"name\":\"updated\",\"type\":\"NUMERIC\",\"nullable\":true}],\"indexes\":[{\"name\":\"posts_user_id_idx\",\"def\":\"CREATE INDEX posts_user_id_idx ON posts(user_id)\",\"table\":\"posts\",\"columns\":[\"user_id\"]}],\"constraints\":[{\"name\":\"id\",\"type\":\"PRIMARY KEY\",\"def\":\"PRIMARY KEY (id)\",\"table\":\"posts\",\"columns\":[\"id\"]},{\"name\":\"- (Foreign key ID: 0)\",\"type\":\"FOREIGN KEY\",\"def\":\"FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE\",\"table\":\"posts\",\"referenced_table\":\"users\",\"columns\":[\"user_id\"],\"referenced_columns\":[\"id\"]}],\"triggers\":[{\"name\":\"update_posts_updated\",\"def\":\"CREATE TRIGGER update_posts_updated AFTER UPDATE ON posts FOR EACH ROW\\nBEGIN\\n  UPDATE posts SET updated = current_timestamp WHERE id = OLD.id;\\nEND\"},{\"name\":\"posts_fts_insert\",\"def\":\"CREATE TRIGGER posts_fts_insert AFTER INSERT ON posts BEGIN\\n  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);\\nEND\"},{\"name\":\"posts_fts_delete\",\"def\":\"CREATE TRIGGER posts_fts_delete AFTER DELETE ON posts BEGIN\\n  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);\\nEND\"},{\"name\":\"posts_fts_update\",\"def\":\"CREATE TRIGGER posts_fts_update AFTER UPDATE ON posts BEGIN\\n  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);\\n  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);\\nEND\"}],\"def\":\"CREATE TABLE posts (\\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\\n  user_id INTEGER NOT NULL,\\n  title TEXT NOT NULL,\\n  body TEXT NOT NULL,\\n  created NUMERIC NOT NULL,\\n  updated NUMERIC,\\n  CONSTRAINT posts_user_id_fk FOREIGN KEY(user_id) REFERENCES users(id) MATCH NONE ON UPDATE NO ACTION ON DELETE CASCADE\\n)\"}\nY6:<nil>|{\"table\":\"user_options\",\"columns\":[\"user_id\"],\"cardinality\":\"zero_or_one\",\"parent_table\":\"users\",\"parent_columns\":[\"id\"],\"parent_cardinality\":\"zero_or_one\",\"def\":\"FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE\"}\nY7:[1:1] string was used where mapping is expected\n>  1 | user_id\n       ^\n\nY8:<nil>\n",
+  "schema": "schema.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/search_posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/id.md\nDOC/users.md\nDOC/user_options.md\nDOC/posts.md\nDOC/posts.md\nDOC/comment_stars.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/CamelizeTable.md\nDOC/hyphen-table.md\nDOC/check_constraints.md\nDOC/syslog.md\nDOC/access_log.md\nDOC/viewpoint-0.md\nDOC/viewpoint-1.md\nDOC/schema.json\n"
+ },
+ "t6.tmpl": {
+  "rc": 0,
+  "readme": "A:2|2|2|vb,va,|vb,va,\n",
+  "schema": "schema.json",
+  "stderr": "",
+  "stdout": "DOC/README.md\nDOC/search_posts.md\nDOC/search_comments.md\nDOC/search_logs.md\nDOC/search_users.md\nDOC/users.md\nDOC/user_options.md\nDOC/posts.md\nDOC/comments.md\nDOC/comment_stars.md\nDOC/logs.md\nDOC/post_comments.md\nDOC/CamelizeTable.md\nDOC/hyphen-table.md\nDOC/check_constraints.md\nDOC/syslog.md\nDOC/access_log.md\nDOC/viewpoint-0.md\nDOC/viewpoint-1.md\nDOC/schema.json\n"
+ }
+}

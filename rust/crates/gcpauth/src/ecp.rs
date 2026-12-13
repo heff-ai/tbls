@@ -211,7 +211,6 @@ pub fn cred(ctx: &Ctx, path: &str) -> Result<Arc<Key>, CredError> {
                     _ => Vec::new(),
                 })
                 .collect::<Vec<_>>()),
-            GVal::Nil => Ok(Vec::new()),
             _ => Err("gob: type mismatch".to_string()),
         })
         .map_err(|e| CredError::Go(format!("failed to retrieve certificate chain: {e}")))?;
@@ -219,7 +218,6 @@ pub fn cred(ctx: &Ctx, path: &str) -> Result<Arc<Key>, CredError> {
         .call_empty("EnterpriseCertSigner.Public")
         .and_then(|v| match v {
             GVal::Bytes(b) => Ok(b),
-            GVal::Nil => Ok(Vec::new()),
             _ => Err("gob: type mismatch".to_string()),
         })
         .map_err(|e| CredError::Go(format!("failed to retrieve public key: {e}")))?;
@@ -322,7 +320,6 @@ const ERR_SHUTDOWN: &str = "connection is shut down";
 /// A decoded gob value.
 #[derive(Debug, Clone, PartialEq)]
 enum GVal {
-    Nil,
     Bool(bool),
     Int(i64),
     Uint(u64),
@@ -526,6 +523,9 @@ impl GobReader {
         }
     }
 
+    /// A `wireType` value (encoding/gob's type definitions): `ArrayT`, `SliceT`, `StructT`,
+    /// `MapT`, `GobEncoderT`, `BinaryMarshalerT`, `TextMarshalerT` (fields 0..6), each a
+    /// struct whose field 0 is the embedded `CommonType{Name, Id}`.
     fn wire_type(&self, b: &mut Buf<'_>) -> Result<WireType, String> {
         let mut out = WireType::Other;
         let mut field: i64 = -1;
@@ -535,36 +535,57 @@ impl GobReader {
                 return Ok(out);
             }
             field += d as i64;
+            let ints = |b: &mut Buf<'_>, out: &mut Vec<(i64, i64)>| -> Result<(), String> {
+                // The type struct: CommonType (field 0), then integer fields (Elem, Len,
+                // Key) or, for StructT, the field list (field 1).
+                let mut f: i64 = -1;
+                loop {
+                    let d = b.uint()?;
+                    if d == 0 {
+                        return Ok(());
+                    }
+                    f += d as i64;
+                    if f == 0 {
+                        common_type(b)?;
+                    } else {
+                        out.push((f, b.int()?));
+                    }
+                }
+            };
             match field {
                 1 => {
-                    // SliceT: CommonType, Elem
-                    let (_, rest) = generic_struct(b)?;
-                    out = WireType::Slice(rest.first().map(|(_, v)| *v).unwrap_or(0));
+                    let mut v = Vec::new();
+                    ints(b, &mut v)?;
+                    let elem = v
+                        .iter()
+                        .find(|(f, _)| *f == 1)
+                        .map(|(_, e)| *e)
+                        .unwrap_or(0);
+                    out = WireType::Slice(elem);
                 }
                 2 => {
-                    // StructT: CommonType, Field []fieldType
                     let mut fields = Vec::new();
-                    let mut f2: i64 = -1;
+                    let mut f: i64 = -1;
                     loop {
                         let d = b.uint()?;
                         if d == 0 {
                             break;
                         }
-                        f2 += d as i64;
-                        if f2 == 0 {
-                            generic_struct(b)?;
+                        f += d as i64;
+                        if f == 0 {
+                            common_type(b)?;
                         } else {
                             let n = b.uint()?;
                             for _ in 0..n {
-                                let (name, ids) = generic_struct(b)?;
-                                fields.push((name, ids.first().map(|(_, v)| *v).unwrap_or(0)));
+                                fields.push(field_type(b)?);
                             }
                         }
                     }
                     out = WireType::Struct(fields);
                 }
                 _ => {
-                    generic_struct(b)?;
+                    let mut v = Vec::new();
+                    ints(b, &mut v)?;
                 }
             }
         }
@@ -608,43 +629,27 @@ impl GobReader {
     }
 }
 
-/// A struct of the type-definition types (`CommonType`, `fieldType`, `sliceType`): its
-/// string field (Name) and integer fields (Id, Elem), in field order.
-fn generic_struct(b: &mut Buf<'_>) -> Result<(String, Vec<(i64, i64)>), String> {
-    let mut name = String::new();
-    let mut ints = Vec::new();
+/// `CommonType{Name string; Id typeId}` (a nested struct value).
+fn common_type(b: &mut Buf<'_>) -> Result<(String, i64), String> {
+    let (mut name, mut id) = (String::new(), 0);
     let mut f: i64 = -1;
     loop {
         let d = b.uint()?;
         if d == 0 {
-            return Ok((name, ints));
+            return Ok((name, id));
         }
         f += d as i64;
-        // CommonType nested as field 0 of sliceType: a struct.
-        if f == 0
-            && b.b.first().is_some_and(|&c| c == 1 || c == 2)
-            && name.is_empty()
-            && peek_struct(b)
-        {
-            let (n, ids) = generic_struct(b)?;
-            name = n;
-            ints.extend(ids.into_iter().map(|(_, v)| (0, v)));
-            continue;
-        }
-        if f == 0 {
-            name = String::from_utf8_lossy(&b.bytes()?).into_owned();
-        } else {
-            let v = b.int()?;
-            ints.push((f, v));
+        match f {
+            0 => name = String::from_utf8_lossy(&b.bytes()?).into_owned(),
+            1 => id = b.int()?,
+            _ => return Err("gob: decode: corrupted data: CommonType field".into()),
         }
     }
 }
 
-/// Whether the bytes at the cursor are a nested CommonType rather than a Name string: a
-/// Name is a length then text; a CommonType starts with a field delta (1 or 2) followed by
-/// a length/int. Distinguished by the caller's position (sliceType's field 0).
-fn peek_struct(_b: &Buf<'_>) -> bool {
-    false
+/// `fieldType{Name string; Id typeId}`.
+fn field_type(b: &mut Buf<'_>) -> Result<(String, i64), String> {
+    common_type(b)
 }
 
 /// The client end of the signer connection (`rpc.Client` with gob).
@@ -801,7 +806,6 @@ impl RpcConn {
         self.send(&out)?;
         match self.reply()? {
             GVal::Bytes(b) => Ok(b),
-            GVal::Nil => Ok(Vec::new()),
             _ => Err("gob: type mismatch".into()),
         }
     }

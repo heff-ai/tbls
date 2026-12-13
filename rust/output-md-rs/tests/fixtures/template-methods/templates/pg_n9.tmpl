@@ -1,0 +1,2 @@
+{{- $s := .Schema -}}
+X:{{ (index $s.Viewpoints 0).Schema.MarshalJSON | len }}{{ $x := $s.Clone }}{{ $x.Sort }}{{ (index $x.Tables 0).Name }}|{{ (index $s.Tables 0).Name }}

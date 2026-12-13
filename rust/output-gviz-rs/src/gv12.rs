@@ -94,10 +94,15 @@ fn is_end_tag(chunk: &str, name: &str) -> bool {
     let Some(rest) = chunk.strip_prefix("</") else {
         return false;
     };
-    if !rest.get(..name.len()).is_some_and(|n| n.eq_ignore_ascii_case(name)) {
+    if !rest
+        .get(..name.len())
+        .is_some_and(|n| n.eq_ignore_ascii_case(name))
+    {
         return false;
     }
-    chunk.get(2 + name.len()..).is_some_and(|t| t.trim_start() == ">")
+    chunk
+        .get(2 + name.len()..)
+        .is_some_and(|t| t.trim_start() == ">")
 }
 
 /// Where expat stops on `label`: the offset of the first byte that is not well-formed XML

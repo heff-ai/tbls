@@ -43,7 +43,7 @@ CLI glue (all after `c.modify_schema(&mut s)`):
 
 - `tbls doc`: `doc(&s, &c, force, rm_dist, er, &GoEnv::process(), &mut stdout)`. Pass an
   `ErImageWriter` when `c.need_to_generate_er_images()` (svg/png/jpg and not `--without-er`);
-  without one `doc` returns `Unsupported` before doing anything. It runs `--rm-dist`, the ER
+  without one `doc` returns an internal error before doing anything. It runs `--rm-dist`, the ER
   writer, `md.Output` (pages and printed paths), then `schema.json` unless
   `disableOutputSchema`, exactly like `cmd/doc.go`.
 - `tbls out -t md`: set `c.er.skip = true`, then `Md::new(&c).output_schema(&mut stdout, &s)`
@@ -51,28 +51,34 @@ CLI glue (all after `c.modify_schema(&mut s)`):
   `output_viewpoint(&mut stdout, i, v)`), as `cmd/out.go` does.
 - `tbls diff`: print `diff_schema_and_docs(doc_path, &s, &c, &env)?` or
   `diff_schemas(&s, &s2, &c, &c2, &env)?` raw, exit 1 when it is not empty.
-- Errors are `Error::Go(msg)` with Go's exact `err.Error()`; on `Error::Unsupported` fall
-  back to the Go binary.
+- Errors are `Error::Go(msg)` with Go's exact `err.Error()`; `Error::Unsupported` is a
+  recorded Go crash (D7), printed by the front door.
 
-Notes: `output`/`doc` render every page in memory before the first file operation, so
-`Unsupported` never leaves side effects; a Go error met while rendering is replayed at the
-point Go meets it (files created and paths printed before it, the failing page created
+Notes: `output`/`doc` render the pages in memory (after `--rm-dist` and the ER images, in
+Go's order) before writing them; a Go error met while rendering is replayed at the point Go
+meets it (files created and paths printed before it, the failing page created
 empty). The diff functions return bytes (a doc file on disk need not be UTF-8; go-difflib
 compares bytes).
 
-## What returns `Unsupported`
+## No fallback to Go
 
-- A user template (`templates.md.index`, `templates.md.table`, `templates.md.viewpoint`,
-  run on `crates/gotemplate` with output-rs's Go value model) that Go cannot parse (Go
-  panics in `template.Must`) or that reaches something the engine declines (see
-  output-rs's README).
-- `er.format: mermaid` where output-rs declines (`er.distance` unset in a table page, which
-  panics in Go).
-- `output_viewpoint` of a viewpoint without a schema (Go dereferences nil and panics).
-- `doc` with ER images to generate and no `ErImageWriter`.
-- A failing writer (Go's template engine words the error itself), a file system error
-  whose errno is outside the common set (`gofs::errno_text`), `RemoveAll` errors in
-  `--rm-dist`, non-UTF-8 file names in the doc directory, `MkdirAll` of a path with a NUL.
+Nothing in this crate declines. `Error::Unsupported` only carries a recorded Go crash
+(`godiag`, D7: the front door prints Go's `panic:` line and exits 2): a user template Go
+cannot parse (`template.Must`), `er.distance` unset in a Mermaid table page, a viewpoint
+without a schema, nil elements Go dereferences (`adjustTable` on a short row, nil
+enums/labels). Everything else is Go's behaviour or Go's error text:
+
+- User templates (`templates.md.*`) run on `crates/gotemplate` with output-rs's Go value
+  model, including every tbls method a template can call (marshaling, `ToJSONObject`,
+  `Clone`, `Sort`, `Repair`, `Scan`, `Unmarshal*`, ...; see output-rs's README). A template
+  that changes the schema in place changes it for the later pages, the ER images after it and
+  `schema.json`, as in Go: pages are rendered in Go's order after `--rm-dist` and the ER
+  images, each from `output_rs::tmpl::current(s)`.
+- File-system errors are Go's `*PathError` texts (`write <path>: <errno>`, `RemoveAll`,
+  `readdirent`, `MkdirAll` of a path with a NUL); an errno without a Go text gets gosys's or
+  Rust's text (both fail on the same call, exit 1). A failing writer gives the errno text.
+- `doc` without the `ErImageWriter` it needs is a caller bug: an internal error, never
+  reached from `cmd-rs`.
 
 ## Go behavior kept (surprising)
 

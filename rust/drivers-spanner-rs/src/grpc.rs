@@ -350,7 +350,8 @@ pub fn connection_desc(t: &str) -> String {
     if t.starts_with("error reading server preface") || t.starts_with("delegating_resolver:") {
         return t.to_string();
     }
-    let tls = t.starts_with("tls: ")
+    let tls = s2a_handshake_error(t)
+        || t.starts_with("tls: ")
         || t.starts_with("x509: ")
         || t.starts_with("remote error: tls")
         || t.starts_with("credentials: ");
@@ -374,7 +375,41 @@ pub enum Endpoint {
         /// The client certificate presented when the server asks (`GetClientCertificate` of
         /// the certificate source), or the error its loading gave.
         client_cert: Option<ClientCert>,
+        /// Connections secured through S2A (`EXPERIMENTAL_GOOGLE_API_USE_S2A`: the S2Av2
+        /// transport credentials of `GetGRPCTransportCredsAndEndpoint`).
+        s2a: Option<S2a>,
     },
+}
+
+/// The S2A service and the environment its client reads (`S2A_TIMEOUT`,
+/// `S2A_ACCESS_TOKEN`).
+#[derive(Clone)]
+pub struct S2a {
+    pub plan: gcpauth::S2aPlan,
+    pub env: std::sync::Arc<dyn gcpauth::Env>,
+}
+
+impl std::fmt::Debug for S2a {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("S2a").field("plan", &self.plan).finish()
+    }
+}
+
+/// Errors of the S2A client handshake (`s2av2TransportCreds.ClientHandshake`): grpc-go
+/// reports them as authentication handshake failures.
+fn s2a_handshake_error(t: &str) -> bool {
+    [
+        "rpc error: ",
+        "failed to get TLS configuration from S2A",
+        "failed to offload ",
+        "server cert verification failed",
+        "S2Av2 provided ",
+        "certificate in CertificateChain obtained from S2Av2",
+        "client certificates whose key is held by S2A",
+        "EOF",
+    ]
+    .iter()
+    .any(|p| t.starts_with(p))
 }
 
 /// A client certificate for the channels' TLS, or why it could not be loaded.
@@ -622,12 +657,23 @@ impl H2Transport {
                 server_name,
                 proxy,
                 client_cert,
+                s2a,
             } => {
                 let mut cfg = tls::Config {
                     server_name: server_name.clone(),
                     next_protos: vec!["h2".into()],
                     ..tls::Config::default()
                 };
+                if let Some(s) = s2a {
+                    // ClientHandshake: an S2A session and its client TLS configuration for
+                    // the authority's host (retried within S2A_TIMEOUT).
+                    cfg = s
+                        .plan
+                        .options()
+                        .and_then(|o| gcpauth::s2a::client_config_for(&o, s.env.as_ref(), addr))
+                        .and_then(|c| c.tls_config(&["h2".to_string()]))
+                        .map_err(CallError::Connect)?;
+                }
                 let mut cert_error = None;
                 match client_cert {
                     Some(ClientCert::Cert(c)) => {
@@ -763,5 +809,29 @@ impl Transport for H2Transport {
                 })
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod s2a_tests {
+    use super::*;
+
+    /// S2A client-handshake failures are grpc-go's authentication handshake failures.
+    #[test]
+    fn s2a_errors_are_handshake_failures() {
+        assert_eq!(
+            connection_desc("server cert verification failed: x"),
+            "transport: authentication handshake failed: server cert verification failed: x"
+        );
+        assert_eq!(
+            connection_desc(
+                "rpc error: code = Unavailable desc = connection error: desc = \"transport: Error while dialing: dial tcp 127.0.0.1:1: connect: connection refused\""
+            ),
+            "transport: authentication handshake failed: rpc error: code = Unavailable desc = connection error: desc = \"transport: Error while dialing: dial tcp 127.0.0.1:1: connect: connection refused\""
+        );
+        assert_eq!(
+            connection_desc("dial tcp 127.0.0.1:1: connect: connection refused"),
+            "transport: Error while dialing: dial tcp 127.0.0.1:1: connect: connection refused"
+        );
     }
 }

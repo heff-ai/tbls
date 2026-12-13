@@ -21,8 +21,8 @@
 pub mod fonts;
 mod freetype;
 mod fuzzy;
-pub(crate) mod gv12;
 mod gostd;
+pub(crate) mod gv12;
 pub mod labels;
 pub mod measure;
 pub mod render;
@@ -116,6 +116,7 @@ impl<'a> Gviz<'a> {
 
     /// Go `OutputViewpoint(wr, v)`.
     pub fn output_viewpoint(&self, wr: &mut dyn Write, v: &Viewpoint) -> Result<()> {
+        let _run = output_rs::tmpl::Run::begin();
         write_image(wr, self.viewpoint_image(v)?)
     }
 }
@@ -140,11 +141,13 @@ impl Output for Gviz<'_> {
     /// Go `OutputSchema(wr, s)` (`tbls out -t svg|png|jpg`): the image, then go-graphviz's
     /// error (a schema holding text that is not UTF-8, ...).
     fn output_schema(&self, wr: &mut dyn Write, s: &Schema) -> Result<()> {
+        let _run = output_rs::tmpl::Run::begin();
         write_image(wr, self.schema_image(s)?)
     }
 
     /// Go `OutputTable(wr, t)`.
     fn output_table(&self, wr: &mut dyn Write, s: &Schema, t: TableId) -> Result<()> {
+        let _run = output_rs::tmpl::Run::begin();
         write_image(wr, self.table_image(s, t)?)
     }
 }
@@ -194,23 +197,42 @@ fn output_er_exists(s: &Schema, er_format: &str, path: &str, escaped: bool) -> b
 /// happens at the point Go reports it, after the lines and files Go printed and wrote before
 /// it (including the image go-graphviz wrote before its error).
 pub fn output(s: &Schema, c: &Config, force: bool, stdout: &mut dyn Write) -> Result<()> {
+    let _run = output_rs::tmpl::Run::begin();
     let er_format = c.er.format.as_str();
-    let files = image_files(s, er_format);
     let g = Gviz::new(c);
     output_rs::tmpl::register_nil_groups(s);
 
     // Render first. `failed` is the index of the image whose generation returns a Go
-    // error (Go creates its file, writes what go-graphviz rendered, then fails).
-    let mut images: Vec<Vec<u8>> = Vec::with_capacity(files.len());
+    // error (Go creates its file, writes what go-graphviz rendered, then fails). A template
+    // may change the schema in place (`.Schema.Sort`, ...): each image reads the schema as
+    // it is then (`output_rs::tmpl::current`), as Go re-reads `s.Tables[i]`, and its file
+    // is named from it.
+    use output_rs::tmpl::current;
+    let mut files: Vec<ImageFile> = Vec::new();
+    let mut images: Vec<Vec<u8>> = Vec::new();
     let mut failed: Option<(usize, Error)> = None;
-    let jobs = std::iter::once(Job::Schema)
-        .chain(s.tables.iter().map(|&t| Job::Table(t)))
-        .chain(s.viewpoints.iter().map(Job::Viewpoint));
-    for (i, job) in jobs.enumerate() {
-        let r = match job {
-            Job::Schema => g.schema_image(s),
-            Job::Table(t) => g.table_image(s, t),
-            Job::Viewpoint(v) => g.viewpoint_image(v),
+    let n_tables = s.tables.len();
+    let n_viewpoints = s.viewpoints.len();
+    for i in 0..1 + n_tables + n_viewpoints {
+        let sc = current(s);
+        let r = if i == 0 {
+            files.push(ImageFile {
+                name: format!("schema.{er_format}"),
+            });
+            g.schema_image(sc)
+        } else if i <= n_tables {
+            let t = sc.tables[i - 1];
+            files.push(ImageFile {
+                name: format!("{}.{er_format}", sc.table(t).name),
+            });
+            g.table_image(sc, t)
+        } else {
+            let k = i - 1 - n_tables;
+            let v = &sc.viewpoints[k];
+            files.push(ImageFile {
+                name: format!("{}.{er_format}", schema_rs::viewpoint_name(&v.id, k as i64)),
+            });
+            g.viewpoint_image(v)
         };
         match r {
             Ok(render::Image { bytes, error }) => {
@@ -251,10 +273,4 @@ pub fn output(s: &Schema, c: &Config, force: bool, stdout: &mut dyn Write) -> Re
         written.map_err(|e| gostd::path_error("write", &path, &e))?;
     }
     Ok(())
-}
-
-enum Job<'s> {
-    Schema,
-    Table(TableId),
-    Viewpoint(&'s Viewpoint),
 }

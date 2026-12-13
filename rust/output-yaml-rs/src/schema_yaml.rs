@@ -72,11 +72,7 @@ fn column_value(sc: &Schema, cid: ColumnId) -> GoValue {
         f.push(("default".into(), s(d)));
     }
     opt_str(&mut f, "extraDef", &c.extra_def);
-    opt_labels(
-        &mut f,
-        &c.labels,
-        sc.nil_elements().column_labels.get(&cid),
-    );
+    opt_labels(&mut f, &c.labels, sc.nil_elements().column_labels.get(&cid));
     opt_str(&mut f, "comment", &c.comment);
     GoValue::Marshal(Box::new(GoValue::Struct(f)))
 }
@@ -99,12 +95,7 @@ fn table_value(sc: &Schema, tid: TableId) -> GoValue {
     opt_str(&mut f, "comment", &t.comment);
     f.push((
         "columns".into(),
-        GoValue::Seq(
-            t.columns
-                .iter()
-                .map(|&c| column_value(sc, c))
-                .collect(),
-        ),
+        GoValue::Seq(t.columns.iter().map(|&c| column_value(sc, c)).collect()),
     ));
     if !t.indexes.is_empty() {
         let v = t
@@ -212,12 +203,7 @@ pub fn schema_value(sc: &Schema) -> GoValue {
     opt_str(&mut f, "desc", &sc.desc);
     f.push((
         "tables".into(),
-        GoValue::Seq(
-            sc.tables
-                .iter()
-                .map(|&t| table_value(sc, t))
-                .collect(),
-        ),
+        GoValue::Seq(sc.tables.iter().map(|&t| table_value(sc, t)).collect()),
     ));
     if !sc.relations.is_empty() {
         f.push((
@@ -489,4 +475,38 @@ pub fn output_table(sc: &Schema, t: TableId) -> Result<Vec<u8>> {
     let mut fix = Vec::new();
     let v = encodable(sc, table_value(sc, t), &mut fix)?;
     Ok(apply_quote_fixes(marshal(&mut arena, &v)?, &fix)?.into_bytes())
+}
+
+/// The bytes of a `MarshalYAML` method: goccy `yaml.Marshal` of its anonymous struct.
+fn method_yaml(sc: &Schema, v: GoValue) -> Result<Vec<u8>> {
+    let inner = match v {
+        GoValue::Marshal(b) => *b,
+        v => v,
+    };
+    let mut arena = Arena::new();
+    let mut fix = Vec::new();
+    let v = encodable(sc, inner, &mut fix)?;
+    Ok(apply_quote_fixes(marshal(&mut arena, &v)?, &fix)?.into_bytes())
+}
+
+/// `Table.MarshalYAML()` (a template can call it).
+pub fn table_marshal_yaml(sc: &Schema, t: TableId) -> Result<Vec<u8>> {
+    method_yaml(sc, table_value(sc, t))
+}
+
+/// `Column.MarshalYAML()`.
+pub fn column_marshal_yaml(sc: &Schema, c: ColumnId) -> Result<Vec<u8>> {
+    method_yaml(sc, column_value(sc, c))
+}
+
+/// `Relation.MarshalYAML()`.
+pub fn relation_marshal_yaml(sc: &Schema, r: schema_rs::RelationId) -> Result<Vec<u8>> {
+    method_yaml(sc, relation_value(sc, sc.relation(r)))
+}
+
+/// `yaml.Marshal(map[string]string)` (`dict.Dict.MarchalYAML`): keys sorted.
+pub fn string_map_yaml(m: &std::collections::BTreeMap<String, String>) -> Result<Vec<u8>> {
+    let mut arena = Arena::new();
+    let v = GoValue::Map(m.iter().map(|(k, v)| (k.clone(), s(v))).collect());
+    Ok(marshal(&mut arena, &v)?.into_bytes())
 }

@@ -316,9 +316,7 @@ fn parse_cmap(f: &Font<'_>) -> Result<Cmap> {
     }
     let (mut best_width, mut best) = (0, (0u32, 0u32, 0u16));
     for i in 0..n {
-        let buf = f
-            .src
-            .view(i64::from(t.offset) + 4 + 8 * i64::from(i), 8)?;
+        let buf = f.src.view(i64::from(t.offset) + 4 + 8 * i64::from(i), 8)?;
         let (pid, psid) = (u16b(buf, 0), u16b(buf, 2));
         let width = platform_encoding_width(pid, psid);
         if width <= best_width {
@@ -433,7 +431,13 @@ fn parse_cmap(f: &Font<'_>) -> Result<Cmap> {
             }
             let buf = f.src.view(base + i64::from(offset), i64::from(e_length))?;
             let entries = (0..groups as usize)
-                .map(|i| (u32b(buf, 12 * i), u32b(buf, 12 * i + 4), u32b(buf, 12 * i + 8)))
+                .map(|i| {
+                    (
+                        u32b(buf, 12 * i),
+                        u32b(buf, 12 * i + 4),
+                        u32b(buf, 12 * i + 8),
+                    )
+                })
                 .collect();
             Ok(Cmap::Format12(entries))
         }
@@ -468,9 +472,7 @@ fn glyph_index(f: &Font<'_>, cmap: &Cmap, r: char) -> Result<u32> {
                     if off > *indexes_length || off.wrapping_add(2) > *indexes_length {
                         return Err(err(INVALID_CMAP));
                     }
-                    let x = f
-                        .src
-                        .view(i64::from(indexes_base.wrapping_add(off)), 2)?;
+                    let x = f.src.view(i64::from(indexes_base.wrapping_add(off)), 2)?;
                     return Ok(u32::from(u16b(x, 0)));
                 }
             }
@@ -641,14 +643,13 @@ fn parse_post(f: &Font<'_>, num_glyphs: i64) -> Result<()> {
 
 /// `charmap.Macintosh` (golang.org/x/text) for bytes 0x80..=0xFF.
 const MAC_ROMAN: [char; 128] = [
-    'Ä', 'Å', 'Ç', 'É', 'Ñ', 'Ö', 'Ü', 'á', 'à', 'â', 'ä', 'ã', 'å', 'ç', 'é', 'è', 'ê', 'ë',
-    'í', 'ì', 'î', 'ï', 'ñ', 'ó', 'ò', 'ô', 'ö', 'õ', 'ú', 'ù', 'û', 'ü', '†', '°', '¢', '£',
-    '§', '•', '¶', 'ß', '®', '©', '™', '´', '¨', '≠', 'Æ', 'Ø', '∞', '±', '≤', '≥', '¥', 'µ',
-    '∂', '∑', '∏', 'π', '∫', 'ª', 'º', 'Ω', 'æ', 'ø', '¿', '¡', '¬', '√', 'ƒ', '≈', '∆', '«',
-    '»', '…', '\u{a0}', 'À', 'Ã', 'Õ', 'Œ', 'œ', '–', '—', '“', '”', '‘', '’', '÷', '◊', 'ÿ',
-    'Ÿ', '⁄', '€', '‹', '›', 'ﬁ', 'ﬂ', '‡', '·', '‚', '„', '‰', 'Â', 'Ê', 'Á', 'Ë', 'È', 'Í',
-    'Î', 'Ï', 'Ì', 'Ó', 'Ô', '\u{f8ff}', 'Ò', 'Ú', 'Û', 'Ù', 'ı', 'ˆ', '˜', '¯', '˘', '˙',
-    '˚', '¸', '˝', '˛', 'ˇ',
+    'Ä', 'Å', 'Ç', 'É', 'Ñ', 'Ö', 'Ü', 'á', 'à', 'â', 'ä', 'ã', 'å', 'ç', 'é', 'è', 'ê', 'ë', 'í',
+    'ì', 'î', 'ï', 'ñ', 'ó', 'ò', 'ô', 'ö', 'õ', 'ú', 'ù', 'û', 'ü', '†', '°', '¢', '£', '§', '•',
+    '¶', 'ß', '®', '©', '™', '´', '¨', '≠', 'Æ', 'Ø', '∞', '±', '≤', '≥', '¥', 'µ', '∂', '∑', '∏',
+    'π', '∫', 'ª', 'º', 'Ω', 'æ', 'ø', '¿', '¡', '¬', '√', 'ƒ', '≈', '∆', '«', '»', '…', '\u{a0}',
+    'À', 'Ã', 'Õ', 'Œ', 'œ', '–', '—', '“', '”', '‘', '’', '÷', '◊', 'ÿ', 'Ÿ', '⁄', '€', '‹', '›',
+    'ﬁ', 'ﬂ', '‡', '·', '‚', '„', '‰', 'Â', 'Ê', 'Á', 'Ë', 'È', 'Í', 'Î', 'Ï', 'Ì', 'Ó', 'Ô',
+    '\u{f8ff}', 'Ò', 'Ú', 'Û', 'Ù', 'ı', 'ˆ', '˜', '¯', '˘', '˙', '˚', '¸', '˝', '˛', 'ˇ',
 ];
 
 /// `(*sfnt.Font).Name(nil, id)` of a font [`parse`] accepted; `None` where Go returns an
@@ -723,7 +724,10 @@ mod tests {
     fn errors() {
         let e = |b: &[u8]| parse(b).err().map(|e| e.to_string());
         assert_eq!(e(b"short"), Some("sfnt: invalid bounds".into()));
-        assert_eq!(e(b"wxyz\0\0\0\0\0\0\0\0"), Some("sfnt: invalid font".into()));
+        assert_eq!(
+            e(b"wxyz\0\0\0\0\0\0\0\0"),
+            Some("sfnt: invalid font".into())
+        );
         assert_eq!(
             e(b"ttcf\0\0\0\0\0\0\0\0"),
             Some("sfnt: invalid single font (data is a font collection)".into())

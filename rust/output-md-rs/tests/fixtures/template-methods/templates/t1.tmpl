@@ -1,0 +1,23 @@
+{{- $s := .Schema -}}
+MJS:{{ printf "%s" $s.MarshalJSON | len }}
+MJT:{{ printf "%s" (index $s.Tables 3).MarshalJSON }}
+MJC:{{ printf "%s" (index (index $s.Tables 3).Columns 0).MarshalJSON }}
+MJR:{{ printf "%s" (index $s.Relations 0).MarshalJSON }}
+MYT:{{ printf "%s" (index $s.Tables 3).MarshalYAML }}
+MYC:{{ printf "%s" (index (index $s.Tables 3).Columns 0).MarshalYAML }}
+MYR:{{ printf "%s" (index $s.Relations 0).MarshalYAML }}
+MYT2:{{ printf "%s" (index $s.Tables 6).MarshalYAML }}
+TJS:{{ $s.ToJSONObject.Name }}|{{ len $s.ToJSONObject.Tables }}|{{ $s.ToJSONObject.Driver.Name }}|{{ len $s.ToJSONObject.Relations }}|{{ len $s.ToJSONObject.Labels }}
+TJT:{{ (index $s.Tables 3).ToJSONObject.Name }}|{{ len (index $s.Tables 3).ToJSONObject.Columns }}|{{ (index $s.Tables 3).ToJSONObject.ReferencedTables }}|{{ (index $s.Tables 6).ToJSONObject.Indexes | len }}
+TJC:{{ (index (index $s.Tables 3).Columns 0).ToJSONObject }}
+TJC2:{{ (index (index $s.Tables 6).Columns 0).ToJSONObject.Default }}|{{ (index (index $s.Tables 6).Columns 1).ToJSONObject }}
+TJR:{{ (index $s.Relations 0).ToJSONObject }}
+TJD:{{ $s.Driver.ToJSONObject.Name }}|{{ $s.Driver.ToJSONObject.DatabaseVersion }}
+TJM:{{ $s.Driver.Meta.ToJSONObject }}
+DMJ:{{ printf "%s" $s.Driver.Meta.Dict.MarshalJSON }}
+DMY:{{ printf "%s" $s.Driver.Meta.Dict.MarchalYAML }}
+CL:{{ $x := $s.Clone }}{{ $x.Name }}|{{ len $x.Tables }}|{{ eq $x $s }}|{{ len $x.Viewpoints }}|{{ (index $x.Viewpoints 0).Schema.Name }}
+CLW:{{ $y := $s.CloneWithoutViewpoints }}{{ $y.Name }}|{{ len $y.Viewpoints }}|{{ (index $y.Viewpoints 0).Schema }}
+FR:{{ ($s.FindRelation (index $s.Relations 0).Columns (index $s.Relations 0).ParentColumns).Def }}
+FR2:{{ eq ($s.FindRelation (index $s.Relations 1).Columns (index $s.Relations 1).ParentColumns) (index $s.Relations 1) }}
+VM:{{ len ($s.Viewpoints.Merge (index $s.Viewpoints 1)) }}

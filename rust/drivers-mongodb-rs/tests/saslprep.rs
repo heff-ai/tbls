@@ -14,7 +14,7 @@ fn saslprep_matches_xdg_stringprep() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/saslprep/go.jsonl"),
     )
     .unwrap();
-    let (mut same, mut declined) = (0, 0);
+    let mut same = 0;
     for line in text.split('\n').filter(|l| !l.is_empty()) {
         let v: Vec<String> = serde_json::from_str(line).unwrap();
         match prepare(&v[0]) {
@@ -36,9 +36,7 @@ fn saslprep_matches_xdg_stringprep() {
                 );
                 same += 1;
             }
-            Err(Failure::Unsupported(_)) => declined += 1,
         }
     }
-    eprintln!("{same} identical to Go, {declined} declined");
-    assert!(declined * 100 < same, "{declined} declined");
+    eprintln!("{same} identical to Go, none declined");
 }

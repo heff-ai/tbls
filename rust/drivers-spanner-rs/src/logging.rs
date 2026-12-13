@@ -29,8 +29,8 @@ use crate::proto::{Reader, Wire, as_bytes, as_varint};
 /// `serviceName` of the generated client.
 const SERVICE_NAME: &str = "spanner.googleapis.com";
 
-/// grpctransport's `logDirectPathMisconfig` (DirectPath is never enabled by tbls).
-pub const DIRECTPATH_DISABLED: &str = "DirectPath is disabled. To enable, please set the EnableDirectPath option along with the EnableDirectPathXds option.";
+/// grpctransport's `logDirectPathMisconfig` without `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS`.
+pub const DIRECTPATH_DISABLED: &str = gcpauth::DIRECTPATH_NOT_ENABLED;
 
 /// NewClient's `logf(config.Logger, ...)` with a nil logger: `log.Printf` (standard flags:
 /// local `2006/01/02 15:04:05 `, a newline added). `local_rfc3339` is the time as
@@ -185,9 +185,15 @@ pub fn gax_actionable(
 }
 
 /// `logRateLimiter.Do(...)`: the first dial with credentials in the process warns.
-pub fn directpath_warning_once(log: &Logger) {
+/// The text is gcpauth's [`gcpauth::spanner_direct_path`] warning (none when DirectPath is
+/// used).
+pub fn directpath_warning_once(log: &Logger, warning: Option<&str>) {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| log.log(Level::Warn, DIRECTPATH_DISABLED, &[]));
+    ONCE.call_once(|| {
+        if let Some(w) = warning {
+            log.log(Level::Warn, w, &[]);
+        }
+    });
 }
 
 fn headers_value(md: &[(String, String)]) -> Option<Attr> {

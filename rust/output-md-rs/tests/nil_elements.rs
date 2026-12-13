@@ -46,7 +46,9 @@ fn nil_elements_are_go_s_crashes_and_errors() {
     })));
     // Column labels and triggers: the table page.
     for patch in [
-        |v: &mut serde_json::Value| v["tables"][0]["columns"][0]["labels"] = serde_json::json!([null]),
+        |v: &mut serde_json::Value| {
+            v["tables"][0]["columns"][0]["labels"] = serde_json::json!([null])
+        },
         |v: &mut serde_json::Value| v["tables"][0]["triggers"] = serde_json::json!([null]),
     ] {
         let s = schema(patch);

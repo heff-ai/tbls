@@ -153,8 +153,16 @@ BigQuery front-door harness (`drivers-bq-rs/tests/probes/frontdoor.py --spanner`
   handshake failures (`connection error: desc = "transport: authentication handshake failed:
   ..."`).
 - Environment:
-  - `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true`: DirectPath needs ALTS on GCE; off GCE (and
-    for the result tbls reads) the client uses the public endpoint, as the port does.
+  - `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS=true`: off Compute Engine (or with
+    `GOOGLE_CLOUD_DISABLE_DIRECT_PATH`) the client uses the public endpoint, as the port does,
+    with grpctransport's warning (`DirectPath is disabled. DirectPath is only available in a
+    GCE environment.` / `... To enable, ...`). On Compute Engine (or over Interconnect) Go
+    dials through xDS + ALTS, which is not ported: the port fails with `DirectPath (...) is not
+    implemented in this build of tbls` (gcpauth, open item).
+  - `EXPERIMENTAL_GOOGLE_API_USE_S2A=true` with S2A addresses from the metadata server: the
+    channels are secured through S2A (gcpauth `s2a`), endpoint `spanner.mtls.googleapis.com`;
+    S2A failures are `transport: authentication handshake failed: ...`. Client certificates
+    from certificate_config.json / SecureConnect are presented when the server asks.
   - `GOOGLE_SPANNER_EXPERIMENTAL_LOCATION_API=true`, `SPANNER_ENABLE_AUTO_TAGGING=true`:
     accepted; neither changes the RPCs tbls makes or their results.
   - `GRPC_GO_LOG_SEVERITY_LEVEL=WARNING|warning|INFO|info` with `GRPC_GO_LOG_VERBOSITY_LEVEL`

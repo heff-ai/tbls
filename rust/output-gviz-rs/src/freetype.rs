@@ -20,7 +20,9 @@ struct Tbl<'a> {
 
 impl<'a> Tbl<'a> {
     fn bytes(&self) -> &'a [u8] {
-        self.file.get(self.off..self.off + self.len).unwrap_or_default()
+        self.file
+            .get(self.off..self.off + self.len)
+            .unwrap_or_default()
     }
 
     /// `cap(t)`: the read buffer's capacity from the table's start.
@@ -362,7 +364,9 @@ pub(crate) fn name(ttf: &[u8], id: u16) -> Result<String> {
         }
         return Ok(src
             .chunks(2)
-            .map(|c| char::from_u32(u32::from(u16::from_be_bytes([c[0], c[1]]))).unwrap_or('\u{FFFD}'))
+            .map(|c| {
+                char::from_u32(u32::from(u16::from_be_bytes([c[0], c[1]]))).unwrap_or('\u{FFFD}')
+            })
             .collect());
     }
     // Macintosh: printable ASCII, else '?'.
@@ -390,7 +394,9 @@ mod tests {
             Some("freetype: invalid TrueType format: TTF data is too short".into())
         );
         assert_eq!(
-            parse(b"OTTO\0\0\0\0\0\0\0\0\0\0").err().map(|e| e.to_string()),
+            parse(b"OTTO\0\0\0\0\0\0\0\0\0\0")
+                .err()
+                .map(|e| e.to_string()),
             Some("freetype: invalid TrueType format: bad TTF version".into())
         );
     }

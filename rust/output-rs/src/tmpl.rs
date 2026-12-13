@@ -26,6 +26,11 @@ use std::rc::Rc;
 
 use crate::funcs as f;
 
+#[path = "tmpl_methods.rs"]
+mod methods;
+use methods::{NullField, NullKind, StrField};
+pub use methods::{Run, current};
+
 /// Output of a user template: what Go writes before an execution error, and the error.
 pub struct Rendered {
     pub out: String,
@@ -37,34 +42,14 @@ pub struct Rendered {
 // ---------------------------------------------------------------------------------------
 // reading and executing a template file
 
-/// The errnos `open(2)`/`read(2)` of a template file can return (the running OS's
-/// numbers, from `gosys`; on windows only the not-found ones can match).
-fn known_errnos() -> [i64; 10] {
-    use gosys::errno::consts::*;
-    [
-        EPERM,
-        ENOENT,
-        EIO,
-        EACCES,
-        ENOTDIR,
-        EISDIR,
-        EINVAL,
-        EMFILE,
-        ENAMETOOLONG,
-        ELOOP,
-    ]
-}
-
-/// Go `&PathError{Op, Path, Err}` (Go's `EINVAL` for a NUL byte in the path).
+/// Go `&PathError{Op, Path, Err}` of a template file (Go's `EINVAL` for a NUL byte in the
+/// path; an errno gosys has no text for gets Rust's: both fail on the same call, exit 1).
 fn path_error(op: &str, path: &str, e: &std::io::Error) -> Error {
-    match gosys::oserror::path_error(op, path, e, &known_errnos()) {
-        Ok(t) => Error::Go(t),
-        Err(r) => Error::Unsupported(r),
-    }
+    Error::Go(gosys::oserror::path_error_any(op, path, e).unwrap_or_else(|t| t))
 }
 
 /// Go `os.ReadFile(path)` of a user template, relative paths against `cwd` (the process
-/// working directory when `None`). A file that is not UTF-8 is not reproduced.
+/// working directory when `None`). Bytes that are not UTF-8 are kept (escaped).
 pub fn read_template(path: &str, cwd: Option<&Path>) -> Result<String> {
     if path.contains('\0') {
         let e = std::io::Error::from(std::io::ErrorKind::InvalidInput);
@@ -287,6 +272,10 @@ enum Obj {
 pub struct Ctx<'a> {
     schemas: RefCell<Vec<&'a Schema>>,
     ids: RefCell<HashMap<Obj, usize>>,
+    /// `[]string` values read from schema fields, by the address of their items (kept alive
+    /// here), with the field they came from (`NormalizeTableNames` rewrites it in place).
+    #[allow(clippy::type_complexity)]
+    strings: RefCell<HashMap<usize, (Rc<Vec<Val<'a>>>, usize, StrField)>>,
 }
 
 /// Builds the Go values of the template data.
@@ -386,10 +375,6 @@ fn str_ptr<'a>(s: Option<&String>) -> Val<'a> {
 
 fn card_val<'a>(c: Cardinality) -> Val<'a> {
     Val::typed_string(ty("schema.Cardinality"), c.as_str())
-}
-
-fn null_struct<'a>(t: &str, v: Val<'a>, valid: bool) -> Val<'a> {
-    Val::struct_(ty(t), vec![v, b_val(valid)])
 }
 
 thread_local! {
@@ -553,26 +538,11 @@ impl<'a> GoStruct<'a> {
                     0 => s_val(&col.name),
                     1 => s_val(&col.r#type),
                     2 => b_val(col.nullable),
-                    3 => null_struct(
-                        "sql.NullString",
-                        s_val(col.default.as_deref().unwrap_or_default()),
-                        col.default.is_some(),
-                    ),
+                    3 => self.null_field(si, c, NullKind::String),
                     4 => s_val(&col.comment),
                     5 => s_val(&col.extra_def),
-                    6 => null_struct(
-                        "sql.NullInt32",
-                        Val::new(
-                            types::int32(),
-                            Data::Int(i64::from(col.occurrences.unwrap_or(0))),
-                        ),
-                        col.occurrences.is_some(),
-                    ),
-                    7 => null_struct(
-                        "sql.NullFloat64",
-                        Val::float64(col.percents.unwrap_or(0.0)),
-                        col.percents.is_some(),
-                    ),
+                    6 => self.null_field(si, c, NullKind::Int32),
+                    7 => self.null_field(si, c, NullKind::Float64),
                     8 => d.labels(si, LabelOwner::Column(c), col.labels.len()),
                     9 => d.relations_in(si, &col.parent_relations),
                     10 => d.relations_in(si, &col.child_relations),
@@ -603,7 +573,7 @@ impl<'a> GoStruct<'a> {
                     1 => s_val(&ix.def),
                     2 => str_ptr(ix.table.as_ref()),
                     3 => match &ix.columns {
-                        Some(c) => strings_val(c),
+                        Some(c) => d.field_strings(si, StrField::IndexColumns(t, k), c),
                         None => Val::new(ty("[]string"), Data::Slice(None)),
                     },
                     _ => s_val(&ix.comment),
@@ -617,8 +587,12 @@ impl<'a> GoStruct<'a> {
                     2 => s_val(&c.def),
                     3 => str_ptr(c.table.as_ref()),
                     4 => str_ptr(c.referenced_table.as_ref()),
-                    5 => strings_val(&c.columns),
-                    6 => strings_val(&c.referenced_columns),
+                    5 => d.field_strings(si, StrField::ConstraintColumns(t, k), &c.columns),
+                    6 => d.field_strings(
+                        si,
+                        StrField::ConstraintReferencedColumns(t, k),
+                        &c.referenced_columns,
+                    ),
                     _ => s_val(&c.comment),
                 }
             }
@@ -666,7 +640,7 @@ impl<'a> GoStruct<'a> {
                 match i {
                     0 => s_val(&e.name),
                     _ => match &e.values {
-                        Some(v) => strings_val(v),
+                        Some(v) => d.field_strings(si, StrField::EnumValues(k), v),
                         None => Val::new(ty("[]string"), Data::Slice(None)),
                     },
                 }
@@ -691,7 +665,7 @@ impl<'a> GoStruct<'a> {
                     .ok_or_else(nil_deref)?;
                 match i {
                     0 => s_val(&m.current_schema),
-                    1 => strings_val(&m.search_paths),
+                    1 => d.field_strings(si, StrField::SearchPaths, &m.search_paths),
                     _ => match &m.dict {
                         Some(_) => d.ptr("*dict.Dict", Obj::Dict(si)),
                         None => nil_ptr("*dict.Dict"),
@@ -712,9 +686,9 @@ impl<'a> GoStruct<'a> {
                     0 => s_val(&v.id),
                     1 => s_val(&v.name),
                     2 => s_val(&v.desc),
-                    3 => strings_val(&v.labels),
+                    3 => d.field_strings(si, StrField::ViewpointLabels(k), &v.labels),
                     // ModifySchema normalized them in place already (config-rs).
-                    4 => strings_val(&v.tables),
+                    4 => d.field_strings(si, StrField::ViewpointTables(k), &v.tables),
                     5 => Val::int(v.distance),
                     6 => maybe_nil_slice(
                         ty("[]*schema.ViewpointGroup"),
@@ -746,15 +720,16 @@ impl<'a> GoStruct<'a> {
                 match i {
                     0 => s_val(&g.name),
                     1 => s_val(&g.desc),
-                    2 => strings_val(&g.labels),
+                    2 => d.field_strings(si, StrField::GroupLabels(k, gi), &g.labels),
                     3 => {
+                        let f = StrField::GroupTables(k, gi);
                         if groups_normalized(v) {
                             let vs = v.schema.as_deref().unwrap_or(s);
                             let mut t = g.tables.clone();
                             vs.normalize_table_names(&mut t);
-                            strings_val(&t)
+                            d.field_strings(si, f, &t)
                         } else {
-                            strings_val(&g.tables)
+                            d.field_strings(si, f, &g.tables)
                         }
                     }
                     _ => s_val(&g.color),
@@ -771,8 +746,11 @@ impl<'a> StructData<'a> for GoStruct<'a> {
     }
 
     fn try_field(&self, i: usize) -> Result<Val<'a>, String> {
+        // Only a nil driver/meta read through an object made for a non-nil one fails here:
+        // Go's nil dereference (recorded as its crash, D7).
         self.field_value(i).map_err(|e| match e {
-            CallErr::Go(m) | CallErr::Unsupported(m) => m,
+            CallErr::Go(_) => godiag::crash::nil_dereference(),
+            CallErr::Unsupported(m) => m,
         })
     }
 
@@ -802,11 +780,14 @@ impl<'a> GoData<'a> {
             ctx: Rc::new(Ctx {
                 schemas: RefCell::new(Vec::new()),
                 ids: RefCell::new(HashMap::new()),
+                strings: RefCell::new(HashMap::new()),
             }),
         }
     }
 
     fn schema_index(&self, s: &'a Schema) -> usize {
+        // A schema a template changed in place is read in its changed form.
+        let s = current(s);
         let mut v = self.ctx.schemas.borrow_mut();
         if let Some(i) = v.iter().position(|x| std::ptr::eq(*x, s)) {
             return i;
@@ -967,12 +948,6 @@ fn nil_deref() -> CallErr {
     CallErr::Go("runtime error: invalid memory address or nil pointer dereference".into())
 }
 
-fn unsupported_method<'a>(_: &Val<'a>, _: &[V<'a>]) -> CallResult<'a> {
-    Err(CallErr::Unsupported(
-        "this method of a tbls template value is not reproduced".into(),
-    ))
-}
-
 fn m(name: &str, ptr: bool, ins: &[&str], outs: &[&str], imp: MethodImpl) -> MethodInfo {
     MethodInfo {
         name: name.into(),
@@ -986,7 +961,8 @@ fn m(name: &str, ptr: bool, ins: &[&str], outs: &[&str], imp: MethodImpl) -> Met
     }
 }
 
-const U: MethodImpl = unsupported_method;
+/// Entries of methods `text/template` refuses to call (no result or three results).
+const ARITY: MethodImpl = methods::refused_by_arity;
 
 fn named(name: &str, kind: Kind, underlying: &str) -> TypeInfo {
     let mut t = TypeInfo::new(name, kind);
@@ -1075,7 +1051,7 @@ pub fn ty(name: &str) -> Type {
                 false,
                 &["*schema.Viewpoint"],
                 &["schema.Viewpoints"],
-                U,
+                methods::viewpoints_merge,
             )];
             t
         }
@@ -1125,7 +1101,13 @@ pub fn ty(name: &str) -> Type {
         ),
         "schema.Driver" => {
             let mut t = strukt("schema.Driver", &["Name", "DatabaseVersion", "Meta"], true);
-            t.methods = vec![m("ToJSONObject", true, &[], &["*schema.DriverJSON"], U)];
+            t.methods = vec![m(
+                "ToJSONObject",
+                true,
+                &[],
+                &["*schema.DriverJSON"],
+                methods::nil_driver_json,
+            )];
             t
         }
         "schema.DriverMeta" => {
@@ -1134,29 +1116,41 @@ pub fn ty(name: &str) -> Type {
                 &["CurrentSchema", "SearchPaths", "Dict"],
                 false,
             );
-            t.methods = vec![m("ToJSONObject", true, &[], &["*schema.DriverMetaJSON"], U)];
+            t.methods = vec![m(
+                "ToJSONObject",
+                true,
+                &[],
+                &["*schema.DriverMetaJSON"],
+                methods::nil_driver_json,
+            )];
             t
         }
         "dict.Dict" => {
             let mut t = strukt("dict.Dict", &["s"], false);
             t.methods = vec![
-                m("Delete", true, &["string"], &[], U),
+                m("Delete", true, &["string"], &[], ARITY),
                 m("Dump", true, &[], &["map[string]string"], ptr_method),
                 m("Lookup", true, &["string"], &["string"], ptr_method),
-                m("MarchalYAML", true, &[], &["[]uint8", "error"], U),
-                m("MarshalJSON", true, &[], &["[]uint8", "error"], U),
-                m("Merge", true, &["map[string]string"], &[], U),
-                m("MergeIfNotPresent", true, &["map[string]string"], &[], U),
+                m("MarchalYAML", true, &[], &["[]uint8", "error"], ptr_method),
+                m("MarshalJSON", true, &[], &["[]uint8", "error"], ptr_method),
+                m("Merge", true, &["map[string]string"], &[], ARITY),
+                m(
+                    "MergeIfNotPresent",
+                    true,
+                    &["map[string]string"],
+                    &[],
+                    ARITY,
+                ),
                 m(
                     "Range",
                     true,
                     &["func(interface {}, interface {}) bool"],
                     &[],
-                    U,
+                    ARITY,
                 ),
-                m("Store", true, &["string", "string"], &[], U),
-                m("UnmarshalJSON", true, &["[]uint8"], &["error"], U),
-                m("UnmarshalYAML", true, &["[]uint8"], &["error"], U),
+                m("Store", true, &["string", "string"], &[], ARITY),
+                m("UnmarshalJSON", true, &["[]uint8"], &["error"], ptr_method),
+                m("UnmarshalYAML", true, &["[]uint8"], &["error"], ptr_method),
             ];
             t
         }
@@ -1169,7 +1163,7 @@ pub fn ty(name: &str) -> Type {
             let mut t = strukt(name, &[first, "Valid"], true);
             t.methods = vec![
                 m("Value", false, &[], &["driver.Value", "error"], null_value),
-                m("Scan", true, &["interface {}"], &["error"], U),
+                m("Scan", true, &["interface {}"], &["error"], ptr_method),
             ];
             t
         }
@@ -1191,23 +1185,41 @@ pub fn ty(name: &str) -> Type {
                 false,
             );
             t.methods = vec![
-                m("MarshalJSON", false, &[], &["[]uint8", "error"], U),
-                m("ToJSONObject", false, &[], &["schema.SchemaJSON"], U),
-                m("Clone", true, &[], &["*schema.Schema", "error"], U),
+                m(
+                    "MarshalJSON",
+                    false,
+                    &[],
+                    &["[]uint8", "error"],
+                    methods::nil_marshal_json,
+                ),
+                m(
+                    "ToJSONObject",
+                    false,
+                    &[],
+                    &["schema.SchemaJSON"],
+                    methods::nil_to_json_object,
+                ),
+                m("Clone", true, &[], &["*schema.Schema", "error"], ptr_method),
                 m(
                     "CloneWithoutViewpoints",
                     true,
                     &[],
                     &["*schema.Schema", "error"],
-                    U,
+                    ptr_method,
                 ),
-                m("Filter", true, &["*schema.FilterOption"], &["error"], U),
+                m(
+                    "Filter",
+                    true,
+                    &["*schema.FilterOption"],
+                    &["error"],
+                    ptr_method,
+                ),
                 m(
                     "FindRelation",
                     true,
                     &["[]*schema.Column", "[]*schema.Column"],
                     &["*schema.Relation", "error"],
-                    U,
+                    ptr_method,
                 ),
                 m(
                     "FindTableByName",
@@ -1221,7 +1233,7 @@ pub fn ty(name: &str) -> Type {
                     true,
                     &["string"],
                     &["*schema.Viewpoint", "int", "error"],
-                    U,
+                    ARITY,
                 ),
                 m("HasTableWithLabels", true, &[], &["bool"], ptr_method),
                 m(
@@ -1245,22 +1257,22 @@ pub fn ty(name: &str) -> Type {
                     &["[]string"],
                     ptr_method,
                 ),
-                m("Repair", true, &[], &["error"], U),
+                m("Repair", true, &[], &["error"], ptr_method),
                 m(
                     "SeparateFunctionsThatAreIncludedOrNot",
                     true,
                     &["*schema.FilterOption"],
                     &["[]*schema.Function", "[]*schema.Function", "error"],
-                    U,
+                    ARITY,
                 ),
                 m(
                     "SeparateTablesThatAreIncludedOrNot",
                     true,
                     &["*schema.FilterOption"],
                     &["[]*schema.Table", "[]*schema.Table", "error"],
-                    U,
+                    ARITY,
                 ),
-                m("Sort", true, &[], &["error"], U),
+                m("Sort", true, &[], &["error"], ptr_method),
             ];
             t
         }
@@ -1284,15 +1296,33 @@ pub fn ty(name: &str) -> Type {
                 false,
             );
             t.methods = vec![
-                m("MarshalJSON", false, &[], &["[]uint8", "error"], U),
-                m("MarshalYAML", false, &[], &["[]uint8", "error"], U),
-                m("ToJSONObject", false, &[], &["schema.TableJSON"], U),
+                m(
+                    "MarshalJSON",
+                    false,
+                    &[],
+                    &["[]uint8", "error"],
+                    methods::nil_marshal_json,
+                ),
+                m(
+                    "MarshalYAML",
+                    false,
+                    &[],
+                    &["[]uint8", "error"],
+                    methods::nil_marshal_yaml,
+                ),
+                m(
+                    "ToJSONObject",
+                    false,
+                    &[],
+                    &["schema.TableJSON"],
+                    methods::nil_to_json_object,
+                ),
                 m(
                     "CollectTablesAndRelations",
                     true,
                     &["int", "bool"],
                     &["[]*schema.Table", "[]*schema.Relation", "error"],
-                    U,
+                    ARITY,
                 ),
                 m(
                     "FindColumnByName",
@@ -1336,8 +1366,8 @@ pub fn ty(name: &str) -> Type {
                     &["bool"],
                     ptr_method,
                 ),
-                m("UnmarshalJSON", true, &["[]uint8"], &["error"], U),
-                m("UnmarshalYAML", true, &["[]uint8"], &["error"], U),
+                m("UnmarshalJSON", true, &["[]uint8"], &["error"], ptr_method),
+                m("UnmarshalYAML", true, &["[]uint8"], &["error"], ptr_method),
             ];
             t
         }
@@ -1380,15 +1410,34 @@ pub fn ty(name: &str) -> Type {
             };
             let mut t = strukt(name, fields, false);
             t.methods = vec![
-                m("MarshalJSON", false, &[], &["[]uint8", "error"], U),
-                m("MarshalYAML", false, &[], &["[]uint8", "error"], U),
-                m("ToJSONObject", false, &[], &[json], U),
-                m("UnmarshalJSON", true, &["[]uint8"], &["error"], U),
-                m("UnmarshalYAML", true, &["[]uint8"], &["error"], U),
+                m(
+                    "MarshalJSON",
+                    false,
+                    &[],
+                    &["[]uint8", "error"],
+                    methods::nil_marshal_json,
+                ),
+                m(
+                    "MarshalYAML",
+                    false,
+                    &[],
+                    &["[]uint8", "error"],
+                    methods::nil_marshal_yaml,
+                ),
+                m(
+                    "ToJSONObject",
+                    false,
+                    &[],
+                    &[json],
+                    methods::nil_to_json_object,
+                ),
+                m("UnmarshalJSON", true, &["[]uint8"], &["error"], ptr_method),
+                m("UnmarshalYAML", true, &["[]uint8"], &["error"], ptr_method),
             ];
             t
         }
-        other => strukt(other, &[], false),
+        other if methods::ERROR_TYPES.contains(&other) => methods::error_type(other),
+        other => methods::json_type(other).unwrap_or_else(|| strukt(other, &[], false)),
     };
     intern(t)
 }
@@ -1528,7 +1577,9 @@ impl<'a> GoStruct<'a> {
             }
             // `json.Marshal` of the value (`[]byte`, nil error): compact JSON as schema-rs
             // writes it for `Schema.MarshalJSON` / `Table.MarshalJSON`.
-            (Obj::Schema(si), "MarshalJSON") => Ok(Some(byte_slice(&self.schema(si).marshal_json()))),
+            (Obj::Schema(si), "MarshalJSON") => {
+                Ok(Some(byte_slice(&self.schema(si).marshal_json())))
+            }
             (Obj::Table(si, t), "MarshalJSON") => {
                 Ok(Some(byte_slice(&self.schema(si).table_marshal_json(t))))
             }
@@ -1559,27 +1610,6 @@ impl<'a> GoStruct<'a> {
             (Obj::Schema(si), "NormalizeTableName") => Ok(Some(Val::string(
                 &self.schema(si).normalize_table_name(&arg),
             ))),
-            (Obj::Schema(si), "NormalizeTableNames") => {
-                let s = self.schema(si);
-                match a.first().cloned().flatten() {
-                    None => Ok(Some(Val::new(ty("[]string"), Data::Slice(None)))),
-                    Some(v) => {
-                        // Go rewrites the slice in place and returns it: the result holds the
-                        // normalized names (the caller's slice value is a copy here).
-                        let names: Vec<String> =
-                            v.slice_items().iter().map(|x| x.str().to_string()).collect();
-                        if names.iter().all(|n| s.normalize_table_name(n) == *n) {
-                            let mut v = v;
-                            v.addr = false;
-                            Ok(Some(v))
-                        } else {
-                            let mut names = names;
-                            s.normalize_table_names(&mut names);
-                            Ok(Some(strings_val(&names)))
-                        }
-                    }
-                }
-            }
             (Obj::Table(si, t), "FindColumnByName") => self
                 .schema(si)
                 .find_column_by_name(t, &arg)
@@ -1637,8 +1667,20 @@ impl<'a> GoStruct<'a> {
                     .collect();
                 Some(Val::map(ty("map[string]string"), es))
             }),
-            _ => return None,
+            _ => return self.more_methods(name, a),
         })
+    }
+
+    fn null_field(&self, si: usize, c: ColumnId, which: NullKind) -> Val<'a> {
+        Val::new(
+            ty(which.type_name()),
+            Data::Struct(Rc::new(NullField {
+                ctx: self.ctx.clone(),
+                si,
+                col: c,
+                which,
+            })),
+        )
     }
 }
 

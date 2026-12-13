@@ -42,20 +42,20 @@ error with a source snippet. So the goccy/go-yaml port (now the shared crate
   **and after `modify_schema`**, which normalizes the config's table lists in place.
 - `fill_comments(c, s) -> Config`, `NO_TABLE_COMMENT`, `NO_COLUMN_COMMENT`.
 - `Error` / `Result` are `schema_rs`'s: `Error::Go(msg)` is Go's `err.Error()` (tbls
-  prints it plus a newline on stdout and exits 1); `Error::Unsupported(reason)` means fall
-  back to the Go original.
+  prints it plus a newline on stdout and exits 1); `Error::Unsupported` is a recorded Go
+  crash (D7).
 
-## What returns `Unsupported`
+## No fallback to Go
 
-- `out -t config` when `format.hideColumnsWithoutValues` is non-empty or the DSN has
-  `headers`/`tls`: Go's `MarshalYAML` recurses until the stack overflows (exit 2, e.g.
-  `testdata/hide_test_tbls.yml`).
-- Nesting deeper
-  than 200 levels or more than 200 document markers (Go's stacks grow; Rust's do not).
-- Go panics reproduced as refusals: a nil token dereference, `strings.Repeat` with a
-  negative count, a buffer resliced beyond what was ever written, a scanner that would loop
-  forever, a hex float exactly at the float64 overflow boundary.
-None of these occurred in the differential corpus except the stack-overflow configs.
+Nothing in this crate declines: `Error::Unsupported` only carries a recorded Go crash
+(`godiag`, D7: the front door prints Go's first line and exits 2): `out -t config` when
+`format.hideColumnsWithoutValues` is non-empty or the DSN has `headers`/`tls` (Go's
+`MarshalYAML` recurses until `fatal error: stack overflow`), nesting past the port's depth
+bound where Go overflows its stack, and Go's panics in goccy (a nil token dereference,
+`strings.Repeat` with a negative count, a buffer resliced past what was written).
+
+`schema_yaml::{table,column,relation}_marshal_yaml` and `string_map_yaml` give the bytes of
+the `MarshalYAML` methods (and `dict.Dict.MarchalYAML`) a user template calls (output-rs).
 
 ## Proof
 

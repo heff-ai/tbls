@@ -160,8 +160,16 @@ Go map), JWT `iat`/`exp`/signatures, the fake's port.
 - **Retries**: Go retries until the context ends (never, for tbls), as the port does; the
   `max_attempts` test knob stops with the last error.
 - **Inherited from other crates (their owners close them).**
-  - gcpauth: gdch, AWS/executable/X.509 external accounts, mTLS/S2A, and its other listed
-    cases. See crates/gcpauth/README.md.
+  - gcpauth: gdch, AWS/executable/X.509 external accounts and its other listed cases. See
+    crates/gcpauth/README.md.
+  - mTLS and S2A (P6R): the transport presents the certificate_config.json / SecureConnect
+    client certificate, uses the mTLS endpoint as `GOOGLE_API_USE_MTLS_ENDPOINT` and the
+    certificate source select it, and with `EXPERIMENTAL_GOOGLE_API_USE_S2A` secures its
+    connections through S2A (the S2A configuration is fetched at the first connection; a
+    failure is that request's `Get "...": <S2A error>` and is tried again on the next
+    attempt). The Regional Access Boundary header comes from
+    `ClientAuth::regional_access_boundary(url)`. Remotely held client keys (ECP, S2A-issued
+    certificates) still fail until gohttp has a remote-signing hook (gcpauth README).
   - gohttp: TLS/HTTP edge cases. See crates/gohttp/README.md.
   - (Former: JSON syntax errors at runes beyond Latin-1 — the scanner now quotes every rune
     with Go's tables; `ddl::parse_referenced_tables` never fails.)

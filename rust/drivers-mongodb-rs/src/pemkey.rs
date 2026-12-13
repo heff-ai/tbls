@@ -64,13 +64,16 @@ impl Cipher {
             iv: &[u8],
             data: &[u8],
         ) -> Result<Vec<u8>> {
-            let c = C::new_from_slice(key).map_err(|_| unsupported("block cipher key size"))?;
+            // The key is derived at the cipher's key size and every chunk is a whole block
+            // (the callers check the IV and data lengths): these errors cannot occur.
+            let c = C::new_from_slice(key)
+                .map_err(|_| go("internal error: block cipher key size"))?;
             let bs = iv.len();
             let mut out = Vec::with_capacity(data.len());
             let mut prev = iv.to_vec();
             for chunk in data.chunks(bs) {
                 let mut b = Block::<C>::try_from(chunk)
-                    .map_err(|_| unsupported("block cipher block size"))?;
+                    .map_err(|_| go("internal error: block cipher block size"))?;
                 c.decrypt_block(&mut b);
                 out.extend(b.iter().zip(&prev).map(|(x, p)| x ^ p));
                 prev = chunk.to_vec();
@@ -87,14 +90,12 @@ impl Cipher {
     }
 }
 
-/// `%#U` of a byte (`encoding/hex.InvalidByteError`), ASCII only.
+/// `%#U` of a byte as a rune (`encoding/hex.InvalidByteError`): the character is shown
+/// when `unicode.IsPrint` (ASCII graphic and space; from U+00A1 on, except the soft hyphen).
 fn hex_invalid_byte(b: u8) -> Result<Error> {
-    if b >= 0x80 {
-        return Err(unsupported("a DEK-Info IV with a non-ASCII byte"));
-    }
-    let printable = (0x20..0x7f).contains(&b);
+    let printable = (0x20..0x7f).contains(&b) || (b >= 0xa1 && b != 0xad);
     Ok(go(if printable {
-        format!("encoding/hex: invalid byte: U+{b:04X} '{}'", b as char)
+        format!("encoding/hex: invalid byte: U+{b:04X} '{}'", char::from(b))
     } else {
         format!("encoding/hex: invalid byte: U+{b:04X}")
     }))
@@ -265,15 +266,24 @@ fn scrypt(password: &[u8], salt: &[u8], n: i64, r: i64, p: i64, key_len: usize) 
     {
         return Err(go("scrypt: parameters are too large"));
     }
-    // 128*r*N bytes of memory in Go too; beyond 1 GiB the port declines rather than risk an
-    // allocation failure where Go may still succeed (or die with its own runtime error).
-    let mem = 128u128 * r as u128 * n as u128;
-    if mem > 1 << 30 || 128u128 * r as u128 * p as u128 > 1 << 30 {
-        return Err(unsupported("scrypt parameters needing more than 1 GiB"));
-    }
-    let (n, r, p) = (n as usize, r as usize, p as usize);
-    let mut b = pbkdf2(Prf::Sha256, password, salt, 1, p * 128 * r);
-    let mut v = vec![0u32; 32 * n * r];
+    // 128*r*N bytes of memory, as in Go; when the system cannot give them, Go dies with
+    // `fatal error: runtime: out of memory` and the port reports the same text.
+    let oom = || go("runtime: out of memory");
+    let (Ok(n), Ok(r), Ok(p)) = (usize::try_from(n), usize::try_from(r), usize::try_from(p)) else {
+        return Err(oom());
+    };
+    let words = n
+        .checked_mul(r)
+        .and_then(|x| x.checked_mul(32))
+        .ok_or_else(oom)?;
+    let blen = p
+        .checked_mul(r)
+        .and_then(|x| x.checked_mul(128))
+        .ok_or_else(oom)?;
+    let mut v: Vec<u32> = Vec::new();
+    v.try_reserve_exact(words).map_err(|_| oom())?;
+    v.resize(words, 0);
+    let mut b = pbkdf2(Prf::Sha256, password, salt, 1, blen);
     let mut xy = vec![0u32; 64 * r];
     for i in 0..p {
         smix(
@@ -575,7 +585,6 @@ fn ec_key(named: Option<Vec<u32>>, der: &[u8]) -> Result<Option<Vec<u8>>> {
             Err(_) => return Ok(None),
         },
         Explicit::Bad => return Ok(None),
-        Explicit::Unsure => return Err(unsupported("an EC key with an odd explicit tag")),
     };
     match f.explicit(1, goasn1::TAG_BIT_STRING, false) {
         Explicit::Absent => {}
@@ -585,7 +594,6 @@ fn ec_key(named: Option<Vec<u32>>, der: &[u8]) -> Result<Option<Vec<u8>>> {
             }
         }
         Explicit::Bad => return Ok(None),
-        Explicit::Unsure => return Err(unsupported("an EC key with an odd explicit tag")),
     }
     if version != 1 {
         return Ok(None);
@@ -688,32 +696,113 @@ fn rsa_key(der: &[u8]) -> Result<Option<Vec<u8>>> {
     {
         return Ok(None);
     }
-    if more.is_some_and(|m| !m.content.is_empty()) {
-        return Err(unsupported("a multi-prime RSA client key"));
+    // AdditionalPrimes: SEQUENCE OF {Prime, Exp, Coeff} (Exp and Coeff are recomputed).
+    let mut extra: Vec<Vec<u8>> = Vec::new();
+    if let Some(m) = more {
+        let mut f = Fields::new(m.content);
+        while !f.rest().is_empty() {
+            let prime = (|| -> goasn1::R<_> {
+                let mut s = f.seq()?;
+                let prime = s.big(false)?.ok_or(goasn1::Bad)?;
+                s.big(false)?.ok_or(goasn1::Bad)?;
+                s.big(false)?.ok_or(goasn1::Bad)?;
+                Ok(prime)
+            })();
+            let Ok(prime) = prime else {
+                return Ok(None);
+            };
+            // x509: private key contains zero or negative prime
+            if !prime.positive() {
+                return Ok(None);
+            }
+            extra.push(prime.magnitude);
+        }
     }
-    let (Some(dp), Some(dq), Some(qinv)) = (dp, dq, qinv) else {
-        return Err(unsupported(
-            "an RSA client key without its CRT values (Go recomputes them)",
-        ));
+    use num_bigint::BigUint;
+    let big = |b: &[u8]| BigUint::from_bytes_be(b);
+    let one = BigUint::from(1u8);
+    let (bn, bd, bp, bq) = (big(&n.magnitude), big(&d.magnitude), big(&p.magnitude), big(&q.magnitude));
+    if !extra.is_empty() {
+        // precomputeLegacy: NewPrivateKeyWithoutCRT (checkPublicKey, d < N; no further
+        // checks for multi-prime keys), every prime > 1, the CRT inverses must exist.
+        if !rsa_public_ok(&n.magnitude, e) || bd >= bn {
+            return Ok(None);
+        }
+        let primes: Vec<BigUint> = extra.iter().map(|x| big(x)).collect();
+        if bp <= one || bq <= one || primes.iter().any(|x| *x <= one) {
+            return Ok(None);
+        }
+        let Some(qinv) = bq.modinv(&bp) else {
+            return Ok(None);
+        };
+        let mut r = &bp * &bq;
+        let mut extra_der = Vec::new();
+        for prime in primes {
+            // crypto/rsa: prime factors are not relatively prime
+            let Some(coeff) = (&r % &prime).modinv(&prime) else {
+                return Ok(None);
+            };
+            let exp = &bd % (&prime - &one);
+            extra_der.push(write::seq(&[
+                &write::uint(&prime.to_bytes_be()),
+                &write::uint(&strip0(exp.to_bytes_be())),
+                &write::uint(&strip0(coeff.to_bytes_be())),
+            ]));
+            r *= &prime;
+        }
+        let dp = &bd % (&bp - &one);
+        let dq = &bd % (&bq - &one);
+        let parts: Vec<&[u8]> = extra_der.iter().map(Vec::as_slice).collect();
+        let e_bytes = (e as u64).to_be_bytes();
+        let ints = [
+            write::uint(&[1]),
+            write::uint(&n.magnitude),
+            write::uint(&e_bytes),
+            write::uint(&d.magnitude),
+            write::uint(&p.magnitude),
+            write::uint(&q.magnitude),
+            write::uint(&strip0(dp.to_bytes_be())),
+            write::uint(&strip0(dq.to_bytes_be())),
+            write::uint(&strip0(qinv.to_bytes_be())),
+            write::seq(&parts),
+        ];
+        let refs: Vec<&[u8]> = ints.iter().map(Vec::as_slice).collect();
+        return Ok(Some(pkcs8_rsa(&write::seq(&refs))));
+    }
+    // Without all three CRT values Go recomputes them (rsa.NewPrivateKey): moduli N, P, Q,
+    // P-1 and Q-1 above one, d < N, an odd p, qInv = q^(p-2) mod p; then the same checks.
+    let (dp, dq, qinv) = match (dp, dq, qinv) {
+        (Some(dp), Some(dq), Some(qinv)) => (dp.magnitude, dq.magnitude, qinv.magnitude),
+        _ => {
+            let two = BigUint::from(2u8);
+            if bn <= one || bp <= two || bq <= two || bd >= bn {
+                return Ok(None);
+            }
+            if !bp.bit(0) {
+                return Ok(None);
+            }
+            let dp = &bd % (&bp - &one);
+            let dq = &bd % (&bq - &one);
+            let qinv = (&bq % &bp).modpow(&(&bp - &two), &bp);
+            (
+                strip0(dp.to_bytes_be()),
+                strip0(dq.to_bytes_be()),
+                strip0(qinv.to_bytes_be()),
+            )
+        }
     };
-    match rsa_check(
+    if !rsa_check(
         &n.magnitude,
         e,
         &d.magnitude,
         &p.magnitude,
         &q.magnitude,
-        &dp.magnitude,
-        &dq.magnitude,
-        &qinv.magnitude,
+        &dp,
+        &dq,
+        &qinv,
     ) {
-        Some(true) => {}
         // `GODEBUG=x509rsacrt=0` is ignored (D6): the CRT values are checked as by default.
-        Some(false) => return Ok(None),
-        _ => {
-            return Err(unsupported(
-                "an RSA client key this port cannot validate as Go",
-            ));
-        }
+        return Ok(None);
     }
     let e_bytes = (e as u64).to_be_bytes();
     let pkcs1 = write::seq(&[
@@ -723,23 +812,37 @@ fn rsa_key(der: &[u8]) -> Result<Option<Vec<u8>>> {
         &write::uint(&d.magnitude),
         &write::uint(&p.magnitude),
         &write::uint(&q.magnitude),
-        &write::uint(&dp.magnitude),
-        &write::uint(&dq.magnitude),
-        &write::uint(&qinv.magnitude),
+        &write::uint(&dp),
+        &write::uint(&dq),
+        &write::uint(&qinv),
     ]);
-    let alg = write::seq(&[&oid_der(OID_RSA), &[0x05, 0x00]]);
-    Ok(Some(write::seq(&[
-        &write::uint(&[]),
-        &alg,
-        &write::tlv(0x04, &pkcs1),
-    ])))
+    Ok(Some(pkcs8_rsa(&pkcs1)))
 }
 
-/// Go 1.27's checks for a two-prime key with its CRT values (`checkPublicKey`,
-/// `NewPrivateKeyWithPrecomputation`, `checkPrivateKey`): `Some(valid)`, or `None` where the
-/// port would only guess (values too small for Go's moduli, e >= p-1).
+/// `x509.MarshalPKCS8PrivateKey` of an RSA key: the PKCS#1 key in the PKCS#8 wrapping.
+fn pkcs8_rsa(pkcs1: &[u8]) -> Vec<u8> {
+    let alg = write::seq(&[&oid_der(OID_RSA), &[0x05, 0x00]]);
+    write::seq(&[&write::uint(&[]), &alg, &write::tlv(0x04, pkcs1)])
+}
+
+/// A big-endian magnitude without leading zero bytes (zero is empty).
+fn strip0(mut b: Vec<u8>) -> Vec<u8> {
+    let s = b.iter().position(|&x| x != 0).unwrap_or(b.len());
+    b.drain(..s);
+    b
+}
+
+/// `checkPublicKey`: an odd modulus, an odd exponent from 3 to 2^31 - 1.
+fn rsa_public_ok(n: &[u8], e: i64) -> bool {
+    n.last().is_some_and(|b| b & 1 == 1) && e >= 2 && e & 1 == 1 && e <= i64::from(i32::MAX)
+}
+
+/// Go 1.27.3's checks for a two-prime key with its CRT values (`checkPublicKey`,
+/// `NewPrivateKeyWithPrecomputation`, `checkPrivateKey`): whether Go accepts it. Moduli
+/// must exceed one (`bigmod.NewModulus`), so P or Q of 2 or less fails; `e * dX mod (X-1)`
+/// is computed exactly.
 #[allow(clippy::too_many_arguments)]
-fn rsa_check(
+fn rsa_check_inner(
     n: &[u8],
     e: i64,
     d: &[u8],
@@ -812,7 +915,7 @@ fn rsa_check(
     let e = strip(&(e as u64).to_be_bytes());
     // NewModulus of N, P, Q and of P-1, Q-1: values this small are not judged.
     if cmp(p, &[2]) != Ordering::Greater || cmp(q, &[2]) != Ordering::Greater {
-        return None;
+        return Some(false);
     }
     // SetBytes(d, N), SetBytes(qInv, P): d < N, qInv < P.
     if cmp(d, n) != Ordering::Less || cmp(qinv, p) != Ordering::Less {
@@ -827,9 +930,6 @@ fn rsa_check(
     }
     let pm1 = sub(p, &[1])?;
     let qm1 = sub(q, &[1])?;
-    if cmp(&e, &pm1) != Ordering::Less || cmp(&e, &qm1) != Ordering::Less {
-        return None;
-    }
     for (m1, dx) in [(&pm1, dp), (&qm1, dq)] {
         if cmp(dx, m1) != Ordering::Less {
             return Some(false);
@@ -854,7 +954,26 @@ fn rsa_check(
     if i64::from(bits(&diff)) <= i64::from(bits(n) / 2) - 100 {
         return Some(false);
     }
+    // d > 2^(nlen/2)
+    if bits(d) <= bits(n) / 2 {
+        return Some(false);
+    }
     Some(true)
+}
+
+/// [`rsa_check_inner`]; an arithmetic step that cannot run (a zero modulus) is Go's error.
+#[allow(clippy::too_many_arguments)]
+fn rsa_check(
+    n: &[u8],
+    e: i64,
+    d: &[u8],
+    p: &[u8],
+    q: &[u8],
+    dp: &[u8],
+    dq: &[u8],
+    qinv: &[u8],
+) -> bool {
+    rsa_check_inner(n, e, d, p, q, dp, dq, qinv).unwrap_or(false)
 }
 
 /// `pem.Encode` of a block without headers.

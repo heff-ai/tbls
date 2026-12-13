@@ -1,0 +1,5 @@
+{{- $s := .Schema -}}
+S0:{{ (index $s.Tables 0).Name }}|{{ (index (index $s.Tables 3).Columns 0).Name }}|{{ (index $s.Viewpoints 0).Name }}|{{ (index $s.Relations 0).Table.Name }}
+SORT:{{ $s.Sort }}|{{ (index $s.Tables 0).Name }}|{{ (index (index $s.Tables 3).Columns 0).Name }}|{{ (index $s.Viewpoints 0).Name }}|{{ (index $s.Relations 0).Table.Name }}
+{{ range $s.Tables }}{{ .Name }},{{ end }}
+REP:{{ $s.Repair }}|{{ range $s.Tables }}{{ range .Columns }}{{ len .ParentRelations }}{{ len .ChildRelations }} {{ end }}{{ end }}

@@ -116,7 +116,9 @@ impl<'a> Mermaid<'a> {
         let Some((&main, others)) = tables.split_first() else {
             // `tables[0]`: CollectTablesAndRelations always returns the table first, so Go's
             // index panic (D7) cannot happen; kept as Go's behaviour.
-            return Err(schema_rs::Error::Unsupported(godiag::crash::index_out_of_range(0, 0)));
+            return Err(schema_rs::Error::Unsupported(
+                godiag::crash::index_out_of_range(0, 0),
+            ));
         };
         let g = GoData::new();
         let data = g.map(vec![
@@ -172,11 +174,13 @@ impl<'a> Mermaid<'a> {
 
 impl Output for Mermaid<'_> {
     fn output_schema(&self, wr: &mut dyn Write, s: &Schema) -> Result<()> {
+        let _run = crate::tmpl::Run::begin();
         let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         self.render_schema(s)?.emit(wr)
     }
 
     fn output_table(&self, wr: &mut dyn Write, s: &Schema, t: TableId) -> Result<()> {
+        let _run = crate::tmpl::Run::begin();
         let _go_bytes = schema_rs::gostr::Scope::new(s.holds_go_bytes());
         self.render_table(s, t)?.emit(wr)
     }

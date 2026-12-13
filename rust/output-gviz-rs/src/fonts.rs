@@ -83,8 +83,7 @@ pub fn resolve_er_font(keyword: &str) -> Result<CustomFont> {
         _ => fuzzy_find_path(keyword)?,
     };
     let clean = gostd::clean(&path);
-    let data =
-        std::fs::read(os_path(&clean)).map_err(|e| gostd::path_error("open", &clean, &e))?;
+    let data = std::fs::read(os_path(&clean)).map_err(|e| gostd::path_error("open", &clean, &e))?;
     if path.ends_with(".otf") {
         crate::sfnt::parse(&data)?;
     } else {
@@ -591,18 +590,14 @@ pub fn probe(data: &[u8], otf: bool) -> String {
             })
         })
     } else {
-        crate::freetype::parse(data)
-            .and_then(|()| crate::freetype::name(data, 4).map(|n| hex(&n)))
+        crate::freetype::parse(data).and_then(|()| crate::freetype::name(data, 4).map(|n| hex(&n)))
     };
     match r {
         Ok(n) if n == "name-err" => "OK name-err".to_string(),
         Ok(n) => format!("OK {n}"),
         Err(Error::Go(m)) => format!("ERR {m}"),
         Err(Error::Unsupported(r)) => match godiag::crash::take() {
-            Some(c) => format!(
-                "PANIC {}",
-                c.first_line().trim_start_matches("panic: ")
-            ),
+            Some(c) => format!("PANIC {}", c.first_line().trim_start_matches("panic: ")),
             None => format!("UNSUPPORTED {r}"),
         },
     }

@@ -82,18 +82,19 @@ impl TopologyKind {
     }
 }
 
-/// A `LastError`: Go's text, or a failure whose Go text is not reproduced.
+/// A `LastError`: Go's text, or a check that ended in another crate's `Unsupported`
+/// answer or a recorded Go crash (`Abort`, passed on unchanged by the next selection).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LastError {
     Go(String),
-    Unsupported(String),
+    Abort(String),
 }
 
 impl From<Error> for LastError {
     fn from(e: Error) -> LastError {
         match e {
             Error::Go(s) => LastError::Go(s),
-            Error::Unsupported(s) => LastError::Unsupported(s),
+            Error::Unsupported(s) => LastError::Abort(s),
         }
     }
 }
@@ -119,9 +120,14 @@ pub struct ServerDesc {
     pub last_update: Option<SystemTime>,
     pub heartbeat_interval: Duration,
     pub compression: Vec<String>,
-    /// The hello carried a `topologyVersion` (SDAM error handling compares it; the port
-    /// declines when it would matter).
-    pub topology_version: bool,
+    /// The hello's `topologyVersion` (SDAM error handling compares it).
+    pub topology_version: Option<crate::wire::TopologyVersion>,
+    /// `Hosts`, `Passives`, `Arbiters` and `Primary` as the hello gave them
+    /// (`Server.Equal` compares them).
+    pub hosts: Vec<String>,
+    pub passives: Vec<String>,
+    pub arbiters: Vec<String>,
+    pub primary: String,
     /// The hello carried a `serviceId` (an ObjectID; a load balancer's backend).
     pub service_id: bool,
 }
@@ -159,41 +165,82 @@ impl ServerDesc {
             last_update: None,
             heartbeat_interval: Duration::ZERO,
             compression: Vec::new(),
-            topology_version: false,
+            topology_version: None,
+            hosts: Vec::new(),
+            passives: Vec::new(),
+            arbiters: Vec::new(),
+            primary: String::new(),
             service_id: false,
         }
     }
 
-    /// `description.NewServer(addr, reply)`. Replies Go would reject with a type error are
-    /// recorded with an Unsupported last error.
+    /// `description.Server.Equal` (what server selection compares a deprioritized
+    /// server with).
+    pub fn equal(&self, o: &ServerDesc) -> bool {
+        let mut t1 = self.tags.clone();
+        let mut t2 = o.tags.clone();
+        t1.sort();
+        t2.sort();
+        let last = |e: &Option<LastError>| match e {
+            Some(LastError::Go(t) | LastError::Abort(t)) => Some(t.clone()),
+            None => None,
+        };
+        self.canonical_addr == o.canonical_addr
+            && self.arbiters == o.arbiters
+            && self.hosts == o.hosts
+            && self.passives == o.passives
+            && self.primary == o.primary
+            && self.set_name == o.set_name
+            && self.kind == o.kind
+            && last(&self.last_error) == last(&o.last_error)
+            && self.wire == o.wire
+            && t1 == t2
+            && self.set_version == o.set_version
+            && self.election_id == o.election_id
+            && self.session_timeout_minutes == o.session_timeout_minutes
+            && match (self.topology_version, o.topology_version) {
+                (None, None) => true,
+                (a, b) => crate::wire::compare_to_incoming(a, b) == 0,
+            }
+    }
+
+    /// `description.NewServer(addr, reply)`: a field of the wrong type stops the parse with
+    /// Go's `expected '<key>' to be ...` last error (the fields read so far are kept).
     pub fn from_hello(addr: &str, reply: &Document) -> ServerDesc {
         let mut d = ServerDesc::unknown(addr, None);
         d.canonical_addr = addr.to_string();
         d.last_update = Some(SystemTime::now());
-        let odd = |k: &str| {
-            Some(LastError::Unsupported(format!(
-                "a hello reply whose {k} has an unexpected BSON type"
-            )))
+        use crate::bson::type_name;
+        // StringValueOK: the bytes as Go keeps them (escapes for bytes that are not UTF-8).
+        let s = |v: &Bson| match v {
+            Bson::String(s) => crate::bson::utf8(s, "a hello string").ok(),
+            _ => None,
         };
-        let strings = |v: &Bson| -> Option<Vec<String>> {
-            match v {
-                Bson::Array(a) => a
-                    .values()
-                    .map(|x| match x {
-                        Bson::String(s) => String::from_utf8(s.clone()).ok(),
-                        _ => None,
+        let b = |v: &Bson| match v {
+            Bson::Boolean(b) => Some(*b),
+            _ => None,
+        };
+        // AsInt64OK / AsInt32OK: Go's numeric conversions.
+        let as_i64 = |v: &Bson| crate::bson::as_int64_ok(v);
+        let as_i32 = |v: &Bson| crate::bson::as_int64_ok(v).map(|x| x as i32);
+        // bsonutil.StringSliceFromRawValue.
+        let strings = |k: &str, v: &Bson| -> std::result::Result<Vec<String>, String> {
+            let Bson::Array(a) = v else {
+                return Err(format!(
+                    "expected '{k}' to be an array but it's a BSON {}",
+                    type_name(v)
+                ));
+            };
+            a.values()
+                .map(|x| {
+                    s(x).ok_or_else(|| {
+                        format!(
+                            "expected '{k}' to be an array of strings, but found a BSON {}",
+                            type_name(x)
+                        )
                     })
-                    .collect(),
-                _ => None,
-            }
-        };
-        let as_i64 = |v: &Bson| -> Option<i64> {
-            match v {
-                Bson::Int32(i) => Some(i64::from(*i)),
-                Bson::Int64(i) => Some(*i),
-                Bson::Double(f) if f.fract() == 0.0 && f.is_finite() => Some(*f as i64),
-                _ => None,
-            }
+                })
+                .collect()
         };
         let (mut is_rs, mut primary, mut hidden, mut secondary, mut arbiter_only) =
             (false, false, false, false, false);
@@ -202,104 +249,162 @@ impl ServerDesc {
         let (mut minw, mut maxw) = (0i32, 0i32);
         for (k, v) in &reply.0 {
             let key = String::from_utf8_lossy(k);
-            let b = |v: &Bson| match v {
-                Bson::Boolean(b) => Some(*b),
-                _ => None,
+            let want = |what: &str| {
+                Err(format!(
+                    "expected '{key}' to be {what} but it's a BSON {}",
+                    type_name(v)
+                ))
             };
-            let s = |v: &Bson| match v {
-                Bson::String(s) => String::from_utf8(s.clone()).ok(),
-                _ => None,
-            };
-            let ok = match key.as_ref() {
-                "arbiters" => strings(v).map(|x| arbiters = x).is_some(),
-                "arbiterOnly" => b(v).map(|x| arbiter_only = x).is_some(),
-                "compression" => strings(v).map(|x| d.compression = x).is_some(),
-                // NewTopologyVersion: a document whose processId / counter, when present,
-                // are an ObjectID / Int64 (Go's other texts are not reproduced: declined).
-                "serviceId" => {
-                    d.service_id = matches!(v, Bson::ObjectId(_));
-                    d.service_id
+            let r: std::result::Result<(), String> = match key.as_ref() {
+                "arbiters" => strings("arbiters", v).map(|x| arbiters = x),
+                "compression" => strings("compression", v).map(|x| d.compression = x),
+                "hosts" => strings("hosts", v).map(|x| hosts = x),
+                "passives" => strings("passives", v).map(|x| passives = x),
+                "arbiterOnly" => b(v).map(|x| arbiter_only = x).map_or_else(|| want("a boolean"), Ok),
+                "hidden" => b(v).map(|x| hidden = x).map_or_else(|| want("a boolean"), Ok),
+                "secondary" => b(v).map(|x| secondary = x).map_or_else(|| want("a boolean"), Ok),
+                "isreplicaset" => b(v).map(|x| is_rs = x).map_or_else(|| want("a boolean"), Ok),
+                "isWritablePrimary" => {
+                    b(v).map(|x| primary = x).map_or_else(|| want("a boolean"), Ok)
                 }
-                "topologyVersion" => {
-                    let good = crate::wire::topology_version_ok(v);
-                    d.topology_version = good;
-                    good
+                "iscryptd" | "helloOk" | "passive" | "readOnly" => {
+                    b(v).map(|_| ()).map_or_else(|| want("a boolean"), Ok)
                 }
+                "ismaster" => b(v).map(|x| primary = x).map_or_else(
+                    || {
+                        Err(format!(
+                            "expected legacy hello to be a boolean but it's a BSON {}",
+                            type_name(v)
+                        ))
+                    },
+                    Ok,
+                ),
                 "electionId" => match v {
                     Bson::ObjectId(o) => {
                         d.election_id = *o;
-                        true
+                        Ok(())
                     }
-                    _ => false,
+                    _ => want("a objectID"),
                 },
-                "hidden" => b(v).map(|x| hidden = x).is_some(),
-                "hosts" => strings(v).map(|x| hosts = x).is_some(),
-                "isWritablePrimary" | "ismaster" => b(v).map(|x| primary = x).is_some(),
-                "isreplicaset" => b(v).map(|x| is_rs = x).is_some(),
+                // A serviceId of another type is recorded but does not stop the parse.
+                "serviceId" => {
+                    d.service_id = true;
+                    if !matches!(v, Bson::ObjectId(_)) {
+                        d.last_error = Some(LastError::Go(format!(
+                            "expected 'serviceId' to be an ObjectId but it's a BSON {}",
+                            type_name(v)
+                        )));
+                    }
+                    Ok(())
+                }
+                "topologyVersion" => match v {
+                    Bson::Document(tv) => {
+                        let mut r = Ok(());
+                        for (tk, x) in &tv.0 {
+                            match (tk.as_slice(), x) {
+                                (b"processId", Bson::ObjectId(_)) | (b"counter", Bson::Int64(_)) => {}
+                                (b"processId", x) => {
+                                    r = Err(format!(
+                                        "expected 'processId' to be a objectID but it's a BSON {}",
+                                        type_name(x)
+                                    ));
+                                    break;
+                                }
+                                (b"counter", x) => {
+                                    r = Err(format!(
+                                        "expected 'counter' to be an int64 but it's a BSON {}",
+                                        type_name(x)
+                                    ));
+                                    break;
+                                }
+                                _ => {}
+                            }
+                        }
+                        if r.is_ok() {
+                            d.topology_version = crate::wire::topology_version_of(v);
+                        }
+                        r
+                    }
+                    _ => want("a document"),
+                },
                 "lastWrite" => match v {
                     Bson::Document(lw) => match lw.get("lastWriteDate") {
-                        None => true,
+                        None => Ok(()),
                         Some(Bson::DateTime(ms)) => {
                             d.last_write_ms = Some(*ms);
-                            true
+                            Ok(())
                         }
-                        Some(_) => false,
+                        Some(x) => Err(format!(
+                            "expected 'lastWriteDate' to be a datetime but it's a BSON {}",
+                            type_name(x)
+                        )),
                     },
-                    _ => false,
+                    _ => want("a document"),
                 },
                 "logicalSessionTimeoutMinutes" => as_i64(v)
                     .map(|x| d.session_timeout_minutes = Some(x))
-                    .is_some(),
-                "me" => s(v).map(|x| d.canonical_addr = canonicalize(&x)).is_some(),
-                "maxWireVersion" => as_i64(v)
-                    .and_then(|x| i32::try_from(x).ok())
-                    .map(|x| maxw = x)
-                    .is_some(),
-                "minWireVersion" => as_i64(v)
-                    .and_then(|x| i32::try_from(x).ok())
-                    .map(|x| minw = x)
-                    .is_some(),
-                "msg" => s(v).map(|x| msg = x).is_some(),
-                "ok" => match as_i64(v) {
-                    Some(1) => true,
-                    Some(_) => {
-                        d.last_error = Some(LastError::Go("not ok".into()));
-                        return d;
-                    }
-                    None => false,
+                    .map_or_else(|| want("an integer"), Ok),
+                "maxBsonObjectSize" | "maxMessageSizeBytes" | "maxWriteBatchSize" => {
+                    as_i64(v).map(|_| ()).map_or_else(|| want("an integer"), Ok)
+                }
+                "me" => s(v)
+                    .map(|x| d.canonical_addr = canonicalize(&x))
+                    .map_or_else(|| want("a string"), Ok),
+                "maxWireVersion" => as_i32(v).map(|x| maxw = x).map_or_else(|| want("an integer"), Ok),
+                "minWireVersion" => as_i32(v).map(|x| minw = x).map_or_else(|| want("an integer"), Ok),
+                "msg" => s(v).map(|x| msg = x).map_or_else(|| want("a string"), Ok),
+                "ok" => match as_i32(v) {
+                    Some(1) => Ok(()),
+                    Some(_) => Err("not ok".to_string()),
+                    None => want("a boolean"),
                 },
-                "passives" => strings(v).map(|x| passives = x).is_some(),
-                "setName" => s(v).map(|x| d.set_name = x).is_some(),
-                "setVersion" => as_i64(v).map(|x| d.set_version = x as u32).is_some(),
-                "secondary" => b(v).map(|x| secondary = x).is_some(),
+                "primary" => s(v).map(|x| d.primary = x).map_or_else(|| want("a string"), Ok),
+                "setName" => s(v).map(|x| d.set_name = x).map_or_else(|| want("a string"), Ok),
+                "setVersion" => as_i64(v)
+                    .map(|x| d.set_version = x as u32)
+                    .map_or_else(|| want("an integer"), Ok),
+                // decodeStringMap; the map's order is Go's random map order, printed sorted
+                // here (D8).
                 "tags" => match v {
                     Bson::Document(t) => {
                         let mut tags = Vec::new();
-                        let mut good = true;
+                        let mut r = Ok(());
                         for (tk, tv) in &t.0 {
-                            match (String::from_utf8(tk.clone()), s(tv)) {
-                                (Ok(k), Some(v)) => {
+                            match s(tv) {
+                                Some(val) => {
+                                    let k = crate::bson::utf8(tk, "a tag name").unwrap_or_default();
                                     tags.retain(|(k2, _): &(String, String)| *k2 != k);
-                                    tags.push((k, v));
+                                    tags.push((k, val));
                                 }
-                                _ => good = false,
+                                None => {
+                                    r = Err(format!(
+                                        "expected 'tags' to be a document of strings, but found a BSON {}",
+                                        type_name(tv)
+                                    ));
+                                    break;
+                                }
                             }
                         }
-                        d.tags = tags;
-                        good
+                        if r.is_ok() {
+                            d.tags = tags;
+                        }
+                        r
                     }
-                    _ => false,
+                    _ => want("a document"),
                 },
-                _ => true,
+                _ => Ok(()),
             };
-            if !ok {
-                d.last_error = odd(&key);
+            if let Err(e) = r {
+                d.last_error = Some(LastError::Go(e));
                 return d;
             }
         }
         for h in hosts.iter().chain(&passives).chain(&arbiters) {
             d.members.push(canonicalize(h));
         }
+        d.hosts = hosts;
+        d.passives = passives;
+        d.arbiters = arbiters;
         d.kind = if is_rs {
             ServerKind::RsGhost
         } else if !d.set_name.is_empty() {
@@ -323,18 +428,14 @@ impl ServerDesc {
         d
     }
 
-    /// `Server.String()`; a server whose text Go prints in a varying order or whose last
-    /// error is not reproduced makes the text Unsupported.
+    /// `Server.String()`. Go builds the tag set from a map (random order); the port
+    /// prints it sorted by name, one of Go's orders (D8).
     fn text(&self) -> Result<String> {
         let mut s = format!("Addr: {}, Type: {}", self.addr, self.kind.name());
         if !self.tags.is_empty() {
-            if self.tags.len() > 1 {
-                return Err(Error::Unsupported(
-                    "a server with several tags in an error text (Go prints them in map order)"
-                        .into(),
-                ));
-            }
-            let tags: Vec<String> = self.tags.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let mut tags: Vec<String> =
+                self.tags.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            tags.sort();
             s.push_str(&format!(", Tag sets: {}", tags.join(",")));
         }
         if let Some(rtt) = self.average_rtt {
@@ -343,7 +444,7 @@ impl ServerDesc {
         match &self.last_error {
             None => {}
             Some(LastError::Go(e)) => s.push_str(&format!(", Last error: {e}")),
-            Some(LastError::Unsupported(e)) => return Err(Error::Unsupported(e.clone())),
+            Some(LastError::Abort(e)) => return Err(Error::Unsupported(e.clone())),
         }
         Ok(s)
     }
@@ -637,11 +738,16 @@ impl TopologyDesc {
     }
 }
 
-/// A server selector: `CompositeSelector([ReadPrefSelector(rp), LatencySelector(t)])`.
+/// A server selector: `CompositeSelector([ReadPrefSelector(rp), LatencySelector(t)])`,
+/// wrapped like `opServerSelector` with the server a retry deprioritizes.
 #[derive(Debug, Clone)]
 pub struct Selector {
     pub read_pref: ReadPref,
     pub latency: Duration,
+    /// `filterDeprioritizedServers`: the failed server of a retry in a sharded cluster (its
+    /// connection's description); a candidate at its address that equals it is left out
+    /// unless that leaves none.
+    pub deprioritized: Option<ServerDesc>,
 }
 
 fn by_kind(c: Vec<&ServerDesc>, k: ServerKind) -> Vec<&ServerDesc> {
@@ -689,7 +795,16 @@ impl Selector {
             TopologyKind::LoadBalanced => allowed,
             TopologyKind::Unknown => Vec::new(),
         };
-        Ok(self.latency(candidates))
+        let selected = self.latency(candidates);
+        let Some(dp) = &self.deprioritized else {
+            return Ok(selected);
+        };
+        let allowed: Vec<&ServerDesc> = selected
+            .iter()
+            .copied()
+            .filter(|c| c.addr != dp.addr || !dp.equal(c))
+            .collect();
+        Ok(if allowed.is_empty() { selected } else { allowed })
     }
 
     fn secondaries<'a>(&self, c: &[&'a ServerDesc]) -> Vec<&'a ServerDesc> {
@@ -832,9 +947,17 @@ pub fn check(addr: &str, o: &CheckOptions) -> CheckResult {
         Err(e) => return fail(e),
     };
     let start = Instant::now();
+    // unwrapConnectionError: the handshake's error itself. The hello operation's errors are
+    // driver.Errors: a network error ` <text>: <text>`, a server error `(Name) msg`.
     let reply = match conn.legacy_command(&hello) {
         Ok(r) => r,
+        Err(Error::Go(t)) if conn.network_error => return fail(Error::Go(format!(" {t}: {t}"))),
         Err(e) => return fail(e),
+    };
+    let reply = match wire::check_ok(reply.clone()) {
+        Ok(_) => reply,
+        Err(e) if e.code_name.is_empty() => return fail(Error::Go(format!(" {}", e.message))),
+        Err(e) => return fail(Error::Go(format!("({}) {}", e.code_name, e.message))),
     };
     let rtt = i64::try_from(start.elapsed().as_nanos()).unwrap_or(i64::MAX);
     let mut d = ServerDesc::from_hello(addr, &reply);
@@ -1033,17 +1156,12 @@ impl Topology {
             if !suitable.is_empty() {
                 return Ok(pick(&suitable).clone());
             }
-            // Every server's last check failed in a way whose Go text is not reproduced:
-            // whatever Go prints at the timeout is not reproduced either, so decline now
-            // instead of waiting for it.
-            if !self.desc.servers.is_empty()
-                && self.desc.servers.iter().all(|s| {
-                    matches!(s.last_error, Some(LastError::Unsupported(_)))
-                        && !self.in_flight.contains_key(&s.addr)
-                })
-                && let Some(Some(LastError::Unsupported(u))) =
-                    self.desc.servers.first().map(|s| s.last_error.clone())
-            {
+            // A check ended in another crate's Unsupported answer or a recorded Go crash:
+            // passed on at once.
+            if let Some(u) = self.desc.servers.iter().find_map(|s| match &s.last_error {
+                Some(LastError::Abort(u)) => Some(u.clone()),
+                _ => None,
+            }) {
                 return Err(Error::Unsupported(u));
             }
             // No suitable server: ask the monitors for an immediate check, then wait for
@@ -1098,11 +1216,22 @@ impl Topology {
 
     /// Mark a server Unknown after a failed application connection (SDAM error handling).
     pub fn mark_unknown(&mut self, addr: &str, err: LastError) {
+        self.mark_unknown_tv(addr, err, None);
+    }
+
+    /// `NewServerFromError(addr, err, topologyVersion)` applied to the topology.
+    pub fn mark_unknown_tv(
+        &mut self,
+        addr: &str,
+        err: LastError,
+        tv: Option<crate::wire::TopologyVersion>,
+    ) {
         // Server.updateDescription does nothing in load balanced mode.
         if self.desc.kind == TopologyKind::LoadBalanced {
             return;
         }
         let mut d = ServerDesc::unknown(addr, Some(err));
+        d.topology_version = tv;
         d.canonical_addr = String::new();
         self.desc.apply(d);
     }

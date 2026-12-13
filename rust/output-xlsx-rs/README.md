@@ -37,8 +37,14 @@ unicode-normalization; `gosys` and `godiag` from `rust/crates`).
   Go prints the errors on stdout and writes a truncated workbook (exit 0) where the port
   writes the whole one.
 
-Kept from Go (ADR-015): the copy `$TMPDIR/tbls.xlsx<random>` left behind on every run.
-Removing it needs the user's approval.
+- Go leaves a copy of the workbook, `$TMPDIR/tbls.xlsx<random>` (0600), behind on every
+  run. The port creates and writes it the same way (so the same failures happen: a missing
+  or full temporary directory) and removes it at once: a deliberate deviation for privacy
+  (the copy holds the schema; ADR-019 style, ADR-028 addendum). Test: `lib.rs`
+  `temp_files_like_go` (`assert!(!p.exists())`).
+
+No fallback to Go: `Error::Unsupported` only carries Go's crashes (D7: a temporary copy
+that cannot be created, Go's nil `*os.File`; a nil trigger).
 
 ## Example
 

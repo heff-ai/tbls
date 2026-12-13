@@ -191,6 +191,8 @@ impl Bigquery {
             None => api::default_endpoint(&universe)?,
         };
         let client_cert = auth.transport_plan().client_cert.clone();
+        let s2a = auth.transport_plan().s2a.clone();
+        let env_for_s2a = auth.ctx().env.clone();
         // detect.ProjectID: only the sentinel triggers detection.
         let project_id = if project_id == DETECT_PROJECT_ID {
             detect_project_id(&ctx)?
@@ -205,6 +207,9 @@ impl Bigquery {
         api.log = log;
         if let Some(c) = client_cert {
             api.set_client_cert(&c);
+        }
+        if let Some(p) = s2a {
+            api.set_s2a(p, env_for_s2a);
         }
         Ok(Bigquery {
             api,
