@@ -26,3 +26,8 @@ schema-rs = { path = "../schema-rs" }
 # so every root that builds output-gviz-rs carries it.
 [patch.crates-io]
 graphviz-pure-core = { path = "../vendor/graphviz-pure-core-1.2.0" }
+
+# The standalone release binary (no Go original behind it): symbols stripped, as Go's
+# goreleaser builds use `-s -w`.
+[profile.release]
+strip = "symbols"

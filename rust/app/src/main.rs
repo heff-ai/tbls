@@ -1,4 +1,3 @@
-mod original;
 mod units;
 
 use std::process::ExitCode;
@@ -44,6 +43,5 @@ fn main() -> ExitCode {
 /// pflag parsing, help, completion, external `tbls-<name>` subcommands and every error cobra
 /// prints), so no pre-parser is needed. There is no original to fall back to.
 fn run() -> ExitCode {
-    original::report_fallbacks();
     units::dispatch()
 }
