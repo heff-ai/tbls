@@ -111,6 +111,57 @@ pub struct Config {
     pub get_client_certificate: bool,
     /// `VerifyPeerCertificate` (gosnowflake's OCSP and CRL checks).
     pub verify_peer_certificate: Option<VerifyPeerCertificate>,
+    /// `KeyLogWriter`: receives the connection's secrets in NSS key log form (go-mssqldb's
+    /// `tls-unique` channel binding for `epa enabled` reads the TLS 1.2 master secret).
+    pub key_log_writer: Option<KeyLogWriter>,
+}
+
+/// `tls.Config.KeyLogWriter`: called as crypto/tls writes NSS key log lines, with the label,
+/// the ClientHello random and the secret: `CLIENT_RANDOM` and the master secret for TLS
+/// 1.0-1.2, `CLIENT_HANDSHAKE_TRAFFIC_SECRET`, `SERVER_HANDSHAKE_TRAFFIC_SECRET`,
+/// `CLIENT_TRAFFIC_SECRET_0` and `SERVER_TRAFFIC_SECRET_0` for TLS 1.3. The secrets are keys:
+/// for a key log the caller asked for and nothing else. [`KeyLogWriter::nss_line`] formats
+/// Go's line.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct KeyLogWriter(pub Arc<dyn Fn(&str, &[u8], &[u8]) + Send + Sync>);
+
+impl std::fmt::Debug for KeyLogWriter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("KeyLogWriter(..)")
+    }
+}
+
+impl KeyLogWriter {
+    /// crypto/tls's line: `<label> <client random hex> <secret hex>\n`.
+    pub fn nss_line(label: &str, client_random: &[u8], secret: &[u8]) -> String {
+        let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+        format!("{label} {} {}\n", hex(client_random), hex(secret))
+    }
+
+    /// Go's labels only (rustls also logs `EXPORTER_SECRET`, which crypto/tls does not).
+    pub(crate) fn log(&self, label: &str, client_random: &[u8], secret: &[u8]) {
+        if matches!(
+            label,
+            "CLIENT_RANDOM"
+                | "CLIENT_HANDSHAKE_TRAFFIC_SECRET"
+                | "SERVER_HANDSHAKE_TRAFFIC_SECRET"
+                | "CLIENT_TRAFFIC_SECRET_0"
+                | "SERVER_TRAFFIC_SECRET_0"
+        ) {
+            (self.0)(label, client_random, secret);
+        }
+    }
+}
+
+impl rustls::KeyLog for KeyLogWriter {
+    fn log(&self, label: &str, client_random: &[u8], secret: &[u8]) {
+        KeyLogWriter::log(self, label, client_random, secret);
+    }
+
+    fn will_log(&self, _label: &str) -> bool {
+        true
+    }
 }
 
 /// `tls.Config.VerifyPeerCertificate`: called after Go's verification (and the public key
@@ -1035,6 +1086,9 @@ fn build_rustls(
         always_first: cfg.get_client_certificate,
     }));
     rc.resumption = Resumption::disabled();
+    if let Some(w) = &cfg.key_log_writer {
+        rc.key_log = Arc::new(w.clone());
+    }
     rc.enable_sni = true;
     rc.alpn_protocols = cfg
         .next_protos
@@ -1166,6 +1220,9 @@ struct RustlsConn<S: Socket> {
     /// A sticky read error (Go's `c.in.err`).
     read_err: Option<Error>,
     eof: bool,
+    /// The handshake failed because the server shares no cipher suite or version with
+    /// rustls' offer (ADR-031 point 1: a second connection with Go's full offer may follow).
+    negotiation_failed: bool,
 }
 
 impl<S: Socket> std::fmt::Debug for RustlsConn<S> {
@@ -1275,6 +1332,8 @@ impl<S: Socket> RustlsConn<S> {
             }
         }
         if let Err(e) = self.tls.process_new_packets() {
+            self.negotiation_failed |=
+                legacy::negotiation_failure(&e, self.tls.protocol_version().is_some());
             // Flush any alert rustls queued, as Go sends one.
             let _ = self.write_out();
             return Err(HandshakeError {
@@ -1420,21 +1479,86 @@ pub fn client<S: Socket>(conn: S, cfg: &Config) -> Result<Conn<S>> {
 
 /// [`client`] with the record header of a `RecordHeaderError` and an optional handshake
 /// deadline (Go's `HandshakeContext` with a context deadline: `context deadline exceeded`).
+///
+/// Without a way to open a second connection, a server that rejects rustls' offer for lack of
+/// a shared cipher suite (a TLS 1.2 server with only CBC suites, which Go's ClientHello also
+/// offers) gets the rustls error; [`client_redial`] retries such a handshake (ADR-031).
 pub fn client_detailed<S: Socket>(
     conn: S,
     cfg: &Config,
     deadline: Option<Instant>,
 ) -> std::result::Result<Conn<S>, HandshakeError> {
+    client_redial(conn, cfg, deadline, &mut |_| None)
+}
+
+/// [`client_detailed`] that may make a second connection (ADR-031 point 1, the user's
+/// qualified decision of 2026-12-13): rustls stays the engine of the first handshake. Only
+/// when it fails because the server shares no cipher suite or protocol version with rustls'
+/// offer (the server's `handshake_failure`, `insufficient_security` or `protocol_version`
+/// alert in answer to the ClientHello, before any ServerHello; a ServerHello with a version
+/// or suite rustls did not offer) and Go's ClientHello offers more (CBC suites: outside FIPS
+/// 140-3 mode, with TLS 1.2 allowed) is `redial` called for a new socket, on which tlskit
+/// sends Go's ClientHello for the same configuration: the same versions (TLS 1.0/1.1 only when
+/// `min_version` permits them, as Go), roots, server name, ALPN, client certificates and
+/// verification. Certificate, host name, authentication and every other failure are returned
+/// as they are, without a second connection. `redial` gets the first attempt's error and
+/// returns `None` to keep it (no retry), or the new socket (or the error opening it, which is
+/// returned).
+pub fn client_redial<S: Socket>(
+    conn: S,
+    cfg: &Config,
+    deadline: Option<Instant>,
+    redial: &mut dyn FnMut(&HandshakeError) -> Option<Result<S>>,
+) -> std::result::Result<Conn<S>, HandshakeError> {
+    if legacy::wanted(cfg) {
+        return legacy::client_detailed(conn, cfg, deadline);
+    }
+    match rustls_client(conn, cfg, deadline) {
+        Ok(c) => Ok(c),
+        Err((h, negotiation)) => {
+            if !negotiation || !legacy::retry_permitted(cfg) {
+                return Err(h);
+            }
+            match redial(&h) {
+                None => Err(h),
+                Some(Ok(sock)) => legacy::client_detailed(sock, cfg, deadline),
+                Some(Err(error)) => Err(HandshakeError {
+                    error,
+                    record_header: None,
+                }),
+            }
+        }
+    }
+}
+
+/// The second connection of [`client_redial`] for callers that open it themselves (a driver
+/// whose TLS starts after its own protocol preamble): tlskit with Go's ClientHello for `cfg`.
+/// Use it only after a first handshake failed as [`negotiation_failure`] says, and when
+/// [`retry_permitted`] holds.
+pub fn client_tlskit<S: Socket>(
+    conn: S,
+    cfg: &Config,
+    deadline: Option<Instant>,
+) -> std::result::Result<Conn<S>, HandshakeError> {
+    legacy::client_detailed(conn, cfg, deadline)
+}
+
+pub use legacy::{negotiation_failure, retry_permitted};
+
+/// The rustls handshake; the flag tells whether it failed for lack of a shared cipher suite or
+/// version ([`client_redial`]).
+fn rustls_client<S: Socket>(
+    conn: S,
+    cfg: &Config,
+    deadline: Option<Instant>,
+) -> std::result::Result<Conn<S>, (HandshakeError, bool)> {
     let he = |error| HandshakeError {
         error,
         record_header: None,
     };
-    if legacy::wanted(cfg) {
-        return legacy::client_detailed(conn, cfg, deadline);
-    }
-    let (rc, verifier, name) = build_rustls(cfg).map_err(he)?;
+    let (rc, verifier, name) = build_rustls(cfg).map_err(|e| (he(e), false))?;
     let tls = rustls::ClientConnection::new(Arc::new(rc), name)
-        .map_err(|e| he(Error::Go(format!("tls: {e}"))))?;
+        .map_err(|e| (he(Error::Go(format!("tls: {e}"))), false))?;
     let mut c = RustlsConn {
         rec: Records {
             sock: conn,
@@ -1444,11 +1568,12 @@ pub fn client_detailed<S: Socket>(
         verifier,
         read_err: None,
         eof: false,
+        negotiation_failed: false,
     };
     if let Some(d) = deadline {
         let left = d.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            return Err(he(Error::Go("context deadline exceeded".into())));
+            return Err((he(Error::Go("context deadline exceeded".into())), false));
         }
         let _ = c.rec.sock.set_read_timeout(Some(left));
         let _ = c.rec.sock.set_write_timeout(Some(left));
@@ -1465,9 +1590,13 @@ pub fn client_detailed<S: Socket>(
                 && Instant::now() >= d
             {
                 // The context's watcher closed the connection; Go returns ctx.Err().
-                h = he(Error::Go("context deadline exceeded".into()));
+                return Err((he(Error::Go("context deadline exceeded".into())), false));
             }
-            Err(h)
+            if c.negotiation_failed {
+                // The retry's outcome (Go's ClientHello) decides the error, not rustls'.
+                h.record_header = None;
+            }
+            Err((h, c.negotiation_failed))
         }
     }
 }
@@ -1490,7 +1619,24 @@ pub fn dial(
     if cfg.server_name.is_empty() {
         cfg.server_name = addr.get(..colon).unwrap_or_default().to_string();
     }
-    client_detailed(TcpConn::new(raw), &cfg, deadline).map_err(|h| h.error)
+    // A second connection to the same address when rustls and the server share no cipher
+    // suite (ADR-031), within the same deadline.
+    let mut redial = |_: &HandshakeError| {
+        let timeout = deadline.map(|d| d.saturating_duration_since(Instant::now()));
+        if timeout.is_some_and(|t| t.is_zero()) {
+            return Some(Err(Error::Go("context deadline exceeded".into())));
+        }
+        Some(
+            gonet::Dialer {
+                timeout,
+                ..gonet::Dialer::default()
+            }
+            .dial(network, addr)
+            .map(TcpConn::new)
+            .map_err(Error::from),
+        )
+    };
+    client_redial(TcpConn::new(raw), &cfg, deadline, &mut redial).map_err(|h| h.error)
 }
 
 #[cfg(test)]

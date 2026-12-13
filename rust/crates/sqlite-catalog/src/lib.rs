@@ -81,6 +81,7 @@ mod parser;
 mod resolve;
 mod scan;
 mod schema;
+mod sqlhash;
 pub mod text;
 mod token;
 mod vtab;
@@ -253,6 +254,8 @@ pub struct Database {
     n_pages: u32,
     /// `PRAGMA database_list`'s file of main (the full path; empty in memory).
     file: String,
+    /// The `pragma_*` modules this connection registered so far (first use first).
+    modules: Vec<String>,
 }
 
 /// What module constructors read while the schema loads: rows of ordinary tables, and the
@@ -263,6 +266,8 @@ struct PagerRows<'a> {
     vtabs: std::cell::RefCell<HashMap<String, Result<Vec<Column>>>>,
     /// Virtual tables being connected (a module reading its own content table).
     busy: std::cell::RefCell<Vec<String>>,
+    /// The `pragma_*` modules registered so far (`sqlite3PragmaVtabRegister`).
+    pragma_modules: std::cell::RefCell<Vec<String>>,
 }
 
 impl PagerRows<'_> {
@@ -307,9 +312,159 @@ impl eval::Source for PagerRows<'_> {
     fn table_rows(&self, t: &Table) -> Result<Vec<(i64, Vec<Value>)>> {
         vtab::RowReader::rows(self, t)
     }
+
+    /// `pragmaVtabFilter`: `PRAGMA [schema.]name[=arg]` run on this connection.
+    fn pragma_rows(
+        &self,
+        schema: Option<&str>,
+        name: &str,
+        arg: Option<&str>,
+    ) -> Result<Vec<Vec<Value>>> {
+        {
+            let m = format!("pragma_{}", name.to_ascii_lowercase());
+            let mut reg = self.pragma_modules.borrow_mut();
+            if !reg.contains(&m) {
+                reg.push(m);
+            }
+        }
+        let main = schema.is_none_or(|s| s.eq_ignore_ascii_case("main"));
+        if name.eq_ignore_ascii_case("foreign_key_check") && main {
+            return self.foreign_key_check(arg);
+        }
+        // Every virtual table's columns (as sqlite3_prepare connects them on demand).
+        for t in &self.schema.tables {
+            if matches!(t.kind, TabKind::Virtual { .. }) {
+                let _ = self.connect(t);
+            }
+        }
+        let (header, n_pages, file) = {
+            let mut p = self.pager.borrow_mut();
+            let n_pages = p.n_pages;
+            let header = if n_pages > 0 {
+                p.page(1)?.get(..100).map(<[u8]>::to_vec).unwrap_or_default()
+            } else {
+                vec![0; 100]
+            };
+            (header, n_pages, p.file_name.clone())
+        };
+        let db = Database {
+            master: Vec::new(),
+            schema: self.schema.clone(),
+            vtabs: self.vtabs.borrow().clone(),
+            views: std::sync::Mutex::new(resolve::ViewCache::new(true)),
+            header,
+            n_pages,
+            file,
+            modules: self.pragma_modules.borrow().clone(),
+        };
+        let q = |s: &str| format!("'{}'", s.replace('\'', "''"));
+        Ok(db
+            .pragma(schema.map(q).as_deref(), name, arg)?
+            .rows)
+    }
 }
 
 impl PagerRows<'_> {
+    /// `PRAGMA foreign_key_check[=table]` (pragma.c): for each table in the schema hash's
+    /// order (or the named one), each row and each foreign key (`pFKey` order), a row
+    /// `(table, rowid, parent, fkid)` when the child key has no NULL and no parent row
+    /// matches (parent rowid through `OP_SeekRowid`, else the parent key's index with its
+    /// affinity and collations; a missing parent table matches nothing).
+    fn foreign_key_check(&self, arg: Option<&str>) -> Result<Vec<Vec<Value>>> {
+        use eval::value::{V, apply_affinity, mem_compare};
+        let tables: Vec<&Table> = match arg {
+            Some(a) => match self.schema.find_table(a) {
+                Some(t) => vec![&**t],
+                None => return Err(Error::Sqlite(format!("no such table: {a}"))),
+            },
+            None => {
+                let mut keys = vec!["sqlite_master"];
+                keys.extend(self.schema.tables.iter().map(|t| t.name.as_str()));
+                sqlhash::order(&keys)
+                    .into_iter()
+                    .filter_map(|k| self.schema.find_table(k))
+                    .map(|t| &**t)
+                    .collect()
+            }
+        };
+        let mut out = Vec::new();
+        for t in tables {
+            if !matches!(t.kind, TabKind::Ordinary) || t.fks.is_empty() {
+                continue;
+            }
+            let mut lookups: Vec<Option<FkLookup>> = Vec::new();
+            for fk in &t.fks {
+                match self.schema.find_table(&fk.to) {
+                    None => lookups.push(None),
+                    Some(p) => lookups.push(Some(fk_locate_index(t, p, fk)?)),
+                }
+            }
+            let rows = vtab::RowReader::rows(self, t)?;
+            let mut parent_rows: HashMap<String, Vec<(i64, Vec<Value>)>> = HashMap::new();
+            for (rowid, vals) in &rows {
+                for (i, (fk, lk)) in t.fks.iter().zip(&lookups).enumerate() {
+                    let child: Vec<V> = fk
+                        .cols
+                        .iter()
+                        .map(|(from, _)| vals.get(*from).map(V::from_value).unwrap_or(V::Null))
+                        .collect();
+                    if child.iter().any(V::is_null) {
+                        continue;
+                    }
+                    let found = match lk {
+                        None => false,
+                        Some(FkLookup::Rowid(p)) => {
+                            let v = apply_affinity(child.first().cloned().unwrap_or(V::Null), schema::AFF_NUMERIC);
+                            match v {
+                                V::Int(key) => {
+                                    if !parent_rows.contains_key(&p.name) {
+                                        parent_rows.insert(p.name.clone(), vtab::RowReader::rows(self, p)?);
+                                    }
+                                    parent_rows
+                                        .get(&p.name)
+                                        .is_some_and(|r| r.iter().any(|(id, _)| *id == key))
+                                }
+                                _ => false,
+                            }
+                        }
+                        Some(FkLookup::Key(p, cols)) => {
+                            if !parent_rows.contains_key(&p.name) {
+                                parent_rows.insert(p.name.clone(), vtab::RowReader::rows(self, p)?);
+                            }
+                            let keyed: Vec<V> = child
+                                .iter()
+                                .zip(cols)
+                                .map(|(v, (_, aff, _))| apply_affinity(v.clone(), *aff))
+                                .collect();
+                            parent_rows.get(&p.name).is_some_and(|r| {
+                                r.iter().any(|(_, pv)| {
+                                    keyed.iter().zip(cols).all(|(k, (pc, _, coll))| {
+                                        let x = pv.get(*pc).map(V::from_value).unwrap_or(V::Null);
+                                        !x.is_null()
+                                            && mem_compare(k, &x, *coll) == std::cmp::Ordering::Equal
+                                    })
+                                })
+                            })
+                        }
+                    };
+                    if !found {
+                        out.push(vec![
+                            Value::Text(t.name.clone()),
+                            if t.without_rowid {
+                                Value::Null
+                            } else {
+                                Value::Integer(*rowid)
+                            },
+                            Value::Text(fk.to.clone()),
+                            Value::Integer(i64::try_from(i).unwrap_or(0)),
+                        ]);
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// Connect the virtual tables a view's statement refers to (SQLite connects them while it
     /// prepares the statement), following views, subqueries and CTE bodies.
     fn connect_referenced(
@@ -572,6 +727,7 @@ impl Database {
         for _ in 0..3 {
             let (db, fingerprint, empty) = on_deep_stack(|| {
                 let mut pager = Pager::open(path, opts)?;
+                pager.file_name = text::from_go_bytes(&path_bytes(path)).into_owned();
                 let db = Database::load(&mut pager)?;
                 Ok((db, pager.fingerprint.clone(), pager.n_pages == 0))
             })?;
@@ -623,6 +779,7 @@ impl Database {
                 schema: &schema,
                 vtabs: std::cell::RefCell::new(HashMap::new()),
                 busy: std::cell::RefCell::new(Vec::new()),
+                pragma_modules: std::cell::RefCell::new(Vec::new()),
             };
             for t in &schema.tables {
                 if matches!(t.kind, TabKind::Virtual { .. }) {
@@ -657,6 +814,7 @@ impl Database {
                 schema: &schema,
                 vtabs: std::cell::RefCell::new(HashMap::new()),
                 busy: std::cell::RefCell::new(Vec::new()),
+                pragma_modules: std::cell::RefCell::new(Vec::new()),
             };
             for t in &schema.tables {
                 if matches!(t.kind, TabKind::Virtual { .. }) {
@@ -682,6 +840,7 @@ impl Database {
             header,
             n_pages,
             file: String::new(),
+            modules: Vec::new(),
         })
     }
 
@@ -1180,8 +1339,52 @@ impl Database {
             }
             return Ok(Rows::new(&cols, rows));
         }
-        if arg.is_some() || temp {
-            return not_here();
+        // The pragma table-valued functions that take an argument (PragFlg_Result1) and the
+        // temp schema (a connection's temp database is empty until something is created in
+        // it).
+        if let Some(a) = arg {
+            return match name {
+                "table_list" => {
+                    let all = self.other_pragma(false, name, None)?;
+                    let rows = all
+                        .rows
+                        .into_iter()
+                        .filter(|r| {
+                            matches!(r.get(1), Some(Value::Text(n)) if n.eq_ignore_ascii_case(a))
+                                && (!temp || matches!(r.first(), Some(Value::Text(d)) if d == "temp"))
+                        })
+                        .collect();
+                    Ok(Rows::new(&all.columns.iter().map(String::as_str).collect::<Vec<_>>(), rows))
+                }
+                "integrity_check" | "quick_check" => {
+                    if !temp && self.locate(a).is_none_table() {
+                        return Err(Error::Sqlite(format!("no such table: {a}")));
+                    }
+                    one(name, Value::Text("ok".into()))
+                }
+                "foreign_key_check" => {
+                    if temp || self.schema.find_table(a).is_none() {
+                        return Err(Error::Sqlite(format!("no such table: {a}")));
+                    }
+                    Ok(Rows::new(&["table", "rowid", "parent", "fkid"], Vec::new()))
+                }
+                // PRAGMA optimize runs ANALYZE, which cannot write while the statement that
+                // runs it is reading (go-sqlite3: the statement fails).
+                "optimize" => Err(Error::Sqlite("database table is locked".into())),
+                _ => not_here(),
+            };
+        }
+        if temp {
+            return match name {
+                "page_count" | "cache_size" | "synchronous" | "auto_vacuum" => int(name, 0),
+                "page_size" => int(name, 4096),
+                "cache_spill" => int(name, 2_048_000 / (4096 + PCACHE_EXTRA)),
+                "locking_mode" => one(name, Value::Text("exclusive".into())),
+                "journal_mode" => one(name, Value::Text("delete".into())),
+                "journal_size_limit" => int(name, -1),
+                "max_page_count" => int(name, 4_294_967_294),
+                _ => not_here(),
+            };
         }
         let enc = match h32(56) {
             2 => "UTF-16le",
@@ -1229,7 +1432,25 @@ impl Database {
             "data_version" => int(name, 1),
             "busy_timeout" => int("timeout", 5000),
             "cache_size" => int(name, -2000),
-            "synchronous" => int(name, 2),
+            // go-sqlite3 opens with `PRAGMA synchronous = NORMAL`.
+            "synchronous" => int(name, 1),
+            // sqlite3BtreeSetSpillSize(.., 0): the cache size in pages (`numberOfCachePages`
+            // of the default -2000 KiB).
+            "cache_spill" => {
+                let ps = self
+                    .header
+                    .get(16..18)
+                    .and_then(|b| <[u8; 2]>::try_from(b).ok())
+                    .map(|[a, b]| (i64::from(a) << 8) | (i64::from(b) << 16))
+                    .unwrap_or(0);
+                let ps = if ps == 0 { 4096 } else { ps };
+                int(name, 2_048_000 / (ps + PCACHE_EXTRA))
+            }
+            "integrity_check" | "quick_check" => one(name, Value::Text("ok".into())),
+            // Answered by the reader (it needs the rows); a snapshot without rows has no
+            // violations to report.
+            "foreign_key_check" => Ok(Rows::new(&["table", "rowid", "parent", "fkid"], Vec::new())),
+            "optimize" => Err(Error::Sqlite("database table is locked".into())),
             "temp_store"
             | "secure_delete"
             | "query_only"
@@ -1252,7 +1473,7 @@ impl Database {
             | "mmap_size"
             | "analysis_limit"
             | "threads" => int(name, 0),
-            "automatic_index" | "cache_spill" | "short_column_names" | "trusted_schema" => {
+            "automatic_index" | "short_column_names" | "trusted_schema" => {
                 int(name, 1)
             }
             "journal_size_limit" => int(name, -1),
@@ -1280,23 +1501,42 @@ impl Database {
                     .collect(),
             )),
             "table_list" => {
+                // The schema's table hash in iteration order (sqlite_master is its first
+                // entry); a view's column count is 0 until a statement expands it.
+                let mut keys = vec!["sqlite_master"];
+                keys.extend(self.schema.tables.iter().map(|t| t.name.as_str()));
                 let mut rows = Vec::new();
-                for t in &self.schema.tables {
+                for k in sqlhash::order(&keys) {
+                    if k == "sqlite_master" {
+                        rows.push(vec![
+                            Value::Text("main".into()),
+                            Value::Text("sqlite_schema".into()),
+                            Value::Text("table".into()),
+                            Value::Integer(5),
+                            Value::Integer(0),
+                            Value::Integer(0),
+                        ]);
+                        continue;
+                    }
+                    let Some(t) = self.schema.find_table(k) else {
+                        continue;
+                    };
                     let ty = match t.kind {
                         TabKind::Ordinary => "table",
                         TabKind::Virtual { .. } => "virtual",
                         _ => "view",
                     };
+                    let ncol = if ty == "view" { 0 } else { t.cols.len() };
                     rows.push(vec![
                         Value::Text("main".into()),
                         Value::Text(t.name.clone()),
                         Value::Text(ty.into()),
-                        Value::Integer(i64::try_from(t.cols.len()).unwrap_or(0)),
+                        Value::Integer(i64::try_from(ncol).unwrap_or(0)),
                         Value::Integer(i64::from(t.without_rowid)),
-                        Value::Integer(0),
+                        Value::Integer(i64::from(t.strict)),
                     ]);
                 }
-                for (db, n) in [("main", "sqlite_schema"), ("temp", "sqlite_temp_schema")] {
+                for (db, n) in [("temp", "sqlite_temp_schema")] {
                     rows.push(vec![
                         Value::Text(db.into()),
                         Value::Text(n.into()),
@@ -1318,21 +1558,26 @@ impl Database {
                 };
                 let names: Vec<&str> = match name {
                     "pragma_list" => vtab::pragma_names(),
-                    "module_list" => vec![
-                        "fts3",
-                        "fts3tokenize",
-                        "fts4",
-                        "fts4aux",
-                        "fts5",
-                        "fts5vocab",
-                        "json_each",
-                        "json_tree",
-                        "jsonb_each",
-                        "jsonb_tree",
-                        "rtree",
-                        "rtree_i32",
-                    ],
-                    _ => vec!["THREADSAFE=1"],
+                    // The connection's module hash in iteration order: the built-in modules
+                    // in registration order, the pragma modules registered so far and
+                    // pragma_module_list itself (observed with the Go build). The JSON
+                    // table-valued functions are not modules.
+                    "module_list" => {
+                        let mut keys: Vec<&str> = vec![
+                            "fts4aux",
+                            "fts3",
+                            "fts4",
+                            "fts3tokenize",
+                            "fts5",
+                            "fts5vocab",
+                            "rtree",
+                            "rtree_i32",
+                        ];
+                        keys.extend(self.modules.iter().map(String::as_str));
+                        keys.push("pragma_module_list");
+                        sqlhash::order(&keys)
+                    }
+                    _ => COMPILE_OPTIONS.to_vec(),
                 };
                 Ok(Rows::new(
                     &[col],
@@ -1401,6 +1646,143 @@ impl Database {
     }
 }
 
+/// `sqlite3FkLocateIndex`: the parent's rowid (an INTEGER PRIMARY KEY, or no parent columns
+/// with a rowid primary key) or a UNIQUE index without WHERE on exactly the parent columns
+/// (with the columns' default collations), else `foreign key mismatch`.
+fn fk_locate_index<'b>(
+    child: &Table,
+    parent: &'b Table,
+    fk: &schema::FKey,
+) -> Result<FkLookup<'b>> {
+    use eval::value::Coll;
+    let mismatch = || {
+        Error::Sqlite(format!(
+            "foreign key mismatch - \"{}\" referencing \"{}\"",
+            child.name, parent.name
+        ))
+    };
+    let n = fk.cols.len();
+    let named: Vec<Option<String>> = fk.cols.iter().map(|(_, c)| c.clone()).collect();
+    if n == 1 && parent.ipkey >= 0 {
+        let ipk = usize::try_from(parent.ipkey).unwrap_or(0);
+        match &named[0] {
+            None => return Ok(FkLookup::Rowid(parent)),
+            Some(c) if parent.cols.get(ipk).is_some_and(|pc| schema::stricmp(&pc.name, c)) => {
+                return Ok(FkLookup::Rowid(parent));
+            }
+            _ => {}
+        }
+    }
+    for ix in &parent.indexes {
+        if ix.cols.len() != n || ix.on_error == 0 || ix.partial {
+            continue;
+        }
+        if named.iter().all(Option::is_none) {
+            let mut map = Vec::with_capacity(n);
+            // No parent columns: the PRIMARY KEY index.
+            if ix.idx_type != schema::IDX_PK {
+                continue;
+            }
+            for (k, &c) in ix.cols.iter().enumerate() {
+                let c = usize::try_from(c).map_err(|_| mismatch())?;
+                let col = parent.cols.get(c).ok_or_else(mismatch)?;
+                map.push((c, col.affinity, Coll::from_name(ix.colls.get(k).map(String::as_str))));
+            }
+            return Ok(FkLookup::Key(parent, map));
+        } else {
+            let mut map = Vec::with_capacity(n);
+            let mut ok = true;
+            for (k, &c) in ix.cols.iter().enumerate() {
+                let Ok(c) = usize::try_from(c) else {
+                    ok = false;
+                    break;
+                };
+                let Some(col) = parent.cols.get(c) else {
+                    ok = false;
+                    break;
+                };
+                let dflt = col.coll.clone().unwrap_or_else(|| "BINARY".into());
+                if !ix.colls.get(k).is_some_and(|x| x.eq_ignore_ascii_case(&dflt)) {
+                    ok = false;
+                    break;
+                }
+                let Some(j) = named.iter().position(|nm| {
+                    nm.as_deref().is_some_and(|nm| schema::stricmp(nm, &col.name))
+                }) else {
+                    ok = false;
+                    break;
+                };
+                map.push((j, c, col.affinity, Coll::from_name(Some(&dflt))));
+            }
+            if !ok {
+                continue;
+            }
+            // Child column j compares with parent column c.
+            map.sort_by_key(|x| x.0);
+            let map = map.into_iter().map(|(_, c, a, coll)| (c, a, coll)).collect();
+            return Ok(FkLookup::Key(parent, map));
+        }
+    }
+    Err(mismatch())
+}
+
+enum FkLookup<'b> {
+    Rowid(&'b Table),
+    Key(&'b Table, Vec<(usize, u8, eval::value::Coll)>),
+}
+
+/// `PRAGMA compile_options` of the Go build (go-sqlite3 v1.14.53 as tbls is built).
+const COMPILE_OPTIONS: &[&str] = &[
+    "ATOMIC_INTRINSICS=1",
+    "COMPILER=gcc-13.3.0",
+    "DEFAULT_AUTOVACUUM",
+    "DEFAULT_CACHE_SIZE=-2000",
+    "DEFAULT_FILE_FORMAT=4",
+    "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+    "DEFAULT_MMAP_SIZE=0",
+    "DEFAULT_PAGE_SIZE=4096",
+    "DEFAULT_PCACHE_INITSZ=20",
+    "DEFAULT_RECURSIVE_TRIGGERS",
+    "DEFAULT_SECTOR_SIZE=4096",
+    "DEFAULT_SYNCHRONOUS=2",
+    "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+    "DEFAULT_WAL_SYNCHRONOUS=1",
+    "DEFAULT_WORKER_THREADS=0",
+    "DIRECT_OVERFLOW_READ",
+    "ENABLE_FTS3",
+    "ENABLE_FTS3_PARENTHESIS",
+    "ENABLE_FTS5",
+    "ENABLE_RTREE",
+    "ENABLE_UPDATE_DELETE_LIMIT",
+    "MALLOC_SOFT_LIMIT=1024",
+    "MAX_ATTACHED=10",
+    "MAX_COLUMN=2000",
+    "MAX_COMPOUND_SELECT=500",
+    "MAX_DEFAULT_PAGE_SIZE=8192",
+    "MAX_EXPR_DEPTH=1000",
+    "MAX_FUNCTION_ARG=1000",
+    "MAX_LENGTH=1000000000",
+    "MAX_LIKE_PATTERN_LENGTH=50000",
+    "MAX_MMAP_SIZE=0x7fff0000",
+    "MAX_PAGE_COUNT=0xfffffffe",
+    "MAX_PAGE_SIZE=65536",
+    "MAX_SCHEMA=10000000",
+    "MAX_SQL_LENGTH=1000000000",
+    "MAX_TRIGGER_DEPTH=1000",
+    "MAX_VARIABLE_NUMBER=32766",
+    "MAX_VDBE_OP=250000000",
+    "MAX_WORKER_THREADS=8",
+    "MUTEX_PTHREADS",
+    "OMIT_DEPRECATED",
+    "SYSTEM_MALLOC",
+    "TEMP_STORE=1",
+    "THREADSAFE=1",
+];
+
+/// The page cache's per-page overhead on 64-bit builds (`szExtra` + `sizeof(PgHdr1)` ..., as
+/// `numberOfCachePages` divides by it): 1765 pages for 1024-byte pages, 483 for 4096.
+const PCACHE_EXTRA: i64 = 136;
+
 enum Lookup {
     Table(std::sync::Arc<Table>),
     /// An eponymous virtual table (its declared columns).
@@ -1408,6 +1790,12 @@ enum Lookup {
     /// An eponymous virtual table whose xConnect fails.
     Error(Error),
     None,
+}
+
+impl Lookup {
+    fn is_none_table(&self) -> bool {
+        matches!(self, Lookup::None)
+    }
 }
 
 /// `actionName`.

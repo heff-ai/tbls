@@ -489,6 +489,8 @@ pub struct Pager {
     cache: HashMap<u32, Rc<Vec<u8>>>,
     /// The header bytes 24..28 and the WAL length when the snapshot was taken.
     pub fingerprint: Fingerprint,
+    /// `PRAGMA database_list`'s file (set by the opener; empty for images).
+    pub file_name: String,
 }
 
 impl Pager {
@@ -604,6 +606,7 @@ impl Pager {
             auto_vacuum: false,
             cache: HashMap::new(),
             fingerprint,
+            file_name: String::new(),
         };
         if file_len == 0 {
             // An empty database (SQLite deletes a WAL that belongs to an empty file).

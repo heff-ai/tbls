@@ -526,6 +526,7 @@ checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
 name = "gcpauth"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm",
  "base64",
  "godiag",
  "goexec",
@@ -534,11 +535,13 @@ dependencies = [
  "gonet",
  "goslog",
  "gosys",
+ "hmac 0.12.1",
  "p224",
  "p256",
  "p384",
  "p521",
  "rand_core 0.6.4",
+ "regex",
  "rsa 0.9.10",
  "schema-rs",
  "sha2 0.10.9",
@@ -623,6 +626,7 @@ dependencies = [
  "p256",
  "p384",
  "p521",
+ "rand_core 0.10.1",
  "rsa 0.10.0",
  "rustls",
  "rustls-pki-types",
@@ -630,6 +634,7 @@ dependencies = [
  "sha1",
  "sha2 0.11.3",
  "tbls-expr",
+ "tlskit",
  "windows-sys 0.101.0",
  "x25519-dalek",
 ]
@@ -1705,6 +1710,10 @@ dependencies = [
  "displaydoc",
  "zerovec",
 ]
+
+[[package]]
+name = "tlskit"
+version = "0.1.0"
 
 [[package]]
 name = "typenum"

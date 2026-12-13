@@ -1176,6 +1176,7 @@ dependencies = [
 name = "gcpauth"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm",
  "base64 0.22.1",
  "godiag",
  "goexec",
@@ -1184,11 +1185,13 @@ dependencies = [
  "gonet",
  "goslog",
  "gosys",
+ "hmac 0.12.1",
  "p224",
  "p256",
  "p384",
  "p521",
  "rand_core 0.6.4",
+ "regex",
  "rsa 0.9.10",
  "schema-rs",
  "sha2 0.10.9",
@@ -1273,6 +1276,7 @@ dependencies = [
  "p256",
  "p384",
  "p521",
+ "rand_core 0.10.1",
  "rsa 0.10.0",
  "rustls",
  "rustls-pki-types",
@@ -2892,8 +2896,6 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 [[package]]
 name = "tlskit"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "446f0f694d701f0443c0dba9af59de5fd2510206a7104049f554f6dfbfda2033"
 
 [[package]]
 name = "ttf-parser"

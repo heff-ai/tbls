@@ -180,14 +180,12 @@ impl Client {
         } else {
             None
         };
-        let mode = opts.cs.server_monitoring_mode.to_ascii_lowercase();
         let log_cfg = crate::topology::LogConfig {
             raw_hosts: opts.cs.raw_hosts.clone(),
-            streaming: match mode.as_str() {
-                "stream" => true,
-                "poll" => false,
-                _ => !in_faas(),
-            },
+            // isStreamingEnabled with the mode ClientOptions carry: v1.17.10's ApplyURI
+            // validates `serverMonitoringMode` but never copies it into ClientOptions, so the
+            // servers always run in auto mode (streaming outside a FaaS environment).
+            streaming: !in_faas(),
             max_idle_time_ms: opts
                 .cs
                 .max_conn_idle_time
@@ -551,6 +549,9 @@ impl Client {
             );
             conn.msg_command(&hello)
         } else {
+            // Operation.Execute's request id, unused: the legacy handshake's OP_QUERY takes
+            // its own (createLegacyHandshakeWireMessage).
+            wire::next_request_id();
             conn.legacy_command(&hello)
         };
         // authHandshaker.GetHandshakeInformation wraps the hello's error as

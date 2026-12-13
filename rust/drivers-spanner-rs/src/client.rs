@@ -307,6 +307,22 @@ impl<'a> Client<'a> {
                 .into_bytes(),
                 details: Vec::new(),
             })),
+            CallError::Handshake(t) => Ok(Attempt::Status(Status {
+                code: grpc::UNAVAILABLE,
+                message: format!(
+                    "connection error: desc = {}",
+                    crate::goerr::quote(
+                        format!("transport: authentication handshake failed: {t}").as_bytes()
+                    )?
+                )
+                .into_bytes(),
+                details: Vec::new(),
+            })),
+            CallError::Unavailable(t) => Ok(Attempt::Status(Status {
+                code: grpc::UNAVAILABLE,
+                message: t.into_bytes(),
+                details: Vec::new(),
+            })),
             CallError::Deadline => Ok(Attempt::Status(Status {
                 code: grpc::DEADLINE_EXCEEDED,
                 message: b"context deadline exceeded".to_vec(),

@@ -571,7 +571,7 @@ fn parse_uri(z: &[u8]) -> Result<Uri> {
             i += 1;
         }
         if i != 7 && (i != 16 || z.get(7..16) != Some(b"localhost".as_slice())) {
-            let auth = String::from_utf8_lossy(&z[7..i]).into_owned();
+            let auth = schema_rs::gostr::from_go_bytes(&z[7..i]).into_owned();
             return Err(go(format!("invalid uri authority: {auth}")));
         }
     }
@@ -643,7 +643,7 @@ fn parse_uri(z: &[u8]) -> Result<Uri> {
     }
     let mut vfs = None;
     for (key, val) in &params {
-        let v = String::from_utf8_lossy(val);
+        let v = schema_rs::gostr::from_go_bytes(val);
         match key.as_slice() {
             b"vfs" => vfs = Some(val.clone()),
             b"cache" => {
@@ -683,7 +683,9 @@ pub(crate) fn open(dsn: &str) -> Result<Opened> {
     let (p, name) = go_params(dsn)?;
     // C.CString(dsn): SQLite sees the name up to its first NUL.
     let name = name.split('\0').next().unwrap_or_default();
-    let uri = parse_uri(name.as_bytes())?;
+    // Go's bytes of the name (an escaped run carries bytes that are not UTF-8 as
+    // `schema_rs::gostr` escapes): SQLite opens exactly those bytes.
+    let uri = parse_uri(&schema_rs::gostr::unescape(name))?;
     let vfs_name: Option<Vec<u8>> = match &uri.vfs {
         Some(v) => Some(v.clone()),
         // C.CString(vfsName): SQLite sees the name up to its first NUL.
@@ -698,7 +700,7 @@ pub(crate) fn open(dsn: &str) -> Result<Opened> {
         None => None,
     };
     let Some(vfs) = find_vfs(vfs_name.as_deref()) else {
-        let v = String::from_utf8_lossy(vfs_name.as_deref().unwrap_or_default()).into_owned();
+        let v = schema_rs::gostr::from_go_bytes(vfs_name.as_deref().unwrap_or_default()).into_owned();
         return Err(go(format!("no such vfs: {v}")));
     };
     let immutable = uri.boolean("immutable")?;

@@ -505,7 +505,11 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   gohttp `x509_key_pair` should say `tls: found unknown private key type in PKCS#8 wrapping`
   for X25519 keys and accept ML-DSA client keys (Go 1.27 signs with them); gohttp headers
   cannot carry non-UTF-8 bytes (IMDS tokens sent as U+FFFD); awscore skips Go's
-  `DescribeEndpoints` request and its WARN lines under endpoint discovery.
+  `DescribeEndpoints` request and its WARN lines under endpoint discovery. Verifier
+  (2026-12-13): logged `operationId`/`requestId` values now follow Go's shared request id
+  counter (legacy handshakes take two ids, streaming start three more; were 5 low), and the
+  URI's `serverMonitoringMode` is ignored as v1.17.10 ApplyURI ignores it
+  (`tests/mlog.rs` `live_operation_ids_like_go`).
 
 ## User-configurable logging (ADR-019), 2026-12-10
 

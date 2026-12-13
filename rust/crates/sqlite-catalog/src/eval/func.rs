@@ -656,7 +656,7 @@ struct Flags {
 }
 
 /// `printf()` / `format()` (`sqlite3_str_vappendf` with SQL arguments).
-fn printf(args: &[V]) -> Result<V, Error> {
+pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
     let Some(fmt) = args.first().and_then(V::as_text) else {
         return Ok(V::Null);
     };
@@ -1448,7 +1448,7 @@ pub fn scalar(
         }
         "date" | "time" | "datetime" | "julianday" | "unixepoch" | "strftime" | "timediff"
         | "current_date" | "current_time" | "current_timestamp" => {
-            return super::date::call(name, a);
+            return super::date::call(eng, name, a);
         }
         "match" | "bm25" | "highlight" | "snippet" | "offsets" | "matchinfo" | "fts5"
         | "fts5_get_locale" | "fts5_insttoken" | "fts5_locale" | "optimize" => {

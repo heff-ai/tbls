@@ -157,6 +157,40 @@ impl Remote {
     }
 }
 
+impl Remote {
+    /// The TLS 1.0/1.1 `CertificateVerify` (legacy path, G2): `Sign(rand, digest, opts)` with
+    /// crypto/tls's digest: the SHA-1 half with `crypto.SHA1` for ECDSA. RSA needs
+    /// `crypto.MD5SHA1`, which [`SignHash`] cannot express without a change to its users
+    /// (gcpauth's ECP `SignOpts::from_tls`); until then such a key reports Go's
+    /// `crypto.MD5SHA1` request as an error. `None` for keys Go cannot use before TLS 1.2
+    /// (`legacyTypeAndHashFromPublicKey`).
+    pub(crate) fn legacy_type(&self) -> Option<u8> {
+        match self.kind {
+            PubKind::Rsa(_) => Some(1),
+            PubKind::Ecdsa(_) => Some(64),
+            PubKind::Ed25519 | PubKind::Other => None,
+        }
+    }
+
+    /// See [`Remote::legacy_type`]; the error is Go's text.
+    pub(crate) fn sign_legacy(&self, md5_sha1: &[u8; 36]) -> std::result::Result<Vec<u8>, String> {
+        match self.kind {
+            PubKind::Rsa(_) => Err(
+                "tls: the remote signer cannot be asked for a crypto.MD5SHA1 (TLS 1.0/1.1) signature in this build"
+                    .into(),
+            ),
+            PubKind::Ecdsa(_) => (self.sign)(
+                md5_sha1.get(16..).unwrap_or_default(),
+                SignerOpts::Hash(SignHash::Sha1),
+            ),
+            PubKind::Ed25519 => {
+                Err("tls: Ed25519 public keys are not supported before TLS 1.2".into())
+            }
+            PubKind::Other => Err("tls: unsupported public key".into()),
+        }
+    }
+}
+
 /// `rsa.PublicKey.Size()` from the subjectPublicKey (PKCS #1 RSAPublicKey).
 fn rsa_size(spk: &[u8]) -> Option<usize> {
     let (t, seq, _) = der_next(spk)?;

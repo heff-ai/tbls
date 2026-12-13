@@ -1779,11 +1779,14 @@ impl Transport {
 
     /// `addTLS`: TLS over `conn` with ServerName `name` (unless set), under
     /// `TLSHandshakeTimeout`.
+    /// `redial` opens the same connection again (up to where TLS starts) for the second
+    /// handshake of `tls::client_redial` (ADR-031).
     fn add_tls(
         &self,
         conn: BoxSock,
         name: &str,
         deadline: Option<Instant>,
+        redial: &mut dyn FnMut(&tls::HandshakeError) -> Option<Result<BoxSock>>,
     ) -> std::result::Result<(BoxSock, Option<String>), tls::HandshakeError> {
         let mut cfg = self.tls_config();
         if cfg.server_name.is_empty() {
@@ -1803,7 +1806,7 @@ impl Transport {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         };
-        match tls::client_detailed(conn, &cfg, d) {
+        match tls::client_redial(conn, &cfg, d, redial) {
             Ok(c) => {
                 let alpn = c.negotiated_protocol();
                 Ok((Box::new(c), alpn))
@@ -1846,6 +1849,47 @@ impl Transport {
         cm: &ConnectMethod,
         deadline: Option<Instant>,
     ) -> std::result::Result<Dialed, (Error, Option<[u8; 5]>)> {
+        let pc = match self.dial_until_tls(cm, deadline)? {
+            UntilTls::Done(d) => return Ok(d),
+            UntilTls::Conn(pc) => pc,
+        };
+        let mut pc = pc;
+        if cm.target_scheme == "https" {
+            let name = remove_port(&cm.target_addr).to_string();
+            let PConn { sock, .. } = pc;
+            // A second connection (ADR-031): the same dial, proxy and tunnel again.
+            let mut redial = |_: &tls::HandshakeError| match self.dial_until_tls(cm, deadline) {
+                Ok(UntilTls::Conn(pc)) => Some(Ok(pc.sock)),
+                Ok(UntilTls::Done(_)) => None,
+                Err((e, _)) => Some(Err(e)),
+            };
+            let (tls_sock, alpn) = self
+                .add_tls(sock, &name, deadline, &mut redial)
+                .map_err(|h| (h.error, h.record_header))?;
+            // With HTTP/2 disabled Go has no `TLSNextProto["h2"]`: it speaks HTTP/1.1 on the
+            // connection even when the server agreed to h2 (a `NextProtos` the caller set).
+            if alpn.as_deref() == Some("h2") && self.h2_enabled() {
+                let c = h2::Conn::handshake(tls_sock).map_err(|e| (h2_error(e), None))?;
+                return Ok(Dialed::H2(c, false));
+            }
+            pc = PConn {
+                sock: tls_sock,
+                buf: Vec::new(),
+                pos: 0,
+                reused: false,
+                key: cm.key(),
+            };
+        }
+        Ok(Dialed::H1(pc))
+    }
+
+    /// `dialConn` up to the target's TLS handshake: the TCP dial, the proxy (its TLS, SOCKS
+    /// or CONNECT tunnel).
+    fn dial_until_tls(
+        &self,
+        cm: &ConnectMethod,
+        deadline: Option<Instant>,
+    ) -> std::result::Result<UntilTls, (Error, Option<[u8; 5]>)> {
         let wrap = |e: Error| -> Error {
             if cm.proxy.is_some() {
                 e.wrap("proxyconnect tcp: ")
@@ -1867,8 +1911,14 @@ impl Transport {
                 let host = gonet::dial::split_host_port(&addr)
                     .map(|x| x.0)
                     .map_err(|e| (wrap(Error::Go(e)), None))?;
+                let mut redial = |_: &tls::HandshakeError| {
+                    Some(
+                        self.dial(&addr, deadline)
+                            .map(|t| Box::new(tls::TcpConn::new(t)) as BoxSock),
+                    )
+                };
                 let (tls_sock, alpn) = self
-                    .add_tls(sock, &host, deadline)
+                    .add_tls(sock, &host, deadline, &mut redial)
                     .map_err(|h| (wrap(h.error), None))?;
                 // The proxy negotiated HTTP/2: for an http target Go hands the proxy's
                 // connection to its HTTP/2 transport (`TLSNextProto["h2"]`) and sends the
@@ -1877,7 +1927,7 @@ impl Transport {
                 if alpn.as_deref() == Some("h2") && self.h2_enabled() && cm.target_scheme != "https"
                 {
                     let c = h2::Conn::handshake(tls_sock).map_err(|e| (h2_error(e), None))?;
-                    return Ok(Dialed::H2(c, false));
+                    return Ok(UntilTls::Done(Dialed::H2(c, false)));
                 }
                 sock = tls_sock;
             }
@@ -1910,27 +1960,7 @@ impl Transport {
             self.connect_tunnel(&mut pc, cm, deadline)
                 .map_err(|e| (e, None))?;
         }
-        if cm.target_scheme == "https" {
-            let name = remove_port(&cm.target_addr).to_string();
-            let PConn { sock, .. } = pc;
-            let (tls_sock, alpn) = self
-                .add_tls(sock, &name, deadline)
-                .map_err(|h| (h.error, h.record_header))?;
-            // With HTTP/2 disabled Go has no `TLSNextProto["h2"]`: it speaks HTTP/1.1 on the
-            // connection even when the server agreed to h2 (a `NextProtos` the caller set).
-            if alpn.as_deref() == Some("h2") && self.h2_enabled() {
-                let c = h2::Conn::handshake(tls_sock).map_err(|e| (h2_error(e), None))?;
-                return Ok(Dialed::H2(c, false));
-            }
-            pc = PConn {
-                sock: tls_sock,
-                buf: Vec::new(),
-                pos: 0,
-                reused: false,
-                key: cm.key(),
-            };
-        }
-        Ok(Dialed::H1(pc))
+        Ok(UntilTls::Conn(pc))
     }
 
     /// The CONNECT request through an HTTP(S) proxy.
@@ -2525,6 +2555,13 @@ fn socks_connect(
 }
 
 /// A connection from the pool or a dial.
+/// [`Transport::dial_until_tls`]'s result: a connection ready for the target's TLS (or for
+/// plain HTTP), or one already speaking HTTP/2 to the proxy.
+enum UntilTls {
+    Conn(PConn),
+    Done(Dialed),
+}
+
 enum Dialed {
     H1(PConn),
     /// An HTTP/2 connection; `true` when taken from the pool.

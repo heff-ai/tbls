@@ -72,9 +72,6 @@ impl From<gonet::Error> for Error {
 /// Result with [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
 
-pub(crate) fn unsupported(s: impl Into<String>) -> Error {
-    Error::Unsupported(s.into())
-}
 
 /// `GODEBUG` is ignored (D6: Go runtime knobs; the port behaves as Go with `GODEBUG`
 /// unset: `http2client`, `http2debug`, `tlsmlkem`, `tlssecpmlkem`, ... have no effect). The

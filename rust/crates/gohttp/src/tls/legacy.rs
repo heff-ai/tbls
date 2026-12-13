@@ -39,6 +39,9 @@ use super::{
 use crate::x509::{self, PublicKeyAlgorithm};
 use crate::{Error, Result};
 
+// The TLS 1.0/1.1 client signature (vendored tlskit patch, ADR-031 point 2).
+mod key;
+
 /// Whether Go's `Config.supportedVersions(roleClient)` contains TLS 1.0 or TLS 1.1 (and Go is
 /// not in FIPS 140-3 mode, which drops them): the configuration must then be handled here.
 pub(super) fn wanted(cfg: &Config) -> bool {
@@ -55,6 +58,35 @@ fn versions(cfg: &Config) -> Vec<u16> {
                 && !(cfg.max_version != 0 && v > cfg.max_version)
         })
         .collect()
+}
+
+/// Whether a rustls handshake that failed for lack of a shared cipher suite or version may be
+/// retried with Go's full ClientHello (ADR-031 point 1): Go's offer then has more than rustls'
+/// (its four ECDHE CBC suites, offered whenever TLS 1.2 is), and Go is not in FIPS 140-3 mode
+/// (which offers AES-GCM only, as rustls does).
+pub fn retry_permitted(cfg: &Config) -> bool {
+    !crate::fips140_enabled() && versions(cfg).contains(&VERSION_TLS12)
+}
+
+/// Whether a rustls client handshake error means the server shares no cipher suite or
+/// protocol version with rustls' offer (ADR-031 point 1, as the user qualified it): the
+/// server's `handshake_failure`, `insufficient_security` or `protocol_version` alert before
+/// any ServerHello (`server_hello_seen`: rustls has a negotiated version), or a ServerHello
+/// that picks a version or suite rustls did not offer. Never certificate, host name,
+/// authentication or other failures: a server alert after the ServerHello (for example about
+/// the client certificate) is not one.
+pub fn negotiation_failure(e: &rustls::Error, server_hello_seen: bool) -> bool {
+    use rustls::{AlertDescription as A, PeerIncompatible as PI, PeerMisbehaved as PM};
+    match e {
+        rustls::Error::AlertReceived(
+            A::HandshakeFailure | A::InsufficientSecurity | A::ProtocolVersion,
+        ) => !server_hello_seen,
+        rustls::Error::PeerIncompatible(
+            PI::ServerTlsVersionIsDisabledByOurConfig | PI::ServerDoesNotSupportTls12Or13,
+        ) => true,
+        rustls::Error::PeerMisbehaved(PM::SelectedUnofferedCipherSuite) => true,
+        _ => false,
+    }
 }
 
 fn tk_version(v: u16) -> TkVersion {
@@ -221,28 +253,65 @@ fn rsa_components(spki_key: &[u8]) -> Option<(&[u8], &[u8])> {
     (t1 == 0x02 && t2 == 0x02).then(|| (strip_int(n), strip_int(e)))
 }
 
-/// A client certificate key (the rustls-rustcrypto signing key the rustls path uses) as a
-/// tlskit signer.
+/// A client certificate key as a tlskit signer: the rustls-rustcrypto signing key the rustls
+/// path uses (TLS 1.2/1.3 schemes), and for TLS 1.0/1.1 the key itself (`key::LegacyKey`) or
+/// the remote signer.
 struct GoSigner {
-    key: Arc<dyn rustls::sign::SigningKey>,
+    key: Option<Arc<dyn rustls::sign::SigningKey>>,
     schemes: Vec<TkScheme>,
+    legacy: LegacySigner,
+    /// From a `GetClientCertificate` callback: sent whatever the request lists.
+    callback: bool,
+    /// Where a signer's Go error goes for the handshake's error text.
+    shared: Arc<Shared>,
+}
+
+enum LegacySigner {
+    Local(key::LegacyKey),
+    Remote(super::remote::Remote),
 }
 
 impl GoSigner {
-    fn new(key: Arc<dyn rustls::sign::SigningKey>) -> GoSigner {
+    fn new(
+        c: &super::Certificate,
+        key: Option<Arc<dyn rustls::sign::SigningKey>>,
+        callback: bool,
+        shared: Arc<Shared>,
+    ) -> GoSigner {
         // Go's `signatureSchemesForCertificate` order for the key.
         let candidates = [
             0x0804u16, 0x0805, 0x0806, 0x0401, 0x0501, 0x0601, 0x0403, 0x0503, 0x0603, 0x0807,
+            0x0904, 0x0905, 0x0906,
         ];
-        let schemes = candidates
-            .into_iter()
-            .filter(|s| {
-                key.choose_scheme(&[rustls::SignatureScheme::from(*s)])
-                    .is_some()
-            })
-            .map(TkScheme)
-            .collect();
-        GoSigner { key, schemes }
+        let schemes = match &key {
+            Some(key) => candidates
+                .into_iter()
+                .filter(|s| {
+                    key.choose_scheme(&[rustls::SignatureScheme::from(*s)])
+                        .is_some()
+                })
+                .map(TkScheme)
+                .collect(),
+            None => Vec::new(),
+        };
+        let legacy = match &c.remote {
+            Some(r) => LegacySigner::Remote(r.clone()),
+            None => LegacySigner::Local(key::LegacyKey::of(c)),
+        };
+        GoSigner {
+            key,
+            schemes,
+            legacy,
+            callback,
+            shared,
+        }
+    }
+
+    fn fail(&self, text: String) -> tlskit::Error {
+        if let Ok(mut o) = self.shared.verifier.outcome.lock() {
+            *o = Some(Error::Go(text));
+        }
+        tlskit::Error::Invalid("client certificate signature")
     }
 }
 
@@ -258,11 +327,28 @@ impl ClientSigner for GoSigner {
     ) -> std::result::Result<Vec<u8>, tlskit::Error> {
         let signer = self
             .key
-            .choose_scheme(&[rustls::SignatureScheme::from(scheme.0)])
+            .as_ref()
+            .and_then(|k| k.choose_scheme(&[rustls::SignatureScheme::from(scheme.0)]))
             .ok_or(tlskit::Error::Unsupported("signature scheme"))?;
         signer
             .sign(content)
             .map_err(|_| tlskit::Error::Invalid("client certificate signature"))
+    }
+
+    fn legacy_fits(&self, certificate_types: &[u8]) -> bool {
+        let t = match &self.legacy {
+            LegacySigner::Local(k) => k.certificate_type(),
+            LegacySigner::Remote(r) => r.legacy_type(),
+        };
+        key::fits(t, certificate_types, self.callback)
+    }
+
+    fn sign_legacy(&mut self, md5_sha1: &[u8; 36]) -> std::result::Result<Vec<u8>, tlskit::Error> {
+        let r = match &self.legacy {
+            LegacySigner::Local(k) => k.sign(md5_sha1),
+            LegacySigner::Remote(r) => r.sign_legacy(md5_sha1),
+        };
+        r.map_err(|e| self.fail(e))
     }
 }
 
@@ -284,7 +370,6 @@ pub(super) struct LegacyConn<S: Socket> {
     hs_done: bool,
     /// The version the ServerHello selected.
     sh_version: Option<u16>,
-    has_client_certs: bool,
 }
 
 impl<S: Socket> LegacyConn<S> {
@@ -315,7 +400,7 @@ impl<S: Socket> LegacyConn<S> {
     }
 
     /// Looks at the server's plaintext handshake messages: Go's version check of the
-    /// ServerHello, and whether a TLS 1.0/1.1 server asks for a client certificate.
+    /// ServerHello.
     fn inspect(&mut self, rec: &[u8]) -> Result<()> {
         let typ = rec.first().copied().unwrap_or(0);
         if self.hs_done {
@@ -355,18 +440,6 @@ impl<S: Socket> LegacyConn<S> {
                         self.hs_done = true;
                         return Ok(());
                     }
-                }
-                Some(13)
-                    if self.has_client_certs
-                        && self.sh_version.is_some_and(|v| v < VERSION_TLS12) =>
-                {
-                    // tlskit answers a TLS 1.0/1.1 CertificateRequest with an empty
-                    // Certificate; Go sends the configured certificate. Never connect
-                    // without the client certificate the configuration has.
-                    self.send_plain_alert(40);
-                    return Err(crate::unsupported(
-                        "TLS 1.0/1.1 client certificates: not implemented by the legacy TLS stack (tlskit 0.1.0)",
-                    ));
                 }
                 _ => {}
             }
@@ -677,9 +750,14 @@ fn tk_config(cfg: &Config, allowed: &[u16]) -> Result<TkConfig> {
         .collect();
     // Go offers extended_master_secret and connects without it (outside FIPS mode).
     b.extended_main_secret = ExtendedMainSecret::OfferedAndTolerated;
-    let b = b.with_legacy_tls(tk_version(min));
+    // TLS 1.0/1.1 only when the configuration permits them (the ADR-031 retry of a default
+    // configuration offers TLS 1.3 and 1.2, with Go's CBC suites).
+    let mut b = if min < VERSION_TLS12 {
+        b.with_legacy_tls(tk_version(min))
+    } else {
+        b
+    };
     // with_legacy_tls appends the CBC suites it supports when missing: keep Go's list.
-    let mut b = b;
     b.cipher_suites = go_suites(max);
     b.build()
         .map_err(|e| Error::Go(format!("tls: invalid configuration: {e:?}")))
@@ -733,12 +811,12 @@ pub(super) fn client_detailed<S: Socket>(
         let provider = super::go_provider();
         let mut creds = Vec::new();
         for c in &cfg.certificates {
-            let key = c
-                .signing_key(&provider, None)
-                .map_err(|e| he(Error::Go(format!("tls: failed to load client key: {e}"))))?;
+            // A key the rustls provider cannot load (P-224) still signs TLS 1.0/1.1.
+            let key = c.signing_key(&provider, None).ok();
+            let signer = GoSigner::new(c, key, cfg.get_client_certificate, shared.clone());
             let mut cred = ClientCredential::new(
                 c.certificate.clone(),
-                Box::new(GoSigner::new(key)) as Box<dyn ClientSigner + Send>,
+                Box::new(signer) as Box<dyn ClientSigner + Send>,
             );
             if !cfg.get_client_certificate {
                 // Go's getClientCertificate: a chain is acceptable when one of its
@@ -771,7 +849,6 @@ pub(super) fn client_detailed<S: Socket>(
         hs: Vec::new(),
         hs_done: false,
         sh_version: None,
-        has_client_certs: !cfg.certificates.is_empty(),
     };
     if let Some(d) = deadline {
         let left = d.saturating_duration_since(Instant::now());

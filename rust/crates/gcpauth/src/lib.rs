@@ -23,6 +23,8 @@ pub mod gojson;
 pub mod goquote;
 pub mod gotime;
 #[cfg(feature = "gohttp")]
+pub mod alts;
+#[cfg(feature = "gohttp")]
 pub mod h2bidi;
 pub mod http;
 pub mod internallog;
@@ -33,6 +35,8 @@ pub mod pb;
 pub mod rab;
 #[cfg(feature = "gohttp")]
 pub mod s2a;
+#[cfg(feature = "gohttp")]
+pub mod xds;
 pub mod structs;
 pub mod token;
 pub mod x509subject;
@@ -183,6 +187,12 @@ fn std_log(msg: &str) {
 
 /// `compute.OnComputeEngine()` (DirectPath): the DMI product name is "Google" or "Google
 /// Compute Engine"; a read failure is logged as Go logs it.
+/// grpc-go's `googlecloud.OnGCE()` (the DMI product name on Linux; the ALTS credentials and
+/// the c2p resolver read it).
+pub fn grpc_on_gce(ctx: &Ctx) -> bool {
+    on_compute_engine(ctx)
+}
+
 fn on_compute_engine(ctx: &Ctx) -> bool {
     static ONCE: OnceLock<bool> = OnceLock::new();
     *ONCE.get_or_init(|| match std::fs::read(&ctx.process.product_name_path) {
@@ -273,6 +283,48 @@ pub struct TransportPlan {
     /// The S2A service the transport's connections are secured through
     /// (`EXPERIMENTAL_GOOGLE_API_USE_S2A`), if Go uses it.
     pub s2a: Option<S2aPlan>,
+    /// DirectPath (Spanner with `GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS` on Compute Engine or
+    /// over Interconnect): the `google-c2p` target the channels resolve through xDS, with
+    /// `google_default` transport credentials (ALTS or TLS per cluster).
+    pub direct_path: Option<DirectPathPlan>,
+}
+
+/// What DirectPath dials (grpctransport `configureDirectPath`'s rewritten target).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirectPathPlan {
+    /// The host the xDS Listener is named after (`google-c2p:///<host>`).
+    pub target: String,
+    /// The channel's authority (`grpc.WithAuthority` over Interconnect, else the target):
+    /// the `:authority`, the xDS virtual host and the TLS/ALTS target name.
+    pub authority: String,
+    /// `?force-xds` (over Interconnect): xDS off Compute Engine, no zone lookup.
+    pub force_xds: bool,
+}
+
+/// `configureDirectPath`'s target and authority for `endpoint` (`host:port`), with
+/// `interconnect` (`isDirectPathXdsOverInterconnectUsed`).
+fn direct_path_plan(endpoint: &str, interconnect: bool) -> DirectPathPlan {
+    // parseTarget: the host without the port.
+    let mut clean = gonet::dial::split_host_port(endpoint)
+        .map(|(h, _)| h)
+        .unwrap_or_else(|_| endpoint.to_string());
+    let mut authority = None;
+    if interconnect {
+        if clean.ends_with(".googleapis.com") && !clean.contains("-direct.") {
+            authority = Some(clean.clone());
+            clean = format!(
+                "{}-direct.googleapis.com",
+                clean.strip_suffix(".googleapis.com").unwrap_or(&clean)
+            );
+        } else if clean.contains("-direct.") {
+            authority = Some(clean.replacen("-direct.", ".", 1));
+        }
+    }
+    DirectPathPlan {
+        authority: authority.unwrap_or_else(|| clean.clone()),
+        target: clean,
+        force_xds: interconnect,
+    }
 }
 
 /// Where the S2A service is and how to reach it (`s2a.ClientOptions`).
@@ -406,12 +458,6 @@ fn mtls_config(body: &str) -> std::result::Result<Option<(String, String)>, Stri
     Ok(Some((get("plaintext_address"), get("mtls_address"))))
 }
 
-/// The text of a path Go takes that this build does not implement yet (DirectPath on
-/// Compute Engine): an error rather than a silent downgrade of the transport's security.
-fn not_implemented(what: &str) -> Error {
-    go(format!("{what} is not implemented in this build of tbls"))
-}
-
 /// cloud.google.com/go/auth `getTransportConfig` for the client's transport: the client
 /// certificate (`GetClientCertificateProvider`), the endpoint (`getEndpoint`), and whether S2A
 /// would be used.
@@ -487,7 +533,7 @@ fn api_bigquery_endpoint(ctx: &Ctx) -> Result<String> {
 }
 
 /// The client's transport (see [`TransportPlan`]), with Go's construction errors, logs and
-/// order; DirectPath on Compute Engine is reported as not implemented.
+/// order.
 fn transport_plan(ctx: &Ctx, service: Service) -> Result<TransportPlan> {
     // GOOGLE_API_GO_EXPERIMENTAL_DISABLE_NEW_AUTH_LIB selects the old google.golang.org/api
     // auth path inside the Go clients, which obtains and sends the same credentials: an
@@ -500,14 +546,20 @@ fn transport_plan(ctx: &Ctx, service: Service) -> Result<TransportPlan> {
     };
     let (client_cert, auth_endpoint, s2a) = auth_transport_config(ctx, service, direct_path)?;
     if direct_path && spanner_direct_path(ctx).0 {
-        return Err(not_implemented(
-            "DirectPath (GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS on Compute Engine or over Interconnect: the google-c2p xDS resolver and ALTS)",
-        ));
+        // DirectPath replaces the transport's dial options (no client certificate, no S2A).
+        let interconnect = direct_path_interconnect(ctx, &auth_endpoint);
+        return Ok(TransportPlan {
+            direct_path: Some(direct_path_plan(&auth_endpoint, interconnect)),
+            endpoint: auth_endpoint,
+            client_cert: None,
+            s2a: None,
+        });
     }
     Ok(TransportPlan {
         endpoint: api_endpoint.unwrap_or(auth_endpoint),
         client_cert,
         s2a,
+        direct_path: None,
     })
 }
 
@@ -529,14 +581,7 @@ pub fn spanner_direct_path(ctx: &Ctx) -> (bool, Option<&'static str>) {
     // (`spanner.<universe>:443`; the mTLS one only in googleapis.com) with the `-direct.`
     // infix or `force-xds`.
     let universe = client_universe(ctx);
-    let interconnect = ctx
-        .env
-        .lookup("GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT")
-        .and_then(|v| parse_bool(&v))
-        .unwrap_or_else(|| {
-            let ep = format!("spanner.{universe}:443");
-            ep.contains("-direct.") || ep.contains("force-xds")
-        });
+    let interconnect = direct_path_interconnect(ctx, &format!("spanner.{universe}:443"));
     let gdu = universe == "googleapis.com";
     // isDirectPathEnabled (the endpoint is spanner.<googleapis.com>:443 whenever the
     // universe is the default one).
@@ -559,6 +604,28 @@ pub fn spanner_direct_path(ctx: &Ctx) -> (bool, Option<&'static str>) {
         return (false, Some(DIRECTPATH_NOT_GCE));
     }
     (true, None)
+}
+
+/// `isDirectPathXdsOverInterconnectUsed`: the variable when it parses, else the endpoint's
+/// `-direct.` infix or `force-xds`.
+fn direct_path_interconnect(ctx: &Ctx, endpoint: &str) -> bool {
+    ctx.env
+        .lookup("GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT")
+        .and_then(|v| parse_bool(&v))
+        .unwrap_or_else(|| endpoint.contains("-direct.") || endpoint.contains("force-xds"))
+}
+
+/// The `authorization` value of grpc-go's `google_default` channel credentials for the
+/// Traffic Director channel (`oauth.NewApplicationDefault` with the cloud-platform scope):
+/// None when Application Default Credentials are not available (grpc-go then sends none).
+pub fn adc_authorization(ctx: &Ctx) -> Option<String> {
+    let opts = authlib::DetectOptions {
+        scopes: vec![authlib::CLOUD_PLATFORM_SCOPE.into()],
+        ..Default::default()
+    };
+    let creds = authlib::detect_default(ctx, &opts).ok()?;
+    let tok = creds.tp.token().ok()?;
+    Some(format!("{} {}", tok.oauth2_type(), tok.value))
 }
 
 fn client_universe(ctx: &Ctx) -> String {
@@ -655,6 +722,7 @@ pub fn client_auth(service: Service, ctx: &Ctx) -> Result<ClientAuth> {
                     endpoint: String::new(),
                     client_cert: None,
                     s2a: None,
+                    direct_path: None,
                 },
             });
         }

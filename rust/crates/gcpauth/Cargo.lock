@@ -499,6 +499,7 @@ checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
 name = "gcpauth"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm",
  "base64",
  "godiag",
  "goexec",
@@ -507,11 +508,13 @@ dependencies = [
  "gonet",
  "goslog",
  "gosys",
+ "hmac 0.12.1",
  "p224",
  "p256",
  "p384",
  "p521",
  "rand_core 0.6.4",
+ "regex",
  "rsa 0.9.10",
  "schema-rs",
  "serde_json",

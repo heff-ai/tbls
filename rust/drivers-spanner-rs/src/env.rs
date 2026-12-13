@@ -178,7 +178,10 @@ impl Settings {
             }
         };
         let mut ep = ep;
-        let (Endpoint::Plain { addr, proxy } | Endpoint::Tls { addr, proxy, .. }) = &mut ep;
+        let (Endpoint::Plain { addr, proxy } | Endpoint::Tls { addr, proxy, .. }) = &mut ep else {
+            // DirectPath endpoints are made by the caller (`lib.rs`), never here (X).
+            return Ok(ep);
+        };
         // grpc-go dials through `http.ProxyFromEnvironment` for `https://<addr>` (also for
         // passthrough targets) with an HTTP CONNECT tunnel.
         let u = gohttp::url::Url {

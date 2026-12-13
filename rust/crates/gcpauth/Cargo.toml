@@ -13,7 +13,7 @@ name = "gcpauth"
 [features]
 default = []
 # Adapter from the HTTP trait to crates/gohttp (Go's net/http port) and crates/gonet (DNS).
-gohttp = ["dep:gohttp"]
+gohttp = ["dep:gohttp", "dep:aes-gcm", "dep:hmac", "dep:regex"]
 
 [dependencies]
 schema-rs = { path = "../../schema-rs" }
@@ -40,6 +40,12 @@ p224 = { version = "0.13", default-features = false, features = ["ecdsa", "std"]
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 p521 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+# ALTS record protocol (ALTSRP_GCM_AES128_REKEY: AES-128-GCM keyed by HMAC-SHA256) for
+# DirectPath: RustCrypto, pure Rust, the versions gohttp's TLS stack already uses.
+aes-gcm = { version = "0.11", default-features = false, features = ["aes"], optional = true }
+hmac = { version = "0.12", optional = true }
+# RE2 regexes of xDS route and header matchers (`safe_regex`), pure Rust.
+regex = { version = "1", default-features = false, features = ["std", "unicode"], optional = true }
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -193,7 +193,10 @@ another crate's answer passed on unchanged. What used to decline:
   Every failed heartbeat or SDAM error clears the pool (`Connection pool cleared`,
   `serviceId`), a paused pool is logged ready again, the wait for a suitable server is
   logged once per selection, monitor connection ids start at `[-2]` as Go's
-  `globalConnectionID` does. Go's goroutines race some lines (a heartbeat start against the
+  `globalConnectionID` does. Logged `operationId` / `requestId` values follow Go's shared
+  request id counter (a legacy handshake takes two ids, the start of streaming three more:
+  the awaited hello and the RTT monitor's handshake), and the URI's `serverMonitoringMode`
+  is validated but ignored as v1.17.10's ApplyURI ignores it. Go's goroutines race some lines (a heartbeat start against the
   selection start); the port's order is fixed (one of Go's orders). Proof: `./tbls` vs the
   probe with `MONGODB_LOG_ALL=debug` on the compose mongod and on a refused port: identical
   messages and keys, values equal up to clocks, durations, random ids and lsids;
@@ -202,7 +205,9 @@ another crate's answer passed on unchanged. What used to decline:
   RSA keys without CRT values are re-marshaled as Go does (`pemkey::tests`,
   `tests/enckeys.rs`: 149 of 151 identical, 2 Go panics recorded; the X25519 case fails in
   both with gohttp's `X509KeyPair` text, which still differs from Go's
-  `tls: found unknown private key type in PKCS#8 wrapping`).
+  `tls: found unknown private key type in PKCS#8 wrapping`). Open in gohttp: an ML-DSA key
+  is decrypted and re-marshaled here, but gohttp's `x509_key_pair` does not accept ML-DSA key
+  pairs yet, so a connection Go 1.27 makes with one fails in Rust (ledger, gohttp row).
 - MONGODB-OIDC: Azure replies decoded as Go 1.27's `json.Decoder` with
   `expires_on,string` (`strconv.ParseInt` semantics, Go's type-error texts, a read error only
   when the decoder needs more bytes); GCP tokens kept as bytes, read errors as

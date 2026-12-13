@@ -92,6 +92,12 @@ pub enum CallError {
     /// fails the RPC with `Unavailable` (`connection error: desc = ...`). The text is Go's
     /// net/tls error (for the x509 check gax does).
     Connect(String),
+    /// The transport credentials' handshake failed (`transport: authentication handshake
+    /// failed: ...`, Unavailable): ALTS for DirectPath clusters.
+    Handshake(String),
+    /// The channel cannot pick a connection (Unavailable with this text): the xDS resolver's
+    /// errors on DirectPath channels.
+    Unavailable(String),
     /// The deadline passed while connecting or waiting (grpc `DeadlineExceeded`).
     Deadline,
     /// Anything not reproduced.
@@ -379,6 +385,50 @@ pub enum Endpoint {
         /// transport credentials of `GetGRPCTransportCredsAndEndpoint`).
         s2a: Option<S2a>,
     },
+    /// DirectPath: `google-c2p:///<target>` resolved through Traffic Director, each
+    /// connection secured by ALTS (DirectPath clusters) or TLS (CFE clusters).
+    DirectPath(Box<DirectPath>),
+}
+
+/// A DirectPath channel's resolver and credentials.
+#[derive(Clone)]
+pub struct DirectPath {
+    pub plan: gcpauth::DirectPathPlan,
+    pub settings: gcpauth::xds::Settings,
+    /// The ALTS handshaker service (`metadata.google.internal.:8080`).
+    pub handshaker: String,
+    /// grpc-go's `googlecloud.OnGCE()` (ALTS is refused elsewhere).
+    pub on_gce: bool,
+    /// `GRPC_GO_EXPERIMENTAL_ALTS_MAX_FRAME_SIZE`.
+    pub alts_max_frame: usize,
+    /// The Traffic Director channel's `authorization` (Application Default Credentials).
+    pub token: std::sync::Arc<dyn Fn() -> Option<String> + Send + Sync>,
+}
+
+impl std::fmt::Debug for DirectPath {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DirectPath")
+            .field("plan", &self.plan)
+            .field("settings", &self.settings)
+            .field("handshaker", &self.handshaker)
+            .field("on_gce", &self.on_gce)
+            .finish_non_exhaustive()
+    }
+}
+
+impl DirectPath {
+    /// Go's settings for `plan` in the process `ctx` describes.
+    pub fn new(plan: gcpauth::DirectPathPlan, ctx: &gcpauth::Ctx) -> DirectPath {
+        let c = ctx.clone();
+        DirectPath {
+            plan,
+            settings: gcpauth::xds::Settings::from_env(ctx.env.as_ref()),
+            handshaker: gcpauth::alts::HANDSHAKER_SERVICE_ADDRESS.into(),
+            on_gce: gcpauth::grpc_on_gce(ctx),
+            alts_max_frame: gcpauth::alts::local_max_frame_size(ctx.env.as_ref()),
+            token: std::sync::Arc::new(move || gcpauth::adc_authorization(&c)),
+        }
+    }
 }
 
 /// The S2A service and the environment its client reads (`S2A_TIMEOUT`,
@@ -562,6 +612,7 @@ fn connect_tunnel(
 enum Conn {
     Plain(Box<h2::Conn<tls::TcpConn>>),
     Tls(Box<h2::Conn<tls::Conn<tls::TcpConn>>>),
+    Alts(Box<h2::Conn<gcpauth::alts::Conn<tls::TcpConn>>>),
 }
 
 /// grpc-go's handshake error when the server picks no ALPN protocol (1.67+).
@@ -571,6 +622,10 @@ const ALPN_MISSING: &str = "credentials: cannot check peer: missing selected ALP
 pub struct H2Transport {
     endpoint: Endpoint,
     conns: HashMap<u64, Conn>,
+    /// DirectPath: the xDS configuration (resolved when the first channel connects) and the
+    /// cluster each channel's connection belongs to.
+    xds: Option<gcpauth::xds::Config>,
+    dp_clusters: HashMap<u64, String>,
     /// grpc-go's logger lines for the channels (`GRPC_GO_LOG_SEVERITY_LEVEL`).
     pub channels: crate::grpclog::Channels,
 }
@@ -599,10 +654,19 @@ impl H2Transport {
                 addr.clone(),
                 proxy.as_ref().map_or(addr.clone(), |p| p.addr.clone()),
             ),
+            Endpoint::DirectPath(dp) => {
+                let mut t = format!("google-c2p:///{}", dp.plan.target);
+                if dp.plan.force_xds {
+                    t.push_str("?force-xds");
+                }
+                (t, dp.plan.authority.clone(), dp.plan.authority.clone())
+            }
         };
         H2Transport {
             endpoint,
             conns: HashMap::new(),
+            xds: None,
+            dp_clusters: HashMap::new(),
             channels: crate::grpclog::Channels::new(log, target, authority, pick),
         }
     }
@@ -610,7 +674,115 @@ impl H2Transport {
     fn authority(&self) -> &str {
         match &self.endpoint {
             Endpoint::Plain { addr, .. } | Endpoint::Tls { addr, .. } => addr,
+            Endpoint::DirectPath(dp) => &dp.plan.authority,
         }
+    }
+
+    /// The DirectPath connection for an RPC on `method`: the xDS configuration (resolved on
+    /// first use), the route's cluster, then its priorities in order and their endpoints (from
+    /// the channel's turn), secured by ALTS for DirectPath clusters and TLS otherwise.
+    fn dial_direct_path(
+        &mut self,
+        dp: &DirectPath,
+        channel: u64,
+        method: &str,
+        metadata: &[(String, String)],
+        deadline: Option<Instant>,
+    ) -> std::result::Result<(Conn, String), CallError> {
+        if self.xds.is_none() {
+            let cfg = gcpauth::xds::resolve(&dp.plan, &dp.settings, (dp.token)(), deadline)
+                .map_err(|e| {
+                    if deadline.is_some_and(|d| Instant::now() >= d) {
+                        CallError::Deadline
+                    } else {
+                        CallError::Unavailable(e)
+                    }
+                })?;
+            self.xds = Some(cfg);
+        }
+        let Some(cfg) = &self.xds else {
+            return Err(CallError::Unavailable("xds: no configuration".into()));
+        };
+        let annotate = |e: String| format!("{e} [xDS node id: {}]", cfg.node_id);
+        let cluster = cfg.route(method, metadata).map_err(|e| CallError::Unavailable(annotate(e)))?;
+        let prios = cfg.priorities(&cluster).map_err(|e| CallError::Unavailable(annotate(e)))?;
+        let mut last: Option<CallError> = None;
+        for p in &prios {
+            let n = p.endpoints.len();
+            for i in 0..n {
+                let Some(addrs) = p.endpoints.get((i + channel as usize) % n) else {
+                    continue;
+                };
+                for addr in addrs {
+                    match self.dial_endpoint(dp, &p.cluster, addr, deadline) {
+                        Ok(c) => return Ok((c, cluster)),
+                        Err(CallError::Deadline) => return Err(CallError::Deadline),
+                        Err(e) => last = Some(e),
+                    }
+                }
+            }
+        }
+        Err(last.unwrap_or_else(|| {
+            CallError::Unavailable(annotate(format!(
+                "no endpoints for cluster {cluster:?}"
+            )))
+        }))
+    }
+
+    fn dial_endpoint(
+        &self,
+        dp: &DirectPath,
+        cluster: &str,
+        addr: &str,
+        deadline: Option<Instant>,
+    ) -> std::result::Result<Conn, CallError> {
+        let timeout = match deadline {
+            Some(d) => {
+                let left = d.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    return Err(CallError::Deadline);
+                }
+                Some(left.min(Duration::from_secs(20)))
+            }
+            None => Some(Duration::from_secs(20)),
+        };
+        let conn_err = |e: gohttp::Error| match e {
+            gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => CallError::Connect(t),
+        };
+        if gcpauth::xds::is_direct_path_cluster(cluster) {
+            if !dp.on_gce {
+                return Err(CallError::Handshake(gcpauth::alts::UNTRUSTED_PLATFORM.into()));
+            }
+            let tcp = gonet::Dialer {
+                timeout,
+                ..gonet::Dialer::default()
+            }
+            .dial("tcp", addr)
+            .map_err(|e| CallError::Connect(e.to_string()))?;
+            let mut hs = gcpauth::alts::dial_handshaker(&dp.handshaker, deadline)
+                .map_err(CallError::Handshake)?;
+            let (conn, _info) = gcpauth::alts::client_handshake(
+                tls::TcpConn::new(tcp),
+                &mut hs,
+                &dp.plan.authority,
+                dp.alts_max_frame,
+            )
+            .map_err(CallError::Handshake)?;
+            let c = h2::Conn::handshake(conn).map_err(conn_err)?;
+            return Ok(Conn::Alts(Box::new(c)));
+        }
+        // TLS (`credentials.NewTLS(nil)`: system roots, the authority's host as server name).
+        let host = gonet::dial::split_host_port(&dp.plan.authority)
+            .map(|(h, _)| h)
+            .unwrap_or_else(|_| dp.plan.authority.clone());
+        let cfg = tls::Config {
+            server_name: host,
+            next_protos: vec!["h2".into()],
+            root_cas: dp.settings.roots.clone(),
+            ..tls::Config::default()
+        };
+        let c = h2::dial_tls(addr, &cfg, timeout).map_err(conn_err)?;
+        Ok(Conn::Tls(Box::new(c)))
     }
 
     fn dial(&self, deadline: Option<Instant>) -> std::result::Result<Conn, CallError> {
@@ -641,6 +813,8 @@ impl H2Transport {
             return Err(CallError::Connect(e.clone()));
         }
         match &self.endpoint {
+            // connect_for dials DirectPath channels itself (X: never reaches here).
+            Endpoint::DirectPath(_) => Err(CallError::Unavailable("xds: internal".into())),
             Endpoint::Plain { addr, proxy } => {
                 let c = match proxy {
                     None => h2::dial_h2c(addr, timeout).map_err(conn_err)?,
@@ -710,12 +884,50 @@ impl H2Transport {
     }
 }
 
-impl Transport for H2Transport {
-    fn connect(
+/// The method a DirectPath channel connects for before its first RPC is known (the client's
+/// first RPC).
+const FIRST_METHOD: &str = "/google.spanner.v1.Spanner/CreateSession";
+
+impl H2Transport {
+    /// [`Transport::connect`] for the RPC `method` (DirectPath routes per method).
+    fn connect_for(
         &mut self,
         channel: u64,
         deadline: Option<Instant>,
+        method: &str,
+        metadata: &[(String, String)],
     ) -> std::result::Result<(), CallError> {
+        if let Endpoint::DirectPath(dp) = &self.endpoint {
+            let dp = (**dp).clone();
+            if let Some(cfg) = &self.xds
+                && let Some(have) = self.dp_clusters.get(&channel)
+                && cfg.route(method, metadata).ok().as_ref() != Some(have)
+            {
+                // The route picks another cluster: a connection to it.
+                self.conns.remove(&channel);
+            }
+            if !self.conns.contains_key(&channel) {
+                self.channels.start();
+                self.channels.attempt(channel);
+                match self.dial_direct_path(&dp, channel, method, metadata, deadline) {
+                    Ok((c, cluster)) => {
+                        self.channels.ready(channel);
+                        self.conns.insert(channel, c);
+                        self.dp_clusters.insert(channel, cluster);
+                    }
+                    Err(CallError::Connect(t)) => {
+                        self.channels.failed(channel, &connection_desc(&t));
+                        return Err(CallError::Connect(t));
+                    }
+                    Err(CallError::Handshake(t)) => {
+                        self.channels.failed(channel, &format!("transport: authentication handshake failed: {t}"));
+                        return Err(CallError::Handshake(t));
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            return Ok(());
+        }
         if !self.conns.contains_key(&channel) {
             self.channels.start();
             self.channels.attempt(channel);
@@ -733,12 +945,22 @@ impl Transport for H2Transport {
         }
         Ok(())
     }
+}
+
+impl Transport for H2Transport {
+    fn connect(
+        &mut self,
+        channel: u64,
+        deadline: Option<Instant>,
+    ) -> std::result::Result<(), CallError> {
+        self.connect_for(channel, deadline, FIRST_METHOD, &[])
+    }
 
     fn call(&mut self, channel: u64, call: &Call) -> std::result::Result<Reply, CallError> {
-        self.connect(channel, call.deadline)?;
+        self.connect_for(channel, call.deadline, call.method, &call.metadata)?;
         let scheme = match self.endpoint {
             Endpoint::Plain { .. } => "http",
-            Endpoint::Tls { .. } => "https",
+            Endpoint::Tls { .. } | Endpoint::DirectPath(_) => "https",
         };
         let mut headers = vec![
             ("content-type".to_string(), "application/grpc".to_string()),
@@ -779,6 +1001,10 @@ impl Transport for H2Transport {
                 c.request(&req)
             }
             Some(Conn::Tls(c)) => {
+                let _ = c.get_ref().get_ref().get_ref().set_read_timeout(timeout);
+                c.request(&req)
+            }
+            Some(Conn::Alts(c)) => {
                 let _ = c.get_ref().get_ref().get_ref().set_read_timeout(timeout);
                 c.request(&req)
             }

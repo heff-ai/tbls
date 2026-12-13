@@ -149,3 +149,36 @@ fn busy_wait_gives_up_after_the_timeout() {
     );
     assert!(t.elapsed() >= std::time::Duration::from_millis(120));
 }
+
+/// P4R: an escaped run (argv/DSN bytes that are not UTF-8) hands the driver Go's bytes as
+/// `schema_rs::gostr` escapes; SQLite opens exactly those bytes (Go: `sq:///tmp/d/x\xff.db`
+/// reads the file whose name holds byte 0xff, and creates it when missing).
+#[test]
+fn escaped_byte_path_opens_go_bytes() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    let d = dir("bytes");
+    let p = plain(&d);
+    let mut raw = d.as_os_str().as_bytes().to_vec();
+    raw.extend_from_slice(b"/x\xff.db");
+    let target = PathBuf::from(OsStr::from_bytes(&raw));
+    fs::copy(&p, &target).expect("copy to byte name");
+    let escaped = schema_rs::gostr::from_go_bytes(&raw).into_owned();
+    assert!(schema_rs::gostr::has_escapes(&escaped));
+    let whole = analyze(p.to_str().expect("utf-8")).expect("plain");
+    assert_eq!(analyze(&escaped).expect("byte path"), whole);
+    // file: URIs too (percent-decoding happens inside sqlite3ParseUri).
+    assert_eq!(analyze(&format!("file:{escaped}?mode=ro")).expect("uri"), whole);
+    // A missing byte name is created (no file with the U+FFFD or escape spelling appears).
+    let mut raw2 = d.as_os_str().as_bytes().to_vec();
+    raw2.extend_from_slice(b"/new\xfe.db");
+    let escaped2 = schema_rs::gostr::from_go_bytes(&raw2).into_owned();
+    let _ = analyze(&escaped2);
+    assert!(PathBuf::from(OsStr::from_bytes(&raw2)).exists());
+    let names: Vec<_> = fs::read_dir(&d)
+        .expect("read_dir")
+        .filter_map(|e| e.ok().map(|e| e.file_name()))
+        .collect();
+    assert_eq!(names.len(), 3, "{names:?}");
+    let _ = fs::remove_dir_all(&d);
+}

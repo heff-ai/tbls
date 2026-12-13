@@ -1796,6 +1796,7 @@ impl Topology {
         }
         // The monitor's next check is an awaited hello on the same connection.
         if streamable && self.desc.find(&addr).is_some() {
+            let first_await = mon.awaited.is_none();
             let conn = r
                 .conn_id
                 .clone()
@@ -1804,7 +1805,7 @@ impl Topology {
             // Request ids Go takes now: the awaited hello's Execute when streaming starts
             // (later awaited hellos are the checks themselves), then, once per server, the
             // RTT monitor's new connection (Execute + legacy OP_QUERY handshake).
-            if mon.awaited.is_none() {
+            if first_await {
                 wire::next_request_id();
             }
             if let Some(m) = self.monitors.get_mut(&addr) {

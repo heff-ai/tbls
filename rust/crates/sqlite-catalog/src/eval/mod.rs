@@ -20,6 +20,8 @@
 pub mod date;
 pub mod fp;
 pub mod func;
+pub mod json;
+pub mod localtime;
 pub mod value;
 
 use std::cell::{Cell, RefCell};
@@ -42,6 +44,13 @@ pub trait Source {
     fn schema(&self) -> &Schema;
     /// All rows of an ordinary table (rowid, values in column order).
     fn table_rows(&self, t: &Table) -> Result<Vec<(i64, Vec<Value>)>, Error>;
+    /// The rows of `PRAGMA [schema.]name[=arg]` (the pragma table-valued functions).
+    fn pragma_rows(
+        &self,
+        schema: Option<&str>,
+        name: &str,
+        arg: Option<&str>,
+    ) -> Result<Vec<Vec<Value>>, Error>;
 }
 
 /// A runtime error of the statement (`sqlite3_step` fails; the caller only needs to know that
@@ -125,6 +134,8 @@ pub struct Engine<'a> {
     cte_truncated: Cell<bool>,
     /// The next SELECT evaluated drops its ORDER BY.
     skip_order: Cell<bool>,
+    /// `sqlite3StmtCurrentTime`: the julian day times 86400000 of `'now'`, read once.
+    now: Cell<Option<i64>>,
 }
 
 const BUDGET: u64 = 4_000_000;
@@ -142,7 +153,23 @@ impl<'a> Engine<'a> {
             cte_cap: Cell::new(None),
             cte_truncated: Cell::new(false),
             skip_order: Cell::new(false),
+            now: Cell::new(None),
         }
+    }
+
+    /// `sqlite3StmtCurrentTime` (`unixCurrentTimeInt64`: milliseconds, as a julian day
+    /// times 86400000), the same for the whole evaluation.
+    pub(crate) fn current_time_ms(&self) -> i64 {
+        if let Some(t) = self.now.get() {
+            return t;
+        }
+        let ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+            .unwrap_or(0);
+        let t = 210_866_760_000_000i64.saturating_add(ms);
+        self.now.set(Some(t));
+        t
     }
 
     /// Why the result might differ from SQLite's, if it might.
@@ -853,9 +880,12 @@ impl<'a> Engine<'a> {
                     "too many arguments on {name}() - max {hidden}"
                 )));
             }
-            return Err(unsupported(format!(
-                "the table-valued function {name} in a view read by a module"
-            )));
+            let mut c = cx.with_frames(&[]);
+            let mut argv = Vec::new();
+            for a in it.func_args.iter().flatten() {
+                argv.push(self.expr(a, &mut c)?);
+            }
+            return Ok((self.tvf_rows(t, &name, &argv)?, true));
         }
         match &t.kind {
             TabKind::Ordinary => {
@@ -872,6 +902,69 @@ impl<'a> Engine<'a> {
                 Ok((rows, true))
             }
             _ => Err(unsupported("a FROM term of an unexpected kind")),
+        }
+    }
+
+    /// The rows of an eponymous virtual table called as a table-valued function, `argv`
+    /// constraining its hidden columns in order (`sqlite3WhereTabFuncArgs`).
+    fn tvf_rows(&self, t: &Table, name: &str, argv: &[V]) -> Result<Vec<SrcRow>, Error> {
+        let lower = name.to_ascii_lowercase();
+        let hidden: Vec<usize> = t
+            .cols
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.hidden)
+            .map(|(i, _)| i)
+            .collect();
+        if let Some(pragma) = lower.strip_prefix("pragma_") {
+            // pragmaVtabFilter: azArg[] = the text of each constrained hidden column (a C
+            // string), then `PRAGMA [%Q.]name[=%Q]`.
+            let mut arg: Option<String> = None;
+            let mut schema: Option<String> = None;
+            for (k, v) in argv.iter().enumerate() {
+                let Some(&ci) = hidden.get(k) else { break };
+                let Some(text) = v.as_text() else { continue };
+                let end = text.iter().position(|&b| b == 0).unwrap_or(text.len());
+                let s = crate::text::from_go_bytes(text.get(..end).unwrap_or_default())
+                    .into_owned();
+                match t.cols.get(ci).map(|c| c.name.to_ascii_lowercase()).as_deref() {
+                    Some("arg") => arg = Some(s),
+                    _ => schema = Some(s),
+                }
+            }
+            let rows = self
+                .src
+                .pragma_rows(schema.as_deref(), pragma, arg.as_deref())?;
+            self.spend(rows.len() as u64)?;
+            let n_res = t.cols.len() - hidden.len();
+            let mut out = Vec::with_capacity(rows.len());
+            for (i, r) in rows.into_iter().enumerate() {
+                let mut row: Vec<V> = r.iter().take(n_res).map(V::from_value).collect();
+                row.resize(n_res, V::Null);
+                for &ci in &hidden {
+                    let v = match t.cols.get(ci).map(|c| c.name.to_ascii_lowercase()).as_deref() {
+                        Some("arg") => arg.as_deref(),
+                        _ => schema.as_deref(),
+                    };
+                    row.push(match v {
+                        Some(s) => V::Text(crate::text::to_go_bytes(s).into_owned()),
+                        None => V::Null,
+                    });
+                }
+                out.push((i as i64 + 1, Rc::new(row)));
+            }
+            return Ok(out);
+        }
+        match lower.as_str() {
+            // fts3tkBestIndex finds no `input = ?` constraint: the plan it returns makes the
+            // statement fail (observed with the Go build: `SQL logic error`).
+            "fts3tokenize" => Err(runtime("SQL logic error")),
+            "json_each" | "json_tree" | "jsonb_each" | "jsonb_tree" => {
+                json::each_rows(self, &lower, argv)
+            }
+            _ => Err(Error::Internal(format!(
+                "rows of the eponymous table {name}"
+            ))),
         }
     }
 

@@ -1,0 +1,39 @@
+[package]
+name = "tlskit"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "A native, sans-I/O TLS and DTLS library: record layer and handshake engines with no I/O in the core, no third-party dependency."
+license.workspace = true
+readme = "README.md"
+repository.workspace = true
+keywords = ["tls", "dtls", "no-std", "sans-io", "cryptography"]
+categories = ["cryptography", "network-programming", "no-std"]
+# Only what a user of the crate needs: the source, the readme, the licence, and docs/usage.md (src/lib.rs includes it
+# for the doctests under cfg(doctest)). No tests, test data, notes or workflows; see docs/notes/packaging.md.
+include = ["/src/**/*", "/docs/usage.md", "/README.md", "/LICENSE"]
+
+[lints]
+workspace = true
+
+# The first-party members. `tlskit` (this package) is the core: no_std + alloc, no dependency of any kind. The others
+# may depend on each other and on the core by `path` only; tests/smoke.rs enforces that. See docs/notes/workspace.md.
+[workspace]
+members = ["tlskit-io", "tlskit-cli", "tlskit-pki"]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/b1tninja-labs/tlskit"
+
+# Shared by every member through `[lints] workspace = true`. The one exception is tlskit-io, which lists the same
+# tables itself with `unsafe_code = "deny"` (a `forbid` cannot be lifted for its single `os` module).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
