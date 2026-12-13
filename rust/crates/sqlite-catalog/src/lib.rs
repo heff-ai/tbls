@@ -1445,10 +1445,12 @@ impl Database {
     /// values). The read-only queries are answered from the header and the schema; setters,
     /// pragmas that write or read every row (integrity checks, foreign key checks) are not.
     fn other_pragma(&self, temp: bool, name: &str, arg: Option<&str>) -> Result<Rows> {
+        // Setters cannot be reached: the driver escapes the names it puts in its PRAGMAs
+        // (ADR-029 point 1) and the pragma table-valued functions only pass the arguments
+        // handled here.
         let not_here = || {
-            Err(Error::Unsupported(format!(
-                "PRAGMA {name}{} through a spliced name (a setter or a pragma that writes or \
-                 reads every row)",
+            Err(Error::Internal(format!(
+                "PRAGMA {name}{}",
                 if arg.is_some() {
                     " with an argument"
                 } else {

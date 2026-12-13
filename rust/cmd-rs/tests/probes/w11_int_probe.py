@@ -27,7 +27,7 @@ import sqlite3
 import subprocess
 import sys
 
-GO, RS, WORK = sys.argv[1], sys.argv[2], sys.argv[3]
+GO, RS, WORK = (os.path.abspath(a) for a in sys.argv[1:4])
 LIVE = "--live" in sys.argv[4:]
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "../../../.."))
@@ -61,8 +61,9 @@ def run(bin_, args, cwd, env):
 def case(name, setup, args, env=None):
     """`setup(dir)` prepares a fresh directory; `args`/`env` may be callables of it."""
     res = []
-    for b, tag in ((GO, "go"), (RS, "rs")):
-        d = os.path.join(WORK, name, tag)
+    # Both run in the same directory (paths appear in outputs), one after the other.
+    for b in (GO, RS):
+        d = os.path.join(WORK, name)
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d)
         setup(d)

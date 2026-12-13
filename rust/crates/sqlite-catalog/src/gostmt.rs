@@ -138,8 +138,10 @@ pub fn prepare(z: &[u8]) -> Result<(Stmt, usize)> {
         if t.0 == 0 && !complete_alone {
             return Err(Error::Sqlite("incomplete input".into()));
         }
-        return Err(Error::Unsupported(format!(
-            "statement other than PRAGMA in a spliced name: {}",
+        // The driver escapes the names it puts in its PRAGMAs (ADR-029 point 1), so its
+        // statements never turn into anything but one PRAGMA.
+        return Err(Error::Internal(format!(
+            "statement other than PRAGMA: {}",
             String::from_utf8_lossy(z)
         )));
     }
@@ -265,7 +267,7 @@ mod tests {
         );
         assert!(matches!(
             statements("PRAGMA table_xinfo(`x`);DROP TABLE y;--`)"),
-            Err(Error::Unsupported(_))
+            Err(Error::Internal(_))
         ));
     }
 }

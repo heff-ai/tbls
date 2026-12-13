@@ -7,8 +7,9 @@
 //! config versions and tables, fts4 `content=` views and virtual tables, PRAGMAs reached
 //! through spliced table names), `exp2` (trigger, index, CHECK, generated column and DEFAULT
 //! build errors of the schema load), `exp3` (REAL text `%!.17g`), `exp4` (rtree shadow
-//! tables), `deep` (expression height across inlined views). `needs_approval` rows are the
-//! statements reported to the user (they still answer `Unsupported`).
+//! tables), `deep` (expression height across inlined views). `adr029_escaped` rows are the
+//! spliced-name databases: Go runs the SQL a crafted table name carries, this crate escapes the
+//! name (ADR-029 point 1, approved) and reads the real schema; `rust` holds that answer.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -49,6 +50,24 @@ fn w11_corpus_matches_go() {
             d.analyze_with_shadow_tables(&mut s, &mut Vec::new())?;
             Ok(s)
         });
+        // ADR-029 point 1: names are escaped, so a name carrying SQL reads its own object
+        // instead of running that SQL as Go does; these rows record Rust's answer.
+        if case["verdict"] == "adr029_escaped" {
+            let got = match &r {
+                Ok(s) => serde_json::json!({ "json_fnv": fnv1a64(&s.to_json_output(false)) }),
+                Err(Error::Go(m)) => serde_json::json!({ "error": m }),
+                Err(e) => serde_json::json!({ "other": format!("{e:?}") }),
+            };
+            if std::env::var_os("W11_PRINT_RUST").is_some() {
+                eprintln!("RUST {file} {got}");
+            }
+            if got != case["rust"] {
+                bad.push(format!("{file}: {got} vs recorded Rust answer {}", case["rust"]));
+            }
+            n += 1;
+            let _ = fs::remove_dir_all(&dir);
+            continue;
+        }
         let approval = case["verdict"] == "needs_approval";
         let ok = match (&r, approval) {
             (Err(Error::Unsupported(_)), true) => true,

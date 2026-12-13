@@ -32,24 +32,24 @@
 {"file": "exp/real_root.db", "go": {"json_fnv": "de17667dc34c589b"}, "verdict": "identical"}
 {"file": "exp/real_sql.db", "go": {"error": "malformed database schema (w)"}, "verdict": "identical"}
 {"file": "exp/real_type.db", "go": {"error": "malformed database schema (w)"}, "verdict": "identical"}
-{"file": "exp/spl0.db", "go": {"json_fnv": "bd1dbbf6bda76834"}, "verdict": "identical"}
-{"file": "exp/spl1.db", "go": {"json_fnv": "988c4621d3be86e8"}, "verdict": "identical"}
-{"file": "exp/spl10.db", "go": {"json_fnv": "599f36be9392c948"}, "verdict": "identical"}
-{"file": "exp/spl11.db", "go": {"error": "sql: expected 6 destination arguments in Scan, not 7"}, "verdict": "identical"}
-{"file": "exp/spl12.db", "go": {"json_fnv": "0515ccb0e32722c4"}, "verdict": "identical"}
-{"file": "exp/spl13.db", "go": {"json_fnv": "44fff38ca4c5d1be"}, "verdict": "identical"}
-{"file": "exp/spl14.db", "go": {"json_fnv": "81035f6a37ed49a2"}, "verdict": "identical"}
-{"file": "exp/spl15.db", "go": {"json_fnv": "f99e49571407e174"}, "verdict": "identical"}
-{"file": "exp/spl16.db", "go": {"json_fnv": "c0289fb01e305c48"}, "verdict": "identical"}
-{"file": "exp/spl17.db", "go": {"json_fnv": "dc576a79b09126ac"}, "verdict": "identical"}
-{"file": "exp/spl2.db", "go": {"json_fnv": "25cc13ceeb329504"}, "verdict": "identical"}
-{"file": "exp/spl3.db", "go": {"json_fnv": "e2d9f0cdffa6d0e8"}, "verdict": "identical"}
-{"file": "exp/spl4.db", "go": {"json_fnv": "889488c7b0f30a8c"}, "verdict": "needs_approval"}
-{"file": "exp/spl5.db", "go": {"json_fnv": "a03b86f1a388d39e"}, "verdict": "identical"}
-{"file": "exp/spl6.db", "go": {"error": "cannot start a transaction within a transaction"}, "verdict": "needs_approval"}
-{"file": "exp/spl7.db", "go": {"json_fnv": "ba63c91640a73774"}, "verdict": "identical"}
-{"file": "exp/spl8.db", "go": {"json_fnv": "8e19e5f4eafc90c8"}, "verdict": "identical"}
-{"file": "exp/spl9.db", "go": {"json_fnv": "56dcf62276a0a440"}, "verdict": "identical"}
+{"file": "exp/spl0.db", "go": {"json_fnv": "bd1dbbf6bda76834"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "529c91bd55c6150e"}}
+{"file": "exp/spl1.db", "go": {"json_fnv": "988c4621d3be86e8"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "d82ed6ca8a9f377c"}}
+{"file": "exp/spl10.db", "go": {"json_fnv": "599f36be9392c948"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "f6bb0923fb596792"}}
+{"file": "exp/spl11.db", "go": {"error": "sql: expected 6 destination arguments in Scan, not 7"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "d7f186c720250328"}}
+{"file": "exp/spl12.db", "go": {"json_fnv": "0515ccb0e32722c4"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "ed29f9e5893e8f68"}}
+{"file": "exp/spl13.db", "go": {"json_fnv": "44fff38ca4c5d1be"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "d3937f7a67f2cefc"}}
+{"file": "exp/spl14.db", "go": {"json_fnv": "81035f6a37ed49a2"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "bbb296475f4845cc"}}
+{"file": "exp/spl15.db", "go": {"json_fnv": "f99e49571407e174"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "d46996a5903b2240"}}
+{"file": "exp/spl16.db", "go": {"json_fnv": "c0289fb01e305c48"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "de11230a523f249c"}}
+{"file": "exp/spl17.db", "go": {"json_fnv": "dc576a79b09126ac"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "b8122db3343123be"}}
+{"file": "exp/spl2.db", "go": {"json_fnv": "25cc13ceeb329504"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "0fd1a9c68aafb4a6"}}
+{"file": "exp/spl3.db", "go": {"json_fnv": "e2d9f0cdffa6d0e8"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "af7988e1fa582fbc"}}
+{"file": "exp/spl4.db", "go": {"json_fnv": "889488c7b0f30a8c"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "7fd70ae5390e81a0"}}
+{"file": "exp/spl5.db", "go": {"json_fnv": "a03b86f1a388d39e"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "486240c8d3970140"}}
+{"file": "exp/spl6.db", "go": {"error": "cannot start a transaction within a transaction"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "34c36513ec5a4d60"}}
+{"file": "exp/spl7.db", "go": {"json_fnv": "ba63c91640a73774"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "ced5fd11dc1c1248"}}
+{"file": "exp/spl8.db", "go": {"json_fnv": "8e19e5f4eafc90c8"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "7b3379f030c3e6d6"}}
+{"file": "exp/spl9.db", "go": {"json_fnv": "56dcf62276a0a440"}, "verdict": "adr029_escaped", "rust": {"json_fnv": "2c0ae0af6a000efa"}}
 {"file": "exp/temp_table.db", "go": {"json_fnv": "1c9972c08c9058ff"}, "verdict": "identical"}
 {"file": "exp/temp_view.db", "go": {"json_fnv": "ed1318e634e094e5"}, "verdict": "identical"}
 {"file": "exp/tok0.db", "go": {"json_fnv": "1228cf0bda6d44a5"}, "verdict": "identical"}
