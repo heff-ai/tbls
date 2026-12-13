@@ -470,10 +470,10 @@ fn signature_algorithm(alg: &[u8]) -> (PublicKeyAlgorithm, SigHash) {
         return (PublicKeyAlgorithm::Ed25519, SigHash::Ok);
     }
     // ML-DSA-44/65/87 (Go 1.27): the parameters must be absent.
-    if let Some([0x11..=0x13]) = oid.strip_prefix(MLDSA) {
-        if alg.len() == oid.len() + 2 {
-            return (PublicKeyAlgorithm::MlDsa, SigHash::Ok);
-        }
+    if let Some([0x11..=0x13]) = oid.strip_prefix(MLDSA)
+        && alg.len() == oid.len() + 2
+    {
+        return (PublicKeyAlgorithm::MlDsa, SigHash::Ok);
     }
     (PublicKeyAlgorithm::Unknown, SigHash::Unknown)
 }

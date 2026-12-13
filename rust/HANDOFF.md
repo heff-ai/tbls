@@ -707,3 +707,11 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
 See "Open questions" in [MAP.md](MAP.md): defaults taken overnight (ADR-002/003/004/006/008),
 cloud drivers, and how to render Graphviz byte for byte
 ([research/github.com-goccy-go-graphviz.md](research/) once written).
+- W12 cloud pre-lift audit (2026-12-13; bq, spanner, snowflake, databricks, mongodb, dynamo,
+  awscore, azidentity, gcpauth; ledger "W12-cloud"): no decline-to-Go path; all 88 class F rows
+  ledgered with tests (new: gcpauth go_oracle 194 scenarios incl. impersonation over a
+  self-signed JWT and `id_token` decoding, gcpauth Go asn1 key texts, Databricks skip_verify /
+  table-name targets / ARM errors / Retry-After dates, Snowflake result URLs, MongoDB multi-prime
+  keys). New sweep `scripts/cloud_adv_w12.py` (125 cases, 0 mismatches). ADR-020 addendum lists
+  azidentity dev tools, Google executable sources and the ECP signer. Open for the user:
+  DynamoDB endpoint discovery (no `DescribeEndpoints`; outputs identical).
