@@ -1186,8 +1186,10 @@ pub struct CheckResult {
     pub conn_id: Option<String>,
 }
 
-/// One check (`Server.check` on a new connection: dial, TLS, handshake hello).
-pub fn check(addr: &str, o: &CheckOptions) -> CheckResult {
+/// One check (`Server.check` on a new connection: dial, TLS, handshake hello). `fresh`: Go
+/// opens a new monitoring connection for this check (the first one, or after a failed one),
+/// whose handshake takes two request ids; a check on Go's open connection takes one.
+pub fn check(addr: &str, o: &CheckOptions, fresh: bool) -> CheckResult {
     let fail = |e: Error| CheckResult {
         desc: ServerDesc::unknown(addr, Some(e.into())),
         cluster_time: None,
@@ -1202,6 +1204,12 @@ pub fn check(addr: &str, o: &CheckOptions) -> CheckResult {
     let mut conn = Conn::new(stream, addr);
     if !o.connect_timeout.is_zero() {
         conn.set_timeouts(Some(o.connect_timeout));
+    }
+    if fresh {
+        // Operation.Execute takes a request id, then the legacy handshake's OP_QUERY takes
+        // its own (createLegacyHandshakeWireMessage): the shared counter the logged
+        // operationId / requestId values come from.
+        wire::next_request_id();
     }
     let hello = match wire::hello_command(&o.app_name, &o.compressors, None, None, false) {
         Ok(h) => h,
@@ -1257,6 +1265,11 @@ struct MonitorLog {
     server_conn_id: Option<i64>,
     /// An awaited (streaming) hello outstanding since then, on that connection.
     awaited: Option<(Instant, String)>,
+    /// Go's monitoring connection is open (the last check succeeded): the next check reuses
+    /// it, so its hello takes one request id instead of a new connection's two.
+    conn_open: bool,
+    /// `monitorOnce.Do(s.rttMonitor.connect)` ran for this server.
+    rtt_started: bool,
 }
 
 /// `Topology.Equal`: the same kind and, by address, servers that are `Server.Equal`.
@@ -1712,8 +1725,9 @@ impl Topology {
             }
             let tx = self.tx.clone();
             let opts = self.opts.clone();
+            let fresh = !self.monitors.get(&addr).is_some_and(|m| m.conn_open);
             std::thread::spawn(move || {
-                let _ = tx.send(check(&addr, &opts));
+                let _ = tx.send(check(&addr, &opts, fresh));
             });
         }
         next
@@ -1729,6 +1743,10 @@ impl Topology {
             None => (false, started.unwrap_or_else(Instant::now)),
         };
         let duration = V::I(crate::mlog::millis(since.elapsed()));
+        if let Some(m) = self.monitors.get_mut(&d.addr) {
+            // Go closes the monitoring connection after a failed check.
+            m.conn_open = r.ok;
+        }
         if r.ok {
             if let Some(m) = self.monitors.get_mut(&d.addr) {
                 m.server_conn_id = r.server_conn_id.or(m.server_conn_id);
@@ -1783,7 +1801,18 @@ impl Topology {
                 .clone()
                 .or(mon.awaited.map(|a| a.1))
                 .unwrap_or_default();
+            // Request ids Go takes now: the awaited hello's Execute when streaming starts
+            // (later awaited hellos are the checks themselves), then, once per server, the
+            // RTT monitor's new connection (Execute + legacy OP_QUERY handshake).
+            if mon.awaited.is_none() {
+                wire::next_request_id();
+            }
             if let Some(m) = self.monitors.get_mut(&addr) {
+                if !m.rtt_started {
+                    m.rtt_started = true;
+                    wire::next_request_id();
+                    wire::next_request_id();
+                }
                 m.awaited = Some((Instant::now(), conn));
             }
             self.log_server(
