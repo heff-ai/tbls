@@ -34,8 +34,9 @@ pub const VERSION_TLS11: u16 = 0x0302;
 pub const VERSION_TLS12: u16 = 0x0303;
 pub const VERSION_TLS13: u16 = 0x0304;
 
-// ML-DSA client keys (Go 1.27 `tls.X509KeyPair`, TLS 1.3 CertificateVerify).
+// The server's handshake signature as Go checks it (schemes offered, ECDSA/RSA/Ed25519/ML-DSA).
 mod hsig;
+// ML-DSA client keys (Go 1.27 `tls.X509KeyPair`, TLS 1.3 CertificateVerify) and verification.
 mod mldsa;
 pub(crate) use mldsa::verify as mldsa_verify;
 

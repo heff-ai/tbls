@@ -704,6 +704,31 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   `FTSCK_PORTER_ORACLE`, fts5cfg `w1v_*`) and fts5's `checksum mismatch` text. Still OPEN:
   Windows WAL append with another connection attached (needs a gosys `LockFileEx` wrapper).
   Re-record writes: `tests/fixtures/writes/gen.py.txt`.
+- W12-net pre-lift audit (2026-12-13; gohttp, gonet, vendor/tlskit, platform code of all
+  crates; ledger "W12-net"): no decline-to-Go path; all 19 class F rows have ledger lines with
+  tests (four added). Sweep `scripts/net_adv_w12/` (t1 openssl s_server TLS/certificates, t2 Go
+  1.27 servers: ML-DSA/ML-KEM/h2 proxy, t3 HTTP/proxies/host names/driver DSNs): 280 new cases
+  vs `./tbls`, 280 identical after fixes in gohttp: Go's handshake signature checks and
+  `signature_algorithms` (`src/tls/hsig.rs`: P-521 server keys, ECDSA with another curve's hash
+  in TLS 1.2), ML-DSA server certificates and chain signatures (Go 1.27), the tlskit retry's
+  schemes/P-521 group (Ed25519/P-521 CBC-only servers), `VerifyHostname` with zones
+  (`netip.ParseAddr`), `MaxResponseHeaderBytes` + linear header scan, the `http2: ` prefix
+  (live h2_client 170/170), `tls: failed to parse certificate from server:`, and the
+  `Unsolicited response received on idle HTTP channel` log line (gohttp now depends on
+  gostdio). Re-run green: gohttp tests + live tls_fallback 182, kx_parity, h2_client;
+  netgo_probe 727; r2_tls_fallback 25/25; cross clippy --lib (windows-gnu, aarch64-darwin) of
+  the 32 crates with platform code.
+- W2 (2026-12-13; crates/gosys `filelock`, drivers-sqlite-rs `write.rs` lock / `walappend.rs`;
+  ledger "W2"): the W1 OPEN row is closed. gosys has a safe windows `lock_file_ex` /
+  `unlock_file_ex` (LockFileEx/UnlockFileEx) and `read_mapped` / `write_mapped`
+  (CreateFileMappingW/MapViewOfFile; unsafe confined there). On windows the writes take
+  SQLite 3.54.1's `winLock`/`winUnlock` byte ranges (`write::winproto`, unit tests
+  `write::tests::win_*` against a model of windows lock semantics) and a WAL write with
+  another connection attached appends to the `-wal` (the unix `walappend.rs` now runs on both,
+  with `winShmLock` locks and the wal-index through a mapped view; the unix `-shm` reset is now
+  SQLite's `ftruncate(3)`). Live Windows check not run (wine aborts): see the drivers-sqlite-rs
+  README "Windows (W2)" item. The read-only open path (`open.rs`) still does not probe other
+  processes' locks on windows (owner of open.rs; the gosys call is available).
 
 ## Open questions for the user
 

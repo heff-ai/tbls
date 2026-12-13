@@ -203,7 +203,9 @@ reproduced before, the port now does what Go does (ledger section P8 in
 - Go's random or map orders, fixed (ADR-026): `connection_open_strategy=random` tries the
   hosts in order (one of Go's draws), DSN parameters and settings in sorted order (the first
   failing one is reported), an exception answering the ping on ClickHouse 24 is printed
-  (Go prints it or, when its health check wins the race, `driver: bad connection`), a broken
+  (Go prints it or, when the exception reaches its health check first, `driver: bad
+  connection`; the port's ping leaves waiting bytes to be read, wave 12 fix, test
+  `clickhouse::tests::exception_waiting_before_the_ping_is_printed`), a broken
   HTTP response of a server that speaks first prints the parse error.
 - Negative `dial_timeout` / `read_timeout`: a deadline already past (`dial tcp ...: i/o
   timeout`, `ping: failed to read packet from ... (conn_id=1, age=0s): read: read tcp

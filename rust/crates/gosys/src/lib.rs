@@ -11,6 +11,8 @@
 //! - [`process`], `(*os.ProcessState).String()` (`exit status N`, `signal: killed`, windows'
 //!   hexadecimal exit codes);
 //! - [`osfile`], `os.Rename`'s system call (`MoveFileExW` on windows);
+//! - [`filelock`], windows `LockFileEx`/`UnlockFileEx` byte-range locks and mapped-view
+//!   copies (SQLite's win32 VFS locks and `-shm` access, for drivers-sqlite-rs' writes);
 //! - [`user`], `os/user.Current()` on darwin (libSystem's `getpwuid_r`) and lib/pq's windows
 //!   user name (`GetUserNameExW`);
 //! - [`registry`], string values under `HKEY_LOCAL_MACHINE` (`golang.org/x/sys/windows/registry`
@@ -34,6 +36,7 @@
 #[cfg(target_os = "macos")]
 mod darwin;
 pub mod errno;
+pub mod filelock;
 pub mod filepath;
 pub mod oserror;
 pub mod osfile;

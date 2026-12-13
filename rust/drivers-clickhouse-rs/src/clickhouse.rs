@@ -116,6 +116,9 @@ enum Fail {
 
 const BAD_CONN: &str = "driver: bad connection";
 
+/// The health check's reason when bytes are waiting on the socket (`connCheck`).
+const UNEXPECTED_READ: &str = "clickhouse: connection check failed: unexpected read from socket";
+
 impl Pool {
     /// `DB.conn(ctx, strategy)`.
     fn conn(&mut self, always_new: bool) -> std::result::Result<(Transport, Logger), Fail> {
@@ -173,7 +176,13 @@ impl Pool {
     /// `DB.Ping` (`stdDriver.Ping`).
     fn ping(&mut self) -> Result<()> {
         self.retry(|t, log| {
-            if let Some(reason) = t.health_check() {
+            // The ping is the first use of a connection just opened. A server that sends
+            // something right after the handshake (ClickHouse 24 sends the exception for a
+            // database that does not exist) races with Go's health check: Go prints the
+            // exception the ping reads or, when the bytes arrive before the check,
+            // `driver: bad connection`. The port always takes the first outcome (ADR-026):
+            // waiting bytes are left for the ping to read.
+            if let Some(reason) = t.health_check().filter(|r| r != UNEXPECTED_READ) {
                 log.debug("ping: connection is bad", &[("reason", Val::from(reason))]);
                 return Err(Fail::BadConn);
             }
@@ -696,5 +705,80 @@ mod tests {
         assert!(is_shadow_table(".inner_id.0f0e"));
         assert!(!is_shadow_table(".inner.mv"));
         assert!(!is_shadow_table("x.inner_id.y"));
+    }
+
+    /// A server that sends an exception right after the handshake (ClickHouse 24 for a
+    /// database that does not exist) before the ping: Go's health check may see the bytes
+    /// first (`driver: bad connection`) or the ping reads the exception; the port always
+    /// prints the exception (ADR-026), here with the bytes certainly waiting.
+    #[test]
+    fn exception_waiting_before_the_ping_is_printed() {
+        use std::io::{Read, Write};
+        fn uv(mut n: u64, out: &mut Vec<u8>) {
+            while n >= 0x80 {
+                out.push((n as u8 & 0x7f) | 0x80);
+                n >>= 7;
+            }
+            out.push(n as u8);
+        }
+        fn st(x: &str, out: &mut Vec<u8>) {
+            uv(x.len() as u64, out);
+            out.extend_from_slice(x.as_bytes());
+        }
+        fn drain(c: &mut std::net::TcpStream) {
+            let mut buf = [0u8; 4096];
+            let _ = c.set_read_timeout(Some(std::time::Duration::from_millis(150)));
+            while let Ok(n) = c.read(&mut buf) {
+                if n == 0 {
+                    break;
+                }
+                let _ = c.set_read_timeout(Some(std::time::Duration::from_millis(30)));
+            }
+        }
+        let l = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = l.local_addr().expect("addr").port();
+        let (sent_tx, sent_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let Ok((mut c, _)) = l.accept() else { return };
+            drain(&mut c);
+            let mut hello = vec![0u8];
+            st("ClickHouse", &mut hello);
+            for v in [24, 4, 54460] {
+                uv(v, &mut hello);
+            }
+            st("UTC", &mut hello);
+            st("fake", &mut hello);
+            uv(4, &mut hello);
+            let _ = c.write_all(&hello);
+            drain(&mut c);
+            let mut e = vec![2u8];
+            e.extend(81i32.to_le_bytes());
+            st("DB::Exception", &mut e);
+            st("DB::Exception: Database nosuchdb does not exist", &mut e);
+            st("stack", &mut e);
+            e.push(0);
+            let _ = c.write_all(&e);
+            let _ = sent_tx.send(());
+            drain(&mut c);
+        });
+        let opt = dsn::parse(&format!("clickhouse://default@127.0.0.1:{port}/nosuchdb"))
+            .expect("dsn");
+        let std_log = Logger::new(false).with(&[("component", Val::from("std-driver"))]);
+        let (t, log) = connect_logged(&opt, 1, &std_log).expect("handshake");
+        sent_rx.recv().expect("exception sent");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let mut pool = Pool {
+            opt: None,
+            std_log,
+            free: Some((t, log)),
+            need_reset: false,
+            conn_ids: 1,
+        };
+        assert_eq!(
+            pool.ping(),
+            Err(Error::Go(
+                "code: 81, message: Database nosuchdb does not exist".into()
+            ))
+        );
     }
 }

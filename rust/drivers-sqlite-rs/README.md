@@ -143,12 +143,17 @@ connections are closed (`tests/writes.rs`: 195 Go-recorded cases: 185 byte-ident
   frames checkpointed, `-wal`/`-shm` removed, then bytes 18/19 committed with the new mode's
   journal: `TRUNCATE` leaves an empty `-journal`, `PERSIST` one with a zeroed header; its
   record checksums use a fixed nonce instead of SQLite's random one, class G).
-- Under SQLite's locks: SHARED, RESERVED, PENDING/EXCLUSIVE byte ranges (`fcntl`), the busy
+- Under SQLite's locks: SHARED, RESERVED, PENDING/EXCLUSIVE byte ranges (unix: `fcntl` as
+  `unixLock`; windows: `LockFileEx`/`UnlockFileEx` through `gosys::filelock` as SQLite
+  3.54.1's `winLock`/`winUnlock`: PENDING shared while taking SHARED and exclusive from
+  RESERVED with three tries 1 ms apart, the read lock on the whole SHARED range dropped before
+  the exclusive lock on it and taken back when that fails; `write::winproto`), the busy
   handler with `_busy_timeout` (another reader or writer: `database is locked` after the
   timeout); leaving WAL with another connection attached fails at once (`database is
   locked`, no busy handler, as `pagerExclusiveLock`). A rollback journal is written and synced
-  before the database file; a hot journal is rolled back first. Without locking (`nolock=1`,
-  `unix-none`) no locks are taken.
+  before the database file; a hot journal is rolled back first (on windows the copy goes
+  around the mandatory-locked lock bytes, which SQLite never touches). Without locking
+  (`nolock=1`, `unix-none`) no locks are taken.
 - WAL mode: alone (the EXCLUSIVE lock is free), the write and the committed frames land in the
   database file and `-wal`/`-shm` are removed, which is what Go's last connection leaves after
   its close checkpoint; with another connection attached the frames are appended to the
@@ -157,12 +162,20 @@ connections are closed (`tests/writes.rs`: 195 Go-recorded cases: 185 byte-ident
   connection holding a read or write transaction: same answers and exit codes as Go, the
   database identical, the other connection and the `sqlite3` CLI read the result and pass
   `integrity_check`.
-- Windows (OPEN, class P): the win32 VFS's `LockFileEx` byte ranges are not in `std` and this
-  crate forbids `unsafe`; a whole-file lock held for the write excludes other connections, so
-  a WAL connection attached elsewhere makes the write wait and fail (`database is locked`)
-  where Go appends to its WAL. Closing it needs a safe `LockFileEx`/`UnlockFileEx` wrapper in
-  `crates/gosys` (windows-sys) for the database and `-shm` lock bytes; then `walappend.rs`
-  runs unchanged. On the list for a live Windows check.
+- Windows (W2, class P closed): the WAL append above runs on windows too, with the `-shm`
+  lock bytes 120..=128 taken with `LockFileEx` (`winShmLock`: every failure is SQLITE_BUSY)
+  and the wal-index read and written through a mapped view as `winShmMap` does (windows
+  byte-range locks are mandatory, and `nBackfillAttempted` shares byte 128 with the DMS lock
+  every attached connection holds shared); the first connection empties the index by
+  truncating it, or by zeroing its first 8 bytes when another process still maps it
+  (`winZeroSharedMemory`). Unit tests `write::tests::win_*` run the windows lock protocol on
+  every platform against a model of windows lock semantics; `gosys` has the native
+  `LockFileEx`/mapping tests. Live Windows check (not run: wine aborts in this container):
+  `cargo test -p gosys filelock` and `cargo test -p drivers-sqlite-rs` on windows, then a
+  write (`?_journal_mode=DELETE` / `_auto_vacuum=1`) while a Python sqlite3 connection holds
+  the database open in WAL mode (with and without an open read transaction): Go's answer and
+  exit code, the frames appended to the `-wal`, and the other connection, the `sqlite3` CLI
+  and `integrity_check` reading the result.
 
 Not done (approved deviation, consistency unaffected): housekeeping SQLite does without being
 asked — the close checkpoint of a WAL nothing was written to (the `-wal` is left as it was;
@@ -207,8 +220,10 @@ are opened as Go's bytes (an escaped run carries bytes that are not UTF-8 as
 as Go's bytes (every command calls `allow_go_bytes`).
 
 Windows: the win32 VFS is reproduced natively (full path, read/write then read-only open,
-FormatMessage texts, the same pragma and second-connection model); other processes' locks
-are not probed with LockFileEx (listed for a live Windows check).
+FormatMessage texts, the same pragma and second-connection model); the writes take SQLite's
+win32 locks (above); the read-only open path does not yet probe other processes' locks
+(`open.rs`, listed for a live Windows check; `gosys::filelock::lock_file_ex` is available
+for it).
 
 The sixth and later view columns of one name get counter suffixes (`a:5`, `a:6`,
 ..., collision-free; ADR-017) instead of SQLite's random ones. Hot rollback journals are rolled

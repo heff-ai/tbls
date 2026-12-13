@@ -960,3 +960,74 @@ opened with its bytes; both fail), SSO write 39/39, credential_process 91/91. Ca
 all 9 crates pass. Noted for other owners: Go `out -t xlsx -o out.xlsx` on the Databricks
 nil-parent FK crash leaves an empty `out.xlsx` (Go creates the file before panicking); the
 front door creates none (cmd-rs / output-xlsx-rs, D7 path).
+
+## W12-net: pre-lift audit (crates/gohttp, crates/gonet, rust/vendor/tlskit, platform code of all crates; wave 12, 2026-12-13)
+
+Decline scan: gohttp, gonet and tlskit construct no `Unsupported` that reaches a caller: the
+`Error::Unsupported` variants of gohttp/gonet (and `VErr::Unsupported`, `LookupError::Unsupported`)
+are never produced (kept for callers' matches); tlskit's internal `Unsupported` errors (explicit
+curves, a version the engine does not speak, a scheme the client did not offer) are failures
+where Go fails too and reach the caller as `tls: ...` texts. ocsp.rs `decline()` is the
+`asn1: structure error: malformed DER` text (both fail). Platform code (`cfg(windows)` /
+`cfg(target_os = "macos")` in 32 crates): every `Unsupported` there is off the supported
+targets (`goexec` "processes on this platform", `gosys::user` off macOS/windows, browser openers
+on other OSes). Stale "decline" doc comments in gohttp and cobra-rs `external.rs` corrected.
+Ledger check: all 19 class F rows (and the G row) of gohttp/gonet have a ledger line marked
+implemented; the four without a named test got one (below).
+
+| crate | file:line (inventory / found) | behaviour | status |
+|---|---|---|---|
+| gohttp | verify.rs:619 (F, test added; behaviour fixed) | `VerifyHostname` with a scoped IPv6 name: Go 1.27 uses `netip.ParseAddr` and compares the address without its zone (the port matched it as a host name) | fixed — `tests/verify_hostname_zone.rs` (36 Go 1.27.3 answers, `probes/vhzone.go.txt`) |
+| gohttp | http.rs:1819 (F, test added) | HTTPS proxy that negotiates h2 | front-door sweep `t2.py` `h2proxy-*` vs Go (gotls `h2proxy`): http targets over h2 identical; CONNECT for https targets is sent as HTTP/1.1 on the h2 connection by Go and the port alike (both fail, the same race between the proxy's SETTINGS frame and its close) |
+| gohttp | http.rs:1861 (F, test added) | h2 via `NextProtos` with HTTP/2 off: HTTP/1.1 on the connection | `tests/h1_on_h2_alpn.rs` |
+| gohttp | http.rs:2418 (F, test run) | HTTP/2 `Request.Close` | live `tests/h2_client.rs` `x-h2tls-conn-close` (170/170) |
+| gohttp | tls.rs verify_tls12/13_signature (found) | server handshake signatures: rustls-rustcrypto offered neither ECDSA P-521/SHA-512 nor ML-DSA, and checked ECDSA curve = scheme in TLS 1.2; P-521 server keys failed (`remote error: tls: handshake failure`), as did a P-256 key signing with SHA-512 | fixed — `src/tls/hsig.rs` (Go's scheme list and order, `verifyHandshakeSignature`, TLS 1.3 `signatureSchemesForPublicKey`, Go's texts) + `hsig::tests`, sweep `t1.py` `cert-p521`, `ec-ecdsa-p521-12`, `ec-ecdsa-sha512-12` |
+| gohttp | tls.rs leaf check, verify.rs, ocsp.rs (found) | ML-DSA-44/65/87 server certificates (TLS 1.3) and ML-DSA signatures in chains (Go 1.27): the port refused `*mldsa.PublicKey` and could not verify ML-DSA signatures | fixed — `x509::PublicKeyAlgorithm::MlDsa`, `tls::mldsa::verify` (RustCrypto ml-dsa), Go's `requires TLS 1.3` / parameter-mismatch / `ML-DSA verification failure` texts; sweep `t2.py` (ML-DSA leaves, ML-DSA root and intermediate, TLS 1.2-only server) |
+| gohttp | tls/legacy.rs tk_config (found) | the ADR-031 tlskit retry offered tlskit's default schemes (no Ed25519, no ECDSA P-521) and no P-521 group: Ed25519 and P-521 servers limited to CBC suites failed; P-384 keys signing with SHA-256 failed tlskit's curve check | fixed — Go's scheme list, P-521 group when TLS 1.0/1.1 cannot run, TLS 1.2 signatures through `hsig`; sweep `t1.py` `ec-*-cbc`; `tests/tls_fallback.rs` 182/182 live, `scripts/r2_tls_fallback.py` 25/25 |
+| gohttp | http.rs read_mime_header (found) | `MaxResponseHeaderBytes` 10 MiB (`net/http: server response headers exceeded 10485760 bytes; aborted`); an 11 MB header line was scanned quadratically (Rust hit the 10 s client timeout) | fixed — `PConn::read_limit`, linear `read_line`; sweep `t3.py` `big-header-11mb` |
+| gohttp | http.rs h2 request (found) | `http2: ` prefix of HTTP/2 request-encoding errors (Connection/Upgrade/Host) | fixed — live `tests/h2_client.rs` 170/170 (was 167) |
+| gohttp | tls.rs verify_server_cert (found) | `tls: failed to parse certificate from server: ...` (negative serial: `x509: negative serial number`) | fixed — `x509::parse_error_text`; sweep `t1.py` `cert-negserial` |
+| gohttp / datasource-http-rs | http.rs release (found) | Go's readLoop logs bytes waiting on an idle keep-alive connection (`Unsolicited response received on idle HTTP channel starting with %q; err=<nil>`, local time, 408 answers silent) | implemented — `http::log_unsolicited`; sweep `t3.py` `long-body`, `extra-after-body`, `unsolicited-*`. Known difference: more stray bytes than one read: Go quotes its 4096-byte bufio buffer, the port the rest of its last read (same line, shorter quoted prefix possible) |
+
+Sweep `rust/scripts/net_adv_w12/` (Go `./tbls` vs the front door, new cases): `t1.py` 129
+(openssl s_server: 56 certificate shapes, host names, trust stores, 46 protocol/suite/group/
+signature configurations, EC/Ed25519/PSS leaves with suite limits; 11 OpenSSL 3.5 cannot serve:
+3DES, RC4, ML-KEM, SHA-1 signatures, no-EMS), `t2.py` 36 (Go 1.27.3 servers: ML-DSA, ML-KEM/
+P-521 key exchanges, an h2 HTTPS proxy), `t3.py` 115 (HTTP responses, redirects with
+`dsn.headers`, header values, 30 proxy-environment cases incl. CONNECT/407/NO_PROXY/CGI, 32
+host-name and address forms through gonet, 12 driver DSNs against the compose databases): 280
+cases, 280 identical after the fixes above (normalized: the second of the verification time and
+of the standard-logger timestamp; `HOSTALIASES`, where the cgo reference build asks glibc and
+netgo/the port ask DNS (ADR-021, checked with a netgo lookup probe)). Before the fixes: 7 + 4
+differences (P-521 x3, ECDSA curve/hash x2, Ed25519+CBC, negative-serial text; 11 MB header,
+two unsolicited-log lines, HOSTALIASES) plus 6 ML-DSA failures found with the Go server.
+Existing harnesses re-run: gohttp `cargo test` (http_diff 354, x509 592+20, ocsp, keypair 108,
+mldsa 14, kx offline), live `tls_fallback` 182/182, live `kx_parity` handshakes, live
+`h2_client` 170/170, gonet `netgo_probe.py` 727 (715 same, 12 approved D6), gonet/tlskit unit
+tests, `scripts/r2_tls_fallback.py` 25/25 (throwaway PostgreSQL 15 / MariaDB 10.5 / MongoDB 4.4).
+
+## W2: Windows byte-range locks for SQLite writes (crates/gosys `filelock` only, drivers-sqlite-rs `write.rs` lock / `walappend.rs`; wave 11, 2026-12-13)
+
+Re-scan at the start (grep `Decline|Unsupported|decline|fallback` in the owned files): no
+decline-to-Go path; the one site was the W1 OPEN row (windows: `walappend::append` for
+`cfg(not(unix))` answered `database is locked` and `write.rs` held a whole-file
+`File::try_lock`). `git diff HEAD` of both crates was empty: nothing from a stopped run to
+restore. decline-inventory.json has no class F row in the owned files (they postdate it); the
+lines below are the sites where Go succeeds. Reference for every behaviour: SQLite 3.54.1
+`os_win.c` as compiled by go-sqlite3 v1.14.53 (`winLock`, `winUnlock`, `winGetReadLock`,
+`winUnlockReadLock`, `winLockSharedMemory`, `winShmLock`, `winHandleLockTimeout`,
+`winShmMap`, `winZeroSharedMemory`).
+
+| crate | file:line (found) | Go behaviour (windows) | status |
+|---|---|---|---|
+| drivers-sqlite-rs | write.rs `mod lock` (cfg windows; W1 OPEN row) | the write takes SQLite's database locks as byte ranges: SHARED (PENDING shared while the SHARED range is shared-locked), RESERVED byte, EXCLUSIVE (PENDING exclusive from RESERVED with 3 tries 1 ms apart, read lock released, SHARED range exclusive, read lock re-taken on failure), unlock as `winUnlock`; other processes' readers keep reading while a write waits for RESERVED/EXCLUSIVE | implemented (`write::winproto` over `gosys::filelock::lock_file_ex`/`unlock_file_ex`) — unit `write::tests::win_lock_levels_take_sqlites_ranges`, `win_exclusive_waits_for_readers_and_blocks_new_ones`, `win_shared_to_exclusive_directly_as_wal_close` (model of windows lock semantics: exclusive overlaps nothing, shared overlaps shared and own exclusive, unlock names one range); gosys `filelock::tests::locks_conflict_between_handles` (windows, not run here) |
+| drivers-sqlite-rs | walappend.rs `append` (cfg not unix; W1 OPEN row) | `_auto_vacuum`/`_journal_mode` write while another connection has the database open in WAL mode: frames appended to the `-wal`, wal-index updated in the `-shm` under its locks (120..=128), Go exits 0 | implemented (walappend.rs runs on both OSes: `shm_lock` windows = `LockFileEx` with every failure SQLITE_BUSY; `Shm` reads/writes through a mapped view on windows; `pread`/`pwrite` for the `-wal`) — unix proof unchanged `tests/writes.rs::wal_write_with_another_connection_attached`; windows: clippy -D warnings x86_64-pc-windows-gnu (all targets), live check listed in the README |
+| crates/gosys | filelock.rs (new) | the `-shm` is accessed through `MapViewOfFile` (byte-range locks are mandatory for `ReadFile`/`WriteFile`; `nBackfillAttempted` at 128..132 overlaps the DMS lock byte every attached connection holds shared, so a plain `WriteFile` there fails) | implemented (`read_mapped`/`write_mapped`) — `filelock::tests::mapped_copies_reach_locked_bytes` (windows, not run here) |
+| drivers-sqlite-rs | walappend.rs `Shm::reset` (found) | the first connection (DMS exclusive) empties the `-shm`: windows truncates to 0, or writes 8 zero bytes when another process still maps it; unix `ftruncate(3)` | implemented (the unix path truncated to 0 before; same resulting index, now SQLite's size) — `tests/writes.rs` (unix), windows by review against `winLockSharedMemory` |
+| drivers-sqlite-rs | write.rs `Handle::read`/`write` (found) | SQLite never reads or writes the lock-byte range (PENDING_BYTE..+512); on windows those bytes are mandatory-locked, so the hot-journal rollback's whole-file copy of a database over 1 GiB would fail where SQLite succeeds | implemented (`outside_lock_bytes`, used on windows) — unit `write::tests::lock_bytes_are_left_out_of_whole_file_copies` |
+
+NEEDS USER APPROVAL: none. Not in the owned files (reported): `open.rs`'s windows open path
+does not probe other processes' locks (Go waits in the busy handler or answers `database is
+locked` where Rust reads); `gosys::filelock::lock_file_ex` is now available to its owner.
+Live Windows check (wine 9.0 aborts here): `cargo test -p gosys filelock`, `cargo test -p
+drivers-sqlite-rs`, then a write with a Python sqlite3 WAL connection attached (README).

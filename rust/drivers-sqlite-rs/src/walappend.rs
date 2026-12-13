@@ -1,12 +1,12 @@
 //! A write transaction in WAL mode while other connections are attached (ADR-029 point 3):
 //! SQLite's writer (`walTryBeginRead`, `sqlite3WalBeginWriteTransaction`, `walRestartLog`,
 //! `sqlite3WalFrames`, `walIndexAppend`, `walIndexWriteHdr`) on the `-wal` file and the
-//! wal-index in the `-shm` file, under the `-shm` byte locks of the unix VFS
-//! (`unixShmLock`). The salts SQLite draws at random for a new or restarted log are fixed
-//! here (deterministic files, class G).
-
-// Windows never attaches a second connection (see `append` below): the unix machinery is unused.
-#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+//! wal-index in the `-shm` file, under the `-shm` byte locks (bytes 120..=128, the same for
+//! both VFSes: unix `unixShmLock` with `fcntl`, windows `winShmLock` with `LockFileEx`). On
+//! windows the `-shm` is read and written through a mapped view, as `winShmMap` does: locks
+//! are mandatory there and `nBackfillAttempted` shares byte 128 with the DMS lock every
+//! attached connection holds shared. The salts SQLite draws at random for a new or restarted
+//! log are fixed here (deterministic files, class G).
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -202,34 +202,145 @@ mod shm_lock {
     }
 }
 
-/// The wal-index (`-shm`), read and written through the file.
-#[cfg(unix)]
+/// Windows: `winShmSystemLock` / `winHandleLockTimeout` (`LockFileEx` with
+/// `LOCKFILE_FAIL_IMMEDIATELY`; every failure is SQLITE_BUSY) at the same offsets.
+#[cfg(windows)]
+mod shm_lock {
+    use super::*;
+
+    pub(super) const WRITE: i64 = 120;
+    pub(super) const CKPT: i64 = 121;
+    pub(super) const RECOVER: i64 = 122;
+    pub(super) fn read(i: i64) -> i64 {
+        123 + i
+    }
+    pub(super) const DMS: i64 = 128;
+
+    fn set(f: &File, exclusive: bool, at: i64, n: i64) -> Result<bool> {
+        let (Ok(at), Ok(n)) = (u64::try_from(at), u64::try_from(n)) else {
+            return Err(go("sqlite: internal error: lock constant"));
+        };
+        Ok(gosys::filelock::lock_file_ex(f, at, n, exclusive, true).unwrap_or(false))
+    }
+    pub(super) fn excl(f: &File, at: i64, n: i64) -> Result<bool> {
+        set(f, true, at, n)
+    }
+    pub(super) fn shared(f: &File, at: i64) -> Result<bool> {
+        set(f, false, at, 1)
+    }
+    pub(super) fn unlock(f: &File, at: i64, n: i64) {
+        if let (Ok(at), Ok(n)) = (u64::try_from(at), u64::try_from(n)) {
+            let _ = gosys::filelock::unlock_file_ex(f, at, n);
+        }
+    }
+}
+
+/// Positional read of up to `buf.len()` bytes (fewer at the end of the file).
+fn pread(f: &File, off: u64, buf: &mut [u8]) -> std::io::Result<usize> {
+    let mut done = 0;
+    while done < buf.len() {
+        let Some(rest) = buf.get_mut(done..) else {
+            break;
+        };
+        #[cfg(unix)]
+        let r = std::os::unix::fs::FileExt::read_at(f, rest, off + done as u64);
+        #[cfg(windows)]
+        let r = std::os::windows::fs::FileExt::seek_read(f, rest, off + done as u64);
+        match r {
+            Ok(0) => break,
+            Ok(k) => done += k,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(done)
+}
+
+/// Positional write of all of `b`.
+fn pwrite(f: &File, off: u64, b: &[u8]) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::FileExt::write_all_at(f, b, off)
+    }
+    #[cfg(windows)]
+    {
+        let mut done = 0;
+        while done < b.len() {
+            let Some(rest) = b.get(done..) else {
+                break;
+            };
+            match std::os::windows::fs::FileExt::seek_write(f, rest, off + done as u64) {
+                Ok(0) => return Err(std::io::Error::from(std::io::ErrorKind::WriteZero)),
+                Ok(k) => done += k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The wal-index (`-shm`): unix reads and writes the file (`unixShmMap` maps it shared, which
+/// is coherent with them); windows goes through a mapped view, as `winShmMap` does.
 struct Shm {
     f: File,
 }
 
-#[cfg(unix)]
 impl Shm {
     fn read(&self, at: usize, n: usize) -> Result<Vec<u8>> {
-        use std::os::unix::fs::FileExt;
         let mut v = vec![0u8; n];
-        let mut done = 0;
-        while done < n {
-            let Some(rest) = v.get_mut(done..) else {
-                break;
-            };
-            match self.f.read_at(rest, (at + done) as u64) {
-                Ok(0) => break,
-                Ok(k) => done += k,
-                Err(e) => return Err(io_err(&e)),
+        if cfg!(windows) {
+            // Bytes past the end read as zeros (a mapping would grow the file).
+            let len = self.f.metadata().map(|m| m.len()).map_err(|e| io_err(&e))? as usize;
+            let k = n.min(len.saturating_sub(at));
+            if let Some(buf) = v.get_mut(..k) {
+                Shm::read_view(&self.f, at, buf)?;
             }
+        } else {
+            pread(&self.f, at as u64, &mut v).map_err(|e| io_err(&e))?;
         }
         Ok(v)
     }
 
     fn write(&self, at: usize, b: &[u8]) -> Result<()> {
-        use std::os::unix::fs::FileExt;
-        self.f.write_all_at(b, at as u64).map_err(|e| io_err(&e))
+        if cfg!(windows) {
+            Shm::write_view(&self.f, at, b)
+        } else {
+            pwrite(&self.f, at as u64, b).map_err(|e| io_err(&e))
+        }
+    }
+
+    #[cfg(windows)]
+    fn read_view(f: &File, at: usize, buf: &mut [u8]) -> Result<()> {
+        gosys::filelock::read_mapped(f, at as u64, buf).map_err(|e| io_err(&e))
+    }
+
+    #[cfg(windows)]
+    fn write_view(f: &File, at: usize, b: &[u8]) -> Result<()> {
+        gosys::filelock::write_mapped(f, at as u64, b).map_err(|e| io_err(&e))
+    }
+
+    #[cfg(not(windows))]
+    fn read_view(f: &File, at: usize, buf: &mut [u8]) -> Result<()> {
+        pread(f, at as u64, buf).map(|_| ()).map_err(|e| io_err(&e))
+    }
+
+    #[cfg(not(windows))]
+    fn write_view(f: &File, at: usize, b: &[u8]) -> Result<()> {
+        pwrite(f, at as u64, b).map_err(|e| io_err(&e))
+    }
+
+    /// `unixLockSharedMemory` / `winLockSharedMemory` with the DMS lock held exclusively: the
+    /// first connection empties the index. unix: `ftruncate` to 3 bytes (SQLite's marker of
+    /// a legitimate truncation; its failure is SQLITE_IOERR_SHMOPEN); windows: truncate to 0,
+    /// or when another process still maps the file, 8 zero bytes at the start
+    /// (`winZeroSharedMemory`).
+    fn reset(&self) -> Result<()> {
+        match self.f.set_len(if cfg!(windows) { 0 } else { 3 }) {
+            Ok(()) => Ok(()),
+            Err(_) if cfg!(windows) => pwrite(&self.f, 0, &[0u8; 8]).map_err(|e| io_err(&e)),
+            Err(e) => Err(io_err(&e)),
+        }
     }
 
     /// `walIndexTryHdr`: the header when both copies agree and the checksum holds.
@@ -359,7 +470,6 @@ impl Shm {
 
 /// The committed frames of the `-wal` up to the wal-index's `mxFrame` (the reader's
 /// snapshot), newest version of each page.
-#[cfg(unix)]
 fn snapshot_pages(wal: &[u8], hdr: &Hdr) -> sqlite_catalog::WalFrames {
     let ps = hdr.page_size() as usize;
     let mut pages = std::collections::HashMap::new();
@@ -379,7 +489,6 @@ fn snapshot_pages(wal: &[u8], hdr: &Hdr) -> sqlite_catalog::WalFrames {
 
 /// Append one transaction to the `-wal` of `path`. `compute` gets the snapshot the write
 /// starts from (`None`: the database file alone) and returns the commit.
-#[cfg(unix)]
 pub(crate) fn append(
     path: &Path,
     busy: i64,
@@ -397,9 +506,10 @@ pub(crate) fn append(
     let shm = Shm { f };
     // unixOpenSharedMemory: the DMS lock, shared while other connections use the index.
     if shm_lock::excl(&shm.f, shm_lock::DMS, 1)? {
-        shm.f.set_len(0).map_err(|e| io_err(&e))?;
+        let r = shm.reset();
+        shm_lock::unlock(&shm.f, shm_lock::DMS, 1);
+        r?;
     }
-    shm_lock::unlock(&shm.f, shm_lock::DMS, 1);
     if !shm_lock::shared(&shm.f, shm_lock::DMS)? {
         return Err(go("database is locked"));
     }
@@ -412,7 +522,6 @@ pub(crate) fn append(
     r
 }
 
-#[cfg(unix)]
 fn append_locked(
     shm: &Shm,
     wal_path: &Path,
@@ -498,8 +607,7 @@ fn append_locked(
         .map_err(|e| io_err(&e))?;
     let ps = c.page_size as usize;
     let write_wal = |off: usize, b: &[u8]| -> Result<()> {
-        use std::os::unix::fs::FileExt;
-        wal.write_all_at(b, off as u64).map_err(|e| io_err(&e))
+        pwrite(&wal, off as u64, b).map_err(|e| io_err(&e))
     };
     let mut sum = (hdr.frame_cksum[0], hdr.frame_cksum[1]);
     let big = cfg!(target_endian = "big");
@@ -557,7 +665,6 @@ fn append_locked(
 }
 
 /// `walIndexRecover`: rebuild the wal-index from the `-wal` (no valid header in the `-shm`).
-#[cfg(unix)]
 fn recover(shm: &Shm, wal: &[u8]) -> Result<Hdr> {
     let mut hdr = Hdr::default();
     let magic = be32(wal, 0);
@@ -622,18 +729,6 @@ fn recover(shm: &Shm, wal: &[u8]) -> Result<Hdr> {
     Ok(hdr)
 }
 
-/// Windows: the database file's whole-file lock (`write.rs`) already excludes every other
-/// connection, so a write never finds one attached.
-#[cfg(not(unix))]
-pub(crate) fn append(
-    path: &Path,
-    busy: i64,
-    compute: impl FnOnce(Option<&sqlite_catalog::WalFrames>) -> Result<Commit>,
-) -> Result<()> {
-    let _ = (path, busy, compute, side(path, ""));
-    Err(go("database is locked"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -655,7 +750,6 @@ mod tests {
         assert_eq!(h.is_init, 1);
     }
 
-    #[cfg(unix)]
     #[test]
     fn hash_locations_as_sqlite() {
         assert_eq!(Shm::hash_loc(1), (0, HDR_SIZE, 0));

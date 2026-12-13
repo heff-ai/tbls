@@ -2,13 +2,18 @@
 """Wave 12 pre-lift adversarial sweep of the SQL drivers (PostgreSQL 9.5/15/18, MySQL 5.6/8,
 MariaDB 10.5, SQL Server 2019, ClickHouse 24.4): Go `./tbls` vs the Rust front door on cases the
 per-crate harnesses do not cover — unusual but valid schemas (a throwaway `w12adv` database on
-each compose server, created by `sql_adv_w12_setup.sh`), DSN options and session parameters that
+each compose server, created by `sql_adv_w12/setup.sh`), throwaway TLS/unix-socket servers, SQLite
+scratch databases (writes approved by ADR-029.3 included), DSN options and session parameters that
 change what the server returns, environment variables, `dsn.tls` configs, dburl scheme aliases
 and offline error paths. Compares stdout, stderr, exit code and written files through
-frontdoor_matrix.run_seq; normalizes nothing but the binary directory.
+frontdoor_matrix.run_seq; normalizes only the binary directory and Go's heap address in
+`invalid DSN` texts. Go-random outcomes: `ch_wrong_db` (Go prints code 81 or, under load, its
+ping race `driver: bad connection`; the port prints code 81, ADR-026).
 
 usage: python3 rust/scripts/sql_adv_w12.py [prefix,prefix|-]   (J=jobs, OUT=rows.json)
-needs: the compose databases (docker compose up) and `sql_adv_w12_setup.sh` run once
+needs: the compose databases (docker compose up) and `rust/scripts/sql_adv_w12/setup.sh` run once
+(`setup.sh down` removes everything again; it must run before the drivers' own live tests,
+which list routines of every database)
 """
 import json, os, sys, re
 sys.path.insert(0, '/home/user/tbls/rust/scripts')
@@ -229,22 +234,167 @@ add('cfg_ch_lint', [('lint', ['lint'])],
     cfg('dsn: ch://default@localhost:9000/w12adv\n', 'lint:\n  requireColumnComment:\n    enabled: true\n  requireTableComment:\n    enabled: true\n  unrelatedTable:\n    enabled: true\n'))
 
 # ---- diff against a recorded doc ----
-for lab, d in [('diff_pg', 'pg://postgres:pgpass@localhost:55418/w12adv?sslmode=disable'),
+for lab, d in [('diff_pg', 'pg://postgres:pgpass@localhost:55418/w12adv18?sslmode=disable'),
                ('diff_my', 'my://root:mypass@localhost:33308/w12adv'),
                ('diff_ms', 'ms://sa:MSSQLServer-Passw0rd@localhost:11433/w12adv'),
                ('diff_ch', 'ch://default@localhost:9000/w12adv')]:
     add(lab, [('doc', ['doc', '-f', '--er-format', 'mermaid', d, 'dd']), ('diff-same', ['diff', d, 'dd']),
-              ('diff-other', ['diff', d.replace('w12adv', 'testdb'), 'dd'])])
+              ('diff-other', ['diff', d.replace('w12adv18', 'w12adv').replace('w12adv', 'testdb'), 'dd'])])
 
+# ---- table selection / output flags over the unusual schemas ----
+for lab, d in [('pg', 'pg://postgres:pgpass@localhost:55413/w12adv?sslmode=disable'),
+               ('my', 'my://root:mypass@localhost:33308/w12adv'),
+               ('ms', 'ms://sa:MSSQLServer-Passw0rd@localhost:11433/w12adv'),
+               ('ch', 'ch://default@localhost:9000/w12adv')]:
+    add('flags_' + lab, [
+        ('out-table-dist', ['out', '-t', 'md', '--dsn', d, '--table', 'child', '--distance', '2']),
+        ('out-include-exclude', ['out', '-t', 'yaml', '--dsn', d, '--include', '*parent*', '--include', 'v*', '--exclude', 'v2']),
+        ('out-sort-plantuml', ['out', '-t', 'plantuml', '--sort', '--dsn', d]),
+        ('out-mermaid', ['out', '-t', 'mermaid', '--dsn', d]),
+        ('out-dot', ['out', '-t', 'dot', '--dsn', d]),
+        ('out-xlsx', ['out', '-t', 'xlsx', '-o', 'o.xlsx', '--dsn', d]),
+        ('out-config', ['out', '-t', 'config', '--dsn', d]),
+        ('ls-long', ['ls', '-l', '--dsn', d]),
+        ('doc-adjust-sort', ['doc', '-f', '-j', '--sort', '--without-er', '--base-url', 'https://x.example/d', '--dsn', d, 'adj']),
+        ('doc-png', ['doc', '-f', '-t', 'png', '--table', 'child', '--dsn', d, 'png']),
+    ])
+
+PTR = re.compile(r'\(\*url\.Userinfo\)\(0x[0-9a-f]+\)')
+# ---- throwaway servers (sql_adv_w12/setup.sh): TLS PostgreSQL with cert/scram/md5/password users
+# and unix sockets for PostgreSQL and MySQL ----
+SCR = os.environ.get('W12_SCRATCH', '/tmp/w12-sql-adv')
+PKI, PGSOCK, MYSOCK = SCR + '/pki', SCR + '/pgsock', SCR + '/mysock'
+T = 'pg://postgres:pgpass@localhost:55499/w12adv'
+for lab, d, env in [
+    ('pgt_require', T + '?sslmode=require', {}),
+    ('pgt_prefer', T + '?sslmode=prefer', {}),
+    ('pgt_verify_ca', T + f'?sslmode=verify-ca&sslrootcert={PKI}/ca.pem', {}),
+    ('pgt_verify_full', T + f'?sslmode=verify-full&sslrootcert={PKI}/ca.pem', {}),
+    ('pgt_verify_full_ip', f'pg://postgres:pgpass@127.0.0.1:55499/w12adv?sslmode=verify-full&sslrootcert={PKI}/ca.pem', {}),
+    ('pgt_verify_full_noca', T + '?sslmode=verify-full', {}),
+    ('pgt_verify_full_wrongca', T + f'?sslmode=verify-full&sslrootcert={PKI}/srv.pem', {}),
+    ('pgt_rootcert_system', T + '?sslmode=verify-full&sslrootcert=system', {}),
+    ('pgt_rootcert_env', T + '?sslmode=verify-ca', {'PGSSLROOTCERT': f'{PKI}/ca.pem'}),
+    ('pgt_cert_user', f'pg://certuser@localhost:55499/w12adv?sslmode=verify-full&sslrootcert={PKI}/ca.pem&sslcert={PKI}/cli.pem&sslkey={PKI}/cli.key', {}),
+    ('pgt_cert_user_nocert', f'pg://certuser@localhost:55499/w12adv?sslmode=require', {}),
+    ('pgt_cert_user_inline', 'pg://certuser@localhost:55499/w12adv?sslmode=require&sslinline=true&sslcert=' + __import__('urllib.parse').parse.quote(open(PKI + '/cli.pem').read()) + '&sslkey=' + __import__('urllib.parse').parse.quote(open(PKI + '/cli.key').read()) if os.path.exists(PKI + '/cli.pem') else T, {}),
+    ('pgt_cert_key_perms', f'pg://certuser@localhost:55499/w12adv?sslmode=require&sslcert={PKI}/cli.pem&sslkey={{{{W}}}}/cli_open.key', {}),
+    ('pgt_sni_off', T + f'?sslmode=verify-full&sslrootcert={PKI}/ca.pem&sslsni=0', {}),
+    ('pgt_direct', T + f'?sslmode=verify-full&sslrootcert={PKI}/ca.pem&sslnegotiation=direct', {}),
+    ('pgt_minproto', T + '?sslmode=require&min_protocol_version=3.2', {}),
+    ('pgt_md5', 'pg://md5user:md5pw@localhost:55499/w12adv?sslmode=disable', {}),
+    ('pgt_md5_wrong', 'pg://md5user:nope@localhost:55499/w12adv?sslmode=disable', {}),
+    ('pgt_password', 'pg://pwuser:pw@localhost:55499/w12adv?sslmode=disable', {}),
+    ('pgt_scram_nossl', T + '?sslmode=disable', {}),
+    ('pgt_unix_host', f'pg:///w12adv?host={PGSOCK}&user=postgres', {}),
+    ('pgt_unix_hostpath', f'pg://postgres@{PGSOCK.replace("/", "%2F")}/w12adv', {}),
+    ('pgt_unix_scheme', f'pg+unix:{PGSOCK}/w12adv?user=postgres', {}),
+    ('pgt_unix_require', f'pg:///w12adv?host={PGSOCK}&user=postgres&sslmode=require', {}),
+    ('pgt_unix_pghost', 'pg:///w12adv?user=postgres', {'PGHOST': PGSOCK}),
+    ('pgt_unix_missing', f'pg:///w12adv?host={SCR}/nosock&user=postgres', {}),
+    ('myu_socket', f'my+unix://root:mypass@{MYSOCK}/mysqld.sock:/w12adv', {}),
+    ('myu_socket_alt', f'mysql+unix://root:mypass@{MYSOCK}/mysqld.sock:/w12adv', {}),
+    ('myu_socket_dbname', f'my+unix://root:mypass@{MYSOCK}/mysqld.sock?dbname=w12adv', {}),
+    ('myu_socket_nouser', f'my+unix:{MYSOCK}/mysqld.sock?dbname=w12adv', {}),
+    ('myu_socket_params', f'my+unix://root:mypass@{MYSOCK}/mysqld.sock?dbname=w12adv&charset=utf8mb4&hide_auto_increment', {}),
+    ('pgt_unix_scheme_pass', f'pg+unix:{PGSOCK}/w12adv?user=md5user&password=md5pw', {}),
+    ('myu_tcp_tls_true_ca', 'my://root:mypass@localhost:33399/w12adv?tls=true', {}),
+    ('myu_tcp_skip', 'my://root:mypass@localhost:33399/w12adv?tls=skip-verify', {}),
+]:
+    add(lab, full(d), {'{{W}}/cli.key': open(PKI + '/cli.key').read() if os.path.exists(PKI + '/cli.key') else '',
+                       '{{W}}/cli_open.key': open(PKI + '/cli.key').read() if os.path.exists(PKI + '/cli.key') else ''},
+        env)
+for lab, y in [
+    ('tlscfg_pg_ca', f'dsn:\n  url: pg://postgres:pgpass@localhost:55499/w12adv\n  tls:\n    ca: {PKI}/ca.pem\n'),
+    ('tlscfg_pg_identity', f'dsn:\n  url: pg://postgres:pgpass@127.0.0.1:55499/w12adv\n  tls:\n    ca: {PKI}/ca.pem\n    verify: identity\n'),
+    ('tlscfg_pg_client', f'dsn:\n  url: pg://certuser@localhost:55499/w12adv\n  tls:\n    ca: {PKI}/ca.pem\n    cert: {PKI}/cli.pem\n    key: {PKI}/cli.key\n'),
+    ('tlscfg_pg_require_mode', f'dsn:\n  url: pg://postgres:pgpass@localhost:55499/w12adv?sslmode=require\n  tls:\n    ca: {PKI}/ca.pem\n'),
+    ('tlscfg_my_noca', 'dsn:\n  url: my://root:mypass@localhost:33399/w12adv\n  tls:\n    verify: identity\n'),
+]:
+    add(lab, [('out-json', ['out', '-t', 'json'])],
+        {'.tbls.yml': y, '{{W}}/cli.key': open(PKI + '/cli.key').read() if os.path.exists(PKI + '/cli.key') else ''})
+
+# ---- SQLite: scratch databases made by sql_adv_w12/setup.sh (W12_SCRATCH/sq), copied into
+# each step's work directory first (WAL opens and approved writes change them) ----
+SQ = SCR + '/sq'
+SQCASES = []
+def sq(label, steps, env=None):
+    SQCASES.append(label)
+    add(label, steps, None, env)
+for lab, d in [
+    ('sq_adv', 'sq://{{W}}/db/adv.db'),
+    ('sq_adv2', 'sq://{{W}}/db/adv2.db'),
+    ('sq_adv2_ro_fk', 'sq://{{W}}/db/adv2.db?mode=ro&_fk=1'),
+    ('sq_scheme_sqlite', 'sqlite://{{W}}/db/adv2.db'),
+    ('sq_scheme_sqlite3', 'sqlite3://{{W}}/db/adv2.db'),
+    ('sq_scheme_file', 'file:{{W}}/db/adv2.db'),
+    ('sq_ro', 'sq://{{W}}/db/adv2.db?mode=ro'),
+    ('sq_immutable', 'sq://{{W}}/db/adv2.db?immutable=1'),
+    ('sq_fk_loc', 'sq://{{W}}/db/adv2.db?_fk=1&_loc=auto&_busy_timeout=100'),
+    ('sq_cache_shared', 'sq://{{W}}/db/adv2.db?cache=shared&_txlock=immediate'),
+    ('sq_vfs_excl', 'sq://{{W}}/db/adv2.db?vfs=unix-excl'),
+    ('sq_wal', 'sq://{{W}}/db/wal.db'),
+    ('sq_wal_ro', 'sq://{{W}}/db/wal.db?mode=ro'),
+    ('sq_wal_immutable', 'sq://{{W}}/db/wal.db?immutable=1'),
+    ('sq_journal_wal_write', 'sq://{{W}}/db/adv2.db?_journal=WAL'),
+    ('sq_journal_delete', 'sq://{{W}}/db/wal.db?_journal_mode=DELETE'),
+    ('sq_auto_vacuum', 'sq://{{W}}/db/adv2.db?_auto_vacuum=full'),
+    ('sq_missing_file', 'sq://{{W}}/db/nosuch.db'),
+    ('sq_missing_file_ro', 'sq://{{W}}/db/nosuch.db?mode=ro'),
+    ('sq_utf16', 'sq://{{W}}/db/utf16.db'),
+    ('sq_big_page', 'sq://{{W}}/db/big_page.db'),
+    ('sq_space_hash', 'sq://{{W}}/db/name%20with%20space%231.db'),
+    ('sq_space_raw', 'sq://{{W}}/db/name with space#1.db'),
+    ('sq_relative', 'sq://db/adv2.db'),
+    ('sq_dir', 'sq://{{W}}/db'),
+    ('sq_rel_journal_wal_write', 'sq://db/adv2.db?_journal=WAL'),
+    ('sq_rel_auto_vacuum', 'sq://db/adv2.db?_auto_vacuum=incremental'),
+    ('sq_rel_missing_file', 'sq://db/new.db'),
+    ('sq_rel_wal', 'sq://db/wal.db'),
+]:
+    sq(lab, docs(d))
+def sq_hook(name, env):
+    work = os.path.dirname(env['HOME'])
+    import shutil as _sh
+    for dst in (os.path.join(work, 'db'), os.path.join(work, 'cwd', 'db')):
+        _sh.rmtree(dst, ignore_errors=True)
+        os.makedirs(dst)
+        for f in os.listdir(SQ):
+            _sh.copy(os.path.join(SQ, f), dst)
+    return None
+
+UNREL = re.compile(r'(unrelated \(isolated\) table exists\. \[)([^\]]*)\]')
 def norm(s):
+    # lint.unrelatedTable lists Go map order (D8: the port sorts); compare as sets
+    s = UNREL.sub(lambda m: m.group(1) + ' '.join(sorted(m.group(2).split(' '))) + ']', s)
+    # Go prints the heap address of the parsed URL's Userinfo (%#v); it differs between runs
+    s = PTR.sub('(*url.Userinfo)(<ptr>)', s)
     return s.replace('/home/user/tbls/rust/app/target/debug', '<bindir>')
 
 only = sys.argv[1].split(',') if len(sys.argv) > 1 and sys.argv[1] != '-' else None
 cases = [c for c in C if not only or any(c[0].startswith(o) for o in only)]
+RIDN = re.compile(r'rId@?[0-9]+')
+def xlsx_contents(res):
+    # ADR-028 (D15): the port's workbook ids are deterministic, Go's are random: compare the
+    # parts' contents (sheets, shared strings, workbook) with relationship ids masked
+    for st in res.values():
+        # output-xlsx-rs removes Go's leaked $TMPDIR/tbls.xlsx<random> copy (privacy deviation,
+        # see its lib.rs go_temp_files and README)
+        st['tmp_leaks'] = [t for t in st['tmp_leaks'] if t != 'tbls.xlsxN']
+        for f, v in st['files'].items():
+            if 'xlsx' in v:
+                st['files'][f] = {'xlsx': sorted([p[0], RIDN.sub('rId#', p[-1])] for p in v['xlsx']
+                                                 if p[0].startswith(('xl/worksheets/', 'xl/sharedStrings', 'xl/workbook.xml')))}
+    return res
 def one(c):
     lab, steps, files, env, to = c
-    g = fm.run_seq(fm.GO, steps, files, env, norm, timeout=to)
-    r = fm.run_seq(fm.RUST, steps, files, env, norm, timeout=to)
+    hook = sq_hook if lab in SQCASES else None
+    g = xlsx_contents(fm.run_seq(fm.GO, steps, files, env, norm, step_hook=hook, timeout=to))
+    r = xlsx_contents(fm.run_seq(fm.RUST, steps, files, env, norm, step_hook=hook, timeout=to))
+    if lab == 'ch_wrong_db':  # Go's ping race (see the module doc): either Go outcome is accepted
+        for st in g:
+            if g[st]['stdout'] == 'driver: bad connection\n' and r[st]['stdout'].startswith('code: 81, '):
+                g[st]['stdout'] = r[st]['stdout']
     return lab, g, r
 tot = {'identical': 0, 'declined': 0, 'mismatch': 0}; rows = []
 with ThreadPoolExecutor(int(os.environ.get('J', '6'))) as ex:
