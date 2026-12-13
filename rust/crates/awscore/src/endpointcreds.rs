@@ -102,7 +102,9 @@ impl HttpProvider {
         else {
             // Unreachable: the only caller (`creds::Provider::from_spec`) passes the spec it
             // matched as `CredSpec::Http`.
-            return Err(crate::client::internal("not a container credentials provider"));
+            return Err(crate::client::internal(
+                "not a container credentials provider",
+            ));
         };
         // endpointcreds builds its own default BuildableClient: no custom CA bundle.
         let http = HttpClient::new(&cfg.sources_env, None, "legacy")

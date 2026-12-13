@@ -394,7 +394,12 @@ impl Client {
             Ok(u) => u,
             // Unreachable: every endpoint the rules return was parsed by the same parser
             // there (`endpoints::ep`, Go's `Failed to parse uri: ...`) or is a fixed valid URL.
-            Err(_) => return none(Err(internal(&format!("endpoint {} does not parse", ep.url)))),
+            Err(_) => {
+                return none(Err(internal(&format!(
+                    "endpoint {} does not parse",
+                    ep.url
+                ))));
+            }
         };
         // resolveEndpointV2Middleware copies only Scheme, Host, Path and RawPath from the
         // endpoint into the operation's (empty) request URL: an opaque endpoint such as
