@@ -175,6 +175,24 @@ pub(crate) fn read_dir_names(env: &GoEnv, path: &str) -> Result<Vec<String>> {
         return Err(Error::Go(format!("open {path}: invalid argument")));
     }
     let p = env.os_path(path);
+    // Windows: Go 1.27's os.ReadDir opens with syscall.Open(O_RDONLY|O_DIRECTORY):
+    // CreateFileW(OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS), so a missing directory is
+    // ERROR_FILE_NOT_FOUND (FindFirstFileW, under fs::read_dir, says ERROR_PATH_NOT_FOUND),
+    // and a regular file is `open <path>: ENOTDIR` (= ERROR_PATH_NOT_FOUND) from the
+    // directory check after the open (syscall_windows.go).
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        let f = OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(&p)
+            .map_err(|e| path_error("open", path, &e))?;
+        if f.metadata().is_ok_and(|m| !m.is_dir()) {
+            return Err(errno_error("open", path, gosys::errno::consts::ENOTDIR));
+        }
+    }
     let rd = fs::read_dir(&p).map_err(|e| path_error("open", path, &e))?;
     let mut names = Vec::new();
     for ent in rd {
