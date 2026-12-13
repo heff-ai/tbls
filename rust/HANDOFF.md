@@ -364,9 +364,11 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   column errors; `pragma_integrity_check`/`quick_check` run SQLite's checks (`integrity.rs`,
   read-only connections skip CHECK: `Pager::read_only`); Windows `localtime` follows msvcrt
   (`GetTimeZoneInformation` via `gosys::wintz`, `windows-sys` feature `Win32_System_Time`
-  added to gosys); column `PRIMARY KEY DESC` of WITHOUT ROWID tables fixed. Open: integrity
-  checks over damaged table pages (garbage-cell reading) and fts `xIntegrity` of damaged
-  full-text indexes. fts5cfg 354 Go-recorded cases (1 approved deviation).
+  added to gosys); column `PRIMARY KEY DESC` of WITHOUT ROWID tables fixed. S3 verifier: table and
+  index B-trees are read the way SQLite's cursor reads them (`Pager::walk_tree`: masked cell
+  pointers, shared child pages read twice, header size 0 and serial types 10/11 as NULL), so
+  damaged pages give Go's rows and integrity reports. Open: fts `xIntegrity` of damaged
+  full-text indexes (ledger S3). fts5cfg 361 Go-recorded cases (1 approved deviation).
 - Wave 11 package P11 (2026-12-11; drivers-databricks-rs; ledger section P11): no Go fallback
   left (`Error::Unsupported` only for recorded Go panics). DSN driver options (incl. the
   user's `userAgentEntry`), session parameters in key order (D8), Reyden/`useKernel` as Go's

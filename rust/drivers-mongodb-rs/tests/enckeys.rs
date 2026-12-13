@@ -92,7 +92,10 @@ fn multi_prime_rsa_client_keys_load_as_go() {
     let cert = fs::read_to_string(fx.join("cert.pem")).unwrap();
     let dir = std::env::temp_dir().join(format!("enckeys-mp-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    for (file, label) in [("key_pkcs1.b64", "RSA PRIVATE KEY"), ("key_pkcs8.b64", "PRIVATE KEY")] {
+    for (file, label) in [
+        ("key_pkcs1.b64", "RSA PRIVATE KEY"),
+        ("key_pkcs8.b64", "PRIVATE KEY"),
+    ] {
         let body = fs::read_to_string(fx.join(file)).unwrap();
         let begin = format!("-----{} {label}-----", "BEGIN");
         let end = format!("-----{} {label}-----", "END");

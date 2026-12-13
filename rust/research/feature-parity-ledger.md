@@ -819,7 +819,7 @@ model (`resolve.rs`); nothing from the stopped earlier run was found in `git dif
 site had been turned into an error). After S3 `sqlite_catalog::Error` has no `Unsupported`
 variant and `drivers-sqlite-rs` constructs none. Proof: go-sqlite3 v1.14.53 oracle (scratch
 `gen rows`, read-write and read-only opens) and Go `./tbls out -t json`; `tests/fts5cfg.rs`
-now 354 Go-recorded databases (40 new `s3_*`).
+now 361 Go-recorded databases (40 new `s3_*`, 7 `s3v_dmg_*` from the verifier).
 
 | crate | file:line (inventory / found) | Go behaviour | status |
 |---|---|---|---|
@@ -830,9 +830,78 @@ now 354 Go-recorded databases (40 new `s3_*`).
 | sqlite-catalog | eval (found) | `x UNION y LIMIT 1` and scalar `(SELECT ... UNION ...)` run their arms like UNION ALL (`unionWithLimitOne`, SQLite 3.5x) | implemented — fts5cfg `s3_union_limit1`, `s3_scalar_union1` |
 | sqlite-catalog | eval (found) | a scalar subquery's implicit `LIMIT 1` blocks flattening of its LIMIT subqueries | implemented — fts5cfg `s3_scalar_limit_flat` |
 | sqlite-catalog | eval (found) | `sub-select returns N columns - expected 1` at prepare time (also when no row evaluates it) | implemented — fts5cfg `s3_scalar_cols`, `s3_scalar_cols_rows` |
-| sqlite-catalog | lib.rs `other_pragma` integrity_check/quick_check (inventory lib.rs:723 "reads every row") | `pragma_integrity_check` / `pragma_quick_check` report b-tree damage, wrong entry counts, NULL/type/STRICT violations, CHECK failures (not on read-only connections), missing/imprecise/non-unique index entries, WITHOUT ROWID key order, rtree damage; a constructor checking its own table fails | implemented (`integrity.rs`) — fts5cfg `s3_ic_*` (13), `fts5cfg::integrity_check_on_a_read_only_connection_ignores_check_constraints`; scratch corpus of 27 damaged/inconsistent databases × 5 views vs go-sqlite3: 24 identical; 3 open (below) |
-| sqlite-catalog | integrity.rs (found) | integrity check of a table whose b-tree leaf has a cell pointer out of range or one cell too many: SQLite reads the garbage cell (masked offset) and reports what it finds (e.g. `row 40 missing from index ti`) | OPEN (implementable, not done in S3): Rust stops with `database disk image is malformed` for the statement; needs a port of the table cursor's lenient cell decoding (`findCell` masking, `btreeParseCellPtr`, OP_Column's record checks). Only reachable through an fts5 `%_config` view over `pragma_integrity_check` on a damaged database |
-| sqlite-catalog | integrity.rs (found) | fts3/fts4/fts5 `xIntegrity` compare the full-text index with the content table | partial: consistent indexes report nothing as in SQLite; a damaged full-text index named in `pragma_integrity_check('<fts table>')` is not detected (implementable: tokenizers + segment checksums, est. 1-2k lines) |
+| sqlite-catalog | lib.rs `other_pragma` integrity_check/quick_check (inventory lib.rs:723 "reads every row") | `pragma_integrity_check` / `pragma_quick_check` report b-tree damage, wrong entry counts, NULL/type/STRICT violations, CHECK failures (not on read-only connections), missing/imprecise/non-unique index entries, WITHOUT ROWID key order, rtree damage; a constructor checking its own table fails | implemented (`integrity.rs`) — fts5cfg `s3_ic_*` (13), `fts5cfg::integrity_check_on_a_read_only_connection_ignores_check_constraints`; scratch corpus of 27 damaged/inconsistent databases × 5 views vs go-sqlite3: 24 identical; the other 3 were damaged-page reads (one failing in both), closed by the `walk` row below |
+| sqlite-catalog | file.rs `walk` (found; S3 verifier) | a table or index b-tree read through a damaged page (a cell pointer past the page or past the cell area, one cell too many, a child page shared by two parents, a record header size of 0, serial types 10/11): SQLite's cursor reads the cell at the masked offset (`findCell`, `cell_size_check` off) and reports what it finds (`row 14 missing from index ti`, garbage rows, NULL columns) | implemented (S3 verifier): `Pager::walk_tree` follows SQLite's cursor (masked cell pointers, `btreeParseCellPtr[Index]` with `fetchPayload`/`accessPayload` checks through `scan::cell_payload`, cycles only along the path, depth 20) and `Pager::record` reads a header size below its own varint as no columns and serial types 10/11 as NULL — fts5cfg `s3v_dmg_ic_extra_cell`, `s3v_dmg_rows_extra_cell`, `s3v_dmg_rows_masked_ptr`, `s3v_dmg_rows_shared_child`, `s3v_dmg_rows_header0`, `s3v_dmg_rows_serial10`, `s3v_dmg_rows_wr_masked_ptr` (Go-recorded, `gen.py.txt` byte patches); a cell pointer that lands on bytes SQLite also rejects still fails in both (`database disk image is malformed`) |
+| sqlite-catalog | integrity.rs (found) | fts3/fts4/fts5 `xIntegrity` compare the full-text index with the content table | OPEN (implementable in pure Rust, not done; not a user-approval item): consistent indexes report nothing as in SQLite (same answer); a damaged full-text index named in `pragma_integrity_check('<fts table>')` is not reported (Go reports it, e.g. `malformed inverted index for FTS5 table main.f`). Needs the fts5/fts3 tokenizers and checksum passes (est. 1-2k lines). Only reachable through an fts5 `%_config` view over `pragma_integrity_check` on a damaged full-text index; the same answer as HEAD (which answered `ok` for every database) |
 | sqlite-catalog | schema.rs `create_auto_index` (found) | a column `PRIMARY KEY DESC` of a WITHOUT ROWID table is a DESC index key (`index_xinfo` desc=1, key order) | fixed — fts5cfg `s3_pk_desc_xinfo`, integrity corpus `wpk` |
 | sqlite-catalog | eval/localtime.rs (P, P4R residue) | Windows: msvcrt `localtime` — system zone from `GetTimeZoneInformation` (current rules for every year), `TZ` in the CRT's own form with US DST rules, empty `TZ` = system zone | implemented (`eval/localtime.rs` `crt`, `gosys::wintz` reads the OS record; unsafe confined to gosys, ADR-011 OS binding) — `crt_tests::system_zone_matches_tzdb_for_current_rules` (4 Windows zones vs tzdb 2008-2037), `tz_variable_uses_the_us_rules` (EST5EDT vs America/New_York 1976-2037), `tz_variable_forms`, `near_the_epoch_and_absolute_dates`; type-checked for x86_64-pc-windows-gnu; a live Windows run remains on the manual-check list |
 | both | files Go writes (P4 row) | WAL checkpoint / side-file removal, `_journal_mode` / `_auto_vacuum` conversions, page 1 of an empty file, `-wal`/`-shm`/dot-lock creation | NEEDS USER APPROVAL (unchanged from P4): answers identical, the files are not written; implementable in pure Rust as page writes under SQLite's lock protocol if the side effects are wanted |
+
+## W12-cloud: pre-lift audit (drivers-bq/spanner/snowflake/databricks/mongodb/dynamo-rs, crates/awscore/azidentity/gcpauth; wave 12, 2026-12-13)
+
+Decline scan: every remaining `Unsupported` in these crates is a `godiag` crash record (D7) or
+another crate's error passed on; no crate constructs one of its own (the `Unsupported` variants
+of awscore `xml`/`sjson`/`http`, gcpauth `gojson`/`http`/`keys` and azidentity are never
+produced). Snowflake's `PlainHttp` checks (transport.rs:122/130/172) are the test double's only.
+Ledger check: all 88 class F rows of these crates have a ledger line; the 16 without a named test
+got one (below) or are covered by the new sweep (`rust/scripts/cloud_adv_w12.py`).
+
+| crate | file:line (inventory / found) | behaviour | status |
+|---|---|---|---|
+| gcpauth | apiimpersonate.rs:68 | impersonation over a self-signed JWT (`GOOGLE_CLOUD_UNIVERSE_DOMAIN` other than googleapis.com) | implemented — go_oracle `{bq,sp}_imp_sa_universe_env`, `_universe_google` (new, Go-recorded) |
+| gcpauth | oauth2lib.rs:223 | `id_token` in an x/oauth2/jwt token response (`jws.Decode`) | implemented — go_oracle `{bq,sp}_imp_sa_id_token{,_parts,_b64,_json}` (new); fixed: decode errors name `jws.ClaimSet` (were `Claims`) |
+| gcpauth | keys.rs (found by the sweep) | a key whose outer DER element is not a SEQUENCE (`tags don't match (16 vs …) {…} pkcs8 @2`), a truncated header (`truncated tag or length`) | fixed: Go's encoding/asn1 texts for PKCS#8 / PKCS#1 / SEC 1 (PKCS#1 printed the rsa crate's text) — `keys::tests::outer_tag_mismatch_texts_as_go` (Go 1.27.3 outputs) |
+| drivers-databricks-rs | sdk.rs:214 | `skip_verify` | test added — `sdkauth::tests::skip_verify_reaches_the_sdk_transport` (SDK client only, as Go) |
+| drivers-databricks-rs | sdk.rs:457 | `#`, `?`, escapes in a Unity Catalog table name | test added — `sdk::tests::table_request_targets_as_go` (Go's `RequestURI()` for 10 names) |
+| drivers-databricks-rs | sdkauth.rs:550 | Azure Resource Manager error mapping | test added — `sdkauth::tests::azure_resource_manager_errors_as_go` |
+| drivers-databricks-rs | sdkauth.rs:1156 | `Retry-After` HTTP date | test added — `sdkauth::tests::retry_after_http_dates` (Go `http.ParseTime` values) |
+| drivers-databricks-rs | sqlgo.rs:2041 | Arrow result without `arrowSchema` | covered — `tests/recorded.rs` `all_types` (batches without a schema message) |
+| drivers-mongodb-rs | pemkey.rs:690 | multi-prime RSA client key | test added — `tests/enckeys.rs` `multi_prime_rsa_client_keys_load_as_go` (PKCS#1 and PKCS#8, armour added at run time) |
+| drivers-snowflake-rs | rest.rs:468 | result URL escaping | test added — `rest::url_tests::result_urls_escaped_as_go` |
+| drivers-snowflake-rs | auth.rs:645 | TOKENACCESSOR | identical to Go (first panic line, exit 2) — sweep `x_sf_tokenaccessor` |
+| drivers-spanner-rs | env.rs:186 | `HTTPS_PROXY` refused / malformed | identical — sweep `x_span_proxy_refused`, `x_span_proxy_bad` |
+| drivers-dynamo-rs / awscore | client.rs:211 (P6 decision) | endpoint discovery: Go sends `DescribeEndpoints` (async) and may use the discovered endpoint; the port never does | OPEN for the user (not covered by an ADR): output/errors identical, requests differ (see the wave 12 report) |
+
+Sweep `rust/scripts/cloud_adv_w12.py` (Go `./tbls` vs the front door, new cases: GCP credential
+files, BOM, `creds` edge cases, proxies; Snowflake/Databricks DSN options and offline errors;
+MongoDB URI options against compose mongo; DynamoDB env/profile/endpoint options against
+DynamoDB Local; multi-prime keys, TOKENACCESSOR, Spanner/BigQuery proxies): 125 cases (251 steps), 0 mismatches after normalizing random ids,
+timestamps and durations (one fix, the gcpauth key texts above).
+
+## W12-core: pre-lift audit (app, cmd-rs, cobra-rs, config-rs, cmdutil-rs, schema-rs, output-*-rs, crates/gosys/goexec/gostdio/godiag/goslog/gostack/gotemplate/goyaml/gojson/tbls-expr, datasource-rs, datasource-http-rs, datasource-github-rs; wave 12, 2026-12-13)
+
+Decline scan: every remaining `Unsupported` / `Decline` in these crates is a `godiag` crash
+record (D7, ADR-024), another crate's error passed on (gohttp, goexec), the lift's aggregation
+in `app/src/units/cmd.rs` (`unanswered`, which `TBLS_RUST_NO_FALLBACK` turns into an internal
+error), a test loader (`cobra-rs` `JsonOnlyLoader`), or a value that is never produced on a
+supported target (`gosys::user` off macOS/windows, `goexec` "processes on this platform" off
+unix/windows, `gosys::osfile::FileError::Unsupported`, `datasource_rs::neturl::unescape_utf8`'s
+signal, which drivers-sqlite-rs turns into Go's bytes). Ledger check: all 111 class F rows of
+these crates have a ledger line naming their file:line; every OPEN line of P2/P1 is closed by
+P2R/INT.
+
+| crate | file:line (found) | behaviour | status |
+|---|---|---|---|
+| output-gviz-rs | render.rs `render_go` (found by the sweep) | `doc`: a DOT syntax error in a table/viewpoint image (e.g. a table named `o."Quoted N"`) after the schema image: go-graphviz's cgraph lexer keeps the rest of the last good graph's closing line (`memiofread` feeds flex a line at a time; only a failed parse flushes it), so Go reports `syntax error in line 2` where a fresh parse says `line 1` | fixed: `LEXER_CARRY` (thread-local) prepends that rest to the next parse — `lexer_carry_tests::carried_line_after_a_successful_parse_as_go` (sequences checked with a go-graphviz 0.2.10 probe), sweep `s7.py` `r-doc`, `r-hide`, `n-doc` (6 cases) |
+
+Sweep `rust/scripts/core_adv_w12/` (`harness.py` + `s1.py`..`s9.py`, Go `./tbls` vs the front
+door with `TBLS_RUST_NO_FALLBACK=1`, new cases only): configs (format/er/viewpoints/lint/dict/
+relations/comments/templates/requiredVersion/baseUrl/disableOutputSchema, YAML anchors, flow
+style, CRLF, BOM, tabs, multi-doc, `${VAR...}` forms), user templates (md/dot/puml/mermaid,
+every FuncMap function, fmt verbs), json:// and http:// sources (headers, userinfo, redirects,
+errors), external subcommands (TBLS_SCHEMA contents/mode, env) and drivers, a scratch SQLite
+schema with odd names/generated/STRICT/WITHOUT ROWID/FTS5/views/triggers, a rich json:// schema
+(functions, enums, viewpoints, labels, null elements), flags/commands/completion, file-system
+errors, non-UTF-8 env values, and DSN options against the compose PostgreSQL 9.5/16/18, MySQL
+5.6/8, MariaDB, SQL Server, ClickHouse, MongoDB and DynamoDB Local: 354 cases, 352 identical after
+the fix above and the documented normalizations (ADR-013 image bytes, ADR-024 goroutine dumps,
+ADR-026 unrelatedTable order, Go pointer values in dburl dumps), 2 ADR-028 (xlsx on stdout,
+`excl_<n>` in a TMPDIR error);
+xlsx contents checked with `xlsx_compare` (same). Existing harnesses re-run: w11_int (25/25
+live), w11_p1 (87/88, the known ADR-028 xlsx RLIMIT text), crash_order (39, all identical or
+ADR-024/025), extdriver_e2e 84/84, extdriver_adv 96/99 (3 = ADR-013 svg, ADR-028 xlsx),
+ls_corpus 1200/1200, ls_adv 800/800, argv_bytes 1526/1526, config panic_corpus 820 (ADR-024),
+lint_unrelated_order 97/97 among Go's orders, gotemplate e2e 83/83, datasource-github-rs e2e
+164/167 + 176/179 + 70/70 (the 6 others: ADR-024 dumps, and Go's own race between
+`net/http: request canceled` and `context deadline exceeded` on client timeouts, which the
+committed fixtures recorded the other way round).

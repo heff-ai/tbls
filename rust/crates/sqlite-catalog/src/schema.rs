@@ -959,8 +959,8 @@ pub fn load(rows: &[MasterRow], mx_page: u32, encoding: u32) -> Result<Schema, E
     Ok(schema)
 }
 
-/// Build errors of build.c whose text this port reproduces exactly (the others, if any are
-/// produced, are internal errors).
+/// Build errors of build.c reported with their own text while the schema loads (the others
+/// are reported as a malformed schema, `corruptSchema`).
 fn exact_build_error(m: &str) -> bool {
     const EXACT: &[&str] = &[
         "too many columns on ",

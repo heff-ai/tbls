@@ -632,6 +632,125 @@ pub fn render(dot: &str, format: ImageFormat, font: Option<&CustomFont>) -> Resu
 /// it returns afterwards ([`Image`]); an `Err` when go-graphviz writes nothing (a DOT that
 /// does not parse, a layout that fails).
 pub fn render_go(dot: &[u8], format: ImageFormat, font: Option<&CustomFont>) -> Result<Image> {
+    // cgraph's lexer state carried from the previous parse of this process (see
+    // [`LEXER_CARRY`]): the rest of the line after the last graph's closing brace is read
+    // first, so a syntax error reports Go's line number (`doc`: `line 2` for a table image's
+    // first line after the schema image).
+    let carry = LEXER_CARRY.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    let joined;
+    let dot = if carry.is_empty() {
+        dot
+    } else {
+        joined = [carry.as_slice(), dot].concat();
+        joined.as_slice()
+    };
+    let r = render_go_once(dot, format, font);
+    let parsed = match &r {
+        Ok(_) => true,
+        // cgraph's parse errors (`syntax error in line N near ...`, `... scanning a quoted
+        // string`, `... HTML string`) flush the lexer (`aglexbad`); a later failure (layout)
+        // came after a successful parse.
+        Err(Error::Go(m)) => !m.starts_with("syntax error in line"),
+        Err(Error::Unsupported(_)) => false,
+    };
+    if parsed {
+        let rest = after_graph_line(dot).to_vec();
+        LEXER_CARRY.with(|c| *c.borrow_mut() = rest);
+    }
+    r
+}
+
+thread_local! {
+    /// What go-graphviz's cgraph lexer still holds after the last successful `agmemread` of
+    /// the process: the parser stops at the graph's closing brace (`endgraph` -> `aglexeof`
+    /// pushes back its end token) and `memiofread` feeds flex one line at a time, so the rest
+    /// of that line stays in flex's buffer and is lexed first by the next parse (only a
+    /// failed parse flushes it, `aglexbad`). For tbls' templates that is the `"\n"` after
+    /// `}`: every later syntax error is one line further down than in a fresh process
+    /// (checked against go-graphviz 0.2.10 with sequences of good and bad DOT documents).
+    /// Thread-local: the front door renders on one thread, and parallel tests stay apart.
+    static LEXER_CARRY: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The bytes after the first graph's closing brace up to and including the end of that line
+/// (cgraph's `memiofread` line), empty when the DOT has no complete graph. Strings, HTML
+/// strings and comments are skipped as cgraph's lexer does.
+fn after_graph_line(dot: &[u8]) -> &[u8] {
+    let mut i = 0;
+    let mut depth = 0usize;
+    let mut line_start = true;
+    while let Some(&c) = dot.get(i) {
+        match c {
+            b'"' => {
+                i += 1;
+                while let Some(&d) = dot.get(i) {
+                    match d {
+                        b'\\' => i += 2,
+                        b'"' => break,
+                        _ => i += 1,
+                    }
+                }
+                i += 1;
+                line_start = false;
+                continue;
+            }
+            b'<' => {
+                let mut nest = 0usize;
+                while let Some(&d) = dot.get(i) {
+                    match d {
+                        b'<' => nest += 1,
+                        b'>' => {
+                            nest -= 1;
+                            if nest == 0 {
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                i += 1;
+                line_start = false;
+                continue;
+            }
+            b'/' if dot.get(i + 1) == Some(&b'*') => {
+                i = match dot.get(i + 2..).and_then(|r| r.windows(2).position(|w| w == b"*/")) {
+                    Some(k) => i + 2 + k + 2,
+                    None => dot.len(),
+                };
+                continue;
+            }
+            b'/' if dot.get(i + 1) == Some(&b'/') => {
+                while dot.get(i).is_some_and(|&d| d != b'\n') {
+                    i += 1;
+                }
+                continue;
+            }
+            b'#' if line_start => {
+                while dot.get(i).is_some_and(|&d| d != b'\n') {
+                    i += 1;
+                }
+                continue;
+            }
+            b'{' => depth += 1,
+            b'}' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    let rest = dot.get(i + 1..).unwrap_or_default();
+                    let end = rest.iter().position(|&d| d == b'\n').map_or(rest.len(), |k| k + 1);
+                    return rest.get(..end).unwrap_or_default();
+                }
+            }
+            _ => {}
+        }
+        line_start = c == b'\n';
+        i += 1;
+    }
+    &[]
+}
+
+/// [`render_go`] of one DOT input as cgraph reads it (with the carried lexer state).
+fn render_go_once(dot: &[u8], format: ImageFormat, font: Option<&CustomFont>) -> Result<Image> {
     let decoded = Decoded::decode_slice(dot);
     let (bridged, sentinels) = crate::gv12::bridge_html_labels(decoded.as_str());
     let dot = Decoded::from_decoded(bridged);
@@ -844,5 +963,56 @@ mod part_tests {
         let one = usvg::Tree::from_str(small, &opt).unwrap();
         let (w, h) = (one.size().width() as u32, one.size().height() as u32);
         assert_eq!(draw(&parts, w, h), draw(&[one], w, h));
+    }
+}
+
+#[cfg(test)]
+mod lexer_carry_tests {
+    use super::{ImageFormat, LEXER_CARRY, after_graph_line, render_go};
+
+    fn err(dot: &str) -> String {
+        match render_go(dot.as_bytes(), ImageFormat::Svg, None) {
+            Err(schema_rs::Error::Go(m)) => m,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn ok(dot: &str) {
+        assert!(render_go(dot.as_bytes(), ImageFormat::Svg, None).is_ok());
+    }
+
+    /// The sequences of the go-graphviz 0.2.10 probe (one process, `graphviz.ParseBytes`
+    /// per document): the rest of the closing brace's line after a successful parse is lexed
+    /// first by the next one; a failed parse flushes it.
+    #[test]
+    fn carried_line_after_a_successful_parse_as_go() {
+        LEXER_CARRY.with(|c| c.borrow_mut().clear());
+        let bad = r#"digraph "o."Quoted N"" {}"#;
+        let multi = "digraph g {\n a -> ;\n}\n";
+        assert_eq!(err(bad), "syntax error in line 1 near 'Quoted'\n");
+        ok("digraph g {\n a -> b;\n}\n");
+        assert_eq!(err(bad), "syntax error in line 2 near 'Quoted'\n");
+        assert_eq!(err(bad), "syntax error in line 1 near 'Quoted'\n");
+        ok("digraph g {\n a -> b;\n}\n\n\n");
+        assert_eq!(err(multi), "syntax error in line 3 near ';'\n");
+        ok("digraph g {\n a -> b;\n}\n");
+        ok("digraph g { a -> b; }");
+        assert_eq!(err(bad), "syntax error in line 1 near 'Quoted'\n");
+        ok("digraph g {\n a;\n} b -> c\n");
+        assert_eq!(err("digraph g { a -> b; }"), "syntax error in line 1 near 'b'\n");
+    }
+
+    #[test]
+    fn rest_of_the_closing_line() {
+        assert_eq!(after_graph_line(b"digraph g {\n a;\n}\n\n"), b"\n");
+        assert_eq!(after_graph_line(b"digraph g { a; } "), b" ");
+        assert_eq!(after_graph_line(b"digraph g { a; }"), b"");
+        assert_eq!(after_graph_line(b"digraph g { subgraph s { a } } x\ny\n"), b" x\n");
+        assert_eq!(
+            after_graph_line(b"digraph \"}\" { a [label=<<b>}</b>>]; /* } */ // }\n}\t\n"),
+            b"\t\n"
+        );
+        assert_eq!(after_graph_line(b"digraph g {\n#}\n a\n}\n"), b"\n");
+        assert_eq!(after_graph_line(b"digraph g { a"), b"");
     }
 }

@@ -550,9 +550,7 @@ fn parse_pkcs1(der: &[u8]) -> Result<RsaPrivateKey, String> {
                 return Err(m);
             }
             // An unreadable outer header: encoding/asn1's own syntax error.
-            if let Err(t) = tlv(der) {
-                return Err(t);
-            }
+            tlv(der)?;
             if is_sec1(der) && !is_pkcs1(der) {
                 return Err(HINT_EC.into());
             }

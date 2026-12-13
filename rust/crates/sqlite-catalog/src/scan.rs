@@ -530,6 +530,77 @@ impl Scanner<'_> {
     }
 }
 
+/// A B-tree cell as SQLite's cursor reads it for a row whose every column is fetched:
+/// `btreeParseCellPtr` (table leaf) or `btreeParseCellPtrIndex` (`index`; `c` is past an
+/// interior cell's child pointer) at the (already masked, `findCell`) offset `c`, the payload
+/// size kept to 32 bits, the local part `fetchPayload` tolerates up to the end of the page,
+/// and the rest through `accessPayload` (its local-size check, the overflow chain with the
+/// pointer-map guess, no bound on revisited overflow pages). Returns (rowid or 0, payload).
+pub(crate) fn cell_payload(
+    pager: &mut Pager,
+    d: &[u8],
+    c: usize,
+    index: bool,
+) -> Result<(i64, Vec<u8>), Error> {
+    let mut s = Scanner {
+        page_size: pager.page_size,
+        usable: pager.usable,
+        pager,
+        pages: HashMap::new(),
+        work: 0,
+    };
+    let mut it = c;
+    let mut n_payload = u64::from(byte(d, it)?);
+    if n_payload >= 0x80 {
+        let end = it + 8;
+        n_payload &= 0x7f;
+        loop {
+            it += 1;
+            let b = byte(d, it)?;
+            n_payload = (n_payload << 7) | u64::from(b & 0x7f);
+            if !(b >= 0x80 && it < end) {
+                break;
+            }
+        }
+        n_payload &= 0xffff_ffff;
+    }
+    it += 1;
+    let key = if index {
+        0
+    } else {
+        let (key, n) = get_varint(d, it)?;
+        it += n;
+        key
+    };
+    let pay = it;
+    let max_local = if index {
+        (s.usable - 12) * 64 / 255 - 23
+    } else {
+        s.usable - 35
+    };
+    let min_local = (s.usable - 12) * 32 / 255 - 23;
+    let n_local = if n_payload <= max_local as u64 {
+        n_payload as usize
+    } else {
+        let surplus = min_local as u64 + (n_payload - min_local as u64) % (s.usable as u64 - 4);
+        if surplus <= max_local as u64 {
+            surplus as usize
+        } else {
+            min_local
+        }
+    };
+    let sz_row_local = n_local.min(s.page_size.saturating_sub(pay));
+    if n_payload <= sz_row_local as u64 {
+        let out = d.get(pay..pay + n_payload as usize).ok_or_else(past_page)?;
+        return Ok((key as i64, out.to_vec()));
+    }
+    if n_payload > 1_000_000_000 {
+        return Err(corrupt());
+    }
+    let out = s.access_payload(d, pay, n_local, 0, n_payload)?;
+    Ok((key as i64, out))
+}
+
 /// `sqlite3InitOne`'s read of the schema table.
 pub fn schema_scan(pager: &mut Pager) -> SchemaScan {
     let mut rows = Vec::new();

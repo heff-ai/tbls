@@ -109,6 +109,12 @@ template Go cannot parse). Everything else is Go's result:
   characters it lacks. Bold text uses the font itself when it is bold, its `wght` axis when
   it is variable, else a synthetic bold like FreeType's (stroke and advance + 1/24 em),
   measured the same way. SVG output does not depend on `er.font` (as in Go).
+- Parse state across images (`render.rs` `LEXER_CARRY`, W12): go-graphviz's cgraph lexer
+  keeps the rest of the line after the last successfully parsed graph's closing brace and
+  lexes it first in the next parse of the process (a failed parse flushes it). In `doc` that
+  is the `"\n"` after the schema image's `}`, so a syntax error in a later image's DOT is
+  reported one line further down (`syntax error in line 2 near ...`). The port prepends the
+  same bytes (thread-local state; checked with a go-graphviz 0.2.10 probe).
 
 Bundled fonts: Arimo 1.341 Regular and Bold (static instances of Arimo[wght], subset,
 2 x 146 KB), SIL OFL 1.1: [fonts/OFL.txt](fonts/OFL.txt), provenance and commands in

@@ -2,9 +2,10 @@
 #
 #   python3 gen.py.txt /path/to/tbls/tbls cases.json
 #
-# Each case is [name, sql, base]: base 1 (default) first creates `CREATE VIRTUAL TABLE f
+# Each case is [name, sql, base, patch]: base 1 (default) first creates `CREATE VIRTUAL TABLE f
 # USING fts5(a,b)` and drops its `f_config` table, so that the script can replace it with a
-# view or a virtual table; base 0 runs the script alone. Databases are built with Python's
+# view or a virtual table; base 0 runs the script alone. `patch` (optional) is a list of
+# [file offset, hex bytes] written into the finished file (damaged B-tree pages). Databases are built with Python's
 # sqlite3 (page size 512) in this directory as <name>.db; `expected.jsonl` gets one line per
 # case: Go's error text, or the FNV-1a hash of `tbls out -t json` run on a copy named `x`.
 import json, os, shutil, sqlite3, subprocess, sys, tempfile
@@ -41,6 +42,11 @@ def main():
             continue
         c.commit()
         c.close()
+        if len(case) > 3:
+            with open(p, 'r+b') as f:
+                for off, hexbytes in case[3]:
+                    f.seek(off)
+                    f.write(bytes.fromhex(hexbytes))
         x = os.path.join(tmp, 'x')
         shutil.copy(p, x)
         r = subprocess.run([tbls, 'out', '-t', 'json', 'sq://' + x], capture_output=True)

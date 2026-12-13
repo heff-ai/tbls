@@ -2,11 +2,13 @@
 //! bytes, text encoding, database size), committed frames of a `-wal` file (the recovery
 //! `walIndexRecover` does), table and index B-trees with overflow chains, and records.
 //!
-//! Every inconsistency is reported as `Error::Sqlite` ("database disk image is
-//! malformed" in SQLite), never as a panic: all offsets are checked, page cycles and depth are
-//! bounded, and arithmetic is checked.
+//! B-trees are read the way SQLite's cursor reads them (masked cell pointers, SQLite's cell
+//! and record checks), so a damaged page gives the rows SQLite reads from it. Every
+//! inconsistency SQLite reports is `Error::Sqlite` ("database disk image is malformed"),
+//! never a panic: all offsets are checked, cycles and depth are bounded, and arithmetic is
+//! checked.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -742,60 +744,10 @@ impl Pager {
         Ok(rc)
     }
 
-    /// The payload of a cell: local bytes plus the overflow chain.
-    fn payload(
-        &mut self,
-        page: &[u8],
-        at: usize,
-        len: usize,
-        index: bool,
-    ) -> Result<Vec<u8>, Error> {
-        let u = self.usable;
-        let max_local = if index {
-            (u - 12) * 64 / 255 - 23
-        } else {
-            u - 35
-        };
-        let min_local = (u - 12) * 32 / 255 - 23;
-        if len <= max_local {
-            return page
-                .get(at..at + len)
-                .map(<[u8]>::to_vec)
-                .ok_or_else(|| malformed("cell payload out of page"));
-        }
-        let surplus = min_local + (len - min_local) % (u - 4);
-        let local = if surplus <= max_local {
-            surplus
-        } else {
-            min_local
-        };
-        let mut out = page
-            .get(at..at + local)
-            .map(<[u8]>::to_vec)
-            .ok_or_else(|| malformed("cell payload out of page"))?;
-        let mut next = be32(page, at + local).ok_or_else(|| malformed("overflow pointer"))?;
-        let mut hops = 0u32;
-        while out.len() < len {
-            hops += 1;
-            if next == 0 || hops > self.n_pages {
-                return Err(malformed("overflow chain"));
-            }
-            let ov = self.page(next)?;
-            next = be32(&ov, 0).ok_or_else(|| malformed("overflow page"))?;
-            let take = (len - out.len()).min(u - 4);
-            out.extend_from_slice(
-                ov.get(4..4 + take)
-                    .ok_or_else(|| malformed("overflow page"))?,
-            );
-        }
-        Ok(out)
-    }
-
     /// Every (rowid, record payload) of the table B-tree rooted at `root`, in rowid order.
     pub fn table_rows(&mut self, root: u32) -> Result<Vec<(i64, Vec<u8>)>, Error> {
         let mut out = Vec::new();
-        let mut seen = HashSet::new();
-        self.walk(root, false, 0, &mut seen, &mut |rowid, payload| {
+        self.walk_tree(root, false, &mut Vec::new(), &mut |rowid, payload| {
             out.push((rowid, payload))
         })?;
         Ok(out)
@@ -804,88 +756,74 @@ impl Pager {
     /// Every record of the index B-tree rooted at `root`, in key order.
     pub fn index_rows(&mut self, root: u32) -> Result<Vec<Vec<u8>>, Error> {
         let mut out = Vec::new();
-        let mut seen = HashSet::new();
-        self.walk(root, true, 0, &mut seen, &mut |_, payload| {
+        self.walk_tree(root, true, &mut Vec::new(), &mut |_, payload| {
             out.push(payload)
         })?;
         Ok(out)
     }
 
-    fn walk(
+    /// A table B-tree in rowid order (an index B-tree, `index`, in key order) as SQLite's
+    /// cursor visits it (`moveToChild`, `moveToLeftmost`, `sqlite3BtreeNext`, see `scan.rs`):
+    /// page types, the cell count limit and empty child pages are checked when a page is
+    /// entered; a cell is found through its masked pointer (`findCell`, not range-checked:
+    /// `PRAGMA cell_size_check` is off) and read by [`crate::scan::cell_payload`]; an index
+    /// interior cell comes after its child's subtree. A page met twice in different subtrees
+    /// is read twice; a page below itself (a cycle, which SQLite runs into its depth limit) or
+    /// more than 19 levels below the root is corrupt. `path`: the pages above this one.
+    fn walk_tree(
         &mut self,
         pgno: u32,
         index: bool,
-        depth: u32,
-        seen: &mut HashSet<u32>,
+        path: &mut Vec<u32>,
         emit: &mut dyn FnMut(i64, Vec<u8>),
     ) -> Result<(), Error> {
-        if depth >= 20 || !seen.insert(pgno) {
+        if path.len() >= 20 || path.contains(&pgno) || pgno == 0 || pgno > self.n_pages {
             return Err(malformed("B-tree cycle or depth"));
         }
         let page = self.page(pgno)?;
         let h = if pgno == 1 { 100 } else { 0 };
         let kind = *page.get(h).ok_or_else(|| malformed("page header"))?;
-        let ncell = be16(&page, h + 3).ok_or_else(|| malformed("page header"))? as usize;
-        let (leaf, hdr) = match (kind, index) {
-            (0x0d, false) | (0x0a, true) => (true, 8),
-            (0x05, false) | (0x02, true) => (false, 12),
+        let leaf = match (kind, index) {
+            (0x0d, false) | (0x0a, true) => true,
+            (0x05, false) | (0x02, true) => false,
             _ => return Err(malformed(format!("page {pgno} has type {kind:#x}"))),
         };
-        let cell_area = h + hdr + 2 * ncell;
-        if ncell > (self.page_size - 8) / 6 || cell_area > self.usable {
+        let ncell = be16(&page, h + 3).ok_or_else(|| malformed("page header"))? as usize;
+        if ncell > (self.page_size - 8) / 6 {
             return Err(malformed("too many cells"));
         }
-        if depth > 0 && ncell == 0 {
-            // getAndInitPage: a child page must hold at least one cell.
+        if !path.is_empty() && ncell == 0 {
+            // moveToChild: a child page must hold at least one cell.
             return Err(malformed(format!("empty child page {pgno}")));
         }
-        let content_start = be16(&page, h + 5).ok_or_else(|| malformed("page header"))? as usize;
-        let content_start = if content_start == 0 {
-            65536
-        } else {
-            content_start
-        };
-        if ncell > 0 && content_start < cell_area {
-            return Err(malformed("cell content area"));
-        }
-        for i in 0..ncell {
-            let cp =
-                be16(&page, h + hdr + 2 * i).ok_or_else(|| malformed("cell pointer"))? as usize;
-            if cp < cell_area || cp >= self.usable {
-                return Err(malformed("cell pointer"));
-            }
-            let mut at = cp;
-            if !leaf {
-                let child = be32(&page, at).ok_or_else(|| malformed("child pointer"))?;
-                at += 4;
-                if !index {
-                    // Table interior cell: child pointer and integer key only.
-                    varint(&page, at).ok_or_else(|| malformed("cell"))?;
-                    self.walk(child, index, depth + 1, seen, emit)?;
-                    continue;
+        let hdr = if leaf { 8 } else { 12 };
+        let mask = self.page_size - 1;
+        path.push(pgno);
+        let r = (|| {
+            for i in 0..ncell {
+                let c = be16(&page, h + hdr + 2 * i).ok_or_else(|| malformed("cell pointer"))?
+                    as usize
+                    & mask;
+                if leaf {
+                    let (rowid, payload) = crate::scan::cell_payload(self, &page, c, index)?;
+                    emit(rowid, payload);
+                } else {
+                    let child = be32(&page, c).ok_or_else(|| malformed("child pointer"))?;
+                    self.walk_tree(child, index, path, emit)?;
+                    if index {
+                        let (_, payload) = crate::scan::cell_payload(self, &page, c + 4, true)?;
+                        emit(0, payload);
+                    }
                 }
-                self.walk(child, index, depth + 1, seen, emit)?;
             }
-            let (plen, n) = varint(&page, at).ok_or_else(|| malformed("cell"))?;
-            at += n;
-            let mut rowid = 0i64;
-            if !index {
-                let (r, n) = varint(&page, at).ok_or_else(|| malformed("cell"))?;
-                rowid = r as i64;
-                at += n;
+            if !leaf {
+                let right = be32(&page, h + 8).ok_or_else(|| malformed("right child"))?;
+                self.walk_tree(right, index, path, emit)?;
             }
-            let plen = usize::try_from(plen).map_err(|_| malformed("payload size"))?;
-            if plen > 1_000_000_000 {
-                return Err(malformed("payload size"));
-            }
-            let payload = self.payload(&page, at, plen, index)?;
-            emit(rowid, payload);
-        }
-        if !leaf {
-            let right = be32(&page, h + 8).ok_or_else(|| malformed("right child"))?;
-            self.walk(right, index, depth + 1, seen, emit)?;
-        }
-        Ok(())
+            Ok(())
+        })();
+        path.pop();
+        r
     }
 
     /// The value of serial type `t` stored as `b` (`sqlite3VdbeSerialGet` as `OP_Column` does
@@ -925,8 +863,13 @@ impl Pager {
     pub fn record(&self, p: &[u8]) -> Result<Vec<Value>, Error> {
         let (hlen, mut i) = varint(p, 0).ok_or_else(|| malformed("record header"))?;
         let hlen = usize::try_from(hlen).map_err(|_| malformed("record header"))?;
-        if hlen > p.len() || hlen > 98307 || hlen < i {
+        if hlen > p.len() || hlen > 98307 {
             return Err(malformed("record header"));
+        }
+        if hlen < i {
+            // OP_Column: a header size smaller than its own varint (0 included) leaves no
+            // column to parse; every column reads as NULL (or its default).
+            return Ok(Vec::new());
         }
         let mut types = Vec::new();
         while i < hlen {
@@ -974,7 +917,8 @@ impl Pager {
                 }
                 8 => (Value::Integer(0), 0),
                 9 => (Value::Integer(1), 0),
-                10 | 11 => return Err(malformed("reserved serial type")),
+                // OP_Column reads the reserved serial types as NULL (no body bytes).
+                10 | 11 => (Value::Null, 0),
                 t => {
                     let n = usize::try_from((t - 12) / 2).map_err(|_| malformed("record body"))?;
                     let b = p.get(d..d + n).ok_or_else(|| malformed("record body"))?;

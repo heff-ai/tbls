@@ -157,7 +157,8 @@ P4R, S3); nothing answers `Unsupported`.
   databases, deep rtree scans, `rtreecheck`, fts4/fts5 `content=` and contentless tables,
   VIRTUAL generated columns, ALTER TABLE ADD COLUMN defaults, recursive CTEs with ORDER BY,
   the LIMIT-subquery flattening, subtypes across flattened and scalar subqueries (S3),
-  `pragma_integrity_check` / `pragma_quick_check` with SQLite's checks (S3), Windows
+  `pragma_integrity_check` / `pragma_quick_check` with SQLite's checks (S3), tables and
+  indexes with damaged pages read the way SQLite's cursor reads them (S3 verifier), Windows
   `localtime` with the C runtime's rules (S3). `version` rows that disagree in an order only
   SQLite's query planner decides (index scans, join loop order) are read in the evaluator's
   plain scan order (ADR-031 point 3, approved deviation; `tests/fixtures/fts5cfg/deviations.txt`
