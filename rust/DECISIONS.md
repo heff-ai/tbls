@@ -1343,6 +1343,24 @@ Both decided in ADR-031 and implemented in G2 (proof there).
    Go against a PostgreSQL 15 with `ssl_ciphers=ECDHE-RSA-AES128-SHA`, TLS 1.2 only: Go
    connects, Rust `remote error: tls: handshake failure`), go-sql-driver/mysql, MongoDB,
    Spanner gRPC, S2A.
+   Wired (R2, 2026-12-13): lib/pq (`pq/conn.rs`: dial, deadline and SSLRequest again),
+   go-sql-driver/mysql (`proto.rs`: dial, the server's handshake packet and the SSL request
+   again; the auth response is made for the second connection's scramble) and MongoDB
+   (`wire.rs`, TCP and unix sockets; plus one more trigger there: MongoDB's OpenSSL/asio closes
+   the connection without an alert when no suite is shared, so an `EOF` before any retry is
+   retried once too, never a certificate/host/auth failure). Not wired, by design: the gRPC
+   connections (Spanner, S2A, xDS): grpc-go's `credentials.NewTLS` (`applyDefaults`) offers
+   only the HTTP/2-permitted suites (RFC 7540 appendix A removes every CBC suite), which is
+   rustls' offer, so Go fails against a CBC-only server too and a retry would connect where Go
+   refuses (a TLS downgrade); Spanner now dials its TLS itself (`grpc.rs` `dial_grpc_tls`)
+   instead of gohttp's `h2::dial_tls`, which retries. S2A's own connection requires TLS 1.3.
+   Proof: `scripts/r2_tls_fallback.py` (Go `./tbls` vs the front door; PostgreSQL 15,
+   MariaDB 10.5, MongoDB 4.4 limited to TLS 1.2 + ECDHE-RSA-AES128-SHA, and the same servers
+   with default suites for wrong-CA / wrong-host certificates: 25/25 identical, Rust making
+   one connection per certificate failure as Go; MySQL 8 refuses that suite, hence MariaDB),
+   `scripts/r2_spanner_tls.sh` (Spanner through a CONNECT proxy: CBC-only identical
+   `DeadlineExceeded`, AEAD identical output), `drivers-spanner-rs` `grpc_tls_as_grpc_go`,
+   gcpauth `tests/s2a_tls_r2.rs`.
 2. **Vendored tlskit patch for client certificates over TLS 1.0/1.1** (`rust/vendor/tlskit`):
    narrowly scoped, pure Rust, documented, tested against Go (client-certificate
    authentication and certificate validation). No upstream submission as part of the migration.
@@ -1356,8 +1374,35 @@ Both decided in ADR-031 and implemented in G2 (proof there).
    configuration, `ssl_max_protocol_version`). Open: a remote RSA key (ECP/S2A signer) over
    TLS 1.0/1.1 needs `gohttp::tls::SignHash::Md5Sha1`, which breaks gcpauth's exhaustive match
    (its owner's change; S2A's own signer refuses `crypto.MD5SHA1` in Go too).
+   Closed (R2, 2026-12-13): `SignHash::Md5Sha1` (crypto/tls's `crypto.MD5SHA1` request, the
+   36-byte digest), passed by gcpauth's ECP signer as `crypto.Hash(8)`; S2A refuses it with
+   Go's `unknown signature algorithm`. Proof: gcpauth `ecp_rsa_key_tls10_tls11_as_go` (Go's
+   ECP client and the port with the same signing ECP signer against Go servers limited to
+   TLS 1.0 and 1.1 that require a client certificate: identical).
 3. **FTS5 `%_config` views with conflicting `version` rows whose order SQLite's planner
    decides:** Rust uses a deterministic, documented order (the order of a plain scan of the
    view's rows as the evaluator produces them) instead of modelling the planner. Ordinary,
    unambiguous configurations stay identical to Go and are verified. Deliberate, narrow
    deviation.
+
+
+## ADR-032: Windows GCE detection from the registry instead of PowerShell (deliberate deviation, R2, 2026-12-13)
+
+Context: on Windows, `cloud.google.com/go/auth/internal/compute.manufacturer()` (and grpc-go's
+`googlecloud` copy, used for DirectPath and ALTS) runs `powershell.exe "Get-WmiObject -Class
+Win32_BIOS"` and takes the `Manufacturer` line; `metadata.OnGCE`'s `systemInfoSuggestsGCE`
+reads `HKLM\SYSTEM\HardwareConfig\Current` `SystemProductName` from the registry. The port ran
+PowerShell too, which the rules forbid for built-in features (no external programs).
+Decision: `crates/gosys::registry` reads string values under `HKEY_LOCAL_MACHINE` with
+`RegGetValueW` (windows-sys, the only `unsafe` in that module), as
+`golang.org/x/sys/windows/registry` `GetStringValue` does. The manufacturer is read from
+`HKLM\HARDWARE\DESCRIPTION\System\BIOS` `SystemManufacturer`, the SMBIOS value that
+`Win32_BIOS.Manufacturer` reports, and tested as Go tests the PowerShell line (spaces, CR and
+LF dropped, equal to `Google`); `systemInfoSuggestsGCE` reads `SystemProductName` exactly as Go
+(trimmed, prefix `Google`). No process is started.
+Consequences: the same answer on GCE and elsewhere. Only failure texts differ: a missing value
+reports Go's `cannot determine the machine's manufacturer`, any other registry error the
+system's text instead of PowerShell's exec error (`Failed to read manufacturer, vmOnGCE=false:
+...`, logged once). Needs a live Windows check (listed in HANDOFF): unit tests cover the
+parsing and error mapping on every host and a real `RegGetValueW` round trip under
+`cfg(windows)`; wine in this container crashes on start, so that test has not run here.

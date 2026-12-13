@@ -9,8 +9,10 @@ Families:
   datasource-rs);
 - `extdrv-*`: a `tbls-driver-*` found in a PATH directory whose name is not UTF-8 (formerly a
   stop in datasource-rs): runs, not executable, exit status;
-- `sfcache-*`: gosnowflake's package init in every run (`$HOME/.cache/snowflake` 0700, XDG,
-  an unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` and its slog WARN line);
+- `sfcache-*`: gosnowflake's package init, which Go runs in every command (`$HOME/.cache/snowflake`
+  0700, XDG, an unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` and its slog WARN line): a deliberate
+  ADR-019 deviation outside the Snowflake driver, so Go's result is compared with those side
+  effects removed (`adr019`): the Rust side must create no cache directory and print no WARN line;
 - `nonnil-*`: nil versus empty `Tables`/`Relations`/column relations in a user template
   (drivers' `[]*T{}`, JSON `[]`/missing, `excludeTableFromSchema`);
 - `--live` adds `dsnbytes-*` against the docker-compose databases: `%FF` in MySQL, SQL Server,
@@ -58,8 +60,21 @@ def run(bin_, args, cwd, env):
     return p.returncode, p.stdout, TIME.sub(b"time=T", p.stderr)
 
 
-def case(name, setup, args, env=None):
-    """`setup(dir)` prepares a fresh directory; `args`/`env` may be callables of it."""
+SF_WARN = re.compile(rb"[^\n]*SF_TEMPORARY_CREDENTIAL_CACHE_DIR is set but unusable[^\n]*\n")
+
+
+def adr019(res):
+    """Go's result without gosnowflake's package-init side effects (ADR-019): the slog WARN
+    line and the cache directories (`.cache`, `.../snowflake`) it creates."""
+    code, out, err, snap = res
+    keep = {f: v for f, v in snap.items()
+            if not any(c in (b".cache", b"snowflake") for c in f.split(b"/"))}
+    return code, out, SF_WARN.sub(b"", err), keep
+
+
+def case(name, setup, args, env=None, go_filter=None):
+    """`setup(dir)` prepares a fresh directory; `args`/`env` may be callables of it;
+    `go_filter` maps Go's result before the comparison (documented deviations only)."""
     res = []
     # Both run in the same directory (paths appear in outputs), one after the other.
     for b in (GO, RS):
@@ -71,6 +86,8 @@ def case(name, setup, args, env=None):
         e = env(d) if callable(env) else (env or {})
         code, out, err = run(b, a, d, e)
         res.append((code, out, err, snapshot(d)))
+    if go_filter:
+        res[0] = go_filter(res[0])
     same = res[0] == res[1]
     print(("SAME   " if same else "DIFFER ") + name)
     if not same:
@@ -157,7 +174,7 @@ def main():
     }
     for k, env in sf.items():
         n += 1
-        ok += case("sfcache-" + k, home_setup, ["version"], env)
+        ok += case("sfcache-" + k, home_setup, ["version"], env, go_filter=adr019)
     for dsn in ("sq://@/two.db", "json://@/j1.json", "json://@/j2.json"):
         for ex in ("[zz]", "[b]", "[a, b]"):
             n += 1

@@ -139,8 +139,14 @@ pub(crate) fn failure(m: impl Into<String>) -> OpError {
     OpError::Go(GoError::text(m))
 }
 
-fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
+fn failed<T>(m: impl Into<String>) -> OpResult<T> {
     Err(failure(m))
+}
+
+/// An invariant of this port failed (a bug, never a Go behaviour): a plain error (exit 1),
+/// never a Go fallback and never a crash record.
+pub(crate) fn internal(what: &str) -> OpError {
+    OpError::Go(GoError::text(format!("awscore: internal error: {what}")))
 }
 
 /// `smithytime.ParseHTTPDate`: the five layouts in order, or Go's joined error text.
@@ -386,8 +392,9 @@ impl Client {
         };
         let base = match gohttp::url::parse(&ep.url) {
             Ok(u) => u,
-            // The endpoint rules already parsed it (`Failed to parse uri: ...` there).
-            Err(_) => return none(unsupported(format!("Failed to parse uri: {}", ep.url))),
+            // Unreachable: every endpoint the rules return was parsed by the same parser
+            // there (`endpoints::ep`, Go's `Failed to parse uri: ...`) or is a fixed valid URL.
+            Err(_) => return none(Err(internal(&format!("endpoint {} does not parse", ep.url)))),
         };
         // resolveEndpointV2Middleware copies only Scheme, Host, Path and RawPath from the
         // endpoint into the operation's (empty) request URL: an opaque endpoint such as
@@ -424,7 +431,7 @@ impl Client {
             // smithy sets the URL fields directly; the re-parse of Go's own String()
             // succeeds.
             Err(gohttp::Error::Go(t)) | Err(gohttp::Error::Unsupported(t)) => {
-                return none(unsupported(t));
+                return none(failed(t));
             }
         };
         for (k, v) in &req.headers {
@@ -503,7 +510,7 @@ impl Client {
         let resp_at = rt.now();
         let resp = match sent {
             Ok(r) => r,
-            Err(SendError::Unsupported(u)) => return none(unsupported(u)),
+            Err(SendError::Unsupported(u)) => return none(failed(u)),
             Err(SendError::Go(e)) => {
                 return none(Err(OpError::Go(e.wrap(Layer::AwsResponse {
                     status: 0,

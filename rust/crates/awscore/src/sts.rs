@@ -9,7 +9,7 @@ use crate::schema::{self, Model};
 use crate::sjson::Val;
 use crate::xml::{self, XErr};
 
-fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
+fn failed<T>(m: impl Into<String>) -> OpResult<T> {
     Err(crate::client::failure(m))
 }
 
@@ -105,7 +105,7 @@ fn query_error(model: &Model, r: &OpResponse<'_>) -> OpError {
 
 /// One STS operation: the deserialized `<Action>Result` (empty body: empty output).
 fn call(rt: &Runtime, sts: &Client, req: &OpRequest, action: &str) -> OpResult<Val> {
-    let model = schema::model().ok_or_else(|| crate::client::failure(schema::BROKEN))?;
+    let model = schema::model().ok_or_else(|| crate::client::internal(schema::MODELS_MISSING))?;
     let out_shape = format!("com.amazonaws.sts#{action}Response");
     let de = |r: &OpResponse<'_>| -> OpResult<Val> {
         if !(200..300).contains(&r.status) {
@@ -117,7 +117,7 @@ fn call(rt: &Runtime, sts: &Client, req: &OpRequest, action: &str) -> OpResult<V
         let text = xml::decoder_text(r.body);
         let shape = model
             .shape(&out_shape)
-            .ok_or_else(|| crate::client::failure(format!("unknown shape {out_shape}")))?;
+            .ok_or_else(|| crate::client::internal(&format!("unknown shape {out_shape}")))?;
         let mut d = xml::Deser::at_element(model, &text, &format!("{action}Result"))
             .map_err(|e| deser(xerr_go(e)))?;
         d.read_struct(shape).map_err(xerr_go)
@@ -238,7 +238,7 @@ pub fn assume_role_with_web_identity(
                 "failed to retrieve jwt from provide source, unable to read file at {token_file}: {e}"
             ))));
         }
-        Err(schema_rs::Error::Unsupported(u)) => return unsupported(u),
+        Err(schema_rs::Error::Unsupported(u)) => return failed(u),
     };
     // A form value is text here: invalid bytes become U+FFFD (Go escapes the raw bytes).
     let token = String::from_utf8_lossy(&token).into_owned();

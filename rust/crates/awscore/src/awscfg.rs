@@ -11,7 +11,7 @@ use schema_rs::{Error, Result};
 use crate::env::Env;
 use crate::ini::{self, Section, Sections};
 
-fn unsupported(m: impl Into<String>) -> Error {
+fn failed(m: impl Into<String>) -> Error {
     Error::Go(m.into())
 }
 
@@ -1320,7 +1320,7 @@ pub fn load_default_config(region: &str, env: &Env, rt: &crate::rt::Runtime) -> 
         let imds = crate::imds::ImdsProvider::new(&spec).map_err(Error::from)?;
         let imds_region = match imds.get_region(rt) {
             Ok(r) => r,
-            Err(crate::client::OpError::Unsupported(u)) => return Err(unsupported(u)),
+            Err(crate::client::OpError::Unsupported(u)) => return Err(failed(u)),
             Err(crate::client::OpError::Go(_)) => String::new(),
         };
         cfg.runtime_env = Some((env.get("AWS_EXECUTION_ENV"), ec.region.clone(), imds_region));

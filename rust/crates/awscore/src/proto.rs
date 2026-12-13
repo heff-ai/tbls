@@ -152,7 +152,7 @@ pub fn json_output(
 ) -> OpResult<Val> {
     let shape = model
         .shape(shape_id)
-        .ok_or_else(|| crate::client::failure(format!("unknown shape {shape_id}")))?;
+        .ok_or_else(|| crate::client::internal(&format!("unknown shape {shape_id}")))?;
     if body.is_empty() {
         return Ok(Val::Struct(Vec::new()));
     }

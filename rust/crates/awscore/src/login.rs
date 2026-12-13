@@ -251,7 +251,7 @@ fn access_denied_text(code: &str) -> Option<&'static str> {
 /// The refresh part of `Provider.Retrieve` (the token was loaded and validated, and its
 /// access token has expired).
 pub fn refresh(rt: &Runtime, path: &str, signin: &Client, mut t: Token) -> OpResult<Credentials> {
-    let model = schema::model().ok_or_else(|| crate::client::failure(schema::BROKEN))?;
+    let model = schema::model().ok_or_else(|| crate::client::internal(schema::MODELS_MISSING))?;
     let body = sjson::struct_of_strings(&[
         ("clientId", &t.client_id),
         ("grantType", "refresh_token"),

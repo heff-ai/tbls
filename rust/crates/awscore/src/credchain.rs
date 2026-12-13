@@ -11,7 +11,7 @@ fn go(m: impl Into<String>) -> Error {
     Error::Go(m.into())
 }
 
-fn unsupported(m: impl Into<String>) -> Error {
+fn failed(m: impl Into<String>) -> Error {
     Error::Go(m.into())
 }
 
@@ -343,7 +343,7 @@ fn local_http_provider(
 ) -> Result<CredSpec> {
     let u = gohttp::url::parse(endpoint).map_err(|e| match e {
         gohttp::Error::Go(t) => go(format!("invalid URL, {t}")),
-        gohttp::Error::Unsupported(t) => unsupported(t),
+        gohttp::Error::Unsupported(t) => failed(t),
     })?;
     let host = u.hostname().to_string();
     if host.is_empty() {
@@ -359,7 +359,7 @@ fn local_http_provider(
                         "failed to resolve host {}, {t}",
                         crate::awscfg::go_quote(&host).unwrap_or_default()
                     )),
-                    gonet::Error::Unsupported(t) => unsupported(t),
+                    gonet::Error::Unsupported(t) => failed(t),
                 })?;
                 ips.iter().all(|ip| ip_allowed(&ip.std()))
             }

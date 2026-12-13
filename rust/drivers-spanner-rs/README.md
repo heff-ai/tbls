@@ -18,6 +18,13 @@ Pure-Rust port of tbls `drivers/spanner` (`spanner.go`) and the Spanner part of
   `spanner.googleapis.com:443`), HTTP CONNECT tunnels through `HTTPS_PROXY` like grpc-go,
   per-RPC credentials from `crates/gcpauth`.
 
+TLS is grpc-go's `credentials.NewTLS`: only HTTP/2-permitted suites (RFC 7540 appendix A
+removes the CBC suites), which is what rustls offers, so the ADR-031 second connection with Go's
+CBC suites is not made here (`grpc.rs` `dial_grpc_tls`, R2 2026-12-13; gohttp's `h2::dial_tls`
+would make one): a CBC-only server fails as in Go (`remote error: tls: handshake failure`, one
+connection; `grpc_tls_as_grpc_go`, `rust/scripts/r2_spanner_tls.sh`), and a server without
+ALPN gets grpc-go's full `missing selected ALPN property. ...` text on both dial paths.
+
 Protobuf is hand-written (`src/proto.rs`, `src/pb.rs`): no protoc, no build script. Requests
 are byte-identical to the Go client's (checked against recordings).
 

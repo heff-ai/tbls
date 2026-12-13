@@ -288,3 +288,24 @@ fn bind(src: &str, from: usize, message: &str) -> String {
         ".".repeat(column)
     )
 }
+
+#[cfg(test)]
+mod invariant_tests {
+    use super::*;
+
+    /// FIN (wave 11): every internal-invariant stop of the parser, checker, optimizer,
+    /// compiler and VM (`Unsup("internal: ...")`, `unsup(...)`) is a plain error with exit
+    /// code 1 (`Outcome::Error`), never `Outcome::Unsupported` (which would mean a fallback).
+    #[test]
+    fn internal_stops_are_plain_errors() {
+        assert_eq!(
+            stop("internal: unknown binary operator".into()),
+            Outcome::Error("tbls-expr: internal error: unknown binary operator".into())
+        );
+        assert_eq!(
+            stop("bad constant index".into()),
+            Outcome::Error("tbls-expr: internal error: bad constant index".into())
+        );
+        assert_eq!(stop(go_error("boom")), Outcome::Error("boom".into()));
+    }
+}

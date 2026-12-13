@@ -1502,6 +1502,18 @@ pub fn unmarshal(text: &str, ty: &Ty, dst: &mut Val) -> DResult<bool> {
 mod tests {
     use super::*;
 
+    /// FIN (wave 11): the decoder's internal-invariant stops (`unsup("internal: ...")`, six
+    /// sites, each shown unreachable in a comment) become a plain Go-style error (exit 1),
+    /// never `Error::Unsupported` (a fallback / crash record).
+    #[test]
+    fn internal_stops_are_plain_errors() {
+        let e = DecErr::Unsupported("internal: struct value expected".into()).into_error();
+        assert_eq!(
+            e,
+            Error::Go("goyaml: internal error: struct value expected".into())
+        );
+    }
+
     fn s(fields: Vec<FieldTy>) -> Ty {
         Ty::Struct(Rc::new(StructTy {
             name: "T",

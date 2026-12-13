@@ -1,10 +1,11 @@
 //! What Go's package `init` functions write to stderr before tbls' `main` runs (user-
 //! configurable logging, ADR-019), for the front door to write first when it answers a
 //! command: databricks-sql-go's logger reports `DATABRICKS_LOG_LEVEL`
-//! (`drivers_databricks_rs::zlog`), and gosnowflake's credential storage warns about an
-//! unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` (after creating the cache directory every Go
-//! tbls run creates, `drivers_snowflake_rs::credcache`). No other linked package writes at
-//! init.
+//! (`drivers_databricks_rs::zlog`). gosnowflake's package init (it creates
+//! `$HOME/.cache/snowflake` and may warn about an unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR`
+//! in every Go run) is not reproduced here: ADR-019 records it as an incidental side effect of
+//! linking the driver, and `drivers_snowflake_rs` does it only when a Snowflake DSN is used.
+//! No other linked package writes at init.
 //!
 //! It also holds lib/pq's `.pgpass` permission warnings (`pq::conn::defer_warnings`): they are
 //! written with the init-time lines when the port answers (so they come before the command's
@@ -19,21 +20,11 @@ use std::io::IsTerminal;
 /// Windows), with the time in Go's `time.Local` (`tbls_expr::gotime`: `TZ`, `/etc/localtime`,
 /// the zoneinfo directories, Go's embedded tzdata, UTC when none can be read).
 pub fn init() {
-    // gosnowflake's package init (`credentialsStorage = newSecureStorageManager()`) runs in
-    // every Go tbls process: on Linux it creates the credential cache directory
-    // (`$HOME/.cache/snowflake`, 0700, or `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` /
-    // `XDG_CACHE_HOME`), whatever the command.
-    // Its only line (`SF_TEMPORARY_CREDENTIAL_CACHE_DIR is set but unusable`, slog WARN)
-    // comes after databricks-sql-go's: Go initializes packages in import-path order.
-    let snowflake = drivers_snowflake_rs::credcache::package_init();
     drivers_postgres_rs::pq::conn::defer_warnings();
     let v = std::env::var_os("DATABRICKS_LOG_LEVEL");
     let bytes = v.as_ref().map(|v| v.as_encoded_bytes());
     let console = !cfg!(windows) && std::io::stdout().is_terminal();
-    let mut lines = init_lines(bytes, &tbls_expr::gotime::now(), console);
-    if let Some(w) = snowflake {
-        lines.extend_from_slice(&schema_rs::gostr::unescape(&w));
-    }
+    let lines = init_lines(bytes, &tbls_expr::gotime::now(), console);
     if lines.is_empty() {
         goslog::prelude::discard();
         return;

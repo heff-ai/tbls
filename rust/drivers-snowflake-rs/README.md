@@ -309,7 +309,9 @@ TRACE (`DEBUG-4`) … FATAL, and the global level (`error`, or `fatal` under
   texts), non-UTF-8 bodies, `oauthRedirectURI` ports Go's `net.Listen` rejects (`listen
   tcp: address N: invalid port`).
 - Credential cache: Go's package-init creation of `$HOME/.cache/snowflake` (0700) when the
-  driver starts, `strings.ToLower` with Go's tables, write failures as Go's warnings.
+  driver starts (only then: Go does it in every tbls command, which ADR-019 records as an
+  incidental side effect not reproduced outside this driver), `strings.ToLower` with Go's
+  tables, write failures as Go's warnings.
 - Non-UTF-8 environment values, metadata tokens and keychain items are Go-bytes strings
   (ADR-018); `%q` quotes them as Go does.
 - `PlainHttp` is a test double for the replay suite only (tbls always uses `GoHttp`);
@@ -439,5 +441,6 @@ See `tests/fixtures/README.md` to regenerate the fixtures.
   URL parameters `%XX`, log lines the bytes. Tests `int_tests::percent_bytes_stay_go_bytes`,
   `gojson::tests::go_string_of_escapes`.
 - `credcache::package_init` returns the slog `WARN` line Go prints at package init for an
-  unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` (Go's `lookupCacheDir` texts); cmd-rs runs it
-  for every command.
+  unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` (Go's `lookupCacheDir` texts); `Db::open`
+  writes it to stderr when a Snowflake DSN is used (FIN, 2026-12-13: cmd-rs no longer runs it
+  for every command, ADR-019).

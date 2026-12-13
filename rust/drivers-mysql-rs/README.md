@@ -310,3 +310,15 @@ rejects it either way). A server key that is not RSA is Go's `interface conversi
   bytes (`dsn::go_unescape`). `my://.../testdb%FF` now succeeds as in Go. Test
   `percent_bytes_stay_go_bytes`; front door `w11_int_probe.py --live`.
 - `go_bytes_gate` no longer stops: the front door enables Go bytes for every command.
+
+## TLS 1.2 servers with only CBC suites (R2, 2026-12-13, ADR-031)
+
+`Conn::start_tls` calls `gohttp::tls::client_redial`: when the server refuses rustls' offer for
+lack of a shared suite (Go's ClientHello also offers four ECDHE CBC suites), a second connection
+is dialed with the same settings, the server's handshake packet read and the same SSL request
+sent, then Go's ClientHello goes through tlskit; the auth response is made again for that
+connection's scramble (`write_handshake_response` returns it to `handle_auth_result`).
+Certificate and host name failures are never retried. Proof: `rust/scripts/r2_tls_fallback.py`
+(MariaDB 10.5 with `--ssl-cipher=ECDHE-RSA-AES128-SHA --tls-version=TLSv1.2`: `tls=skip-verify`,
+`tls=true`, `tls=preferred`, wrong password identical to Go; wrong CA / wrong host identical,
+and against a default server one connection as Go). MySQL 8 refuses that suite (blocked cipher).

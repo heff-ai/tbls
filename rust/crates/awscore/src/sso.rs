@@ -26,7 +26,7 @@ pub struct SsoProvider {
     home_ok: bool,
 }
 
-fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
+fn failed<T>(m: impl Into<String>) -> OpResult<T> {
     Err(crate::client::failure(m))
 }
 
@@ -71,7 +71,7 @@ fn load_cached_token(path: &str) -> OpResult<Token> {
         Err(schema_rs::Error::Go(t)) => {
             return go(format!("failed to read cached SSO token file, {t}"));
         }
-        Err(schema_rs::Error::Unsupported(u)) => return unsupported(u),
+        Err(schema_rs::Error::Unsupported(u)) => return failed(u),
     };
     if let Err(t) = gojson::check_valid(&b) {
         return go(format!("failed to parse cached SSO token file, {t}"));
@@ -167,15 +167,13 @@ fn marshal_node(out: &mut String, n: &Node) -> OpResult<()> {
     match &n.kind {
         Kind::Null => out.push_str("null"),
         Kind::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        // An unknown field decoded into interface{}: a float64, re-encoded by json.Marshal
-        // (a number that overflows float64 already failed the decode in Go).
+        // An unknown field decoded into interface{}: a float64, re-encoded by json.Marshal.
+        // Unreachable otherwise: `load_cached_token` keeps unknown fields only from documents
+        // without a number beyond float64 (`overflows_float64`, the same test), as Go's
+        // decode of such a document fails and leaves the token empty.
         Kind::Number(lit) => match lit.parse::<f64>() {
             Ok(f) if f.is_finite() => out.push_str(&goslog::any::format_float(f)),
-            _ => {
-                return unsupported(format!(
-                    "json: cannot unmarshal number {lit} into Go value of type float64"
-                ));
-            }
+            _ => return Err(crate::client::internal(&format!("unknown field number {lit}"))),
         },
         Kind::String(s) => gojson::append_string(out, s),
         Kind::Array(a) => {
@@ -370,8 +368,9 @@ impl SsoProvider {
             sources,
         } = spec
         else {
-            // (Callers pass the spec they matched on.)
-            return unsupported("internal error: not an SSO provider");
+            // Unreachable: the only caller (`creds::Provider::from_spec`) passes the spec it
+            // matched as `CredSpec::Sso`.
+            return Err(crate::client::internal("not an SSO provider"));
         };
         let home_ok = crate::awscfg::user_home_dir(&sso.sources_env).is_ok();
         Ok(SsoProvider {
@@ -408,7 +407,7 @@ impl SsoProvider {
         if t.client_secret.is_empty() || t.client_id.is_empty() || t.refresh_token.is_empty() {
             return go("cached SSO token is expired, or not present, and cannot be refreshed");
         }
-        let model = schema::model().ok_or_else(|| crate::client::failure(schema::BROKEN))?;
+        let model = schema::model().ok_or_else(|| crate::client::internal(schema::MODELS_MISSING))?;
         let body = sjson::struct_of_strings(&[
             ("clientId", &t.client_id),
             ("clientSecret", &t.client_secret),
@@ -486,7 +485,7 @@ impl SsoProvider {
                 t.access_token
             }
         };
-        let model = schema::model().ok_or_else(|| crate::client::failure(schema::BROKEN))?;
+        let model = schema::model().ok_or_else(|| crate::client::internal(schema::MODELS_MISSING))?;
         let mut query = vec![
             ("account_id".to_string(), self.account_id.clone()),
             ("role_name".to_string(), self.role_name.clone()),

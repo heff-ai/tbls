@@ -346,3 +346,15 @@ See `tests/fixtures/README.md` to regenerate the expectations.
   U+FFFD on the wire, as in Go (`pq: database "testdb\uFFFD" does not exist`). Test
   `dsn_bytes_are_runes`.
 - `go_bytes_gate` no longer stops: the front door enables Go bytes for every command.
+
+## TLS 1.2 servers with only CBC suites (R2, 2026-12-13, ADR-031)
+
+lib/pq's `ssl` upgrade calls `gohttp::tls::client_redial`: when the server refuses rustls' offer
+for lack of a shared suite (Go's ClientHello also offers four ECDHE CBC suites), a second
+connection is dialed (same address and `connect_timeout` deadline, the SSLRequest again unless
+`sslnegotiation=direct`) and Go's ClientHello is sent through tlskit with every setting kept;
+certificate and host name failures are never retried. The CBC-only "declines that belong to
+`crates/gohttp`" above now connect as Go does. Proof: `rust/scripts/r2_tls_fallback.py`
+(PostgreSQL 15 with `ssl_ciphers=ECDHE-RSA-AES128-SHA`, TLS 1.2 only: `require`, `verify-ca`,
+`verify-full`, `prefer` identical to Go; wrong CA / wrong host identical, and against a default
+server one connection as Go).

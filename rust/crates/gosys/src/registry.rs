@@ -159,4 +159,26 @@ mod tests {
             Err(RegError::NoRegistry)
         );
     }
+
+    /// A real `RegGetValueW` round trip (windows, or wine): a value every installation has,
+    /// a missing value and a missing key (`ERROR_FILE_NOT_FOUND`), and a NUL in a name.
+    #[cfg(windows)]
+    #[test]
+    fn reads_the_registry() {
+        let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+        let v = local_machine_string(key, "CurrentVersion").unwrap();
+        assert!(!v.is_empty() && !v.contains('\0'), "{v:?}");
+        assert_eq!(
+            local_machine_string(key, "NoSuchValueR2"),
+            Err(RegError::Os(2))
+        );
+        assert_eq!(
+            local_machine_string(r"SYSTEM\NoSuchKeyR2", "x"),
+            Err(RegError::Os(2))
+        );
+        assert_eq!(
+            local_machine_string(key, "a\0b"),
+            Err(RegError::InvalidName)
+        );
+    }
 }

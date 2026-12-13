@@ -25,7 +25,12 @@ const MAX_IDLE: usize = 2;
 impl Db {
     /// `sql.Open("snowflake", dsn)`: `OpenConnector` parses the DSN.
     pub fn open(dsn: &str, opts: Options) -> Result<Db> {
-        crate::credcache::package_init();
+        // gosnowflake's package init (credential cache directory, ADR-019): only when a
+        // Snowflake DSN is used. Its warning for an unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR`
+        // is written now, before anything the connection logs (Go writes it at start-up).
+        if let Some(w) = crate::credcache::package_init() {
+            gostdio::print(gostdio::Stream::Stderr, &schema_rs::gostr::unescape(&w));
+        }
         let cfg = config::parse_dsn(dsn)?;
         Ok(Db {
             cfg,

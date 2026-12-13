@@ -11,11 +11,12 @@ Rust tbls (one copy instead of six Linux-only ones), for the platforms tbls is r
 | `oserror` | `*os.PathError`, `*os.LinkError`, `*os.SyscallError` | the caller lists the errnos whose system call matches Go's (with `errno::consts`, so the list follows the OS); a NUL byte in a path is Go's `EINVAL` |
 | `osfile` | `os.Rename`, `os.ReadFile`, `fs.ErrNotExist` | Unix `rename(2)` (as `std`); windows `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` like `internal/syscall/windows.Rename` (`std` first tries a POSIX-semantics rename) with Go's `fixLongPath` (`add_extended_prefix`: 248 bytes or more, a relative path counted after `Getwd()` and a separator, becomes `\\?\` + `GetFullPathNameW`, UNC `\\?\UNC\`, device paths unchanged). `read_file`: `open <path>: ...` / `read <path>: ...` with the running OS's texts (a directory: `is a directory` on Unix; on windows Go opens it with `FILE_FLAG_BACKUP_SEMANTICS` and its read fails with `Incorrect function.`, where `std`'s open gets `ERROR_ACCESS_DENIED`). `is_not_exist` (windows: file, path or network path not found), `is_enoent_or_enotdir` (lib/pq's `ErrNotExists`) |
 | `user` | `os/user.Current()`, lib/pq's windows user name | darwin: libSystem's `getpwuid_r(getuid())` with Go's buffer sizes and errors (`user: unknown userid N`); windows: `GetUserNameExW(NameSamCompatible)` (128 units, no retry) + `filepath.Base` for lib/pq, `GetUserProfileDirectoryW` of the process token for `HomeDir`; linux: the callers read `/etc/passwd` |
+| `registry` | `golang.org/x/sys/windows/registry` `OpenKey(LOCAL_MACHINE, ...)` + `GetStringValue` | windows: one `RegGetValueW` (`REG_SZ`/`REG_EXPAND_SZ`, not expanded; UTF-16 up to the first NUL, invalid surrogates as U+FFFD; errors as the Win32 code with `FormatMessageW` text); elsewhere `RegError::NoRegistry`. gcpauth's GCE checks on windows (ADR-032: no PowerShell) |
 | `process` | `(*os.ProcessState).String()` | `exit status N`, windows `exit status 0x...` from 0x10000, `signal: <name>` and ` (core dumped)` |
 | `filepath` | `path/filepath`, `internal/filepathlite` | `Unix` and `Windows` rules (`Clean`, `Join`, `Split`, `Dir`, `Base`, `Ext`, `IsAbs`, `VolumeName` with drive letters, UNC, `\\?\`, `\\.\`, `\??\`, `SplitList` with quotes, `FromSlash`/`ToSlash`, `Localize`); `NATIVE` is the running OS's; `getwd` (`os.Getwd` as Go's bytes: Unix `$PWD` when it names the current directory, else `getcwd`; `stat .: ...`/`getwd: ...` errors as Go's texts) and `abs` (`filepath.Abs` on bytes: Unix `Join(Getwd(), p)`, windows `syscall.FullPath` = `GetFullPathNameW` from 100 units, its Errno text on failure) |
 
 Selection is by `cfg(target_os)`/`cfg(target_arch)`. `unsafe` is confined to
-`src/winapi.rs` (windows) and `src/darwin.rs` (libSystem through the `libc` crate); `*_for` functions take the platform as an
+`src/winapi.rs` and `src/registry.rs` (windows) and `src/darwin.rs` (libSystem through the `libc` crate); `*_for` functions take the platform as an
 argument so every table is tested on any host. Since wave 11 every text is total: an errno
 past a table is Go's `errno N`, a windows code `FormatMessageW` cannot render is Go's `winapi
 error #N`, a std error without an OS code is Go's text for the same refusal (`invalid argument`
@@ -63,6 +64,10 @@ list below.
   therefore only accept file/path-not-found on windows).
 - darwin: the tables are Go's own (generated), but that a Rust `std` call meets the same errno
   as Go's call there was only reasoned, not run.
+- windows `registry` (R2, ADR-032): `reads_the_registry` (a real `RegGetValueW` round trip,
+  `cfg(windows)`) has not run (wine crashes in this container), nor the values gcpauth reads
+  (`HARDWARE\DESCRIPTION\System\BIOS` `SystemManufacturer` = `Google` and
+  `SYSTEM\HardwareConfig\Current` `SystemProductName` on a GCE Windows VM).
 - windows `os.Rename` (`osfile`): that `MoveFileExW` here fails and succeeds where Go's does
   (a cache file held open by another process, a read-only target).
 - `Localize` on windows asks `RtlIsDosDeviceName_U` for names like `NUL.txt`; this crate

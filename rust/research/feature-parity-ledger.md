@@ -707,3 +707,27 @@ Go-recorded databases, 53 new `p4r_*`, 266 identical, 2 listed planner cases), `
 | drivers-sqlite-rs | open.rs (P1 item) | `sq:` path that is not UTF-8: SQLite opens Go's bytes | implemented: `parse_uri(&gostr::unescape(name))`, error texts as Go bytes — `w11_open::escaped_byte_path_opens_go_bytes` |
 | drivers-sqlite-rs | sqlite.rs:133 (A, D3) | non-UTF-8 text when a command does not print Go's bytes | resolved: every command allows Go's bytes; the driver always hands them out |
 | sqlite-catalog | localtime on Windows (P) | msvcrt `localtime` with the system time zone | Windows without `TZ`: UTC (needs `GetTimeZoneInformation`, i.e. unsafe windows-sys in a `forbid(unsafe_code)` crate); `TZ` in POSIX form is honoured; listed for the user / live Windows check |
+
+## R2: final TLS/platform residue (crates/gosys registry, crates/gcpauth, crates/gohttp SignHash, drivers-mongodb-rs, drivers-spanner-rs, the TLS call of drivers-postgres-rs / drivers-mysql-rs; wave 11, 2026-12-13)
+
+Re-scan: no decline-to-Go path in gcpauth, drivers-mongodb-rs, drivers-spanner-rs or gosys
+(remaining `Unsupported` constructors are ADR-024 crash records or other crates' answers passed
+on). Every class F row of these crates in decline-inventory.json (gcpauth 21, mongodb 11,
+spanner 2, gosys 0) already has an `implemented` line in sections P6, P6R, P6R2, P9 and P12;
+checked by file:line / function, none missing. Nothing restored from a stopped run (the working
+tree had no diff in these crates at the start). New in this package (all Go-succeeds sites):
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| drivers-postgres-rs | pq/conn.rs `ssl` (ADR-031.1 "not wired") | TLS 1.2 server with only CBC suites: Go connects (its ClientHello has 4 ECDHE CBC suites), Rust failed `remote error: tls: handshake failure` | implemented: `client_redial` with dial + deadline + SSLRequest again; `rust/scripts/r2_tls_fallback.py` pg cases (7) identical to Go |
+| drivers-mysql-rs | proto.rs `start_tls` (ADR-031.1) | same, go-sql-driver/mysql | implemented: second dial, handshake packet, SSL request; auth response for the new scramble; r2_tls_fallback.py my cases (6) identical |
+| drivers-mongodb-rs | wire.rs `dial` (ADR-031.1) | same, mongo-go-driver (TCP and unix); mongod closes without an alert | implemented: `client_redial` + one retry after `EOF` before any retry (`tls_handshake`); r2_tls_fallback.py mongo cases (3) identical |
+| (all three) | — | certificate / host name failures must not be retried | verified: r2_tls_fallback.py `cert` cases (9) identical, Rust connection counts equal to Go's for pg/MariaDB |
+| gohttp + gcpauth | tls/remote.rs `sign_legacy` (ADR-031.2 "open"), ecp.rs `SignOpts::from_tls` | remote RSA key (ECP) over TLS 1.0/1.1: Go's ECP client signs `crypto.MD5SHA1` | implemented: `SignHash::Md5Sha1`, `Hash::Md5Sha1 = 8`; tests `tls::remote::tests::legacy_digests_as_go`, `ecp::tests::md5sha1_from_tls`, live `ecp_tls_probe::ecp_rsa_key_tls10_tls11_as_go` (Go ECP client vs port, TLS 1.0 and 1.1: identical) |
+| gcpauth | s2a.rs `signature_algorithm` | S2A asked for MD5SHA1 / SHA1 | Go fails too: Go's `unknown signature algorithm` kept; test `s2a::tests::signature_algorithms_as_go` |
+| gcpauth | lib.rs `manufacturer` (Windows) | GCE check ran `powershell.exe` (external program, forbidden) | implemented in-process: gosys `registry` (`RegGetValueW`) `HARDWARE\DESCRIPTION\System\BIOS` `SystemManufacturer`, same answer (ADR-032 deliberate deviation in failure texts only); tests `direct_path_tests::manufacturer_parse_as_go`, gosys `registry::tests::{decode_as_go,error_texts}`; `reads_the_registry` (cfg(windows)) needs a live Windows run |
+| gcpauth | metadata.rs `on_gce` try-harder | Windows `systemInfoSuggestsGCE` (registry `SystemProductName`, prefix `Google`); the port read the Linux DMI file on every OS | implemented: `system_info_suggests_gce`; test `metadata::tests::windows_product_name_as_go` |
+| drivers-spanner-rs | grpc.rs (non-proxy TLS via gohttp `h2::dial_tls`) | G2 made Spanner re-dial with CBC suites, which grpc-go never offers (Rust connected where Go refuses: a TLS downgrade) | fixed: `dial_grpc_tls` (no retry, grpc-go's full ALPN text); proxy path keeps `tls::client`; tests `grpc::r2_tests::grpc_tls_as_grpc_go`, `rust/scripts/r2_spanner_tls.sh` (CBC-only identical DeadlineExceeded, AEAD identical output) |
+| gcpauth | s2a.rs, xds/mod.rs TLS dials | same grpc-go rule (S2A also TLS 1.3 only) | no retry by design; test `tests/s2a_tls_r2.rs` (Go error, one connection) |
+
+NEEDS USER APPROVAL: none.

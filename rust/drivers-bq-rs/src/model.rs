@@ -10,8 +10,11 @@ use schema_rs::{Error, Result};
 use crate::gojson::{Kind, Val};
 use crate::gotypes::{self, TYPES};
 
-/// Go dereferences a nil pointer converting `what` (ADR-024).
-fn panic_decline(what: &str) -> Error {
+/// Go dereferences a nil pointer converting `what`: tbls crashes. Recorded through
+/// `godiag::crash` (ADR-024, D7): the front door prints Go's `panic: runtime error: invalid
+/// memory address or nil pointer dereference` line and exits 2; never a fallback to Go.
+/// Checked against Go's panics in `tests/json_corpus.rs` (47 recorded panics).
+fn nil_dereference_crash(what: &str) -> Error {
     let _ = what;
     Error::Unsupported(godiag::crash::nil_dereference())
 }
@@ -70,12 +73,12 @@ pub struct DatasetMetadata {
 pub fn dataset_metadata(root: &Val) -> Result<DatasetMetadata> {
     let d = V::new(root, gotypes::ROOT_DATASET);
     if d.is_nil() {
-        return Err(panic_decline("a null dataset"));
+        return Err(nil_dereference_crash("a null dataset"));
     }
     for a in d.f("access").items() {
         // bqToAccessEntry
         if a.is_nil() {
-            return Err(panic_decline("a null access entry"));
+            return Err(nil_dereference_crash("a null access entry"));
         }
         let set = |n: &str| !a.f(n).str().is_empty();
         if set("domain") || set("groupByEmail") || set("userByEmail") || set("specialGroup") {
@@ -90,7 +93,7 @@ pub fn dataset_metadata(root: &Val) -> Result<DatasetMetadata> {
         let ds = a.f("dataset");
         if !ds.is_nil() {
             if ds.f("dataset").is_nil() {
-                return Err(panic_decline(
+                return Err(nil_dereference_crash(
                     "an access entry's dataset without a dataset reference",
                 ));
             }
@@ -117,12 +120,12 @@ pub struct TableRef {
 pub fn table_list(root: &Val) -> Result<(Vec<Option<TableRef>>, String)> {
     let l = V::new(root, gotypes::ROOT_TABLELIST);
     if l.is_nil() {
-        return Err(panic_decline("a null table list"));
+        return Err(nil_dereference_crash("a null table list"));
     }
     let mut out = Vec::new();
     for t in l.f("tables").items() {
         if t.is_nil() {
-            return Err(panic_decline("a null element of tables"));
+            return Err(nil_dereference_crash("a null element of tables"));
         }
         let r = t.f("tableReference");
         if r.is_nil() {
@@ -164,7 +167,7 @@ fn fields(list: V<'_>) -> Result<Vec<FieldSchema>> {
     let mut out = Vec::new();
     for f in list.items() {
         if f.is_nil() {
-            return Err(panic_decline("a null schema field"));
+            return Err(nil_dereference_crash("a null schema field"));
         }
         out.push(FieldSchema {
             name: f.f("name").str().to_string(),
@@ -228,11 +231,11 @@ fn external_data_config(q: V<'_>) -> Result<()> {
     if !bt.is_nil() {
         for fam in bt.f("columnFamilies").items() {
             if fam.is_nil() {
-                return Err(panic_decline("a null Bigtable column family"));
+                return Err(nil_dereference_crash("a null Bigtable column family"));
             }
             for col in fam.f("columns").items() {
                 if col.is_nil() {
-                    return Err(panic_decline("a null Bigtable column"));
+                    return Err(nil_dereference_crash("a null Bigtable column"));
                 }
                 if col.f("qualifierString").str().is_empty() {
                     raw_std_base64_check(col.f("qualifierEncoded").str()).map_err(Error::Go)?;
@@ -247,7 +250,7 @@ fn external_data_config(q: V<'_>) -> Result<()> {
 pub fn table_metadata(root: &Val) -> Result<TableMetadata> {
     let t = V::new(root, gotypes::ROOT_TABLE);
     if t.is_nil() {
-        return Err(panic_decline("a null table"));
+        return Err(nil_dereference_crash("a null table"));
     }
     let sch = schema(t.f("schema"))?;
     let edc = t.f("externalDataConfiguration");
@@ -258,15 +261,15 @@ pub fn table_metadata(root: &Val) -> Result<TableMetadata> {
     if !tc.is_nil() {
         for fk in tc.f("foreignKeys").items() {
             if fk.is_nil() {
-                return Err(panic_decline("a null foreign key"));
+                return Err(nil_dereference_crash("a null foreign key"));
             }
             for cr in fk.f("columnReferences").items() {
                 if cr.is_nil() {
-                    return Err(panic_decline("a null foreign key column reference"));
+                    return Err(nil_dereference_crash("a null foreign key column reference"));
                 }
             }
             if fk.f("referencedTable").is_nil() {
-                return Err(panic_decline("a foreign key without referencedTable"));
+                return Err(nil_dereference_crash("a foreign key without referencedTable"));
             }
         }
     }

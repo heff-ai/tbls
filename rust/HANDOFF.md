@@ -653,6 +653,16 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   (D7), Go bytes on the wire for `%FF` DSN parts (MySQL, PostgreSQL runes, SQL Server UCS-2,
   ClickHouse native, Snowflake). Probe `cmd-rs/tests/probes/w11_int_probe.py` 25/25; ledger "INT".
 
+- R2 (2026-12-13, ADR-031/032): the ADR-031 retry is wired in lib/pq, go-sql-driver/mysql
+  (second handshake packet, auth response for its scramble) and MongoDB (plus a retry after an
+  `EOF`: mongod closes without an alert); CBC-only PostgreSQL 15 / MariaDB 10.5 / mongo 4.4 now
+  work as with Go (`scripts/r2_tls_fallback.py`, 25/25). Not for gRPC (Spanner, S2A, xDS):
+  grpc-go offers no CBC suite, so Spanner dials TLS itself (`dial_grpc_tls`) instead of gohttp's
+  retrying `h2::dial_tls` (`scripts/r2_spanner_tls.sh`). `SignHash::Md5Sha1`: ECP RSA keys over
+  TLS 1.0/1.1 (gcpauth `ecp_rsa_key_tls10_tls11_as_go`). Windows GCE detection reads the
+  registry (gosys `registry`, no PowerShell). Live checks still needed: Windows
+  (`gosys registry::reads_the_registry`, a GCE Windows VM's `SystemManufacturer`).
+
 ## Open questions for the user
 
 See "Open questions" in [MAP.md](MAP.md): defaults taken overnight (ADR-002/003/004/006/008),

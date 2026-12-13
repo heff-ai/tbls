@@ -100,9 +100,10 @@ static LINUX_STORAGE: std::sync::LazyLock<Option<FileCache>> =
 static INIT_WARNING: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// Runs gosnowflake's package initialization of the credential storage (see
-/// [`storage`]): every Go tbls process does it (cmd-rs `golog::init`), and the driver
-/// again when it starts (a no-op then). Returns the slog line Go writes to stderr at that
-/// point, once (the first call that computed it).
+/// [`storage`]) when the Snowflake driver starts (`Db::open`). Every Go tbls process does
+/// it at start-up, whatever the command; the Rust tbls only when a Snowflake DSN is used
+/// (ADR-019: an incidental side effect of linking the driver). Returns the slog line Go
+/// writes to stderr at that point, once (the first call that computed it).
 pub fn package_init() -> Option<String> {
     #[cfg(target_os = "linux")]
     std::sync::LazyLock::force(&LINUX_STORAGE);

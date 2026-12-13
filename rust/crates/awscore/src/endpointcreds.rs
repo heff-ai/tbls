@@ -71,7 +71,7 @@ static ENDPOINT_ERROR: StructDef = StructDef {
     ],
 };
 
-fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
+fn failed<T>(m: impl Into<String>) -> OpResult<T> {
     Err(crate::client::failure(m))
 }
 
@@ -86,7 +86,7 @@ fn decode_ptr(body: &[u8], def: &'static StructDef) -> Result<Option<gojson::Rec
     match gojson::decode_node_struct(sub, &node, def, "") {
         Ok(r) => Ok(Some(r)),
         Err(gojson::DecodeError::Go(t)) => Err(OpError::Go(GoError::text(t))),
-        Err(gojson::DecodeError::Unsupported(u)) => unsupported(u),
+        Err(gojson::DecodeError::Unsupported(u)) => failed(u),
     }
 }
 
@@ -100,8 +100,9 @@ impl HttpProvider {
             sources,
         } = spec
         else {
-            // (Callers pass the spec they matched on.)
-            return unsupported("internal error: not a container credentials provider");
+            // Unreachable: the only caller (`creds::Provider::from_spec`) passes the spec it
+            // matched as `CredSpec::Http`.
+            return Err(crate::client::internal("not a container credentials provider"));
         };
         // endpointcreds builds its own default BuildableClient: no custom CA bundle.
         let http = HttpClient::new(&cfg.sources_env, None, "legacy")
@@ -134,7 +135,7 @@ impl HttpProvider {
                         self.auth_token_file
                     ))));
                 }
-                Err(schema_rs::Error::Unsupported(u)) => return unsupported(u),
+                Err(schema_rs::Error::Unsupported(u)) => return failed(u),
             };
         }
         if token.contains(['\r', '\n']) {
@@ -185,13 +186,11 @@ impl HttpProvider {
                     "failed to parse endpoint, {t}"
                 )))));
             }
-            Err(gohttp::Error::Unsupported(u)) => return out(unsupported(u)),
+            Err(gohttp::Error::Unsupported(u)) => return out(failed(u)),
         };
-        if !matches!(req.url.scheme.as_str(), "http" | "https") {
-            return out(unsupported(
-                "a container endpoint scheme other than http/https",
-            ));
-        }
+        // A scheme other than http/https (AWS_CONTAINER_CREDENTIALS_FULL_URI=ftp://...; only
+        // `http` hosts are restricted) reaches net/http as in Go: `unsupported protocol scheme`
+        // from the transport, retried like Go's `*url.Error`.
         req.header.set("Accept", "application/json");
         if !token.is_empty() {
             req.header.set("Authorization", token);
@@ -211,7 +210,7 @@ impl HttpProvider {
         let resp = match self.http.send(req) {
             Ok(r) => r,
             Err(SendError::Go(e)) => return out(Err(OpError::Go(e))),
-            Err(SendError::Unsupported(u)) => return out(unsupported(u)),
+            Err(SendError::Unsupported(u)) => return out(failed(u)),
         };
         let deser = |t: String| OpError::Go(GoError::text(t).wrap(Layer::Deserialization));
         let body = match resp.body {
@@ -278,4 +277,58 @@ pub fn decoded_time(s: &str) -> Option<i64> {
         return None;
     }
     parse_rfc3339(s).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::env::Env;
+    use crate::rt::Runtime;
+
+    /// Retrieve with the container provider the chain picks for `uri`.
+    fn retrieve(uri: &str) -> String {
+        let env = Env::fixed(&[
+            ("HOME", "/nonexistent-awscore-test-home"),
+            ("AWS_CONTAINER_CREDENTIALS_FULL_URI", uri),
+        ]);
+        let rt = Runtime::fixed(1_800_000_000, false);
+        let cfg = crate::awscfg::load_default_config("ap-northeast-1", &env, &rt).expect("config");
+        let spec = crate::credchain::resolve_credential_chain(&cfg).expect("chain");
+        let p = crate::creds::Provider::from_spec(&spec, rt.now()).expect("provider");
+        match p.retrieve(&rt) {
+            Err(crate::client::OpError::Go(g)) => g.to_string(),
+            other => format!("{other:?}"),
+        }
+    }
+
+    /// A container endpoint whose scheme is not http/https (only `http` hosts are checked)
+    /// fails in net/http after Go's three attempts (formerly a fallback to Go). Go `./tbls`
+    /// with `AWS_CONTAINER_CREDENTIALS_FULL_URI=ftp://x/creds`: `operation error DynamoDB:
+    /// ListTables, exceeded maximum number of attempts, 4, get identity: get credentials:
+    /// failed to refresh cached credentials, <this text>`, exit 1.
+    #[test]
+    fn non_http_scheme_as_go() {
+        let t = retrieve("ftp://x/creds");
+        assert!(
+            t.ends_with(
+                "failed to load credentials, exceeded maximum number of attempts, 3, request send failed, Get \"ftp://x/creds\": unsupported protocol scheme \"ftp\""
+            ),
+            "{t}"
+        );
+        let t = retrieve("gopher://h:70/x");
+        assert!(
+            t.ends_with("Get \"gopher://h:70/x\": unsupported protocol scheme \"gopher\""),
+            "{t}"
+        );
+    }
+
+    /// The internal-error helper never produces a crash record or a fallback.
+    #[test]
+    fn internal_errors_are_plain_errors() {
+        match crate::client::internal("x") {
+            crate::client::OpError::Go(g) => {
+                assert_eq!(g.to_string(), "awscore: internal error: x");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
 }

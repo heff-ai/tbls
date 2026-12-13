@@ -202,8 +202,20 @@ Go's retry/cooldown/cache, `x-allowed-locations` on Spanner requests and through
   channel (grpc-go keeps the stream for updates); RPCs rotate over a priority's endpoints
   instead of grpc-go's weighted pickers; EDS drop overloads are not applied (Go drops RPCs at
   random). Compute Engine detection (`compute.OnComputeEngine`, grpc-go `googlecloud.OnGCE`)
-  is per OS as Go: the Linux DMI product name, on Windows the `Manufacturer` line of
-  `powershell.exe "Get-WmiObject -Class Win32_BIOS"`, elsewhere not GCE (no log).
+  is per OS as Go: the Linux DMI product name; on Windows the BIOS manufacturer, which Go
+  takes from `powershell.exe "Get-WmiObject -Class Win32_BIOS"` and the port reads in-process
+  from the registry value `Win32_BIOS.Manufacturer` reports (`HKLM\HARDWARE\DESCRIPTION\System\BIOS`
+  `SystemManufacturer`, via gosys `registry`; no PowerShell, ADR-032); elsewhere not GCE (no
+  log). `metadata.OnGCE`'s `systemInfoSuggestsGCE` reads `HKLM\SYSTEM\HardwareConfig\Current`
+  `SystemProductName` on Windows, as Go does.
+
+R2 (2026-12-13), TLS: an ECP-held RSA key signs TLS 1.0/1.1 handshakes as Go's ECP client does
+(`SignOpts::Hash(Hash::Md5Sha1)`, `crypto.Hash(8)` over the 36-byte digest; proof
+`tests/ecp_tls_probe.rs` `ecp_rsa_key_tls10_tls11_as_go` with
+`tests/fixtures/probe/r2probe.go.txt`), S2A refuses `MD5SHA1`/`SHA1` with Go's `unknown
+signature algorithm`. The S2A and xDS connections make no ADR-031 second connection: grpc-go's
+`credentials.NewTLS` offers no CBC suite (and S2A's requires TLS 1.3), so a CBC-only server
+fails as in Go with one connection (`tests/s2a_tls_r2.rs`).
 
 Probes for the tests above (outside the repository, scratch Go modules): s2a-go v0.1.11
 copied with a `cmd/s2aprobe` main (`-mode server -certs <fakes2av2/testdata>` starts the fake

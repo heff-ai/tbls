@@ -8,8 +8,9 @@ v1.44.5, service/dynamodb v1.74.0) that tbls runs, with Go's exact error texts, 
 MONGODB-AWS credential providers of `drivers-mongodb-rs` reuse its environment view, file
 and time helpers.
 
-Errors are `schema_rs::Error`: `Go(msg)` is exactly Go's `err.Error()`, `Unsupported(reason)`
-means the caller declines (never a guessed text).
+Errors are `schema_rs::Error`: `Go(msg)` is exactly Go's `err.Error()` (or `awscore: internal
+error: ...` for an invariant of the port, shown unreachable at each site); `Unsupported` only
+carries a recorded Go crash (D7). Nothing in this crate falls back to Go.
 
 ## Modules
 
@@ -87,6 +88,19 @@ numbers beyond `float64` (document ignored, as Go); refreshing an expired `aws l
 `dpopKey`, logincreds' `AccessDeniedException` texts, the token validated and written back
 `0600`; a `dpopKey` that is not PEM is Go's nil-dereference crash, D7) — see
 `rust/research/feature-parity-ledger.md` (P6).
+
+FIN (wave 11, 2026-12-13): the last sites that answered through the old `unsupported(...)`
+helper (renamed `failed`: a Go text, or the crash record after a D7 crash) are closed. A
+container endpoint whose scheme is not `http`/`https` (`AWS_CONTAINER_CREDENTIALS_FULL_URI=
+ftp://...`, which config accepts: only `http` hosts are checked) now goes to net/http as in Go
+(`Get "ftp://x/creds": unsupported protocol scheme "ftp"` after the provider's 3 attempts and
+the operation's 4; test `endpointcreds::tests::non_http_scheme_as_go`, same text as Go
+`./tbls`). Internal errors (`client::internal`, never a crash record or fallback; test
+`endpointcreds::tests::internal_errors_are_plain_errors`): a provider built from another
+`CredSpec` kind (`endpointcreds`, `imds`, `sso`: every caller passes the matching kind), an
+endpoint URL that does not re-parse (the rules parsed the same string, `endpoints::ep`), an SSO
+cache number beyond `float64` at re-encode time (such documents are already ignored by
+`load_cached_token`), an unknown shape or a missing embedded model (compiled in).
 
 ## Platforms
 

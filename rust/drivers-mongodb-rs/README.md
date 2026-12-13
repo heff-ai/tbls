@@ -178,6 +178,20 @@ for an unknown CPU architecture is gone. MONGODB-AWS requests carry no SDK user 
 requests (`tests/support/mock.rs` `adr019_go_log`) and compare everything else; `mock.rs`
 also asserts the port sends none; `tests/frontdoor/mock_e2e.py` normalizes Go's side only.
 
+## TLS to servers with only CBC suites (R2, 2026-12-13, ADR-031)
+
+Go's ClientHello offers four ECDHE CBC suites; rustls does not. `wire::dial` (TCP and unix
+sockets) uses `gohttp::tls::client_redial`: when the server refuses rustls' offer for lack of a
+shared suite, a second connection (same address, same `connectTimeoutMS` deadline) carries Go's
+ClientHello through tlskit, with every setting kept (CA, client certificate, `tlsInsecure`,
+OCSP after the handshake). mongod's OpenSSL/asio answers such a ClientHello by closing the
+connection without an alert, so an `EOF` before any retry is retried once too
+(`tls_handshake`); certificate, host name and other failures are never retried. Proof:
+`rust/scripts/r2_tls_fallback.py` (mongo 4.4 with only ECDHE-RSA-AES128-SHA: Go and the front
+door print the same documents; wrong CA / wrong host against a default mongod: same errors,
+one connection per attempt). Each heartbeat to a CBC-only server costs two connections where Go
+makes one.
+
 ## Formerly declined: what happens now (wave 11, 2026-12-13)
 
 No path of this crate declines to Go. `Error::Unsupported` only carries a Go crash recorded

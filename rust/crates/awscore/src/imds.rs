@@ -34,7 +34,7 @@ pub struct ImdsProvider {
     token_disabled: Cell<bool>,
 }
 
-fn unsupported<T>(m: impl Into<String>) -> OpResult<T> {
+fn failed<T>(m: impl Into<String>) -> OpResult<T> {
     Err(crate::client::failure(m))
 }
 
@@ -86,8 +86,9 @@ pub fn path_join(a: &str, b: &str) -> String {
 impl ImdsProvider {
     pub fn new(spec: &CredSpec) -> OpResult<ImdsProvider> {
         let CredSpec::Imds { cfg, sources } = spec else {
-            // (Callers pass the spec they matched on.)
-            return unsupported("internal error: not an IMDS provider");
+            // Unreachable: every caller (`creds::Provider::from_spec`, `awscfg`'s defaults
+            // mode, drivers-snowflake-rs `wif`) passes a `CredSpec::Imds`.
+            return Err(crate::client::internal("not an IMDS provider"));
         };
         let env = &cfg.env;
         let sh = &cfg.shared;
@@ -166,7 +167,7 @@ impl ImdsProvider {
         let resp = match r {
             Ok(resp) => resp,
             Err(SendError::Go(e)) => return Err(OpError::Go(e)),
-            Err(SendError::Unsupported(u)) => return unsupported(u),
+            Err(SendError::Unsupported(u)) => return failed(u),
         };
         Ok(resp)
     }
@@ -186,7 +187,7 @@ impl ImdsProvider {
                     "failed to parse endpoint URL: {t}"
                 ))));
             }
-            Err(gohttp::Error::Unsupported(u)) => return unsupported(u),
+            Err(gohttp::Error::Unsupported(u)) => return failed(u),
         };
         u.path = path.to_string();
         u.raw_path = String::new();

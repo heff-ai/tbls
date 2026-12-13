@@ -68,10 +68,12 @@ cross-cutting behaviour of the command layer.
 - `tbls-driver-*` found in a `PATH` directory whose name is not UTF-8 runs through
   `goexec::run_spec` with the path's bytes (`extdriver::run_bytes_path`; formerly a stop in
   datasource-rs).
-- gosnowflake's package init runs in every command (`golog::init`): `$HOME/.cache/snowflake`
-  (0700, or `XDG_CACHE_HOME` / `SF_TEMPORARY_CREDENTIAL_CACHE_DIR`) is created as Go creates it,
-  and the slog `WARN` line for an unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` is printed after
-  databricks-sql-go's init lines (Go's package order).
+- gosnowflake's package init (Go: in every command, `$HOME/.cache/snowflake` 0700 or
+  `XDG_CACHE_HOME` / `SF_TEMPORARY_CREDENTIAL_CACHE_DIR`, and a slog `WARN` line for an unusable
+  `SF_TEMPORARY_CREDENTIAL_CACHE_DIR`) is not run by `golog::init` (reverted in FIN,
+  2026-12-13): ADR-019 records it as an incidental side effect of linking the driver;
+  `drivers-snowflake-rs` creates the directory and prints the line only when a Snowflake DSN is
+  used.
 - `source.rs` records which empty slices the data source builds non-nil
   (`schema_rs::NonNilSlices`: PostgreSQL/Redshift, MySQL/MariaDB, SQLite, SQL Server, Azure SQL,
   Spanner both; Snowflake, MongoDB, DynamoDB, BigQuery `Tables`; ClickHouse and Databricks
@@ -80,5 +82,6 @@ cross-cutting behaviour of the command layer.
   `Fail::Decline` carrying a recorded Go crash (answered by the front door, ADR-024) or an
   `Unsupported` passed on from a crate of another package.
 - Proof: `tests/probes/w11_int_probe.py <go> <rust> <dir> [--live]` (25 cases, 25 identical:
-  `sqbytes-*`, `extdrv-*`, `sfcache-*`, `nonnil-*`, live `dsnbytes-*`); `w11_p1_probe.py` 87/88
+  `sqbytes-*`, `extdrv-*`, `sfcache-*` (since FIN against Go's result without the ADR-019
+  side effects, the probe's `adr019`), `nonnil-*`, live `dsnbytes-*`); `w11_p1_probe.py` 87/88
   (the remaining one is xlsx under RLIMIT_FSIZE, ADR-028).

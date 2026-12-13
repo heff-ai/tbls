@@ -305,6 +305,11 @@ tunnel again) re-dial by themselves; `tls::client`/`client_detailed` never retry
 open a second socket); a driver whose TLS follows its own preamble calls `client_redial` with a
 closure that redoes it, or `tls::client_tlskit` on its second session (drivers-mssql-rs).
 The server sees two connections where Go makes one.
+Callers (R2, 2026-12-13): lib/pq, go-sql-driver/mysql and MongoDB re-dial with their preamble;
+the gRPC connections (Spanner, gcpauth's S2A and xDS) do not: grpc-go's `credentials.NewTLS`
+offers only HTTP/2-permitted suites, rustls' set, so Go fails against CBC-only servers there
+too. `h2::dial_tls` still re-dials through `tls::dial` (and its ALPN error is shorter than
+grpc-go's); drivers-spanner-rs no longer uses it.
 
 `tls::Config::key_log_writer` (`KeyLogWriter`, Go's `Config.KeyLogWriter`): the label, the
 ClientHello random and the secret of each NSS key log line crypto/tls writes (`CLIENT_RANDOM`
