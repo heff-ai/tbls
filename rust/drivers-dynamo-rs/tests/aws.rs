@@ -177,9 +177,6 @@ fn adr019_normalization() {
     assert_eq!(adr019_go_request(other), (other.to_string(), false));
 }
 
-/// Cases whose request sequence depends on Go's goroutine timing.
-const TIMING: &[&str] = &["endpoint_discovery_enabled"];
-
 #[test]
 fn aws_cases() {
     let dir = fixtures().join("aws/cases");
@@ -255,17 +252,9 @@ fn aws_cases() {
         for r in &o.requests {
             assert_no_dropped_tokens(name, r);
         }
-        // Go's DescribeEndpoints runs in a goroutine: which later requests use its result
-        // depends on timing (class G). awscore's deterministic choice (every request to the
-        // regular endpoint, no DescribeEndpoints) is compared on its output and error only.
-        if TIMING.contains(&name.as_str()) {
-            if diffs.is_empty() {
-                same += 1;
-            } else {
-                failures.push(format!("{name}:\n{}", diffs.join("\n")));
-            }
-            continue;
-        } else if o.requests != ereq {
+        // Endpoint discovery (Go: a goroutine) runs synchronously after the attempt that
+        // starts it (ADR-026); its cases are compared byte for byte like every other.
+        if o.requests != ereq {
             let n = o.requests.len().max(ereq.len());
             for i in 0..n {
                 let (g, r) = (ereq.get(i), o.requests.get(i));

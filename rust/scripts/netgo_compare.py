@@ -43,7 +43,8 @@ def reference_commit(binary):
                          capture_output=True, text=True, check=True).stdout
     m = re.search(r"tbls\.commit=([0-9a-f]+)", out)
     if not m:
-        sys.exit(f"cannot read the reference commit from {binary} (go version -m)")
+        # A reference built without -X (plain `go build`): fine with --netgo (no build).
+        return None, out
     return m.group(1), out
 
 
@@ -105,6 +106,9 @@ def main():
         sys.exit(f"{reference} is a netgo build: pass the old (cgo) reference with --reference")
     print(f"reference {reference}: commit {commit}; "
           + " ".join(l.strip() for l in info.splitlines() if "-tags=" in l))
+    if not a.netgo and commit is None:
+        sys.exit(f"cannot read the reference commit from {reference} (go version -m); "
+                 "pass a built --netgo")
     netgo = a.netgo or build_netgo(scratch, commit)
     print("netgo build:", " ".join(
         l.strip() for l in subprocess.run(["go", "version", "-m", netgo], capture_output=True,

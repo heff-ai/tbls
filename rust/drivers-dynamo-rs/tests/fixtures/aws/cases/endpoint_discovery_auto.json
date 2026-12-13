@@ -1,0 +1,158 @@
+{
+ "now": 1765000000,
+ "dsn": "dynamodb://ap-northeast-1",
+ "env": {
+  "AWS_ACCESS_KEY_ID": "AKIDEXAMPLE",
+  "AWS_SECRET_ACCESS_KEY": "SECRETKEYEXAMPLE",
+  "AWS_CA_BUNDLE": "$FIXTURES/certs/ca.pem",
+  "AWS_ENDPOINT_URL": "https://localhost:22650",
+  "AWS_ENABLE_ENDPOINT_DISCOVERY": "AUTO",
+  "HTTPS_PROXY": "http://127.0.0.1:22651"
+ },
+ "servers": [
+  {
+   "name": "ddb",
+   "port": 22650,
+   "tls": true,
+   "routes": [
+    {
+     "target": "ListTables",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "L1"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3442046833"
+        ]
+       ],
+       "body": "{\"TableNames\":[\"Alpha\",\"Beta\"]}",
+       "delay_ms": 700
+      }
+     ]
+    },
+    {
+     "target": "DescribeEndpoints",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "E1"
+        ],
+        [
+         "X-Amz-Crc32",
+         "1972546550"
+        ]
+       ],
+       "body": "{\"Endpoints\":[{\"Address\":\"dynamodb-cell1.ap-northeast-1.amazonaws.com\",\"CachePeriodInMinutes\":1440}]}"
+      }
+     ]
+    },
+    {
+     "target": "DescribeTable",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "D0"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3012071870"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"Alpha\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/Alpha\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "D1"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2670616958"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"Beta\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/Beta\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "proxy",
+   "port": 22651,
+   "proxy": true,
+   "routes": [
+    {
+     "target": "DescribeTable",
+     "replies": [
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "P0"
+        ],
+        [
+         "X-Amz-Crc32",
+         "3012071870"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"Alpha\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/Alpha\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      },
+      {
+       "status": 200,
+       "headers": [
+        [
+         "Content-Type",
+         "application/x-amz-json-1.0"
+        ],
+        [
+         "X-Amzn-Requestid",
+         "P1"
+        ],
+        [
+         "X-Amz-Crc32",
+         "2670616958"
+        ]
+       ],
+       "body": "{\"Table\":{\"TableName\":\"Beta\",\"TableStatus\":\"ACTIVE\",\"CreationDateTime\":1765000000.0,\"ItemCount\":3,\"TableSizeBytes\":120,\"TableArn\":\"arn:aws:dynamodb:ap-northeast-1:123456789012:table/Beta\",\"TableId\":\"0f0f0f0f-1111-2222-3333-444444444444\",\"ProvisionedThroughput\":{\"NumberOfDecreasesToday\":0,\"ReadCapacityUnits\":5,\"WriteCapacityUnits\":5},\"BillingModeSummary\":{\"BillingMode\":\"PROVISIONED\"},\"DeletionProtectionEnabled\":false,\"AttributeDefinitions\":[{\"AttributeName\":\"Id\",\"AttributeType\":\"S\"}],\"KeySchema\":[{\"AttributeName\":\"Id\",\"KeyType\":\"HASH\"}]}}"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

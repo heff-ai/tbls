@@ -409,22 +409,58 @@ fn legacy_p521_as_go() {
     let servers: &[(&str, &[&str], bool)] = &[
         (
             "tls10-p521-rsa",
-            &["-cert", "server-rsa", "-min", "1.0", "-max", "1.0", "-curves", "p521"],
+            &[
+                "-cert",
+                "server-rsa",
+                "-min",
+                "1.0",
+                "-max",
+                "1.0",
+                "-curves",
+                "p521",
+            ],
             true,
         ),
         (
             "tls11-p521-rsa",
-            &["-cert", "server-rsa", "-min", "1.1", "-max", "1.1", "-curves", "p521"],
+            &[
+                "-cert",
+                "server-rsa",
+                "-min",
+                "1.1",
+                "-max",
+                "1.1",
+                "-curves",
+                "p521",
+            ],
             true,
         ),
         (
             "tls10-p521-ecdsa",
-            &["-cert", "server-ecdsa", "-min", "1.0", "-max", "1.0", "-curves", "p521"],
+            &[
+                "-cert",
+                "server-ecdsa",
+                "-min",
+                "1.0",
+                "-max",
+                "1.0",
+                "-curves",
+                "p521",
+            ],
             true,
         ),
         (
             "tls11-p521-p521cert",
-            &["-cert", "server-p521", "-min", "1.1", "-max", "1.1", "-curves", "p521"],
+            &[
+                "-cert",
+                "server-p521",
+                "-min",
+                "1.1",
+                "-max",
+                "1.1",
+                "-curves",
+                "p521",
+            ],
             true,
         ),
         (
@@ -445,7 +481,16 @@ fn legacy_p521_as_go() {
         ),
         (
             "tls12-cbc-p521",
-            &["-cert", "server-rsa", "-max", "1.2", "-suites", CBC_RSA, "-curves", "p521"],
+            &[
+                "-cert",
+                "server-rsa",
+                "-max",
+                "1.2",
+                "-suites",
+                CBC_RSA,
+                "-curves",
+                "p521",
+            ],
             true,
         ),
         (
@@ -453,7 +498,11 @@ fn legacy_p521_as_go() {
             &["-cert", "server-rsa", "-max", "1.2", "-curves", "p521"],
             false,
         ),
-        ("tls13-p521", &["-cert", "server-ecdsa", "-curves", "p521"], false),
+        (
+            "tls13-p521",
+            &["-cert", "server-ecdsa", "-curves", "p521"],
+            false,
+        ),
     ];
     let legacy = Some("1.0");
     let clients: &[(&str, Client)] = &[

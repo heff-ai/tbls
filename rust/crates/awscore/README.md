@@ -81,7 +81,7 @@ members (`Ty::Time`: json/v2 legacy semantics, Go's parse/type texts, instants c
 directives, repeated attributes, CDATA outside the root, invalid UTF-8 / illegal characters;
 a section without a name (sorted, D8); `HOME` unknown (`""`); non-UTF-8 environment values
 (paths keep their bytes through `env::os_path`, texts show U+FFFD) and bodies (U+FFFD);
-endpoint discovery (deterministic: the regular endpoint); negative `max_attempts`; SSO cache
+endpoint discovery (implemented in T3: `DescribeEndpoints` synchronously after the attempt that starts it, then Go's cache and routing, ADR-026; `client.rs` `discover`); negative `max_attempts`; SSO cache
 numbers beyond `float64` (document ignored, as Go); refreshing an expired `aws login` session
 (`login.rs`: `signin:CreateOAuth2Token` v1.13.1, restJson1, anonymous, its endpoint rules in
 `endpoints::resolve_signin`, an ES256 DPoP proof per attempt signed with the session's

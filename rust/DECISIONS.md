@@ -45,9 +45,15 @@ Status: accepted (2026-12-10)
 Context: the cases read live databases.
 Decision: cases are recorded and replayed against the containers in `compose.yml`, loaded with
 `make db` (the SessionStart hook `scripts/cloud-dbs.sh` does both), plus
-`testdata/testdb.sqlite3`. The reference original is `./tbls` at the repo root, built with
-`go build -tags "timetzdata sqlite_fts5 sqlite_json1 minicore_disabled" -o tbls .` (gitignored;
-build it before `app record`, `app replay` or running the front door). The inputs are generated
+`testdata/testdb.sqlite3`. The reference original is `./tbls` at the repo root (gitignored;
+build it before `app record`, `app replay` or running the front door). Since the final
+re-recording (2026-12-13, ADR-021/D4) it is the release build of `.goreleaser/linux.yml`:
+`CGO_ENABLED=1 go build -a -tags netgo,timetzdata,sqlite_fts5,minicore_disabled -installsuffix
+netgo -ldflags "-s -w -X github.com/k1LoW/tbls.commit=$(git rev-parse --short HEAD) -X
+github.com/k1LoW/tbls.date=reference -linkmode external -extldflags '-static'" -o tbls .`
+(statically linked; scratch `GOCACHE`). Before that: `go build -tags "timetzdata sqlite_fts5
+sqlite_json1 minicore_disabled" -o tbls .` (cgo resolver; `rust/scripts/netgo_compare.py`
+found 0 recorded cases where the two builds differ). The inputs are generated
 by `rust/app-inputs/gen.py` into `rust/app-inputs/cases.jsonl`.
 Consequences: replay needs the databases up and freshly loaded; a DB not loaded is a red replay,
 not a port bug.
@@ -1068,6 +1074,39 @@ and, already in place and listed for the user: ephemeral client ports and `[mysq
 timestamps (mysql/mssql probes), `Average RTT` (mongo), Spanner's client `requestID`, JWT
 `iat`/`exp` and Snowflake login request fields derived from the clock (snowflake), the current
 time in certificate-expiry errors (mssql).
+
+Ordering and diagnostic differences recorded in the pre-lift audit (T3, 2026-12-13; orchestrator
+decision under the standing rules: deterministic behaviour, user-facing functionality kept):
+- DynamoDB endpoint discovery (`AWS_ENABLE_ENDPOINT_DISCOVERY=true` / `endpoint_discovery_enabled
+  = true`): Go's `DiscoverEndpoint` middleware starts `DescribeEndpoints` in a goroutine on a
+  cache miss and lets the request continue to the regular endpoint; later requests use a
+  discovered address once the goroutine has cached it. The port runs the same
+  `DescribeEndpoints` (Go's request shape, the client's retries and signing, error dropped, the
+  regular endpoint kept when it fails or returns nothing usable) synchronously right after the
+  attempt that started it, and routes later requests through the cached address exactly as Go:
+  the first address that has not expired (`CachePeriodInMinutes` from the reply, 0 never used),
+  its host replacing the request's only when it ends in the region partition's DNS suffix
+  (`.amazonaws.com`, `.api.aws`, ...; a host with a port never does); a cache miss (failure,
+  no address, all expired) discovers again on the next operation (`crates/awscore/src/client.rs`
+  `discover`, `discovered_host`). Difference: only the order of requests on the wire, which in
+  Go is a race (the `DescribeEndpoints` request can reach the server before or after the
+  request that started it, and whether a request made while it is still in flight uses its
+  result depends on timing). The port's sequence is the one Go produces when the discovery
+  finishes before the next request. Proof: `drivers-dynamo-rs/tests/aws.rs`, 10
+  `endpoint_discovery_*` cases (routed through the discovered host, host with port, other
+  partition, expired, first valid of several, empty, `DescribeEndpoints` error / no route,
+  shared-config switch, `auto`), compared byte for byte (requests incl. SigV4, output, warnings)
+  with Go probe runs; the case scripts delay the first `ListTables` reply so that Go's
+  goroutine finishes first, and the recorded run is one whose arrival order is Go's invocation
+  order (Go needed 1 to 3 runs per case; in 6 unselected runs per case Go's routing was the same
+  every time and only the arrival order of `DescribeEndpoints` varied).
+- Idle-connection log lines (`crates/gohttp/src/http.rs` `log_unsolicited`): when bytes follow
+  a response on a keep-alive connection, Go's `persistConn.readLoop` peeks into its 4096-byte
+  buffer and logs `Unsolicited response received on idle HTTP channel starting with "<bytes>";
+  err=<nil>`; the port logs the same line with the bytes it has already buffered when the
+  connection goes idle, which can be fewer than Go quotes (the stray bytes that had not
+  arrived yet). Diagnostic text on stderr only: output, files and exit codes are identical, and
+  the connection is discarded in both. Accepted known difference.
 
 ## ADR-027: `GODEBUG` is ignored (approved by the user, 2026-12-11; D6)
 

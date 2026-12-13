@@ -5,7 +5,7 @@
 //! scheme selection, identity, endpoint resolution, SigV4 signing, sending, the request-id /
 //! response-error wrappers and the error texts (`operation error <svc>: <op>, ...`).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gohttp::http::{Header, Request};
@@ -127,6 +127,12 @@ pub struct Client {
     pub credentials: Option<Rc<Provider>>,
     trace: Option<String>,
     env: crate::env::Env,
+    /// Endpoint discovery enabled (`EnableEndpointDiscovery == aws.EndpointDiscoveryEnabled`:
+    /// `AWS_ENABLE_ENDPOINT_DISCOVERY` / `endpoint_discovery_enabled` = `true`).
+    discovery: bool,
+    /// The client's `endpointCache` entry for `DynamoDB.map[sdk#Region:<region>]` (the only
+    /// key one client uses): the discovered addresses' hosts with their expiry, in order.
+    discovered: RefCell<Option<Vec<(String, Nanos)>>>,
 }
 
 /// A failure whose Go text is an internal diagnostic of the Go libraries (both fail): a
@@ -203,16 +209,16 @@ impl Client {
         credentials: Option<Rc<Provider>>,
         now: Nanos,
     ) -> OpResult<Client> {
-        let discovery = cfg
-            .env
-            .enable_endpoint_discovery
-            .clone()
-            .or_else(|| cfg.shared.enable_endpoint_discovery.clone());
-        // Endpoint discovery (AWS_ENABLE_ENDPOINT_DISCOVERY=true): Go runs DescribeEndpoints
-        // in a goroutine and later requests use the discovered endpoint once it is cached,
-        // whenever that is (G). Deterministic: every request goes to the regular endpoint
-        // (Go's outcome while the discovery has not finished).
-        let _ = discovery;
+        // `resolveEnableEndpointDiscoveryFromConfigSources`: the environment, then the shared
+        // config; only `true` (`EndpointDiscoveryEnabled`) runs the discovery middleware (no
+        // DynamoDB operation requires it, so `auto` behaves as `false`).
+        let discovery = svc == Svc::DynamoDB
+            && cfg
+                .env
+                .enable_endpoint_discovery
+                .clone()
+                .or_else(|| cfg.shared.enable_endpoint_discovery.clone())
+                .is_some_and(|v| v == "true");
         let default_max = if svc == Svc::DynamoDB { 4 } else { 3 };
         let max_attempts = if cfg.retry_max_attempts != 0 {
             cfg.retry_max_attempts
@@ -278,6 +284,8 @@ impl Client {
             credentials,
             trace,
             env: env.clone(),
+            discovery,
+            discovered: RefCell::new(None),
         })
     }
 
@@ -351,6 +359,8 @@ impl Client {
             .map_err(wrap_op)
     }
 
+    /// One attempt, then the endpoint discovery its `DiscoverEndpoint` middleware started (see
+    /// [`Client::discover`]).
     #[allow(clippy::too_many_arguments)]
     fn attempt<T>(
         &self,
@@ -362,6 +372,37 @@ impl Client {
         ua: &str,
         de: &dyn Fn(&OpResponse<'_>) -> OpResult<T>,
         finalize: Option<&Finalize>,
+    ) -> AttemptOut<T> {
+        let discover = Cell::new(false);
+        let out = self.attempt_inner(
+            rt,
+            req,
+            attempt,
+            attempt_skew,
+            invocation_id,
+            ua,
+            de,
+            finalize,
+            &discover,
+        );
+        if discover.get() {
+            self.discover(rt);
+        }
+        out
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn attempt_inner<T>(
+        &self,
+        rt: &Runtime,
+        req: &OpRequest,
+        attempt: usize,
+        attempt_skew: Nanos,
+        invocation_id: &str,
+        ua: &str,
+        de: &dyn Fn(&OpResponse<'_>) -> OpResult<T>,
+        finalize: Option<&Finalize>,
+        discover: &Cell<bool>,
     ) -> AttemptOut<T> {
         let none = |res: OpResult<T>| AttemptOut {
             res,
@@ -426,6 +467,22 @@ impl Client {
         url.user = None;
         url.fragment = String::new();
         url.raw_fragment = String::new();
+        // DiscoverEndpoint (after ResolveEndpointV2, before signing): a cached address's host
+        // replaces the request's when it is in the region's partition; a cache miss starts
+        // the discovery (run after this attempt, see `discover`) and keeps the endpoint.
+        if self.discovery && req.op != "DescribeEndpoints" {
+            match self.discovered_host(rt.now()) {
+                Some(host) => {
+                    let pt = endpoints::get_partition(&self.region);
+                    if host.ends_with(&format!(".{}", pt.dns_suffix))
+                        || host.ends_with(&format!(".{}", pt.dual_stack_dns_suffix))
+                    {
+                        url.host = host;
+                    }
+                }
+                None => discover.set(true),
+            }
+        }
         let url_text = url.string();
         let mut hreq = match Request::new(
             req.method,
@@ -629,6 +686,98 @@ impl Client {
             skew,
             retry_after,
         }
+    }
+
+    /// `fetchOp<Op>DiscoverEndpoint`'s cache lookup (`EndpointCache.Get`): the first address
+    /// that has not expired. The entry is pruned of expired addresses on the way (`get`).
+    fn discovered_host(&self, now: Nanos) -> Option<String> {
+        let mut cache = self.discovered.borrow_mut();
+        let entry = cache.as_mut()?;
+        // `WeightedAddress.HasExpired`: `Expired.Before(time.Now())`. Go's clock has always
+        // moved on since the address was stored, so an expiry equal to now has passed (a
+        // `CachePeriodInMinutes` of 0 is never used).
+        entry.retain(|(_, expires)| *expires > now);
+        entry.first().map(|(h, _)| h.clone())
+    }
+
+    /// `handleEndpointDiscoveryFromService`: `DescribeEndpoints` (the client's own pipeline:
+    /// retries, signing, the regular endpoint) and, on success, the addresses it returned
+    /// into the cache (an address without a scheme gets `https://`, one that does not parse
+    /// is skipped, each expires `CachePeriodInMinutes` from now). Its error is dropped: the
+    /// next operation that misses the cache discovers again, and requests keep the regular
+    /// endpoint until an address is cached.
+    ///
+    /// Go runs this in a goroutine started by the operation's `DiscoverEndpoint` middleware
+    /// and routes later requests through the result once it has arrived. Here it runs
+    /// synchronously right after the attempt that started it (ADR-026): the request
+    /// sequence is the one Go produces when the discovery finishes before the next request.
+    fn discover(&self, rt: &Runtime) {
+        let Some(model) = crate::schema::model() else {
+            return;
+        };
+        let req = OpRequest {
+            op: "DescribeEndpoints",
+            method: "POST",
+            path: "/".into(),
+            query: Vec::new(),
+            headers: vec![
+                (
+                    "X-Amz-Target".into(),
+                    "DynamoDB_20120810.DescribeEndpoints".into(),
+                ),
+                ("Content-Type".into(), "application/x-amz-json-1.0".into()),
+                ("Accept-Encoding".into(), "identity".into()),
+            ],
+            body: b"{}".to_vec(),
+            anonymous: false,
+            resource_arn: None,
+            retry_codes: Vec::new(),
+        };
+        let de = |r: &OpResponse<'_>| {
+            if !(200..300).contains(&r.status) {
+                return Err(crate::proto::json_error(model, "dynamodb", r, false));
+            }
+            crate::proto::json_output(
+                model,
+                "com.amazonaws.dynamodb#DescribeEndpointsResponse",
+                r.body,
+                false,
+            )
+        };
+        let Ok(out) = self.invoke(rt, &req, &de) else {
+            return;
+        };
+        let now = rt.now();
+        let mut addresses = Vec::new();
+        for e in out.list("Endpoints").unwrap_or_default() {
+            let Some(address) = e.str("Address") else {
+                continue;
+            };
+            let has_scheme = address.find("://").is_some_and(|i| i > 0);
+            let address = if has_scheme {
+                address.to_string()
+            } else {
+                // `opt.DisableHTTPS` is never set by tbls.
+                format!("https://{address}")
+            };
+            let Ok(u) = gohttp::url::parse(&address) else {
+                continue;
+            };
+            // `time.Now().Add(time.Duration(m) * time.Minute)`: int64 wrap-around in the
+            // multiplication, as Go.
+            let minutes = e.int("CachePeriodInMinutes").unwrap_or(0);
+            let expires = now.saturating_add(minutes.wrapping_mul(60 * SECOND));
+            addresses.push((u.host, expires));
+        }
+        // `EndpointCache.Add`: an entry that still has an unexpired address is kept.
+        let mut cache = self.discovered.borrow_mut();
+        if cache
+            .as_ref()
+            .is_some_and(|c| c.iter().any(|(_, expires)| *expires > now))
+        {
+            return;
+        }
+        *cache = Some(addresses);
     }
 
     /// The auth scheme `selectScheme` picks: sigv4 unless the preference list names

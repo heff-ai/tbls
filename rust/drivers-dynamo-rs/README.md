@@ -73,12 +73,14 @@ No path of this crate declines to Go. What used to:
 
 - `credential_process` runs (ADR-020, `crates/awscore/src/process.rs`).
 - Endpoint discovery enabled (`AWS_ENABLE_ENDPOINT_DISCOVERY=true` /
-  `endpoint_discovery_enabled`): Go runs `DescribeEndpoints` in a goroutine and later
-  requests use the discovered endpoint whenever it is cached (class G). awscore is
-  deterministic: every request goes to the regular endpoint (Go's outcome while the
-  discovery has not finished); output and errors are Go's (`tests/aws.rs`, case
-  `endpoint_discovery_enabled`, compared on output/error; the `DescribeEndpoints` request
-  and Go's checksum WARN lines about its reply are not reproduced).
+  `endpoint_discovery_enabled = true`) is implemented (T3, ADR-026): `DescribeEndpoints` with
+  Go's request shape through the client's own pipeline, the reply's addresses cached for
+  `CachePeriodInMinutes`, later requests routed to the first unexpired address whose host is in
+  the region's partition (as Go's `DiscoverEndpoint` middleware), the regular endpoint kept when
+  the discovery fails or returns nothing usable, a new discovery on the next cache miss. Go
+  runs the discovery in a goroutine; awscore runs it synchronously right after the attempt that
+  started it, which is the request sequence Go produces when the discovery finishes before the
+  next request. `tests/aws.rs`: 10 `endpoint_discovery_*` cases compared byte for byte.
 - A `DescribeTable` reply without `Table`, or with a missing field Go dereferences: Go's
   `panic:` line, exit 2 (D7; `dynamo::tests`).
 - Login sessions: refreshing is awscore's; the offline fixture's placeholder key makes Go
@@ -103,16 +105,16 @@ scripts in the graph are version / feature probes. Nothing launches an executabl
 
 ## Proof
 
-- `tests/aws.rs` (offline, no Go, no network): 157 differential cases
+- `tests/aws.rs` (offline, no Go, no network): 166 differential cases
   (`tests/fixtures/aws/cases`): each starts scripted HTTP / HTTPS (scratch CA) / CONNECT
   proxy servers (DynamoDB, STS, SSO, SSO OIDC, IMDS, container endpoints), writes the
   case's files, runs the port with a fixed clock and random source, and compares the
   error text, the `output/json` result, every request the servers received (method, path,
   headers incl. the SigV4 `Authorization`, body), the SDK warnings and written files byte
   for byte with what the Go probe produced against the same servers
-  (`tests/fixtures/aws/expected`). Result (2026-12-13): 156 identical (one, endpoint
-  discovery, compared on output/error), 1 Go panic recorded (`login_session_expired`), 0
-  declined, 0 different (incl. IMDS endpoints slower than
+  (`tests/fixtures/aws/expected`). Result (2026-12-13, T3): 165 identical (all compared byte
+  for byte, the 10 endpoint-discovery cases included), 1 Go panic recorded
+  (`login_session_expired`), 0 declined, 0 different (incl. IMDS endpoints slower than
   the 500 ms `ResponseHeaderTimeout`: token, role list, credentials). `TBLS_DDB_CASE=<name>`
   runs one case.
 - `tests/analyze.rs` (live, `TBLS_LIVE_DB=1`, the compose DynamoDB Local on

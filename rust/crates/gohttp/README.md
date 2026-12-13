@@ -207,8 +207,8 @@ fixed here, each where Go succeeds or prints something the port did not:
 - ML-DSA certificates (Go 1.27): TLS 1.3 server keys (`tls: server's certificate uses ML-DSA,
   which requires TLS 1.3` otherwise) and ML-DSA signatures in chains (`x509::PublicKeyAlgorithm::
   MlDsa`, Go's parameter-mismatch and `ML-DSA verification failure` texts).
-- The tlskit retry (ADR-031) offers Go's signature schemes and P-521 (when TLS 1.0/1.1 cannot
-  run): Ed25519 and P-521 servers limited to CBC suites now connect as with Go.
+- The tlskit retry (ADR-031) offers Go's signature schemes and P-521: Ed25519 and P-521
+  servers limited to CBC suites now connect as with Go.
 - `VerifyHostname` parses with `netip.ParseAddr` (Go 1.27): scoped IPv6 names match IP SANs
   without the zone (`tests/verify_hostname_zone.rs`, Go-recorded).
 - `tls: failed to parse certificate from server: ...` around server certificate parse errors
@@ -292,7 +292,10 @@ Evaluation of the existing crates (purecrypto rejected, tlskit adopted):
 - ClientHello: Go's versions; Go's suites in Go's order (AEAD, then
   `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_{128,256}_CBC_SHA`, then TLS 1.3; no RSA key exchange, 3DES,
   RC4); ALPN; SNI as `hostnameInSNI`; EMS offered, not required; no renegotiation. Groups:
-  X25519, P-256, P-384 (tlskit has no ML-KEM hybrids, and its TLS 1.0/1.1 engine no P-521).
+  X25519, P-256, P-384, P-521 (tlskit has no ML-KEM hybrids, which Go offers only with TLS 1.3;
+  the vendored tlskit's TLS 1.0/1.1 engine has P-521 since T3, `rust/vendor/PATCHES.md` tlskit 3:
+  a server limited to TLS 1.0/1.1 that accepts only P-521, or whose certificate key is P-521,
+  now connects as with Go, `tests/tls_fallback.rs` `legacy_p521_as_go`, 56/56 vs Go).
 - Verification as on the rustls path (`GoVerifier`: chain, host, validity, `RootCAs`/system
   roots, `insecure_skip_verify`, public key type, `verify_peer_certificate`,
   `verified_chains`), then the handshake signature (tlskit `sigverify`, ed25519-dalek). Go's
@@ -409,7 +412,7 @@ Probes live outside the repo (`/tmp/claude-0/s/471792556918/scratchpad/probes/go
 | `tests/roots_table.rs` | `cmd/roots` (`x509.SystemCertPool` with `SSL_CERT_FILE`/`SSL_CERT_DIR`) | 16 identical; live default roots (ignored test) identical (121 certs) |
 | `tests/keypair_table.rs` | `cmd/keypair` (`tls.LoadX509KeyPair`) | 108 pairs: 98 identical, 10 declined (asn1 texts), 0 different |
 | `tests/mldsa_keypair.rs` | `probes/mldsakeys.go.txt` (`tls.X509KeyPair` with ML-DSA-44/65/87 leaves and keys built from a recipe, no key bytes stored) | 14 cases identical (G2) |
-| `tests/tls_fallback.rs` (live: `GOHTTP_TLS_PROBE`, `GOHTTP_TLS_CERTS`) | `probes/tlsfallback.go.txt`: Go `crypto/tls` servers (TLS 1.2 CBC-only RSA/ECDSA, with client authentication, expired and wrong-host certificates on CBC and AEAD servers, RSA-key-exchange-only, TLS 1.0/1.1-only with and without client authentication, TLS 1.3 requiring a certificate) × 14 client configurations (default, insecure, wrong name, `min_version` 1.0, `max_version` 1.1, RSA/P-256/P-384/Ed25519/ML-DSA-65 client certificates, `GetClientCertificate`) against Go's `tls.DialWithDialer` | 182 cases identical (answers and the server's view of version, suite and client certificate), and the server saw exactly one Rust connection except the fallback cases (two: CBC-only / TLS 1.0-only servers with configurations rustls serves); G2 |
+| `tests/tls_fallback.rs` (live: `GOHTTP_TLS_PROBE`, `GOHTTP_TLS_CERTS`) | `probes/tlsfallback.go.txt`: Go `crypto/tls` servers (TLS 1.2 CBC-only RSA/ECDSA, with client authentication, expired and wrong-host certificates on CBC and AEAD servers, RSA-key-exchange-only, TLS 1.0/1.1-only with and without client authentication, TLS 1.3 requiring a certificate) × 14 client configurations (default, insecure, wrong name, `min_version` 1.0, `max_version` 1.1, RSA/P-256/P-384/Ed25519/ML-DSA-65 client certificates, `GetClientCertificate`) against Go's `tls.DialWithDialer` | 182 cases identical (answers and the server's view of version, suite and client certificate), and the server saw exactly one Rust connection except the fallback cases (two: CBC-only / TLS 1.0-only servers with configurations rustls serves); G2. Plus `legacy_p521_as_go` (T3): servers limited to P-521 (`-curves p521`) on TLS 1.0, 1.1, 1.0-1.1 with client authentication (RSA, P-256, P-521 certificates; RSA and P-521 client keys), TLS 1.2 CBC/AEAD and TLS 1.3 × 7 client configurations: 56 cases identical, the server reporting group `0x0019` |
 | `tests/tz_table.rs` | `cmd/tz` (`-tags timetzdata`) | 98: 91 identical, 7 declined (zone only in embedded tzdata), 0 different |
 | `tests/h2_replay.rs` | `cmd/h2probe` (x/net/http2 server + Transport) | replay of a recorded Go h2c server: identical to Go's client; live (h2c and TLS/ALPN, 9 requests each incl. flow control, CONTINUATION, HPACK dynamic table, trailers, RST_STREAM): identical |
 

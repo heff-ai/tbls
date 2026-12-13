@@ -33,6 +33,9 @@ pub struct Reply {
     pub close: bool,
     /// Answer nothing for 15 s, then close (slower than any client timeout under test).
     pub hang: bool,
+    /// Wait this long before answering (lets the Go SDK's background `DescribeEndpoints`
+    /// finish before the next operation, so its recorded request order is stable).
+    pub delay_ms: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -104,6 +107,7 @@ pub fn parse_servers(case: &Value) -> Vec<ServerDef> {
                     body: s(x, "body").unwrap_or_default().into_bytes(),
                     close: x["close"].as_bool().unwrap_or(false),
                     hang: x["hang"].as_bool().unwrap_or(false),
+                    delay_ms: x["delay_ms"].as_u64().unwrap_or(0),
                 })
                 .collect();
             routes.push(Route {
@@ -266,6 +270,7 @@ fn serve(conn: Box<dyn Conn>, name: &str, routes: &[Route], log: &Arc<Mutex<Vec<
             body: b"no route".to_vec(),
             close: false,
             hang: false,
+            delay_ms: 0,
         });
         if reply.close {
             return;
@@ -273,6 +278,9 @@ fn serve(conn: Box<dyn Conn>, name: &str, routes: &[Route], log: &Arc<Mutex<Vec<
         if reply.hang {
             thread::sleep(Duration::from_secs(15));
             return;
+        }
+        if reply.delay_ms > 0 {
+            thread::sleep(Duration::from_millis(reply.delay_ms));
         }
         let mut out = format!("HTTP/1.1 {} {}\r\n", reply.status, reply.reason).into_bytes();
         let mut has_len = false;

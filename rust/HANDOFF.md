@@ -743,3 +743,27 @@ cloud drivers, and how to render Graphviz byte for byte
   keys). New sweep `scripts/cloud_adv_w12.py` (125 cases, 0 mismatches). ADR-020 addendum lists
   azidentity dev tools, Google executable sources and the ECP signer. Open for the user:
   DynamoDB endpoint discovery (no `DescribeEndpoints`; outputs identical).
+- W12 SQL-driver pre-lift audit (2026-12-13; postgres, mysql, mssql, clickhouse, sqlite,
+  sqlite-catalog; ledger "W12-sql"): no decline-to-Go path; all 70 class F rows have ledger
+  lines. New sweep `scripts/sql_adv_w12.py` (inputs `scripts/sql_adv_w12/setup.sh`, run
+  `setup.sh down` afterwards: the MySQL live tests list every database's routines): 235 cases,
+  808 steps, 0 mismatches. Fixed: ClickHouse's ping race with a server exception sent right
+  after the handshake is now deterministic (`code: 81`, one of Go's outcomes); mysql
+  `tests/live.rs` no longer expects the removed library stop. Open for the user: ClickHouse
+  `Dynamic`/`JSON`/`QBit`/`SharedVariant` values (unreachable through ClickHouse's own system
+  tables), and the `invalid DSN: parse ... -> &dburl.URL{...}` text that echoes the DSN password
+  exactly as Go does (datasource-rs).
+- T3 pre-lift audit items (2026-12-13; ledger "T3"): (1) TLS 1.0/1.1 with P-521: the vendored
+  tlskit's TLS 1.0/1.1 engine has secp521r1 and verifies P-521 server keys (`vendor/PATCHES.md`
+  tlskit 3, ADR-031 point 2), gohttp offers Go's four groups on the legacy path and signs a
+  TLS 1.0/1.1 CertificateVerify with a P-521 client key correctly; live proof
+  `crates/gohttp/tests/tls_fallback.rs` `legacy_p521_as_go` 56/56 vs Go (probe
+  `tests/probes/tlsfallback.go.txt` has a new `-curves` flag and `server-p521` / `client-p521`
+  certificates: re-run `gencerts`). (2) DynamoDB endpoint discovery is implemented
+  (`awscore/src/client.rs` `discover`): `DescribeEndpoints` runs synchronously after the attempt
+  that starts it, later requests use the cached in-partition address as Go; ADR-026 records the
+  ordering difference; `drivers-dynamo-rs/tests/aws.rs` 10 `endpoint_discovery_*` cases byte for
+  byte (the mock supports `delay_ms`; re-record those cases with
+  `tests/fixtures/generator/record.py.txt` until Go's arrival order is its invocation order).
+  (3) ADR-026 also records the idle-connection log line quoting fewer stray bytes than Go.
+  Nothing open for the user from T3.

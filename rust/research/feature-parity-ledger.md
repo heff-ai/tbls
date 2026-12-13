@@ -1031,3 +1031,69 @@ does not probe other processes' locks (Go waits in the busy handler or answers `
 locked` where Rust reads); `gosys::filelock::lock_file_ex` is now available to its owner.
 Live Windows check (wine 9.0 aborts here): `cargo test -p gosys filelock`, `cargo test -p
 drivers-sqlite-rs`, then a write with a Python sqlite3 WAL connection attached (README).
+
+## W12-sql: pre-lift audit (drivers-postgres-rs, drivers-mysql-rs, drivers-mssql-rs, drivers-clickhouse-rs, drivers-sqlite-rs, crates/sqlite-catalog; wave 12, 2026-12-13)
+
+Decline scan: no decline-to-Go path. Every `Unsupported` these crates construct is a `godiag`
+crash record (D7: mysql proto/auth/dsn/mysql.rs, mssql connect/azuread, pq `mod.rs`) or another
+crate's `Unsupported` passed on (gonet, gohttp, gosys, azidentity, datasource-rs);
+`drivers-sqlite-rs/src/open.rs:233` only matches datasource-rs's non-UTF-8 unescape (handled,
+not a stop); `sqlite-catalog` `ftsck::tok::NotPorted` is a tokenizer whose xCreate fails in
+SQLite too (nothing to check). Ledger check: all 70 class F rows of these crates have a line
+(P4/P4R/S3/W1, P7, P8, G2, R2) marked implemented, unreachable with proof (X), both-fail, or an
+approved deviation (`gostmt.rs:141` / `lib.rs:723` = ADR-029.1).
+
+| crate | file:line | behaviour | status |
+|---|---|---|---|
+| drivers-clickhouse-rs | clickhouse.rs `Pool::ping` (found by the sweep) | ClickHouse 24 sends the exception for a database that does not exist right after the handshake; Go's health check races with the ping (`driver: bad connection` or `code: 81, ...`, 23/40 vs 17/40 under load). The port raced too (README claimed it was fixed) | fixed: the first ping leaves waiting bytes for the ping to read, always `code: 81, ...` (ADR-026); `clickhouse::tests::exception_waiting_before_the_ping_is_printed` (fails without the fix); 40 parallel runs identical |
+| drivers-mysql-rs | tests/live.rs | the `"unsupported"` cases still expected the old library stop (`maria_binary`) | test updated: compared with `allow_go_bytes` on, as the front door runs (144 checks, 0 mismatches) |
+| drivers-clickhouse-rs | column.rs:132-187 (P8 OPEN part) | `Dynamic` / `JSON` / `QBit` / `SharedVariant` values are not decoded | still an error naming the type. Proof of unreachability through ClickHouse: the 29 `system.*` columns of tbls' four metadata queries are `String` (22), `UInt8` (4), `Array(String)` (2), `UUID` (1) on 24.4; only a non-ClickHouse server could send them (user decision, see report) |
+
+Sweep `rust/scripts/sql_adv_w12.py` (inputs: `rust/scripts/sql_adv_w12/setup.sh`; `setup.sh down`
+removes them): Go `./tbls` vs the front door, 235 cases / 808 steps, all identical after
+masking Go's heap address in `invalid DSN` texts, the D8 `lint.unrelatedTable` order, xlsx
+relationship ids (ADR-028) and Go's leaked `tbls.xlsx*` temp copy (output-xlsx-rs privacy
+deviation). New inputs: throwaway `w12adv` schemas on PostgreSQL 9.5/15/18 (partitions of
+partitions, inheritance, domains, enums with quotes/pipes, composite/range/array columns,
+identity, stored generated, deferrable / MATCH FULL / composite / cross-schema FKs, exclusion
+constraints, RLS policies, materialized views, overloaded functions, procedures, PG18 temporal
+keys and NOT ENFORCED checks; PG18 VIRTUAL columns = both fail), MySQL 5.6/8 and MariaDB 10.5
+(virtual/stored generated, functional/descending/invisible/fulltext/spatial indexes, CHECK,
+partitions, emoji identifiers, cross-database FKs, MERGE views, routines), SQL Server 2019
+(Japanese_CI_AS database, sparse/computed/temporal tables, hierarchyid/geography/xml/sql_variant,
+alias types, indexed views, synonyms, columnstore, filtered indexes), ClickHouse 24.4 (Map,
+named Tuple, Variant, Nested, LowCardinality(Nullable), Decimal256, geo types, AggregateFunction,
+MATERIALIZED/ALIAS columns, projections, Buffer/Distributed/Join/Log/Null engines, dictionaries,
+materialized views with inner tables); DSN options and environment (PG `search_path`/`options`/
+PGTZ/PGDATESTYLE/PGCLIENTENCODING/service files/pgpass/multi-host/hostaddr/TSA/protocol 3.2,
+MySQL session variables incl. `sql_mode=ANSI_QUOTES`, charsets, collations, TLS modes,
+`maxAllowedPacket`, `hide/show_auto_increment`, dburl aliases, SQL Server encrypt/strict/
+packet size/log/ApplicationIntent/instance names/language, ClickHouse compression methods,
+open strategies, settings, HTTP compression); a TLS PostgreSQL 15 (verify-ca/full, wrong CA,
+`sslrootcert=system`, client certificates from files and `sslinline`, key permissions,
+`sslsni=0`, direct negotiation, md5/password/scram users) and unix sockets (PG, MySQL);
+`dsn.tls` configs; config include/exclude/relations/comments/dict/viewpoints/lint; `diff`;
+output flags (`--table --distance`, include/exclude, plantuml/mermaid/dot/xlsx/config, `ls -l`,
+`doc -j --sort --without-er --base-url`, PNG); SQLite scratch databases (STRICT, WITHOUT ROWID,
+generated, fts4/fts5 with tokenizer options, rtree, window/recursive views, UTF-16, 64 KiB pages,
+WAL, `mode=ro`, `immutable`, `vfs=unix-excl`, ADR-029.3 writes `_journal=WAL` /
+`_auto_vacuum` / new file with the resulting database bytes compared). Re-run: crates' live
+suites (TBLS_LIVE_DB=1: postgres, mysql 144 checks, mssql, clickhouse), `w11_p8_ch` 36/36,
+`w11_p8_ms` 15/15, mysql `my_cases` 272 identical + 4 known (3 D7 goroutine dumps, `udp` where
+Go hangs: ledger P7 row); pg `pg_cases` not re-runnable here (needs the wave-7 w7-pg PKI and
+containers; covered by the TLS cases above).
+
+## T3: pre-lift audit items (rust/vendor/tlskit P-521, crates/gohttp legacy dispatch, crates/awscore + drivers-dynamo-rs endpoint discovery, DECISIONS ADR-026/ADR-031; wave 12, 2026-12-13)
+
+| crate | file:line (inventory) | behaviour (Go succeeds) | status |
+|---|---|---|---|
+| vendor/tlskit, gohttp | (W12-net audit) tls10.rs `validate` / `on_server_key_exchange`; gohttp tls/legacy.rs `tk_config` | TLS 1.0/1.1 server that accepts only P-521 for ECDHE: Go connects; Rust left P-521 out of the legacy ClientHello (`remote error: tls: handshake failure`) | implemented — vendored patch tlskit 3 (`vendor/PATCHES.md`; tlskit's own `p521`, no new dependency), gohttp offers Go's four groups; `tests/tls_fallback.rs` `legacy_p521_as_go` (56/56 vs Go `crypto/tls`, `kx=0019`), `tls::legacy::tests::legacy_tls_with_p521` |
+| vendor/tlskit | (found by the new cases) sigverify.rs `verify_legacy` | TLS 1.0/1.1 server with a P-521 ECDSA certificate (ServerKeyExchange `ecdsa_sha1`): Go connects; Rust `tls: invalid signature by the server certificate: ECDSA verification failure` | implemented — 133-octet point verified with `ecdsa::p521::verify_der` (SHA-1 zero-extended); `legacy_p521_as_go` `tls11-p521-p521cert` (4 cases), `tls::legacy::tests::legacy_tls_with_p521` |
+| gohttp | (found by the new cases) tls/legacy/key.rs `LegacyKey::sign` | TLS 1.0/1.1 client certificate with a P-521 key: Go authenticates; Rust's CertificateVerify was rejected (`remote error: tls: error decrypting message`): the SHA-1 half padded to 66 octets is shifted by RustCrypto's 521-bit `bits2int` | implemented — padded to 65 octets (same integer); `legacy_p521_as_go` `tls10-tls11-p521-mtls / min10-p521-cert`, `tls::legacy::tests::legacy_tls_with_p521` |
+| awscore, drivers-dynamo-rs | client.rs:188 (G, exotic; ledger W12-cloud row "OPEN for the user") | `AWS_ENABLE_ENDPOINT_DISCOVERY=true` / `endpoint_discovery_enabled = true`: Go sends `DescribeEndpoints` (goroutine), caches the addresses for `CachePeriodInMinutes` and routes later requests to the first unexpired address in the region's partition; on failure keeps the regular endpoint and discovers again | implemented — `client.rs` `discover` / `discovered_host` (Go's request shape, cache TTL, partition suffix check, error dropped), synchronous right after the attempt that starts it (ordering recorded in ADR-026); `tests/aws.rs` 10 `endpoint_discovery_*` cases byte for byte vs Go probe runs (routed via HTTPS_PROXY to the discovered host, host with port, other partition, expired, first valid, empty, error, shared config, `auto`); the `TIMING` exemption is gone |
+| gohttp | http.rs `log_unsolicited` (W12-net row "known difference") | idle-connection `Unsolicited response received on idle HTTP channel starting with %q` may quote fewer stray bytes than Go | accepted known difference (diagnostic text only; output, files, exit codes identical), recorded in ADR-026 |
+
+Nothing in T3 needs user approval: everything Go does here is pure Rust now. No harness
+expectation was changed to a Rust-only message (the 9 new DynamoDB expected files are Go probe
+recordings; `endpoint_discovery_enabled`'s expected file is unchanged and now compared byte for
+byte).

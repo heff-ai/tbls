@@ -531,6 +531,40 @@ imds_case("imds_token_slow", imds_routes(token=[{"hang": True}]))
 imds_case("imds_role_list_slow", imds_routes(extra=[{"method": "GET", "path": "/latest/meta-data/iam/security-credentials/", "replies": [{"hang": True}]}]))
 imds_case("imds_creds_slow_then_ok", imds_routes(creds=[{"hang": True}, {"status": 200, "body": json.dumps(IMDS_CREDS)}]))
 
+# Endpoint discovery (AWS_ENABLE_ENDPOINT_DISCOVERY=true): Go's DescribeEndpoints runs in a
+# goroutine started by the first operation; the first ListTables reply is delayed so that it
+# has finished before the next operation (the port runs it synchronously, ADR-026). A
+# discovered address in the region's partition is routed through HTTPS_PROXY.
+def disc_routes(endpoints, tables=("Alpha", "Beta")):
+    return [
+        {"target": "ListTables", "replies": [dict(ddb_reply({"TableNames": list(tables)}, rid="L1"), delay_ms=700)]},
+        {"target": "DescribeEndpoints", "replies": [ddb_reply({"Endpoints": endpoints}, rid="E1")]},
+        {"target": "DescribeTable", "replies": [ddb_reply({"Table": table(t)}, rid="D%d" % i) for i, t in enumerate(tables)]},
+    ]
+
+
+def disc_proxy_routes(tables=("Alpha", "Beta")):
+    return [{"target": "DescribeTable", "replies": [ddb_reply({"Table": table(t)}, rid="P%d" % i) for i, t in enumerate(tables)]}]
+
+
+for name, endpoints, extra in [
+    ("endpoint_discovery_routed", [{"Address": "dynamodb-cell1.ap-northeast-1.amazonaws.com", "CachePeriodInMinutes": 1440}], {}),
+    ("endpoint_discovery_host_with_port", [{"Address": "http://dynamodb-cell1.ap-northeast-1.amazonaws.com:8443/x", "CachePeriodInMinutes": 5}], {}),
+    ("endpoint_discovery_first_valid", [{"CachePeriodInMinutes": 9}, {"Address": "dynamodb-old.ap-northeast-1.amazonaws.com", "CachePeriodInMinutes": 0}, {"Address": "dynamodb-cell2.ap-northeast-1.amazonaws.com", "CachePeriodInMinutes": 60}], {}),
+    ("endpoint_discovery_expired", [{"Address": "dynamodb-cell1.ap-northeast-1.amazonaws.com", "CachePeriodInMinutes": 0}], {}),
+    ("endpoint_discovery_other_partition", [{"Address": "dynamodb.example.com", "CachePeriodInMinutes": 1440}], {}),
+    ("endpoint_discovery_empty", [], {}),
+    ("endpoint_discovery_profile", [{"Address": "dynamodb-cell1.ap-northeast-1.amazonaws.com", "CachePeriodInMinutes": 1440}], {"AWS_ENABLE_ENDPOINT_DISCOVERY": None, "AWS_CONFIG_FILE": "$TMP/config"}),
+    ("endpoint_discovery_auto", [{"Address": "dynamodb-cell1.ap-northeast-1.amazonaws.com", "CachePeriodInMinutes": 1440}], {"AWS_ENABLE_ENDPOINT_DISCOVERY": "AUTO"}),
+]:
+    p = ports(2)
+    env = {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_ENABLE_ENDPOINT_DISCOVERY": "TRUE", "HTTPS_PROXY": "http://127.0.0.1:%d" % p[1]}
+    env.update(extra)
+    files = {"$TMP/config": "[default]\nendpoint_discovery_enabled = true\n"} if "AWS_CONFIG_FILE" in extra else None
+    case(name, [ddb_server("ddb", p[0], disc_routes(endpoints)), {"name": "proxy", "port": p[1], "proxy": True, "routes": disc_proxy_routes()}], env, files=files)
+p = ports(1)
+case("endpoint_discovery_error", [ddb_server("ddb", p[0], [dict(r, replies=[dict(x, delay_ms=700) for x in r["replies"]]) if r["target"] == "ListTables" else r for r in one_table()] + [{"target": "DescribeEndpoints", "replies": [ddb_err("UnknownOperationException", "", rid="E1")]}])], {"AWS_ENDPOINT_URL": "https://localhost:%d" % p[0], "AWS_ENABLE_ENDPOINT_DISCOVERY": "true"})
+
 os.makedirs(out_dir, exist_ok=True)
 for n, c in cases.items():
     with open(os.path.join(out_dir, n + ".json"), "w") as f:

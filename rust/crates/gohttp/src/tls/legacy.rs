@@ -1027,7 +1027,8 @@ mod tests {
         let sk = p521::ecdsa::SigningKey::from_slice(&scalar).unwrap_or_else(|e| panic!("{e}"));
         let content = b"client_random || server_random || params";
         let digest = <sha1::Sha1 as sha1::Digest>::digest(content);
-        let sig: p521::ecdsa::Signature = sk.sign_prehash(&digest).unwrap_or_else(|e| panic!("{e}"));
+        let sig: p521::ecdsa::Signature =
+            sk.sign_prehash(&digest).unwrap_or_else(|e| panic!("{e}"));
         let der = sig.to_der();
         let point = sk.verifying_key().to_sec1_point(false);
         assert_eq!(point.as_bytes().len(), 133);
@@ -1046,7 +1047,11 @@ mod tests {
         let k = key::LegacyKey::P521(sk.clone());
         let sig = p521::ecdsa::Signature::from_der(&k.sign(&md5_sha1).unwrap_or_default())
             .unwrap_or_else(|e| panic!("{e}"));
-        assert!(sk.verifying_key().verify_prehash(&md5_sha1[16..], &sig).is_ok());
+        assert!(
+            sk.verifying_key()
+                .verify_prehash(&md5_sha1[16..], &sig)
+                .is_ok()
+        );
         assert_eq!(k.certificate_type(), Some(64));
     }
 
