@@ -1,0 +1,2528 @@
+//! A read-only evaluator of resolved SELECT statements, used where a module constructor runs
+//! a query over something that is not a plain table: FTS5's `sqlite3Fts5ConfigLoad` runs
+//! `SELECT k, v FROM '<db>'.'<table>_config'`, and `%_config` may have been replaced by a
+//! view or a virtual table (ADR-029 point 2).
+//!
+//! The statement is resolved by [`crate::resolve`] (the same name resolution that computes
+//! view columns), then evaluated here over the table b-trees: FROM (tables, views, subqueries,
+//! CTEs incl. recursive ones, joins of every kind), WHERE, GROUP BY / HAVING with SQLite's
+//! bare-column rules, aggregates, window functions, DISTINCT, compounds, ORDER BY, LIMIT /
+//! OFFSET, scalar/EXISTS/IN subqueries, SQLite's value semantics ([`value`]) and the
+//! functions of the Go build ([`func`]).
+//!
+//! SQLite runs the statement through its query planner, which may visit rows in another order
+//! than the plain nested loops here (an index, an automatic index, a reordered join). The
+//! order only matters to the caller when rows disagree (FTS5 keeps the last `version` row); the
+//! evaluator therefore tracks whether the order (and the rows chosen by LIMIT, scalar
+//! subqueries, bare columns and order-sensitive aggregates) is the one SQLite must produce, and
+//! the caller answers `Unsupported` when it is not and it matters.
+
+pub mod func;
+pub mod value;
+
+use std::cell::{Cell, RefCell};
+use std::cmp::Ordering;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use crate::Error;
+use crate::ast::{Expr, Select, SortItem, SrcItem, Window, ep, jt, sf};
+use crate::file::Value;
+use crate::schema::{AFF_INTEGER, Column, Schema, TabKind, Table, affinity_type};
+use crate::token::tk;
+use value::{Coll, V, apply_affinity, compare_affinity, compare_with_affinity, mem_compare};
+
+/// `SQLITE_AFF_DEFER` (resolve.rs).
+const AFF_DEFER: u8 = 0x58;
+
+/// What the evaluator reads: ordinary tables' rows and virtual tables' declared columns.
+pub trait Source {
+    fn schema(&self) -> &Schema;
+    /// All rows of an ordinary table (rowid, values in column order).
+    fn table_rows(&self, t: &Table) -> Result<Vec<(i64, Vec<Value>)>, Error>;
+    /// xConnect of a virtual table (its declared columns, hidden ones included).
+    fn connect(&self, t: &Table) -> Result<Vec<Column>, Error>;
+}
+
+/// A runtime error of the statement (`sqlite3_step` fails; the caller only needs to know that
+/// it failed).
+fn runtime(msg: impl Into<String>) -> Error {
+    Error::Sqlite(msg.into())
+}
+
+fn unsupported(why: impl Into<String>) -> Error {
+    Error::Unsupported(format!("query evaluation: {}", why.into()))
+}
+
+/// One table cursor's current row.
+#[derive(Debug, Clone)]
+struct Frame {
+    cursor: i32,
+    rowid: i64,
+    /// None: the NULL row of an outer join.
+    vals: Option<Rc<Vec<V>>>,
+}
+
+/// The rows of one aggregate group.
+struct Group {
+    rows: Vec<Vec<Frame>>,
+    /// The row bare columns read.
+    rep: Vec<Frame>,
+}
+
+/// Evaluation context of one expression.
+#[derive(Default)]
+struct Cx {
+    frames: Vec<Frame>,
+    group: Option<Rc<Group>>,
+    /// Precomputed window function values of the current output row.
+    win: Option<Rc<HashMap<usize, V>>>,
+}
+
+impl Cx {
+    fn with_frames(&self, extra: &[Frame]) -> Cx {
+        let mut frames = self.frames.clone();
+        frames.extend_from_slice(extra);
+        Cx {
+            frames,
+            group: None,
+            win: None,
+        }
+    }
+}
+
+/// A result set and whether its order is certain.
+#[derive(Debug, Clone)]
+pub struct Rows {
+    pub rows: Vec<Vec<V>>,
+    pub ordered: bool,
+}
+
+/// One row of a FROM item.
+type SrcRow = (i64, Rc<Vec<V>>);
+
+pub struct Engine<'a> {
+    src: &'a dyn Source,
+    arena: &'a [Table],
+    /// Why the result may not be SQLite's (set by order-sensitive operations on rows whose
+    /// order is not certain).
+    uncertain: RefCell<Option<String>>,
+    table_cache: RefCell<HashMap<String, Rc<Vec<SrcRow>>>>,
+    /// Values produced so far (a guard against runaway recursive CTEs).
+    budget: Cell<u64>,
+    rng: Cell<u64>,
+    /// Bindings of recursive CTE cursors to the current queue row.
+    recursive: RefCell<HashMap<i32, Vec<SrcRow>>>,
+}
+
+const BUDGET: u64 = 20_000_000;
+
+impl<'a> Engine<'a> {
+    pub fn new(src: &'a dyn Source, arena: &'a [Table]) -> Engine<'a> {
+        Engine {
+            src,
+            arena,
+            uncertain: RefCell::new(None),
+            table_cache: RefCell::new(HashMap::new()),
+            budget: Cell::new(0),
+            rng: Cell::new(0x2545_f491_4f6c_dd1d),
+            recursive: RefCell::new(HashMap::new()),
+        }
+    }
+
+    /// Why the result might differ from SQLite's, if it might.
+    pub fn uncertainty(&self) -> Option<String> {
+        self.uncertain.borrow().clone()
+    }
+
+    fn mark_uncertain(&self, why: &str) {
+        let mut u = self.uncertain.borrow_mut();
+        if u.is_none() {
+            *u = Some(why.to_string());
+        }
+    }
+
+    fn spend(&self, n: u64) -> Result<(), Error> {
+        let b = self.budget.get().saturating_add(n);
+        self.budget.set(b);
+        if b > BUDGET {
+            return Err(unsupported(
+                "the statement produces more rows than the evaluator's budget",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn next_random(&self) -> i64 {
+        // xorshift64*: deterministic (SQLite's PRNG is seeded from the OS; RULES: no
+        // reproduction of nondeterminism).
+        let mut x = self.rng.get();
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        self.rng.set(x);
+        x.wrapping_mul(0x2545_f491_4f6c_dd1d) as i64
+    }
+
+    fn tab(&self, id: usize) -> Option<&Table> {
+        self.arena.get(id)
+    }
+
+    // ------------------------------------------------------------------ SELECT
+
+    /// Evaluate a (possibly compound) SELECT.
+    pub fn select(&self, s: &Select) -> Result<Rows, Error> {
+        self.select_in(s, &Cx::default())
+    }
+
+    fn select_in(&self, s: &Select, outer: &Cx) -> Result<Rows, Error> {
+        if s.prior.is_none() {
+            return self.select_core(s, outer, true);
+        }
+        if s.flags & sf::RECURSIVE != 0 || chain_has_recursive(s) {
+            return Err(unsupported("a recursive SELECT outside its CTE"));
+        }
+        // Left to right through the compound chain.
+        let mut chain: Vec<&Select> = Vec::new();
+        let mut p = Some(s);
+        while let Some(x) = p {
+            chain.push(x);
+            p = x.prior.as_deref();
+        }
+        chain.reverse();
+        let ncol = chain.first().map(|x| x.elist.len()).unwrap_or(0);
+        let colls = self.compound_colls(s, ncol);
+        let mut acc: Option<Rows> = None;
+        for part in &chain {
+            let r = self.select_core(part, outer, false)?;
+            acc = Some(match acc {
+                None => r,
+                Some(left) => self.combine(part.op, left, r, &colls)?,
+            });
+        }
+        let mut rows = acc.unwrap_or(Rows {
+            rows: Vec::new(),
+            ordered: true,
+        });
+        // ORDER BY / LIMIT of the compound (held by the rightmost SELECT).
+        if let Some(ob) = &s.order_by {
+            let mut keyed: Vec<(Vec<V>, Vec<V>)> = Vec::new();
+            for r in rows.rows {
+                let mut k = Vec::new();
+                for t in ob {
+                    let i = usize::from(t.order_by_col).saturating_sub(1);
+                    k.push(r.get(i).cloned().unwrap_or(V::Null));
+                }
+                keyed.push((k, r));
+            }
+            let specs: Vec<(Coll, bool, bool)> = ob
+                .iter()
+                .map(|t| {
+                    let i = usize::from(t.order_by_col).saturating_sub(1);
+                    let c = match self.explicit_coll(&t.expr) {
+                        Some(c) => c,
+                        None => colls.get(i).copied().unwrap_or(Coll::Binary),
+                    };
+                    (c, t.desc, nulls_first(t))
+                })
+                .collect();
+            rows.rows = self.sort_keyed(keyed, &specs, &mut rows.ordered);
+        }
+        self.apply_limit(s, outer, &mut rows)?;
+        Ok(rows)
+    }
+
+    /// `multiSelectCollSeq` for every column: the leftmost SELECT with a collation wins.
+    fn compound_colls(&self, s: &Select, ncol: usize) -> Vec<Coll> {
+        let mut chain: Vec<&Select> = Vec::new();
+        let mut p = Some(s);
+        while let Some(x) = p {
+            chain.push(x);
+            p = x.prior.as_deref();
+        }
+        chain.reverse();
+        (0..ncol)
+            .map(|i| {
+                for part in &chain {
+                    if let Some(it) = part.elist.get(i)
+                        && let Some(name) = self.expr_coll(&it.expr)
+                    {
+                        return Coll::from_name(Some(&name));
+                    }
+                }
+                Coll::Binary
+            })
+            .collect()
+    }
+
+    fn combine(&self, op: u8, left: Rows, right: Rows, colls: &[Coll]) -> Result<Rows, Error> {
+        let cmp_row = |a: &Vec<V>, b: &Vec<V>| -> Ordering {
+            for (i, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+                let c = mem_compare(x, y, colls.get(i).copied().unwrap_or(Coll::Binary));
+                if c != Ordering::Equal {
+                    return c;
+                }
+            }
+            Ordering::Equal
+        };
+        let distinct_sorted = |mut v: Vec<Vec<V>>| -> Vec<Vec<V>> {
+            v.sort_by(cmp_row);
+            v.dedup_by(|a, b| cmp_row(a, b) == Ordering::Equal);
+            v
+        };
+        Ok(match op {
+            tk::ALL => {
+                let ordered = left.ordered && right.ordered;
+                let mut rows = left.rows;
+                rows.extend(right.rows);
+                Rows { rows, ordered }
+            }
+            tk::UNION => {
+                let mut all = left.rows;
+                all.extend(right.rows);
+                Rows {
+                    rows: distinct_sorted(all),
+                    ordered: true,
+                }
+            }
+            tk::EXCEPT => {
+                let r = distinct_sorted(right.rows);
+                let rows = distinct_sorted(left.rows)
+                    .into_iter()
+                    .filter(|x| r.binary_search_by(|y| cmp_row(y, x)).is_err())
+                    .collect();
+                Rows {
+                    rows,
+                    ordered: true,
+                }
+            }
+            tk::INTERSECT => {
+                let r = distinct_sorted(right.rows);
+                let rows = distinct_sorted(left.rows)
+                    .into_iter()
+                    .filter(|x| r.binary_search_by(|y| cmp_row(y, x)).is_ok())
+                    .collect();
+                Rows {
+                    rows,
+                    ordered: true,
+                }
+            }
+            _ => return Err(unsupported("unknown compound operator")),
+        })
+    }
+
+    /// LIMIT / OFFSET (`OP_MustBeInt`: a value that is not an integer is `datatype mismatch`).
+    fn apply_limit(&self, s: &Select, outer: &Cx, rows: &mut Rows) -> Result<(), Error> {
+        let Some(le) = &s.limit else { return Ok(()) };
+        let mut cx = outer.with_frames(&[]);
+        let must_be_int = |v: V| -> Result<i64, Error> {
+            let v = value::apply_affinity(v, value::numeric_affinity_code());
+            match v {
+                V::Int(i) => Ok(i),
+                _ => Err(runtime("datatype mismatch")),
+            }
+        };
+        let limit = must_be_int(self.expr(le, &mut cx)?)?;
+        let offset = match &s.offset {
+            Some(o) => must_be_int(self.expr(o, &mut cx)?)?.max(0),
+            None => 0,
+        };
+        let n = rows.rows.len();
+        let off = usize::try_from(offset).unwrap_or(usize::MAX).min(n);
+        let take = if limit < 0 {
+            n - off
+        } else {
+            usize::try_from(limit).unwrap_or(usize::MAX).min(n - off)
+        };
+        if !rows.ordered && (off > 0 || take < n) {
+            self.mark_uncertain("LIMIT/OFFSET over rows in an order the query planner chooses");
+        }
+        rows.rows = rows.rows.drain(off..off + take).collect();
+        Ok(())
+    }
+
+    /// One SELECT of a compound (or a simple SELECT, with its ORDER BY and LIMIT when
+    /// `own_order`).
+    fn select_core(&self, s: &Select, outer: &Cx, own_order: bool) -> Result<Rows, Error> {
+        if s.flags & sf::RECURSIVE != 0 {
+            return Err(unsupported("a recursive SELECT outside its CTE"));
+        }
+        // 1. FROM and WHERE.
+        let (combos, mut ordered) = self.from_where(s, outer)?;
+        self.spend(combos.len() as u64)?;
+        // 2. Aggregation.
+        let is_agg = s.group_by.is_some() || s.flags & sf::AGGREGATE != 0;
+        // Each base row: frames + optional group.
+        let mut base: Vec<(Vec<Frame>, Option<Rc<Group>>)> = Vec::new();
+        if is_agg {
+            let groups = self.group(s, outer, combos, &mut ordered)?;
+            for g in groups {
+                let g = Rc::new(g);
+                if let Some(h) = &s.having {
+                    let mut cx = outer.with_frames(&g.rep);
+                    cx.group = Some(g.clone());
+                    if self.expr(h, &mut cx)?.truth() != Some(true) {
+                        continue;
+                    }
+                }
+                base.push((g.rep.clone(), Some(g)));
+            }
+        } else {
+            base = combos.into_iter().map(|c| (c, None)).collect();
+        }
+        // 3. Window functions.
+        let mut wins: Vec<Option<Rc<HashMap<usize, V>>>> = vec![None; base.len()];
+        let mut win_exprs: Vec<&Expr> = Vec::new();
+        for it in &s.elist {
+            collect_windows(&it.expr, &mut win_exprs);
+        }
+        for t in s.order_by.iter().flatten() {
+            collect_windows(&t.expr, &mut win_exprs);
+        }
+        if !win_exprs.is_empty() {
+            let order = self.windows(&win_exprs, &base, outer, &mut wins, &mut ordered)?;
+            // Rows come out in the order the (last) window sorted them.
+            let mut nb = Vec::with_capacity(base.len());
+            let mut nw = Vec::with_capacity(base.len());
+            for i in order {
+                if let (Some(b), Some(w)) = (base.get(i), wins.get(i)) {
+                    nb.push(b.clone());
+                    nw.push(w.clone());
+                }
+            }
+            base = nb;
+            wins = nw;
+        }
+        // 4. Projection (+ ORDER BY keys).
+        let mut out: Vec<(Vec<V>, Vec<V>)> = Vec::with_capacity(base.len());
+        let ob: &[SortItem] = if own_order {
+            s.order_by.as_deref().unwrap_or_default()
+        } else {
+            &[]
+        };
+        for (i, (frames, g)) in base.iter().enumerate() {
+            let mut cx = outer.with_frames(frames);
+            cx.group = g.clone();
+            cx.win = wins.get(i).cloned().flatten();
+            let mut row = Vec::with_capacity(s.elist.len());
+            for it in &s.elist {
+                row.push(self.expr(&it.expr, &mut cx)?);
+            }
+            let mut keys = Vec::with_capacity(ob.len());
+            for t in ob {
+                if t.order_by_col > 0
+                    && let Some(v) = row.get(usize::from(t.order_by_col) - 1)
+                {
+                    keys.push(v.clone());
+                } else {
+                    keys.push(self.expr(&t.expr, &mut cx)?);
+                }
+            }
+            out.push((keys, row));
+        }
+        // 5. DISTINCT.
+        if s.distinct || s.flags & sf::DISTINCT != 0 {
+            let colls: Vec<Coll> = s
+                .elist
+                .iter()
+                .map(|it| Coll::from_name(self.expr_coll(&it.expr).as_deref()))
+                .collect();
+            let mut kept: Vec<(Vec<V>, Vec<V>)> = Vec::new();
+            for (k, r) in out {
+                let dup = kept.iter().any(|(_, x)| {
+                    x.iter()
+                        .zip(r.iter())
+                        .enumerate()
+                        .all(|(i, (a, b))| {
+                            mem_compare(a, b, colls.get(i).copied().unwrap_or(Coll::Binary))
+                                == Ordering::Equal
+                        })
+                });
+                if !dup {
+                    kept.push((k, r));
+                }
+            }
+            out = kept;
+        }
+        // 6. ORDER BY.
+        let mut rows_out: Vec<Vec<V>>;
+        if !ob.is_empty() {
+            let specs: Vec<(Coll, bool, bool)> = ob
+                .iter()
+                .map(|t| {
+                    (
+                        Coll::from_name(self.expr_coll(&t.expr).as_deref()),
+                        t.desc,
+                        nulls_first(t),
+                    )
+                })
+                .collect();
+            rows_out = self.sort_keyed(out, &specs, &mut ordered);
+        } else {
+            rows_out = out.into_iter().map(|(_, r)| r).collect();
+        }
+        let mut rows = Rows {
+            rows: std::mem::take(&mut rows_out),
+            ordered,
+        };
+        if own_order {
+            self.apply_limit(s, outer, &mut rows)?;
+        }
+        Ok(rows)
+    }
+
+    /// Stable sort by keys; ties between rows that differ make the order uncertain.
+    fn sort_keyed(
+        &self,
+        mut v: Vec<(Vec<V>, Vec<V>)>,
+        specs: &[(Coll, bool, bool)],
+        ordered: &mut bool,
+    ) -> Vec<Vec<V>> {
+        let cmp = |a: &Vec<V>, b: &Vec<V>| -> Ordering {
+            for (i, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+                let (coll, desc, nf) = specs.get(i).copied().unwrap_or((Coll::Binary, false, true));
+                let c = match (x.is_null(), y.is_null()) {
+                    (true, true) => Ordering::Equal,
+                    (true, false) => {
+                        if nf {
+                            Ordering::Less
+                        } else {
+                            Ordering::Greater
+                        }
+                    }
+                    (false, true) => {
+                        if nf {
+                            Ordering::Greater
+                        } else {
+                            Ordering::Less
+                        }
+                    }
+                    _ => {
+                        let c = mem_compare(x, y, coll);
+                        if desc { c.reverse() } else { c }
+                    }
+                };
+                if c != Ordering::Equal {
+                    return c;
+                }
+            }
+            Ordering::Equal
+        };
+        v.sort_by(|a, b| cmp(&a.0, &b.0));
+        let mut certain = true;
+        for w in v.windows(2) {
+            if let (Some(a), Some(b)) = (w.first(), w.get(1))
+                && cmp(&a.0, &b.0) == Ordering::Equal
+                && a.1 != b.1
+            {
+                certain = false;
+            }
+        }
+        // A sort makes the order certain when no two different rows tie.
+        *ordered = certain;
+        v.into_iter().map(|(_, r)| r).collect()
+    }
+
+    // ------------------------------------------------------------------ FROM / WHERE
+
+    /// The joined rows of a SELECT's FROM clause that pass its WHERE clause.
+    fn from_where(&self, s: &Select, outer: &Cx) -> Result<(Vec<Vec<Frame>>, bool), Error> {
+        let mut on_terms: HashMap<i32, Vec<&Expr>> = HashMap::new();
+        let mut filters: Vec<&Expr> = Vec::new();
+        if let Some(w) = &s.where_ {
+            split_where(w, &mut on_terms, &mut filters);
+        }
+        let mut combos: Vec<Vec<Frame>> = vec![Vec::new()];
+        let mut multi = 0usize;
+        let mut ordered = true;
+        let mut prev_cursors: Vec<i32> = Vec::new();
+        for it in &s.src {
+            let outer_join = it.jointype & jt::LEFT != 0;
+            let right_join = it.jointype & jt::RIGHT != 0;
+            let ons = on_terms.get(&it.cursor).cloned().unwrap_or_default();
+            let correlated = it.func_args.is_some();
+            let mut fixed: Option<(Rc<Vec<SrcRow>>, bool)> = None;
+            let mut next: Vec<Vec<Frame>> = Vec::new();
+            let mut matched_right: Vec<bool> = Vec::new();
+            let mut max_rows = 0usize;
+            for combo in &combos {
+                let (rows, ord) = if correlated {
+                    let cx = outer.with_frames(combo);
+                    let (r, o) = self.item_rows(it, &cx)?;
+                    (Rc::new(r), o)
+                } else {
+                    if fixed.is_none() {
+                        let cx = outer.with_frames(&[]);
+                        let (r, o) = self.item_rows(it, &cx)?;
+                        fixed = Some((Rc::new(r), o));
+                    }
+                    match &fixed {
+                        Some((r, o)) => (r.clone(), *o),
+                        None => (Rc::new(Vec::new()), true),
+                    }
+                };
+                ordered &= ord;
+                max_rows = max_rows.max(rows.len());
+                if matched_right.len() < rows.len() {
+                    matched_right.resize(rows.len(), false);
+                }
+                let mut any = false;
+                for (k, (rowid, vals)) in rows.iter().enumerate() {
+                    let mut cand = combo.clone();
+                    cand.push(Frame {
+                        cursor: it.cursor,
+                        rowid: *rowid,
+                        vals: Some(vals.clone()),
+                    });
+                    let mut ok = true;
+                    if !ons.is_empty() {
+                        let mut cx = outer.with_frames(&cand);
+                        for t in &ons {
+                            if self.expr(t, &mut cx)?.truth() != Some(true) {
+                                ok = false;
+                                break;
+                            }
+                        }
+                    }
+                    if ok {
+                        any = true;
+                        if let Some(m) = matched_right.get_mut(k) {
+                            *m = true;
+                        }
+                        next.push(cand);
+                    }
+                }
+                if !any && outer_join {
+                    let mut cand = combo.clone();
+                    cand.push(Frame {
+                        cursor: it.cursor,
+                        rowid: 0,
+                        vals: None,
+                    });
+                    next.push(cand);
+                }
+                self.spend(rows.len() as u64)?;
+            }
+            if right_join {
+                // Unmatched rows of the right table, with NULL rows for everything before.
+                let rows = match &fixed {
+                    Some((r, _)) => r.clone(),
+                    None => {
+                        return Err(unsupported("RIGHT JOIN of a table-valued function"));
+                    }
+                };
+                for (k, (rowid, vals)) in rows.iter().enumerate() {
+                    if matched_right.get(k).copied().unwrap_or(false) {
+                        continue;
+                    }
+                    let mut cand: Vec<Frame> = prev_cursors
+                        .iter()
+                        .map(|&c| Frame {
+                            cursor: c,
+                            rowid: 0,
+                            vals: None,
+                        })
+                        .collect();
+                    cand.push(Frame {
+                        cursor: it.cursor,
+                        rowid: *rowid,
+                        vals: Some(vals.clone()),
+                    });
+                    next.push(cand);
+                }
+            }
+            if max_rows > 1 {
+                multi += 1;
+            }
+            prev_cursors.push(it.cursor);
+            combos = next;
+        }
+        if multi > 1 {
+            ordered = false;
+        }
+        let mut out = Vec::new();
+        for c in combos {
+            let mut cx = outer.with_frames(&c);
+            let mut ok = true;
+            for t in &filters {
+                if self.expr(t, &mut cx)?.truth() != Some(true) {
+                    ok = false;
+                    break;
+                }
+            }
+            if ok {
+                out.push(c);
+            }
+        }
+        Ok((out, ordered))
+    }
+
+    /// The rows of one FROM item (and whether their order is certain).
+    fn item_rows(&self, it: &SrcItem, cx: &Cx) -> Result<(Vec<SrcRow>, bool), Error> {
+        if it.is_recursive {
+            let b = self.recursive.borrow();
+            return Ok((b.get(&it.cursor).cloned().unwrap_or_default(), true));
+        }
+        if let Some(sub) = &it.subquery {
+            if is_recursive_cte(sub) {
+                let r = self.recursive_cte(sub, cx)?;
+                return Ok((
+                    r.rows.into_iter().map(|row| (0, Rc::new(row))).collect(),
+                    r.ordered,
+                ));
+            }
+            let r = self.select_in(sub, cx)?;
+            return Ok((
+                r.rows.into_iter().map(|row| (0, Rc::new(row))).collect(),
+                r.ordered,
+            ));
+        }
+        let Some(t) = it.tab.and_then(|id| self.tab(id)) else {
+            return Err(unsupported("a FROM term without a table"));
+        };
+        let name = it.name.clone().unwrap_or_default();
+        let schema = self.src.schema();
+        let is_master = t.tnum == 1;
+        if !is_master && schema.find_table(&name).is_none() {
+            // An eponymous table-valued function.
+            return Err(unsupported(format!(
+                "the table-valued function {name} in a view read by a module"
+            )));
+        }
+        match &t.kind {
+            TabKind::Ordinary => {
+                let rows = self.ordinary_rows(t)?;
+                Ok(((*rows).clone(), t.indexes.iter().all(|x| t.without_rowid && x.idx_type == crate::schema::IDX_PK)))
+            }
+            TabKind::Virtual { module, args } => {
+                let rows = self.vtab_rows(t, module, args)?;
+                Ok((rows, true))
+            }
+            _ => Err(unsupported("a FROM term of an unexpected kind")),
+        }
+    }
+
+    fn ordinary_rows(&self, t: &Table) -> Result<Rc<Vec<SrcRow>>, Error> {
+        let key = format!("{}\u{0}{}", t.tnum, t.name);
+        if let Some(r) = self.table_cache.borrow().get(&key) {
+            return Ok(r.clone());
+        }
+        if t.cols.iter().any(|c| c.generated == 2) {
+            return Err(unsupported(format!(
+                "the VIRTUAL generated column of {}",
+                t.name
+            )));
+        }
+        let raw = self.src.table_rows(t)?;
+        self.spend(raw.len() as u64)?;
+        let rows: Vec<SrcRow> = raw
+            .into_iter()
+            .map(|(rowid, vals)| (rowid, Rc::new(vals.iter().map(V::from_value).collect())))
+            .collect();
+        let rows = Rc::new(rows);
+        self.table_cache.borrow_mut().insert(key, rows.clone());
+        Ok(rows)
+    }
+
+    /// Full scans of the virtual tables whose rows live in shadow tables.
+    fn vtab_rows(&self, t: &Table, module: &str, args: &[String]) -> Result<Vec<SrcRow>, Error> {
+        let m = module.to_ascii_lowercase();
+        match m.as_str() {
+            "fts3" | "fts4" => self.fts3_rows(t, args),
+            "fts5" => self.fts5_rows(t, args),
+            "fts3tokenize" => Ok(Vec::new()),
+            _ => Err(unsupported(format!(
+                "rows of a {module} virtual table in a view read by a module"
+            ))),
+        }
+    }
+
+    /// fts3/fts4 full scan: `%_content` in docid order (contentless tables give NULLs,
+    /// `content=` tables read the named table).
+    fn fts3_rows(&self, t: &Table, args: &[String]) -> Result<Vec<SrcRow>, Error> {
+        let mut content: Option<String> = None;
+        let mut lang: Option<String> = None;
+        for a in args {
+            if let Some((k, v)) = a.split_once('=') {
+                let k = k.trim();
+                let v = crate::schema::dequote(v.trim());
+                if k.eq_ignore_ascii_case("content") {
+                    content = Some(v);
+                } else if k.eq_ignore_ascii_case("languageid") {
+                    lang = Some(v);
+                }
+            }
+        }
+        let user_cols: Vec<&Column> = t.cols.iter().filter(|c| !c.hidden).collect();
+        let ncols = t.cols.len();
+        let schema = self.src.schema();
+        let make = |rowid: i64, vals: Vec<V>| -> SrcRow {
+            let mut row = vec![V::Null; ncols];
+            for (i, v) in vals.into_iter().enumerate() {
+                if let Some(slot) = row.get_mut(i) {
+                    *slot = v;
+                }
+            }
+            // Hidden columns: the table-named column, docid, [__langid].
+            for (i, c) in t.cols.iter().enumerate() {
+                if c.hidden
+                    && crate::schema::stricmp(&c.name, "docid")
+                    && let Some(slot) = row.get_mut(i)
+                {
+                    *slot = V::Int(rowid);
+                }
+            }
+            (rowid, Rc::new(row))
+        };
+        match content.as_deref() {
+            Some("") => Err(unsupported("rows of a contentless fts4 table")),
+            Some(name) => {
+                let Some(ct) = schema.find_table(name) else {
+                    return Err(runtime(format!("no such table: main.{name}")));
+                };
+                if !matches!(ct.kind, TabKind::Ordinary) {
+                    return Err(unsupported("an fts4 content= view or virtual table"));
+                }
+                let rows = self.ordinary_rows(ct)?;
+                let mut out = Vec::new();
+                for (rowid, vals) in rows.iter() {
+                    let mut v = Vec::new();
+                    for c in &user_cols {
+                        let i = ct.col_index(&c.name);
+                        v.push(i.and_then(|i| vals.get(i).cloned()).unwrap_or(V::Null));
+                    }
+                    out.push(make(*rowid, v));
+                }
+                let _ = lang;
+                Ok(out)
+            }
+            None => {
+                let cname = format!("{}_content", t.name);
+                let Some(ct) = schema.find_table(&cname) else {
+                    return Err(runtime(format!("no such table: main.{cname}")));
+                };
+                let rows = self.ordinary_rows(ct)?;
+                let mut out = Vec::new();
+                for (rowid, vals) in rows.iter() {
+                    // docid, c0.., [langid]
+                    let v: Vec<V> = (0..user_cols.len())
+                        .map(|i| vals.get(i + 1).cloned().unwrap_or(V::Null))
+                        .collect();
+                    out.push(make(*rowid, v));
+                }
+                Ok(out)
+            }
+        }
+    }
+
+    /// fts5 full scan: `%_content` in rowid order.
+    fn fts5_rows(&self, t: &Table, args: &[String]) -> Result<Vec<SrcRow>, Error> {
+        for a in args {
+            if let Some((k, _)) = a.split_once('=')
+                && k.trim().eq_ignore_ascii_case("content")
+            {
+                return Err(unsupported("rows of an fts5 table with content="));
+            }
+        }
+        let schema = self.src.schema();
+        let cname = format!("{}_content", t.name);
+        let Some(ct) = schema.find_table(&cname) else {
+            return Err(runtime(format!("no such table: main.{cname}")));
+        };
+        let user: Vec<usize> = t
+            .cols
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| !c.hidden)
+            .map(|(i, _)| i)
+            .collect();
+        let rows = self.ordinary_rows(ct)?;
+        let mut out = Vec::new();
+        for (rowid, vals) in rows.iter() {
+            let mut row = vec![V::Null; t.cols.len()];
+            for (k, &i) in user.iter().enumerate() {
+                if let Some(slot) = row.get_mut(i) {
+                    *slot = vals.get(k + 1).cloned().unwrap_or(V::Null);
+                }
+            }
+            out.push((*rowid, Rc::new(row)));
+        }
+        Ok(out)
+    }
+
+    /// `generateWithRecursiveQuery`.
+    fn recursive_cte(&self, s: &Select, outer: &Cx) -> Result<Rows, Error> {
+        // The recursive terms are the rightmost SELECTs with SF_RECURSIVE.
+        let mut rec: Vec<&Select> = Vec::new();
+        let mut p = Some(s);
+        let mut setup: Option<&Select> = None;
+        while let Some(x) = p {
+            if x.flags & sf::RECURSIVE != 0 {
+                rec.push(x);
+                p = x.prior.as_deref();
+            } else {
+                setup = Some(x);
+                break;
+            }
+        }
+        rec.reverse();
+        let Some(setup) = setup else {
+            return Err(unsupported("a recursive CTE without a setup SELECT"));
+        };
+        let distinct = s.op == tk::UNION;
+        let ncol = s.elist.len();
+        let colls = self.compound_colls(s, ncol);
+        let rec_cursor = rec
+            .first()
+            .and_then(|r| r.src.iter().find(|i| i.is_recursive))
+            .map(|i| i.cursor)
+            .unwrap_or(-1);
+        let setup_rows = self.select_in(setup, outer)?;
+        let cmp_row = |a: &Vec<V>, b: &Vec<V>| -> bool {
+            a.iter().zip(b.iter()).enumerate().all(|(i, (x, y))| {
+                mem_compare(x, y, colls.get(i).copied().unwrap_or(Coll::Binary))
+                    == Ordering::Equal
+            })
+        };
+        let mut seen: Vec<Vec<V>> = Vec::new();
+        let mut queue: std::collections::VecDeque<Vec<V>> = std::collections::VecDeque::new();
+        let mut push = |row: Vec<V>, queue: &mut std::collections::VecDeque<Vec<V>>| {
+            if distinct {
+                if seen.iter().any(|x| cmp_row(x, &row)) {
+                    return;
+                }
+                seen.push(row.clone());
+            }
+            queue.push_back(row);
+        };
+        let mut ordered = setup_rows.ordered;
+        for r in setup_rows.rows {
+            push(r, &mut queue);
+        }
+        // LIMIT / OFFSET count output rows.
+        let mut cx = outer.with_frames(&[]);
+        let limit = match &s.limit {
+            Some(l) => Some(self.expr(l, &mut cx)?.as_int()),
+            None => None,
+        };
+        let mut offset = match &s.offset {
+            Some(o) => self.expr(o, &mut cx)?.as_int().max(0),
+            None => 0,
+        };
+        if s.order_by.is_some() {
+            return Err(unsupported("a recursive CTE with ORDER BY (a priority queue)"));
+        }
+        let mut out: Vec<Vec<V>> = Vec::new();
+        while let Some(row) = queue.pop_front() {
+            if limit.is_some_and(|l| l >= 0 && out.len() as i64 >= l) {
+                break;
+            }
+            self.spend(1)?;
+            if offset > 0 {
+                offset -= 1;
+            } else {
+                out.push(row.clone());
+            }
+            if limit.is_some_and(|l| l >= 0 && out.len() as i64 >= l) {
+                break;
+            }
+            let prev = self
+                .recursive
+                .borrow_mut()
+                .insert(rec_cursor, vec![(0, Rc::new(row))]);
+            let mut produced: Vec<Vec<V>> = Vec::new();
+            for r in &rec {
+                let rr = self.select_core(r, outer, false);
+                match rr {
+                    Ok(rows) => {
+                        ordered &= rows.ordered;
+                        produced.extend(rows.rows);
+                    }
+                    Err(e) => {
+                        restore(&self.recursive, rec_cursor, prev);
+                        return Err(e);
+                    }
+                }
+            }
+            restore(&self.recursive, rec_cursor, prev);
+            for r in produced {
+                push(r, &mut queue);
+            }
+        }
+        Ok(Rows { rows: out, ordered })
+    }
+
+    // ------------------------------------------------------------------ GROUP BY
+
+    fn group(
+        &self,
+        s: &Select,
+        outer: &Cx,
+        combos: Vec<Vec<Frame>>,
+        ordered: &mut bool,
+    ) -> Result<Vec<Group>, Error> {
+        // min()/max() aggregates decide which row bare columns read (updateAccumulator's
+        // "magnet" register): the last such function in AggInfo order.
+        let mut aggs: Vec<&Expr> = Vec::new();
+        for it in &s.elist {
+            collect_aggs(&it.expr, &mut aggs);
+        }
+        for t in s.order_by.iter().flatten() {
+            collect_aggs(&t.expr, &mut aggs);
+        }
+        if let Some(h) = &s.having {
+            collect_aggs(h, &mut aggs);
+        }
+        let magnet = aggs
+            .iter()
+            .rev()
+            .find(|e| {
+                let n = e.token.to_ascii_lowercase();
+                (n == "min" || n == "max") && e.list.as_ref().is_some_and(|l| l.len() == 1)
+            })
+            .copied();
+        let mut groups: Vec<(Vec<V>, Vec<Vec<Frame>>)> = Vec::new();
+        match &s.group_by {
+            Some(gb) => {
+                let colls: Vec<Coll> = gb
+                    .iter()
+                    .map(|it| Coll::from_name(self.expr_coll(&it.expr).as_deref()))
+                    .collect();
+                let mut keyed: Vec<(Vec<V>, Vec<Frame>)> = Vec::new();
+                for c in combos {
+                    let mut cx = outer.with_frames(&c);
+                    let mut k = Vec::new();
+                    for it in gb {
+                        k.push(self.expr(&it.expr, &mut cx)?);
+                    }
+                    keyed.push((k, c));
+                }
+                let cmp = |a: &Vec<V>, b: &Vec<V>| -> Ordering {
+                    for (i, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+                        let c = mem_compare(x, y, colls.get(i).copied().unwrap_or(Coll::Binary));
+                        if c != Ordering::Equal {
+                            return c;
+                        }
+                    }
+                    Ordering::Equal
+                };
+                // The sorter: groups in key order, rows of a group in input order.
+                keyed.sort_by(|a, b| cmp(&a.0, &b.0));
+                for (k, c) in keyed {
+                    match groups.last_mut() {
+                        Some((gk, rows)) if cmp(gk, &k) == Ordering::Equal => rows.push(c),
+                        _ => groups.push((k, vec![c])),
+                    }
+                }
+            }
+            None => groups.push((Vec::new(), combos)),
+        }
+        let mut out = Vec::new();
+        for (_, rows) in groups {
+            let rep = match magnet {
+                Some(m) => self.magnet_row(m, outer, &rows)?,
+                None => rows.last().cloned(),
+            };
+            let rep = rep.unwrap_or_else(|| null_frames(s));
+            if !*ordered && rows.len() > 1 {
+                // Bare columns and order-sensitive aggregates read rows in input order.
+                let sensitive = s.elist.iter().any(|it| has_bare_column(&it.expr, s))
+                    || aggs.iter().any(|e| order_sensitive(e));
+                if sensitive {
+                    self.mark_uncertain(
+                        "a bare column or order-sensitive aggregate over rows in planner order",
+                    );
+                }
+            }
+            out.push(Group { rows, rep });
+        }
+        if s.group_by.is_some() {
+            *ordered = true;
+        }
+        Ok(out)
+    }
+
+    /// The row where `min(x)`/`max(x)` last took a new best value (the first row when every
+    /// value is NULL).
+    fn magnet_row(
+        &self,
+        m: &Expr,
+        outer: &Cx,
+        rows: &[Vec<Frame>],
+    ) -> Result<Option<Vec<Frame>>, Error> {
+        let is_max = m.token.eq_ignore_ascii_case("max");
+        let Some(arg) = m.list.as_ref().and_then(|l| l.first()) else {
+            return Ok(rows.last().cloned());
+        };
+        let coll = Coll::from_name(self.expr_coll(arg).as_deref());
+        let mut best: Option<V> = None;
+        let mut rep: Option<Vec<Frame>> = None;
+        for r in rows {
+            let mut cx = outer.with_frames(r);
+            if let Some(f) = m.win.as_ref().and_then(|w| w.filter.as_deref())
+                && self.expr(f, &mut cx)?.truth() != Some(true)
+            {
+                continue;
+            }
+            let v = self.expr(arg, &mut cx)?;
+            let take = match (&best, v.is_null()) {
+                (None, _) => true,
+                (Some(_), true) => false,
+                (Some(b), false) => {
+                    if b.is_null() {
+                        true
+                    } else {
+                        let c = mem_compare(b, &v, coll);
+                        (is_max && c == Ordering::Less) || (!is_max && c == Ordering::Greater)
+                    }
+                }
+            };
+            if take {
+                if !v.is_null() || best.is_none() {
+                    best = Some(v);
+                }
+                rep = Some(r.clone());
+            }
+        }
+        Ok(rep.or_else(|| rows.last().cloned()))
+    }
+
+    // ------------------------------------------------------------------ windows
+
+    /// Compute every window function of the SELECT for every base row; returns the output
+    /// order of the rows.
+    fn windows(
+        &self,
+        exprs: &[&Expr],
+        base: &[(Vec<Frame>, Option<Rc<Group>>)],
+        outer: &Cx,
+        wins: &mut [Option<Rc<HashMap<usize, V>>>],
+        ordered: &mut bool,
+    ) -> Result<Vec<usize>, Error> {
+        let mut maps: Vec<HashMap<usize, V>> = vec![HashMap::new(); base.len()];
+        let mut last_order: Vec<usize> = (0..base.len()).collect();
+        let mut defs: Vec<String> = Vec::new();
+        for e in exprs {
+            let Some(w) = e.win.as_deref() else { continue };
+            let def = format!("{:?}{:?}", w.partition, w.order_by);
+            if !defs.contains(&def) {
+                defs.push(def);
+            }
+            let order = self.window_one(e, w, base, outer, &mut maps, ordered)?;
+            last_order = order;
+        }
+        if defs.len() > 1 {
+            *ordered = false;
+        }
+        for (slot, m) in wins.iter_mut().zip(maps) {
+            *slot = Some(Rc::new(m));
+        }
+        Ok(last_order)
+    }
+
+    fn base_cx(&self, outer: &Cx, b: &(Vec<Frame>, Option<Rc<Group>>)) -> Cx {
+        let mut cx = outer.with_frames(&b.0);
+        cx.group = b.1.clone();
+        cx
+    }
+
+    fn window_one(
+        &self,
+        e: &Expr,
+        w: &Window,
+        base: &[(Vec<Frame>, Option<Rc<Group>>)],
+        outer: &Cx,
+        maps: &mut [HashMap<usize, V>],
+        ordered: &mut bool,
+    ) -> Result<Vec<usize>, Error> {
+        let key = e as *const Expr as usize;
+        // Partition and order keys of each row.
+        let mut rows: Vec<(Vec<V>, Vec<V>, usize)> = Vec::new();
+        for (i, b) in base.iter().enumerate() {
+            let mut cx = self.base_cx(outer, b);
+            let mut pk = Vec::new();
+            for p in w.partition.iter().flatten() {
+                pk.push(self.expr(p, &mut cx)?);
+            }
+            let mut ok = Vec::new();
+            for o in w.order_by.iter().flatten() {
+                ok.push(self.expr(&o.expr, &mut cx)?);
+            }
+            rows.push((pk, ok, i));
+        }
+        let pcoll: Vec<Coll> = w
+            .partition
+            .iter()
+            .flatten()
+            .map(|p| Coll::from_name(self.expr_coll(p).as_deref()))
+            .collect();
+        let ospec: Vec<(Coll, bool, bool)> = w
+            .order_by
+            .iter()
+            .flatten()
+            .map(|o| {
+                (
+                    Coll::from_name(self.expr_coll(&o.expr).as_deref()),
+                    o.desc,
+                    nulls_first(o),
+                )
+            })
+            .collect();
+        let cmp_p = |a: &Vec<V>, b: &Vec<V>| -> Ordering {
+            for (i, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+                let c = mem_compare(x, y, pcoll.get(i).copied().unwrap_or(Coll::Binary));
+                if c != Ordering::Equal {
+                    return c;
+                }
+            }
+            Ordering::Equal
+        };
+        let cmp_o = |a: &Vec<V>, b: &Vec<V>| -> Ordering { sort_cmp(a, b, &ospec) };
+        rows.sort_by(|a, b| cmp_p(&a.0, &b.0).then_with(|| cmp_o(&a.1, &b.1)));
+        // Ties in (partition, order) between different rows: the planner's sort decides.
+        for pair in rows.windows(2) {
+            if let (Some(a), Some(b)) = (pair.first(), pair.get(1))
+                && cmp_p(&a.0, &b.0) == Ordering::Equal
+                && cmp_o(&a.1, &b.1) == Ordering::Equal
+            {
+                *ordered = false;
+                if window_order_sensitive(e) {
+                    self.mark_uncertain("a window function over rows the planner orders");
+                }
+            }
+        }
+        let order: Vec<usize> = rows.iter().map(|r| r.2).collect();
+        // Partitions.
+        let mut start = 0;
+        while start < rows.len() {
+            let mut end = start + 1;
+            while end < rows.len()
+                && rows
+                    .get(start)
+                    .zip(rows.get(end))
+                    .is_some_and(|(a, b)| cmp_p(&a.0, &b.0) == Ordering::Equal)
+            {
+                end += 1;
+            }
+            let part: Vec<&(Vec<V>, Vec<V>, usize)> = rows.get(start..end).unwrap_or_default().iter().collect();
+            let vals = self.window_partition(e, w, &part, base, outer, &cmp_o)?;
+            for (r, v) in part.iter().zip(vals) {
+                if let Some(m) = maps.get_mut(r.2) {
+                    m.insert(key, v);
+                }
+            }
+            start = end;
+        }
+        Ok(order)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn window_partition(
+        &self,
+        e: &Expr,
+        w: &Window,
+        part: &[&(Vec<V>, Vec<V>, usize)],
+        base: &[(Vec<Frame>, Option<Rc<Group>>)],
+        outer: &Cx,
+        cmp_o: &dyn Fn(&Vec<V>, &Vec<V>) -> Ordering,
+    ) -> Result<Vec<V>, Error> {
+        let n = part.len();
+        let name = e.token.to_ascii_lowercase();
+        let args = e.list.as_deref().unwrap_or_default();
+        let cx_of = |k: usize| -> Option<Cx> {
+            part.get(k)
+                .and_then(|r| base.get(r.2))
+                .map(|b| self.base_cx(outer, b))
+        };
+        // Peer groups (rows with equal ORDER BY keys).
+        let peer_start = |k: usize| -> usize {
+            let mut s = k;
+            while s > 0
+                && part
+                    .get(s - 1)
+                    .zip(part.get(k))
+                    .is_some_and(|(a, b)| cmp_o(&a.1, &b.1) == Ordering::Equal)
+            {
+                s -= 1;
+            }
+            s
+        };
+        let peer_end = |k: usize| -> usize {
+            let mut s = k + 1;
+            while s < n
+                && part
+                    .get(s)
+                    .zip(part.get(k))
+                    .is_some_and(|(a, b)| cmp_o(&a.1, &b.1) == Ordering::Equal)
+            {
+                s += 1;
+            }
+            s
+        };
+        let has_order = w.order_by.as_ref().is_some_and(|o| !o.is_empty());
+        let mut out = Vec::with_capacity(n);
+        match name.as_str() {
+            "row_number" => {
+                for k in 0..n {
+                    out.push(V::Int(k as i64 + 1));
+                }
+                return Ok(out);
+            }
+            "rank" => {
+                for k in 0..n {
+                    out.push(V::Int(if has_order { peer_start(k) as i64 + 1 } else { 1 }));
+                }
+                return Ok(out);
+            }
+            "dense_rank" => {
+                let mut r = 0i64;
+                for k in 0..n {
+                    if k == 0 || (has_order && peer_start(k) == k) {
+                        r += 1;
+                    }
+                    out.push(V::Int(r.max(1)));
+                }
+                return Ok(out);
+            }
+            "percent_rank" => {
+                for k in 0..n {
+                    let rank = if has_order { peer_start(k) } else { 0 } as f64;
+                    out.push(V::Real(if n > 1 { rank / (n as f64 - 1.0) } else { 0.0 }));
+                }
+                return Ok(out);
+            }
+            "cume_dist" => {
+                for k in 0..n {
+                    let pe = if has_order { peer_end(k) } else { n };
+                    out.push(V::Real(pe as f64 / n as f64));
+                }
+                return Ok(out);
+            }
+            "ntile" => {
+                let Some(mut cx) = cx_of(0) else {
+                    return Ok(out);
+                };
+                let a = match args.first() {
+                    Some(a) => self.expr(a, &mut cx)?,
+                    None => V::Null,
+                };
+                let nb = match value::apply_affinity(a, value::numeric_affinity_code()) {
+                    V::Int(i) if i > 0 => i,
+                    _ => return Err(runtime("argument of ntile must be a positive integer")),
+                };
+                let nn = n as i64;
+                let size = nn / nb;
+                let large = nn % nb;
+                for k in 0..nn {
+                    let b = if size == 0 {
+                        k + 1
+                    } else if k < large * (size + 1) {
+                        k / (size + 1) + 1
+                    } else {
+                        large + (k - large * (size + 1)) / size + 1
+                    };
+                    out.push(V::Int(b));
+                }
+                return Ok(out);
+            }
+            "lag" | "lead" => {
+                for k in 0..n {
+                    let Some(mut cx) = cx_of(k) else {
+                        out.push(V::Null);
+                        continue;
+                    };
+                    let off = match args.get(1) {
+                        Some(o) => self.expr(o, &mut cx)?.as_int(),
+                        None => 1,
+                    };
+                    let target = if name == "lag" {
+                        k as i64 - off
+                    } else {
+                        k as i64 + off
+                    };
+                    if target >= 0 && (target as usize) < n {
+                        let Some(mut tcx) = cx_of(target as usize) else {
+                            out.push(V::Null);
+                            continue;
+                        };
+                        out.push(match args.first() {
+                            Some(a) => self.expr(a, &mut tcx)?,
+                            None => V::Null,
+                        });
+                    } else {
+                        out.push(match args.get(2) {
+                            Some(d) => self.expr(d, &mut cx)?,
+                            None => V::Null,
+                        });
+                    }
+                }
+                return Ok(out);
+            }
+            _ => {}
+        }
+        // Frame-based functions (aggregates, first_value, last_value, nth_value).
+        for k in 0..n {
+            let frame = self.frame_rows(w, k, part, base, outer, has_order, &peer_start, &peer_end)?;
+            let mut fcx: Vec<Cx> = Vec::new();
+            for &j in &frame {
+                if let Some(c) = cx_of(j) {
+                    fcx.push(c);
+                }
+            }
+            let v = match name.as_str() {
+                "first_value" | "last_value" | "nth_value" => {
+                    let idx = if name == "first_value" {
+                        Some(0usize)
+                    } else if name == "last_value" {
+                        fcx.len().checked_sub(1)
+                    } else {
+                        let Some(mut cx) = cx_of(k) else {
+                            return Ok(out);
+                        };
+                        let nv = match args.get(1) {
+                            Some(a) => self.expr(a, &mut cx)?,
+                            None => V::Null,
+                        };
+                        let nv = match nv {
+                            V::Int(i) => i,
+                            V::Real(r) if r.fract() == 0.0 => r as i64,
+                            _ => -1,
+                        };
+                        if nv <= 0 {
+                            return Err(runtime(
+                                "second argument to nth_value must be a positive integer",
+                            ));
+                        }
+                        Some(nv as usize - 1)
+                    };
+                    match idx.and_then(|i| fcx.get_mut(i)) {
+                        Some(cx) => match args.first() {
+                            Some(a) => self.expr(a, cx)?,
+                            None => V::Null,
+                        },
+                        None => V::Null,
+                    }
+                }
+                _ => self.aggregate_over(e, &mut fcx)?,
+            };
+            out.push(v);
+        }
+        Ok(out)
+    }
+
+    /// Indexes (in the partition) of the frame of row `k`.
+    #[allow(clippy::too_many_arguments)]
+    fn frame_rows(
+        &self,
+        w: &Window,
+        k: usize,
+        part: &[&(Vec<V>, Vec<V>, usize)],
+        base: &[(Vec<Frame>, Option<Rc<Group>>)],
+        outer: &Cx,
+        has_order: bool,
+        peer_start: &dyn Fn(usize) -> usize,
+        peer_end: &dyn Fn(usize) -> usize,
+    ) -> Result<Vec<usize>, Error> {
+        let n = part.len();
+        if w.implicit_frame || w.frame_type == 0 || w.frame_type == tk::FILTER {
+            // RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW (all rows without ORDER BY).
+            let end = if has_order { peer_end(k) } else { n };
+            return Ok((0..end).collect());
+        }
+        let cx0 = || -> Cx {
+            part.get(k)
+                .and_then(|r| base.get(r.2))
+                .map(|b| self.base_cx(outer, b))
+                .unwrap_or_default()
+        };
+        let offset = |e: &Option<Box<Expr>>, start: bool| -> Result<Option<V>, Error> {
+            match e {
+                Some(x) => {
+                    let mut cx = cx0();
+                    let v = self.expr(x, &mut cx)?;
+                    let bad = match &v {
+                        V::Int(i) => *i < 0,
+                        V::Real(r) => *r < 0.0 || w.frame_type == tk::ROWS && r.fract() != 0.0,
+                        _ => true,
+                    };
+                    if bad {
+                        return Err(runtime(if start {
+                            if w.frame_type == tk::RANGE {
+                                "frame starting offset must be a non-negative number"
+                            } else {
+                                "frame starting offset must be a non-negative integer"
+                            }
+                        } else if w.frame_type == tk::RANGE {
+                            "frame ending offset must be a non-negative number"
+                        } else {
+                            "frame ending offset must be a non-negative integer"
+                        }));
+                    }
+                    Ok(Some(v))
+                }
+                None => Ok(None),
+            }
+        };
+        let s_off = offset(&w.start, true)?;
+        let e_off = offset(&w.end, false)?;
+        let (st, en) = (w.e_start, w.e_end);
+        let mut lo: i64;
+        let mut hi: i64;
+        match w.frame_type {
+            tk::ROWS => {
+                lo = match st {
+                    tk::UNBOUNDED => 0,
+                    tk::CURRENT => k as i64,
+                    tk::PRECEDING => k as i64 - s_off.as_ref().map(V::as_int).unwrap_or(0),
+                    _ => k as i64 + s_off.as_ref().map(V::as_int).unwrap_or(0),
+                };
+                hi = match en {
+                    tk::UNBOUNDED => n as i64 - 1,
+                    tk::CURRENT => k as i64,
+                    tk::PRECEDING => k as i64 - e_off.as_ref().map(V::as_int).unwrap_or(0),
+                    _ => k as i64 + e_off.as_ref().map(V::as_int).unwrap_or(0),
+                };
+            }
+            tk::GROUPS => {
+                // Peer-group indexes.
+                let mut gid = vec![0i64; n];
+                let mut g = 0i64;
+                for (j, slot) in gid.iter_mut().enumerate() {
+                    if j > 0 && peer_start(j) == j {
+                        g += 1;
+                    }
+                    *slot = g;
+                }
+                let cur = gid.get(k).copied().unwrap_or(0);
+                let glo = match st {
+                    tk::UNBOUNDED => i64::MIN,
+                    tk::CURRENT => cur,
+                    tk::PRECEDING => cur - s_off.as_ref().map(V::as_int).unwrap_or(0),
+                    _ => cur + s_off.as_ref().map(V::as_int).unwrap_or(0),
+                };
+                let ghi = match en {
+                    tk::UNBOUNDED => i64::MAX,
+                    tk::CURRENT => cur,
+                    tk::PRECEDING => cur - e_off.as_ref().map(V::as_int).unwrap_or(0),
+                    _ => cur + e_off.as_ref().map(V::as_int).unwrap_or(0),
+                };
+                lo = gid.iter().position(|&x| x >= glo).map(|p| p as i64).unwrap_or(n as i64);
+                hi = gid.iter().rposition(|&x| x <= ghi).map(|p| p as i64).unwrap_or(-1);
+            }
+            _ => {
+                // RANGE
+                let numeric_offset = st == tk::PRECEDING
+                    || st == tk::FOLLOWING
+                    || en == tk::PRECEDING
+                    || en == tk::FOLLOWING;
+                if numeric_offset {
+                    let desc = w
+                        .order_by
+                        .as_ref()
+                        .and_then(|o| o.first())
+                        .is_some_and(|o| o.desc);
+                    let key = |j: usize| -> V {
+                        part.get(j)
+                            .and_then(|r| r.1.first().cloned())
+                            .unwrap_or(V::Null)
+                    };
+                    let cur = key(k);
+                    let bound = |kind: u8, off: &Option<V>| -> Option<V> {
+                        let o = off.clone().unwrap_or(V::Int(0));
+                        let towards_lower = (kind == tk::PRECEDING) != desc;
+                        if cur.is_null() {
+                            return None;
+                        }
+                        Some(if towards_lower {
+                            value::arith(b'-', &cur, &o)
+                        } else {
+                            value::arith(b'+', &cur, &o)
+                        })
+                    };
+                    let in_lo = |j: usize| -> bool {
+                        let x = key(j);
+                        match st {
+                            tk::UNBOUNDED => true,
+                            tk::CURRENT => peer_start(k) <= j,
+                            _ => match bound(st, &s_off) {
+                                None => x.is_null(),
+                                Some(b) => {
+                                    if x.is_null() {
+                                        return false;
+                                    }
+                                    let c = mem_compare(&x, &b, Coll::Binary);
+                                    if desc { c != Ordering::Greater } else { c != Ordering::Less }
+                                }
+                            },
+                        }
+                    };
+                    let in_hi = |j: usize| -> bool {
+                        let x = key(j);
+                        match en {
+                            tk::UNBOUNDED => true,
+                            tk::CURRENT => j < peer_end(k),
+                            _ => match bound(en, &e_off) {
+                                None => x.is_null(),
+                                Some(b) => {
+                                    if x.is_null() {
+                                        return false;
+                                    }
+                                    let c = mem_compare(&x, &b, Coll::Binary);
+                                    if desc { c != Ordering::Less } else { c != Ordering::Greater }
+                                }
+                            },
+                        }
+                    };
+                    let v: Vec<usize> = (0..n).filter(|&j| in_lo(j) && in_hi(j)).collect();
+                    return Ok(self.exclude(w, k, v, peer_start, peer_end));
+                }
+                lo = match st {
+                    tk::UNBOUNDED => 0,
+                    _ => {
+                        if has_order {
+                            peer_start(k) as i64
+                        } else {
+                            0
+                        }
+                    }
+                };
+                hi = match en {
+                    tk::UNBOUNDED => n as i64 - 1,
+                    _ => {
+                        if has_order {
+                            peer_end(k) as i64 - 1
+                        } else {
+                            n as i64 - 1
+                        }
+                    }
+                };
+            }
+        }
+        lo = lo.max(0);
+        hi = hi.min(n as i64 - 1);
+        let v: Vec<usize> = if lo <= hi {
+            (lo as usize..=hi as usize).collect()
+        } else {
+            Vec::new()
+        };
+        Ok(self.exclude(w, k, v, peer_start, peer_end))
+    }
+
+    fn exclude(
+        &self,
+        w: &Window,
+        k: usize,
+        v: Vec<usize>,
+        peer_start: &dyn Fn(usize) -> usize,
+        peer_end: &dyn Fn(usize) -> usize,
+    ) -> Vec<usize> {
+        match w.e_exclude {
+            tk::CURRENT => v.into_iter().filter(|&j| j != k).collect(),
+            tk::GROUP => {
+                let (a, b) = (peer_start(k), peer_end(k));
+                v.into_iter().filter(|&j| j < a || j >= b).collect()
+            }
+            tk::TIES => {
+                let (a, b) = (peer_start(k), peer_end(k));
+                v.into_iter().filter(|&j| j == k || j < a || j >= b).collect()
+            }
+            _ => v,
+        }
+    }
+
+    // ------------------------------------------------------------------ expressions
+
+    fn lookup(&self, cx: &Cx, cursor: i32, icol: i32) -> Result<V, Error> {
+        for f in cx.frames.iter().rev() {
+            if f.cursor == cursor {
+                let Some(vals) = &f.vals else {
+                    return Ok(V::Null);
+                };
+                if icol < 0 {
+                    return Ok(V::Int(f.rowid));
+                }
+                return Ok(usize::try_from(icol)
+                    .ok()
+                    .and_then(|i| vals.get(i))
+                    .cloned()
+                    .unwrap_or(V::Null));
+            }
+        }
+        Err(unsupported(format!("a column of cursor {cursor} out of scope")))
+    }
+
+    /// Evaluate an expression.
+    fn expr(&self, e: &Expr, cx: &mut Cx) -> Result<V, Error> {
+        match e.op {
+            tk::INTEGER => Ok(int_literal(e)),
+            tk::FLOAT => Ok(V::Real(value::atof(e.token.as_bytes()).1)),
+            tk::STRING => Ok(V::Text(crate::text::to_go_bytes(&e.token).into_owned())),
+            tk::BLOB => {
+                let hex = e.token.get(2..e.token.len().saturating_sub(1)).unwrap_or("");
+                Ok(V::Blob(func::unhex_bytes(hex.as_bytes()).unwrap_or_default()))
+            }
+            tk::NULL => Ok(V::Null),
+            tk::TRUEFALSE => Ok(V::Int(i64::from(e.token.eq_ignore_ascii_case("true")))),
+            tk::COLUMN => {
+                let Some(c) = e.col else {
+                    return Err(unsupported("an unresolved column"));
+                };
+                self.lookup(cx, c.cursor, c.icol)
+            }
+            tk::COLLATE_E | tk::UPLUS => match &e.left {
+                Some(l) => self.expr(l, cx),
+                None => Ok(V::Null),
+            },
+            tk::UMINUS => {
+                let v = match &e.left {
+                    Some(l) => {
+                        if l.op == tk::INTEGER {
+                            // -9223372036854775808 is an integer literal.
+                            if let Ok(i) = format!("-{}", l.token).parse::<i64>() {
+                                return Ok(V::Int(i));
+                            }
+                        }
+                        self.expr(l, cx)?
+                    }
+                    None => V::Null,
+                };
+                Ok(value::arith(b'-', &V::Int(0), &v))
+            }
+            tk::BITNOT => {
+                let v = self.operand(&e.left, cx)?;
+                Ok(if v.is_null() { V::Null } else { V::Int(!v.as_int()) })
+            }
+            tk::NOT => {
+                let v = self.operand(&e.left, cx)?;
+                Ok(match v.truth() {
+                    None => V::Null,
+                    Some(b) => V::Int(i64::from(!b)),
+                })
+            }
+            tk::ISNULL | tk::NOTNULL => {
+                let v = self.operand(&e.left, cx)?;
+                Ok(V::Int(i64::from(v.is_null() == (e.op == tk::ISNULL))))
+            }
+            tk::AND | tk::OR => {
+                let a = self.operand(&e.left, cx)?.truth();
+                if e.op == tk::AND && a == Some(false) {
+                    return Ok(V::Int(0));
+                }
+                if e.op == tk::OR && a == Some(true) {
+                    return Ok(V::Int(1));
+                }
+                let b = self.operand(&e.right, cx)?.truth();
+                Ok(match (e.op, a, b) {
+                    (tk::AND, _, Some(false)) => V::Int(0),
+                    (tk::AND, Some(true), Some(true)) => V::Int(1),
+                    (tk::OR, _, Some(true)) => V::Int(1),
+                    (tk::OR, Some(false), Some(false)) => V::Int(0),
+                    _ => V::Null,
+                })
+            }
+            tk::PLUS | tk::MINUS | tk::STAR | tk::SLASH | tk::REM => {
+                let a = self.operand(&e.left, cx)?;
+                let b = self.operand(&e.right, cx)?;
+                let op = match e.op {
+                    tk::PLUS => b'+',
+                    tk::MINUS => b'-',
+                    tk::STAR => b'*',
+                    tk::SLASH => b'/',
+                    _ => b'%',
+                };
+                Ok(value::arith(op, &a, &b))
+            }
+            tk::CONCAT => {
+                let a = self.operand(&e.left, cx)?;
+                let b = self.operand(&e.right, cx)?;
+                match (a.as_text(), b.as_text()) {
+                    (Some(mut x), Some(y)) => {
+                        x.extend(y);
+                        func::check_size(x.len())?;
+                        Ok(V::Text(x))
+                    }
+                    _ => Ok(V::Null),
+                }
+            }
+            tk::BITAND | tk::BITOR | tk::LSHIFT | tk::RSHIFT => {
+                let a = self.operand(&e.left, cx)?;
+                let b = self.operand(&e.right, cx)?;
+                if a.is_null() || b.is_null() {
+                    return Ok(V::Null);
+                }
+                let (x, y) = (a.as_int(), b.as_int());
+                Ok(V::Int(match e.op {
+                    tk::BITAND => x & y,
+                    tk::BITOR => x | y,
+                    _ => {
+                        let (mut op, mut sh) = (e.op, y);
+                        if sh < 0 {
+                            op = if op == tk::LSHIFT { tk::RSHIFT } else { tk::LSHIFT };
+                            sh = if sh > -64 { -sh } else { 64 };
+                        }
+                        if sh >= 64 {
+                            if op == tk::LSHIFT || x >= 0 { 0 } else { -1 }
+                        } else if op == tk::LSHIFT {
+                            ((x as u64) << sh) as i64
+                        } else {
+                            x >> sh
+                        }
+                    }
+                }))
+            }
+            tk::EQ | tk::NE | tk::LT | tk::LE | tk::GT | tk::GE | tk::IS | tk::ISNOT => {
+                self.comparison(e, cx)
+            }
+            tk::TRUTH => {
+                let v = self.operand(&e.left, cx)?;
+                let want_true = e.right.as_ref().is_some_and(|r| {
+                    let r = skip_collate(r);
+                    r.token.eq_ignore_ascii_case("true")
+                });
+                let is = match v.truth() {
+                    None => false,
+                    Some(b) => b == want_true,
+                };
+                Ok(V::Int(i64::from(if e.op2 == tk::IS { is } else { !is })))
+            }
+            tk::BETWEEN_E => {
+                let list = e.list.as_deref().unwrap_or_default();
+                let (Some(a), Some(b), Some(x)) = (list.first(), list.get(1), e.left.as_deref())
+                else {
+                    return Ok(V::Null);
+                };
+                if x.op == tk::VECTOR {
+                    return Err(unsupported("a row value BETWEEN"));
+                }
+                let xv = self.expr(x, cx)?;
+                let av = self.expr(a, cx)?;
+                let ge = self.compare_values(x, a, &xv, &av, |o| o != Ordering::Less);
+                if ge == Some(false) {
+                    return Ok(V::Int(0));
+                }
+                let bv = self.expr(b, cx)?;
+                let le = self.compare_values(x, b, &xv, &bv, |o| o != Ordering::Greater);
+                Ok(match (ge, le) {
+                    (_, Some(false)) => V::Int(0),
+                    (Some(true), Some(true)) => V::Int(1),
+                    _ => V::Null,
+                })
+            }
+            tk::IN_E => self.in_expr(e, cx),
+            tk::EXISTS_E => {
+                let Some(s) = &e.select else { return Ok(V::Null) };
+                let r = self.subquery(s, cx)?;
+                Ok(V::Int(i64::from(!r.rows.is_empty())))
+            }
+            tk::SELECT_E => {
+                let Some(s) = &e.select else { return Ok(V::Null) };
+                let r = self.subquery(s, cx)?;
+                if r.rows.len() > 1 && !r.ordered {
+                    let first = r.rows.first();
+                    if r.rows.iter().any(|x| Some(x) != first) {
+                        self.mark_uncertain("a scalar subquery over rows in planner order");
+                    }
+                }
+                Ok(r
+                    .rows
+                    .into_iter()
+                    .next()
+                    .and_then(|row| row.into_iter().next())
+                    .unwrap_or(V::Null))
+            }
+            tk::CASE_E => {
+                let list = e.list.as_deref().unwrap_or_default();
+                let base = match &e.left {
+                    Some(b) => Some((b.as_ref(), self.expr(b, cx)?)),
+                    None => None,
+                };
+                let mut i = 0;
+                while i + 1 < list.len() {
+                    let (Some(w), Some(t)) = (list.get(i), list.get(i + 1)) else {
+                        break;
+                    };
+                    let hit = match &base {
+                        Some((bx, bv)) => {
+                            let wv = self.expr(w, cx)?;
+                            self.compare_values(bx, w, bv, &wv, |o| o == Ordering::Equal)
+                                == Some(true)
+                        }
+                        None => self.expr(w, cx)?.truth() == Some(true),
+                    };
+                    if hit {
+                        return self.expr(t, cx);
+                    }
+                    i += 2;
+                }
+                if list.len() % 2 == 1
+                    && let Some(el) = list.last()
+                {
+                    return self.expr(el, cx);
+                }
+                Ok(V::Null)
+            }
+            tk::CAST_E => {
+                let v = self.operand(&e.left, cx)?;
+                Ok(value::cast(&v, affinity_type(&e.token)))
+            }
+            tk::VECTOR => Err(unsupported("a row value outside a comparison")),
+            tk::FUNCTION | tk::AGG_FUNCTION => self.function(e, cx),
+            tk::RAISE_E => Err(runtime("RAISE() may only be used within a trigger-program")),
+            tk::VARIABLE => Ok(V::Null),
+            _ => Err(unsupported(format!("expression operator {}", e.op))),
+        }
+    }
+
+    fn operand(&self, e: &Option<Box<Expr>>, cx: &mut Cx) -> Result<V, Error> {
+        match e {
+            Some(x) => self.expr(x, cx),
+            None => Ok(V::Null),
+        }
+    }
+
+    fn subquery(&self, s: &Select, cx: &Cx) -> Result<Rows, Error> {
+        let inner = Cx {
+            frames: cx.frames.clone(),
+            group: None,
+            win: None,
+        };
+        self.select_in(s, &inner)
+    }
+
+    /// The comparison affinity and collation of `l op r` (`binaryCompareP5`,
+    /// `sqlite3BinaryCompareCollSeq`).
+    fn cmp_params(&self, l: &Expr, r: &Expr) -> (u8, Coll) {
+        let aff = compare_affinity(self.expr_affinity(r), self.expr_affinity(l));
+        let coll = if l.has(ep::COLLATE) {
+            self.expr_coll(l)
+        } else if r.has(ep::COLLATE) {
+            self.expr_coll(r)
+        } else {
+            self.expr_coll(l).or_else(|| self.expr_coll(r))
+        };
+        (aff, Coll::from_name(coll.as_deref()))
+    }
+
+    fn compare_values(
+        &self,
+        l: &Expr,
+        r: &Expr,
+        lv: &V,
+        rv: &V,
+        pred: impl Fn(Ordering) -> bool,
+    ) -> Option<bool> {
+        let (aff, coll) = self.cmp_params(l, r);
+        compare_with_affinity(lv, rv, aff, coll).map(pred)
+    }
+
+    fn comparison(&self, e: &Expr, cx: &mut Cx) -> Result<V, Error> {
+        let (Some(l), Some(r)) = (e.left.as_deref(), e.right.as_deref()) else {
+            return Ok(V::Null);
+        };
+        let pred = |o: Ordering| match e.op {
+            tk::EQ | tk::IS => o == Ordering::Equal,
+            tk::NE | tk::ISNOT => o != Ordering::Equal,
+            tk::LT => o == Ordering::Less,
+            tk::LE => o != Ordering::Greater,
+            tk::GT => o == Ordering::Greater,
+            _ => o != Ordering::Less,
+        };
+        if l.op == tk::VECTOR || r.op == tk::VECTOR || is_vector_select(l) || is_vector_select(r) {
+            return self.vector_compare(e, l, r, cx);
+        }
+        let lv = self.expr(l, cx)?;
+        let rv = self.expr(r, cx)?;
+        if e.op == tk::IS || e.op == tk::ISNOT {
+            match (lv.is_null(), rv.is_null()) {
+                (true, true) => return Ok(V::Int(i64::from(e.op == tk::IS))),
+                (true, false) | (false, true) => return Ok(V::Int(i64::from(e.op == tk::ISNOT))),
+                _ => {}
+            }
+        }
+        Ok(match self.compare_values(l, r, &lv, &rv, pred) {
+            None => V::Null,
+            Some(b) => V::Int(i64::from(b)),
+        })
+    }
+
+    /// The elements of a row value (a vector or a subquery's first row).
+    fn vector_values(&self, e: &Expr, cx: &mut Cx) -> Result<(Vec<V>, Vec<Expr>), Error> {
+        if e.op == tk::VECTOR {
+            let list = e.list.as_deref().unwrap_or_default();
+            let mut v = Vec::new();
+            for x in list {
+                v.push(self.expr(x, cx)?);
+            }
+            return Ok((v, list.to_vec()));
+        }
+        if let Some(s) = &e.select {
+            let r = self.subquery(s, cx)?;
+            if r.rows.len() > 1 && !r.ordered {
+                self.mark_uncertain("a row-value subquery over rows in planner order");
+            }
+            let exprs: Vec<Expr> = s.elist.iter().map(|it| it.expr.clone()).collect();
+            let row = r
+                .rows
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| vec![V::Null; exprs.len()]);
+            return Ok((row, exprs));
+        }
+        Ok((vec![self.expr(e, cx)?], vec![e.clone()]))
+    }
+
+    fn vector_compare(&self, e: &Expr, l: &Expr, r: &Expr, cx: &mut Cx) -> Result<V, Error> {
+        let (lv, le) = self.vector_values(l, cx)?;
+        let (rv, re) = self.vector_values(r, cx)?;
+        if lv.len() != rv.len() {
+            return Err(runtime("row value misused"));
+        }
+        let n = lv.len();
+        let is_eq = matches!(e.op, tk::EQ | tk::NE | tk::IS | tk::ISNOT);
+        let mut saw_null = false;
+        for i in 0..n {
+            let (Some(a), Some(b), Some(ax), Some(bx)) = (lv.get(i), rv.get(i), le.get(i), re.get(i))
+            else {
+                break;
+            };
+            let (aff, coll) = self.cmp_params(ax, bx);
+            let c = if (e.op == tk::IS || e.op == tk::ISNOT) && (a.is_null() || b.is_null()) {
+                if a.is_null() && b.is_null() {
+                    Some(Ordering::Equal)
+                } else {
+                    Some(Ordering::Less)
+                }
+            } else {
+                compare_with_affinity(a, b, aff, coll)
+            };
+            match c {
+                None => {
+                    if is_eq {
+                        saw_null = true;
+                        continue;
+                    }
+                    return Ok(V::Null);
+                }
+                Some(Ordering::Equal) => continue,
+                Some(o) => {
+                    if is_eq {
+                        return Ok(V::Int(i64::from(matches!(e.op, tk::NE | tk::ISNOT))));
+                    }
+                    let res = match e.op {
+                        tk::LT | tk::LE => o == Ordering::Less,
+                        _ => o == Ordering::Greater,
+                    };
+                    return Ok(V::Int(i64::from(res)));
+                }
+            }
+        }
+        if saw_null {
+            return Ok(V::Null);
+        }
+        Ok(V::Int(i64::from(matches!(
+            e.op,
+            tk::EQ | tk::IS | tk::LE | tk::GE
+        ))))
+    }
+
+    fn in_expr(&self, e: &Expr, cx: &mut Cx) -> Result<V, Error> {
+        let Some(l) = e.left.as_deref() else {
+            return Ok(V::Null);
+        };
+        if l.op == tk::VECTOR || is_vector_select(l) {
+            let (lv, le) = self.vector_values(l, cx)?;
+            let Some(s) = &e.select else {
+                return Err(unsupported("a row value IN list"));
+            };
+            let r = self.subquery(s, cx)?;
+            let mut saw_null = lv.iter().any(V::is_null) && !r.rows.is_empty();
+            for row in &r.rows {
+                let mut all = true;
+                let mut null = false;
+                for (i, (a, b)) in lv.iter().zip(row.iter()).enumerate() {
+                    let ax = le.get(i).cloned().unwrap_or_default();
+                    let bx = s.elist.get(i).map(|it| it.expr.clone()).unwrap_or_default();
+                    let aff = compare_affinity(self.expr_affinity(&bx), self.expr_affinity(&ax));
+                    let (_, coll) = self.cmp_params(&ax, &bx);
+                    match compare_with_affinity(a, b, aff, coll) {
+                        None => null = true,
+                        Some(Ordering::Equal) => {}
+                        Some(_) => all = false,
+                    }
+                }
+                if all && !null {
+                    return Ok(V::Int(1));
+                }
+                if all && null {
+                    saw_null = true;
+                }
+            }
+            return Ok(if saw_null { V::Null } else { V::Int(0) });
+        }
+        let lv = self.expr(l, cx)?;
+        let laff = self.expr_affinity(l);
+        let mut values: Vec<(V, u8, Coll)> = Vec::new();
+        if let Some(s) = &e.select {
+            let r = self.subquery(s, cx)?;
+            let rx = s.elist.first().map(|it| it.expr.clone()).unwrap_or_default();
+            let aff = compare_affinity(self.expr_affinity(&rx), laff);
+            let (_, coll) = self.cmp_params(l, &rx);
+            for row in r.rows {
+                values.push((row.into_iter().next().unwrap_or(V::Null), aff, coll));
+            }
+        } else {
+            let coll = Coll::from_name(self.expr_coll(l).as_deref());
+            for x in e.list.as_deref().unwrap_or_default() {
+                values.push((self.expr(x, cx)?, laff, coll));
+            }
+        }
+        if values.is_empty() {
+            return Ok(V::Int(0));
+        }
+        if lv.is_null() {
+            return Ok(V::Null);
+        }
+        let mut saw_null = false;
+        for (v, aff, coll) in &values {
+            match compare_with_affinity(&lv, v, *aff, *coll) {
+                Some(Ordering::Equal) => return Ok(V::Int(1)),
+                None => saw_null = true,
+                _ => {}
+            }
+        }
+        Ok(if saw_null { V::Null } else { V::Int(0) })
+    }
+
+    fn function(&self, e: &Expr, cx: &mut Cx) -> Result<V, Error> {
+        if e.has(ep::WIN_FUNC) && e.win.as_ref().is_some_and(|w| w.frame_type != tk::FILTER) {
+            let key = e as *const Expr as usize;
+            return match cx.win.as_ref().and_then(|m| m.get(&key)) {
+                Some(v) => Ok(v.clone()),
+                None => Err(unsupported("a window function outside its SELECT")),
+            };
+        }
+        let name = e.token.to_ascii_lowercase();
+        let args = e.list.as_deref().unwrap_or_default();
+        if e.op == tk::AGG_FUNCTION {
+            let Some(g) = cx.group.clone() else {
+                return Err(unsupported("an aggregate outside its SELECT"));
+            };
+            let mut cxs: Vec<Cx> = g
+                .rows
+                .iter()
+                .map(|r| {
+                    let mut c = Cx {
+                        frames: cx.frames.clone(),
+                        group: None,
+                        win: None,
+                    };
+                    // Replace the group's representative frames by this row's.
+                    let n = c.frames.len().saturating_sub(g.rep.len());
+                    c.frames.truncate(n);
+                    c.frames.extend(r.iter().cloned());
+                    c
+                })
+                .collect();
+            return self.aggregate_over(e, &mut cxs);
+        }
+        // Lazily evaluated functions.
+        match name.as_str() {
+            "coalesce" | "ifnull" => {
+                for a in args {
+                    let v = self.expr(a, cx)?;
+                    if !v.is_null() {
+                        return Ok(v);
+                    }
+                }
+                return Ok(V::Null);
+            }
+            "iif" | "if" => {
+                let mut i = 0;
+                while i + 1 < args.len() {
+                    if let (Some(c), Some(v)) = (args.get(i), args.get(i + 1)) {
+                        if self.expr(c, cx)?.truth() == Some(true) {
+                            return self.expr(v, cx);
+                        }
+                    }
+                    i += 2;
+                }
+                if args.len() % 2 == 1
+                    && let Some(el) = args.last()
+                {
+                    return self.expr(el, cx);
+                }
+                return Ok(V::Null);
+            }
+            "likely" | "unlikely" | "likelihood" => {
+                return match args.first() {
+                    Some(a) => self.expr(a, cx),
+                    None => Ok(V::Null),
+                };
+            }
+            _ => {}
+        }
+        let mut vals = Vec::with_capacity(args.len());
+        for a in args {
+            vals.push(self.expr(a, cx)?);
+        }
+        // Functions that need the collation of their arguments.
+        let coll = || -> Coll {
+            for a in args {
+                if let Some(c) = self.expr_coll(a) {
+                    return Coll::from_name(Some(&c));
+                }
+            }
+            Coll::Binary
+        };
+        func::scalar(self, &name, &vals, e.has(ep::INFIX_FUNC), coll)
+    }
+
+    /// An aggregate over the rows of `cxs` (one context per row).
+    fn aggregate_over(&self, e: &Expr, cxs: &mut [Cx]) -> Result<V, Error> {
+        let name = e.token.to_ascii_lowercase();
+        let args = e.list.as_deref().unwrap_or_default();
+        let filter = e.win.as_ref().and_then(|w| w.filter.as_deref());
+        let mut rows: Vec<(Vec<V>, Vec<V>)> = Vec::new();
+        for cx in cxs.iter_mut() {
+            if let Some(f) = filter
+                && self.expr(f, cx)?.truth() != Some(true)
+            {
+                continue;
+            }
+            let mut a = Vec::with_capacity(args.len());
+            for x in args {
+                a.push(self.expr(x, cx)?);
+            }
+            let mut k = Vec::new();
+            for o in e.agg_order.iter().flatten() {
+                k.push(self.expr(&o.expr, cx)?);
+            }
+            rows.push((k, a));
+        }
+        if let Some(ob) = &e.agg_order {
+            let specs: Vec<(Coll, bool, bool)> = ob
+                .iter()
+                .map(|o| {
+                    (
+                        Coll::from_name(self.expr_coll(&o.expr).as_deref()),
+                        o.desc,
+                        nulls_first(o),
+                    )
+                })
+                .collect();
+            rows.sort_by(|a, b| sort_cmp(&a.0, &b.0, &specs));
+        }
+        let coll = args
+            .iter()
+            .find_map(|a| self.expr_coll(a))
+            .map(|c| Coll::from_name(Some(&c)))
+            .unwrap_or(Coll::Binary);
+        let mut argrows: Vec<Vec<V>> = rows.into_iter().map(|(_, a)| a).collect();
+        if e.has(ep::DISTINCT) {
+            let mut kept: Vec<Vec<V>> = Vec::new();
+            for a in argrows {
+                if a.first().is_some_and(V::is_null) && name != "count" {
+                    kept.push(a);
+                    continue;
+                }
+                if !kept.iter().any(|k| {
+                    k.first()
+                        .zip(a.first())
+                        .is_some_and(|(x, y)| mem_compare(x, y, coll) == Ordering::Equal)
+                }) {
+                    kept.push(a);
+                }
+            }
+            argrows = kept;
+        }
+        func::aggregate(&name, args.len(), &argrows, coll)
+    }
+
+    // ------------------------------------------------------------------ affinity / collation
+
+    /// `sqlite3ExprAffinity` (0 when none).
+    fn expr_affinity(&self, e: &Expr) -> u8 {
+        match e.op {
+            tk::COLUMN => match e.col {
+                Some(c) if c.icol < 0 => AFF_INTEGER,
+                Some(c) => self
+                    .tab(c.table)
+                    .and_then(|t| usize::try_from(c.icol).ok().and_then(|k| t.cols.get(k)))
+                    .map(|col| col.affinity)
+                    .unwrap_or(0),
+                None => 0,
+            },
+            tk::SELECT_E => e
+                .select
+                .as_ref()
+                .and_then(|s| s.elist.first())
+                .map(|it| self.expr_affinity(&it.expr))
+                .unwrap_or(0),
+            tk::CAST_E => affinity_type(&e.token),
+            tk::VECTOR => e
+                .list
+                .as_ref()
+                .and_then(|l| l.first())
+                .map(|x| self.expr_affinity(x))
+                .unwrap_or(0),
+            tk::FUNCTION if e.aff == AFF_DEFER => e
+                .list
+                .as_ref()
+                .and_then(|l| l.first())
+                .map(|x| self.expr_affinity(x))
+                .unwrap_or(0),
+            tk::COLLATE_E => e
+                .left
+                .as_deref()
+                .map(|x| self.expr_affinity(x))
+                .unwrap_or(0),
+            tk::FUNCTION if e.has(ep::UNLIKELY) => e
+                .list
+                .as_ref()
+                .and_then(|l| l.first())
+                .map(|x| self.expr_affinity(x))
+                .unwrap_or(0),
+            _ => {
+                if e.aff == AFF_DEFER {
+                    0
+                } else {
+                    e.aff
+                }
+            }
+        }
+    }
+
+    /// An explicit COLLATE at the top of a term.
+    fn explicit_coll(&self, e: &Expr) -> Option<Coll> {
+        if e.has(ep::COLLATE) {
+            self.expr_coll(e).map(|c| Coll::from_name(Some(&c)))
+        } else {
+            None
+        }
+    }
+
+    /// `sqlite3ExprCollSeq` (the collation name, None for the default).
+    fn expr_coll(&self, e: &Expr) -> Option<String> {
+        let mut p = e;
+        loop {
+            match p.op {
+                tk::COLUMN => {
+                    let c = p.col?;
+                    if c.icol < 0 {
+                        return None;
+                    }
+                    return self
+                        .tab(c.table)
+                        .and_then(|t| usize::try_from(c.icol).ok().and_then(|k| t.cols.get(k)))
+                        .and_then(|col| col.coll.clone());
+                }
+                tk::CAST_E | tk::UPLUS => p = p.left.as_deref()?,
+                tk::VECTOR => p = p.list.as_ref()?.first()?,
+                tk::FUNCTION if p.aff == AFF_DEFER => p = p.list.as_ref()?.first()?,
+                tk::COLLATE_E => return Some(p.token.clone()),
+                _ if p.has(ep::COLLATE) => {
+                    if let Some(l) = p.left.as_deref().filter(|l| l.has(ep::COLLATE)) {
+                        p = l;
+                    } else {
+                        let mut next = p.right.as_deref();
+                        if let Some(list) = &p.list
+                            && let Some(x) = list.iter().find(|x| x.has(ep::COLLATE))
+                        {
+                            next = Some(x);
+                        }
+                        p = next?;
+                    }
+                }
+                _ => return None,
+            }
+        }
+    }
+}
+
+fn restore(map: &RefCell<HashMap<i32, Vec<SrcRow>>>, cursor: i32, prev: Option<Vec<SrcRow>>) {
+    let mut m = map.borrow_mut();
+    match prev {
+        Some(p) => {
+            m.insert(cursor, p);
+        }
+        None => {
+            m.remove(&cursor);
+        }
+    }
+}
+
+fn int_literal(e: &Expr) -> V {
+    if e.has(ep::INT_VALUE) {
+        return V::Int(i64::from(e.ival));
+    }
+    let t = e.token.as_str();
+    if let Some(h) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        return V::Int(u64::from_str_radix(h, 16).map(|u| u as i64).unwrap_or(0));
+    }
+    match t.parse::<i64>() {
+        Ok(i) => V::Int(i),
+        Err(_) => V::Real(value::atof(t.as_bytes()).1),
+    }
+}
+
+fn skip_collate(mut e: &Expr) -> &Expr {
+    while e.op == tk::COLLATE_E {
+        match e.left.as_deref() {
+            Some(l) => e = l,
+            None => break,
+        }
+    }
+    e
+}
+
+fn is_vector_select(e: &Expr) -> bool {
+    e.op == tk::SELECT_E && e.select.as_ref().is_some_and(|s| s.elist.len() > 1)
+}
+
+fn nulls_first(t: &SortItem) -> bool {
+    // ASC: NULLs first unless NULLS LAST; DESC: NULLs last unless NULLS FIRST.
+    if t.bignull { t.desc } else { !t.desc }
+}
+
+fn sort_cmp(a: &[V], b: &[V], specs: &[(Coll, bool, bool)]) -> Ordering {
+    for (i, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+        let (coll, desc, nf) = specs.get(i).copied().unwrap_or((Coll::Binary, false, true));
+        let c = match (x.is_null(), y.is_null()) {
+            (true, true) => Ordering::Equal,
+            (true, false) => {
+                if nf {
+                    Ordering::Less
+                } else {
+                    Ordering::Greater
+                }
+            }
+            (false, true) => {
+                if nf {
+                    Ordering::Greater
+                } else {
+                    Ordering::Less
+                }
+            }
+            _ => {
+                let c = mem_compare(x, y, coll);
+                if desc { c.reverse() } else { c }
+            }
+        };
+        if c != Ordering::Equal {
+            return c;
+        }
+    }
+    Ordering::Equal
+}
+
+/// Split a WHERE clause into ON terms of outer joins (by the cursor of their right table) and
+/// the other terms.
+fn split_where<'e>(e: &'e Expr, on: &mut HashMap<i32, Vec<&'e Expr>>, rest: &mut Vec<&'e Expr>) {
+    if e.has(ep::OUTER_ON) {
+        on.entry(e.join_cursor).or_default().push(e);
+        return;
+    }
+    if e.op == tk::AND
+        && let (Some(l), Some(r)) = (e.left.as_deref(), e.right.as_deref())
+    {
+        split_where(l, on, rest);
+        split_where(r, on, rest);
+        return;
+    }
+    rest.push(e);
+}
+
+fn is_recursive_cte(s: &Select) -> bool {
+    s.flags & sf::RECURSIVE != 0 || chain_has_recursive(s)
+}
+
+fn chain_has_recursive(s: &Select) -> bool {
+    let mut p = Some(s);
+    while let Some(x) = p {
+        if x.flags & sf::RECURSIVE != 0 {
+            return true;
+        }
+        p = x.prior.as_deref();
+    }
+    false
+}
+
+/// NULL rows for every cursor of a SELECT's FROM clause.
+fn null_frames(s: &Select) -> Vec<Frame> {
+    s.src
+        .iter()
+        .map(|it| Frame {
+            cursor: it.cursor,
+            rowid: 0,
+            vals: None,
+        })
+        .collect()
+}
+
+/// Window function calls of an expression (not inside subqueries).
+fn collect_windows<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) {
+    if (e.op == tk::FUNCTION || e.op == tk::AGG_FUNCTION)
+        && e.has(ep::WIN_FUNC)
+        && e.win.as_ref().is_some_and(|w| w.frame_type != tk::FILTER)
+    {
+        out.push(e);
+        return;
+    }
+    for x in [e.left.as_deref(), e.right.as_deref()].into_iter().flatten() {
+        collect_windows(x, out);
+    }
+    for x in e.list.iter().flatten() {
+        collect_windows(x, out);
+    }
+}
+
+/// Aggregate calls of an expression (not window functions, not inside subqueries).
+fn collect_aggs<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) {
+    if e.op == tk::AGG_FUNCTION
+        && !(e.has(ep::WIN_FUNC) && e.win.as_ref().is_some_and(|w| w.frame_type != tk::FILTER))
+    {
+        out.push(e);
+        return;
+    }
+    for x in [e.left.as_deref(), e.right.as_deref()].into_iter().flatten() {
+        collect_aggs(x, out);
+    }
+    for x in e.list.iter().flatten() {
+        collect_aggs(x, out);
+    }
+}
+
+/// A column of the SELECT's own FROM clause outside any aggregate.
+fn has_bare_column(e: &Expr, s: &Select) -> bool {
+    if e.op == tk::AGG_FUNCTION {
+        return false;
+    }
+    if e.op == tk::COLUMN {
+        return e
+            .col
+            .is_some_and(|c| s.src.iter().any(|it| it.cursor == c.cursor));
+    }
+    [e.left.as_deref(), e.right.as_deref()]
+        .into_iter()
+        .flatten()
+        .any(|x| has_bare_column(x, s))
+        || e.list.iter().flatten().any(|x| has_bare_column(x, s))
+}
+
+fn order_sensitive(e: &Expr) -> bool {
+    let n = e.token.to_ascii_lowercase();
+    matches!(
+        n.as_str(),
+        "group_concat" | "string_agg" | "json_group_array" | "json_group_object"
+            | "jsonb_group_array" | "jsonb_group_object"
+    ) && e.agg_order.is_none()
+        || (matches!(n.as_str(), "sum" | "avg" | "total") && true)
+}
+
+fn window_order_sensitive(e: &Expr) -> bool {
+    let n = e.token.to_ascii_lowercase();
+    !matches!(
+        n.as_str(),
+        "rank" | "dense_rank" | "percent_rank" | "cume_dist" | "count"
+    )
+}

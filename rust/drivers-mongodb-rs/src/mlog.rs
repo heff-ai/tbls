@@ -390,7 +390,8 @@ mod tests {
         assert_eq!(format_message("abc", 0), "");
         // A cut inside "é" (2 bytes) drops the partial sequence.
         assert_eq!(format_message("aé", 2), "a...");
-        assert_eq!(format_message("aéb", 3), "aé...");
+        // Go steps back to the lead byte of the last whole character too (`truncate`).
+        assert_eq!(format_message("aéb", 3), "a...");
         assert_eq!(host_port("localhost:27017"), ("localhost".into(), Some(27017)));
         assert_eq!(host_port("/tmp/mongodb-27017.sock"), ("/tmp/mongodb-27017.sock".into(), None));
         assert_eq!(host_port("[::1]:27017"), ("::1".into(), Some(27017)));
