@@ -543,3 +543,34 @@ regenerated corpus exposed 78 cases where the port now answered differently from
 | output-md-rs | tests/user_templates.rs (harness) | Go 1.27 heap addresses (any 0x1000_0000_0000..0x7fff_ffff_ffff, also `%d` decimal) | generator normalizes them; corpus regenerated (21,887 records: 15,658 identical, 2,641 identical up to addresses, 3,588 ModifySchema errors, 0 Unsupported, 0 mismatched) |
 
 NEEDS USER APPROVAL: none.
+
+## P9: MongoDB + DynamoDB (drivers-mongodb-rs, drivers-dynamo-rs; wave 11, 2026-12-13)
+
+Class F rows of decline-inventory.json and further sites where Go succeeds. Proof: Go
+`./tbls` vs the crate's probe (`examples/probe.rs`) on the compose mongod / a refused port
+with the logger on (messages, keys and values identical up to clocks, durations, random ids,
+lsids and one goroutine race), the offline harnesses (`tests/mock.rs` 143/143, `tests/aws.rs`
+131/131, `tests/enckeys.rs` 149/151 + 2 Go panics, `tests/saslprep.rs` 4,344/4,344,
+`tests/uri.rs`, `tests/srv.rs`, `tests/ocsp_outer.rs`), `tests/analyze.rs` (TBLS_LIVE_DB=1,
+39/39), drivers-dynamo-rs `tests/aws.rs` (156 identical + 1 Go panic) and `tests/analyze.rs`
+(live). NEEDS USER APPROVAL: none (everything is pure Rust).
+
+| crate | file:line (inventory) | behaviour | status |
+|---|---|---|---|
+| drivers-mongodb-rs | client.rs:120 | `MONGODB_LOG_PATH` naming a file (opened/created on every connect, `O_APPEND\|O_CREATE\|O_RDWR` 0666; `error creating logger: unable to open log file: ...`) | implemented (`src/mlog.rs`); `tests/mlog.rs` `refused_server_events_like_go`, probe vs `./tbls` (file contents, unopenable path) |
+| drivers-mongodb-rs | client.rs:151 | `MONGODB_LOG_ALL/COMMAND/TOPOLOGY/SERVER_SELECTION/CONNECTION` levels, `MONGODB_LOG_MAX_DOCUMENT_LENGTH`, stdout/stderr sinks: every logger message (topology, heartbeats, selection, pool incl. `Connection pool cleared`/re-ready, commands) | implemented (`src/mlog.rs`, topology.rs, client.rs); `mlog::tests::{levels_and_truncation,json_lines_sorted_and_escaped}`, `tests/mlog.rs`, probe vs `./tbls` (5 variable sets, live and refused) |
+| drivers-mongodb-rs | bson.rs:482 | CodeWithScope in an index key document | implemented (`Document.String()` form); `bson::tests::document_string_like_go` |
+| drivers-mongodb-rs | pemkey.rs:548 | X25519 and ML-DSA PKCS#8 client keys (encrypted) | implemented: re-marshaled as `x509.MarshalPKCS8PrivateKey` (seed-only ML-DSA; other forms fail as in Go); `pemkey::tests::x25519_mldsa_p224_like_go`, enckeys `131_plain_x25519`. TLS use of ML-DSA keys and Go's X25519 text belong to gohttp (see report) |
+| drivers-mongodb-rs | pemkey.rs:620 | P-224 client keys | implemented (`p224`); enckeys `129_plain_ec_224` identical |
+| drivers-mongodb-rs | pemkey.rs:690 | multi-prime RSA client keys | implemented (earlier wave; CRT recomputed); enckeys corpus |
+| drivers-mongodb-rs | readpref.rs:24 | non-ASCII read preference (Go's `strings.ToLower`) | implemented (`datasource_rs::gocase`); `tests/uri.rs` |
+| drivers-mongodb-rs | saslprep.rs:78 | SASLprep with Go's Unicode tables | implemented (`saslprep_tables.rs`, `gonorm`); `tests/saslprep.rs` 4,344/4,344 (input now passed as Go bytes) |
+| drivers-mongodb-rs | srv.rs:80 | non-ASCII TXT option key; TXT records that are not UTF-8 | implemented (`gocase`, `lookup_txt_bytes`); `tests/srv.rs` |
+| drivers-mongodb-rs | uri.rs:372 | non-ASCII connection string option key | implemented (`gocase`); `tests/uri.rs` |
+| drivers-mongodb-rs | wire.rs:109 | Unix socket names Go and std treat differently (108 bytes, `@` abstract, macOS, Windows) | implemented (`gonet::unix`); mock cases, `tests/frontdoor/mock_e2e.py` |
+| drivers-mongodb-rs | auth.rs:404, 449, 457 (T rows where Go succeeds) | GCP identity token that is not UTF-8 (sent as bytes), Azure reply decoding (`expires_on,string`), IdP body read errors | implemented; `auth::tests::azure_replies_like_go` (texts from a Go 1.27 probe) |
+| drivers-mongodb-rs | auth.rs:554-583 (T rows where Go succeeds) | AWS server message: key lower-casing, symbol/binary/null hosts, non-UTF-8 STS host (signed with its bytes), clock before 1970 | implemented; `auth::tests::aws_server_message_like_go` (texts from a Go probe) |
+| drivers-mongodb-rs | awscreds.rs:178-210, 398-400, 452, 485-487, 584-597 | credential bodies read as Go's decoder reads them (short `Content-Length` no longer waits), body deadline, `Expiration` type errors and out-of-range floats, non-UTF-8 web identity token / IMDS role / token, overlay roots that fail to load | implemented; `tests/aws.rs` (`adv_ecs_short_body`, `web_string_expiration`, `adv_web_cert_file_is_dir` now identical), `awscreds::tests::deadline_texts` |
+| drivers-mongodb-rs | (re-scan) wire.rs CONNECTION_ID | monitor/pool connection ids in `connection(host[-N])` texts and logs start at 2 (Go's `globalConnectionID`) | fixed; probe vs `./tbls` |
+| drivers-dynamo-rs | (re-scan) tests/fixtures/aws/unsupported.txt | `endpoint_discovery_enabled` (G): awscore sends every request to the regular endpoint | deterministic (awscore, P6); output/error identical, compared on those (`TIMING` in `tests/aws.rs`); Go's `DescribeEndpoints` request and its checksum WARN lines are not reproduced (awscore's decision) |
+| drivers-dynamo-rs | dynamo.rs:74 (X), 136, 198 (D7) | embedded models; `DescribeTable` without `Table` / missing fields | X: ordinary `Error::Go` (models always load); D7: Go's `panic:` line, exit 2 (`dynamo::tests`) |
