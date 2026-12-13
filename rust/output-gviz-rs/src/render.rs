@@ -319,16 +319,15 @@ fn rasterize(raster: &RasterSvg, format: ImageFormat, fonts: &Drawing) -> Result
     // output back cannot fail otherwise (an internal error, not a Go message, if it did).
     let svg = xml_chars(svg);
     let trees = svg_trees(&svg, &opt, USVG_NODES)?;
-    let tree = &trees[0];
     // Graphviz's raster size: the page in points at 96 dpi, rounded (`ROUND` in
     // `init_job_pagination`), computed from the unrounded page (the SVG's width and height
     // are rounded to whole points). With an explicit dpi the SVG is already at that scale.
     let (mut w, mut h, mut scale) = if *explicit_dpi {
-        (
-            f64::from(tree.size().width() * 0.75).round(),
-            f64::from(tree.size().height() * 0.75).round(),
-            0.75,
-        )
+        // No tree: a page Graphviz rounded to 0 points (nothing to draw).
+        let size = trees.first().map_or((0.0, 0.0), |t| {
+            (t.size().width() * 0.75, t.size().height() * 0.75)
+        });
+        (f64::from(size.0).round(), f64::from(size.1).round(), 0.75)
     } else {
         (
             (page.0 * 96.0 / 72.0).round(),
@@ -343,7 +342,13 @@ fn rasterize(raster: &RasterSvg, format: ImageFormat, fonts: &Drawing) -> Result
         scale *= fit;
     }
     if w < 1.0 || h < 1.0 {
-        return Ok(Vec::new());
+        // cairo writes no PNG for an empty surface (go-graphviz then writes an empty file);
+        // go-graphviz encodes the empty image with image/jpeg (Go 1.27, quality 75): its
+        // tables and frame header, no scan data.
+        return Ok(match format {
+            ImageFormat::Jpg => empty_jpeg(w.max(0.0) as u16, h.max(0.0) as u16),
+            _ => Vec::new(),
+        });
     }
     let (w, h) = (w as u32, h as u32);
     if format == ImageFormat::Jpg && (w > u32::from(u16::MAX) || h > u32::from(u16::MAX)) {
@@ -417,6 +422,8 @@ fn svg_trees(svg: &str, opt: &usvg::Options, limit: usize) -> Result<Vec<usvg::T
     match usvg::Tree::from_str(svg, opt) {
         // `limit` below usvg's own is for the tests: they cut documents usvg accepts.
         Ok(t) if limit >= USVG_NODES => return Ok(vec![t]),
+        // `width="0pt"` (an empty graph with `pad=0`): Graphviz's page is empty.
+        Err(usvg::Error::InvalidSize) => return Ok(Vec::new()),
         Ok(_) | Err(usvg::Error::ParsingFailed(usvg::roxmltree::Error::NodesLimitReached)) => {}
         Err(e) => return Err(failed(&e)),
     }
@@ -497,6 +504,17 @@ fn split_parts(
         }
     }
     flush(&mut run, out);
+}
+
+/// What Go's `jpeg.Encode(w, img, nil)` writes for a `w`x`h` image without pixels (`w` or
+/// `h` 0): the frame of a 0x0 image Go wrote (`go_empty.jpg`, a `tbls doc` probe with an
+/// empty `pad=0` graph) with the dimensions set; no MCU is written for an empty image.
+fn empty_jpeg(w: u16, h: u16) -> Vec<u8> {
+    let mut b = include_bytes!("go_empty.jpg").to_vec();
+    // SOF0 at 136: marker, length, precision, height, width (big-endian).
+    b[141..143].copy_from_slice(&h.to_be_bytes());
+    b[143..145].copy_from_slice(&w.to_be_bytes());
+    b
 }
 
 /// `s` with every character XML 1.0 does not allow replaced by U+FFFD.
@@ -779,6 +797,23 @@ mod part_tests {
         let a = draw(&whole, w, h);
         assert!(a.iter().any(|&b| b != 0 && b != 255));
         assert_eq!(a, draw(&parts, w, h));
+    }
+
+    #[test]
+    fn an_empty_page_is_what_go_writes() {
+        // `digraph g { pad=0 }` as a table template: Go's `tbls doc` (er.format jpg) writes
+        // this 0x0 JPEG for every table and exits 0; with png it writes empty files.
+        let dot = "digraph g { pad=0 }";
+        assert_eq!(
+            render(dot, ImageFormat::Jpg, None).unwrap(),
+            include_bytes!("go_empty.jpg").to_vec()
+        );
+        assert!(render(dot, ImageFormat::Png, None).unwrap().is_empty());
+        assert_eq!(
+            render("digraph g { pad=0; dpi=96 }", ImageFormat::Jpg, None).unwrap(),
+            include_bytes!("go_empty.jpg").to_vec()
+        );
+        assert_eq!(&empty_jpeg(3, 0)[141..145], &[0, 0, 0, 3]);
     }
 
     #[test]

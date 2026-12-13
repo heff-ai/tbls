@@ -254,20 +254,11 @@ impl SigningKey for RemoteKey {
     }
 }
 
-/// `SignatureScheme::supported_in_tls13` (RFC 8446 section 4.2.3).
+/// rustls' `SignatureScheme::supported_in_tls13` (a denylist, RFC 8446 section 4.2.3: no
+/// NONE/MD5/SHA-1/SHA-224 hash, no PKCS #1 v1.5, DSA or anonymous signature).
 fn tls13_scheme(s: SignatureScheme) -> bool {
-    use SignatureScheme as S;
-    matches!(
-        s,
-        S::ECDSA_NISTP256_SHA256
-            | S::ECDSA_NISTP384_SHA384
-            | S::ECDSA_NISTP521_SHA512
-            | S::RSA_PSS_SHA256
-            | S::RSA_PSS_SHA384
-            | S::RSA_PSS_SHA512
-            | S::ED25519
-            | S::ED448
-    )
+    let [hash, sign] = u16::from(s).to_be_bytes();
+    !matches!(hash, 0..=3) && !matches!(sign, 0..=2)
 }
 
 struct RemoteSigner {
