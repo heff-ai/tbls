@@ -2588,6 +2588,8 @@ fn h2_request(req: &Request, requested_gzip: bool) -> Result<h2::Request> {
     };
     if !host.is_ascii() {
         host = match gonet::dial::split_host_port(&host) {
+            // httpguts.PunycodeHostPort: an empty port is dropped.
+            Ok((h, p)) if p.is_empty() => crate::proxy::idna_punycode(&h)?,
             Ok((h, p)) => gonet::ip::join_host_port(&crate::proxy::idna_punycode(&h)?, &p),
             Err(_) => crate::proxy::idna_punycode(&host)?,
         };
@@ -2887,6 +2889,8 @@ fn write_request(req: &Request, using_proxy: bool, extra: &Header) -> Result<Vec
         // `httpguts.PunycodeHostPort`: the host (port split off when there is one) through
         // `idna.ToASCII`.
         host = match gonet::dial::split_host_port(&host) {
+            // httpguts.PunycodeHostPort: an empty port is dropped.
+            Ok((h, p)) if p.is_empty() => crate::proxy::idna_punycode(&h)?,
             Ok((h, p)) => gonet::ip::join_host_port(&crate::proxy::idna_punycode(&h)?, &p),
             Err(_) => crate::proxy::idna_punycode(&host)?,
         };
@@ -3289,6 +3293,18 @@ mod tests {
         assert_eq!(resolve_path("/a/b/c", "../d"), "/a/d");
         assert_eq!(resolve_path("/a/b/", "./"), "/a/b/");
         assert_eq!(url_error_op("POST"), "Post");
+    }
+
+    #[test]
+    #[allow(clippy::panic)]
+    fn punycode_host_drops_empty_port() {
+        // httpguts.PunycodeHostPort("ü.example:") == "xn--tda.example".
+        let mut req =
+            Request::new("GET", "http://example.com/", None).unwrap_or_else(|e| panic!("{e}"));
+        req.host = "\u{fc}.example:".into();
+        let out = write_request(&req, false, &Header::new()).unwrap_or_else(|e| panic!("{e}"));
+        let text = String::from_utf8_lossy(&out);
+        assert!(text.contains("Host: xn--tda.example\r\n"), "{text}");
     }
 
     #[test]

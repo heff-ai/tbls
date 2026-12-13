@@ -313,7 +313,12 @@ impl eval::Source for PagerRows<'_> {
 impl PagerRows<'_> {
     /// Connect the virtual tables a view's statement refers to (SQLite connects them while it
     /// prepares the statement), following views, subqueries and CTE bodies.
-    fn connect_referenced(&self, sel: &ast::Select, seen: &mut Vec<String>) {
+    fn connect_referenced(
+        &self,
+        sel: &ast::Select,
+        seen: &mut Vec<String>,
+        results: &mut HashMap<String, Result<Vec<Column>>>,
+    ) {
         fn names(sel: &ast::Select, out: &mut Vec<String>) {
             let mut p = Some(sel);
             while let Some(s) = p {
@@ -364,15 +369,17 @@ impl PagerRows<'_> {
             if seen.contains(&key) {
                 continue;
             }
-            seen.push(key);
+            seen.push(key.clone());
             let Some(t) = self.schema.find_table(&n) else {
                 continue;
             };
             match &t.kind {
                 TabKind::Virtual { .. } => {
-                    let _ = self.connect(t);
+                    // A failure while another table is being connected is not cached; the
+                    // statement still sees it.
+                    results.insert(key, self.connect(t));
                 }
-                TabKind::View { select, .. } => self.connect_referenced(select, seen),
+                TabKind::View { select, .. } => self.connect_referenced(select, seen, results),
                 _ => {}
             }
         }
@@ -388,8 +395,12 @@ impl PagerRows<'_> {
             match &table.kind {
                 TabKind::View { select, .. } => {
                     let mut seen = vec![table.name.to_ascii_lowercase()];
-                    self.connect_referenced(select, &mut seen);
-                    let vtabs = self.vtabs.borrow().clone();
+                    let mut results = HashMap::new();
+                    self.connect_referenced(select, &mut seen, &mut results);
+                    let mut vtabs = self.vtabs.borrow().clone();
+                    for (k, r) in results {
+                        vtabs.entry(k).or_insert(r);
+                    }
                     match resolve::resolve_view(self.schema, &vtabs, table) {
                         Ok((arena, sel, names)) => (arena, Some(sel), names, false),
                         Err(Error::Sqlite(_)) => return Ok(None),
@@ -409,6 +420,9 @@ impl PagerRows<'_> {
                 _ => return Err(Error::Internal(format!("{} is not a view", table.name))),
             };
         let mut idx = Vec::new();
+        if cols.is_empty() {
+            idx = (0..names.len()).collect();
+        }
         for c in cols {
             match names.iter().position(|n| schema::stricmp(n, c)) {
                 Some(i) => idx.push(i),
@@ -573,6 +587,33 @@ impl Database {
                 journal.map(<[u8]>::to_vec),
             )?;
             Database::load(&mut pager)
+        })
+    }
+
+    /// Evaluate `SELECT * FROM <name>` (a view or a virtual table) with the evaluator that
+    /// module constructors use (ADR-029 point 2): the rows, and whether their order is the
+    /// one SQLite must produce. For differential tests.
+    #[doc(hidden)]
+    pub fn eval_table(db: &[u8], name: &str) -> Result<Option<(Vec<Vec<Value>>, bool)>> {
+        on_deep_stack(|| {
+            let mut pager = Pager::from_images(db.to_vec(), None, None)?;
+            let scanned = scan::schema_scan(&mut pager);
+            let schema = schema::load(&scanned.rows, pager.n_pages, pager.encoding)?;
+            let reader = PagerRows {
+                pager: std::cell::RefCell::new(&mut pager),
+                schema: &schema,
+                vtabs: std::cell::RefCell::new(HashMap::new()),
+                busy: std::cell::RefCell::new(Vec::new()),
+            };
+            for t in &schema.tables {
+                if matches!(t.kind, TabKind::Virtual { .. }) {
+                    let _ = reader.connect(t);
+                }
+            }
+            let Some(t) = schema.find_table(name) else {
+                return Err(Error::Sqlite(format!("no such table: {name}")));
+            };
+            reader.query_table(t, &[])
         })
     }
 

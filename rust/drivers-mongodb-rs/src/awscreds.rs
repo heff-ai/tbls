@@ -22,9 +22,6 @@ use gohttp::http::{Client as HttpClient, Proxy, Request, Transport};
 
 use crate::{Error, Result};
 
-fn unsupported<T>(why: impl Into<String>) -> Result<T> {
-    Err(Error::Unsupported(why.into()))
-}
 
 /// `credentials.Value` (without `ProviderName`, which no output shows).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -91,10 +88,7 @@ impl AwsHttp {
         let c = self
             .client
             .get_or_init(|| self.build(Duration::from_secs(10)));
-        match c {
-            Ok(c) => Ok(c),
-            Err(e) => unsupported(e.clone()),
-        }
+        c.as_ref().map_err(|e| Error::Go(e.clone()))
     }
 
     /// `POST endpoint` with `body` under a 5 s deadline, as mongo-go-driver's
@@ -106,19 +100,19 @@ impl AwsHttp {
             .get_or_init(|| self.build(Duration::from_secs(5)))
         {
             Ok(c) => c,
-            Err(e) => return unsupported(e.clone()),
+            Err(e) => return Err(Error::Go(e.clone())),
         };
         let Ok(req) = Request::new("POST", endpoint, Some(body.to_vec())) else {
             return Ok(None);
         };
         let mut resp = match c.do_request(req) {
             Ok(r) => r,
-            Err(gohttp::Error::Unsupported(u)) => return unsupported(u),
+            Err(gohttp::Error::Unsupported(u)) => return Err(Error::Unsupported(u)),
             Err(gohttp::Error::Go(_)) => return Ok(None),
         };
         match resp.body.read_all() {
             Ok(b) => Ok(Some((resp.status_code, b))),
-            Err(gohttp::Error::Unsupported(u)) => unsupported(u),
+            Err(gohttp::Error::Unsupported(u)) => Err(Error::Unsupported(u)),
             Err(gohttp::Error::Go(_)) => Ok(None),
         }
     }
@@ -146,8 +140,10 @@ impl AwsHttp {
             let (file, dir) = (env.get("SSL_CERT_FILE"), env.get("SSL_CERT_DIR"));
             let process = |k: &str| std::env::var(k).unwrap_or_default();
             if file != process("SSL_CERT_FILE") || dir != process("SSL_CERT_DIR") {
+                // Roots that fail to load leave none: every verification then fails, as
+                // Go's does when its system roots cannot be loaded.
                 let roots = gohttp::x509::load_on_disk_roots(&file, &dir)
-                    .map_err(|e| format!("system roots from SSL_CERT_FILE/SSL_CERT_DIR: {e}"))?;
+                    .unwrap_or_else(|_| gohttp::x509::CertPool::new());
                 transport.tls_client_config = Some(gohttp::tls::Config {
                     root_cas: Some(roots),
                     ..gohttp::tls::Config::default()
@@ -161,42 +157,58 @@ impl AwsHttp {
     }
 
     /// `httpClient.Do(req.WithContext(ctx))` with a 10 s `context.WithTimeout`, then the body
-    /// (`io.ReadAll`, or what `json.NewDecoder(resp.Body)` reads). `Ok(Err(status))` for a
+    /// read to its end: its bytes and the read error, if any (`io.ReadAll` returns it,
+    /// `json.NewDecoder(resp.Body)` only when it needs more bytes). `Ok(Err(status))` for a
     /// response that is not 200 OK (its `resp.Status`).
-    fn send(&self, req: Request) -> Result<std::result::Result<Vec<u8>, String>> {
+    fn send(&self, req: Request) -> Result<std::result::Result<Body, String>> {
         let client = self.client()?;
         let mut resp = match client.do_request(req) {
             Ok(r) => r,
-            Err(gohttp::Error::Go(t)) => return Err(Error::Go(ctx_deadline_text(&t)?)),
-            Err(gohttp::Error::Unsupported(u)) => return unsupported(u),
+            Err(gohttp::Error::Go(t)) => return Err(Error::Go(ctx_deadline_text(&t))),
+            Err(gohttp::Error::Unsupported(u)) => return Err(Error::Unsupported(u)),
         };
         if resp.status_code != 200 {
             return Ok(Err(resp.status.clone()));
         }
-        match resp.body.read_all() {
-            Ok(b) => Ok(Ok(b)),
-            Err(gohttp::Error::Go(t)) => unsupported(format!(
-                "a credential response body that fails to read ({t}); Go's context and decoder texts are not reproduced"
-            )),
-            Err(gohttp::Error::Unsupported(u)) => unsupported(u),
+        let (bytes, err) = crate::auth::read_body(&mut resp.body);
+        let err = err.map(|e| match e {
+            Error::Go(t) => Error::Go(ctx_deadline_text(&t)),
+            u => u,
+        });
+        Ok(Ok(Body { bytes, err }))
+    }
+}
+
+/// A response body: the bytes read and the error that ended the read early.
+struct Body {
+    bytes: Vec<u8>,
+    err: Option<Error>,
+}
+
+impl Body {
+    /// `io.ReadAll(resp.Body)`.
+    fn read_all(self) -> Result<Vec<u8>> {
+        match self.err {
+            Some(e) => Err(e),
+            None => Ok(self.bytes),
         }
     }
 }
 
 /// Go reports a request cut short by its 10 s context as `<Op> "<url>": context deadline
-/// exceeded`; gohttp's client timeout adds the `Client.Timeout` note: drop it. A deadline hit
-/// while the body is read is not reproduced.
-fn ctx_deadline_text(t: &str) -> Result<String> {
+/// exceeded`, and a body read cut short by it as `context deadline exceeded`; gohttp's client
+/// timeout words both with a `Client.Timeout` note: drop it.
+fn ctx_deadline_text(t: &str) -> String {
     const HEADERS: &str = " (Client.Timeout exceeded while awaiting headers)";
     if t.contains("Client.Timeout or context cancellation while reading body") {
-        return unsupported("the 10 s credential request deadline while reading the body");
+        return "context deadline exceeded".to_string();
     }
     let Some(rest) = t.strip_suffix(HEADERS) else {
-        return Ok(t.to_string());
+        return t.to_string();
     };
     // `Op "url": cause`: the quoted URL ends at the first unescaped quote.
     let Some(q) = rest.find('"') else {
-        return unsupported("a timed-out request error without a URL");
+        return format!("{rest}: context deadline exceeded");
     };
     let b = rest.as_bytes();
     let mut i = q + 1;
@@ -204,11 +216,34 @@ fn ctx_deadline_text(t: &str) -> Result<String> {
         i += if b[i] == b'\\' { 2 } else { 1 };
     }
     match rest.get(..=i) {
-        Some(head) if rest.get(i + 1..i + 3) == Some(": ") => {
-            Ok(format!("{head}: context deadline exceeded"))
-        }
-        _ => unsupported("a timed-out request error Go words differently"),
+        Some(head) => format!("{head}: context deadline exceeded"),
+        None => format!("{rest}: context deadline exceeded"),
     }
+}
+
+/// Bytes that are not UTF-8 as `%XX` (Go keeps such bytes of a URL raw in its request line
+/// or escapes them in a path; gohttp's URLs are text).
+fn url_text(b: &[u8]) -> String {
+    let mut out = String::new();
+    let mut rest = b;
+    while !rest.is_empty() {
+        match std::str::from_utf8(rest) {
+            Ok(v) => {
+                out.push_str(v);
+                break;
+            }
+            Err(e) => {
+                let (ok, bad) = rest.split_at(e.valid_up_to());
+                out.push_str(std::str::from_utf8(ok).unwrap_or_default());
+                let n = e.error_len().unwrap_or(bad.len()).max(1);
+                for x in bad.iter().take(n) {
+                    out.push_str(&format!("%{x:02X}"));
+                }
+                rest = bad.get(n..).unwrap_or_default();
+            }
+        }
+    }
+    out
 }
 
 fn new_request(method: &str, url: &str) -> Result<Request> {
@@ -370,15 +405,19 @@ const fn f(name: &'static str, ty: Ty) -> FieldDef {
     }
 }
 
-/// `json.NewDecoder(resp.Body).Decode(&v)` into an anonymous struct.
-fn decode(body: &[u8], def: &'static StructDef) -> Result<gojson::Rec> {
-    match gojson::decoder_decode_struct(body, def) {
+/// `json.NewDecoder(resp.Body).Decode(&v)` into an anonymous struct: a read error surfaces
+/// only when the decoder needs more bytes than were read before it.
+fn decode(body: &Body, def: &'static StructDef) -> Result<gojson::Rec> {
+    match gojson::decoder_decode_struct(&body.bytes, def) {
         Ok(r) => Ok(r),
-        Err(gojson::DecodeError::Go(t)) if t == gojson::UNSUPPORTED_SYNTAX => {
-            unsupported("a JSON syntax error text that is not reproduced")
+        Err(gojson::DecodeError::Go(t) | gojson::DecodeError::Unsupported(t)) => {
+            if (t == "unexpected EOF" || t == "EOF")
+                && let Some(e) = &body.err
+            {
+                return Err(e.clone());
+            }
+            Err(Error::Go(t))
         }
-        Err(gojson::DecodeError::Go(t)) => Err(Error::Go(t)),
-        Err(gojson::DecodeError::Unsupported(u)) => unsupported(u),
     }
 }
 
@@ -395,9 +434,27 @@ fn time_field(raw: Option<Vec<u8>>) -> Result<Time> {
         Kind::String(s) => match gcpauth::gotime::parse_rfc3339(&s) {
             Ok(t) => Ok(t.0),
             Err(Some(text)) => Err(Error::Go(text)),
-            Err(None) => unsupported(format!("an Expiration Go's time.Parse reads ({s})")),
+            Err(None) => Err(Error::Go(format!(
+                "parsing time {} as \"2006-01-02T15:04:05Z07:00\": cannot parse",
+                gcpauth::goquote::quote_str(&s)
+            ))),
         },
-        _ => unsupported("a non-string Expiration (time.Time.UnmarshalJSON error text)"),
+        k => Err(Error::Go(format!(
+            "json: cannot unmarshal {} into Go struct field .Expiration of type time.Time",
+            json_kind(&k)
+        ))),
+    }
+}
+
+/// The JSON kind encoding/json names in a type error.
+fn json_kind(k: &Kind) -> &'static str {
+    match k {
+        Kind::Null => "null",
+        Kind::Bool(_) => "bool",
+        Kind::Number(_) => "number",
+        Kind::String(_) => "string",
+        Kind::Array(_) => "array",
+        Kind::Object(_) => "object",
     }
 }
 
@@ -433,6 +490,9 @@ static STS_BODY: StructDef = StructDef {
     )],
 };
 
+/// The JSON path Go's type errors name for the STS `Expiration`.
+const STS_EXPIRATION: &str = ".AssumeRoleWithWebIdentityResponse.AssumeRoleWithWebIdentityResult.Credentials.Expiration";
+
 /// `AssumeRoleProvider.RetrieveWithContext`.
 fn assume_role(http: &AwsHttp) -> Result<(Value, Time)> {
     let env = http.env();
@@ -448,8 +508,8 @@ fn assume_role(http: &AwsHttp) -> Result<(Value, Time)> {
         return Err(Error::Go(m.into()));
     }
     let token = awscore::awscfg::read_file(&token_file)?;
-    let token = String::from_utf8(token)
-        .map_err(|_| Error::Unsupported("a web identity token that is not UTF-8".into()))?;
+    // The token goes into the URL as read (Go's string keeps any bytes).
+    let token = url_text(&token);
     let mut session = env.get("AWS_ROLE_SESSION_NAME");
     if session.is_empty() {
         session = uuid_v4()?;
@@ -480,11 +540,18 @@ fn assume_role(http: &AwsHttp) -> Result<(Value, Time)> {
     }
     let secs: i64 = match c.raw("Expiration").map(|r| gojson::parse_valid(&r).kind) {
         None | Some(Kind::Null) => 0,
+        // int64(f) of Go on amd64: out of range is math.MinInt64; a literal past float64's
+        // range is a type error.
         Some(Kind::Number(n)) => match n.parse::<f64>() {
-            Ok(x) if x.is_finite() && x.abs() < 9.2e18 => x as i64,
-            _ => return unsupported(format!("an Expiration float64 Go converts oddly ({n})")),
+            Ok(x) if x.is_finite() => crate::bson::go_f64_to_i64(x),
+            _ => return Err(Error::Go(format!(
+                "json: cannot unmarshal number {n} into Go struct field {STS_EXPIRATION} of type float64"
+            ))),
         },
-        Some(_) => return unsupported("a non-number Expiration (Go's float64 type error text)"),
+        Some(k) => return Err(Error::Go(format!(
+            "json: cannot unmarshal {} into Go struct field {STS_EXPIRATION} of type float64",
+            json_kind(&k)
+        ))),
     };
     Ok((v, Time::from(secs) * 1_000_000_000 - EXPIRY_WINDOW))
 }
@@ -516,7 +583,7 @@ static TIMED_CREDS: StructDef = StructDef {
     ],
 };
 
-fn timed_value(body: &[u8], provider: &'static str) -> Result<(Value, Time)> {
+fn timed_value(body: &Body, provider: &'static str) -> Result<(Value, Time)> {
     let rec = decode(body, &TIMED_CREDS)?;
     let exp = time_field(rec.raw("Expiration"))?;
     Ok((
@@ -555,7 +622,7 @@ const EC2: &str = "http://169.254.169.254/";
 const EC2_ROLE_PATH: &str = "latest/meta-data/iam/security-credentials/";
 
 /// One EC2 metadata request: the body of a 200 OK, else `<METHOD> <url> failed: <status>`.
-fn ec2_call(http: &AwsHttp, method: &str, url: &str, header: (&str, &str)) -> Result<Vec<u8>> {
+fn ec2_call(http: &AwsHttp, method: &str, url: &str, header: (&str, &str)) -> Result<Body> {
     let mut req = new_request(method, url)?;
     req.header.set(header.0, header.1);
     let shown = req.url.string();
@@ -572,27 +639,30 @@ fn ec2(http: &AwsHttp) -> Result<(Value, Time)> {
         "PUT",
         &format!("{EC2}latest/api/token"),
         ("X-aws-ec2-metadata-token-ttl-seconds", "30"),
-    )?;
+    )?
+    .read_all()?;
     if token.is_empty() {
         return Err(Error::Go(
             "unable to retrieve token from EC2 metadata".into(),
         ));
     }
-    let token = String::from_utf8(token)
-        .map_err(|_| Error::Unsupported("an IMDS token that is not UTF-8".into()))?;
+    // A header value as Go's string holds it; bytes that are not UTF-8 are sent as U+FFFD
+    // (gohttp's headers are text; IMDS tokens are ASCII).
+    let token = String::from_utf8_lossy(&token).into_owned();
     let role = ec2_call(
         http,
         "GET",
         &format!("{EC2}{EC2_ROLE_PATH}"),
         ("X-aws-ec2-metadata-token", &token),
-    )?;
+    )?
+    .read_all()?;
     if role.is_empty() {
         return Err(Error::Go(
             "unable to retrieve role_name from EC2 metadata".into(),
         ));
     }
-    let role = String::from_utf8(role)
-        .map_err(|_| Error::Unsupported("an IMDS role name that is not UTF-8".into()))?;
+    // The role goes into the URL path as read (Go escapes bytes that are not UTF-8 as %XX).
+    let role = url_text(&role);
     let body = ec2_call(
         http,
         "GET",

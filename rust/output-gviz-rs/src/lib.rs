@@ -201,6 +201,7 @@ pub fn output(s: &Schema, c: &Config, force: bool, stdout: &mut dyn Write) -> Re
     let er_format = c.er.format.as_str();
     let g = Gviz::new(c);
     output_rs::tmpl::register_nil_groups(s);
+    output_rs::tmpl::note_viewpoint_schemas(s);
 
     // Render first. `failed` is the index of the image whose generation returns a Go
     // error (Go creates its file, writes what go-graphviz rendered, then fails). A template

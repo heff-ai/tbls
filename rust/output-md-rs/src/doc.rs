@@ -167,6 +167,7 @@ pub fn output(
     let stdout: &mut dyn Write = &mut out;
     let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     output_rs::tmpl::register_nil_groups(s);
+    output_rs::tmpl::note_viewpoint_schemas(s);
     // Go: filepath.Abs comes first.
     env.abs(&c.doc_path)?;
     let pages = render_pages(s, &md)?;
@@ -219,6 +220,7 @@ pub fn doc(
     let stdout: &mut dyn Write = &mut out;
     let md = Md::with_east_asian(c, env.east_asian).with_cwd(env.cwd.clone().map(Into::into));
     output_rs::tmpl::register_nil_groups(s);
+    output_rs::tmpl::note_viewpoint_schemas(s);
     env.abs(&c.doc_path)?;
 
     if rm_dist && !c.doc_path.is_empty() && gofs::lstat_ok(env, &c.doc_path) {

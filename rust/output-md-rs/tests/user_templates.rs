@@ -108,7 +108,7 @@ fn user_templates_match_go() {
             }
             ("dot", "viewpoint") => {
                 c.templates.dot.schema = path;
-                Dot::new(&c).output_viewpoint(&mut out, &s.viewpoints[0])
+                Dot::new(&c).output_viewpoint_of(&mut out, s, &s.viewpoints[0])
             }
             (f, k) => {
                 c.er.show_column_types = Some(ShowColumnTypes {

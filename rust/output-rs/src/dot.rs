@@ -258,8 +258,8 @@ impl<'a> Dot<'a> {
             let g = GoData::new();
             let data = g.map(vec![
                 ("Name", g.string(&s.name)),
-                ("Tables", g.tables(s, &s.tables)),
-                ("Relations", g.relations(s, &s.relations)),
+                ("Tables", g.schema_tables(s)),
+                ("Relations", g.schema_relations(s)),
                 ("showComment", g.bool(sc)),
                 ("showDef", g.bool(sd)),
             ]);
@@ -292,8 +292,8 @@ impl<'a> Dot<'a> {
             let g = GoData::new();
             let data = g.map(vec![
                 ("Table", g.table_ptr(s, main)),
-                ("Tables", g.tables(s, others)),
-                ("Relations", g.relations(s, &relations)),
+                ("Tables", g.tables_non_nil(s, others)),
+                ("Relations", g.relations_non_nil(s, &relations)),
                 ("showComment", g.bool(sc)),
                 ("showDef", g.bool(sd)),
             ]);
@@ -363,7 +363,9 @@ impl<'a> Dot<'a> {
         }
         // Go normalized every group's table names in place (aliased `g.Tables`).
         crate::tmpl::normalize_groups_in_place(v);
-        if !v.groups.is_empty() && !nogroup.is_empty() {
+        // `lo.Without` makes a new slice: never nil.
+        let from_nogroup = !v.groups.is_empty() && !nogroup.is_empty();
+        if from_nogroup {
             tables = nogroup;
         }
         let (sc, sd) = er_switches(self.config);
@@ -376,15 +378,22 @@ impl<'a> Dot<'a> {
                     g.map(vec![
                         ("Name", g.string(gr.name)),
                         ("Desc", g.string(&vg.desc)),
-                        ("Tables", g.tables(vs, &gr.tables)),
+                        ("Tables", g.tables_non_nil(vs, &gr.tables)),
                         ("Color", g.string(gr.color)),
                     ])
                 })
                 .collect();
             let data = g.map(vec![
                 ("Name", g.string(&v.name)),
-                ("Tables", g.tables(vs, &tables)),
-                ("Relations", g.relations(vs, &vs.relations)),
+                (
+                    "Tables",
+                    if from_nogroup {
+                        g.tables_non_nil(vs, &tables)
+                    } else {
+                        g.schema_tables(vs)
+                    },
+                ),
+                ("Relations", g.schema_relations(vs)),
                 ("Groups", g.maps(gs)),
                 ("showComment", g.bool(sc)),
                 ("showDef", g.bool(sd)),
@@ -406,6 +415,14 @@ impl<'a> Dot<'a> {
     /// Go `OutputViewpoint`: the viewpoint's schema with its groups as clusters.
     pub fn output_viewpoint(&self, wr: &mut dyn Write, v: &Viewpoint) -> Result<()> {
         let _run = crate::tmpl::Run::begin();
+        self.render_viewpoint(v)?.emit(wr)
+    }
+
+    /// [`Dot::output_viewpoint`] for a viewpoint of `s`: what Go's filter left nil or not
+    /// in the viewpoint's schema is known ([`crate::tmpl::note_viewpoint_schemas`]).
+    pub fn output_viewpoint_of(&self, wr: &mut dyn Write, s: &Schema, v: &Viewpoint) -> Result<()> {
+        let _run = crate::tmpl::Run::begin();
+        crate::tmpl::note_viewpoint_schemas(s);
         self.render_viewpoint(v)?.emit(wr)
     }
 }

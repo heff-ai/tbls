@@ -356,17 +356,50 @@ pub fn fp_decode(r: f64, i_round: i32, mx_round: i32) -> Fp {
             special: 1,
         };
     }
-    let nd = if i_round <= 0 || i_round >= 18 {
+    let nd: i64 = if i_round <= 0 || i_round >= 18 {
         18
     } else {
-        i_round + 1
+        i64::from(i_round) + 1
     };
-    let s = format!("{:.*e}", (nd - 1) as usize, a);
-    let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
-    let mut z: Vec<u8> = m.bytes().filter(u8::is_ascii_digit).collect();
-    let e: i32 = e.parse().unwrap_or(0);
+    // sqlite3Fp2Convert10: D = value * 10^p with p = nd - 1 - pwr2to10(e + 63), truncated
+    // (rounded half up for 18 digits); D has nd or nd + 1 digits.
+    let bits = a.to_bits();
+    let be = ((bits >> 52) & 0x7ff) as i64;
+    let e2 = if be == 0 {
+        let frac = bits & 0x000f_ffff_ffff_ffff;
+        -1074 - i64::from(frac.leading_zeros())
+    } else {
+        be - 1086
+    };
+    let pwr2to10 = |x: i64| (x * 78913) >> 18;
+    let p = nd - 1 - pwr2to10(e2 + 63);
+    let full = format!("{a:.60e}");
+    let (m, ex) = full.split_once('e').unwrap_or((&full, "0"));
+    let all: Vec<u8> = m.bytes().filter(u8::is_ascii_digit).collect();
+    let big_e: i64 = ex.parse().unwrap_or(0);
+    let k = usize::try_from(big_e + p + 1).unwrap_or(1).max(1);
+    let mut z: Vec<u8> = all.iter().take(k).copied().collect();
+    let mut idp = (big_e + 1) as i32;
+    if nd == 18 && all.get(k).is_some_and(|&c| c >= b'5') {
+        let mut j = z.len();
+        loop {
+            if j == 0 {
+                z.insert(0, b'1');
+                z.pop();
+                idp += 1;
+                break;
+            }
+            j -= 1;
+            if let Some(c) = z.get_mut(j) {
+                if *c < b'9' {
+                    *c += 1;
+                    break;
+                }
+                *c = b'0';
+            }
+        }
+    }
     let mut n = z.len() as i32;
-    let mut idp = e + 1;
     let mut i_round = i_round;
     if i_round <= 0 {
         i_round = idp - i_round;
@@ -712,7 +745,7 @@ fn printf(args: &[V]) -> Result<V, Error> {
             }
         }
         // Length modifiers are ignored.
-        while matches!(at(i), b'l' | b'h' | b'L' | b'q' | b'j' | b'z' | b't') {
+        while at(i) == b'l' {
             i += 1;
         }
         let t = at(i);

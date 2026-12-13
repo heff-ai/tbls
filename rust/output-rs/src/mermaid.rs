@@ -123,8 +123,8 @@ impl<'a> Mermaid<'a> {
         let g = GoData::new();
         let data = g.map(vec![
             ("Table", g.table_ptr(s, main)),
-            ("Tables", g.tables(s, others)),
-            ("Relations", g.relations(s, relations)),
+            ("Tables", g.tables_non_nil(s, others)),
+            ("Relations", g.relations_non_nil(s, relations)),
             ("showComment", g.bool(sc)),
             ("showDef", g.bool(sd)),
             (

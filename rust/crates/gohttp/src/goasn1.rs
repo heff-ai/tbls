@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn go_error_texts() {
-        let e = |d: &[u8]| unmarshal(d, PKCS8).unwrap_err();
+        let e = |d: &[u8]| unmarshal(d, PKCS8).err().unwrap_or_default();
         assert_eq!(e(b""), "asn1: syntax error: sequence truncated");
         assert_eq!(e(b"x"), "asn1: syntax error: truncated tag or length");
         assert_eq!(

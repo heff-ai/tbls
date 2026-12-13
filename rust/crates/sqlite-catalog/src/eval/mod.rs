@@ -95,6 +95,9 @@ impl Cx {
 pub struct Rows {
     pub rows: Vec<Vec<V>>,
     pub ordered: bool,
+    /// When the order is not certain only because the query planner may nest the loops of a
+    /// join in another order: every order SQLite may produce, as permutations of `rows`.
+    pub alts: Vec<Vec<usize>>,
 }
 
 /// One row of a FROM item.
@@ -178,7 +181,8 @@ impl<'a> Engine<'a> {
         Ok(Rows {
             rows: rows.into_iter().map(|(_, r)| (*r).clone()).collect(),
             ordered: true,
-        })
+ alts: Vec::new(),
+})
     }
 
     /// Evaluate a (possibly compound) SELECT.
@@ -214,7 +218,8 @@ impl<'a> Engine<'a> {
         let mut rows = acc.unwrap_or(Rows {
             rows: Vec::new(),
             ordered: true,
-        });
+ alts: Vec::new(),
+});
         // ORDER BY / LIMIT of the compound (held by the rightmost SELECT).
         if let Some(ob) = &s.order_by {
             let mut keyed: Vec<(Vec<V>, Vec<V>)> = Vec::new();
@@ -286,7 +291,7 @@ impl<'a> Engine<'a> {
                 let ordered = left.ordered && right.ordered;
                 let mut rows = left.rows;
                 rows.extend(right.rows);
-                Rows { rows, ordered }
+                Rows { rows, ordered, alts: Vec::new() }
             }
             tk::UNION => {
                 let mut all = left.rows;
@@ -294,7 +299,8 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows: distinct_sorted(all),
                     ordered: true,
-                }
+ alts: Vec::new(),
+}
             }
             tk::EXCEPT => {
                 let r = distinct_sorted(right.rows);
@@ -305,7 +311,8 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows,
                     ordered: true,
-                }
+ alts: Vec::new(),
+}
             }
             tk::INTERSECT => {
                 let r = distinct_sorted(right.rows);
@@ -316,7 +323,8 @@ impl<'a> Engine<'a> {
                 Rows {
                     rows,
                     ordered: true,
-                }
+ alts: Vec::new(),
+}
             }
             _ => return Err(unsupported("unknown compound operator")),
         })
@@ -355,11 +363,8 @@ impl<'a> Engine<'a> {
     /// One SELECT of a compound (or a simple SELECT, with its ORDER BY and LIMIT when
     /// `own_order`).
     fn select_core(&self, s: &Select, outer: &Cx, own_order: bool) -> Result<Rows, Error> {
-        if s.flags & sf::RECURSIVE != 0 {
-            return Err(unsupported("a recursive SELECT outside its CTE"));
-        }
         // 1. FROM and WHERE.
-        let (combos, mut ordered) = self.from_where(s, outer)?;
+        let (combos, mut ordered, mut alts) = self.from_where(s, outer)?;
         self.spend(combos.len() as u64)?;
         // 2. Aggregation.
         let is_agg = s.group_by.is_some() || s.flags & sf::AGGREGATE != 0;
@@ -475,7 +480,8 @@ impl<'a> Engine<'a> {
         let mut rows = Rows {
             rows: std::mem::take(&mut rows_out),
             ordered,
-        };
+ alts: Vec::new(),
+};
         if own_order {
             self.apply_limit(s, outer, &mut rows)?;
         }
@@ -529,47 +535,57 @@ impl<'a> Engine<'a> {
                 certain = false;
             }
         }
-        // A sort makes the order certain when no two different rows tie.
-        *ordered = certain;
+        // SQLite's sorter is stable (vdbeSorterMerge takes the earlier record on a tie; the
+        // ephemeral index used with LIMIT adds a sequence number): ties keep the input order.
+        *ordered = certain || *ordered;
         v.into_iter().map(|(_, r)| r).collect()
     }
 
     // ------------------------------------------------------------------ FROM / WHERE
 
-    /// The joined rows of a SELECT's FROM clause that pass its WHERE clause.
-    fn from_where(&self, s: &Select, outer: &Cx) -> Result<(Vec<Vec<Frame>>, bool), Error> {
+    /// The joined rows of a SELECT's FROM clause that pass its WHERE clause, whether their
+    /// order is certain, and the other orders the query planner may choose (see [`Rows::alts`]).
+    #[allow(clippy::type_complexity)]
+    fn from_where(
+        &self,
+        s: &Select,
+        outer: &Cx,
+    ) -> Result<(Vec<Vec<Frame>>, bool, Vec<Vec<usize>>), Error> {
         let mut on_terms: HashMap<i32, Vec<&Expr>> = HashMap::new();
         let mut filters: Vec<&Expr> = Vec::new();
         if let Some(w) = &s.where_ {
             split_where(w, &mut on_terms, &mut filters);
         }
-        let mut combos: Vec<Vec<Frame>> = vec![Vec::new()];
+        // Each combination of rows, with the position of each item's row in that item.
+        let mut combos: Vec<(Vec<Frame>, Vec<usize>)> = vec![(Vec::new(), Vec::new())];
         let mut multi = 0usize;
         let mut ordered = true;
+        let mut reorderable = s.src.len() <= 6;
         let mut prev_cursors: Vec<i32> = Vec::new();
         for it in &s.src {
             let outer_join = it.jointype & jt::LEFT != 0;
             let right_join = it.jointype & jt::RIGHT != 0;
             let ons = on_terms.get(&it.cursor).cloned().unwrap_or_default();
             let correlated = it.func_args.is_some();
+            if outer_join || right_join || correlated {
+                reorderable = false;
+            }
             let mut fixed: Option<(Rc<Vec<SrcRow>>, bool)> = None;
-            let mut next: Vec<Vec<Frame>> = Vec::new();
+            if !correlated {
+                let cx = outer.with_frames(&[]);
+                let (r, o) = self.item_rows(it, &cx)?;
+                fixed = Some((Rc::new(r), o));
+            }
+            let mut next: Vec<(Vec<Frame>, Vec<usize>)> = Vec::new();
             let mut matched_right: Vec<bool> = Vec::new();
             let mut max_rows = 0usize;
-            for combo in &combos {
-                let (rows, ord) = if correlated {
-                    let cx = outer.with_frames(combo);
-                    let (r, o) = self.item_rows(it, &cx)?;
-                    (Rc::new(r), o)
-                } else {
-                    if fixed.is_none() {
-                        let cx = outer.with_frames(&[]);
+            for (combo, pos) in &combos {
+                let (rows, ord) = match (&fixed, correlated) {
+                    (Some((r, o)), false) => (r.clone(), *o),
+                    _ => {
+                        let cx = outer.with_frames(combo);
                         let (r, o) = self.item_rows(it, &cx)?;
-                        fixed = Some((Rc::new(r), o));
-                    }
-                    match &fixed {
-                        Some((r, o)) => (r.clone(), *o),
-                        None => (Rc::new(Vec::new()), true),
+                        (Rc::new(r), o)
                     }
                 };
                 ordered &= ord;
@@ -600,7 +616,9 @@ impl<'a> Engine<'a> {
                         if let Some(m) = matched_right.get_mut(k) {
                             *m = true;
                         }
-                        next.push(cand);
+                        let mut p = pos.clone();
+                        p.push(k);
+                        next.push((cand, p));
                     }
                 }
                 if !any && outer_join {
@@ -610,7 +628,9 @@ impl<'a> Engine<'a> {
                         rowid: 0,
                         vals: None,
                     });
-                    next.push(cand);
+                    let mut p = pos.clone();
+                    p.push(usize::MAX);
+                    next.push((cand, p));
                 }
                 self.spend(rows.len() as u64)?;
             }
@@ -639,7 +659,9 @@ impl<'a> Engine<'a> {
                         rowid: *rowid,
                         vals: Some(vals.clone()),
                     });
-                    next.push(cand);
+                    let mut p = vec![usize::MAX; prev_cursors.len()];
+                    p.push(k);
+                    next.push((cand, p));
                 }
             }
             if max_rows > 1 {
@@ -648,11 +670,9 @@ impl<'a> Engine<'a> {
             prev_cursors.push(it.cursor);
             combos = next;
         }
-        if multi > 1 {
-            ordered = false;
-        }
         let mut out = Vec::new();
-        for c in combos {
+        let mut positions = Vec::new();
+        for (c, p) in combos {
             let mut cx = outer.with_frames(&c);
             let mut ok = true;
             for t in &filters {
@@ -663,9 +683,42 @@ impl<'a> Engine<'a> {
             }
             if ok {
                 out.push(c);
+                positions.push(p);
             }
         }
-        Ok((out, ordered))
+        let mut alts = Vec::new();
+        if multi > 1 {
+            if ordered && reorderable {
+                // Inner joins of sources whose own order is certain: SQLite may nest the
+                // loops in any order; within each loop the rows keep their order (an
+                // automatic index only serves equality constraints, whose matches keep
+                // rowid order). Each nesting orders the rows lexicographically.
+                let n = s.src.len();
+                let mut perm: Vec<usize> = (0..n).collect();
+                loop {
+                    let mut idx: Vec<usize> = (0..out.len()).collect();
+                    idx.sort_by(|&a, &b| {
+                        for &item in &perm {
+                            let x = positions.get(a).and_then(|p| p.get(item)).copied();
+                            let y = positions.get(b).and_then(|p| p.get(item)).copied();
+                            match x.cmp(&y) {
+                                Ordering::Equal => {}
+                                o => return o,
+                            }
+                        }
+                        Ordering::Equal
+                    });
+                    if !alts.contains(&idx) {
+                        alts.push(idx);
+                    }
+                    if !next_permutation(&mut perm) {
+                        break;
+                    }
+                }
+            }
+            ordered = false;
+        }
+        Ok((out, ordered, alts))
     }
 
     /// The rows of one FROM item (and whether their order is certain).
@@ -695,7 +748,15 @@ impl<'a> Engine<'a> {
         let schema = self.src.schema();
         let is_master = t.tnum == 1;
         if !is_master && schema.find_table(&name).is_none() {
-            // An eponymous table-valued function.
+            // An eponymous table-valued function: sqlite3WhereTabFuncArgs checks the number
+            // of arguments against the hidden columns while the statement is prepared.
+            let hidden = t.cols.iter().filter(|c| c.hidden).count();
+            let nargs = it.func_args.as_ref().map(Vec::len).unwrap_or(0);
+            if nargs > hidden {
+                return Err(runtime(format!(
+                    "too many arguments on {name}() - max {hidden}"
+                )));
+            }
             return Err(unsupported(format!(
                 "the table-valued function {name} in a view read by a module"
             )));
@@ -741,7 +802,7 @@ impl<'a> Engine<'a> {
         match m.as_str() {
             "fts3" | "fts4" => self.fts3_rows(t, args),
             "fts5" => self.fts5_rows(t, args),
-            "fts3tokenize" => Ok(Vec::new()),
+            "rtree" | "rtree_i32" => self.rtree_rows(t, args, m == "rtree_i32"),
             _ => Err(unsupported(format!(
                 "rows of a {module} virtual table in a view read by a module"
             ))),
@@ -824,6 +885,75 @@ impl<'a> Engine<'a> {
                 Ok(out)
             }
         }
+    }
+
+    /// rtree full scan of a tree that is a single (root) node: its cells in order, with the
+    /// auxiliary columns from `%_rowid`.
+    fn rtree_rows(&self, t: &Table, args: &[String], i32_coords: bool) -> Result<Vec<SrcRow>, Error> {
+        let schema = self.src.schema();
+        let n_aux = args.iter().skip(1).filter(|a| a.trim_start().starts_with('+')).count();
+        let ncol = t.cols.len();
+        let n_coord = ncol.saturating_sub(1 + n_aux);
+        let node_name = format!("{}_node", t.name);
+        let Some(nt) = schema.find_table(&node_name) else {
+            return Err(runtime(format!("no such table: main.{node_name}")));
+        };
+        let nodes = self.ordinary_rows(nt)?;
+        let Some((_, root)) = nodes.iter().find(|(id, _)| *id == 1) else {
+            return Ok(Vec::new());
+        };
+        let Some(V::Blob(data)) = root.get(1) else {
+            return Err(unsupported("an rtree root node that is not a blob"));
+        };
+        let be16 = |k: usize| -> usize {
+            usize::from(data.get(k).copied().unwrap_or(0)) << 8
+                | usize::from(data.get(k + 1).copied().unwrap_or(0))
+        };
+        if be16(0) != 0 {
+            return Err(unsupported(
+                "the scan order of an rtree deeper than one node (rtreeStepToLeaf's queue)",
+            ));
+        }
+        let n_cell = be16(2);
+        let cell_size = 8 + 4 * n_coord;
+        let aux: Option<Rc<Vec<SrcRow>>> = if n_aux > 0 {
+            let rname = format!("{}_rowid", t.name);
+            match schema.find_table(&rname) {
+                Some(rt) => Some(self.ordinary_rows(rt)?),
+                None => return Err(runtime(format!("no such table: main.{rname}"))),
+            }
+        } else {
+            None
+        };
+        let mut out = Vec::new();
+        for c in 0..n_cell {
+            let off = 4 + c * cell_size;
+            let Some(cell) = data.get(off..off + cell_size) else {
+                return Err(runtime("database disk image is malformed"));
+            };
+            let mut rid = [0u8; 8];
+            rid.copy_from_slice(cell.get(..8).unwrap_or(&[0; 8]));
+            let rowid = i64::from_be_bytes(rid);
+            let mut row = vec![V::Int(rowid)];
+            for k in 0..n_coord {
+                let mut b = [0u8; 4];
+                b.copy_from_slice(cell.get(8 + 4 * k..12 + 4 * k).unwrap_or(&[0; 4]));
+                row.push(if i32_coords {
+                    V::Int(i64::from(i32::from_be_bytes(b)))
+                } else {
+                    V::Real(f64::from(f32::from_be_bytes(b)))
+                });
+            }
+            if let Some(aux) = &aux {
+                let a = aux.iter().find(|(id, _)| *id == rowid).map(|(_, r)| r.clone());
+                for k in 0..n_aux {
+                    row.push(a.as_ref().and_then(|r| r.get(2 + k).cloned()).unwrap_or(V::Null));
+                }
+            }
+            row.resize(ncol, V::Null);
+            out.push((rowid, Rc::new(row)));
+        }
+        Ok(out)
     }
 
     /// fts5 full scan: `%_content` in rowid order.
@@ -960,7 +1090,7 @@ impl<'a> Engine<'a> {
                 push(r, &mut queue);
             }
         }
-        Ok(Rows { rows: out, ordered })
+        Ok(Rows { rows: out, ordered, alts: Vec::new() })
     }
 
     // ------------------------------------------------------------------ GROUP BY
@@ -1030,9 +1160,11 @@ impl<'a> Engine<'a> {
         }
         let mut out = Vec::new();
         for (_, rows) in groups {
+            // updateAccumulator: bare columns are loaded for the first row of a group (the
+            // "use flag" register), or where the last min()/max() took a new best value.
             let rep = match magnet {
                 Some(m) => self.magnet_row(m, outer, &rows)?,
-                None => rows.last().cloned(),
+                None => rows.first().cloned(),
             };
             let rep = rep.unwrap_or_else(|| null_frames(s));
             if !*ordered && rows.len() > 1 {
@@ -1190,14 +1322,15 @@ impl<'a> Engine<'a> {
         };
         let cmp_o = |a: &Vec<V>, b: &Vec<V>| -> Ordering { sort_cmp(a, b, &ospec) };
         rows.sort_by(|a, b| cmp_p(&a.0, &b.0).then_with(|| cmp_o(&a.1, &b.1)));
-        // Ties in (partition, order) between different rows: the planner's sort decides.
-        for pair in rows.windows(2) {
-            if let (Some(a), Some(b)) = (pair.first(), pair.get(1))
-                && cmp_p(&a.0, &b.0) == Ordering::Equal
-                && cmp_o(&a.1, &b.1) == Ordering::Equal
-            {
-                *ordered = false;
-                if window_order_sensitive(e) {
+        // The sorter is stable: rows that tie on (partition, order) keep the input order, which
+        // is SQLite's only when the input order is certain.
+        if !*ordered {
+            for pair in rows.windows(2) {
+                if let (Some(a), Some(b)) = (pair.first(), pair.get(1))
+                    && cmp_p(&a.0, &b.0) == Ordering::Equal
+                    && cmp_o(&a.1, &b.1) == Ordering::Equal
+                    && window_value_sensitive(e, w)
+                {
                     self.mark_uncertain("a window function over rows the planner orders");
                 }
             }
@@ -2527,13 +2660,39 @@ fn order_sensitive(e: &Expr) -> bool {
         "group_concat" | "string_agg" | "json_group_array" | "json_group_object"
             | "jsonb_group_array" | "jsonb_group_object"
     ) && e.agg_order.is_none()
-        || (matches!(n.as_str(), "sum" | "avg" | "total") && true)
 }
 
-fn window_order_sensitive(e: &Expr) -> bool {
+/// Whether a window function's value for a row depends on the order of rows that tie on the
+/// window's PARTITION BY and ORDER BY.
+fn window_value_sensitive(e: &Expr, w: &Window) -> bool {
     let n = e.token.to_ascii_lowercase();
-    !matches!(
-        n.as_str(),
-        "rank" | "dense_rank" | "percent_rank" | "cume_dist" | "count"
-    )
+    match n.as_str() {
+        "rank" | "dense_rank" | "percent_rank" | "cume_dist" => false,
+        "row_number" | "ntile" | "lag" | "lead" | "first_value" | "last_value" | "nth_value" => {
+            true
+        }
+        _ => order_sensitive(e) || w.frame_type == tk::ROWS,
+    }
+}
+
+/// The next permutation in lexicographic order (false after the last).
+fn next_permutation(p: &mut [usize]) -> bool {
+    let n = p.len();
+    if n < 2 {
+        return false;
+    }
+    let mut i = n - 1;
+    while i > 0 && p.get(i - 1) >= p.get(i) {
+        i -= 1;
+    }
+    if i == 0 {
+        return false;
+    }
+    let mut j = n - 1;
+    while p.get(j) <= p.get(i - 1) {
+        j -= 1;
+    }
+    p.swap(i - 1, j);
+    p[i..].reverse();
+    true
 }

@@ -58,6 +58,7 @@ impl Drop for Run {
             d.get()
         });
         if depth == 0 {
+            crate::tmpl::clear_run_records();
             CHANGED.with(|m| m.borrow_mut().clear());
             REMNANTS.with(|r| r.borrow_mut().clear());
         }
