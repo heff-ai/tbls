@@ -179,6 +179,52 @@ impl MlDsaKey {
     }
 }
 
+impl Level {
+    /// Go's `Parameters.String()`.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Level::L44 => "ML-DSA-44",
+            Level::L65 => "ML-DSA-65",
+            Level::L87 => "ML-DSA-87",
+        }
+    }
+}
+
+/// `mldsa.Verify(pub, message, sig, nil)` (pure ML-DSA, empty context) for a key given by
+/// its SubjectPublicKeyInfo AlgorithmIdentifier (content) and encoded public key; Go's
+/// error texts (`mldsa: invalid signature length`, `mldsa: invalid signature`).
+pub(crate) fn verify(
+    spki_alg: &[u8],
+    public: &[u8],
+    message: &[u8],
+    sig: &[u8],
+) -> Result<(), String> {
+    use ml_dsa::signature::Verifier as _;
+    let bad_len = || "mldsa: invalid signature length".to_string();
+    let bad = || "mldsa: invalid signature".to_string();
+    macro_rules! check {
+        ($p:ty) => {{
+            let enc = ml_dsa::EncodedVerifyingKey::<$p>::try_from(public)
+                .map_err(|_| "mldsa: invalid public key length".to_string())?;
+            let vk = ml_dsa::VerifyingKey::<$p>::decode(&enc);
+            let sig = ml_dsa::Signature::<$p>::try_from(sig).map_err(|_| {
+                if sig.len() == ml_dsa::EncodedSignature::<$p>::default().len() {
+                    bad()
+                } else {
+                    bad_len()
+                }
+            })?;
+            vk.verify(message, &sig).map_err(|_| bad())
+        }};
+    }
+    match Level::of_spki_alg(spki_alg) {
+        Some(Level::L44) => check!(MlDsa44),
+        Some(Level::L65) => check!(MlDsa65),
+        Some(Level::L87) => check!(MlDsa87),
+        None => Err("mldsa: nil public key".into()),
+    }
+}
+
 impl RustlsSigningKey for MlDsaKey {
     fn choose_scheme(&self, offered: &[SignatureScheme]) -> Option<Box<dyn Signer>> {
         offered

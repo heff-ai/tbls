@@ -32,6 +32,10 @@ pub enum Fail {
     Corrupt,
     /// A statement of the module failed to prepare (`SQLITE_ERROR` without a message).
     Logic,
+    /// `FTS5_CORRUPT_ROWID`: a `%_data` blob that is missing or too short.
+    CorruptRowid(i64),
+    /// `FTS5_CORRUPT_ITER`: a segment iterator found damage (leaf page, segment id).
+    CorruptIter(i64, i64),
 }
 
 type R<T> = Result<T, Fail>;
@@ -43,6 +47,11 @@ pub trait Store {
     /// `SELECT pgno FROM %_idx WHERE segid=? AND term<=? ORDER BY term DESC LIMIT 1` with
     /// term `"0"` (`sqlite3_column_int`).
     fn idx_page(&self, segid: i64) -> R<Option<i64>>;
+    /// `SELECT segid, term, (pgno>>1), (pgno&1) FROM %_idx WHERE segid=? ORDER BY 1, 2`:
+    /// (term, leaf, has-dlidx) in term order.
+    fn idx_rows(&self, _segid: i64) -> R<Vec<(Vec<u8>, i64, bool)>> {
+        Err(Fail::Logic)
+    }
 }
 
 /// The vocab table type.
@@ -214,7 +223,7 @@ fn leaf_read(st: &dyn Store, rowid: i64) -> R<Leaf> {
     let nn = p.len();
     let sz = if nn >= 4 { get_u16(&p, 2) } else { 0 };
     if sz < 4 || sz > nn {
-        return Err(Fail::Corrupt);
+        return Err(Fail::CorruptRowid(rowid));
     }
     p.extend_from_slice(&[0; PAD]);
     Ok(Leaf { p, nn, sz })
@@ -232,6 +241,8 @@ struct Entry {
 /// `Fts5SegIter` (forward, no hash).
 struct SegIter<'a> {
     st: &'a dyn Store,
+    /// Read every index (the integrity check), not only the main one.
+    every: bool,
     detail: u8,
     seg: Segment,
     leaf: Option<Leaf>,
@@ -588,10 +599,20 @@ impl SegIter<'_> {
 
     /// Every entry up to and including the first one outside the main index.
     fn entries(mut self) -> R<Vec<Entry>> {
+        let r = self.entries_inner();
+        match r {
+            Err(Fail::Corrupt) if self.every => {
+                Err(Fail::CorruptIter(self.leaf_pgno, self.seg.segid))
+            }
+            r => r,
+        }
+    }
+
+    fn entries_inner(&mut self) -> R<Vec<Entry>> {
         let mut out = Vec::new();
         self.seek_init()?;
         while self.leaf.is_some() {
-            let main = self.term.first() == Some(&MAIN_PREFIX);
+            let main = self.every || self.term.first() == Some(&MAIN_PREFIX);
             let data = if main && self.detail != DETAIL_NONE && self.n_pos > 0 {
                 self.poslist()?
             } else {
@@ -651,11 +672,17 @@ type Hit = (Vec<u8>, i64, Vec<u8>);
 
 /// The merged scan.
 fn scan(st: &dyn Store, detail: u8) -> R<Vec<Hit>> {
+    scan_all(st, detail, false)
+}
+
+/// The merged scan; `all`: every index (prefix indexes too), terms with their index byte.
+fn scan_all(st: &dyn Store, detail: u8, every: bool) -> R<Vec<Hit>> {
     let segs = structure(&st.data(STRUCTURE_ROWID)?)?;
     let mut all: Vec<(usize, Entry)> = Vec::new();
     for (k, s) in segs.iter().enumerate() {
         let it = SegIter {
             st,
+            every,
             detail,
             seg: s.clone(),
             leaf: None,
@@ -683,7 +710,7 @@ fn scan(st: &dyn Store, detail: u8) -> R<Vec<Hit>> {
             continue;
         }
         prev = Some((e.term.as_slice(), e.rowid));
-        if e.term.first() != Some(&MAIN_PREFIX) {
+        if !every && e.term.first() != Some(&MAIN_PREFIX) {
             break;
         }
         if e.n_pos == 0 {
@@ -705,7 +732,11 @@ fn scan(st: &dyn Store, detail: u8) -> R<Vec<Hit>> {
             }
         }
         out.push((
-            e.term.get(1..).unwrap_or_default().to_vec(),
+            if every {
+                e.term.clone()
+            } else {
+                e.term.get(1..).unwrap_or_default().to_vec()
+            },
             e.rowid,
             e.data.clone(),
         ));
@@ -890,6 +921,140 @@ pub fn rows(st: &dyn Store, detail: u8, cols: &[String], kind: Kind) -> R<Vec<(i
         }
     }
     Ok(out)
+}
+
+/// `sqlite3Fts5IndexEntryCksum`.
+pub fn entry_cksum(rowid: i64, col: i64, pos: i64, idx: i64, term: &[u8]) -> u64 {
+    let mut ret = rowid as u64;
+    ret = ret.wrapping_add(ret << 3).wrapping_add(col as u64);
+    ret = ret.wrapping_add(ret << 3).wrapping_add(pos as u64);
+    if idx >= 0 {
+        ret = ret
+            .wrapping_add(ret << 3)
+            .wrapping_add(u64::from(MAIN_PREFIX) + idx as u64);
+    }
+    for &c in term {
+        // pTerm[i] is a (signed) char.
+        ret = ret
+            .wrapping_add(ret << 3)
+            .wrapping_add(i64::from(c as i8) as u64);
+    }
+    ret
+}
+
+/// `fts5IntegrityCheckPgidx`.
+fn check_pgidx(l: &Leaf) -> R<()> {
+    let mut ii = l.sz;
+    let mut term_off = 0usize;
+    let (mut buf1, mut buf2): (Vec<u8>, Vec<u8>) = (Vec::new(), Vec::new());
+    while ii < l.nn {
+        let (incr, k) = varint32(&l.p, ii);
+        ii += k;
+        term_off += incr;
+        let mut off = term_off;
+        if off >= l.sz {
+            return Err(Fail::Corrupt);
+        } else if term_off == incr {
+            let (n, k) = varint32(&l.p, off);
+            off += k;
+            if off + n > l.sz {
+                return Err(Fail::Corrupt);
+            }
+            buf1 = l.p.get(off..off + n).unwrap_or_default().to_vec();
+        } else {
+            let (keep, k) = varint32(&l.p, off);
+            off += k;
+            let (n, k) = varint32(&l.p, off);
+            off += k;
+            if keep > buf1.len() || off + n > l.sz {
+                return Err(Fail::Corrupt);
+            }
+            buf1.truncate(keep);
+            buf1.extend_from_slice(l.p.get(off..off + n).unwrap_or_default());
+            if buf1 <= buf2 {
+                return Err(Fail::Corrupt);
+            }
+        }
+        buf2.clone_from(&buf1);
+    }
+    Ok(())
+}
+
+/// `fts5IndexIntegrityCheckSegment` (the `%_idx` rows against the leaves and the leaves
+/// between them; the doclist-index pages are read through the multi-iterator's checks).
+fn check_segment(st: &dyn Store, s: &Segment) -> R<()> {
+    if s.pgno_first == 0 {
+        return Ok(());
+    }
+    let mut prev_idx_leaf = s.pgno_first - 1;
+    let mut prev_dlidx_leaf = s.pgno_last;
+    for (term, leaf_no, dlidx) in st.idx_rows(s.segid)? {
+        if leaf_no < s.pgno_first {
+            continue;
+        }
+        let row = segment_rowid(s.segid, leaf_no);
+        let l = leaf_read(st, row)?;
+        if l.nn <= l.sz {
+            if !(term.is_empty() && l.nn == l.sz && l.nn == 4) {
+                return Err(Fail::CorruptRowid(row));
+            }
+        } else {
+            let off = l.first_term_off();
+            let rowid_off = l.first_rowid_off();
+            if rowid_off >= off || off >= l.sz {
+                return Err(Fail::CorruptRowid(row));
+            }
+            let (n, k) = varint32(&l.p, off);
+            let off = off + k;
+            if off + n > l.sz {
+                return Err(Fail::CorruptRowid(row));
+            }
+            let leaf_term = l.p.get(off..off + n).unwrap_or_default();
+            if leaf_term < term.as_slice() {
+                return Err(Fail::CorruptRowid(row));
+            }
+            check_pgidx(&l).map_err(|_| Fail::CorruptRowid(row))?;
+        }
+        // fts5IndexIntegrityCheckEmpty
+        for i in prev_idx_leaf + 1..leaf_no {
+            let erow = segment_rowid(s.segid, i);
+            let e = leaf_read(st, erow)?;
+            if !e.termless() || (i > prev_dlidx_leaf && e.first_rowid_off() != 0) {
+                return Err(Fail::CorruptRowid(erow));
+            }
+        }
+        prev_dlidx_leaf = if dlidx { leaf_no } else { s.pgno_last };
+        prev_idx_leaf = leaf_no;
+    }
+    Ok(())
+}
+
+/// `sqlite3Fts5IndexIntegrityCheck`: the structure, each segment's pages, and the checksum
+/// of every entry of every index (main and prefix indexes).
+pub fn index_cksum(st: &dyn Store, detail: u8) -> R<u64> {
+    // fts5StructureRead: a structure record that does not decode is plain FTS5_CORRUPT.
+    let segs = structure(&st.data(STRUCTURE_ROWID)?)?;
+    for s in &segs {
+        check_segment(st, s)?;
+    }
+    let mut ck: u64 = 0;
+    for (term, rowid, poslist) in scan_all(st, detail, true)? {
+        if detail == DETAIL_NONE {
+            ck ^= entry_cksum(rowid, 0, 0, -1, &term);
+            continue;
+        }
+        let mut pl = poslist.clone();
+        pl.extend_from_slice(&[0, 0, 0, 0]);
+        let mut i = 0usize;
+        let mut pos: i64 = 0;
+        while i < poslist.len() {
+            if !poslist_next(&pl, &mut i, &mut pos) {
+                break;
+            }
+            ck ^= entry_cksum(rowid, pos >> 32, pos & 0x7FFF_FFFF, -1, &term);
+        }
+    }
+    Ok(ck)
 }
 
 #[cfg(test)]

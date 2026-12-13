@@ -1,0 +1,56 @@
+package main
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/hex"
+	"encoding/json"
+	"math/big"
+	"net"
+	"os"
+	"time"
+)
+
+func main() {
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	type C struct {
+		Der   string   `json:"der"`
+		Hosts []string `json:"hosts"`
+		Want  []string `json:"want"`
+	}
+	var out []C
+	sets := []struct {
+		dns []string
+		ips []string
+	}{
+		{[]string{"fe80::1%eth0", "FE80::2%LO"}, nil},
+		{[]string{"localhost"}, []string{"fe80::1", "::1"}},
+		{[]string{"[fe80::1%eth0]", "a%b"}, nil},
+	}
+	hosts := []string{"fe80::1%eth0", "FE80::1%ETH0", "fe80::2%lo", "[fe80::1%eth0]", "fe80::1", "[fe80::1]", "::1%lo", "[::1%25lo]", "a%b", "A%B", "localhost%x", "fe80::1%"}
+	for i, s := range sets {
+		t := &x509.Certificate{SerialNumber: big.NewInt(int64(i + 1)), Subject: pkix.Name{CommonName: "zone"},
+			NotBefore: time.Unix(0, 0), NotAfter: time.Unix(4e9, 0), DNSNames: s.dns}
+		for _, ip := range s.ips {
+			t.IPAddresses = append(t.IPAddresses, net.ParseIP(ip))
+		}
+		der, err := x509.CreateCertificate(rand.Reader, t, t, &k.PublicKey, k)
+		if err != nil {
+			panic(err)
+		}
+		c, _ := x509.ParseCertificate(der)
+		e := C{Der: hex.EncodeToString(der), Hosts: hosts}
+		for _, h := range hosts {
+			if err := c.VerifyHostname(h); err != nil {
+				e.Want = append(e.Want, err.Error())
+			} else {
+				e.Want = append(e.Want, "ok")
+			}
+		}
+		out = append(out, e)
+	}
+	json.NewEncoder(os.Stdout).Encode(out)
+}

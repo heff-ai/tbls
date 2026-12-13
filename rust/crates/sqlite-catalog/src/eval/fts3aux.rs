@@ -29,6 +29,9 @@ pub struct Segdir {
 /// `c + 1` column `c`) as (documents, occurrences).
 pub type Term = (Vec<u8>, Vec<(i64, i64)>);
 
+/// One term of the merged index with its doclist.
+pub type Doclist = (Vec<u8>, Vec<u8>);
+
 fn byte(b: &[u8], at: usize) -> u8 {
     b.get(at).copied().unwrap_or(0)
 }
@@ -320,6 +323,19 @@ pub fn scan(
     segdirs: Vec<Segdir>,
     block: &dyn Fn(i64) -> Result<Vec<u8>, Corrupt>,
 ) -> Result<Vec<Term>, Corrupt> {
+    scan_doclists(segdirs, block)?
+        .into_iter()
+        .map(|(t, dl)| Ok((t, count(&dl)?)))
+        .collect()
+}
+
+/// Every term of the index with its merged doclist (docid deltas, position lists), as
+/// `sqlite3Fts3SegReaderStep` returns them with `FTS3_SEGMENT_REQUIRE_POS |
+/// FTS3_SEGMENT_IGNORE_EMPTY | FTS3_SEGMENT_SCAN`.
+pub fn scan_doclists(
+    segdirs: Vec<Segdir>,
+    block: &dyn Fn(i64) -> Result<Vec<u8>, Corrupt>,
+) -> Result<Vec<Doclist>, Corrupt> {
     let mut segs: Vec<Seg> = Vec::new();
     for (k, s) in segdirs.into_iter().enumerate() {
         // sqlite3Fts3SegReaderNew(nSegment + 1, ...)
@@ -410,7 +426,7 @@ pub fn scan(
             sort(merge, j, cmp_doc);
         }
         if !buf.is_empty() {
-            out.push((term, count(&buf)?));
+            out.push((term, buf));
         }
         n_advance = n_merge;
     }

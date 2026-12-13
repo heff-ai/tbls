@@ -210,6 +210,20 @@ fn verify_signature(cert: &x509::Certificate, a: &ServerAuth<'_>) -> Result<()> 
         ))
     };
     match cert.public_key_algorithm {
+        PublicKeyAlgorithm::MlDsa if a.version < TkVersion::Tls13 => Err(Error::Go(
+            "tls: server's certificate uses ML-DSA, which requires TLS 1.3".into(),
+        )),
+        // TLS 1.2: Go's checks (scheme offered, ECDSA over the key's own curve with the
+        // scheme's hash, key/scheme type texts); TLS 1.3 never runs here with ML-DSA.
+        _ if a.version >= TkVersion::Tls12 => {
+            let offered = super::hsig::go_schemes(false);
+            let r = if a.version == TkVersion::Tls12 {
+                super::hsig::verify_tls12(cert, a.scheme.0, &offered, a.signed_content, a.signature)
+            } else {
+                super::hsig::verify_tls13(cert, a.scheme.0, a.signed_content, a.signature)
+            };
+            r.map_err(Error::Go)
+        }
         PublicKeyAlgorithm::Rsa => {
             let (n, e) = rsa_components(&cert.public_key)
                 .ok_or_else(|| bad("crypto/rsa: verification error"))?;
@@ -803,9 +817,19 @@ fn tk_config(cfg: &Config, allowed: &[u16]) -> Result<TkConfig> {
     let mut b = TkConfig::builder();
     b.ceiling = tk_version(max);
     b.cipher_suites = go_suites(max);
-    // Go's groups that tlskit implements for every version (no ML-KEM hybrids; its TLS
-    // 1.0/1.1 engine has no P-521): X25519, P-256, P-384.
-    b.groups = vec![0x001d, 0x0017, 0x0018];
+    // Go's groups that tlskit implements (no ML-KEM hybrids): X25519, P-256, P-384, and
+    // P-521 unless the TLS 1.0/1.1 engine may run (it has no P-521).
+    b.groups = if min < VERSION_TLS12 {
+        vec![0x001d, 0x0017, 0x0018]
+    } else {
+        vec![0x001d, 0x0017, 0x0018, 0x0019]
+    };
+    // Go's signature_algorithms (Ed25519 and P-521 included; tlskit's default list has
+    // neither). ML-DSA is TLS 1.3 only and never reached here: rustls handles TLS 1.3.
+    b.signature_schemes = super::hsig::go_schemes(false)
+        .into_iter()
+        .map(|s| TkScheme(u16::from(s)))
+        .collect();
     let sni = hostname_in_sni(&cfg.server_name);
     b.server_name = (!sni.is_empty()).then_some(sni);
     b.alpn = cfg

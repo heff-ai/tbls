@@ -909,3 +909,52 @@ Gates: fmt, clippy `--all-targets -D warnings` and tests of all 24 crates (gosta
 `recursion_stops_at_the_end_of_the_stack` now stops at 100x the small stack instead of touching
 the whole 16 GiB reservation, which the OOM killer ended on a loaded 15 GB machine); clippy
 `--lib -D warnings` for x86_64-pc-windows-gnu and aarch64-apple-darwin (48/48); replay 545/545.
+
+## W1: SQLite approved writes and full-text xIntegrity (crates/sqlite-catalog, drivers-sqlite-rs; wave 11, 2026-12-13)
+
+Re-scan at the start (grep `Decline|Unsupported|decline|fallback`): no decline-to-Go path in
+either crate (`sqlite_catalog::Error` has no `Unsupported` variant; the only `Unsupported`
+match in drivers-sqlite-rs is datasource-rs's answer for an undecodable query escape, handled
+in place). `git diff HEAD` for both crates was empty: nothing from a stopped run to restore.
+The class F rows of both crates in decline-inventory.json are listed with their status in
+sections P4, P4R and S3 (re-checked); this package closes the two items those sections left
+for the user or open. Proof: Go `./tbls` on copies (scratch harness: outputs, exit codes and
+every file's bytes), `tests/writes.rs` (195 Go-recorded cases), `tests/fts5cfg.rs` (69 new
+`w1_ic_*` Go-recorded databases).
+
+| crate | file:line (inventory / found) | Go behaviour | status |
+|---|---|---|---|
+| both | files Go writes (P4/S3 row, ADR-029 point 3 approved) | `_auto_vacuum=1\|2` on an auto-vacuum or empty/missing database (incremental flag, change counter, full auto-vacuum of free pages at commit with page relocation and pointer map, page 1 of a new database) | implemented (`sqlite_catalog::write`, `drivers-sqlite-rs/src/write.rs`) — `tests/writes.rs::writes_leave_the_files_go_leaves` (byte-identical to Go), unit `write::tests::new_database_page_one_as_sqlite` |
+| both | same | `_journal_mode=WAL` on a rollback database (bytes 18/19, counter; page 1 of an empty file) and any other mode on a WAL database (checkpoint, `-wal`/`-shm` removed, bytes 18/19 in the new mode: TRUNCATE leaves an empty `-journal`, PERSIST one with a zeroed header) | implemented — same test; PERSIST journal record checksums use a fixed nonce (Go's is random: class G) |
+| drivers-sqlite-rs | open.rs Wait::Nested (found) | later database/sql connections run the pragmas again: WAL auto-vacuum databases commit once per connection (change counter + connections); in rollback mode the failing second connection's rollback deletes the `-journal` | implemented (`sqlite.rs` `open_connection`, `nested_failure`) — same test (`av_wal`, `av_full ... _journal_mode=WAL`, `... PERSIST/TRUNCATE` cases) |
+| drivers-sqlite-rs | write.rs / walappend.rs (found) | the writes under SQLite's locks: busy handler on RESERVED/EXCLUSIVE (`database is locked` after `_busy_timeout`), leaving WAL with another connection attached fails at once, a WAL write with another connection attached appends frames and updates the wal-index | implemented — `tests/writes.rs::wal_write_with_another_connection_attached` (Python sqlite3 holder; skipped without python3), scratch concurrent harness vs Go (12/12 same answers and exit codes, database identical; the WAL differs only in SQLite's random salts and read-mark slots) |
+| drivers-sqlite-rs | open.rs `finish_open` (found) | `_journal_mode=WAL&_locking_mode=EXCLUSIVE` on a database already in WAL: the WAL is opened with shared memory before the locking mode is set, no EXCLUSIVE lock is taken, nested queries succeed (Go exit 0; Rust failed `database is locked`) | fixed (`wal_open_shared`) — `tests/writes.rs` (`wal_nofile`/`wal_frames`/`av_wal`/`av_incr_wal_frames` `..._locking_mode=EXCLUSIVE`) |
+| sqlite-catalog | integrity.rs (S3 OPEN row) | fts3/fts4/fts5 `xIntegrity`: checksum of the index against the tokenized content, fts5 `%_docsize` sizes, totals record, row counts, segment pages against `%_idx`; texts `malformed inverted index for FTS<n> table main.<t>`, `fts5: corruption found reading blob <rowid> from table "<t>"`, `fts5: corruption on page <p>, segment <s>, table "<t>"` | implemented (`src/ftsck/`: fts3 `simple`/`unicode61`, fts5 `unicode61`/`ascii`/`trigram` tokenizers with SQLite's Unicode tables copied verbatim; `eval/fts5vocab.rs` `index_cksum`, `eval/fts3aux.rs` `scan_doclists`) — fts5cfg `w1_ic_*` (69 cases: healthy, content/row/docsize/averages/leaf/idx/segdir damage; prefix indexes, detail none/column, columnsize=0, UNINDEXED, remove_diacritics 0/2, tokenchars, categories, languageid, external content, contentless), unit `ftsck::tok::tests` |
+| sqlite-catalog | ftsck (found, OPEN) | the content checksum of a table whose tokenizer is `porter` (fts3/fts4 and fts5): Go reports a damaged content table (`malformed inverted index ...`), Rust reports `ok` for it (index damage is still reported) | OPEN: implementable in pure Rust (port of fts3_porter.c `porter_stemmer` and fts5's `fts5PorterStep*`, ~600 lines), not done in this package for time; reachable only through an fts5 `%_config` view over `pragma_integrity_check` on a porter table whose content table was edited behind the index |
+| sqlite-catalog | file.rs `walk` (S3 verifier row) | lenient table-cursor reading of damaged pages in integrity_check | already implemented by the S3 verifier (re-checked; nothing left) |
+
+Not done (approved housekeeping, ADR-029 point 3): the close checkpoint of a WAL nothing was
+written to, deleting a stale `-wal` next to an empty database, the read-only `-shm`, dot-file
+lock directories — checked to leave consistent, readable databases (the `sqlite3` CLI and
+Python's sqlite3 read every result and pass `integrity_check`; `tests/writes.rs` counts the 10
+housekeeping cases). Windows: whole-file lock (`File::try_lock`) instead of `LockFileEx` byte
+ranges for the writes (live Windows check list).
+
+NEEDS USER APPROVAL: none.
+
+Existing harnesses re-run once (Go `./tbls` vs the front door, 2026-12-13): every mismatch is an
+approved deviation or harness noise, none a Go-succeeds failure — xlsx container/temp leak
+(ADR-028), `unrelatedTable` order (D8/ADR-026), goroutine dumps (ADR-024), both-sides-empty
+images (the comparator prints object addresses), random request ids/ports, MongoDB handshake
+`client` fields (ADR-019), Go-side timing (connection reuse, async retries). DynamoDB run.py
+2,167 steps / adversarial 404; MongoDB TLS+replica-set 356, adversarial 196, mock 142 (2
+timing flakes identical on re-run), MONGODB-AWS 131 cases (outputs and AWS requests identical;
+mongo logs differ only by lsid and ADR-019 handshake fields — aws.py compares them raw);
+Spanner emulator 427; BigQuery fakebq + `--spanner` 2,114; Snowflake 824; Databricks 351 of
+363 fixtures (4,519 steps; the two 5-minute-retry fixtures not re-run, covered by
+`tests/replay.rs`); awscore probes paths 34/34, adversarial paths 160 + 3 wording-only
+(non-UTF-8 `HOME`/token-file path printed with U+FFFD where Go prints the byte; the file is
+opened with its bytes; both fail), SSO write 39/39, credential_process 91/91. Cargo tests of
+all 9 crates pass. Noted for other owners: Go `out -t xlsx -o out.xlsx` on the Databricks
+nil-parent FK crash leaves an empty `out.xlsx` (Go creates the file before panicking); the
+front door creates none (cmd-rs / output-xlsx-rs, D7 path).

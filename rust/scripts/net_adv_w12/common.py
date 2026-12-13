@@ -109,3 +109,60 @@ def read_request(c):
             break
         data += b
     return data
+
+def gotls_bin():
+    """Builds gotls.go.txt (Go 1.27.3 stdlib) in the scratch directory once."""
+    d = os.path.join(WORK, "gotls")
+    b = os.path.join(d, "gotls")
+    src = os.path.join(HERE, "gotls.go.txt")
+    if not os.path.exists(b) or os.path.getmtime(b) < os.path.getmtime(src):
+        os.makedirs(d, exist_ok=True)
+        subprocess.run(["cp", os.path.join(HERE, "gotls.go.txt"), os.path.join(d, "main.go")], check=True)
+        env = dict(os.environ, GOTOOLCHAIN="go1.27.3")
+        if not os.path.exists(os.path.join(d, "go.mod")):
+            subprocess.run(["go", "mod", "init", "gotls"], cwd=d, env=env, check=True, capture_output=True)
+        subprocess.run(["go", "mod", "edit", "-go=1.27.3"], cwd=d, env=env, check=True)
+        subprocess.run(["go", "build", "-o", "gotls", "."], cwd=d, env=env, check=True)
+    if not os.path.exists(os.path.join(PKI, "mldsa65.crt")):
+        subprocess.run([b, "mlcerts", PKI], check=True)
+    return b
+
+@contextlib.contextmanager
+def go_server(cert, key, extra=()):
+    """gotls serve: a Go 1.27.3 HTTPS server (cert/key paths inside the scratch PKI)."""
+    b = gotls_bin()
+    addr = os.path.join(WORK, f"addr-{os.getpid()}")
+    if os.path.exists(addr):
+        os.remove(addr)
+    p = subprocess.Popen([b, "serve", os.path.join(PKI, cert), os.path.join(PKI, key), WWW, addr] + list(extra),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        end = time.time() + 10
+        while not (os.path.exists(addr) and os.path.getsize(addr) > 0):
+            if time.time() > end:
+                raise RuntimeError("gotls did not start")
+            time.sleep(0.05)
+        yield int(open(addr).read().rsplit(":", 1)[1])
+    finally:
+        p.kill()
+        p.wait()
+
+@contextlib.contextmanager
+def go_h2proxy(cert, key, upstream_port):
+    """gotls h2proxy: an HTTPS (h2) forward proxy tunnelling CONNECT to 127.0.0.1:upstream."""
+    b = gotls_bin()
+    addr = os.path.join(WORK, f"paddr-{os.getpid()}")
+    if os.path.exists(addr):
+        os.remove(addr)
+    p = subprocess.Popen([b, "h2proxy", os.path.join(PKI, cert), os.path.join(PKI, key), addr,
+                          f"127.0.0.1:{upstream_port}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        end = time.time() + 10
+        while not (os.path.exists(addr) and os.path.getsize(addr) > 0):
+            if time.time() > end:
+                raise RuntimeError("gotls h2proxy did not start")
+            time.sleep(0.05)
+        yield int(open(addr).read().rsplit(":", 1)[1])
+    finally:
+        p.kill()
+        p.wait()

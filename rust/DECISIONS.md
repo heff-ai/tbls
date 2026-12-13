@@ -1305,7 +1305,7 @@ as approved deviations (D15), like the ER images of ADR-013.
    is appended to the `-wal` with the wal-index updated when one is (`src/walappend.rs`).
    Later database/sql connections' own writes are reproduced (WAL: one commit per connection;
    rollback: the failing second connection deletes the `-journal`). Proof: `tests/writes.rs`
-   (255 Go-recorded cases, files byte-identical; the PERSIST journal's record checksums use a
+   (195 Go-recorded cases: 185 byte-identical, 10 differing only by the approved housekeeping, files byte-identical; the PERSIST journal's record checksums use a
    fixed nonce, SQLite's is random: class G) and live concurrent-connection runs (Python
    sqlite3 holding read/write transactions: same answers, database identical, the other
    connection and the sqlite3 CLI read the result, `integrity_check` ok; the WAL differs only

@@ -5,6 +5,9 @@
 //! (`unixShmLock`). The salts SQLite draws at random for a new or restarted log are fixed
 //! here (deterministic files, class G).
 
+// Windows never attaches a second connection (see `append` below): the unix machinery is unused.
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
@@ -166,18 +169,20 @@ mod shm_lock {
     }
     pub(super) const DMS: i64 = 128;
 
-    fn set(f: &File, kind: i32, start: i64, len: i64) -> Result<bool> {
-        let s = |v: i32| -> Result<c_short> {
-            c_short::try_from(v).map_err(|_| go("sqlite: internal error: lock constant"))
-        };
-        let mut fl = nix::libc::flock {
+    fn s<T: TryInto<c_short>>(v: T) -> Result<c_short> {
+        v.try_into()
+            .map_err(|_| go("sqlite: internal error: lock constant"))
+    }
+
+    fn set<T: TryInto<c_short>>(f: &File, kind: T, start: i64, len: i64) -> Result<bool> {
+        let fl = nix::libc::flock {
             l_type: s(kind)?,
             l_whence: s(SEEK_SET)?,
             l_start: start,
             l_len: len,
             l_pid: 0,
         };
-        match fcntl(f, FcntlArg::F_SETLK(&mut fl)) {
+        match fcntl(f, FcntlArg::F_SETLK(&fl)) {
             Ok(_) => Ok(true),
             Err(nix::errno::Errno::EAGAIN | nix::errno::Errno::EACCES) => Ok(false),
             Err(e) => Err(go(format!(
@@ -187,13 +192,13 @@ mod shm_lock {
         }
     }
     pub(super) fn excl(f: &File, at: i64, n: i64) -> Result<bool> {
-        set(f, i32::from(F_WRLCK), at, n)
+        set(f, F_WRLCK, at, n)
     }
     pub(super) fn shared(f: &File, at: i64) -> Result<bool> {
-        set(f, i32::from(F_RDLCK), at, 1)
+        set(f, F_RDLCK, at, 1)
     }
     pub(super) fn unlock(f: &File, at: i64, n: i64) {
-        let _ = set(f, i32::from(F_UNLCK), at, n);
+        let _ = set(f, F_UNLCK, at, n);
     }
 }
 
@@ -230,7 +235,10 @@ impl Shm {
     /// `walIndexTryHdr`: the header when both copies agree and the checksum holds.
     fn header(&self) -> Result<Option<Hdr>> {
         let b = self.read(0, 96)?;
-        let (h1, h2) = (b.get(..48).unwrap_or_default(), b.get(48..96).unwrap_or_default());
+        let (h1, h2) = (
+            b.get(..48).unwrap_or_default(),
+            b.get(48..96).unwrap_or_default(),
+        );
         if h1 != h2 {
             return Ok(None);
         }
@@ -456,8 +464,12 @@ fn append_locked(
         read_lock = Some(i);
     }
     // walRestartLog: a fully backfilled log starts over when no reader uses it.
-    if read_lock == Some(0) && hdr.mx_frame > 0 && shm.ckpt_u32(0)? > 0 {
-        if shm_lock::excl(&shm.f, shm_lock::read(1), 4)? {
+    if read_lock == Some(0)
+        && hdr.mx_frame > 0
+        && shm.ckpt_u32(0)? > 0
+        && shm_lock::excl(&shm.f, shm_lock::read(1), 4)?
+    {
+        {
             n_ckpt = n_ckpt.wrapping_add(1);
             hdr.mx_frame = 0;
             hdr.salt = [hdr.salt[0].wrapping_add(1), NEW_SALTS[1]];

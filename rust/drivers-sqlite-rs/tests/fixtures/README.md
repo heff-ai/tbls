@@ -45,3 +45,13 @@ order); `tests/fts5cfg.rs` requires every other case to match Go. Cases added la
 rebuilding the others (`s3_*`, wave 11 S3: subtypes, scalar subqueries, UNION LIMIT 1,
 `pragma_integrity_check`, PRIMARY KEY DESC) were built and recorded the same way and appended
 to `cases.json` / `expected.jsonl`.
+
+`w1_ic_*` (wave 11 W1): fts3/fts4/fts5 tables `t` with healthy and damaged indexes, read by
+`pragma_integrity_check('t')` through the `f_config` view (the integrity message mapped to a
+`version` number); built and recorded with `gen.py.txt` like the others.
+
+## writes (ADR-029 point 3)
+
+`writes/`: input databases (`mkfx.py.txt`), `gen.py.txt` (records what Go's `./tbls` leaves in
+every file for each DSN) and `writes.jsonl`, replayed by `tests/writes.rs`.
+

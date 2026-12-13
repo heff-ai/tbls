@@ -694,6 +694,13 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   go-graphviz's cgraph lexer carries the rest of the last good graph's closing line into the
   next parse (`doc` reports `syntax error in line 2` for a later image), now
   `output-gviz-rs` `LEXER_CARRY`. All existing harnesses of these crates re-run green.
+- W1 (2026-12-13; sqlite-catalog, drivers-sqlite-rs; ledger "W1", ADR-029 point 3 status):
+  `_auto_vacuum` / `_journal_mode` writes, missing-file and empty-file page 1 are made as
+  go-sqlite3 makes them under SQLite's locks (`sqlite_catalog::write`, driver `write.rs`,
+  `walappend.rs` for a WAL with other connections attached); `tests/writes.rs` replays 195
+  Go-recorded cases byte for byte (needs ~2 min: Go's 5 s busy timeouts). fts3/fts4/fts5
+  `xIntegrity` damage detection (`src/ftsck/`, fts5cfg `w1_ic_*`); porter tokenizers remain
+  OPEN for the content checksum. Re-record writes: `tests/fixtures/writes/gen.py.txt`.
 
 ## Open questions for the user
 

@@ -1496,5 +1496,495 @@
 "c1"
 ]
 ]
+],
+[
+"w1_ic_f5_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5pre_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, prefix='1 3');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5pre_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, prefix='1 3');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5pre_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, prefix='1 3');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5none_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, detail=none);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5none_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, detail=none);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5none_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, detail=none);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5col_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, detail=column);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5col_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, detail=column);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5col_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, detail=column);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5nocs_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, columnsize=0);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5nocs_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, columnsize=0);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5nocs_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, columnsize=0);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5unidx_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b UNINDEXED);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5unidx_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b UNINDEXED);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5unidx_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b UNINDEXED);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5tri_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='trigram');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5tri_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='trigram');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5tri_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='trigram');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5asc_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='ascii');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5asc_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='ascii');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5asc_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='ascii');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5rd0_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='unicode61 remove_diacritics 0 tokenchars ''-''');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5rd0_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='unicode61 remove_diacritics 0 tokenchars ''-''');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5rd0_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='unicode61 remove_diacritics 0 tokenchars ''-''');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5rd2_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='unicode61 remove_diacritics 2 categories ''L* N* Co Mn''');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5rd2_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='unicode61 remove_diacritics 2 categories ''L* N* Co Mn''');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0 = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5rd2_delrow",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='unicode61 remove_diacritics 2 categories ''L* N* Co Mn''');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4_ok",
+"CREATE VIRTUAL TABLE t USING fts4(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4_content",
+"CREATE VIRTUAL TABLE t USING fts4(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0a = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4_delrow",
+"CREATE VIRTUAL TABLE t USING fts4(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4pre_ok",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, prefix='1,3');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4pre_content",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, prefix='1,3');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0a = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4pre_delrow",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, prefix='1,3');INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4u61_ok",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=unicode61);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4u61_content",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=unicode61);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0a = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4u61_delrow",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=unicode61);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4u61rd_ok",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=unicode61 \"remove_diacritics=2\" \"tokenchars=-\");INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4u61rd_content",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=unicode61 \"remove_diacritics=2\" \"tokenchars=-\");INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0a = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4u61rd_delrow",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=unicode61 \"remove_diacritics=2\" \"tokenchars=-\");INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f3_ok",
+"CREATE VIRTUAL TABLE t USING fts3(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f3_content",
+"CREATE VIRTUAL TABLE t USING fts3(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0a = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f3_delrow",
+"CREATE VIRTUAL TABLE t USING fts3(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4lang_ok",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, languageid=lid);INSERT INTO t(a,b,lid) VALUES ('H\u00e9llo W\u00f6rld', 'fox', 0), ('dogs and cats', 'x', 3);INSERT INTO t(a) VALUES ('more text here');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4lang_content",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, languageid=lid);INSERT INTO t(a,b,lid) VALUES ('H\u00e9llo W\u00f6rld', 'fox', 0), ('dogs and cats', 'x', 3);INSERT INTO t(a) VALUES ('more text here');UPDATE t_content SET c0a = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4lang_delrow",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, languageid=lid);INSERT INTO t(a,b,lid) VALUES ('H\u00e9llo W\u00f6rld', 'fox', 0), ('dogs and cats', 'x', 3);INSERT INTO t(a) VALUES ('more text here');DELETE FROM t_content WHERE rowid = 2;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5_docsize",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);UPDATE t_docsize SET sz = x'0101' WHERE id = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5_avg",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);UPDATE t_data SET block = x'0405' WHERE id = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5_delleaf",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);DELETE FROM t_data WHERE id > 10 AND id = (SELECT max(id) FROM t_data);CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5_idx",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);UPDATE t_idx SET term = x'307a7a7a' ;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5_ndoc",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);DELETE FROM t_docsize WHERE id = 3;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4_segments",
+"CREATE VIRTUAL TABLE t USING fts4(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);UPDATE t_segdir SET root = x'00' ;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f4_docsize",
+"CREATE VIRTUAL TABLE t USING fts4(a, b);INSERT INTO t VALUES ('H\u00e9llo W\u00f6rld \u00c6ON', 'the quick brown fox'), ('\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade', 'jumps over 12 lazy dogs'), ('\u01c5emal \u0391\u0392\u0393 Stra\u00dfe', NULL), (42, 3.5);UPDATE t_docsize SET size = x'0101' WHERE docid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 END AS v;",
+1
+],
+[
+"w1_ic_f5porter_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f5porter_seg",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs');DELETE FROM t_data WHERE id = 10;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f4porter_ok",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f4porter_seg",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs');UPDATE t_segdir SET root = x'00ff';CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f5ext_ok",
+"CREATE TABLE src(a, b);CREATE VIRTUAL TABLE t USING fts5(a, b, content='src');INSERT INTO src VALUES ('H\u00e9llo running', 'fox'), ('jumped', 'dogs'); INSERT INTO t(rowid, a, b) SELECT rowid, a, b FROM src;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f5ext_content",
+"CREATE TABLE src(a, b);CREATE VIRTUAL TABLE t USING fts5(a, b, content='src');INSERT INTO src VALUES ('H\u00e9llo running', 'fox'), ('jumped', 'dogs'); INSERT INTO t(rowid, a, b) SELECT rowid, a, b FROM src;UPDATE src SET a = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f5ext_seg",
+"CREATE TABLE src(a, b);CREATE VIRTUAL TABLE t USING fts5(a, b, content='src');INSERT INTO src VALUES ('H\u00e9llo running', 'fox'), ('jumped', 'dogs'); INSERT INTO t(rowid, a, b) SELECT rowid, a, b FROM src;DELETE FROM t_data WHERE id = 10;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f5cless_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, content='');INSERT INTO t(rowid, a, b) VALUES (1, 'H\u00e9llo running', 'fox'), (2, 'jumped', 'dogs');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f5cless_seg",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, content='');INSERT INTO t(rowid, a, b) VALUES (1, 'H\u00e9llo running', 'fox'), (2, 'jumped', 'dogs');DELETE FROM t_data WHERE id = 10;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f4ext_ok",
+"CREATE TABLE src(a, b);CREATE VIRTUAL TABLE t USING fts4(content='src', a, b);INSERT INTO src VALUES ('H\u00e9llo running', 'fox'), ('jumped', 'dogs'); INSERT INTO t(rowid, a, b) SELECT rowid, a, b FROM src;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f4ext_content",
+"CREATE TABLE src(a, b);CREATE VIRTUAL TABLE t USING fts4(content='src', a, b);INSERT INTO src VALUES ('H\u00e9llo running', 'fox'), ('jumped', 'dogs'); INSERT INTO t(rowid, a, b) SELECT rowid, a, b FROM src;UPDATE src SET a = 'zzz' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f4ext_seg",
+"CREATE TABLE src(a, b);CREATE VIRTUAL TABLE t USING fts4(content='src', a, b);INSERT INTO src VALUES ('H\u00e9llo running', 'fox'), ('jumped', 'dogs'); INSERT INTO t(rowid, a, b) SELECT rowid, a, b FROM src;UPDATE t_segdir SET root = x'00ff';CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f4cless_ok",
+"CREATE VIRTUAL TABLE t USING fts4(content='', a, b);INSERT INTO t(rowid, a, b) VALUES (1, 'H\u00e9llo running', 'fox'), (2, 'jumped', 'dogs');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1_ic_f4cless_seg",
+"CREATE VIRTUAL TABLE t USING fts4(content='', a, b);INSERT INTO t(rowid, a, b) VALUES (1, 'H\u00e9llo running', 'fox'), (2, 'jumped', 'dogs');UPDATE t_segdir SET root = x'00ff';CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p3_content",
+"CREATE VIRTUAL TABLE t USING fts3(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'H\u00e9llo walking W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p3_samestem",
+"CREATE VIRTUAL TABLE t USING fts3(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'H\u00c9LLO runs W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p3_samestem2",
+"CREATE VIRTUAL TABLE t USING fts3(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'H\u00e9llo runs W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p3_copystem",
+"CREATE VIRTUAL TABLE t USING fts3(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'abcdefghijXXXXXXqrstuvwxyz relations' WHERE rowid = 3;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p3_copydiff",
+"CREATE VIRTUAL TABLE t USING fts3(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'abcdefghijklmnopqrstuvwxyZ relate' WHERE rowid = 3;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p4_content",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'H\u00e9llo walking W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p4_samestem",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'H\u00c9LLO runs W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p4_samestem2",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'H\u00e9llo runs W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p4_copystem",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'abcdefghijXXXXXXqrstuvwxyz relations' WHERE rowid = 3;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p4_copydiff",
+"CREATE VIRTUAL TABLE t USING fts4(a, b, tokenize=porter);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0a = 'abcdefghijklmnopqrstuvwxyZ relate' WHERE rowid = 3;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'H\u00e9llo walking W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5_samestem",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'H\u00e9LLO runs W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5_diacritic",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'Hello running W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5a_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter ascii');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'H\u00e9llo walking W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5a_samestem",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter ascii');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'H\u00e9LLO runs W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5a_diacritic",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter ascii');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'Hello running W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5a_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter ascii');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5u_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter unicode61 remove_diacritics 0');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'H\u00e9llo walking W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5u_samestem",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter unicode61 remove_diacritics 0');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'H\u00e9LLO runs W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5u_diacritic",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter unicode61 remove_diacritics 0');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'Hello running W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5u_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter unicode61 remove_diacritics 0');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5t_content",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter trigram');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'H\u00e9llo walking W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5t_samestem",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter trigram');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'H\u00e9LLO runs W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5t_diacritic",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter trigram');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'Hello running W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_p5t_ok",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, tokenize='porter trigram');INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_f5_cksum",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'Hello walking World' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_f5_samefold",
+"CREATE VIRTUAL TABLE t USING fts5(a, b);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'HELLO RUNNING W\u00f6rld' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
+],
+[
+"w1v_f5col_cksum",
+"CREATE VIRTUAL TABLE t USING fts5(a, b, detail=column);INSERT INTO t(a, b) VALUES ('H\u00e9llo running W\u00f6rld', 'the quick brown fox'), ('jumped', 'lazy dogs'), ('abcdefghijklmnopqrstuvwxyz relational', 'happily 1234567');UPDATE t_content SET c0 = 'Hello walking World' WHERE rowid = 1;CREATE VIEW f_config AS SELECT 'version' AS k, CASE (SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t')) WHEN 'ok' THEN 4 WHEN 'malformed inverted index for FTS5 table main.t' THEN 105 WHEN 'malformed inverted index for FTS4 table main.t' THEN 104 WHEN 'malformed inverted index for FTS3 table main.t' THEN 103 ELSE 100 + length((SELECT group_concat(integrity_check, '|') FROM pragma_integrity_check('t'))) END AS v;",
+1
 ]
 ]

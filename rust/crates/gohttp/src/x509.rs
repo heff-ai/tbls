@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 use crate::gotime::days_from_civil;
 use crate::{Error, Result, pem};
 
-pub use crate::verify::{VerifyOptions, verify, verify_chains};
+pub use crate::verify::{VerifyOptions, verify, verify_chains, verify_hostname};
 
 /// A DER element: tag, content and the whole TLV.
 #[derive(Clone, Copy)]
@@ -174,6 +174,8 @@ pub enum PublicKeyAlgorithm {
     Ecdsa,
     Ed25519,
     X25519,
+    /// `*mldsa.PublicKey` (ML-DSA-44/65/87, Go 1.27).
+    MlDsa,
 }
 
 /// A parsed certificate: the fields `Verify` and the TLS client read.
@@ -389,12 +391,38 @@ const OID_DSA: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x38, 0x04, 0x01];
 const OID_EC: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01];
 const OID_ED25519: &[u8] = &[0x2b, 0x65, 0x70];
 const OID_X25519: &[u8] = &[0x2b, 0x65, 0x6e];
+/// `id-ml-dsa-44/65/87` (2.16.840.1.101.3.4.3.17-19) without the last arc.
+const OID_MLDSA_PREFIX: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03];
 
 /// `x509.ParseCertificate` (the fields verification reads). Certificates Go would parse
 /// differently are rejected; callers treat rejection as Go's "skip" (`AppendCertsFromPEM`)
 /// or decline (TLS).
 pub fn parse_certificate(der: &[u8]) -> Result<Certificate> {
     parse(der).ok_or_else(bad)
+}
+
+/// Go's specific `x509.ParseCertificate` error for a certificate [`parse_certificate`]
+/// rejects, where it is known: a well-formed start with a negative serial number
+/// (`x509: negative serial number`, Go 1.23+). `None`: Go's usual text applies.
+pub fn parse_error_text(der: &[u8]) -> Option<String> {
+    let mut top = Der::new(der);
+    let cert = top.expect(TAG_SEQUENCE)?;
+    let mut c = Der::new(cert.content);
+    let tbs = c.expect(TAG_SEQUENCE)?;
+    let mut t = Der::new(tbs.content);
+    if let Some(v) = t.optional(0xa0)? {
+        let mut vv = Der::new(v.content);
+        let int = vv.expect(TAG_INTEGER)?;
+        if !matches!(int.content, [0] | [1] | [2]) {
+            return None;
+        }
+    }
+    let serial = t.expect(TAG_INTEGER)?;
+    serial
+        .content
+        .first()
+        .is_some_and(|b| b & 0x80 != 0)
+        .then(|| "x509: negative serial number".to_string())
 }
 
 fn parse(der: &[u8]) -> Option<Certificate> {
@@ -520,6 +548,11 @@ fn parse(der: &[u8]) -> Option<Certificate> {
         o if o == OID_EC => PublicKeyAlgorithm::Ecdsa,
         o if o == OID_ED25519 => PublicKeyAlgorithm::Ed25519,
         o if o == OID_X25519 => PublicKeyAlgorithm::X25519,
+        o if o.starts_with(OID_MLDSA_PREFIX)
+            && matches!(o.get(OID_MLDSA_PREFIX.len()..), Some([0x11..=0x13])) =>
+        {
+            PublicKeyAlgorithm::MlDsa
+        }
         // Go parses RSA-PSS keys as unknown (PublicKey nil).
         o if o == OID_RSA_PSS => PublicKeyAlgorithm::Unknown,
         _ => PublicKeyAlgorithm::Unknown,

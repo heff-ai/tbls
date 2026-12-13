@@ -35,7 +35,14 @@ pub const VERSION_TLS12: u16 = 0x0303;
 pub const VERSION_TLS13: u16 = 0x0304;
 
 // ML-DSA client keys (Go 1.27 `tls.X509KeyPair`, TLS 1.3 CertificateVerify).
+mod hsig;
 mod mldsa;
+pub(crate) use mldsa::verify as mldsa_verify;
+
+/// Go's `mldsa.Parameters.String()` of an ML-DSA key's SPKI AlgorithmIdentifier (content).
+pub(crate) fn mldsa_parameters(spki_alg: &[u8]) -> Option<&'static str> {
+    mldsa::Level::of_spki_alg(spki_alg).map(mldsa::Level::name)
+}
 
 // Client certificates whose key is held elsewhere (a `crypto.Signer` callback).
 mod remote;
@@ -783,13 +790,22 @@ impl ServerCertVerifier for GoVerifier {
         ocsp: &[u8],
         _now: UnixTime,
     ) -> std::result::Result<ServerCertVerified, rustls::Error> {
-        let leaf = match x509::parse_certificate(end_entity) {
+        // Go parses every certificate first: `tls: failed to parse certificate from server: ...`.
+        let parse = |der: &[u8]| {
+            x509::parse_certificate(der).map_err(|e| {
+                let inner = x509::parse_error_text(der).unwrap_or_else(|| e.to_string());
+                Error::Go(format!(
+                    "tls: failed to parse certificate from server: {inner}"
+                ))
+            })
+        };
+        let leaf = match parse(end_entity) {
             Ok(c) => c,
             Err(e) => return Err(self.fail(e)),
         };
         let mut pool = CertPool::new();
         for der in intermediates {
-            match x509::parse_certificate(der) {
+            match parse(der) {
                 Ok(c) => pool.add_cert(c),
                 Err(e) => return Err(self.fail(e)),
             }
@@ -818,9 +834,14 @@ impl ServerCertVerifier for GoVerifier {
         if let Ok(mut st) = self.state.lock() {
             st.1 = ocsp.to_vec();
         }
+        // ML-DSA leaves (TLS 1.3 only: checked with the TLS 1.2 signature, where the
+        // version is known) and the three classical key types.
         if !matches!(
             leaf.public_key_algorithm,
-            PublicKeyAlgorithm::Rsa | PublicKeyAlgorithm::Ecdsa | PublicKeyAlgorithm::Ed25519
+            PublicKeyAlgorithm::Rsa
+                | PublicKeyAlgorithm::Ecdsa
+                | PublicKeyAlgorithm::Ed25519
+                | PublicKeyAlgorithm::MlDsa
         ) {
             let ty = match leaf.public_key_algorithm {
                 PublicKeyAlgorithm::Dsa => "*dsa.PublicKey",
@@ -850,17 +871,23 @@ impl ServerCertVerifier for GoVerifier {
         dss: &DigitallySignedStruct,
     ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
         self.tls12.store(true, std::sync::atomic::Ordering::Relaxed);
-        rustls::crypto::verify_tls12_signature(
+        let leaf = x509::parse_certificate(cert).map_err(|e| self.fail(e))?;
+        if leaf.public_key_algorithm == PublicKeyAlgorithm::MlDsa {
+            // verifyServerCertificate (alert illegal_parameter).
+            return Err(self.fail(Error::Go(
+                "tls: server's certificate uses ML-DSA, which requires TLS 1.3".into(),
+            )));
+        }
+        let offered = self.supported_verify_schemes();
+        hsig::verify_tls12(
+            &leaf,
+            u16::from(dss.scheme),
+            &offered,
             message,
-            cert,
-            dss,
-            &rustls_rustcrypto::provider().signature_verification_algorithms,
+            dss.signature(),
         )
-        .map_err(|e| {
-            self.fail(Error::Go(format!(
-                "tls: invalid signature by the server certificate: {e}"
-            )))
-        })
+        .map(|()| HandshakeSignatureValid::assertion())
+        .map_err(|e| self.fail(Error::Go(e)))
     }
 
     fn verify_tls13_signature(
@@ -869,23 +896,15 @@ impl ServerCertVerifier for GoVerifier {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
-        rustls::crypto::verify_tls13_signature(
-            message,
-            cert,
-            dss,
-            &rustls_rustcrypto::provider().signature_verification_algorithms,
-        )
-        .map_err(|e| {
-            self.fail(Error::Go(format!(
-                "tls: invalid signature by the server certificate: {e}"
-            )))
-        })
+        let leaf = x509::parse_certificate(cert).map_err(|e| self.fail(e))?;
+        hsig::verify_tls13(&leaf, u16::from(dss.scheme), message, dss.signature())
+            .map(|()| HandshakeSignatureValid::assertion())
+            .map_err(|e| self.fail(Error::Go(e)))
     }
 
+    /// Go's `signature_algorithms` (ML-DSA only when TLS 1.3 can be negotiated).
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        rustls_rustcrypto::provider()
-            .signature_verification_algorithms
-            .supported_schemes()
+        hsig::go_schemes(self.cfg.max_version == 0 || self.cfg.max_version >= 0x0304)
     }
 }
 

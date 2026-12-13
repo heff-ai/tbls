@@ -364,18 +364,38 @@ pub fn check_signature(
             // allowed (dalek's `verify`, not `verify_strict`).
             ed25519_dalek::Verifier::verify(&vk, signed, &sig).map_err(|_| fail())
         }
+        PublicKeyAlgorithm::MlDsa => {
+            if key_alg != KeyAlg::MlDsa {
+                return mismatch(want, "*mldsa.PublicKey");
+            }
+            let have = crate::tls::mldsa_parameters(&c.spki_alg).unwrap_or("ML-DSA");
+            if algo.name() != have {
+                return Err(Error::Go(format!(
+                    "x509: signature algorithm specifies an ML-DSA public key with {} parameters, but have a public key with {have} parameters",
+                    algo.name()
+                )));
+            }
+            crate::tls::mldsa_verify(&c.spki_alg, &c.public_key, signed, signature)
+                .map_err(|e| Error::Go(format!("x509: ML-DSA verification failure: {e}")))
+        }
         // *dsa.PublicKey and *ecdh.PublicKey have no case in checkSignature.
         PublicKeyAlgorithm::Dsa | PublicKeyAlgorithm::X25519 => {
             Err(Error::Go(UNIMPLEMENTED.into()))
         }
-        // ML-DSA keys (Go 1.27 verifies ML-DSA signatures) and keys of unknown type.
+        // Keys of unknown type.
         PublicKeyAlgorithm::Unknown => Err(Error::Go(UNIMPLEMENTED.into())),
     }
 }
 
 /// `rsa.VerifyPKCS1v15`, or `rsa.VerifyPSS` with `PSSSaltLengthEqualsHash` (Go 1.27.3:
 /// key checks, then the signature check).
-fn verify_rsa(spki_key: &[u8], h: Hash, digest: &[u8], sig: &[u8], pss: bool) -> Result<()> {
+pub(crate) fn verify_rsa(
+    spki_key: &[u8],
+    h: Hash,
+    digest: &[u8],
+    sig: &[u8],
+    pss: bool,
+) -> Result<()> {
     let mut r = Reader::new(spki_key);
     let seq = r.expect(0x30).ok_or_else(decline)?;
     let mut s = Reader::new(seq.content);
@@ -458,7 +478,7 @@ fn strip_zeros(b: &[u8]) -> &[u8] {
 }
 
 /// `ecdsa.VerifyASN1` on the curves Go's x509 parses (P-224 declines).
-fn verify_ecdsa(c: &Certificate, digest: &[u8], sig: &[u8]) -> Result<()> {
+pub(crate) fn verify_ecdsa(c: &Certificate, digest: &[u8], sig: &[u8]) -> Result<()> {
     use ecdsa::signature::hazmat::PrehashVerifier;
     let fail = || Error::Go("x509: ECDSA verification failure".into());
     let mut r = Reader::new(&c.spki_alg);

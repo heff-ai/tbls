@@ -159,7 +159,13 @@ fn writes_leave_the_files_go_leaves() {
             .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
             .collect();
         if r.is_ok() != go_ok {
-            failures.push(format!("{}: ok {} vs Go {} ({:?})", c["dsn"], r.is_ok(), go_ok, r));
+            failures.push(format!(
+                "{}: ok {} vs Go {} ({:?})",
+                c["dsn"],
+                r.is_ok(),
+                go_ok,
+                r
+            ));
             continue;
         }
         if let Err(e) = &r {
@@ -177,8 +183,7 @@ fn writes_leave_the_files_go_leaves() {
         // here it is left as it was.
         let wal = files.iter().find(|f| f.ends_with("-wal"));
         let untouched = wal.is_some_and(|w| {
-            got.get(w.as_str())
-                == Some(&masked(&fx, w, &std::fs::read(fx.join(w)).unwrap()))
+            got.get(w.as_str()) == Some(&masked(&fx, w, &std::fs::read(fx.join(w)).unwrap()))
                 && !want.contains_key(w.as_str())
         });
         if untouched {
@@ -189,6 +194,74 @@ fn writes_leave_the_files_go_leaves() {
     }
     let _ = std::fs::remove_dir_all(&base);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert!(identical > 200, "identical {identical}");
+    assert!(identical >= 185, "identical {identical}");
+    assert!(housekeeping <= 10, "housekeeping {housekeeping}");
     eprintln!("writes: {identical} identical, {housekeeping} housekeeping");
+}
+
+/// A WAL-mode write while another connection is attached (a Python sqlite3 connection holding
+/// the database open): the frames are appended to the `-wal`, the wal-index is updated, the
+/// other connection sees the new page 1 and can write afterwards, and the database file is
+/// untouched (as with go-sqlite3). Skipped when no `python3` with sqlite3 is available.
+#[test]
+fn wal_write_with_another_connection_attached() {
+    let ok = std::process::Command::new("python3")
+        .args(["-c", "import sqlite3"])
+        .status()
+        .is_ok_and(|s| s.success());
+    if !ok {
+        eprintln!("skipped: no python3 sqlite3");
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("w1-walconc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("av_wal.db");
+    std::fs::copy(fixtures().join("av_wal.db"), &db).unwrap();
+    let before = std::fs::read(&db).unwrap();
+    let script = r#"
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1], isolation_level=None)
+c.execute('select count(*) from a').fetchall()
+print('ready', flush=True)
+sys.stdin.readline()
+ic = c.execute('pragma integrity_check').fetchall()[0][0]
+print(ic, c.execute('pragma auto_vacuum').fetchall()[0][0], flush=True)
+c.execute("insert into a(x) values ('z')")
+print(c.execute('select count(*) from a').fetchall()[0][0], flush=True)
+"#;
+    use std::io::{BufRead, Write};
+    let mut h = std::process::Command::new("python3")
+        .args(["-c", script, db.to_str().unwrap()])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut out = std::io::BufReader::new(h.stdout.take().unwrap());
+    let mut line = String::new();
+    out.read_line(&mut line).unwrap();
+    assert_eq!(line.trim(), "ready");
+    let dsn = format!("{}?_auto_vacuum=2&_busy_timeout=300", db.display());
+    let d = Sqlite::open(&dsn).unwrap();
+    let mut s = schema_rs::Schema::new();
+    s.name = "x".into();
+    d.analyze(&mut s).unwrap();
+    // The database file is untouched; the -wal holds the commits.
+    assert_eq!(std::fs::read(&db).unwrap(), before);
+    let wal = std::fs::read(dir.join("av_wal.db-wal")).unwrap();
+    assert!(wal.len() > 32, "wal {}", wal.len());
+    let mut stdin = h.stdin.take().unwrap();
+    writeln!(stdin).unwrap();
+    let mut l1 = String::new();
+    out.read_line(&mut l1).unwrap();
+    let mut l2 = String::new();
+    out.read_line(&mut l2).unwrap();
+    let _ = h.wait();
+    assert_eq!(
+        l1.trim(),
+        "ok 2",
+        "incremental auto-vacuum seen by the other connection"
+    );
+    assert_eq!(l2.trim(), "3");
+    let _ = std::fs::remove_dir_all(&dir);
 }

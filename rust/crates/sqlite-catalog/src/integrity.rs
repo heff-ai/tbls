@@ -944,8 +944,23 @@ impl PagerRows<'_> {
                     return Ok(out.rows);
                 }
             }
-            // fts3/fts4/fts5 xIntegrity compare the full-text index with the content table;
-            // a consistent index reports nothing (see the crate README for what is checked).
+            // fts3/fts4/fts5 xIntegrity: the full-text index against the content table.
+            if matches!(lower.as_str(), "fts3" | "fts4" | "fts5") {
+                struct Q<'a, T: crate::eval::Source + ?Sized>(&'a T);
+                impl<T: crate::eval::Source + ?Sized> crate::ftsck::Db for Q<'_, T> {
+                    fn rows(&self, sql: &str) -> Result<Vec<Vec<Value>>, Error> {
+                        self.0.query_sql(sql)
+                    }
+                }
+                let TabKind::Virtual { args, .. } = &t.kind else {
+                    continue;
+                };
+                if let Some(rep) = crate::ftsck::check(&Q(self), &t.name, module, args)?
+                    && !out.emit(rep)
+                {
+                    return Ok(out.rows);
+                }
+            }
         }
         if out.rows.is_empty() {
             out.emit("ok".into());

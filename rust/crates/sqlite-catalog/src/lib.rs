@@ -2,6 +2,12 @@
 //! catalog statements the tbls SQLite driver sends exactly as SQLite 3.54.1 (the SQLite of
 //! tbls' Go build, mattn/go-sqlite3 v1.14.53) answers them.
 //!
+//! The reader never writes. [`write`] computes the pages SQLite writes for the open-time
+//! pragmas the user asks for (`auto_vacuum`, `journal_mode` into or out of WAL, a new
+//! database's page 1, the full auto-vacuum at commit); the driver writes them (ADR-029
+//! point 3). `pragma_integrity_check` includes the fts3/fts4/fts5 `xIntegrity` checks
+//! (`ftsck`).
+//!
 //! It is not an SQL engine. It reads `sqlite_schema`, rebuilds the in-memory schema the way
 //! SQLite does when it loads a database (a port of the parser and build.c), and answers:
 //!
@@ -79,6 +85,7 @@
 mod ast;
 mod eval;
 mod file;
+mod ftsck;
 mod functions;
 mod gostmt;
 mod integrity;

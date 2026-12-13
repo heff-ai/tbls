@@ -1,0 +1,206 @@
+// gotls: helper for the W12 net/TLS sweep (Go 1.27 stdlib only).
+//
+//	gotls mlcerts <pkidir>          writes ML-DSA certificates next to the scratch PKI
+//	gotls serve <cert.pem> <key.pem> <dir> <addrfile> [min max curves]
+//	gotls h2proxy <cert.pem> <key.pem> <addrfile> <upstream host:port>
+//
+// h2proxy is an HTTPS forward proxy that negotiates h2 (and HTTP/1.1): CONNECT tunnels to
+// <upstream> whatever the target, absolute-form requests answered with a JSON schema whose
+// name is "<proto> <method> <url>".
+//
+// serve answers every request with <dir>/schema.json over HTTPS (HTTP/1.1 and h2), writing
+// "127.0.0.1:PORT" to addrfile once listening. min/max: 10..13 (0 = default); curves: comma
+// list of tls.CurveID numbers (empty = default).
+//
+// Build: cp gotls.go.txt <dir>/main.go && cd <dir> && go mod init gotls && go build
+package main
+
+import (
+	"crypto"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func load(dir, name string) (*x509.Certificate, crypto.Signer) {
+	cb, err := os.ReadFile(filepath.Join(dir, name+".crt"))
+	must(err)
+	kb, err := os.ReadFile(filepath.Join(dir, name+".key"))
+	must(err)
+	b, _ := pem.Decode(cb)
+	c, err := x509.ParseCertificate(b.Bytes)
+	must(err)
+	k, _ := pem.Decode(kb)
+	key, err := x509.ParsePKCS8PrivateKey(k.Bytes)
+	must(err)
+	return c, key.(crypto.Signer)
+}
+
+func write(dir, name string, der []byte, key any) {
+	must(os.WriteFile(filepath.Join(dir, name+".crt"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644))
+	kd, err := x509.MarshalPKCS8PrivateKey(key)
+	must(err)
+	must(os.WriteFile(filepath.Join(dir, name+".key"), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: kd}), 0o600))
+}
+
+var serial int64 = 1000
+
+func mk(dir, name string, pub any, key any, ca bool, parent *x509.Certificate, signer crypto.Signer) *x509.Certificate {
+	serial++
+	t := &x509.Certificate{
+		SerialNumber: big.NewInt(serial),
+		Subject:      pkix.Name{CommonName: "w12 " + name},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(30 * 24 * time.Hour),
+	}
+	if ca {
+		t.IsCA = true
+		t.BasicConstraintsValid = true
+		t.KeyUsage = x509.KeyUsageCertSign
+	} else {
+		t.KeyUsage = x509.KeyUsageDigitalSignature
+		t.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+		t.DNSNames = []string{"localhost"}
+		t.IPAddresses = []net.IP{net.ParseIP("127.0.0.1")}
+	}
+	if parent == nil {
+		parent = t
+	}
+	der, err := x509.CreateCertificate(rand.Reader, t, parent, pub, signer)
+	must(err)
+	write(dir, name, der, key)
+	c, err := x509.ParseCertificate(der)
+	must(err)
+	return c
+}
+
+func mlcerts(dir string) {
+	ca, cakey := load(dir, "ca")
+	for _, p := range []struct {
+		n string
+		p mldsa.Parameters
+	}{{"mldsa44", mldsa.MLDSA44()}, {"mldsa65", mldsa.MLDSA65()}, {"mldsa87", mldsa.MLDSA87()}} {
+		k, err := mldsa.GenerateKey(p.p)
+		must(err)
+		mk(dir, p.n, k.PublicKey(), k, false, ca, cakey)
+	}
+	// An ML-DSA-65 root with an RSA leaf, and an ML-DSA-44 intermediate under the RSA root.
+	rk, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	must(err)
+	root := mk(dir, "mlroot", rk.PublicKey(), rk, true, nil, rk)
+	lk, err := rsa.GenerateKey(rand.Reader, 2048)
+	must(err)
+	mk(dir, "mlroot_leaf", &lk.PublicKey, lk, false, root, rk)
+	ik, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	must(err)
+	inter := mk(dir, "mlinter", ik.PublicKey(), ik, true, ca, cakey)
+	lk2, err := rsa.GenerateKey(rand.Reader, 2048)
+	must(err)
+	mk(dir, "mlinter_leaf", &lk2.PublicKey, lk2, false, inter, ik)
+}
+
+func serve(certf, keyf, dir, addrf string, rest []string) {
+	pair, err := tls.LoadX509KeyPair(certf, keyf)
+	must(err)
+	cfg := &tls.Config{Certificates: []tls.Certificate{pair}}
+	vers := func(s string) uint16 {
+		n, _ := strconv.Atoi(s)
+		if n == 0 {
+			return 0
+		}
+		return uint16(0x0300 + n - 9)
+	}
+	if len(rest) >= 2 {
+		cfg.MinVersion, cfg.MaxVersion = vers(rest[0]), vers(rest[1])
+	}
+	if len(rest) >= 3 && rest[2] != "" {
+		for _, c := range strings.Split(rest[2], ",") {
+			n, _ := strconv.Atoi(c)
+			cfg.CurvePreferences = append(cfg.CurvePreferences, tls.CurveID(n))
+		}
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "schema.json"))
+	must(err)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	must(os.WriteFile(addrf, []byte(l.Addr().String()), 0o644))
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(body)
+	}), TLSConfig: cfg}
+	srv.ServeTLS(l, "", "")
+}
+
+func h2proxy(certf, keyf, addrf, upstream string) {
+	pair, err := tls.LoadX509KeyPair(certf, keyf)
+	must(err)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	must(err)
+	must(os.WriteFile(addrf, []byte(l.Addr().String()), 0o644))
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodConnect {
+			up, err := net.Dial("tcp", upstream)
+			if err != nil {
+				w.WriteHeader(http.StatusBadGateway)
+				return
+			}
+			defer up.Close()
+			w.WriteHeader(http.StatusOK)
+			http.NewResponseController(w).Flush()
+			done := make(chan struct{})
+			go func() {
+				io.Copy(up, r.Body)
+				up.(*net.TCPConn).CloseWrite()
+				close(done)
+			}()
+			buf := make([]byte, 32<<10)
+			for {
+				n, err := up.Read(buf)
+				if n > 0 {
+					w.Write(buf[:n])
+					http.NewResponseController(w).Flush()
+				}
+				if err != nil {
+					break
+				}
+			}
+			<-done
+			return
+		}
+		name, _ := json.Marshal(r.Proto + " " + r.Method + " " + r.URL.String())
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"name":` + string(name) + `,"tables":[]}`))
+	}), TLSConfig: &tls.Config{Certificates: []tls.Certificate{pair}, NextProtos: []string{"h2", "http/1.1"}}}
+	srv.ServeTLS(l, "", "")
+}
+
+func main() {
+	switch os.Args[1] {
+	case "mlcerts":
+		mlcerts(os.Args[2])
+	case "h2proxy":
+		h2proxy(os.Args[2], os.Args[3], os.Args[4], os.Args[5])
+	case "serve":
+		serve(os.Args[2], os.Args[3], os.Args[4], os.Args[5], os.Args[6:])
+	}
+}

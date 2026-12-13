@@ -236,7 +236,9 @@ impl<'r> Txn<'r> {
             32,
             32,
         ];
-        d.get_mut(16..24).ok_or_else(corrupt)?.copy_from_slice(&head);
+        d.get_mut(16..24)
+            .ok_or_else(corrupt)?
+            .copy_from_slice(&head);
         // zeroPage(PTF_INTKEY|PTF_LEAF|PTF_LEAFDATA) at offset 100: a table leaf, no cells,
         // cell content area at the end of the usable space (0 for 65536).
         let content = if usable >= 65536 { 0 } else { usable };
@@ -250,7 +252,9 @@ impl<'r> Txn<'r> {
             (content & 0xff) as u8,
             0,
         ];
-        d.get_mut(100..108).ok_or_else(corrupt)?.copy_from_slice(&hdr);
+        d.get_mut(100..108)
+            .ok_or_else(corrupt)?
+            .copy_from_slice(&hdr);
         put4(d, 36 + 4 * 4, u32::from(av))?;
         put4(d, 36 + 7 * 4, u32::from(iv))?;
         put4(d, 28, 1)?;
@@ -696,6 +700,7 @@ pub fn journal_image(commit: &Commit, nonce: u32) -> Vec<u8> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
 

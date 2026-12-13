@@ -1597,7 +1597,9 @@ impl<'a> Engine<'a> {
         }
         let st = St { data, idx };
         let rows = fts5vocab::rows(&st, detail, &names, kind).map_err(|f| match f {
-            fts5vocab::Fail::Corrupt => runtime("database disk image is malformed"),
+            fts5vocab::Fail::Corrupt
+            | fts5vocab::Fail::CorruptRowid(_)
+            | fts5vocab::Fail::CorruptIter(..) => runtime("database disk image is malformed"),
             fts5vocab::Fail::Logic => runtime("SQL logic error"),
         })?;
         self.spend(rows.len() as u64)?;

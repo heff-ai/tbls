@@ -129,7 +129,7 @@ order of fts5 `%_config` rows that disagree, the crate reads them in its plain s
 
 The writes the DSN asks for are made as go-sqlite3 makes them (`src/write.rs`, pages computed
 by `sqlite_catalog::write`), leaving the files byte-identical to what Go leaves once its
-connections are closed (`tests/writes.rs`: 255 Go-recorded cases):
+connections are closed (`tests/writes.rs`: 195 Go-recorded cases: 185 byte-identical, 10 differing only by the approved housekeeping):
 
 - `_auto_vacuum=1|2` on an auto-vacuum database: `BTREE_INCR_VACUUM`, the change counter, and
   for full auto-vacuum the free pages vacuumed at commit (`autoVacuumCommit`: pages relocated,
@@ -179,7 +179,10 @@ P4R, S3); nothing answers `Unsupported`.
   databases, deep rtree scans, `rtreecheck`, fts4/fts5 `content=` and contentless tables,
   VIRTUAL generated columns, ALTER TABLE ADD COLUMN defaults, recursive CTEs with ORDER BY,
   the LIMIT-subquery flattening, subtypes across flattened and scalar subqueries (S3),
-  `pragma_integrity_check` / `pragma_quick_check` with SQLite's checks (S3), tables and
+  `pragma_integrity_check` / `pragma_quick_check` with SQLite's checks (S3) including the
+  fts3/fts4/fts5 `xIntegrity` checks (W1: index checksum against the tokenized content,
+  fts5 sizes, totals and segment pages; tokenizers simple, unicode61, ascii, trigram; the
+  content checksum of `porter` tables is still open, see the ledger), tables and
   indexes with damaged pages read the way SQLite's cursor reads them (S3 verifier), Windows
   `localtime` with the C runtime's rules (S3). `version` rows that disagree in an order only
   SQLite's query planner decides (index scans, join loop order) are read in the evaluator's

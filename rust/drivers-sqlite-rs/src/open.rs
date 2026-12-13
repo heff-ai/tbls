@@ -1712,7 +1712,10 @@ fn finish_open(
     if p.auto_vacuum > 0 && wait == Wait::None && wal_after && !read_only {
         // Every later connection's PRAGMA auto_vacuum commits again in WAL mode when the
         // database is an auto-vacuum one by then.
-        if load(&mut loaded, opts).map(|(is_av, _)| is_av).unwrap_or(false) {
+        if load(&mut loaded, opts)
+            .map(|(is_av, _)| is_av)
+            .unwrap_or(false)
+        {
             nested.wal_auto_vacuum = Some(p.auto_vacuum);
         }
     }

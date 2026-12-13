@@ -168,15 +168,15 @@ mod lock {
     }
 
     /// `F_SETLK`; false when another process holds a conflicting lock (SQLITE_BUSY).
-    fn setlk(f: &File, kind: i32, start: i64, len: i64) -> Result<bool> {
-        let mut fl = nix::libc::flock {
+    fn setlk<T: TryInto<c_short>>(f: &File, kind: T, start: i64, len: i64) -> Result<bool> {
+        let fl = nix::libc::flock {
             l_type: short(kind)?,
             l_whence: short(SEEK_SET)?,
             l_start: start,
             l_len: len,
             l_pid: 0,
         };
-        match fcntl(f, FcntlArg::F_SETLK(&mut fl)) {
+        match fcntl(f, FcntlArg::F_SETLK(&fl)) {
             Ok(_) => Ok(true),
             Err(nix::errno::Errno::EAGAIN | nix::errno::Errno::EACCES) => Ok(false),
             Err(e) => Err(go(format!("disk I/O error: {}", go_errno(e as i32)))),
@@ -185,29 +185,29 @@ mod lock {
 
     /// SHARED: a read lock on PENDING while the shared range is read-locked.
     pub(super) fn shared(f: &File) -> Result<bool> {
-        if !setlk(f, i32::from(F_RDLCK), PENDING_BYTE, 1)? {
+        if !setlk(f, F_RDLCK, PENDING_BYTE, 1)? {
             return Ok(false);
         }
-        let ok = setlk(f, i32::from(F_RDLCK), SHARED_FIRST, SHARED_SIZE)?;
-        setlk(f, i32::from(F_UNLCK), PENDING_BYTE, 1)?;
+        let ok = setlk(f, F_RDLCK, SHARED_FIRST, SHARED_SIZE)?;
+        setlk(f, F_UNLCK, PENDING_BYTE, 1)?;
         Ok(ok)
     }
 
     /// RESERVED.
     pub(super) fn reserved(f: &File) -> Result<bool> {
-        setlk(f, i32::from(F_WRLCK), RESERVED_BYTE, 1)
+        setlk(f, F_WRLCK, RESERVED_BYTE, 1)
     }
 
     /// PENDING, then EXCLUSIVE (the PENDING lock stays while the shared range is busy).
     pub(super) fn exclusive(f: &File) -> Result<bool> {
-        if !setlk(f, i32::from(F_WRLCK), PENDING_BYTE, 1)? {
+        if !setlk(f, F_WRLCK, PENDING_BYTE, 1)? {
             return Ok(false);
         }
-        setlk(f, i32::from(F_WRLCK), SHARED_FIRST, SHARED_SIZE)
+        setlk(f, F_WRLCK, SHARED_FIRST, SHARED_SIZE)
     }
 
     pub(super) fn unlock(f: &File) {
-        let _ = setlk(f, i32::from(F_UNLCK), PENDING_BYTE, 512);
+        let _ = setlk(f, F_UNLCK, PENDING_BYTE, 512);
     }
 }
 
@@ -285,7 +285,10 @@ impl Handle {
     }
 
     fn len(&self) -> Result<u64> {
-        self.file.metadata().map(|m| m.len()).map_err(|e| io_err(&e))
+        self.file
+            .metadata()
+            .map(|m| m.len())
+            .map_err(|e| io_err(&e))
     }
 
     fn read(&self, off: u64, n: usize) -> Result<Vec<u8>> {
@@ -316,8 +319,8 @@ impl Handle {
         self.wait(lock::exclusive)?;
         let len = usize::try_from(self.len()?).map_err(|_| go("out of memory"))?;
         let db = self.read(0, len)?;
-        let image =
-            sqlite_catalog::rolled_back_image_of(db, journal).map_err(crate::goscan::catalog_error)?;
+        let image = sqlite_catalog::rolled_back_image_of(db, journal)
+            .map_err(crate::goscan::catalog_error)?;
         self.write(0, &image)?;
         self.set_len(image.len() as u64)?;
         self.sync()?;
@@ -378,25 +381,26 @@ impl Handle {
                 .map_err(|e| sqlite_catalog::Error::os("disk I/O error", &e))?;
             Ok(v)
         };
-        let run = |read: &mut dyn FnMut(u32) -> std::result::Result<Vec<u8>, sqlite_catalog::Error>| {
-            let mut t = Txn::new(read, ps, reserve, n_page, wal)?;
-            match change {
-                Change::AutoVacuum(e) => {
-                    if n_page == 0 {
-                        t.set_auto_vacuum_flags(true, e == 2);
+        let run =
+            |read: &mut dyn FnMut(u32) -> std::result::Result<Vec<u8>, sqlite_catalog::Error>| {
+                let mut t = Txn::new(read, ps, reserve, n_page, wal)?;
+                match change {
+                    Change::AutoVacuum(e) => {
+                        if n_page == 0 {
+                            t.set_auto_vacuum_flags(true, e == 2);
+                        }
+                        t.begin_write()?;
+                        // setMeta6: only an auto-vacuum database gets the incremental flag.
+                        if t.meta(BTREE_LARGEST_ROOT_PAGE)? != 0 {
+                            t.update_meta(BTREE_INCR_VACUUM, u32::from(e == 2))?;
+                        }
                     }
-                    t.begin_write()?;
-                    // setMeta6: only an auto-vacuum database gets the incremental flag.
-                    if t.meta(BTREE_LARGEST_ROOT_PAGE)? != 0 {
-                        t.update_meta(BTREE_INCR_VACUUM, u32::from(e == 2))?;
+                    Change::Version(v) => {
+                        t.set_version(v)?;
                     }
                 }
-                Change::Version(v) => {
-                    t.set_version(v)?;
-                }
-            }
-            t.commit()
-        };
+                t.commit()
+            };
         run(&mut read).map_err(crate::goscan::catalog_error)
     }
 

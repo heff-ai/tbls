@@ -474,7 +474,7 @@ fn fts3_is_id_char(c: u8) -> bool {
 }
 
 /// `sqlite3Fts3NextToken`: (start, length) of the next token of `z` from `from`.
-fn fts3_next_token(z: &[u8], from: usize) -> Option<(usize, usize)> {
+pub(crate) fn fts3_next_token(z: &[u8], from: usize) -> Option<(usize, usize)> {
     let at = |k: usize| z.get(k).copied().unwrap_or(0);
     let mut z1 = from;
     loop {
@@ -523,7 +523,7 @@ fn fts3_next_token(z: &[u8], from: usize) -> Option<(usize, usize)> {
 }
 
 /// `sqlite3Fts3Dequote`.
-fn fts3_dequote(s: &[u8]) -> Vec<u8> {
+pub(crate) fn fts3_dequote(s: &[u8]) -> Vec<u8> {
     let Some(&q0) = s.first() else {
         return Vec::new();
     };
@@ -822,7 +822,7 @@ pub(crate) fn fts5_dequote(z: &[u8]) -> (Vec<u8>, usize) {
 }
 
 /// `fts5ConfigGobbleWord`: (word, rest offset, quoted) or None.
-fn fts5_gobble(z: &[u8], from: usize) -> Option<(Vec<u8>, usize, bool)> {
+pub(crate) fn fts5_gobble(z: &[u8], from: usize) -> Option<(Vec<u8>, usize, bool)> {
     let rest = z.get(from..).unwrap_or_default();
     if matches!(rest.first(), Some(b'"' | b'\'' | b'[' | b'`')) {
         let (w, n) = fts5_dequote(rest);
@@ -835,7 +835,7 @@ fn fts5_gobble(z: &[u8], from: usize) -> Option<(Vec<u8>, usize, bool)> {
     Some((rest.get(..n).unwrap_or_default().to_vec(), from + n, false))
 }
 
-fn skip_ws(z: &[u8], mut p: usize) -> usize {
+pub(crate) fn skip_ws(z: &[u8], mut p: usize) -> usize {
     while z.get(p) == Some(&b' ') {
         p += 1;
     }
@@ -1139,7 +1139,7 @@ fn trigram_args_ok(args: &[String]) -> bool {
 }
 
 /// The words of a `tokenize=` value (`fts5ConfigParseSpecial`), or None on a parse error.
-fn fts5_tokenize_words(arg: &str) -> Option<Vec<String>> {
+pub(crate) fn fts5_tokenize_words(arg: &str) -> Option<Vec<String>> {
     let b = arg.as_bytes();
     let mut p = 0;
     let mut words = Vec::new();
