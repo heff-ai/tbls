@@ -337,18 +337,25 @@ pub struct ClientConfig {
     pub max_version: u16,
 }
 
-/// What is reported when S2A hands out a client certificate: its private key operations
-/// must be made by S2A inside the TLS handshake, which needs a remote-signing hook in
-/// gohttp's TLS client (crates/gohttp, see the gcpauth README).
-pub const REMOTE_KEY_NOT_IMPLEMENTED: &str = "client certificates whose key is held by S2A (EXPERIMENTAL_GOOGLE_API_USE_S2A) need a remote-signing hook in gohttp's TLS client that this build of tbls does not have yet";
-
 impl ClientConfig {
     /// The `tls.Config`: `InsecureSkipVerify` with S2A's chain validation as
     /// `VerifyPeerCertificate`, the S2A versions, ALPN `h2` (or `next_protos`), no session
     /// tickets, and the client certificate when S2A gave one.
     pub fn tls_config(&self, next_protos: &[String]) -> Result<gohttp::tls::Config, String> {
-        if !self.chain.is_empty() {
-            return Err(REMOTE_KEY_NOT_IMPLEMENTED.into());
+        // `Certificates: []tls.Certificate{{Certificate: chain, PrivateKey: remoteSigner}}`:
+        // the private-key operations are made by S2A over the session.
+        let mut certificates = Vec::new();
+        if let Some((_, leaf)) = self.chain.first() {
+            let session = self.session.clone();
+            let leaf = leaf.clone();
+            let chain = self.chain.iter().map(|(der, _)| der.clone()).collect();
+            let sign = move |digest: &[u8], opts| {
+                session.sign(&leaf, digest, SignOpts::from_tls(opts))
+            };
+            certificates.push(
+                gohttp::tls::Certificate::with_signer(chain, Arc::new(sign))
+                    .map_err(gohttp_text)?,
+            );
         }
         let session = self.session.clone();
         let host = self.server_name.clone();
@@ -368,6 +375,7 @@ impl ClientConfig {
                 next_protos.to_vec()
             },
             verify_peer_certificate: Some(verify),
+            certificates,
             ..gohttp::tls::Config::default()
         })
     }

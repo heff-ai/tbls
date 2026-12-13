@@ -153,7 +153,11 @@ answers it (wave 11). What remains `Unsupported`:
 - A table or index name spliced into the driver's PRAGMA that turns it into a statement other
   than PRAGMA (SELECT, BEGIN, INSERT, ...), a PRAGMA setter or a pragma that writes or reads
   every row: go-sqlite3 runs it (writes included); this crate has no SQL engine.
-- An fts5 `%_config` table that is a view or virtual table (its rows need an SQL engine).
+- An fts5 `%_config` table that is a view or virtual table is now evaluated by
+  `sqlite-catalog` (`src/eval/`, ADR-029 point 2; `tests/fts5cfg.rs`, 215 Go-recorded
+  databases). Still `Unsupported`: `version` rows that disagree in an order only SQLite's query
+  planner decides (index scans, join loop order, LIMIT-subquery flattening), UTF-16 databases,
+  and the JSON, date/time and `pragma_*` functions (`rust/research/fts5-config-view.md`).
 - Text that is not valid UTF-8 when the calling command has not called
   `schema_rs::gostr::allow_go_bytes(true)` (ADR-018; the command's crates decide).
   DSN query pairs that decode to bytes that are not UTF-8 (`?foo=%ff`, `_loc=x%ff`) are answered

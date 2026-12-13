@@ -1257,10 +1257,18 @@ as approved deviations (D15), like the ER images of ADR-013.
    a name is never executed. For such crafted databases Rust's output is the real schema, Go's
    depends on the injected statement (deliberate deviation).
 2. **FTS5 `%_config` that is a view or virtual table: not dropped.** Go evaluates its rows.
-   Status: under investigation for a narrowly scoped pure-Rust read-only evaluator (or existing
-   pure-Rust components); if a full SQL engine proves necessary, evidence and alternatives go
-   to the user before that work starts. Until then the site keeps its fallback; it is never
-   turned into an error.
+   Status (2026-12-13): implemented as a targeted read-only evaluator: `sqlite-catalog`'s
+   resolver resolves the view and `src/eval/` evaluates the statement over the b-tree reader
+   (SQLite's value semantics, conversions, functions, joins, grouping, windows, compounds,
+   CTEs; fts3/fts4/fts5/rtree scans). Proof: `drivers-sqlite-rs`
+   `tests/fts5cfg.rs` (215 Go-recorded databases, 207 identical) and a random-expression
+   differential. The cases that keep the fallback (never an error) are listed in
+   `research/fts5-config-view.md`: rows whose order only SQLite's query planner decides (index
+   scans, join loop order, the LIMIT-subquery flattening) when the `version` rows disagree
+   (needs the user's decision: model the planner's single-table index choice, ~3-5 days, or
+   approve a deterministic order after the lift; a full planner port is not recommended), and
+   functions not ported yet (JSON, date/time, `pragma_*` table-valued functions, UTF-16
+   databases; ordinary porting work, estimates in the research note).
 3. **Writes to the database file.** Implemented as Go does: writes the user explicitly asks for
    through the DSN (`_journal_mode` conversion, `_auto_vacuum`) and creating a missing database
    file. Not done (approved deviation): incidental housekeeping (WAL checkpoint and removal of

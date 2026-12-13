@@ -1,0 +1,76 @@
+// Probe for drivers-mssql-rs `cbt` (copy: tests/probes/tls_unique.go.txt).
+// go run . bind               -> Md5Hash of GenerateCBTFromTLSUnique(1..12)
+// go run . serve OUT [suite]  -> TLS 1.2 server (self-signed RSA certificate made at run
+//                                time) on 127.0.0.1:0; prints the address, then appends
+//                                "TLSUnique-hex NTLM-binding-hex" per connection to OUT.
+//                                suite: sha384 (ECDHE-RSA-AES256-GCM-SHA384) or cbc
+//                                (ECDHE-RSA-AES128-CBC-SHA); default Go's choice.
+package main
+
+import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/hex"
+	"fmt"
+	"math/big"
+	"os"
+	"time"
+
+	"github.com/microsoft/go-mssqldb/integratedauth"
+)
+
+func main() {
+	switch os.Args[1] {
+	case "bind":
+		tu := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
+		cb, _ := integratedauth.GenerateCBTFromTLSUnique(tu)
+		fmt.Println(hex.EncodeToString(cb.Md5Hash()))
+	case "serve":
+		key, _ := rsa.GenerateKey(rand.Reader, 2048)
+		tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "probe"},
+			NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), DNSNames: []string{"localhost"}}
+		der, _ := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+		cfg := &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
+			MaxVersion: tls.VersionTLS12}
+		if kl := os.Getenv("PROBE_KEYLOG"); kl != "" {
+			f, _ := os.OpenFile(kl, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+			cfg.KeyLogWriter = f
+		}
+		if len(os.Args) > 3 {
+			switch os.Args[3] {
+			case "sha384":
+				cfg.CipherSuites = []uint16{tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384}
+			case "cbc":
+				cfg.CipherSuites = []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA}
+			}
+		}
+		l, err := tls.Listen("tcp", "127.0.0.1:0", cfg)
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println(l.Addr().String())
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			tc := c.(*tls.Conn)
+			line := ""
+			if err := tc.Handshake(); err != nil {
+				line = "handshake: " + err.Error()
+			} else {
+				st := tc.ConnectionState()
+				cb, _ := integratedauth.GenerateCBTFromTLSConnState(st)
+				line = hex.EncodeToString(st.TLSUnique) + " " + hex.EncodeToString(cb.Md5Hash())
+				tc.Write([]byte("x"))
+			}
+			tc.Close()
+			f, _ := os.OpenFile(os.Args[2], os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+			fmt.Fprintln(f, line)
+			f.Close()
+		}
+	}
+}

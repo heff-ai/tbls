@@ -186,9 +186,20 @@ Nothing in this crate hands a run back to Go any more (ledger section P8 in
   driver` for an unknown database/sql driver name; Go's panics (an empty ENCRYPTION option,
   an SSPI token without integrated auth, an empty peer certificate list, an STS URL without
   `/`) are recorded crashes (D7, `godiag`).
-- OPEN (an error, not a fallback): `epa enabled` with NTLM over TLS 1.2 needs the
-  `tls-unique` channel binding (the client Finished message), which the rustls-based stacks
-  do not expose; over TLS 1.3 nothing changes.
+- `epa enabled` with NTLM: over TLS 1.2 the NTLMv2 response carries go-mssqldb's
+  `tls-unique` channel binding (`src/cbt.rs`: the client Finished `verify_data`, computed
+  from the master secret of rustls' key log and the handshake records `TdsSock` carries;
+  proof: `cbt::tests::tls_unique_like_go_probe` against crypto/tls' `TLSUnique` with
+  `tests/probes/tls_unique.go.txt`, SHA-256 and SHA-384 suites, and the `ntlm-epa-tls12*`
+  cases, where `fakesql.py` checks the binding against Python's `tls-unique`: Go and Rust
+  both `cbt match`); over TLS 1.3 or without TLS nothing is bound, as in go-mssqldb.
+  OPEN (an error, not a fallback): the same over TLS 1.2 with certificate verification
+  (`encrypt=true` without `trustservercertificate`, `tlsmin=1.0|1.1`), whose handshake runs
+  in gohttp, which does not give the master secret (needs a `KeyLogWriter`-like hook in
+  crates/gohttp).
+- Always Encrypted values without a key store provider: go-mssqldb's recovered panic texts
+  (`Unable to find provider <store> to decrypt CEK`, the index error of its
+  `cekValues[ordinal]` lookup, `invalid ordinal, cekTable only has N entries`).
 
 `Unsupported` is only passed on from `gonet` / `gohttp` / `azidentity` (recorded Go crashes,
 or gohttp's refusal of a TLS 1.0/1.1 client certificate, which go-mssqldb never sends).

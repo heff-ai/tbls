@@ -1,6 +1,6 @@
 # App replay
 
-Build: `rust/app/target/debug/tbls`
+Build: `/home/user/tbls/rust/app/target/debug/tbls`
 
 Passed: 545/545
 

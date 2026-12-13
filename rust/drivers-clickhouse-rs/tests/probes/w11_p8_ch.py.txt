@@ -77,8 +77,10 @@ def run(exe, args):
     return p.returncode, mask(p.stdout), mask(p.stderr)
 
 same = diff = 0
-# Go ranges over the DSN settings / parameters in map order: either error is Go's.
-EITHER = {"settings-2bad", "params-2bad", "random-1bad"}
+# Go ranges over the DSN settings / parameters in map order: either error is Go's. nodb:
+# the ping exception race (Go usually prints the server's code 81, sometimes
+# "driver: bad connection"; the port prints the first).
+EITHER = {"settings-2bad", "params-2bad", "random-1bad", "nodb", "debug-nodb"}
 
 for name, args in CASES:
     if flt and flt not in name:

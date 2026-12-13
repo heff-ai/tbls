@@ -21,6 +21,8 @@ pub enum CredError {
 /// The digest's hash (`crypto.Hash` values).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hash {
+    /// `crypto.Hash(0)` (a message signed unhashed, as Ed25519).
+    None = 0,
     Sha1 = 3,
     Sha256 = 5,
     Sha384 = 6,
@@ -30,6 +32,7 @@ pub enum Hash {
 impl Hash {
     fn size(self) -> usize {
         match self {
+            Hash::None => 0,
             Hash::Sha1 => 20,
             Hash::Sha256 => 32,
             Hash::Sha384 => 48,
@@ -88,7 +91,7 @@ impl Key {
         let h = match opts {
             SignOpts::Hash(h) | SignOpts::Pss(h) => h,
         };
-        if digest.len() != h.size() {
+        if h != Hash::None && digest.len() != h.size() {
             return Err(format!(
                 "digest length of {} bytes does not match Hash function size of {} bytes",
                 digest.len(),
@@ -99,17 +102,40 @@ impl Key {
         c.call_sign(digest, opts)
     }
 
-    /// The certificate gohttp presents with this key: its private-key operations must go
-    /// through [`Key::sign`], which needs a remote-signing hook in gohttp's TLS client (see
-    /// the crate README); until then the handshake that asks for it fails with this text.
+    /// The certificate gohttp presents with this key (`ecpSource.getClientCertificate`:
+    /// `Certificate: key.CertificateChain(), PrivateKey: key`): crypto/tls's signatures
+    /// are made by [`Key::sign`] over the signer connection.
     #[cfg(feature = "gohttp")]
-    pub fn tls_certificate(&self) -> Result<gohttp::tls::Certificate, String> {
-        Err(NOT_IMPLEMENTED.into())
+    pub fn tls_certificate(self: &Arc<Self>) -> Result<gohttp::tls::Certificate, String> {
+        let key = self.clone();
+        gohttp::tls::Certificate::with_signer(
+            self.chain.clone(),
+            Arc::new(move |digest: &[u8], opts| key.sign(digest, SignOpts::from_tls(opts))),
+        )
+        .map_err(|e| match e {
+            gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
+        })
     }
 }
 
-/// The text reported where a configured Enterprise Certificate Proxy signer would be used.
-pub const NOT_IMPLEMENTED: &str = "client certificates held by the Enterprise Certificate Proxy (libs.ecp in certificate_config.json) are not implemented in this build of tbls";
+#[cfg(feature = "gohttp")]
+impl SignOpts {
+    /// crypto/tls's `crypto.SignerOpts` for a signature scheme.
+    pub fn from_tls(o: gohttp::tls::SignerOpts) -> SignOpts {
+        use gohttp::tls::SignHash as H;
+        let h = |h: H| match h {
+            H::None => Hash::None,
+            H::Sha1 => Hash::Sha1,
+            H::Sha256 => Hash::Sha256,
+            H::Sha384 => Hash::Sha384,
+            H::Sha512 => Hash::Sha512,
+        };
+        match o {
+            gohttp::tls::SignerOpts::Hash(x) => SignOpts::Hash(h(x)),
+            gohttp::tls::SignerOpts::Pss(x) => SignOpts::Pss(h(x)),
+        }
+    }
+}
 
 const fn f(name: &'static str, ty: Ty) -> FieldDef {
     FieldDef {

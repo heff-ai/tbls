@@ -48,7 +48,11 @@ impl Transcript {
                 // direction is over; after the client's, so is the transcript of its Finished
                 // (a server's NewSessionTicket follows the client's Finished).
                 _ => {
-                    let ends = if read { &mut self.done[1..] } else { &mut self.done[..] };
+                    let ends = if read {
+                        &mut self.done[1..]
+                    } else {
+                        &mut self.done[..]
+                    };
                     ends.fill(true);
                     self.pending = Default::default();
                     return;
@@ -64,10 +68,10 @@ pub(crate) struct MasterSecret(Mutex<Option<Vec<u8>>>);
 
 impl rustls::KeyLog for MasterSecret {
     fn log(&self, label: &str, _client_random: &[u8], secret: &[u8]) {
-        if label == "CLIENT_RANDOM" {
-            if let Ok(mut s) = self.0.lock() {
-                *s = Some(secret.to_vec());
-            }
+        if label == "CLIENT_RANDOM"
+            && let Ok(mut s) = self.0.lock()
+        {
+            *s = Some(secret.to_vec());
         }
     }
 }
@@ -132,7 +136,10 @@ mod tests {
             &[22, 3, 3, 0, 1, 16, 20, 3, 3, 0, 1, 1, 22, 3, 3, 0, 2, 9, 9],
         );
         // The server's NewSessionTicket, CCS and Finished.
-        t.feed(true, &[22, 3, 3, 0, 1, 4, 20, 3, 3, 0, 1, 1, 22, 3, 3, 0, 1, 7]);
+        t.feed(
+            true,
+            &[22, 3, 3, 0, 1, 4, 20, 3, 3, 0, 1, 1, 22, 3, 3, 0, 1, 7],
+        );
         assert_eq!(t.messages, vec![1, 0, 0, 0, 2, 0, 14, 16]);
     }
 
@@ -182,7 +189,10 @@ mod tests {
         ) else {
             return;
         };
-        let before = std::fs::read_to_string(&out).unwrap_or_default().lines().count();
+        let before = std::fs::read_to_string(&out)
+            .unwrap_or_default()
+            .lines()
+            .count();
         let config = crate::tls::skip_verify_config(0, &[]).unwrap();
         let secret = MasterSecret::new();
         let mut config = (*config).clone();
@@ -212,7 +222,12 @@ mod tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
-        assert_eq!(lines.get(before), Some(&got), "{:?}", st.conn.negotiated_cipher_suite());
+        assert_eq!(
+            lines.get(before),
+            Some(&got),
+            "{:?}",
+            st.conn.negotiated_cipher_suite()
+        );
         println!("{got} {:?}", st.conn.negotiated_cipher_suite());
     }
 

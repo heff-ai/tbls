@@ -253,6 +253,10 @@ struct Column {
     ti: TypeInfo,
     /// An Always Encrypted column (its values are ciphertext, `varbinary`).
     encrypted: bool,
+    /// What `decryptColumn` reports for a value of it: the key store name of
+    /// `entries[ordinal].cekValues[ordinal]` (go-mssqldb indexes both with the CEK ordinal),
+    /// or the index error of that lookup.
+    cek_store: std::result::Result<String, (usize, usize)>,
 }
 
 fn read_type_info(c: &mut Cursor<'_>) -> Result<TypeInfo> {
@@ -510,30 +514,39 @@ fn read_value(c: &mut Cursor<'_>, ti: TypeInfo) -> Result<Value> {
     }
 }
 
-/// `readCekTable`: the column encryption keys of an Always Encrypted result.
-fn read_cek_table(c: &mut Cursor<'_>) -> Result<()> {
+/// `readCekTable`: the column encryption keys of an Always Encrypted result (the key store
+/// names of each entry's values).
+fn read_cek_table(c: &mut Cursor<'_>) -> Result<Vec<Vec<String>>> {
     let n = c.u16()?;
+    let mut entries = Vec::with_capacity(usize::from(n));
     for _ in 0..n {
         c.take(4 + 4 + 4 + 8)?; // database id, CEK id, version, metadata version
         let values = c.u8()?;
+        let mut stores = Vec::with_capacity(usize::from(values));
         for _ in 0..values {
             let len = usize::from(c.u16()?);
             c.take(len)?; // encrypted CEK
             let store = usize::from(c.u8()?);
-            c.take(store * 2)?;
+            let name = c.take(store * 2)?;
+            let units: Vec<u16> = name
+                .chunks_exact(2)
+                .map(|u| u16::from_le_bytes([u[0], u[1]]))
+                .collect();
+            stores.push(String::from_utf16_lossy(&units));
             let path = usize::from(c.u16()?);
             c.take(path * 2)?;
             let alg = usize::from(c.u8()?);
             c.take(alg * 2)?;
         }
+        entries.push(stores);
     }
-    Ok(())
+    Ok(entries)
 }
 
 /// `parseCryptoMetadata`: ordinal, user type, base TYPE_INFO, algorithm (+ name when 0),
 /// encryption type, normalization version.
-fn read_crypto_metadata(c: &mut Cursor<'_>) -> Result<()> {
-    c.u16()?; // CEK ordinal
+fn read_crypto_metadata(c: &mut Cursor<'_>) -> Result<u16> {
+    let ordinal = c.u16()?;
     c.u32()?; // user type
     c.u16()?; // flags
     read_type_info(c)?;
@@ -543,7 +556,7 @@ fn read_crypto_metadata(c: &mut Cursor<'_>) -> Result<()> {
     }
     c.u8()?; // encryption type
     c.u8()?; // normalization version
-    Ok(())
+    Ok(ordinal)
 }
 
 fn read_colmetadata(c: &mut Cursor<'_>, always_encrypted: bool) -> Result<Vec<Column>> {
@@ -551,37 +564,50 @@ fn read_colmetadata(c: &mut Cursor<'_>, always_encrypted: bool) -> Result<Vec<Co
     if count == 0xFFFF {
         return Ok(Vec::new());
     }
-    if always_encrypted {
-        read_cek_table(c)?;
-    }
+    let cek_table = if always_encrypted {
+        read_cek_table(c)?
+    } else {
+        Vec::new()
+    };
     let mut cols = Vec::with_capacity(usize::from(count));
     for _ in 0..count {
         c.u32()?; // user type
         let flags = c.u16()?;
         let ti = read_type_info(c)?;
         let encrypted = flags & 0x0800 != 0 && always_encrypted;
+        let mut cek_store = Ok(String::new());
         if encrypted {
-            read_crypto_metadata(c)?;
+            let o = usize::from(read_crypto_metadata(c)?);
+            let Some(values) = cek_table.get(o) else {
+                // badStreamPanicf, recovered as the query's error.
+                return Err(Error::Go(format!(
+                    "invalid ordinal, cekTable only has {} entries",
+                    cek_table.len()
+                )));
+            };
+            cek_store = values.get(o).cloned().ok_or((o, values.len()));
         }
         let name = c.b_varchar()?;
         cols.push(Column {
             name,
             ti,
             encrypted,
+            cek_store,
         });
     }
     Ok(cols)
 }
 
 /// A non-NULL value of an Always Encrypted column: go-mssqldb decrypts it with the column
-/// master key provider of its key store, and tbls registers none (`decryptColumn`). tbls'
-/// catalog queries never return such a column.
+/// master key provider of its key store, and tbls registers none (`decryptColumn` panics,
+/// `processSingleResponse` recovers the panic as the query's error). tbls' catalog queries
+/// never return such a column.
 fn encrypted_value(col: &Column) -> Result<()> {
     if col.encrypted {
-        return Err(Error::Go(format!(
-            "Unable to find provider to decrypt CEK of column {}",
-            col.name
-        )));
+        return Err(Error::Go(match &col.cek_store {
+            Ok(store) => format!("Unable to find provider {store} to decrypt CEK"),
+            Err((i, n)) => format!("runtime error: index out of range [{i}] with length {n}"),
+        }));
     }
     Ok(())
 }
@@ -1192,6 +1218,61 @@ mod tests {
         m.extend_from_slice(&9i32.to_le_bytes());
         let rows = query_result(parse_response(&m, &mut st).expect("parsed")).expect("rows");
         assert_eq!(rows.rows, vec![vec![Value::Int(9)]]);
+    }
+
+    #[test]
+    fn encrypted_values_fail_like_go() {
+        // decryptColumn without a key store provider: go-mssqldb's recovered panic texts.
+        let meta = |entries: &[&[&str]], ordinal: u16| {
+            let mut m = vec![0x81];
+            m.extend_from_slice(&1u16.to_le_bytes());
+            m.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+            for stores in entries {
+                m.extend_from_slice(&[0; 20]);
+                m.push(stores.len() as u8);
+                for st in *stores {
+                    m.extend_from_slice(&2u16.to_le_bytes());
+                    m.extend_from_slice(&[7, 7]);
+                    m.push(st.len() as u8);
+                    m.extend(st.encode_utf16().flat_map(u16::to_le_bytes));
+                    m.extend_from_slice(&0u16.to_le_bytes()); // key path
+                    m.push(0); // algorithm name
+                }
+            }
+            m.extend_from_slice(&0u32.to_le_bytes());
+            m.extend_from_slice(&0x0800u16.to_le_bytes());
+            m.extend_from_slice(&[0xA5, 0x40, 0x00]); // varbinary(64)
+            m.extend_from_slice(&ordinal.to_le_bytes());
+            m.extend_from_slice(&0u32.to_le_bytes());
+            m.extend_from_slice(&0u16.to_le_bytes());
+            m.push(0x38); // int
+            m.extend_from_slice(&[2, 1, 1]); // algorithm, encryption type, normalization
+            bv(&mut m, "secret");
+            m.push(0xD1);
+            m.extend_from_slice(&2u16.to_le_bytes());
+            m.extend_from_slice(&[1, 2]);
+            m
+        };
+        let err = |m: Vec<u8>| {
+            let mut st = sess(false);
+            st.always_encrypted = true;
+            match parse_response(&m, &mut st).and_then(query_result) {
+                Err(Error::Go(t)) => t,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(
+            err(meta(&[&["MSSQL_CERTIFICATE_STORE"]], 0)),
+            "Unable to find provider MSSQL_CERTIFICATE_STORE to decrypt CEK"
+        );
+        assert_eq!(
+            err(meta(&[&["A"], &["B"]], 1)),
+            "runtime error: index out of range [1] with length 1"
+        );
+        assert_eq!(
+            err(meta(&[&["A"]], 3)),
+            "invalid ordinal, cekTable only has 1 entries"
+        );
     }
 
     #[test]

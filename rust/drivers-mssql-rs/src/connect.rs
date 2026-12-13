@@ -888,18 +888,19 @@ fn connect_session(mut p: Config, mut fedauth: Option<&mut FedAuth>) -> Result<C
         };
         // GenerateCBTFromTLSConnState + SetChannelBinding: TLS 1.2 binds `tls-unique` (TLS 1.3
         // and no TLS bind nothing, as in go-mssqldb).
-        if let Some(a) = auth.as_mut().filter(|_| p.epa_enabled) {
-            if tls_version != 0 && tls_version != 0x0304 {
-                match tls_unique {
-                    Some(tu) => a.channel_binding = crate::cbt::ntlm_binding(&tu),
-                    None => {
-                        // The verifying setups' handshake runs in gohttp, which does not give
-                        // the master secret yet (OPEN: ledger P8).
-                        return Err(Error::Go(
-                            "epa enabled: NTLM channel binding over TLS 1.2 (tls-unique) with certificate verification is not implemented in this build of tbls; use TLS 1.3 (tlsmin=1.3), trustservercertificate=true or epa enabled=false"
-                                .into(),
-                        ));
-                    }
+        if let Some(a) = auth.as_mut().filter(|_| p.epa_enabled)
+            && tls_version != 0
+            && tls_version != 0x0304
+        {
+            match tls_unique {
+                Some(tu) => a.channel_binding = crate::cbt::ntlm_binding(&tu),
+                None => {
+                    // The verifying setups' handshake runs in gohttp, which does not give
+                    // the master secret yet (OPEN: ledger P8).
+                    return Err(Error::Go(
+                        "epa enabled: NTLM channel binding over TLS 1.2 (tls-unique) with certificate verification is not implemented in this build of tbls; use TLS 1.3 (tlsmin=1.3), trustservercertificate=true or epa enabled=false"
+                            .into(),
+                    ));
                 }
             }
         }
@@ -1049,11 +1050,7 @@ impl Conn {
     /// The TLS handshake (`tls.Client(..).Handshake()`), in PRELOGIN packets or, with
     /// `strict`, directly on TCP with ALPN `tds/8.0`; then go-mssqldb's verification
     /// callbacks. Returns the negotiated TLS version.
-    fn tls_handshake(
-        &mut self,
-        setup: &TlsSetup,
-        strict: bool,
-    ) -> Result<(u16, Option<[u8; 12]>)> {
+    fn tls_handshake(&mut self, setup: &TlsSetup, strict: bool) -> Result<(u16, Option<[u8; 12]>)> {
         if !strict && self.packet_size < DEFAULT_PACKET_SIZE {
             // The server's handshake packets are up to 4096 bytes: go-mssqldb then fails
             // with "invalid packet size, it is longer than buffer size", or, when its

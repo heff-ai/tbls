@@ -494,6 +494,18 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   `include`/`exclude` that excluded a table also `column_relations`), and `out --viewpoint`
   should call `note_viewpoint_schemas(&full_schema)`; until then an empty top-level slice
   reads as nil (only `ne .X nil`, `eq .X .X` and `%#v` see it).
+- Wave 11 package P9 (2026-12-13; drivers-mongodb-rs, drivers-dynamo-rs; ledger section P9):
+  no Go fallback left in either crate (`Unsupported` only for recorded Go panics or another
+  crate's answer passed on). mongo-go-driver's logger runs (`MONGODB_LOG_*`,
+  `MONGODB_LOG_PATH`; pool cleared/ready, single "Waiting" line, monitor ids from `[-2]`),
+  X25519 / ML-DSA / P-224 encrypted keys are re-marshaled, OIDC Azure/GCP replies and the
+  MONGODB-AWS server message decode as Go does, credential bodies are read as Go's decoder
+  reads them. Harness lists of declined cases are empty (mongo) or list only Go panics
+  (dynamo `login_session_expired`); `tests/analyze.rs` masks lsid UUIDs. **Cross-package:**
+  gohttp `x509_key_pair` should say `tls: found unknown private key type in PKCS#8 wrapping`
+  for X25519 keys and accept ML-DSA client keys (Go 1.27 signs with them); gohttp headers
+  cannot carry non-UTF-8 bytes (IMDS tokens sent as U+FFFD); awscore skips Go's
+  `DescribeEndpoints` request and its WARN lines under endpoint discovery.
 
 ## User-configurable logging (ADR-019), 2026-12-10
 
@@ -583,6 +595,11 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
    approved-deviation cases of the D-decisions: list them), anything else is a port bug.
 8. Replay (`rust-anything app replay .`): 100%, fallback 0.0%; then re-run
    `TBLS_GO=./tbls python3 rust/crates/gonet/tests/probes/netgo_probe.py --e2e` (0 different).
+
+- P8 light verification (2026-12-13): EPA (`epa enabled`) over TLS 1.2 now binds go-mssqldb's
+  `tls-unique` for the rustls (trustservercertificate) setups (`drivers-mssql-rs/src/cbt.rs`,
+  proved against crypto/tls `TLSUnique`); the verifying setups still error until crates/gohttp
+  exposes the master secret (key-log hook). Always Encrypted decrypt errors use Go's texts.
 
 ## Open questions for the user
 

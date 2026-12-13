@@ -32,6 +32,10 @@ pub const VERSION_TLS11: u16 = 0x0302;
 pub const VERSION_TLS12: u16 = 0x0303;
 pub const VERSION_TLS13: u16 = 0x0304;
 
+// Client certificates whose key is held elsewhere (a `crypto.Signer` callback).
+mod remote;
+pub use remote::{SignFn, SignHash, SignerOpts};
+
 /// A `tls.Certificate`: a chain (leaf first) and its private key.
 #[derive(Debug)]
 pub struct Certificate {
@@ -40,6 +44,9 @@ pub struct Certificate {
     key: PrivateKeyDer<'static>,
     /// The parsed leaf.
     pub leaf: x509::Certificate,
+    /// A remote key (`PrivateKey` is a `crypto.Signer` that is not a local key): `key` is
+    /// then unused.
+    remote: Option<remote::Remote>,
 }
 
 impl Clone for Certificate {
@@ -48,6 +55,36 @@ impl Clone for Certificate {
             certificate: self.certificate.clone(),
             key: self.key.clone_key(),
             leaf: self.leaf.clone(),
+            remote: self.remote.clone(),
+        }
+    }
+}
+
+impl Certificate {
+    /// A `tls.Certificate{Certificate: chain, PrivateKey: signer}` whose `Sign(rand, digest,
+    /// opts)` is `sign` (the public key, as crypto/tls reads it from `Public()`, is the
+    /// leaf's).
+    pub fn with_signer(chain: Vec<Vec<u8>>, sign: Arc<SignFn>) -> Result<Certificate> {
+        let leaf = remote::parse_leaf(&chain)?;
+        let remote = remote::Remote::new(&leaf, sign);
+        Ok(Certificate {
+            certificate: chain,
+            key: PrivateKeyDer::Pkcs8(Vec::new().into()),
+            leaf,
+            remote: Some(remote),
+        })
+    }
+
+    /// The signing key rustls (and the legacy path, `conn` = `None`) uses; `conn` gives a
+    /// remote key the negotiated version and keeps its signer's Go error.
+    fn signing_key(
+        &self,
+        provider: &rustls::crypto::CryptoProvider,
+        conn: Option<Arc<GoVerifier>>,
+    ) -> std::result::Result<Arc<dyn rustls::sign::SigningKey>, rustls::Error> {
+        match &self.remote {
+            Some(r) => Ok(Arc::new(r.key(conn))),
+            None => provider.key_provider.load_private_key(self.key.clone_key()),
         }
     }
 }
@@ -336,6 +373,7 @@ pub fn x509_key_pair(cert_pem: &[u8], key_pem: &[u8]) -> Result<Certificate> {
         certificate: chain,
         key,
         leaf,
+        remote: None,
     })
 }
 
@@ -616,6 +654,8 @@ struct GoVerifier {
     outcome: Mutex<Option<Error>>,
     /// `ConnectionState().VerifiedChains` (DER) and `OCSPResponse`, from the handshake.
     state: Mutex<HandshakeState>,
+    /// The server signed a TLS 1.2 ServerKeyExchange (the version, for remote client keys).
+    tls12: std::sync::atomic::AtomicBool,
 }
 
 /// DER chains (leaf first) and the stapled OCSP response.
@@ -711,6 +751,8 @@ impl ServerCertVerifier for GoVerifier {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
+        self.tls12
+            .store(true, std::sync::atomic::Ordering::Relaxed);
         rustls::crypto::verify_tls12_signature(
             message,
             cert,
@@ -962,6 +1004,7 @@ fn build_rustls(
         cfg: cfg.clone(),
         outcome: Mutex::new(None),
         state: Mutex::new((Vec::new(), Vec::new())),
+        tls12: std::sync::atomic::AtomicBool::new(false),
     });
     // Go lists only the suites of the versions it offers (a TLS 1.2-only hello has no
     // TLS 1.3 suites).
@@ -977,9 +1020,8 @@ fn build_rustls(
         .with_custom_certificate_verifier(verifier.clone());
     let mut certs = Vec::new();
     for c in &cfg.certificates {
-        let key = provider
-            .key_provider
-            .load_private_key(c.key.clone_key())
+        let key = c
+            .signing_key(&provider, Some(verifier.clone()))
             .map_err(|e| Error::Go(format!("tls: failed to load client key: {e}")))?;
         let chain = c
             .certificate

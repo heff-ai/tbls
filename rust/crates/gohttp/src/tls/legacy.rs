@@ -434,6 +434,11 @@ impl<S: Socket> LegacyConn<S> {
                 Error::Go(format!("remote error: {}", alert_text(a.to_u8())))
             }
             tlskit::Error::Alert(a) => Error::Go(alert_text(a.to_u8())),
+            // RFC 8446 4.1.3 sentinel (tlskit refuses it with illegal_parameter, as Go does).
+            tlskit::Error::Invalid(why) if why.contains("downgrade sentinel") => Error::Go(
+                "tls: downgrade attempt detected, possibly due to a MitM attack or a broken middlebox"
+                    .into(),
+            ),
             other => Error::Go(format!("tls: {other}")),
         }
     }
@@ -713,6 +718,7 @@ pub(super) fn client_detailed<S: Socket>(
         cfg: cfg.clone(),
         outcome: Mutex::new(None),
         state: Mutex::new((Vec::new(), Vec::new())),
+        tls12: std::sync::atomic::AtomicBool::new(true),
     });
     let shared = Arc::new(Shared { verifier });
     let mut tls = Client::new(
@@ -727,9 +733,8 @@ pub(super) fn client_detailed<S: Socket>(
         let provider = super::go_provider();
         let mut creds = Vec::new();
         for c in &cfg.certificates {
-            let key = provider
-                .key_provider
-                .load_private_key(c.key.clone_key())
+            let key = c
+                .signing_key(&provider, None)
                 .map_err(|e| he(Error::Go(format!("tls: failed to load client key: {e}"))))?;
             let mut cred = ClientCredential::new(
                 c.certificate.clone(),

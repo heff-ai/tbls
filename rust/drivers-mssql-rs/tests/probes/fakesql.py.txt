@@ -11,6 +11,8 @@ MODE: sql (pass the client's login through), ntlm (SSPI challenge, NTLMv1/v2 che
 against PASS), fedauth (FEDAUTHINFO, token must equal TOKEN), sectoken (token in LOGIN7
 must equal TOKEN), route (answer with a routing ENVCHANGE to ROUTE=host:port),
 garbage-sspi, badprelogin, ...
+ntlm logs "cbt match|absent|mismatch" (MsvAvChannelBindings against the session's tls-unique);
+noup=1 then fails the login whatever the result (no upstream needed).
 """
 import hashlib, hmac, os, socket, ssl, struct, sys, threading, time
 
@@ -306,6 +308,30 @@ def check_ntlm(auth, user, password):
     return len(nt) == 24, f"v1 dom={dom} user={usr}"
 
 
+def cbt_status(auth, t):
+    """MsvAvChannelBindings of the NTLMv2 blob against tls-unique of this TLS session."""
+    ln, _, off = struct.unpack("<HHI", auth[20:28])
+    nt = auth[off:off + ln]
+    if len(nt) <= 24:
+        return "v1"
+    i, got = 16 + 28, None
+    while i + 4 <= len(nt):
+        av, l = struct.unpack("<HH", nt[i:i + 4])
+        if av == 0:
+            break
+        if av == 0x000A:
+            got = nt[i + 4:i + 4 + l]
+        i += 4 + l
+    tu = t.obj.get_channel_binding("tls-unique") if isinstance(t, TlsSock) else None
+    if tu is None:
+        return "no-tls got=" + (got.hex() if got else "none")
+    app = b"tls-unique:" + tu
+    want = hashlib.md5(struct.pack("<5I", 0, 0, 0, 0, len(app)) + app).digest()
+    if got is None:
+        return "absent"
+    return "match" if got == want else "mismatch"
+
+
 def handle(c):
     raw = Raw(c)
     try:
@@ -343,7 +369,9 @@ def handle(c):
             sess_t.send(packets(0x04, b"\xed" + struct.pack("<H", len(ch)) + ch))
             typ, auth = read_message(sess_t)
             ok, info = check_ntlm(auth, login.get("user"), OPT.get("pass", "secret"))
-            log("ntlm", typ, ok, info)
+            log("ntlm", typ, ok, info, "cbt", cbt_status(auth, sess_t if isinstance(sess_t, TlsSock) else login_t))
+            if OPT.get("noup"):
+                ok = False
             if not ok:
                 sess_t.send(packets(0x04, tok_error(18456, "Login failed for user 'DOM\\u'.") + tok_done(2)))
                 return

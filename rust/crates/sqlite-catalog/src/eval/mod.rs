@@ -101,6 +101,9 @@ pub struct Rows {
     pub alts: Vec<Vec<usize>>,
 }
 
+/// The truth of `x >= a` and `x <= b` of a BETWEEN.
+type BetweenParts = (Option<bool>, Option<bool>);
+
 /// One row of a FROM item.
 type SrcRow = (i64, Rc<Vec<V>>);
 
@@ -2190,53 +2193,124 @@ impl<'a> Engine<'a> {
         }
     }
 
-    /// The truth of a condition as jump code evaluates it (WHERE, ON, HAVING, CASE WHEN,
-    /// FILTER: `sqlite3ExprIfTrue` / `sqlite3ExprIfFalse`): AND, OR and BETWEEN stop as soon
-    /// as the result is known (the operand with a subquery last).
+    /// Whether a condition holds as jump code evaluates it (WHERE and ON terms, HAVING,
+    /// CASE WHEN, FILTER: `sqlite3ExprIfFalse(.., SQLITE_JUMPIFNULL)`).
     fn cond(&self, e: &Expr, cx: &mut Cx) -> Result<Option<bool>, Error> {
+        Ok(Some(!self.if_false(e, cx, true)?))
+    }
+
+    /// `sqlite3ExprIfFalse`: whether the jump is taken (the condition is false, or NULL when
+    /// `jump_if_null`); AND, OR and BETWEEN stop as soon as the jump is decided, computing an
+    /// operand with a subquery last.
+    fn if_false(&self, e: &Expr, cx: &mut Cx, jump_if_null: bool) -> Result<bool, Error> {
         match e.op {
             tk::AND | tk::OR => {
                 let (Some(l), Some(r)) = (e.left.as_deref(), e.right.as_deref()) else {
-                    return Ok(None);
+                    return Ok(jump_if_null);
                 };
-                let is_and = e.op == tk::AND;
                 let (first, second) = if has_subquery(l) && !has_subquery(r) {
                     (r, l)
                 } else {
                     (l, r)
                 };
-                let a = self.cond(first, cx)?;
-                if a == Some(!is_and) {
-                    return Ok(a);
+                if e.op == tk::AND {
+                    Ok(self.if_false(first, cx, jump_if_null)?
+                        || self.if_false(second, cx, jump_if_null)?)
+                } else {
+                    Ok(!self.if_true(first, cx, !jump_if_null)?
+                        && self.if_false(second, cx, jump_if_null)?)
                 }
-                let b = self.cond(second, cx)?;
-                Ok(and_or(is_and, a, b))
             }
             tk::NOT => match e.left.as_deref() {
-                Some(x) => Ok(self.cond(x, cx)?.map(|b| !b)),
-                None => Ok(None),
+                Some(x) => self.if_true(x, cx, jump_if_null),
+                None => Ok(jump_if_null),
             },
             tk::BETWEEN_E => {
-                let list = e.list.as_deref().unwrap_or_default();
-                let (Some(a), Some(b), Some(x)) = (list.first(), list.get(1), e.left.as_deref())
-                else {
-                    return Ok(None);
+                let Some((ge, le)) = self.between_parts(e, cx, Some((false, jump_if_null)))? else {
+                    return Ok(true);
                 };
-                if x.op == tk::VECTOR {
-                    return Err(unsupported("a row value BETWEEN"));
-                }
-                let xv = self.expr(x, cx)?;
-                let av = self.expr(a, cx)?;
-                let ge = self.compare_values(x, a, &xv, &av, |o| o != Ordering::Less);
-                if ge == Some(false) {
-                    return Ok(Some(false));
-                }
-                let bv = self.expr(b, cx)?;
-                let le = self.compare_values(x, b, &xv, &bv, |o| o != Ordering::Greater);
-                Ok(and_or(true, ge, le))
+                let jumps = |v: Option<bool>| v == Some(false) || (v.is_none() && jump_if_null);
+                Ok(jumps(ge) || jumps(le))
             }
-            _ => Ok(self.expr(e, cx)?.truth()),
+            _ => {
+                let v = self.expr(e, cx)?.truth();
+                Ok(v == Some(false) || (v.is_none() && jump_if_null))
+            }
         }
+    }
+
+    /// `sqlite3ExprIfTrue`: whether the jump is taken (the condition is true, or NULL when
+    /// `jump_if_null`).
+    fn if_true(&self, e: &Expr, cx: &mut Cx, jump_if_null: bool) -> Result<bool, Error> {
+        match e.op {
+            tk::AND | tk::OR => {
+                let (Some(l), Some(r)) = (e.left.as_deref(), e.right.as_deref()) else {
+                    return Ok(jump_if_null);
+                };
+                let (first, second) = if has_subquery(l) && !has_subquery(r) {
+                    (r, l)
+                } else {
+                    (l, r)
+                };
+                if e.op == tk::AND {
+                    Ok(!self.if_false(first, cx, !jump_if_null)?
+                        && self.if_true(second, cx, jump_if_null)?)
+                } else {
+                    Ok(self.if_true(first, cx, jump_if_null)?
+                        || self.if_true(second, cx, jump_if_null)?)
+                }
+            }
+            tk::NOT => match e.left.as_deref() {
+                Some(x) => self.if_false(x, cx, jump_if_null),
+                None => Ok(jump_if_null),
+            },
+            tk::BETWEEN_E => {
+                let Some((ge, le)) = self.between_parts(e, cx, Some((true, jump_if_null)))? else {
+                    return Ok(false);
+                };
+                Ok(and_or(true, ge, le) == Some(true)
+                    || (and_or(true, ge, le).is_none() && jump_if_null))
+            }
+            _ => {
+                let v = self.expr(e, cx)?.truth();
+                Ok(v == Some(true) || (v.is_none() && jump_if_null))
+            }
+        }
+    }
+
+    /// `exprCodeBetween`: x once, then `x >= a` and `x <= b`. In jump code (`jump` =
+    /// (if_true, jump_if_null)) the second comparison is skipped once the first decides.
+    fn between_parts(
+        &self,
+        e: &Expr,
+        cx: &mut Cx,
+        jump: Option<(bool, bool)>,
+    ) -> Result<Option<BetweenParts>, Error> {
+        let list = e.list.as_deref().unwrap_or_default();
+        let (Some(a), Some(b), Some(x)) = (list.first(), list.get(1), e.left.as_deref()) else {
+            return Ok(None);
+        };
+        if x.op == tk::VECTOR {
+            return Err(unsupported("a row value BETWEEN"));
+        }
+        let xv = self.expr(x, cx)?;
+        let av = self.expr(a, cx)?;
+        let ge = self.compare_values(x, a, &xv, &av, |o| o != Ordering::Less);
+        if let Some((is_true, jin)) = jump {
+            // IfFalse(AND): the first operand's jump ends it; IfTrue(AND): the first
+            // operand being false (IfFalse with the opposite NULL rule) ends it.
+            let first_decides = if is_true {
+                ge == Some(false) || (ge.is_none() && !jin)
+            } else {
+                ge == Some(false) || (ge.is_none() && jin)
+            };
+            if first_decides {
+                return Ok(Some((ge, Some(true))));
+            }
+        }
+        let bv = self.expr(b, cx)?;
+        let le = self.compare_values(x, b, &xv, &bv, |o| o != Ordering::Greater);
+        Ok(Some((ge, le)))
     }
 
     fn operand(&self, e: &Option<Box<Expr>>, cx: &mut Cx) -> Result<V, Error> {
@@ -2645,12 +2719,6 @@ impl<'a> Engine<'a> {
             tk::COLLATE_E => e
                 .left
                 .as_deref()
-                .map(|x| self.expr_affinity(x))
-                .unwrap_or(0),
-            tk::FUNCTION if e.has(ep::UNLIKELY) => e
-                .list
-                .as_ref()
-                .and_then(|l| l.first())
                 .map(|x| self.expr_affinity(x))
                 .unwrap_or(0),
             _ => {

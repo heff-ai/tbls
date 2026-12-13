@@ -28,3 +28,16 @@ To regenerate: copy them to a scratch Go module outside the repo (`main.go`, `ge
   `expected/seq<i>-<j>-<case>.*`.
 - `unsupported.txt`: cases the port must answer with `Error::Unsupported` (their `.error`
   file still holds what Go printed).
+
+## fts5cfg (ADR-029 point 2)
+
+`fts5cfg/`: databases whose fts5 `%_config` is a view or a virtual table. `mkcases.py.txt`
+writes `cases.json` (expression packs and hand-written shapes); `gen.py.txt` builds each case
+with Python's sqlite3 (page size 512) and records Go's answer (`./tbls out -t json` on a copy
+named `x`: the error text or the FNV-1a hash of the JSON) in `expected.jsonl`:
+
+    python3 mkcases.py.txt > cases.json
+    python3 gen.py.txt /path/to/tbls/tbls cases.json
+
+`unsupported.txt` lists the cases the port must answer `Unsupported`
+(`rust/research/fts5-config-view.md`); `tests/fts5cfg.rs` requires every other case to match.

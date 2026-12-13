@@ -318,8 +318,8 @@ fn rasterize(raster: &RasterSvg, format: ImageFormat, fonts: &Drawing) -> Result
     // needs well-formed XML: such characters are drawn as U+FFFD. Reading graphviz-pure's own
     // output back cannot fail otherwise (an internal error, not a Go message, if it did).
     let svg = xml_chars(svg);
-    let tree = usvg::Tree::from_str(&svg, &opt)
-        .map_err(|e| Error::Go(format!("rasterizing the ER diagram: {e}")))?;
+    let trees = svg_trees(&svg, &opt, USVG_NODES)?;
+    let tree = &trees[0];
     // Graphviz's raster size: the page in points at 96 dpi, rounded (`ROUND` in
     // `init_job_pagination`), computed from the unrounded page (the SVG's width and height
     // are rounded to whole points). With an explicit dpi the SVG is already at that scale.
@@ -352,7 +352,9 @@ fn rasterize(raster: &RasterSvg, format: ImageFormat, fonts: &Drawing) -> Result
     }
     let transform = tiny_skia::Transform::from_scale(scale as f32, scale as f32);
     if let Some(mut pixmap) = tiny_skia::Pixmap::new(w, h) {
-        resvg::render(&tree, transform, &mut pixmap.as_mut());
+        for tree in &trees {
+            resvg::render(tree, transform, &mut pixmap.as_mut());
+        }
         return match format {
             ImageFormat::Jpg => encode_jpeg(&pixmap),
             _ => encode_png(&pixmap),
@@ -362,7 +364,7 @@ fn rasterize(raster: &RasterSvg, format: ImageFormat, fonts: &Drawing) -> Result
     // drawing translated, so the image is still written in full as Go writes it.
     let strip = (((1u64 << 30) / (u64::from(w) * 4)).max(1)).min(u64::from(h)) as u32;
     let mut rows = Strips {
-        tree: &tree,
+        trees: &trees,
         transform,
         w,
         h,
@@ -398,6 +400,105 @@ fn rasterize(raster: &RasterSvg, format: ImageFormat, fonts: &Drawing) -> Result
     }
 }
 
+/// usvg refuses a document of more than 1,000,000 nodes (`NodesLimitReached`); cairo, which
+/// go-graphviz draws with, has no such limit. Each part [`svg_trees`] makes stays well below.
+const USVG_NODES: usize = 500_000;
+
+/// The drawing of `svg` as usvg trees drawn one after the other onto the same pixmap. One
+/// tree, unless usvg refuses the document for its node count (an ER diagram of a very large
+/// schema): then the document is cut between sibling elements into parts of at most `limit`
+/// XML nodes, each part keeping the open and close tags of its ancestors (the `<svg>` root,
+/// Graphviz's graph group with its transform, a node's `<g>`/`<a>`), so every part has the
+/// same size and coordinates and the parts drawn in document order paint what the whole
+/// document paints (Graphviz's groups carry no opacity, filter or mask, so drawing a group's
+/// children in two passes is drawing them in one). A `<defs>` stays with the element after it.
+fn svg_trees(svg: &str, opt: &usvg::Options, limit: usize) -> Result<Vec<usvg::Tree>> {
+    let failed = |e: &dyn std::fmt::Display| Error::Go(format!("rasterizing the ER diagram: {e}"));
+    match usvg::Tree::from_str(svg, opt) {
+        // `limit` below usvg's own is for the tests: they cut documents usvg accepts.
+        Ok(t) if limit >= USVG_NODES => return Ok(vec![t]),
+        Ok(_) | Err(usvg::Error::ParsingFailed(usvg::roxmltree::Error::NodesLimitReached)) => {}
+        Err(e) => return Err(failed(&e)),
+    }
+    let xml = usvg::roxmltree::Document::parse_with_options(
+        svg,
+        usvg::roxmltree::ParsingOptions {
+            allow_dtd: true,
+            ..Default::default()
+        },
+    )
+    .map_err(|e| failed(&e))?;
+    let mut parts = Vec::new();
+    let root = xml.root_element();
+    split_parts(
+        svg,
+        root,
+        svg[..root.range().start].to_string(),
+        svg[root.range().end..].to_string(),
+        limit,
+        &mut parts,
+    );
+    parts
+        .iter()
+        .map(|p| usvg::Tree::from_str(p, opt).map_err(|e| failed(&e)))
+        .collect()
+}
+
+/// Appends to `out` the parts of `el`'s subtree (wrapped in `open`..`close`), each of at most
+/// `limit` nodes where an element's own subtree allows it.
+fn split_parts(
+    svg: &str,
+    el: usvg::roxmltree::Node,
+    open: String,
+    close: String,
+    limit: usize,
+    out: &mut Vec<String>,
+) {
+    let count = |n: usvg::roxmltree::Node| n.descendants().count();
+    let kids: Vec<_> = el.children().collect();
+    let (Some(first), Some(last)) = (kids.first(), kids.last()) else {
+        out.push(format!("{open}{}{close}", &svg[el.range()]));
+        return;
+    };
+    let open = format!("{open}{}", &svg[el.range().start..first.range().start]);
+    let close = format!("{}{close}", &svg[last.range().end..el.range().end]);
+    // Units: a child, or a `<defs>` with the sibling after it.
+    let mut units: Vec<(usize, usize, usize)> = Vec::new(); // (first kid, last kid, nodes)
+    let mut i = 0;
+    while i < kids.len() {
+        let mut j = i;
+        let mut n = count(kids[i]);
+        while kids[j].tag_name().name() == "defs" && j + 1 < kids.len() {
+            j += 1;
+            n += count(kids[j]);
+        }
+        units.push((i, j, n));
+        i = j + 1;
+    }
+    let text = |a: usize, b: usize| &svg[kids[a].range().start..kids[b].range().end];
+    let mut run: Option<(usize, usize, usize)> = None;
+    let flush = |run: &mut Option<(usize, usize, usize)>, out: &mut Vec<String>| {
+        if let Some((a, b, _)) = run.take() {
+            out.push(format!("{open}{}{close}", text(a, b)));
+        }
+    };
+    for (a, b, n) in units {
+        if n > limit && a == b && kids[a].is_element() && kids[a].has_children() {
+            flush(&mut run, out);
+            split_parts(svg, kids[a], open.clone(), close.clone(), limit, out);
+            continue;
+        }
+        match run {
+            Some((ra, _, rn)) if rn + n <= limit => run = Some((ra, b, rn + n)),
+            _ => {
+                flush(&mut run, out);
+                run = Some((a, b, n));
+            }
+        }
+    }
+    flush(&mut run, out);
+}
+
 /// `s` with every character XML 1.0 does not allow replaced by U+FFFD.
 fn xml_chars(s: &str) -> std::borrow::Cow<'_, str> {
     let bad = |c: char| {
@@ -417,7 +518,7 @@ fn xml_chars(s: &str) -> std::borrow::Cow<'_, str> {
 
 /// Horizontal strips of a drawing too large for one pixmap.
 struct Strips<'t> {
-    tree: &'t usvg::Tree,
+    trees: &'t [usvg::Tree],
     transform: tiny_skia::Transform,
     w: u32,
     h: u32,
@@ -434,7 +535,9 @@ impl Strips<'_> {
         let mut p = tiny_skia::Pixmap::new(self.w, rows)
             .ok_or_else(|| Error::Go("runtime: out of memory".into()))?;
         let t = self.transform.post_translate(0.0, -(self.y as f32));
-        resvg::render(self.tree, t, &mut p.as_mut());
+        for tree in self.trees {
+            resvg::render(tree, t, &mut p.as_mut());
+        }
         self.y += rows;
         Ok(Some(p))
     }
@@ -637,5 +740,71 @@ mod empty_element_tests {
         assert_eq!(f("<bold></bold> <fontx></fontx>"), None);
         assert_eq!(f("<font><br/></font>"), None);
         assert_eq!(f("<b"), None);
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod part_tests {
+    use super::*;
+
+    fn draw(trees: &[usvg::Tree], w: u32, h: u32) -> Vec<u8> {
+        let mut p = tiny_skia::Pixmap::new(w, h).unwrap();
+        for t in trees {
+            resvg::render(t, tiny_skia::Transform::identity(), &mut p.as_mut());
+        }
+        p.data().to_vec()
+    }
+
+    #[test]
+    fn parts_draw_what_the_whole_draws() {
+        // An ER-like graph: HTML tables, edges, a cluster; cut into parts of at most 12 XML
+        // nodes, which also cuts inside the nodes' groups.
+        let dot = r##"digraph g { node [shape=plaintext];
+            subgraph cluster_a { label="c"; a [label=<<table><tr><td bgcolor="#efefef"><b>users</b></td></tr><tr><td>id</td><td>int</td></tr><tr><td>name</td><td>text</td></tr></table>>]; }
+            b [label=<<table><tr><td>posts</td></tr><tr><td>user_id</td><td>int</td></tr></table>>];
+            a -> b [label="fk"]; b -> c; }"##;
+        let fonts = fonts::drawing(None);
+        let (r, _) = raster_svg(&Decoded::from_text(dot), ImageFormat::Png, &fonts, true);
+        let svg = r.unwrap().0.svg;
+        let opt = fonts::usvg_options(&fonts);
+        let whole = svg_trees(&svg, &opt, USVG_NODES).unwrap();
+        assert_eq!(whole.len(), 1);
+        let parts = svg_trees(&svg, &opt, 12).unwrap();
+        assert!(parts.len() > 5, "{}", parts.len());
+        let (w, h) = (whole[0].size().width() as u32, whole[0].size().height() as u32);
+        for p in &parts {
+            assert_eq!(p.size(), whole[0].size());
+        }
+        let a = draw(&whole, w, h);
+        assert!(a.iter().any(|&b| b != 0 && b != 255));
+        assert_eq!(a, draw(&parts, w, h));
+    }
+
+    #[test]
+    fn a_drawing_over_usvg_node_limit_is_drawn() {
+        // usvg refuses more than 1,000,000 nodes; cairo (go-graphviz) draws any number.
+        let n = 1_000_100;
+        let mut svg = String::with_capacity(n * 40 + 300);
+        svg.push_str(r#"<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="8" height="8" viewBox="0 0 8 8" xmlns="http://www.w3.org/2000/svg"><g id="graph0" transform="translate(0 0)"><polygon fill="white" points="0,0 8,0 8,8 0,8"/>"#);
+        for i in 0..n {
+            let x = i % 4;
+            svg.push_str(&format!(r#"<rect x="{x}" y="{x}" width="1" height="1"/>"#));
+        }
+        svg.push_str("</g></svg>");
+        let opt = usvg::Options::default();
+        assert!(matches!(
+            usvg::Tree::from_str(&svg, &opt),
+            Err(usvg::Error::ParsingFailed(
+                usvg::roxmltree::Error::NodesLimitReached
+            ))
+        ));
+        let parts = svg_trees(&svg, &opt, USVG_NODES).unwrap();
+        assert_eq!(parts.len(), 3);
+        let small = r#"<svg width="8" height="8" viewBox="0 0 8 8" xmlns="http://www.w3.org/2000/svg"><g><polygon fill="white" points="0,0 8,0 8,8 0,8"/><rect x="0" y="0" width="1" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/></g></svg>"#;
+        let one = usvg::Tree::from_str(small, &opt).unwrap();
+        let (w, h) = (one.size().width() as u32, one.size().height() as u32);
+        assert_eq!(draw(&parts, w, h), draw(&[one], w, h));
     }
 }
