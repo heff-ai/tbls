@@ -53,6 +53,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "2.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc7bb162ec39d46ab1ca8c77bf72e890535becd1751bb45f64c597edb4c8c6b3"
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e76a019e91224d279006ff972f1e984179a6e9feb050adba6ce8274aef23195"
+dependencies = [
+ "alloc-no-stdlib",
+]
+
+[[package]]
 name = "arrayref"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -96,6 +111,7 @@ dependencies = [
 name = "azidentity"
 version = "0.1.0"
 dependencies = [
+ "awscore",
  "base64 0.22.1",
  "cbc",
  "cipher 0.5.2",
@@ -178,6 +194,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "710f1dd022ef4e93f8a438b4ba958de7f64308434fa6a87104481645cc30068b"
 dependencies = [
  "hybrid-array",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "4.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a334ef7c9e23abf0ce748e8cd309037da93e606ad52eb372e4ce327a0dcfbdfd"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
 ]
 
 [[package]]
@@ -665,12 +691,18 @@ dependencies = [
 name = "drivers-clickhouse-rs"
 version = "0.1.0"
 dependencies = [
+ "brotli-decompressor",
  "cityhash-rs",
  "datasource-rs",
  "gohttp",
+ "gojson",
  "gonet",
+ "gostdio",
+ "gosys",
  "miniz_oxide 0.8.9",
+ "ruzstd",
  "schema-rs",
+ "tbls-expr",
 ]
 
 [[package]]
@@ -713,16 +745,20 @@ dependencies = [
  "awscore",
  "base64 0.22.1",
  "crypto-bigint 0.7.12",
+ "datasource-rs",
  "des 0.9.0",
  "gcpauth",
  "getrandom 0.2.17",
  "godiag",
  "gohttp",
+ "gojson",
  "gonet",
+ "gostdio",
  "gosys",
  "hmac 0.12.1",
  "md-5 0.10.6",
  "miniz_oxide 0.8.9",
+ "num-bigint-dig",
  "p256",
  "p384",
  "p521",
@@ -1149,6 +1185,7 @@ dependencies = [
  "idna",
  "miniz_oxide 0.8.9",
  "ml-kem",
+ "p224",
  "p256",
  "p384",
  "p521",
@@ -1158,6 +1195,7 @@ dependencies = [
  "rustls-rustcrypto",
  "sha1 0.11.0",
  "sha2 0.11.3",
+ "tbls-expr",
  "windows-sys 0.101.0",
  "x25519-dalek",
 ]
@@ -1711,6 +1749,7 @@ dependencies = [
  "num-iter",
  "num-traits",
  "rand",
+ "serde",
  "smallvec",
  "zeroize",
 ]
@@ -1755,6 +1794,7 @@ name = "output-gviz-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
  "gosys",
  "graphviz-pure",
  "graphviz-pure-core",
@@ -1766,6 +1806,8 @@ dependencies = [
  "png",
  "resvg",
  "schema-rs",
+ "ttf-parser",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1773,6 +1815,7 @@ name = "output-md-rs"
 version = "0.1.0"
 dependencies = [
  "config-rs",
+ "godiag",
  "gosys",
  "output-rs",
  "schema-rs",
@@ -1784,8 +1827,11 @@ version = "0.1.0"
 dependencies = [
  "config-rs",
  "godiag",
+ "gojson",
  "gosys",
  "gotemplate",
+ "goyaml",
+ "output-yaml-rs",
  "schema-rs",
 ]
 
@@ -2061,6 +2107,7 @@ version = "0.8.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e058c7de0b26af77780c769414d6257830bb240f3c38477dbc2c16e5f54d6d4c"
 dependencies = [
+ "libc",
  "rand_chacha",
  "rand_core 0.6.4",
 ]
@@ -2725,6 +2772,12 @@ name = "tinyvec"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
+name = "ttf-parser"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 
 [[package]]
 name = "twox-hash"

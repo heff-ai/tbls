@@ -410,8 +410,9 @@ pub fn hello_command(
     Ok(d)
 }
 
-/// `nextConnectionID` (process-wide, monitors' and pools' connections alike).
-static CONNECTION_ID: AtomicU64 = AtomicU64::new(0);
+/// `nextConnectionID` (process-wide, monitors' and pools' connections alike; Go's
+/// `globalConnectionID` starts at 1 and is incremented before use, so the first id is 2).
+static CONNECTION_ID: AtomicU64 = AtomicU64::new(1);
 
 /// `defaultMaxMessageSize`: the reply size limit before a hello set `maxMessageSizeBytes`.
 const DEFAULT_MAX_MESSAGE_SIZE: u32 = 48_000_000;

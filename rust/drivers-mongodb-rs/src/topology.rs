@@ -4,7 +4,7 @@
 //! `description/server_selector.go`, the monitors' checks (dial, TLS, legacy hello) and
 //! `Topology.SelectServer` with its timeout and `ServerSelectionError` text.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -1248,6 +1248,9 @@ pub struct Topology {
     pool_ids: HashMap<String, u64>,
     /// The running operation's name and id for server selection messages.
     pub op_log: (String, i32),
+    /// Pools paused by a clear (`poolPaused`); a later non-Unknown description of the server
+    /// makes them ready again (`pool.ready`, logged).
+    paused: HashSet<String>,
 }
 
 /// `$clusterTime.clusterTime` as (t, i) for ordering.
@@ -1320,6 +1323,7 @@ impl Topology {
             monitors: HashMap::new(),
             pool_ids: HashMap::new(),
             op_log: (String::new(), 0),
+            paused: HashSet::new(),
         };
         // topology.New publishes the opening; Connect the first description change and the
         // servers (pools and monitors).
@@ -1421,6 +1425,28 @@ impl Topology {
         let n = self.pool_ids.entry(addr.to_string()).or_insert(0);
         *n += 1;
         *n
+    }
+
+    /// `pool.clear(err, serviceID)`: the pool's connections become stale and, outside load
+    /// balanced mode, the pool is paused until the server is known again. Logged every time
+    /// (also when already paused), with the service id (`null` outside load balanced mode).
+    pub fn clear_pool(&mut self, addr: &str, service_id: Option<[u8; 12]>) {
+        let sid = match service_id {
+            Some(o) => V::S(crate::mlog::hex(&o)),
+            None => V::Null,
+        };
+        self.log_pool(addr, "Connection pool cleared", vec![("serviceId", sid)]);
+        if service_id.is_none() {
+            self.paused.insert(addr.to_string());
+        }
+    }
+
+    /// `Server.updateDescription`'s `pool.ready()` for a description other than Unknown: a
+    /// paused pool is ready again (logged).
+    fn ready_pool(&mut self, addr: &str, kind: ServerKind) {
+        if kind != ServerKind::Unknown && self.paused.remove(addr) {
+            self.log_pool(addr, "Connection pool ready", Vec::new());
+        }
     }
 
     /// `ConnectServer`: the pool created, the server's monitoring started, the pool ready.
@@ -1692,7 +1718,13 @@ impl Topology {
             && d.kind != ServerKind::Unknown
             && d.topology_version.is_some();
         let before: Vec<String> = self.desc.servers.iter().map(|s| s.addr.clone()).collect();
+        let failed = !r.ok;
+        self.ready_pool(&addr, d.kind);
         self.apply_logged(d);
+        // Server.update: a check that failed clears the pool once the description is Unknown.
+        if failed && self.desc.find(&addr).is_some() {
+            self.clear_pool(&addr, None);
+        }
         // The monitor's next check is an awaited hello on the same connection.
         if streamable && self.desc.find(&addr).is_some() {
             let conn = r.conn_id.clone().or(mon.awaited.map(|a| a.1)).unwrap_or_default();
@@ -1736,7 +1768,8 @@ impl Topology {
         let start = Instant::now();
         let deadline = (!timeout.is_zero()).then(|| start + timeout);
         self.drain();
-        // Go logs the wait on its first pass and on every description update after it.
+        // Go logs the wait once, after its first pass over the current description
+        // (selectServerFromSubscription then loops without logging).
         let mut fresh = true;
         loop {
             if let Some(e) = &self.desc.compatibility_err {
@@ -1799,7 +1832,6 @@ impl Topology {
                     self.apply_result(r);
                     self.drain();
                     self.check_due();
-                    fresh = true;
                 }
                 Err(_) => {
                     self.check_due();

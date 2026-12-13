@@ -5,7 +5,7 @@
 
 use std::cmp::Ordering;
 
-use super::value::{Coll, V, atof, is_space, mem_compare, numeric_affinity, real_to_i64};
+use super::value::{Coll, V, atof, mem_compare, numeric_affinity};
 use super::{Engine, runtime, unsupported};
 use crate::Error;
 
@@ -1571,12 +1571,3 @@ pub fn aggregate(name: &str, nargs: usize, rows: &[Vec<V>], coll: Coll) -> Resul
     })
 }
 
-/// `real_to_i64` re-export for the date functions.
-pub fn to_i64(r: f64) -> i64 {
-    real_to_i64(r)
-}
-
-/// Whether `c` is a SQLite space.
-pub fn space(c: u8) -> bool {
-    is_space(c)
-}

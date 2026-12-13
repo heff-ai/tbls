@@ -1,0 +1,58 @@
+# Builds the fts5cfg fixtures and records what Go's ./tbls answers for each.
+#
+#   python3 gen.py.txt /path/to/tbls/tbls cases.json
+#
+# Each case is [name, sql, base]: base 1 (default) first creates `CREATE VIRTUAL TABLE f
+# USING fts5(a,b)` and drops its `f_config` table, so that the script can replace it with a
+# view or a virtual table; base 0 runs the script alone. Databases are built with Python's
+# sqlite3 (page size 512) in this directory as <name>.db; `expected.jsonl` gets one line per
+# case: Go's error text, or the FNV-1a hash of `tbls out -t json` run on a copy named `x`.
+import json, os, shutil, sqlite3, subprocess, sys, tempfile
+
+def fnv(b):
+    h = 0xcbf29ce484222325
+    for c in b:
+        h ^= c
+        h = (h * 0x100000001b3) & 0xffffffffffffffff
+    return '%016x' % h
+
+def main():
+    tbls, cases_path = sys.argv[1], sys.argv[2]
+    here = os.path.dirname(os.path.abspath(cases_path))
+    cases = json.load(open(cases_path))
+    out = []
+    tmp = tempfile.mkdtemp()
+    for case in cases:
+        name, sql = case[0], case[1]
+        base = case[2] if len(case) > 2 else 1
+        p = os.path.join(here, name + '.db')
+        if os.path.exists(p):
+            os.remove(p)
+        c = sqlite3.connect(p)
+        c.execute('PRAGMA page_size=512')
+        if base:
+            c.executescript('CREATE VIRTUAL TABLE f USING fts5(a,b); DROP TABLE f_config;')
+        try:
+            c.executescript(sql)
+        except sqlite3.Error as e:
+            print('skipped %s: %s' % (name, e), file=sys.stderr)
+            c.close()
+            os.remove(p)
+            continue
+        c.commit()
+        c.close()
+        x = os.path.join(tmp, 'x')
+        shutil.copy(p, x)
+        r = subprocess.run([tbls, 'out', '-t', 'json', 'sq://' + x], capture_output=True)
+        for f in os.listdir(tmp):
+            os.remove(os.path.join(tmp, f))
+        if r.returncode != 0:
+            go = {'error': (r.stdout + r.stderr).decode('utf-8', 'replace').strip()}
+        else:
+            go = {'json_fnv': fnv(r.stdout)}
+        out.append({'file': name + '.db', 'sql': sql, 'go': go})
+    with open(os.path.join(here, 'expected.jsonl'), 'w') as f:
+        for o in out:
+            f.write(json.dumps(o) + '\n')
+
+main()

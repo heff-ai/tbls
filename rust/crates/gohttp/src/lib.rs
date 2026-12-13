@@ -14,6 +14,7 @@ pub mod url;
 pub mod x509;
 
 mod constraints;
+mod goasn1;
 pub mod gotime;
 mod policies;
 mod verify;

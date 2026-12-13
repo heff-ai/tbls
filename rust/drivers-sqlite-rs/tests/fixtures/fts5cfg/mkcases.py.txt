@@ -1,0 +1,654 @@
+# Writes cases.json for gen.py.txt.
+#
+#   python3 mkcases.py.txt > cases.json
+#
+# Expression packs: each case is a view whose `version` value is 4 when every expression of
+# the pack has the value (type and value, `IS`) Python's sqlite3 module computes for it, else
+# 100 + the index of the first expression that differs, so Go's error text names it. The value
+# Python computes is only a hint: the test compares Rust with Go, whatever both answer.
+# Shape cases: hand-written views over tables, other views, CTEs and virtual tables.
+import json, sqlite3
+
+EXPRS = r"""
+1+2
+7/2
+7.0/2
+7%3
+-7%3
+7%-3
+7.5%2
+1/0
+1%0
+1.0/0
+9223372036854775807+1
+-9223372036854775807-1-1
+9223372036854775807*2
+(-9223372036854775807-1)/-1
+(-9223372036854775807-1)%-1
+'3'+'4'
+'3.5'+1
+'abc'+1
+'12abc'+1
+x'3132'+1
+' 12 '+0
+'1e3'+0
+'0x10'+0
+NULL+1
+5-'2'
+2*'3.0'
+'9223372036854775808'+0
+'-9223372036854775809'+0
+1e308*10
+-(1e308*10)
+0.1+0.2
+1/3.0
+-0.0
+-'5'
+-'abc'
+-x'35'
+-(-9223372036854775807-1)
+~5
+~'5'
+~5.7
+5&3
+5|3
+1<<62
+1<<63
+1<<64
+-1>>1
+-1>>64
+1<<-1
+8>>-1
+5&NULL
+'6'&3
+3.7|0
+'a'||'b'
+1||2
+1.5||'x'
+NULL||'a'
+x'41'||'B'
+1e20||''
+1e-5||''
+123456789012345678.0||''
+0.1||''
+100.0||''
+-0.0||''
+1e15||''
+1e16||''
+1e17||''
+2.5e-300||''
+1=1.0
+'1'=1
+1='1'
+'1'='1.0'
+'a'<'b'
+'a'<'B'
+'a' COLLATE NOCASE = 'A'
+'a ' = 'a' COLLATE RTRIM
+NULL=NULL
+NULL IS NULL
+1 IS 1
+1 IS NOT 2
+1 IS DISTINCT FROM NULL
+NULL IS NOT DISTINCT FROM NULL
+x'01' > 'zzz'
+'zzz' > 999
+2 > 1.5
+9223372036854775807 = 9223372036854775807.0
+9223372036854775806 < 9223372036854775807.0
+(1,2)=(1,2)
+(1,2)<(1,3)
+(1,NULL)=(1,2)
+(1,NULL)=(2,2)
+(1,2) IS (1,2)
+(1,2)<(1,NULL)
+(2,1)>(1,NULL)
+1 AND 0
+NULL AND 0
+NULL OR 1
+NULL AND 1
+NOT NULL
+NOT 'abc'
+NOT '1x'
+NOT 0.0
+'abc' IS TRUE
+0.5 IS TRUE
+NULL IS NOT FALSE
+5 BETWEEN 1 AND 10
+5 NOT BETWEEN 6 AND 1
+NULL BETWEEN 1 AND 2
+'5' BETWEEN 1 AND 10
+1 IN (1,2)
+3 IN (1,2)
+3 IN (1,NULL)
+NULL IN (1)
+NULL IN ()
+1 IN ()
+3 NOT IN (1,NULL)
+'1' IN (1,2)
+1 IN ('1')
+1 IN (SELECT 1)
+2 IN (SELECT 1 UNION SELECT NULL)
+(1,2) IN (SELECT 1,2)
+(1,2) IN (VALUES(1,3),(1,2))
+3 IN (SELECT column1 FROM (VALUES(1),(2),(3)))
+CASE 1 WHEN 1 THEN 'a' ELSE 'b' END
+CASE WHEN NULL THEN 1 ELSE 2 END
+CASE 'a' WHEN 'A' THEN 1 END
+CASE 1 WHEN '1' THEN 'x' ELSE 'y' END
+CASE NULL WHEN NULL THEN 1 ELSE 0 END
+CASE 'a' COLLATE NOCASE WHEN 'A' THEN 1 ELSE 0 END
+CAST('4.9e2' AS INTEGER)
+CAST(' 12abc' AS INTEGER)
+CAST('1e400' AS REAL)
+CAST(x'3132' AS INTEGER)
+CAST('9223372036854775808' AS INTEGER)
+CAST('9223372036854775808' AS NUMERIC)
+CAST('1.0' AS NUMERIC)
+CAST('1e2' AS NUMERIC)
+CAST(4.0 AS TEXT)
+CAST(12 AS BLOB)
+CAST('abc' AS NUMERIC)
+CAST(1.5 AS INTEGER)
+CAST(-1.5 AS INTEGER)
+CAST(1e19 AS INTEGER)
+CAST('12' AS VARCHAR)
+CAST(12 AS FLOATING)
+CAST('0x1A' AS INTEGER)
+CAST(NULL AS TEXT)
+CAST('  5  ' AS NUMERIC)
+CAST('5.0' AS NUMERIC)
+CAST('-0' AS NUMERIC)
+CAST('1e-400' AS REAL)
+CAST('12.5' AS INT)
+CAST(x'31' AS TEXT)
+CAST(5 AS whatever)
+'abc' LIKE 'A%'
+'abc' LIKE 'a_c'
+'a_c' LIKE 'a\_c' ESCAPE '\'
+'abc' NOT LIKE '%d'
+'ÄB' LIKE 'äb'
+'abc' GLOB 'a*'
+'abc' GLOB '[a-c]bc'
+'abc' GLOB '[^a]*'
+'a]' GLOB '*[]]'
+'x' LIKE NULL
+NULL LIKE 'x'
+'%' LIKE '%%'
+'abc' LIKE 'abc%' ESCAPE 'c'
+like('a%','abc')
+glob('*b*','abc')
+'Hello' LIKE 'h%o'
+'é' GLOB '?'
+'abc' LIKE '%B%'
+'a%b' LIKE 'a%%b' ESCAPE '%'
+'aXb' GLOB 'a[X-Z]b'
+'a-b' GLOB 'a[-]b'
+abs(-4)
+abs('-4.5')
+abs(NULL)
+abs('x')
+abs(-0.0)
+char(72,105)
+char(-1)
+char(1114112)
+char(233, 0x1F600)
+coalesce(NULL,NULL,3)
+concat('a',NULL,1)
+concat_ws('-', 'a', NULL, 'b')
+concat_ws(NULL,'a')
+concat(NULL)
+hex('abc')
+hex(12)
+hex(1.5)
+hex(x'00ff')
+hex(NULL)
+ifnull(NULL,'x')
+iif(1,'a','b')
+iif(0,'a')
+if(0,1,0,2,3)
+instr('hello','l')
+instr('hello','z')
+instr('héllo','l')
+instr(x'0102',x'02')
+instr('abc','')
+instr(NULL,'a')
+instr(12345, 34)
+length('héllo')
+length(x'0001')
+length(12.5)
+length(NULL)
+length('a'||char(0)||'b')
+lower('ABC')
+upper('abcé')
+ltrim('  a ')
+rtrim(' a  ')
+trim('xxaxx','x')
+trim('abcba','ab')
+trim(NULL)
+ltrim('ééa','é')
+trim('  a  ', NULL)
+max(1,2,3)
+max(1,'a')
+max(1,NULL)
+min(3,2.5,'1')
+min('a','B')
+max(x'00', 'zz', 99)
+nullif(1,1)
+nullif(1,2)
+nullif('a','A')
+octet_length('é')
+octet_length(12)
+quote('it''s')
+quote(1.5)
+quote(x'ab')
+quote(NULL)
+quote(1e100)
+quote(0.1)
+quote(-0.0)
+replace('hello','l','L')
+replace('abc','','x')
+replace(NULL,'a','b')
+replace(12345,3,'x')
+replace('aaa','aa','b')
+round(4.5)
+round(-4.5)
+round(2.675,2)
+round(1.005,2)
+round(12345.6789,-1)
+round(1e20)
+round('3.7')
+round(NULL)
+round(2.5,NULL)
+round(0.5)
+round(-0.5)
+round(123.456, 1)
+round(9.995, 2)
+round(1.23456789012345678, 15)
+sign(-3)
+sign('5')
+sign('x')
+sign(0.0)
+sign(NULL)
+substr('hello',2)
+substr('hello',2,3)
+substr('hello',-3)
+substr('hello',-3,2)
+substr('hello',0,2)
+substr('hello',0)
+substr('hello',2,-1)
+substr('hello',-10,3)
+substr(x'010203',2,1)
+substr('héllo',2,2)
+substring('abc',2)
+substr('hello',NULL)
+substr('hello',3,-5)
+substr(12345,2,2)
+typeof(1)
+typeof(1.0)
+typeof('a')
+typeof(x'00')
+typeof(NULL)
+typeof(1+1.0)
+typeof(9223372036854775807+1)
+unhex('414243')
+unhex('41 42',' ')
+unhex('4G')
+unhex('414')
+unhex('')
+unicode('é')
+unicode('')
+unicode(NULL)
+zeroblob(3)
+length(zeroblob(5))
+zeroblob(-1)
+printf('%d', 42)
+printf('%5.2f', 3.14159)
+printf('%s-%s','a','b')
+printf('%x', 255)
+printf('%X', 255)
+printf('%o', 8)
+printf('%e', 12345.678)
+printf('%g', 0.0001)
+printf('%g', 1e-5)
+printf('%g', 123456789.0)
+printf('%10s|', 'ab')
+printf('%-10s|', 'ab')
+printf('%05d', 42)
+printf('%+d', 5)
+printf('%,d', 1234567)
+printf('%q', 'it''s')
+printf('%Q', NULL)
+printf('%Q', 'a')
+printf('%w', 'a"b')
+printf('%c', 'xyz')
+printf('%.3s', 'abcdef')
+printf('%%')
+printf('%d', '12abc')
+printf('%.2f', 2.675)
+printf('%.0f', 0.5)
+printf('%.0f', 1.5)
+printf('%!.20f', 0.1)
+printf('%.20f', 0.1)
+printf('%#x', 255)
+printf('%5.1e', 0.000123)
+printf(NULL)
+printf('%z', 'a')
+format('%d-%d', 1)
+printf('%i', 3.9)
+printf('%u', -1)
+printf('%.3d', 5)
+printf('%*d', 5, 42)
+printf('%-*d|', 5, 42)
+printf('%.*f', 2, 3.14159)
+printf('%G', 1e-10)
+printf('%E', 1.5)
+printf('%g', 100000.0)
+printf('%g', 1000000.0)
+printf('%#g', 1.0)
+printf('%.15g', 0.1)
+printf('%.17g', 0.1)
+printf('%!.17g', 0.1)
+printf('%f', -0.0)
+printf('%d')
+printf('%s', NULL)
+printf('%5s|%-5d|', 'ab', 7)
+printf('% d', 5)
+printf('%.2e', 9.999)
+printf('%g', 9.9999999e10)
+printf('abc')
+printf('%s', 1.5)
+printf('%d', 1e20)
+printf('%x', -1)
+printf('%lld', 7)
+printf('%,.2f', 1234567.891)
+printf('%010.3f', -3.5)
+printf('%.1g', 0.15)
+printf('%g', 1.5e300)
+printf('%.3c', 'ab')
+typeof(random())
+typeof(randomblob(4))
+length(randomblob(4))
+length(randomblob(0))
+sqlite_version()
+changes()
+total_changes()
+last_insert_rowid()
+likely(5)
+unlikely('a')
+likelihood(3, 0.5)
+quote(char(0))
+(SELECT count(*))
+(SELECT sum(column1) FROM (VALUES(1),(2),(3)))
+(SELECT sum(column1) FROM (VALUES(1),(2.5)))
+(SELECT total(column1) FROM (VALUES(1),(2)))
+(SELECT avg(column1) FROM (VALUES(1),(2)))
+(SELECT group_concat(column1) FROM (VALUES('a'),('b'),('c')))
+(SELECT group_concat(column1, '-') FROM (VALUES('a'),(NULL),('c')))
+(SELECT group_concat(column1 ORDER BY column1 DESC) FROM (VALUES('a'),('b'),('c')))
+(SELECT string_agg(column1, ';') FROM (VALUES(1),(2)))
+(SELECT count(DISTINCT column1) FROM (VALUES(1),(1),(2),(NULL)))
+(SELECT count(column1) FROM (VALUES(1),(NULL)))
+(SELECT max(column1) FROM (VALUES('b'),('a'),('C')))
+(SELECT min(column1) FROM (VALUES(3),(NULL),(1)))
+(SELECT sum(column1) FROM (VALUES('a'),('2')))
+(SELECT sum(column1) FROM (VALUES(NULL)))
+(SELECT total(column1) FROM (VALUES(NULL)))
+(SELECT avg(column1) FROM (VALUES(1)) WHERE 0)
+(SELECT sum(column1) FROM (VALUES(9223372036854775807),(1.0)))
+(SELECT sum(column1) FILTER (WHERE column1 > 1) FROM (VALUES(1),(2),(3)))
+(SELECT count(*) FROM (VALUES(1),(2)) WHERE column1 > 1)
+(SELECT group_concat(DISTINCT column1) FROM (VALUES(1),(2),(1)))
+(SELECT max(column1, 2) FROM (VALUES(1),(3)) ORDER BY 1 LIMIT 1)
+(SELECT column1 FROM (VALUES(3),(1),(2)) ORDER BY column1 LIMIT 1 OFFSET 1)
+(SELECT column1 FROM (VALUES(3),(1),(2)) ORDER BY column1 DESC)
+(SELECT group_concat(r) FROM (SELECT row_number() OVER (ORDER BY column1) r FROM (VALUES(3),(1),(2))))
+(SELECT group_concat(x) FROM (SELECT rank() OVER (ORDER BY column1) x FROM (VALUES(1),(1),(2))))
+(SELECT group_concat(x) FROM (SELECT dense_rank() OVER (ORDER BY column1) x FROM (VALUES(1),(1),(2))))
+(SELECT group_concat(x) FROM (SELECT sum(column1) OVER (ORDER BY column1) x FROM (VALUES(1),(2),(3))))
+(SELECT group_concat(x) FROM (SELECT sum(column1) OVER (ORDER BY column1 ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) x FROM (VALUES(1),(2),(3),(4))))
+(SELECT group_concat(x) FROM (SELECT lag(column1) OVER (ORDER BY column1) x FROM (VALUES(1),(2),(3))))
+(SELECT group_concat(x) FROM (SELECT lead(column1, 1, 0) OVER (ORDER BY column1) x FROM (VALUES(1),(2),(3))))
+(SELECT group_concat(x) FROM (SELECT ntile(2) OVER (ORDER BY column1) x FROM (VALUES(1),(2),(3))))
+(SELECT group_concat(x) FROM (SELECT first_value(column1) OVER (ORDER BY column1 DESC) x FROM (VALUES(1),(2),(3))))
+(SELECT group_concat(x) FROM (SELECT last_value(column1) OVER (ORDER BY column1 ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) x FROM (VALUES(1),(2),(3))))
+(SELECT group_concat(x) FROM (SELECT nth_value(column1, 2) OVER (ORDER BY column1) x FROM (VALUES(1),(2),(3))))
+(SELECT group_concat(x) FROM (SELECT count(*) OVER (PARTITION BY column1 % 2) x FROM (VALUES(1),(2),(3)) ORDER BY column1))
+(SELECT group_concat(x) FROM (SELECT percent_rank() OVER (ORDER BY column1) x FROM (VALUES(1),(2),(3))))
+(SELECT group_concat(x) FROM (SELECT cume_dist() OVER (ORDER BY column1) x FROM (VALUES(1),(2),(2))))
+(SELECT group_concat(x) FROM (SELECT sum(column1) OVER (ORDER BY column1 RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) x FROM (VALUES(1),(2),(4))))
+(SELECT group_concat(x) FROM (SELECT sum(column1) OVER (ORDER BY column1 GROUPS BETWEEN 1 PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW) x FROM (VALUES(1),(2),(2),(4))))
+(SELECT group_concat(x) FROM (SELECT max(column1) OVER w x FROM (VALUES(1),(3),(2)) WINDOW w AS (ORDER BY column1)))
+(WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c WHERE n<10) SELECT sum(n) FROM c)
+(WITH RECURSIVE c(n) AS (SELECT 1 UNION SELECT n%3+1 FROM c) SELECT group_concat(n) FROM c)
+(WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c LIMIT 5) SELECT max(n) FROM c)
+(WITH a(x) AS (SELECT 2), b(y) AS (SELECT x*3 FROM a) SELECT y FROM b)
+(SELECT count(*) FROM (SELECT 1 UNION SELECT 1 UNION ALL SELECT 1))
+(SELECT group_concat(column1) FROM (SELECT column1 FROM (VALUES(2),(1)) EXCEPT SELECT 3))
+(SELECT group_concat(column1) FROM (SELECT column1 FROM (VALUES(2),(1),(3)) INTERSECT SELECT column1 FROM (VALUES(3),(2))))
+(SELECT group_concat(a||b) FROM (SELECT 'x' a, 1 b UNION SELECT 'a', 2 ORDER BY 1))
+(SELECT group_concat(column1) FROM (SELECT DISTINCT column1 FROM (VALUES(2),(1),(2))))
+(SELECT EXISTS (SELECT 1 WHERE 0))
+(SELECT 1 WHERE EXISTS (SELECT 1))
+(SELECT (SELECT 5))
+(SELECT x FROM (SELECT 7 AS x) WHERE x > (SELECT 6))
+""".strip().split("\n")
+
+CHECK = "CASE WHEN typeof(({e})) = '{t}' AND (({e})) IS {lit} THEN 0 ELSE 1 END"
+
+def literal(c, e):
+    try:
+        r = c.execute("SELECT quote(({0})), typeof(({0}))".format(e)).fetchone()
+        return r
+    except Exception as ex:
+        return None
+
+def packs():
+    c = sqlite3.connect(":memory:")
+    out = []
+    good = []
+    errs = []
+    for e in EXPRS:
+        r = literal(c, e)
+        if r is None:
+            errs.append(e)
+        else:
+            good.append((e, r[0], r[1]))
+    # packs of 20
+    for p in range(0, len(good), 20):
+        items = good[p:p+20]
+        whens = []
+        for i, (e, lit, t) in enumerate(items):
+            whens.append("WHEN NOT (typeof(({e})) = '{t}' AND (({e})) IS {lit}) THEN {n}".format(e=e, t=t, lit=lit, n=100+i))
+        v = "CASE " + " ".join(whens) + " ELSE 4 END"
+        out.append(["expr%02d" % (p // 20), "CREATE VIEW f_config AS SELECT 'version' AS k, %s AS v" % v])
+    for i, e in enumerate(errs):
+        out.append(["experr%02d" % i, "CREATE VIEW f_config AS SELECT 'version' AS k, (%s) IS NOT NULL AS v" % e])
+    # Direct values (value_int of v).
+    for i, e in enumerate([g for g in good if g[2] in ('integer', 'real', 'text') ][:0]):
+        pass
+    return out
+
+SHAPES = [
+ # constant shapes and version selection
+ ["c_const4", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v"],
+ ["c_const5", "CREATE VIEW f_config AS SELECT 'version' AS k, 5 AS v"],
+ ["c_const3", "CREATE VIEW f_config AS SELECT 'version' AS k, 3 AS v"],
+ ["c_values", "CREATE VIEW f_config(k, v) AS VALUES('pgsz', 1000), ('version', 4)"],
+ ["c_values_last", "CREATE VIEW f_config(k, v) AS VALUES('version', 4), ('version', 7)"],
+ ["c_values_last2", "CREATE VIEW f_config(k, v) AS VALUES('version', 7), ('VERSION', 5)"],
+ ["c_union_all", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v UNION ALL SELECT 'version', 3"],
+ ["c_union_all2", "CREATE VIEW f_config AS SELECT 'version' AS k, 3 AS v UNION ALL SELECT 'version', 4"],
+ ["c_union", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v UNION SELECT 'version', 3"],
+ ["c_union2", "CREATE VIEW f_config AS SELECT 'version' AS k, 9 AS v UNION SELECT 'version', 5"],
+ ["c_union_text", "CREATE VIEW f_config AS SELECT 'version' AS k, '4' AS v UNION SELECT 'version', 30"],
+ ["c_except", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v EXCEPT SELECT 'version', 4"],
+ ["c_intersect", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v INTERSECT SELECT 'version', 4"],
+ ["c_order", "CREATE VIEW f_config AS SELECT * FROM (VALUES('version', 4), ('version', 9)) ORDER BY column2 DESC", 1],
+ ["c_order2", "CREATE VIEW f_config(k, v) AS SELECT * FROM (VALUES('version', 4), ('version', 9)) ORDER BY 2 DESC"],
+ ["c_order3", "CREATE VIEW f_config(k, v) AS SELECT * FROM (VALUES('version', 4), ('version', 9)) ORDER BY 2 LIMIT 1"],
+ ["c_limit0", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v LIMIT 0"],
+ ["c_offset", "CREATE VIEW f_config(k, v) AS SELECT * FROM (VALUES('version', 4), ('version', 8)) LIMIT 1 OFFSET 1"],
+ ["c_limit_neg", "CREATE VIEW f_config(k, v) AS SELECT * FROM (VALUES('version', 4), ('version', 5)) LIMIT -1"],
+ ["c_limit_real", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v LIMIT 2.0"],
+ ["c_limit_bad", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v LIMIT 'x'"],
+ ["c_limit_bad2", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v LIMIT 1.5"],
+ ["c_where0", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v WHERE 0"],
+ ["c_where_null", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v WHERE NULL"],
+ ["c_distinct", "CREATE VIEW f_config(k, v) AS SELECT DISTINCT * FROM (VALUES('version', 4), ('version', 4))"],
+ ["c_nok", "CREATE VIEW f_config AS SELECT 'version' AS kk, 4 AS v"],
+ ["c_nov", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS vv"],
+ ["c_kcase", "CREATE VIEW f_config AS SELECT 'version' AS K, 4 AS V"],
+ ["c_dupk", "CREATE VIEW f_config AS SELECT 'x' AS k, 'version' AS k, 4 AS v"],
+ ["c_colist", "CREATE VIEW f_config(v, k) AS SELECT 4, 'version'"],
+ ["c_extra", "CREATE VIEW f_config AS SELECT 1 AS a, 'version' AS k, 2 AS b, 5 AS v, 3 AS c"],
+ ["c_unkfn", "CREATE VIEW f_config AS SELECT 'version' AS k, foo(4) AS v"],
+ ["c_unktab", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v FROM nosuch"],
+ ["c_self", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v FROM f"],
+ ["c_self_cfg", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v FROM f_config"],
+ ["c_abserr", "CREATE VIEW f_config AS SELECT 'version' AS k, abs(-9223372036854775807-1) AS v"],
+ ["c_sumerr", "CREATE VIEW f_config AS SELECT 'version' AS k, (SELECT sum(column1) FROM (VALUES(9223372036854775807),(1))) AS v"],
+ ["c_likeerr", "CREATE VIEW f_config AS SELECT 'version' AS k, 'a' LIKE 'a' ESCAPE 'ab' AS v"],
+ ["c_ntileerr", "CREATE VIEW f_config AS SELECT 'version' AS k, ntile(0) OVER () AS v"],
+ ["c_raise", "CREATE VIEW f_config AS SELECT 'version' AS k, RAISE(IGNORE) AS v"],
+ ["c_match", "CREATE VIEW f_config AS SELECT 'version' AS k, 'a' MATCH 'b' AS v"],
+ ["c_toobig", "CREATE VIEW f_config AS SELECT 'version' AS k, length(zeroblob(2000000000)) AS v"],
+ ["c_nul_key", "CREATE VIEW f_config AS SELECT 'version'||char(0)||'x' AS k, 4 AS v"],
+ ["c_blob_key", "CREATE VIEW f_config AS SELECT CAST('version' AS BLOB) AS k, 4 AS v"],
+ ["c_space_key", "CREATE VIEW f_config AS SELECT 'version ' AS k, 4 AS v"],
+ ["c_int_key", "CREATE VIEW f_config AS SELECT 7 AS k, 4 AS v"],
+ ["c_null_key", "CREATE VIEW f_config AS SELECT NULL AS k, 4 AS v"],
+ ["c_upper_key", "CREATE VIEW f_config AS SELECT 'VeRsIoN' AS k, 5 AS v"],
+ ["c_v_text", "CREATE VIEW f_config AS SELECT 'version' AS k, '4.9' AS v"],
+ ["c_v_e1", "CREATE VIEW f_config AS SELECT 'version' AS k, '4e1' AS v"],
+ ["c_v_e2", "CREATE VIEW f_config AS SELECT 'version' AS k, '40e-1' AS v"],
+ ["c_v_real", "CREATE VIEW f_config AS SELECT 'version' AS k, 4.9 AS v"],
+ ["c_v_realbig", "CREATE VIEW f_config AS SELECT 'version' AS k, 1e300 AS v"],
+ ["c_v_trunc", "CREATE VIEW f_config AS SELECT 'version' AS k, 4294967300 AS v"],
+ ["c_v_neg", "CREATE VIEW f_config AS SELECT 'version' AS k, -4294967292 AS v"],
+ ["c_v_blob", "CREATE VIEW f_config AS SELECT 'version' AS k, x'34' AS v"],
+ ["c_v_sp", "CREATE VIEW f_config AS SELECT 'version' AS k, '  +4abc' AS v"],
+ ["c_v_hex", "CREATE VIEW f_config AS SELECT 'version' AS k, '0x4' AS v"],
+ ["c_v_null", "CREATE VIEW f_config AS SELECT 'version' AS k, NULL AS v"],
+ ["c_v_minus", "CREATE VIEW f_config AS SELECT 'version' AS k, '-5' AS v"],
+ ["c_v_big", "CREATE VIEW f_config AS SELECT 'version' AS k, '99999999999999999999' AS v"],
+ ["c_v_nul", "CREATE VIEW f_config AS SELECT 'version' AS k, '4'||char(0)||'5' AS v"],
+ ["c_cte", "CREATE VIEW f_config AS WITH c(k, v) AS (SELECT 'version', 4) SELECT * FROM c"],
+ ["c_cte_rec", "CREATE VIEW f_config AS WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c WHERE n<4) SELECT 'version' AS k, n AS v FROM c"],
+ ["c_cte_rec2", "CREATE VIEW f_config AS WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c WHERE n<4) SELECT 'version' AS k, max(n) AS v FROM c"],
+ ["c_cte_rec_limit", "CREATE VIEW f_config AS WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c) SELECT 'version' AS k, n AS v FROM c LIMIT 5"],
+ ["c_win", "CREATE VIEW f_config AS SELECT 'version' AS k, row_number() OVER () + 3 AS v"],
+ ["c_win2", "CREATE VIEW f_config AS SELECT 'version' AS k, count(*) OVER () + 3 AS v FROM (VALUES(1),(2))"],
+ ["c_agg", "CREATE VIEW f_config AS SELECT 'version' AS k, count(*) + 4 AS v WHERE 0"],
+ ["c_agg_having", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v HAVING 0"],
+ ["c_subq", "CREATE VIEW f_config AS SELECT * FROM (SELECT 'version' AS k, 4 AS v)"],
+ ["c_subq2", "CREATE VIEW f_config AS SELECT k, v + 1 AS v FROM (SELECT 'version' AS k, 3 AS v) WHERE v = 3"],
+ ["c_scalar", "CREATE VIEW f_config AS SELECT 'version' AS k, (SELECT 4) AS v"],
+ ["c_case", "CREATE VIEW f_config AS SELECT CASE WHEN 1 THEN 'version' END AS k, 4 AS v"],
+ ["c_jsonerr", "CREATE VIEW f_config AS SELECT 'version' AS k, json('{') AS v"],
+ # views over views
+ ["vv_1", "CREATE VIEW a AS SELECT 'version' AS k, 4 AS v; CREATE VIEW f_config AS SELECT * FROM a"],
+ ["vv_2", "CREATE VIEW a AS SELECT 'version' AS k, 3 AS v; CREATE VIEW b AS SELECT k, v+1 AS v FROM a; CREATE VIEW f_config AS SELECT * FROM b"],
+ ["vv_circ", "CREATE VIEW a AS SELECT * FROM b; CREATE VIEW b AS SELECT * FROM a; CREATE VIEW f_config AS SELECT * FROM a"],
+ ["vv_join", "CREATE VIEW a AS SELECT 'version' AS k; CREATE VIEW b AS SELECT 4 AS v; CREATE VIEW f_config AS SELECT * FROM a, b"],
+ ["vv_err", "CREATE VIEW a AS SELECT nosuchcol FROM (SELECT 1); CREATE VIEW f_config AS SELECT 'version' AS k, 4 AS v FROM a"],
+ # tables
+ ["t_where", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('a',1),('version',4); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v > 2"],
+ ["t_where2", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('a',1),('version',4),('version',5); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v < 5"],
+ ["t_rowid_order", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version',4),('version',9); CREATE VIEW f_config AS SELECT * FROM kv"],
+ ["t_rowid_order2", "CREATE TABLE kv(k, v); INSERT INTO kv(rowid,k,v) VALUES(5,'version',9),(2,'version',5); CREATE VIEW f_config AS SELECT * FROM kv"],
+ ["t_ipk", "CREATE TABLE kv(id INTEGER PRIMARY KEY, k, v); INSERT INTO kv VALUES(3,'version',7),(1,'version',4); CREATE VIEW f_config AS SELECT k, v FROM kv"],
+ ["t_ipk_v", "CREATE TABLE kv(id INTEGER PRIMARY KEY, k); INSERT INTO kv VALUES(4,'version'); CREATE VIEW f_config AS SELECT k, id AS v FROM kv"],
+ ["t_rowid_v", "CREATE TABLE kv(k); INSERT INTO kv(rowid, k) VALUES(5,'version'); CREATE VIEW f_config AS SELECT k, rowid AS v FROM kv"],
+ ["t_wor", "CREATE TABLE kv(k PRIMARY KEY, v) WITHOUT ROWID; INSERT INTO kv VALUES('version',4),('a',9); CREATE VIEW f_config AS SELECT * FROM kv"],
+ ["t_wor2", "CREATE TABLE kv(k, v, PRIMARY KEY(v, k)) WITHOUT ROWID; INSERT INTO kv VALUES('version',5),('version',4); CREATE VIEW f_config AS SELECT k, v FROM kv"],
+ ["t_aff_int", "CREATE TABLE kv(k TEXT, v INTEGER); INSERT INTO kv VALUES('version','4'); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v = '4'"],
+ ["t_aff_text", "CREATE TABLE kv(k TEXT, v TEXT); INSERT INTO kv VALUES('version',4); CREATE VIEW f_config AS SELECT k, typeof(v)='text' AND v = 4 AS v0, v FROM kv WHERE v = 4"],
+ ["t_aff_cmp", "CREATE TABLE kv(k TEXT, v TEXT); INSERT INTO kv VALUES('version','4'); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v > 30"],
+ ["t_aff_cmp2", "CREATE TABLE kv(k TEXT, v INT); INSERT INTO kv VALUES('version',4); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v < '30'"],
+ ["t_aff_cmp3", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version','4'); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v < 30"],
+ ["t_nocase", "CREATE TABLE kv(k TEXT COLLATE NOCASE, v); INSERT INTO kv VALUES('VERSION',4); CREATE VIEW f_config AS SELECT 'version' AS k, v FROM kv WHERE k = 'version'"],
+ ["t_nocase2", "CREATE TABLE kv(k TEXT, v); INSERT INTO kv VALUES('VERSION',4); CREATE VIEW f_config AS SELECT 'version' AS k, v FROM kv WHERE k = 'version'"],
+ ["t_rtrim", "CREATE TABLE kv(k TEXT COLLATE RTRIM, v); INSERT INTO kv VALUES('version  ',4); CREATE VIEW f_config AS SELECT 'version' AS k, v FROM kv WHERE k = 'version'"],
+ ["t_expr", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('VERSION', 2); CREATE VIEW f_config AS SELECT lower(k) AS k, v * 2 AS v FROM kv"],
+ ["t_join", "CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(1,'version'),(2,'x'); INSERT INTO b VALUES(1,4),(2,9); CREATE VIEW f_config AS SELECT a.k, b.v FROM a JOIN b ON a.id = b.id"],
+ ["t_join_using", "CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(1,'version'); INSERT INTO b VALUES(1,4); CREATE VIEW f_config AS SELECT k, v FROM a JOIN b USING(id)"],
+ ["t_natural", "CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(1,'version'); INSERT INTO b VALUES(1,5); CREATE VIEW f_config AS SELECT k, v FROM a NATURAL JOIN b"],
+ ["t_left", "CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(1,'version'); CREATE VIEW f_config AS SELECT k, coalesce(b.v, 4) AS v FROM a LEFT JOIN b ON a.id = b.id"],
+ ["t_left2", "CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(1,'version'); INSERT INTO b VALUES(2, 9); CREATE VIEW f_config AS SELECT k, ifnull(v, 5) AS v FROM a LEFT JOIN b ON a.id = b.id AND b.v > 1"],
+ ["t_left_where", "CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(1,'version'),(2,'version'); INSERT INTO b VALUES(2, 4); CREATE VIEW f_config AS SELECT k, v FROM a LEFT JOIN b ON a.id = b.id WHERE v IS NOT NULL"],
+ ["t_right", "CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO b VALUES(1,4); CREATE VIEW f_config AS SELECT coalesce(a.k, 'version') AS k, v FROM a RIGHT JOIN b ON a.id = b.id"],
+ ["t_full", "CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(1,'x'); INSERT INTO b VALUES(2,4); CREATE VIEW f_config AS SELECT coalesce(a.k, 'version') AS k, coalesce(v, 99) AS v FROM a FULL JOIN b ON a.id = b.id WHERE b.v IS NOT NULL"],
+ ["t_full_using", "CREATE TABLE a(id, k); CREATE TABLE b(id, v); INSERT INTO a VALUES(2,'version'); INSERT INTO b VALUES(2,4); CREATE VIEW f_config AS SELECT k, v + id - 2 AS v FROM a FULL JOIN b USING(id)"],
+ ["t_cross", "CREATE TABLE a(k); CREATE TABLE b(v); INSERT INTO a VALUES('version'); INSERT INTO b VALUES(4); CREATE VIEW f_config AS SELECT * FROM a CROSS JOIN b"],
+ ["t_cross_multi", "CREATE TABLE a(k); CREATE TABLE b(v); INSERT INTO a VALUES('version'),('x'); INSERT INTO b VALUES(4),(5); CREATE VIEW f_config AS SELECT * FROM a, b WHERE v = 4"],
+ ["t_cross_multi2", "CREATE TABLE a(k); CREATE TABLE b(v); INSERT INTO a VALUES('version'),('x'); INSERT INTO b VALUES(4),(5); CREATE VIEW f_config AS SELECT * FROM a, b"],
+ ["t_group", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version',1),('version',3); CREATE VIEW f_config AS SELECT k, sum(v) AS v FROM kv GROUP BY k"],
+ ["t_group_having", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version',1),('version',3),('x',1); CREATE VIEW f_config AS SELECT k, count(*) + 2 AS v FROM kv GROUP BY k HAVING count(*) > 1"],
+ ["t_group_bare", "CREATE TABLE kv(k, v, w); INSERT INTO kv VALUES('version',1,4),('version',3,9); CREATE VIEW f_config AS SELECT k, w AS v FROM kv GROUP BY k"],
+ ["t_group_max", "CREATE TABLE kv(k, v, w); INSERT INTO kv VALUES('version',9,4),('version',3,7); CREATE VIEW f_config AS SELECT k, w AS v, max(v) FROM kv GROUP BY k"],
+ ["t_group_min", "CREATE TABLE kv(k, v, w); INSERT INTO kv VALUES('version',9,4),('version',3,5); CREATE VIEW f_config AS SELECT k, min(v), w AS v FROM kv"],
+ ["t_group_order", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version',5),('version',4),('Version',9); CREATE VIEW f_config AS SELECT k, max(v) AS v FROM kv GROUP BY k"],
+ ["t_group_nocase", "CREATE TABLE kv(k COLLATE NOCASE, v); INSERT INTO kv VALUES('version',5),('VERSION',4); CREATE VIEW f_config AS SELECT k, min(v) AS v FROM kv GROUP BY k"],
+ ["t_group_concat", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version','4'),('version','2'); CREATE VIEW f_config AS SELECT k, group_concat(v, '') AS v FROM kv GROUP BY k"],
+ ["t_distinct", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version',4),('version',4); CREATE VIEW f_config AS SELECT DISTINCT k, v FROM kv"],
+ ["t_order", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version',5),('version',4),('version',7); CREATE VIEW f_config AS SELECT k, v FROM kv ORDER BY v DESC"],
+ ["t_order_limit", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version',5),('version',4),('version',7); CREATE VIEW f_config AS SELECT k, v FROM kv ORDER BY v LIMIT 1"],
+ ["t_in_sub", "CREATE TABLE kv(k, v); CREATE TABLE ok(v); INSERT INTO kv VALUES('version',3),('version',4),('x',5); INSERT INTO ok VALUES(4),(5); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v IN (SELECT v FROM ok)"],
+ ["t_exists", "CREATE TABLE kv(k, v); CREATE TABLE ok(v); INSERT INTO kv VALUES('version',3),('version',4); INSERT INTO ok VALUES(4); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE EXISTS (SELECT 1 FROM ok WHERE ok.v = kv.v)"],
+ ["t_corr", "CREATE TABLE kv(k, v); CREATE TABLE inc(v, d); INSERT INTO kv VALUES('version',3); INSERT INTO inc VALUES(3, 1); CREATE VIEW f_config AS SELECT k, v + (SELECT d FROM inc WHERE inc.v = kv.v) AS v FROM kv"],
+ ["t_union_tables", "CREATE TABLE a(k, v); CREATE TABLE b(k, v); INSERT INTO a VALUES('version', 9); INSERT INTO b VALUES('version', 4); CREATE VIEW f_config AS SELECT * FROM a UNION ALL SELECT * FROM b"],
+ ["t_union_tables2", "CREATE TABLE a(k, v); CREATE TABLE b(k, v); INSERT INTO a VALUES('version', 4); INSERT INTO b VALUES('version', 9); CREATE VIEW f_config AS SELECT * FROM a UNION SELECT * FROM b"],
+ ["t_cte_tab", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version', 2); CREATE VIEW f_config AS WITH x AS (SELECT k, v * 2 AS v FROM kv) SELECT * FROM x"],
+ ["t_window", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version', 1),('version', 3); CREATE VIEW f_config AS SELECT k, sum(v) OVER (ORDER BY v) AS v FROM kv"],
+ ["t_window_part", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version', 2),('version', 2),('x', 1); CREATE VIEW f_config AS SELECT k, sum(v) OVER (PARTITION BY k) AS v FROM kv"],
+ ["t_master", "CREATE VIEW f_config AS SELECT 'version' AS k, count(*) AS v FROM sqlite_master WHERE type = 'table' AND name LIKE 'f%'"],
+ ["t_master2", "CREATE VIEW f_config AS SELECT 'version' AS k, length(name) AS v FROM sqlite_schema WHERE name = 'f_idx'"],
+ ["t_generated", "CREATE TABLE kv(k, a, v AS (a + 1) STORED); INSERT INTO kv(k, a) VALUES('version', 3); CREATE VIEW f_config AS SELECT k, v FROM kv"],
+ ["t_strict", "CREATE TABLE kv(k TEXT, v INTEGER) STRICT; INSERT INTO kv VALUES('version', 4); CREATE VIEW f_config AS SELECT k, v FROM kv"],
+ ["t_big", "CREATE TABLE kv(k, v); WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c WHERE n<3000) INSERT INTO kv SELECT 'x', n FROM c; INSERT INTO kv VALUES('version', 4); CREATE VIEW f_config AS SELECT k, v FROM kv"],
+ ["t_big_agg", "CREATE TABLE kv(k, v); WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM c WHERE n<3000) INSERT INTO kv SELECT 'x', n FROM c; CREATE VIEW f_config AS SELECT 'version' AS k, count(*) - 2996 AS v FROM kv"],
+ ["t_blob_long", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES('version', 4), ('x', zeroblob(5000)); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE k = 'version' OR length(v) = 4"],
+ ["t_text_long", "CREATE TABLE kv(k, v); INSERT INTO kv VALUES(printf('%.*c', 3000, 'a'), 9), ('version', 4); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE length(k) < 3000"],
+ # virtual tables as %_config
+ ["vt_fts4", "CREATE VIRTUAL TABLE f_config USING fts4(k, v); INSERT INTO f_config VALUES('version', 4);"],
+ ["vt_fts4_bad", "CREATE VIRTUAL TABLE f_config USING fts4(k, v); INSERT INTO f_config VALUES('version', 3);"],
+ ["vt_fts4_two", "CREATE VIRTUAL TABLE f_config USING fts4(k, v); INSERT INTO f_config VALUES('version', 4); INSERT INTO f_config VALUES('version', 9);"],
+ ["vt_fts4_docid", "CREATE VIRTUAL TABLE f_config USING fts4(k, v); INSERT INTO f_config(docid, k, v) VALUES(9, 'version', 4); INSERT INTO f_config(docid, k, v) VALUES(2, 'version', 7);"],
+ ["vt_fts3", "CREATE VIRTUAL TABLE f_config USING fts3(k, v); INSERT INTO f_config VALUES('version', 5);"],
+ ["vt_fts4_nok", "CREATE VIRTUAL TABLE f_config USING fts4(a, v); INSERT INTO f_config VALUES('version', 4);"],
+ ["vt_fts5", "CREATE VIRTUAL TABLE f_config USING fts5(k, v); INSERT INTO f_config VALUES('version', 4);"],
+ ["vt_fts5_two", "CREATE VIRTUAL TABLE f_config USING fts5(k, v); INSERT INTO f_config VALUES('version', 9); INSERT INTO f_config VALUES('version', 4);"],
+ ["vt_fts5_bad", "CREATE VIRTUAL TABLE f_config USING fts5(k, v); INSERT INTO f_config VALUES('version', 1);"],
+ ["vt_fts5_empty", "CREATE VIRTUAL TABLE f_config USING fts5(k, v);"],
+ ["vt_fts4_tok", "CREATE VIRTUAL TABLE f_config USING fts4(k, v, tokenize=porter); INSERT INTO f_config VALUES('version', 4);"],
+ ["vt_fts4_ext", "CREATE TABLE src(k, v); INSERT INTO src VALUES('version', 4); CREATE VIRTUAL TABLE f_config USING fts4(content='src', k, v);"],
+ ["vt_fts4_lang", "CREATE VIRTUAL TABLE f_config USING fts4(k, v, languageid='lid'); INSERT INTO f_config(k, v, lid) VALUES('version', 4, 3);"],
+ ["vt_fts4_notindexed", "CREATE VIRTUAL TABLE f_config USING fts4(k, v, notindexed=v); INSERT INTO f_config VALUES('version', 5);"],
+ ["vt_rtree_aux", "CREATE VIRTUAL TABLE f_config USING rtree(id, x0, x1, +k, +v); INSERT INTO f_config VALUES(1, 0, 1, 'version', 4);"],
+ ["vt_rtree", "CREATE VIRTUAL TABLE f_config USING rtree(id, k, v); INSERT INTO f_config VALUES(1, 0, 4);"],
+ ["vt_vocab", "CREATE VIRTUAL TABLE f_config USING fts5vocab(f, 'row');"],
+ ["vt_tok", "CREATE VIRTUAL TABLE f_config USING fts3tokenize(simple);"],
+ # views over virtual tables
+ ["vw_fts4", "CREATE VIRTUAL TABLE t USING fts4(a, b); INSERT INTO t VALUES('version', 4); CREATE VIEW f_config AS SELECT a AS k, b AS v FROM t"],
+ ["vw_fts5", "CREATE VIRTUAL TABLE t USING fts5(a, b); INSERT INTO t VALUES('version', 4); CREATE VIEW f_config AS SELECT a AS k, b AS v FROM t"],
+ ["vw_fts5_rowid", "CREATE VIRTUAL TABLE t USING fts5(a); INSERT INTO t(rowid, a) VALUES(4, 'version'); CREATE VIEW f_config AS SELECT a AS k, rowid AS v FROM t"],
+ ["vw_fts4_docid", "CREATE VIRTUAL TABLE t USING fts4(a); INSERT INTO t(docid, a) VALUES(5, 'version'); CREATE VIEW f_config AS SELECT a AS k, docid AS v FROM t"],
+ ["vw_fts5_bad", "CREATE VIRTUAL TABLE t USING fts5(a, b); INSERT INTO t VALUES('version', 4); DROP TABLE t_config; CREATE VIEW f_config AS SELECT a AS k, b AS v FROM t"],
+ ["vw_fts5_count", "CREATE VIRTUAL TABLE t USING fts5(a); INSERT INTO t VALUES('x'), ('y'), ('z'), ('w'); CREATE VIEW f_config AS SELECT 'version' AS k, count(*) AS v FROM t"],
+ ["vw_json_each", "CREATE VIEW f_config AS SELECT key AS k, value AS v FROM json_each('{\"version\":4}')"],
+ ["vw_pragma", "CREATE VIEW f_config AS SELECT 'version' AS k, count(*) AS v FROM pragma_table_info('f_content')"],
+ ["vw_tok", "CREATE VIEW f_config AS SELECT 'version' AS k, 4 + count(*) AS v FROM fts3tokenize('simple')"],
+ # planner-dependent order
+ ["pl_index", "CREATE TABLE kv(k, v); CREATE INDEX kv_v ON kv(v DESC); INSERT INTO kv VALUES('version', 4), ('version', 9); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v > 0"],
+ ["pl_index_same", "CREATE TABLE kv(k, v); CREATE INDEX kv_v ON kv(v DESC); INSERT INTO kv VALUES('version', 4), ('x', 9); CREATE VIEW f_config AS SELECT k, v FROM kv WHERE v > 0"],
+ ["pl_join_two", "CREATE TABLE a(k); CREATE TABLE b(v); INSERT INTO a VALUES('version'),('version'); INSERT INTO b VALUES(4),(5); CREATE VIEW f_config AS SELECT * FROM a, b"],
+ ["pl_ties", "CREATE VIEW f_config(k, v, o) AS SELECT * FROM (VALUES('version', 4, 1), ('version', 9, 1)) ORDER BY 3"],
+ ["pl_ties_same", "CREATE VIEW f_config(k, v, o) AS SELECT * FROM (VALUES('version', 4, 1), ('version', 4, 1), ('x', 9, 1)) ORDER BY 3"],
+]
+
+def main():
+    cases = packs() + SHAPES
+    print(json.dumps(cases, indent=0, ensure_ascii=False))
+
+main()

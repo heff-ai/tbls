@@ -490,6 +490,11 @@ impl Client {
             Err(e) => {
                 if let Error::Go(t) = &e {
                     self.topo.mark_unknown(addr, LastError::Go(t.clone()));
+                    // ProcessHandshakeError: the pool is cleared too (behind a load balancer
+                    // the service id is unknown before the handshake: nothing happens).
+                    if self.topo.desc.kind != TopologyKind::LoadBalanced {
+                        self.topo.clear_pool(addr, None);
+                    }
                 }
                 return Err(handshake_err(e));
             }
@@ -1026,6 +1031,8 @@ impl Client {
             // Load balanced: the description stays (updateDescription does nothing), there
             // is no monitor to wake; the pool is cleared for the connection's serviceId (one
             // service here) under the same conditions.
+            let lb = self.topo.desc.kind == TopologyKind::LoadBalanced;
+            let service = conn_desc.as_ref().and_then(|d| d.service_oid).filter(|_| lb);
             let wire_max = conn_desc.and_then(|d| d.wire).map(|w| w.1);
             self.topo.mark_unknown_tv(
                 &server.addr,
@@ -1035,6 +1042,7 @@ impl Client {
             self.topo.request_immediate_check();
             if node_is_shutting_down(e) || wire_max.is_none_or(|m| m < 8) {
                 self.conns.remove(&server.addr);
+                self.topo.clear_pool(&server.addr, service);
             }
             return;
         }
@@ -1047,6 +1055,9 @@ impl Client {
             }
             self.topo
                 .mark_unknown(&server.addr, LastError::Go(e.driver_text()));
+            let lb = self.topo.desc.kind == TopologyKind::LoadBalanced;
+            let service = conn_desc.and_then(|d| d.service_oid).filter(|_| lb);
+            self.topo.clear_pool(&server.addr, service);
         }
     }
 

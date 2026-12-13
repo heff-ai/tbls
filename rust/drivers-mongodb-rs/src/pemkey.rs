@@ -10,9 +10,12 @@
 //!   texts), then `x509.ParsePKCS8PrivateKey` on the plaintext (any failure is
 //!   `pkcs8: incorrect password`) and `x509.MarshalPKCS8PrivateKey` of the key.
 //!
-//! All RustCrypto (aes, des, md-5, hmac, sha1, sha2, p256/p384/p521, crypto-bigint), pure Rust.
-//! Inputs on which Go panics (a PBES2 IV of the wrong size, ciphertext that is not a whole
-//! number of blocks) or keys this port cannot judge as Go does are `Unsupported`.
+//! All RustCrypto (aes, des, md-5, hmac, sha1, sha2, p224/p256/p384/p521, crypto-bigint), pure
+//! Rust. Every key type Go 1.27's `x509.ParsePKCS8PrivateKey` reads (RSA with any number of
+//! primes, ECDSA P-224/P-256/P-384/P-521, Ed25519, X25519, seed-only ML-DSA) is re-marshaled
+//! as Go does; `tls.X509KeyPair` (gohttp) then judges it. Inputs on which Go panics (a PBES2
+//! IV of the wrong size, ciphertext that is not a whole number of blocks) record Go's panic
+//! (`godiag`, first line, exit 2).
 
 use aes::cipher::{Block, BlockCipherDecrypt, KeyInit};
 use hmac::{Hmac, Mac};
@@ -23,10 +26,6 @@ use crate::goasn1::{self, Explicit, Fields, write};
 
 fn go(msg: impl Into<String>) -> Error {
     Error::Go(msg.into())
-}
-
-fn unsupported(msg: impl Into<String>) -> Error {
-    Error::Unsupported(msg.into())
 }
 
 /// The block ciphers both code paths use.
@@ -490,6 +489,7 @@ pub fn decrypt_pkcs8(der: &[u8], password: &[u8]) -> Result<Vec<u8>> {
 const OID_RSA: &[u32] = &[1, 2, 840, 113549, 1, 1, 1];
 const OID_EC: &[u32] = &[1, 2, 840, 10045, 2, 1];
 const OID_ED25519: &[u32] = &[1, 3, 101, 112];
+const OID_X25519: &[u32] = &[1, 3, 101, 110];
 const OID_P224: &[u32] = &[1, 3, 132, 0, 33];
 const OID_P256: &[u32] = &[1, 2, 840, 10045, 3, 1, 7];
 const OID_P384: &[u32] = &[1, 3, 132, 0, 34];
@@ -513,8 +513,7 @@ fn oid_der(oid: &[u32]) -> Vec<u8> {
 }
 
 /// Go's `x509.ParsePKCS8PrivateKey(plain)`: `Ok(Some(der))` with the key re-marshaled as
-/// `x509.MarshalPKCS8PrivateKey` does, `Ok(None)` when Go fails, `Unsupported` when this port
-/// cannot tell or cannot use the key.
+/// `x509.MarshalPKCS8PrivateKey` does, `Ok(None)` when Go fails.
 fn parse_pkcs8_key(plain: &[u8]) -> Result<Option<Vec<u8>>> {
     // pkcs8{Version int, Algo pkix.AlgorithmIdentifier, PrivateKey []byte}; trailing bytes
     // (the CBC padding) ignored, as asn1.Unmarshal's rest is.
@@ -553,13 +552,37 @@ fn parse_pkcs8_key(plain: &[u8]) -> Result<Option<Vec<u8>>> {
             &write::tlv(0x04, &write::tlv(0x04, seed)),
         ])));
     }
-    if matches!(
-        oid.as_slice(),
-        [1, 3, 101, 110] | [2, 16, 840, 1, 101, 3, 4, 3, 17..=19]
-    ) {
-        return Err(unsupported(
-            "an X25519 or ML-DSA client key (tls.X509KeyPair with it not ported)",
-        ));
+    if oid == OID_X25519 {
+        // ecdh.X25519().NewPrivateKey: exactly 32 bytes; re-marshaled as an OCTET STRING
+        // (tls.X509KeyPair then judges the key type).
+        if !params.is_empty() {
+            return Ok(None);
+        }
+        let Ok(k) = Fields::new(key).bytes() else {
+            return Ok(None);
+        };
+        if k.len() != 32 {
+            return Ok(None);
+        }
+        let alg = write::seq(&[&oid_der(OID_X25519)]);
+        return Ok(Some(write::seq(&[
+            &write::uint(&[]),
+            &alg,
+            &write::tlv(0x04, &write::tlv(0x04, k)),
+        ])));
+    }
+    if let [2, 16, 840, 1, 101, 3, 4, 3, 17..=19] = oid.as_slice() {
+        // ML-DSA-44/65/87: only the seed-only form (`[0] IMPLICIT OCTET STRING` of 32
+        // bytes) parses; MarshalPKCS8PrivateKey writes that same form back.
+        if !params.is_empty() || key.len() != 34 || key[0] != 0x80 || key[1] != 32 {
+            return Ok(None);
+        }
+        let alg = write::seq(&[&oid_der(&oid)]);
+        return Ok(Some(write::seq(&[
+            &write::uint(&[]),
+            &alg,
+            &write::tlv(0x04, key),
+        ])));
     }
     Ok(None)
 }
@@ -627,7 +650,15 @@ fn ec_key(named: Option<Vec<u32>>, der: &[u8]) -> Result<Option<Vec<u8>>> {
                     .to_vec(),
             )
         }),
-        OID_P224 => return Err(unsupported("a P-224 client key")),
+        OID_P224 => (28, |k| {
+            Some(
+                p224::SecretKey::from_slice(k)
+                    .ok()?
+                    .public_key()
+                    .to_sec1_bytes()
+                    .to_vec(),
+            )
+        }),
         _ => return Ok(None),
     };
     // k < order (and, with it, the length rule), k != 0: exactly what from_slice checks on

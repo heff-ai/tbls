@@ -36,13 +36,11 @@ use value::{Coll, V, compare_affinity, compare_with_affinity, mem_compare};
 /// `SQLITE_AFF_DEFER` (resolve.rs).
 const AFF_DEFER: u8 = 0x58;
 
-/// What the evaluator reads: ordinary tables' rows and virtual tables' declared columns.
+/// What the evaluator reads: the schema and ordinary tables' rows.
 pub trait Source {
     fn schema(&self) -> &Schema;
     /// All rows of an ordinary table (rowid, values in column order).
     fn table_rows(&self, t: &Table) -> Result<Vec<(i64, Vec<Value>)>, Error>;
-    /// xConnect of a virtual table (its declared columns, hidden ones included).
-    fn connect(&self, t: &Table) -> Result<Vec<Column>, Error>;
 }
 
 /// A runtime error of the statement (`sqlite3_step` fails; the caller only needs to know that
@@ -170,6 +168,18 @@ impl<'a> Engine<'a> {
     }
 
     // ------------------------------------------------------------------ SELECT
+
+    /// A full scan of a virtual table (`SELECT * FROM vtab`, hidden columns included).
+    pub fn scan(&self, t: &Table) -> Result<Rows, Error> {
+        let TabKind::Virtual { module, args } = &t.kind else {
+            return Err(unsupported("a scan of a table that is not virtual"));
+        };
+        let rows = self.vtab_rows(t, module, args)?;
+        Ok(Rows {
+            rows: rows.into_iter().map(|(_, r)| (*r).clone()).collect(),
+            ordered: true,
+        })
+    }
 
     /// Evaluate a (possibly compound) SELECT.
     pub fn select(&self, s: &Select) -> Result<Rows, Error> {

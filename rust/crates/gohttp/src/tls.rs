@@ -19,6 +19,7 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::sign::CertifiedKey;
 use rustls::{DigitallySignedStruct, SignatureScheme};
 
+use crate::goasn1;
 use crate::x509::{self, CertPool, PublicKeyAlgorithm, VerifyOptions};
 use crate::{Error, Result, pem, unsupported};
 
@@ -301,7 +302,11 @@ pub fn x509_key_pair(cert_pem: &[u8], key_pem: &[u8]) -> Result<Certificate> {
         }
         (PublicKeyAlgorithm::Ecdsa, KeyKind::Ec { curve, public }) => {
             let Some(public) = public else {
-                return Err(Error::Go("tls: failed to parse private key".into()));
+                // An invalid scalar: Go's parsers all reject the key.
+                return Err(Error::Go(format!(
+                    "tls: failed to parse private key: {}",
+                    pkcs8_error(&key_block.bytes)
+                )));
             };
             leaf.spki_alg.ends_with(curve) && &leaf.public_key == public
         }
@@ -478,8 +483,9 @@ fn ec_public_from_private(curve_tlv: &[u8], private: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn parse_pkcs8(der: &[u8]) -> Option<KeyKind> {
-    let (t, seq, rest) = der_next(der)?;
-    if t != 0x30 || !rest.is_empty() {
+    // Data after the structure is ignored, as x509.ParsePKCS8PrivateKey does.
+    let (t, seq, _) = der_next(der)?;
+    if t != 0x30 {
         return None;
     }
     let (_, _ver, r) = der_next(seq)?;
@@ -515,11 +521,14 @@ fn parse_pkcs8(der: &[u8]) -> Option<KeyKind> {
     None
 }
 
-/// Go's `parsePrivateKey` (PKCS#8, then PKCS#1, then SEC 1); a key it cannot read declines.
+/// Go's `parsePrivateKey` (PKCS#8, then PKCS#1, then SEC 1); when none reads the key,
+/// Go's `tls: failed to parse private key: <PKCS#8 error>`.
 fn parse_private_key(der: &[u8]) -> Result<(PrivateKeyDer<'static>, KeyKind)> {
-    let decline = || Error::Go("tls: failed to parse private key".into());
     if let Some(k) = parse_pkcs8(der) {
-        return Ok((PrivateKeyDer::Pkcs8(der.to_vec().into()), k));
+        // x509.ParsePKCS8PrivateKey ignores data after the structure.
+        let end = goasn1::unmarshal(der, goasn1::PKCS8).unwrap_or(der.len());
+        let key = der.get(..end).unwrap_or(der);
+        return Ok((PrivateKeyDer::Pkcs8(key.to_vec().into()), k));
     }
     if let Some(k) = parse_pkcs1(der) {
         return Ok((PrivateKeyDer::Pkcs1(der.to_vec().into()), k));
@@ -527,7 +536,67 @@ fn parse_private_key(der: &[u8]) -> Result<(PrivateKeyDer<'static>, KeyKind)> {
     if let Some(k) = parse_ec(der, None) {
         return Ok((PrivateKeyDer::Sec1(der.to_vec().into()), k));
     }
-    Err(decline())
+    Err(Error::Go(format!(
+        "tls: failed to parse private key: {}",
+        pkcs8_error(der)
+    )))
+}
+
+/// The error `x509.ParsePKCS8PrivateKey` returns for DER no key parser accepted
+/// (`pkcs8Err` in Go's `parsePrivateKey`).
+fn pkcs8_error(der: &[u8]) -> String {
+    let Err(e) = goasn1::unmarshal(der, goasn1::PKCS8) else {
+        // The PKCS#8 structure decodes; the embedded key or its algorithm does not.
+        let alg = der_next(der)
+            .and_then(|(_, seq, _)| der_next(seq))
+            .and_then(|(_, _, r)| der_next(r))
+            .and_then(|(_, alg, _)| der_next(alg))
+            .map(|(_, oid, _)| oid);
+        return match alg {
+            Some(OID_RSA) => "x509: failed to parse RSA private key embedded in PKCS#8".into(),
+            Some(OID_EC) => "x509: failed to parse EC private key embedded in PKCS#8".into(),
+            Some(OID_ED25519) => "x509: invalid Ed25519 private key".into(),
+            Some(oid) => format!(
+                "x509: PKCS#8 wrapping contained private key with unknown algorithm: {}",
+                oid_dotted(oid)
+            ),
+            None => "x509: failed to parse private key".into(),
+        };
+    };
+    if goasn1::unmarshal(der, goasn1::EC_PRIVATE_KEY).is_ok() {
+        return "x509: failed to parse private key (use ParseECPrivateKey instead for this key format)".into();
+    }
+    if goasn1::unmarshal(der, goasn1::PKCS1_PRIVATE_KEY).is_ok() {
+        return "x509: failed to parse private key (use ParsePKCS1PrivateKey instead for this key format)".into();
+    }
+    e
+}
+
+/// `asn1.ObjectIdentifier.String` of OID content bytes.
+fn oid_dotted(b: &[u8]) -> String {
+    let mut arcs: Vec<u64> = Vec::new();
+    let mut v: u64 = 0;
+    for &c in b {
+        v = (v << 7) | u64::from(c & 0x7f);
+        if c & 0x80 == 0 {
+            if arcs.is_empty() {
+                let (a, r) = if v < 80 {
+                    (v / 40, v % 40)
+                } else {
+                    (2, v - 80)
+                };
+                arcs.push(a);
+                arcs.push(r);
+            } else {
+                arcs.push(v);
+            }
+            v = 0;
+        }
+    }
+    arcs.iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 /// Go's verification, run by rustls during the handshake; its outcome is kept for the
@@ -1373,6 +1442,7 @@ pub fn dial(
 }
 
 #[cfg(test)]
+#[allow(clippy::panic)]
 mod key_tests {
     /// `ParseECPrivateKey` without the optional public key: derived from the scalar.
     #[test]
@@ -1384,5 +1454,30 @@ mod key_tests {
         let p224 = [0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x21];
         let pk = super::ec_public_from_private(&p224, &[1u8; 28]).unwrap_or_default();
         assert_eq!(pk.len(), 57);
+    }
+
+    #[test]
+    fn pkcs8_error_texts_and_trailing_data() {
+        // A SEC 1 shaped structure no parser accepts: Go's hint text.
+        assert_eq!(
+            super::pkcs8_error(&[0x30, 0x06, 0x02, 0x01, 0x01, 0x04, 0x01, 0x00]),
+            "x509: failed to parse private key (use ParseECPrivateKey instead for this key format)"
+        );
+        let unknown = [
+            0x30, 0x0a, 0x02, 0x01, 0x00, 0x30, 0x03, 0x06, 0x01, 0x2a, 0x04, 0x00,
+        ];
+        assert_eq!(
+            super::pkcs8_error(&unknown),
+            "x509: PKCS#8 wrapping contained private key with unknown algorithm: 1.2"
+        );
+        // x509.ParsePKCS8PrivateKey ignores data after the structure.
+        let mut ed = vec![
+            0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22,
+            0x04, 0x20,
+        ];
+        ed.extend_from_slice(&[7u8; 32]);
+        ed.extend_from_slice(&[0, 0]);
+        let (der, _) = super::parse_private_key(&ed).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(der.secret_der().len(), 48);
     }
 }

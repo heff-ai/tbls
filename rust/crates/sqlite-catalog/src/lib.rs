@@ -286,11 +286,164 @@ impl PagerRows<'_> {
                 t.name
             )));
         }
+        // SQLite keeps no record of a failed constructor: a failure caused by a table that is
+        // being connected (a module reading another module's rows) is tried again later.
+        let nested = !self.busy.borrow().is_empty();
         self.busy.borrow_mut().push(key.clone());
         let r = vtab::connect(self.schema, t, module, args, self);
         self.busy.borrow_mut().retain(|k| k != &key);
-        self.vtabs.borrow_mut().insert(key, r.clone());
+        if r.is_ok() || !nested {
+            self.vtabs.borrow_mut().insert(key, r.clone());
+        }
         r
+    }
+}
+
+impl eval::Source for PagerRows<'_> {
+    fn schema(&self) -> &Schema {
+        self.schema
+    }
+
+    fn table_rows(&self, t: &Table) -> Result<Vec<(i64, Vec<Value>)>> {
+        vtab::RowReader::rows(self, t)
+    }
+
+}
+
+impl PagerRows<'_> {
+    /// Connect the virtual tables a view's statement refers to (SQLite connects them while it
+    /// prepares the statement), following views, subqueries and CTE bodies.
+    fn connect_referenced(&self, sel: &ast::Select, seen: &mut Vec<String>) {
+        fn names(sel: &ast::Select, out: &mut Vec<String>) {
+            let mut p = Some(sel);
+            while let Some(s) = p {
+                for it in &s.src {
+                    if let Some(n) = &it.name {
+                        out.push(n.clone());
+                    }
+                    if let Some(sub) = &it.subquery {
+                        names(sub, out);
+                    }
+                    for a in it.func_args.iter().flatten() {
+                        expr_names(a, out);
+                    }
+                    if let Some(on) = &it.on {
+                        expr_names(on, out);
+                    }
+                }
+                for c in s.with.iter().flatten() {
+                    names(&c.select, out);
+                }
+                for it in s.elist.iter().chain(s.group_by.iter().flatten()) {
+                    expr_names(&it.expr, out);
+                }
+                for e in [&s.where_, &s.having, &s.limit, &s.offset].into_iter().flatten() {
+                    expr_names(e, out);
+                }
+                for t in s.order_by.iter().flatten() {
+                    expr_names(&t.expr, out);
+                }
+                p = s.prior.as_deref();
+            }
+        }
+        fn expr_names(e: &ast::Expr, out: &mut Vec<String>) {
+            if let Some(s) = &e.select {
+                names(s, out);
+            }
+            for x in [e.left.as_deref(), e.right.as_deref()].into_iter().flatten() {
+                expr_names(x, out);
+            }
+            for x in e.list.iter().flatten() {
+                expr_names(x, out);
+            }
+        }
+        let mut found = Vec::new();
+        names(sel, &mut found);
+        for n in found {
+            let key = n.to_ascii_lowercase();
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+            let Some(t) = self.schema.find_table(&n) else {
+                continue;
+            };
+            match &t.kind {
+                TabKind::Virtual { .. } => {
+                    let _ = self.connect(t);
+                }
+                TabKind::View { select, .. } => self.connect_referenced(select, seen),
+                _ => {}
+            }
+        }
+    }
+
+    /// [`vtab::RowReader::query`].
+    fn query_table(
+        &self,
+        table: &Table,
+        cols: &[&str],
+    ) -> Result<Option<(Vec<Vec<Value>>, bool)>> {
+        let (arena, sel, names, vtab): (Vec<Table>, Option<ast::Select>, Vec<String>, bool) =
+            match &table.kind {
+                TabKind::View { select, .. } => {
+                    let mut seen = vec![table.name.to_ascii_lowercase()];
+                    self.connect_referenced(select, &mut seen);
+                    let vtabs = self.vtabs.borrow().clone();
+                    match resolve::resolve_view(self.schema, &vtabs, table) {
+                        Ok((arena, sel, names)) => (arena, Some(sel), names, false),
+                        Err(Error::Sqlite(_)) => return Ok(None),
+                        Err(e) => return Err(e),
+                    }
+                }
+                TabKind::Virtual { .. } => match self.connect(table) {
+                    Ok(c) => {
+                        let names = c.iter().map(|c| c.name.clone()).collect();
+                        let mut t = table.clone();
+                        t.cols = c;
+                        (vec![t], None, names, true)
+                    }
+                    Err(Error::Sqlite(_)) => return Ok(None),
+                    Err(e) => return Err(e),
+                },
+                _ => return Err(Error::Internal(format!("{} is not a view", table.name))),
+            };
+        let mut idx = Vec::new();
+        for c in cols {
+            match names.iter().position(|n| schema::stricmp(n, c)) {
+                Some(i) => idx.push(i),
+                None => return Ok(None),
+            }
+        }
+        let engine = eval::Engine::new(self, &arena);
+        let r = match (&sel, vtab) {
+            (Some(s), _) => engine.select(s),
+            (None, _) => match arena.first() {
+                Some(t) => engine.scan(t),
+                None => return Ok(None),
+            },
+        };
+        let rows = match r {
+            Ok(r) => r,
+            Err(Error::Sqlite(_)) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        if let Some(why) = engine.uncertainty() {
+            return Err(Error::Unsupported(format!(
+                "{}: the rows depend on SQLite's query planner ({why})",
+                table.name
+            )));
+        }
+        let out = rows
+            .rows
+            .iter()
+            .map(|r| {
+                idx.iter()
+                    .map(|&i| r.get(i).map(|v| v.to_value()).unwrap_or(Value::Null))
+                    .collect()
+            })
+            .collect();
+        Ok(Some((out, rows.ordered)))
     }
 }
 
@@ -315,6 +468,10 @@ impl vtab::RowReader for PagerRows<'_> {
                 )
             }
         }
+    }
+
+    fn query(&self, table: &Table, cols: &[&str]) -> Result<Option<(Vec<Vec<Value>>, bool)>> {
+        self.query_table(table, cols)
     }
 
     fn rows(&self, table: &Table) -> Result<Vec<(i64, Vec<Value>)>> {

@@ -45,6 +45,8 @@ num-bigint-dig = { version = "0.8", default-features = false, features = ["std",
 p256 = { version = "0.14", default-features = false, features = ["arithmetic", "std"] }
 p384 = { version = "0.14", default-features = false, features = ["arithmetic", "std"] }
 p521 = { version = "0.14", default-features = false, features = ["arithmetic", "std"] }
+# P-224 client keys (the version gohttp's tree already has; pure Rust).
+p224 = { version = "0.13", default-features = false, features = ["arithmetic", "std"] }
 # Wire compression (src/compress.rs): zlib, snappy (block format), zstd; pure Rust.
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 snap = "1"

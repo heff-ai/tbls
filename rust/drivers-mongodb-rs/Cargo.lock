@@ -432,6 +432,7 @@ dependencies = [
  "md-5",
  "miniz_oxide",
  "num-bigint-dig",
+ "p224",
  "p256",
  "p384",
  "p521",
