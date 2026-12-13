@@ -128,6 +128,18 @@ fn s2a_as_go() {
     let url2 = format!("https://{}/x", p2.tls);
     let good = MapEnv(vec![("S2A_ACCESS_TOKEN".to_string(), tok.clone())]);
     assert_eq!(rust_client(&p2.s2a, &url2, &good), "OK 200 ok HTTP/2.0 0");
+    // A server certificate S2A does not trust (`-badserver`: the server presents a chain
+    // that is not under S2A's roots): the handshake fails in both, with S2A's verdict.
+    let p4 = probe_server(&bin, &certs, &["-noclientcreds", "-badserver"]);
+    let url4 = format!("https://{}/x", p4.tls);
+    let go4 = go_client(&bin, &p4.s2a, &url4);
+    assert!(
+        go4.starts_with(&format!(
+            "ERR Get \"{url4}\": failed to offload server cert verification to S2A: 3, server peer verification failed: x509: certificate signed by unknown authority"
+        )),
+        "{go4}"
+    );
+    assert_eq!(rust_client(&p4.s2a, &url4, &env), go4);
     // S2A with a client certificate: remote signing over the session (the protocol); the
     // TLS handshake with it needs gohttp's remote-signing hook.
     let p3 = probe_server(&bin, &certs, &[]);

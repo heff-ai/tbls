@@ -22,7 +22,7 @@ const SECONDARY_OK: i32 = 4;
 /// `wiremessage.NextRequestID` (process-wide).
 static REQUEST_ID: AtomicI32 = AtomicI32::new(0);
 
-fn next_request_id() -> i32 {
+pub fn next_request_id() -> i32 {
     REQUEST_ID.fetch_add(1, Ordering::Relaxed).wrapping_add(1)
 }
 
@@ -434,6 +434,15 @@ pub struct Conn {
     pub network_error: bool,
     /// The socket's ends from the dial (`net.OpError` texts).
     ends: Option<(String, String)>,
+    /// The request id the next `OP_MSG` takes (the operation's, drawn before its server
+    /// selection as `Operation.Execute` does); `None`: a new one.
+    pub next_request_id: Option<i32>,
+    /// The request id of the last `OP_MSG` sent.
+    pub last_request_id: i32,
+    /// The handshake reply's `connectionId` (`serverConnectionId` in log messages).
+    pub server_conn_id: Option<i64>,
+    /// The pool's `driverConnectionId` (application connections).
+    pub driver_conn_id: u64,
 }
 
 /// How a read of `n` wanted bytes ended (`io.ReadFull`).
@@ -460,6 +469,10 @@ impl Conn {
             max_message_size: 0,
             context_deadline: false,
             network_error: false,
+            next_request_id: None,
+            last_request_id: 0,
+            server_conn_id: None,
+            driver_conn_id: 0,
         }
     }
 
@@ -613,7 +626,8 @@ impl Conn {
     /// One `OP_MSG` command (the document is sent as built), its reply.
     pub fn msg_command(&mut self, cmd: &Document) -> Result<Document> {
         let body = encode_document(cmd)?;
-        let request_id = next_request_id();
+        let request_id = self.next_request_id.take().unwrap_or_else(next_request_id);
+        self.last_request_id = request_id;
         let len = 16 + 4 + 1 + body.len();
         let len32 = len_i32(len)?;
         let mut msg = Vec::with_capacity(len);

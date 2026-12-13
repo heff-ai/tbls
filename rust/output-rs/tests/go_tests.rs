@@ -238,8 +238,7 @@ fn go_panics_are_unsupported() {
 }
 
 /// A failing `index` writes the partial output, then returns Go's message (the template
-/// name quoted with Go's `strconv.Quote`); a name holding `%` is `Unsupported` and nothing
-/// is written.
+/// name quoted with Go's `strconv.Quote`), also for a name holding `%`.
 #[test]
 fn template_error_partial_output_and_unquotable_name() {
     let json = r#"{"name":"n","tables":[{"name":"a","type":"t","columns":[{"name":"id","type":"int","nullable":false}]},{"name":"b","type":"t","columns":[{"name":"aid","type":"int","nullable":false}]}],
@@ -270,11 +269,22 @@ fn template_error_partial_output_and_unquotable_name() {
                 .into()
         )
     );
+    // A name holding `%`: both fail at the same point after the same partial output (exit 1).
+    // Go splices the location into `errorf`'s format string and prints
+    // `template: n%!d(string=index):41:111: ... error calling reflect: slice index out of
+    // range: %!w(MISSING)`; gotemplate prints the name as written (a meaningful text for an
+    // error both report, RULES feature-parity wording).
     s.name = "n%d".into();
     let mut out = Vec::new();
-    assert!(matches!(
-        Dot::new(&c).output_schema(&mut out, &s),
-        Err(Error::Unsupported(_))
-    ));
-    assert!(out.is_empty());
+    let err = Dot::new(&c)
+        .output_schema(&mut out, &s)
+        .expect_err("index error");
+    assert_eq!(
+        err,
+        Error::Go(
+            "template: n%d:41:111: executing \"n%d\" at <index $r.ParentColumns 0>: error calling index: reflect: slice index out of range"
+                .into()
+        )
+    );
+    assert!(text(out).ends_with("\n\n  // Relations\n  \"b\":\"aid\" -> \"a\":"));
 }

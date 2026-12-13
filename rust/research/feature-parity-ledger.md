@@ -485,6 +485,8 @@ text, never a Go fallback).
 | drivers-spanner-rs | logging.rs | `logDirectPathMisconfig` text per configuration (was always the "To enable" text) | implemented (gcpauth `spanner_direct_path`) |
 | awscore | sts.rs, creds.rs | `sts.AssumeRole` without `DurationSeconds` (gosnowflake WIF chaining) while `AssumeRoleProvider` keeps sending it | implemented — `sts::tests::assume_role_duration_as_go` |
 
+Verifier (P6R, 2026-12-13): no decline-to-Go path left in gcpauth, drivers-bq-rs, drivers-spanner-rs or awscore (remaining `Unsupported` constructors are ADR-024 crash records only; gohttp's TLS 1.0/1.1 `Unsupported` is unreachable from these crates, which never lower `MaxVersion`). Every class F row of the four crates has a ledger line. Re-run against rebuilt Go probes: `s2a_probe` (plus a new case: a server chain S2A does not trust fails identically in Go and Rust: S2A's verdict, no fallback to local trust) and `ecp_probe` identical; go_oracle 182/182. Fixed: `spanner_direct_path` now also treats an endpoint with Go's `-direct.`/`force-xds` marker as Interconnect when the variable is unset or unparsable (`logDirectPathMisconfig` text), test `direct_path_tests::spanner_direct_path_as_go`. Still not at parity (Go succeeds, Rust errors): remote-key TLS (ECP keys, S2A-issued client certificates; blocked on the gohttp signing hook) and DirectPath on Compute Engine / over Interconnect (xDS + ALTS not ported).
+
 ## P3: outputs (output-rs, output-md-rs, output-gviz-rs, output-xlsx-rs, output-yaml-rs; wave 11c, 2026-12-11)
 
 Class F rows of decline-inventory.json for the output crates, plus the sites the re-scan found

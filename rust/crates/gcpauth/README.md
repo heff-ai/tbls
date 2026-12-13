@@ -191,7 +191,11 @@ Go's retry/cooldown/cache, `x-allowed-locations` on Spanner requests and through
     universe, Interconnect, Compute Engine) with `logDirectPathMisconfig`'s warnings.
 
 Probes for the tests above (outside the repository, scratch Go modules): s2a-go v0.1.11
-copied with a `cmd/s2aprobe` main (fake S2Av2 server + TLS server + Go client), the
+copied with a `cmd/s2aprobe` main (`-mode server -certs <fakes2av2/testdata>` starts the fake
+S2Av2 service and an HTTPS server presenting `server_root_cert.pem`, or with `-badserver`
+`client_root_cert.pem`, which S2A does not trust, and prints both addresses; `-noclientcreds`,
+`-token`; `-mode client -s2a <addr> -url <url>` is Go's `NewS2ADialTLSContextFunc` client
+printing `OK <status> <body>` or `ERR <error>`), the
 enterprise-certificate-proxy test signer with `gob.Register` of the hash/PSS types (as the
 real signers), and cloud.google.com/go/auth copied with an exported wrapper of
 `x509Provider.subjectToken`. Env: `GCPAUTH_S2A_PROBE`, `GCPAUTH_S2A_CERTS`,
@@ -209,7 +213,7 @@ host, URI, headers, form/JSON bodies; JWTs decoded with `iat`/`exp` made relativ
 RS256 signature verified) and the construction and per-request errors.
 
 - `tests/go_oracle.rs`: 182 scenarios (`tests/fixtures/scenarios`, generator
-  `tests/fixtures/gen_scenarios.py`): 180 identical to Go, 2 declared Unsupported (gdch), 0
+  `tests/fixtures/gen_scenarios.py`): 182 identical to Go (gdch included), 0
   mismatches.
 - `tests/go_batch.rs`: 141 `encoding/json` cases (Unmarshal/Decoder into the credential
   structs), 28 `time.Parse(RFC3339)`, 36 `duration.Parse`: 0 mismatches.

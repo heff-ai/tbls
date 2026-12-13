@@ -11,6 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 use schema_rs::{Error, Result};
 
 use crate::bson::{Bson, Document};
+use crate::mlog::{Component, Kv, Level, V};
 use crate::options::Tls;
 use crate::readpref::{Mode, ReadPref};
 use crate::wire::{self, Conn};
@@ -43,6 +44,21 @@ impl ServerKind {
             ServerKind::RsGhost => "RSGhost",
             ServerKind::Mongos => "Mongos",
             ServerKind::LoadBalancer => "LoadBalancer",
+        }
+    }
+
+    /// The `ServerKind` value (a uint32 constant).
+    pub fn value(self) -> i64 {
+        match self {
+            ServerKind::Unknown => 0,
+            ServerKind::Standalone => 1,
+            ServerKind::RsMember => 2,
+            ServerKind::RsPrimary => 6,
+            ServerKind::RsSecondary => 10,
+            ServerKind::RsArbiter => 18,
+            ServerKind::RsGhost => 34,
+            ServerKind::Mongos => 256,
+            ServerKind::LoadBalancer => 512,
         }
     }
 
@@ -130,6 +146,17 @@ pub struct ServerDesc {
     pub primary: String,
     /// The hello carried a `serviceId` (an ObjectID; a load balancer's backend).
     pub service_id: bool,
+    /// The `serviceId` ObjectID (`ServiceID`).
+    pub service_oid: Option<[u8; 12]>,
+    /// `HelloOK`, `IsCryptd`, `Passive`, `ReadOnly` (the heartbeat log's reply document).
+    pub hello_ok: bool,
+    pub is_cryptd: bool,
+    pub passive: bool,
+    pub read_only: bool,
+    /// `MaxBatchCount`, `MaxDocumentSize`, `MaxMessageSize` (Go's uint32 conversions).
+    pub max_batch_count: u32,
+    pub max_document_size: u32,
+    pub max_message_size: u32,
 }
 
 /// `address.Address.Canonicalize()`.
@@ -171,6 +198,14 @@ impl ServerDesc {
             arbiters: Vec::new(),
             primary: String::new(),
             service_id: false,
+            service_oid: None,
+            hello_ok: false,
+            is_cryptd: false,
+            passive: false,
+            read_only: false,
+            max_batch_count: 0,
+            max_document_size: 0,
+            max_message_size: 0,
         }
     }
 
@@ -267,9 +302,10 @@ impl ServerDesc {
                 "isWritablePrimary" => {
                     b(v).map(|x| primary = x).map_or_else(|| want("a boolean"), Ok)
                 }
-                "iscryptd" | "helloOk" | "passive" | "readOnly" => {
-                    b(v).map(|_| ()).map_or_else(|| want("a boolean"), Ok)
-                }
+                "iscryptd" => b(v).map(|x| d.is_cryptd = x).map_or_else(|| want("a boolean"), Ok),
+                "helloOk" => b(v).map(|x| d.hello_ok = x).map_or_else(|| want("a boolean"), Ok),
+                "passive" => b(v).map(|x| d.passive = x).map_or_else(|| want("a boolean"), Ok),
+                "readOnly" => b(v).map(|x| d.read_only = x).map_or_else(|| want("a boolean"), Ok),
                 "ismaster" => b(v).map(|x| primary = x).map_or_else(
                     || {
                         Err(format!(
@@ -289,7 +325,9 @@ impl ServerDesc {
                 // A serviceId of another type is recorded but does not stop the parse.
                 "serviceId" => {
                     d.service_id = true;
-                    if !matches!(v, Bson::ObjectId(_)) {
+                    if let Bson::ObjectId(o) = v {
+                        d.service_oid = Some(*o);
+                    } else {
                         d.last_error = Some(LastError::Go(format!(
                             "expected 'serviceId' to be an ObjectId but it's a BSON {}",
                             type_name(v)
@@ -344,9 +382,15 @@ impl ServerDesc {
                 "logicalSessionTimeoutMinutes" => as_i64(v)
                     .map(|x| d.session_timeout_minutes = Some(x))
                     .map_or_else(|| want("an integer"), Ok),
-                "maxBsonObjectSize" | "maxMessageSizeBytes" | "maxWriteBatchSize" => {
-                    as_i64(v).map(|_| ()).map_or_else(|| want("an integer"), Ok)
-                }
+                "maxBsonObjectSize" => as_i64(v)
+                    .map(|x| d.max_document_size = x as u32)
+                    .map_or_else(|| want("an integer"), Ok),
+                "maxMessageSizeBytes" => as_i64(v)
+                    .map(|x| d.max_message_size = x as u32)
+                    .map_or_else(|| want("an integer"), Ok),
+                "maxWriteBatchSize" => as_i64(v)
+                    .map(|x| d.max_batch_count = x as u32)
+                    .map_or_else(|| want("an integer"), Ok),
                 "me" => s(v)
                     .map(|x| d.canonical_addr = canonicalize(&x))
                     .map_or_else(|| want("a string"), Ok),
@@ -428,15 +472,157 @@ impl ServerDesc {
         d
     }
 
+    /// The tag set as `%s` prints it, sorted by name (Go's comes from a map, D8).
+    fn tags_text(&self) -> String {
+        let mut tags: Vec<String> = self.tags.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        tags.sort();
+        tags.join(",")
+    }
+
+    /// `topology.Server.String()` of a connected server (server selection log messages):
+    /// the state, and the RTTs as durations (`Min RTT` is the RTT monitor's minimum, which
+    /// needs 10 samples Go only takes in streaming mode every heartbeat interval; 0s).
+    pub fn state_text(&self) -> String {
+        let mut s = format!("Addr: {}, Type: {}, State: Connected", self.addr, self.kind.name());
+        if !self.tags.is_empty() {
+            s.push_str(&format!(", Tag sets: {}", self.tags_text()));
+        }
+        s.push_str(&format!(
+            ", Average RTT: {}, Min RTT: 0s",
+            crate::gostr::duration_string(i128::from(self.average_rtt.unwrap_or(0)))
+        ));
+        match &self.last_error {
+            Some(LastError::Go(e) | LastError::Abort(e)) => s.push_str(&format!(", Last error: {e}")),
+            None => {}
+        }
+        s
+    }
+
+    /// The heartbeat log's `reply`: `bson.Raw(bson.Marshal(struct{Server; Ok int32})).String()`
+    /// of the description `NewServer` built (no RTT or heartbeat interval yet).
+    pub fn log_reply(&self) -> String {
+        let s = |x: &str| crate::bson::go_str(x);
+        let strs = |v: &[String]| {
+            if v.is_empty() {
+                return Bson::Null;
+            }
+            let mut a = Document::new();
+            for (i, x) in v.iter().enumerate() {
+                a.push(&i.to_string(), s(x));
+            }
+            Bson::Array(a)
+        };
+        let ms = |t: SystemTime| match t.duration_since(std::time::UNIX_EPOCH) {
+            Ok(d) => i64::try_from(d.as_millis()).unwrap_or(i64::MAX),
+            Err(e) => -i64::try_from(e.duration().as_millis()).unwrap_or(i64::MAX),
+        };
+        // time.Time{} as a BSON datetime.
+        const ZERO_TIME_MS: i64 = -62_135_596_800_000;
+        let mut tags = Document::new();
+        let mut sorted = self.tags.clone();
+        sorted.sort();
+        for (i, (k, v)) in sorted.iter().enumerate() {
+            tags.push(
+                &i.to_string(),
+                Bson::Document(Document::new().with("name", s(k)).with("value", s(v))),
+            );
+        }
+        let mut d = Document::new();
+        d.push("addr", s(&self.addr));
+        d.push("arbiters", strs(&self.arbiters));
+        d.push("averagertt", Bson::Int64(0));
+        d.push("averagerttset", Bson::Boolean(false));
+        d.push("compression", strs(&self.compression));
+        d.push("canonicaladdr", s(&self.canonical_addr));
+        d.push("electionid", Bson::ObjectId(self.election_id));
+        d.push("heartbeatinterval", Bson::Int64(0));
+        d.push("hellook", Bson::Boolean(self.hello_ok));
+        d.push("hosts", strs(&self.hosts));
+        d.push("iscryptd", Bson::Boolean(self.is_cryptd));
+        // An error value marshals as an empty document (its fields are unexported).
+        d.push(
+            "lasterror",
+            if self.last_error.is_some() {
+                Bson::Document(Document::new())
+            } else {
+                Bson::Null
+            },
+        );
+        d.push(
+            "lastupdatetime",
+            Bson::DateTime(self.last_update.map_or(ZERO_TIME_MS, ms)),
+        );
+        d.push(
+            "lastwritetime",
+            Bson::DateTime(self.last_write_ms.unwrap_or(ZERO_TIME_MS)),
+        );
+        d.push("maxbatchcount", Bson::Int64(i64::from(self.max_batch_count)));
+        d.push("maxdocumentsize", Bson::Int64(i64::from(self.max_document_size)));
+        d.push("maxmessagesize", Bson::Int64(i64::from(self.max_message_size)));
+        d.push("members", strs(&self.members));
+        d.push("passives", strs(&self.passives));
+        d.push("passive", Bson::Boolean(self.passive));
+        d.push("primary", s(&self.primary));
+        d.push("readonly", Bson::Boolean(self.read_only));
+        d.push(
+            "serviceid",
+            self.service_oid.map_or(Bson::Null, Bson::ObjectId),
+        );
+        let stm = self.session_timeout_minutes;
+        d.push(
+            "sessiontimeoutminutes",
+            Bson::Int64(i64::from(stm.unwrap_or(0) as u32)),
+        );
+        d.push(
+            "sessiontimeoutminutesptr",
+            stm.map_or(Bson::Null, Bson::Int64),
+        );
+        d.push("setname", s(&self.set_name));
+        d.push("setversion", Bson::Int64(i64::from(self.set_version)));
+        d.push(
+            "tags",
+            if sorted.is_empty() {
+                Bson::Null
+            } else {
+                Bson::Array(tags)
+            },
+        );
+        d.push(
+            "topologyversion",
+            match self.topology_version {
+                Some((p, c)) => Bson::Document(
+                    Document::new()
+                        .with("processid", Bson::ObjectId(p))
+                        .with("counter", Bson::Int64(c)),
+                ),
+                None => Bson::Null,
+            },
+        );
+        d.push("kind", Bson::Int64(self.kind.value()));
+        d.push(
+            "wireversion",
+            match self.wire {
+                Some((min, max)) => Bson::Document(
+                    Document::new()
+                        .with("min", Bson::Int32(min))
+                        .with("max", Bson::Int32(max)),
+                ),
+                None => Bson::Null,
+            },
+        );
+        d.push(
+            "ok",
+            Bson::Int32(if self.last_error.is_some() { 0 } else { 1 }),
+        );
+        crate::bson::go_document_string(&d).unwrap_or_default()
+    }
+
     /// `Server.String()`. Go builds the tag set from a map (random order); the port
     /// prints it sorted by name, one of Go's orders (D8).
     fn text(&self) -> Result<String> {
         let mut s = format!("Addr: {}, Type: {}", self.addr, self.kind.name());
         if !self.tags.is_empty() {
-            let mut tags: Vec<String> =
-                self.tags.iter().map(|(k, v)| format!("{k}={v}")).collect();
-            tags.sort();
-            s.push_str(&format!(", Tag sets: {}", tags.join(",")));
+            s.push_str(&format!(", Tag sets: {}", self.tags_text()));
         }
         if let Some(rtt) = self.average_rtt {
             s.push_str(&format!(", Average RTT: {rtt}"));
@@ -463,6 +649,19 @@ pub struct TopologyDesc {
 }
 
 impl TopologyDesc {
+    /// `Topology.String()` for log messages.
+    pub fn text_lossy(&self) -> String {
+        let mut servers = String::new();
+        for s in &self.servers {
+            servers.push_str("{ ");
+            servers.push_str(&s.text().unwrap_or_else(|_| {
+                format!("Addr: {}, Type: {}", s.addr, s.kind.name())
+            }));
+            servers.push_str(" }, ");
+        }
+        format!("Type: {}, Servers: [{servers}]", self.kind.name())
+    }
+
     /// `Topology.String()`.
     pub fn text(&self) -> Result<String> {
         let mut servers = String::new();
@@ -928,12 +1127,29 @@ pub struct CheckOptions {
     pub compressors: Vec<String>,
 }
 
-/// A finished check: the description and the `$clusterTime` the reply carried.
-type CheckResult = (ServerDesc, Option<Bson>);
+/// A finished check: the description, the `$clusterTime` the reply carried, and what the
+/// heartbeat log messages print.
+pub struct CheckResult {
+    pub desc: ServerDesc,
+    pub cluster_time: Option<Bson>,
+    /// The hello answered (`Server heartbeat succeeded`; its description may still carry a
+    /// parse error as its last error).
+    pub ok: bool,
+    /// The hello's `connectionId` (`serverConnectionId`).
+    pub server_conn_id: Option<i64>,
+    /// The monitoring connection's `<addr>[-n]` id.
+    pub conn_id: Option<String>,
+}
 
 /// One check (`Server.check` on a new connection: dial, TLS, handshake hello).
 pub fn check(addr: &str, o: &CheckOptions) -> CheckResult {
-    let fail = |e: Error| (ServerDesc::unknown(addr, Some(e.into())), None);
+    let fail = |e: Error| CheckResult {
+        desc: ServerDesc::unknown(addr, Some(e.into())),
+        cluster_time: None,
+        ok: false,
+        server_conn_id: None,
+        conn_id: None,
+    };
     let stream = match wire::dial(&o.dialer, addr, o.connect_timeout, o.tls.as_ref()) {
         Ok(s) => s,
         Err(e) => return fail(e),
@@ -965,7 +1181,49 @@ pub fn check(addr: &str, o: &CheckOptions) -> CheckResult {
         d.average_rtt = Some(rtt);
         d.heartbeat_interval = o.heartbeat_interval;
     }
-    (d, reply.get("$clusterTime").cloned())
+    CheckResult {
+        desc: d,
+        cluster_time: reply.get("$clusterTime").cloned(),
+        ok: true,
+        server_conn_id: reply.get("connectionId").and_then(crate::bson::as_int64_ok),
+        conn_id: Some(conn.id.clone()),
+    }
+}
+
+/// What the topology's log messages need beyond the check options.
+#[derive(Debug, Clone, Default)]
+pub struct LogConfig {
+    /// The connection string's hosts as written (`RawHosts`: third-party service notices).
+    pub raw_hosts: Vec<String>,
+    /// `isStreamingEnabled`: the monitors use the streaming protocol with servers that
+    /// support it (`serverMonitoringMode` stream, or auto outside a FaaS environment).
+    pub streaming: bool,
+    /// The pool options `Connection pool created` prints.
+    pub max_idle_time_ms: i64,
+    pub min_pool_size: u64,
+    pub max_pool_size: u64,
+    pub max_connecting: u64,
+}
+
+/// A monitor's log state.
+#[derive(Debug, Clone, Default)]
+struct MonitorLog {
+    /// The monitoring connection's `serverConnectionId` once a hello answered.
+    server_conn_id: Option<i64>,
+    /// An awaited (streaming) hello outstanding since then, on that connection.
+    awaited: Option<(Instant, String)>,
+}
+
+/// `Topology.Equal`: the same kind and, by address, servers that are `Server.Equal`.
+fn topo_equal(a: &TopologyDesc, b: &TopologyDesc) -> bool {
+    a.kind == b.kind
+        && a.servers.len() == b.servers.len()
+        && a.servers.iter().all(|s| {
+            b.servers
+                .iter()
+                .find(|o| o.addr == s.addr)
+                .is_some_and(|o| s.equal(o))
+        })
 }
 
 /// The topology of one client: the description and its monitors.
@@ -980,6 +1238,16 @@ pub struct Topology {
     last_check: HashMap<String, (Instant, Instant)>,
     /// The client's cluster clock (`$clusterTime` with the highest timestamp seen).
     pub cluster_time: Option<Bson>,
+    /// The loggers (ADR-019: user-configurable logging).
+    pub log: crate::mlog::Loggers,
+    /// `topologyId`.
+    pub id: [u8; 12],
+    log_cfg: LogConfig,
+    monitors: HashMap<String, MonitorLog>,
+    /// Per pool (server): the last `driverConnectionId` given.
+    pool_ids: HashMap<String, u64>,
+    /// The running operation's name and id for server selection messages.
+    pub op_log: (String, i32),
 }
 
 /// `$clusterTime.clusterTime` as (t, i) for ordering.
@@ -1012,6 +1280,8 @@ impl Topology {
         direct: bool,
         load_balanced: bool,
         opts: CheckOptions,
+        log: crate::mlog::Loggers,
+        log_cfg: LogConfig,
     ) -> Topology {
         let (tx, rx) = channel();
         let mut desc = TopologyDesc {
@@ -1036,15 +1306,6 @@ impl Topology {
                 desc.servers.push(ServerDesc::unknown(&a, None));
             }
         }
-        if load_balanced {
-            // Topology.Connect in LoadBalanced mode: the first seed as a LoadBalancer, no
-            // monitoring routine.
-            desc.kind = TopologyKind::LoadBalanced;
-            desc.servers.truncate(1);
-            for s in &mut desc.servers {
-                s.kind = ServerKind::LoadBalancer;
-            }
-        }
         let mut t = Topology {
             desc,
             opts,
@@ -1053,9 +1314,275 @@ impl Topology {
             in_flight: HashMap::new(),
             last_check: HashMap::new(),
             cluster_time: None,
+            log,
+            id: crate::mlog::new_object_id(),
+            log_cfg,
+            monitors: HashMap::new(),
+            pool_ids: HashMap::new(),
+            op_log: (String::new(), 0),
         };
+        // topology.New publishes the opening; Connect the first description change and the
+        // servers (pools and monitors).
+        t.log_topology(Level::Debug, "Starting topology monitoring", Vec::new());
+        let empty = "Type: Unknown, Servers: []".to_string();
+        if load_balanced {
+            // Topology.Connect in LoadBalanced mode: the first seed as a LoadBalancer, no
+            // monitoring routine.
+            t.desc.kind = TopologyKind::LoadBalanced;
+            t.desc.servers.truncate(1);
+            let unknown = t.desc.text_lossy();
+            t.log_desc_changed(empty, unknown.clone());
+            let addrs = t.addrs();
+            for a in &addrs {
+                t.log_server_added(a);
+            }
+            for s in &mut t.desc.servers {
+                s.kind = ServerKind::LoadBalancer;
+            }
+            let lb = t.desc.text_lossy();
+            t.log_desc_changed(unknown, lb);
+        } else {
+            let now = t.desc.text_lossy();
+            t.log_desc_changed(empty, now);
+            for a in t.addrs() {
+                t.log_server_added(&a);
+            }
+        }
+        t.log_third_party();
         t.check_due();
         t
+    }
+
+    fn addrs(&self) -> Vec<String> {
+        self.desc.servers.iter().map(|s| s.addr.clone()).collect()
+    }
+
+    /// `logTopologyMessage`.
+    fn log_topology(&self, level: Level, msg: &str, mut kv: Kv) {
+        let l = &self.log.topology;
+        if !l.enabled(level, Component::Topology) {
+            return;
+        }
+        kv.insert(0, ("topologyId", V::S(crate::mlog::hex(&self.id))));
+        l.print(level, Component::Topology, msg, kv);
+    }
+
+    fn log_desc_changed(&self, prev: String, new: String) {
+        self.log_topology(
+            Level::Debug,
+            "Topology description changed",
+            vec![
+                ("previousDescription", V::S(prev)),
+                ("newDescription", V::S(new)),
+            ],
+        );
+    }
+
+    /// `logServerMessage` (the monitor's connection ids).
+    fn log_server(&self, addr: &str, msg: &str, extra: Kv) {
+        let l = &self.log.topology;
+        if !l.enabled(Level::Debug, Component::Topology) {
+            return;
+        }
+        let (host, port) = crate::mlog::host_port(addr);
+        let mut kv: Kv = vec![
+            ("driverConnectionId", V::U(0)),
+            ("serverHost", V::S(host)),
+            ("topologyId", V::S(crate::mlog::hex(&self.id))),
+        ];
+        if let Some(id) = self.monitors.get(addr).and_then(|m| m.server_conn_id) {
+            kv.push(("serverConnectionId", V::I(id)));
+        }
+        if let Some(p) = port {
+            kv.push(("serverPort", V::I(p)));
+        }
+        kv.extend(extra);
+        l.print(Level::Debug, Component::Topology, msg, kv);
+    }
+
+    /// `logPoolMessage`.
+    pub fn log_pool(&self, addr: &str, msg: &str, extra: Kv) {
+        let l = &self.log.topology;
+        if !l.enabled(Level::Debug, Component::Connection) {
+            return;
+        }
+        let mut kv: Kv = Vec::new();
+        let (host, port) = crate::mlog::host_port(addr);
+        kv.push(("serverHost", V::S(host)));
+        kv.extend(extra);
+        if let Some(p) = port {
+            kv.push(("serverPort", V::I(p)));
+        }
+        l.print(Level::Debug, Component::Connection, msg, kv);
+    }
+
+    /// The next `driverConnectionId` of a server's pool.
+    pub fn next_pool_id(&mut self, addr: &str) -> u64 {
+        let n = self.pool_ids.entry(addr.to_string()).or_insert(0);
+        *n += 1;
+        *n
+    }
+
+    /// `ConnectServer`: the pool created, the server's monitoring started, the pool ready.
+    fn log_server_added(&self, addr: &str) {
+        let c = &self.log_cfg;
+        self.log_pool(
+            addr,
+            "Connection pool created",
+            vec![
+                ("maxIdleTimeMS", V::I(c.max_idle_time_ms)),
+                ("minPoolSize", V::U(c.min_pool_size)),
+                ("maxPoolSize", V::U(c.max_pool_size)),
+                ("maxConnecting", V::U(c.max_connecting)),
+            ],
+        );
+        self.log_server(addr, "Starting server monitoring", Vec::new());
+        self.log_pool(addr, "Connection pool ready", Vec::new());
+    }
+
+    /// `logTopologyThirdPartyUsage`: one notice per service among the connection string's
+    /// hosts.
+    fn log_third_party(&self) {
+        const MESSAGES: [&str; 2] = [
+            "You appear to be connected to a CosmosDB cluster. For more information regarding feature compatibility and support please visit https://www.mongodb.com/supportability/cosmosdb",
+            "You appear to be connected to a DocumentDB cluster. For more information regarding feature compatibility and support please visit https://www.mongodb.com/supportability/documentdb",
+        ];
+        const SUFFIXES: [(&str, usize); 3] = [
+            (".cosmos.azure.com", 0),
+            (".docdb.amazonaws.com", 1),
+            (".docdb-elastic.amazonaws.com", 1),
+        ];
+        if !self.log.topology.enabled(Level::Info, Component::Topology) {
+            return;
+        }
+        let mut seen = [false; 2];
+        for raw in &self.log_cfg.raw_hosts {
+            let host = gonet::dial::split_host_port(raw).map_or_else(|_| raw.clone(), |(h, _)| h);
+            for (suffix, env) in SUFFIXES {
+                if !host.ends_with(suffix) {
+                    continue;
+                }
+                if seen[env] {
+                    break;
+                }
+                seen[env] = true;
+                self.log_topology(Level::Info, MESSAGES[env], Vec::new());
+            }
+        }
+    }
+
+    /// `Topology.String()`: the kind and every server's state.
+    fn state_text(&self) -> String {
+        let mut servers = String::new();
+        for s in &self.desc.servers {
+            servers.push_str("{ ");
+            servers.push_str(&s.state_text());
+            servers.push_str(" }, ");
+        }
+        format!("Type: {}, Servers: [{servers}]", self.desc.kind.name())
+    }
+
+    /// `logServerSelection` for the running operation.
+    fn log_selection(&self, level: Level, msg: &str, extra: Kv) {
+        let l = &self.log.topology;
+        if !l.enabled(level, Component::ServerSelection) {
+            return;
+        }
+        let mut kv: Kv = vec![
+            ("selector", V::S(String::new())),
+            ("operation", V::S(self.op_log.0.clone())),
+            ("topologyDescription", V::S(self.state_text())),
+            ("operationId", V::I(i64::from(self.op_log.1))),
+        ];
+        kv.extend(extra);
+        l.print(level, Component::ServerSelection, msg, kv);
+    }
+
+    /// `Server selection failed` with Go's error text.
+    pub fn log_selection_failed(&self, failure: &str) {
+        self.log_selection(
+            Level::Debug,
+            "Server selection failed",
+            vec![("failure", V::S(failure.to_string()))],
+        );
+    }
+
+    fn log_selection_succeeded(&self, addr: &str) {
+        let (host, port) = crate::mlog::host_port(addr);
+        self.log_selection(
+            Level::Debug,
+            "Server selection succeeded",
+            vec![("serverHost", V::S(host)), ("serverPort", V::I(port.unwrap_or(0)))],
+        );
+    }
+
+    /// Apply a server description, with Go's log messages: the description change, servers
+    /// removed (monitoring stopped) and added (pool and monitor).
+    fn apply_logged(&mut self, d: ServerDesc) {
+        let prev = self.desc.clone();
+        self.desc.apply(d);
+        for s in &prev.servers {
+            if self.desc.find(&s.addr).is_none() {
+                self.monitors.remove(&s.addr);
+                self.log_server_closed(&s.addr);
+            }
+        }
+        for s in self.addrs() {
+            if prev.find(&s).is_none() {
+                self.log_server_added(&s);
+            }
+        }
+        if !topo_equal(&prev, &self.desc) {
+            let new = self.desc.text_lossy();
+            self.log_desc_changed(prev.text_lossy(), new);
+        }
+    }
+
+    /// `publishServerClosedEvent`.
+    fn log_server_closed(&self, addr: &str) {
+        let (host, port) = crate::mlog::host_port(addr);
+        self.log_topology(
+            Level::Debug,
+            "Stopped server monitoring",
+            vec![("serverHost", V::S(host)), ("serverPort", V::I(port.unwrap_or(0)))],
+        );
+    }
+
+    /// `Topology.Disconnect` after the client closed its connections: per server the
+    /// awaited heartbeat cancelled, the idle connections closed, the pool closed, the
+    /// monitoring stopped; then the topology's monitoring.
+    pub fn close(&mut self, idle: &[(String, u64)]) {
+        for addr in self.addrs() {
+            if let Some((start, conn)) = self.monitors.get(&addr).and_then(|m| m.awaited.clone()) {
+                let t = format!(
+                    "connection({conn}) incomplete read of message header: context canceled"
+                );
+                self.log_server(
+                    &addr,
+                    "Server heartbeat failed",
+                    vec![
+                        ("awaited", V::B(true)),
+                        ("durationMS", V::I(crate::mlog::millis(start.elapsed()))),
+                        ("failure", V::S(format!(" {t}: {t}"))),
+                    ],
+                );
+            }
+            for (a, id) in idle {
+                if *a == addr {
+                    self.log_pool(
+                        &addr,
+                        "Connection closed",
+                        vec![
+                            ("driverConnectionId", V::U(*id)),
+                            ("reason", "Connection pool was closed".into()),
+                        ],
+                    );
+                }
+            }
+            self.log_pool(&addr, "Connection pool closed", Vec::new());
+            self.log_server_closed(&addr);
+        }
+        self.log_topology(Level::Debug, "Stopped topology monitoring", Vec::new());
     }
 
     /// Advance the cluster clock.
@@ -1098,6 +1625,14 @@ impl Topology {
                 self.last_check.insert(addr.clone(), (now, now));
             }
             self.in_flight.insert(addr.clone(), now);
+            // An awaited hello is already outstanding on a streaming monitor.
+            if self.monitors.get(&addr).is_none_or(|m| m.awaited.is_none()) {
+                self.log_server(
+                    &addr,
+                    "Server heartbeat started",
+                    vec![("awaited", V::B(false))],
+                );
+            }
             let tx = self.tx.clone();
             let opts = self.opts.clone();
             std::thread::spawn(move || {
@@ -1107,11 +1642,67 @@ impl Topology {
         next
     }
 
-    fn apply_result(&mut self, (d, ct): CheckResult) {
-        self.in_flight.remove(&d.addr);
-        self.advance_cluster_time(ct.as_ref());
+    fn apply_result(&mut self, r: CheckResult) {
+        let d = r.desc;
+        let started = self.in_flight.remove(&d.addr);
+        self.advance_cluster_time(r.cluster_time.as_ref());
+        let mon = self.monitors.entry(d.addr.clone()).or_default().clone();
+        let (awaited, since) = match &mon.awaited {
+            Some((t, _)) => (true, *t),
+            None => (false, started.unwrap_or_else(Instant::now)),
+        };
+        let duration = V::I(crate::mlog::millis(since.elapsed()));
+        if r.ok {
+            if let Some(m) = self.monitors.get_mut(&d.addr) {
+                m.server_conn_id = r.server_conn_id.or(m.server_conn_id);
+            }
+            if self.log.topology.enabled(Level::Debug, Component::Topology) {
+                self.log_server(
+                    &d.addr,
+                    "Server heartbeat succeeded",
+                    vec![
+                        ("awaited", V::B(awaited)),
+                        ("durationMS", duration),
+                        ("reply", V::S(d.log_reply())),
+                    ],
+                );
+            }
+        } else {
+            let failure = match &d.last_error {
+                Some(LastError::Go(t) | LastError::Abort(t)) => t.clone(),
+                None => String::new(),
+            };
+            self.log_server(
+                &d.addr,
+                "Server heartbeat failed",
+                vec![
+                    ("awaited", V::B(awaited)),
+                    ("durationMS", duration),
+                    ("failure", V::S(failure)),
+                ],
+            );
+            if let Some(m) = self.monitors.get_mut(&d.addr) {
+                m.awaited = None;
+                m.server_conn_id = None;
+            }
+        }
+        let addr = d.addr.clone();
+        let streamable = r.ok
+            && self.log_cfg.streaming
+            && d.kind != ServerKind::Unknown
+            && d.topology_version.is_some();
         let before: Vec<String> = self.desc.servers.iter().map(|s| s.addr.clone()).collect();
-        self.desc.apply(d);
+        self.apply_logged(d);
+        // The monitor's next check is an awaited hello on the same connection.
+        if streamable && self.desc.find(&addr).is_some() {
+            let conn = r.conn_id.clone().or(mon.awaited.map(|a| a.1)).unwrap_or_default();
+            if let Some(m) = self.monitors.get_mut(&addr) {
+                m.awaited = Some((Instant::now(), conn));
+            }
+            self.log_server(&addr, "Server heartbeat started", vec![("awaited", V::B(true))]);
+        } else if let Some(m) = self.monitors.get_mut(&addr) {
+            m.awaited = None;
+        }
         // Servers the state machine added are checked at once (Topology.addServer).
         if self
             .desc
@@ -1134,13 +1725,19 @@ impl Topology {
     /// the selected server's description, or Go's error.
     pub fn select(&mut self, sel: &Selector, timeout: Duration) -> Result<ServerDesc> {
         // selectServerFromDescription: the load balancer is always selectable.
+        self.log_selection(Level::Debug, "Server selection started", Vec::new());
         if self.desc.kind == TopologyKind::LoadBalanced
             && let Some(lb) = self.desc.servers.first()
         {
-            return Ok(lb.clone());
+            let lb = lb.clone();
+            self.log_selection_succeeded(&lb.addr);
+            return Ok(lb);
         }
-        let deadline = (!timeout.is_zero()).then(|| Instant::now() + timeout);
+        let start = Instant::now();
+        let deadline = (!timeout.is_zero()).then(|| start + timeout);
         self.drain();
+        // Go logs the wait on its first pass and on every description update after it.
+        let mut fresh = true;
         loop {
             if let Some(e) = &self.desc.compatibility_err {
                 return Err(Error::Go(e.clone()));
@@ -1154,7 +1751,18 @@ impl Topology {
                     Err(u) => u,
                 })?;
             if !suitable.is_empty() {
-                return Ok(pick(&suitable).clone());
+                let s = pick(&suitable).clone();
+                self.log_selection_succeeded(&s.addr);
+                return Ok(s);
+            }
+            if fresh {
+                fresh = false;
+                let remaining = timeout.as_millis() as i64 - start.elapsed().as_millis() as i64;
+                self.log_selection(
+                    Level::Info,
+                    "Waiting for suitable server to become available",
+                    vec![("remainingTimeMS", V::I(remaining))],
+                );
             }
             // A check ended in another crate's Unsupported answer or a recorded Go crash:
             // passed on at once.
@@ -1191,6 +1799,7 @@ impl Topology {
                     self.apply_result(r);
                     self.drain();
                     self.check_due();
+                    fresh = true;
                 }
                 Err(_) => {
                     self.check_due();
@@ -1233,7 +1842,7 @@ impl Topology {
         let mut d = ServerDesc::unknown(addr, Some(err));
         d.topology_version = tv;
         d.canonical_addr = String::new();
-        self.desc.apply(d);
+        self.apply_logged(d);
     }
 }
 

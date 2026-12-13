@@ -16,7 +16,8 @@
 //!
 //! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()` (the
 //! 16-hex-digit `randIDForProcess` inside a `requestID` is random per process, as in Go), and
-//! `Unsupported(reason)` means the caller must fall back to the Go original.
+//! `Unsupported(first_line)` is a recorded Go crash (ADR-024: the front door prints Go's
+//! first panic line and exits 2); nothing declines to Go.
 
 #![forbid(unsafe_code)]
 

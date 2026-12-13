@@ -11,6 +11,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/k1LoW/tbls/config"
@@ -34,6 +35,25 @@ type Rec struct {
 	L   int    `json:"l"`
 	E   string `json:"e,omitempty"`
 	P   string `json:"p,omitempty"` // panic
+	N   string `json:"n,omitempty"` // fnv64 of the output with pointers normalized, when it differs
+	NL  int    `json:"nl,omitempty"`
+	NE  string `json:"ne,omitempty"` // the error with pointers normalized, when it differs
+}
+
+// Go 1.26+ randomizes heap addresses (every run prints other pointers) and dict.Dict prints
+// its sync.Map internals with a random seed: both are replaced by the fixed placeholder the
+// port prints (crates/gotemplate, output-rs), so the rest of the output can be compared.
+var syncMapRe = regexp.MustCompile(`\{\{\} \{\{\{\} \d+\} \{\d+ \d+\} \{\[\] \{\} 0x[0-9a-f]+\} 0x[0-9a-f]+ 0x[0-9a-f]+ \d+\}\}`)
+var ptrRe = regexp.MustCompile(`\b(0x[0-9a-f]{10,12}|2[0-9a-f]{11})\b`)
+
+func normalize(b []byte) []byte {
+	b = syncMapRe.ReplaceAll(b, []byte("0xc000010000"))
+	return ptrRe.ReplaceAllFunc(b, func(m []byte) []byte {
+		if bytes.HasPrefix(m, []byte("0x")) {
+			return []byte("0xc000010000")
+		}
+		return []byte("c000010000") // %x of a pointer
+	})
 }
 
 func fnvHex(b []byte) string {
@@ -171,6 +191,13 @@ func main() {
 			}
 			if err != nil {
 				r.E = err.Error()
+				if ne := string(normalize([]byte(r.E))); ne != r.E {
+					r.NE = ne
+				}
+			}
+			if nb := normalize(out); !bytes.Equal(nb, out) {
+				r.N = fnvHex(nb)
+				r.NL = len(nb)
 			}
 			enc.Encode(r)
 			n++

@@ -68,8 +68,9 @@ fn utc_rfc3339(secs: i64) -> String {
     )
 }
 
-/// Whether the local zone can be formatted (checked once before logging starts, so a zone
-/// the port cannot read declines instead of printing a wrong offset).
+/// Whether the local zone can be formatted from the system zone files (checked once before
+/// logging starts; when not, the drivers format log-line times with `tbls_expr::gotime`,
+/// Go's embedded tzdata, instead of printing a wrong offset).
 #[cfg(feature = "gohttp")]
 pub fn local_zone_supported() -> bool {
     gohttp::gotime::format_local_rfc3339(0).is_ok()

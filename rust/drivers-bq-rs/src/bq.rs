@@ -21,7 +21,8 @@ pub struct Options {
     pub ctx: Option<gcpauth::Ctx>,
     /// Sleep between retries (default `std::thread::sleep`).
     pub sleeper: Option<Sleeper>,
-    /// Give up (Unsupported) after this many attempts of one call; Go never gives up.
+    /// Stop with the last error after this many attempts of one call (tests only; Go
+    /// retries until the context ends, tbls' never does).
     pub max_attempts: Option<usize>,
 }
 

@@ -15,7 +15,8 @@
 //! ```
 //!
 //! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the text tbls prints, and
-//! `Unsupported(reason)` means Go's behavior is not reproduced (the caller declines).
+//! `Unsupported(first_line)` is a recorded Go crash (ADR-024: the front door prints Go's
+//! first panic line and exits 2); nothing declines to Go.
 
 #![forbid(unsafe_code)]
 

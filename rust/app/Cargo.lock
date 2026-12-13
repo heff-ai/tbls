@@ -836,6 +836,7 @@ dependencies = [
  "gohttp",
  "gojson",
  "gonet",
+ "gostdio",
  "gosys",
  "hmac 0.12.1",
  "md-5 0.10.6",

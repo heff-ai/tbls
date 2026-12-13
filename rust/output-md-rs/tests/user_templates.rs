@@ -3,7 +3,13 @@
 //! `output/dot`, `output/plantuml` and `output/mermaid` with `templates:` pointing at them,
 //! over 14 schemas, against this crate and output-rs (on `crates/gotemplate`): the same
 //! output (partial output before an error included) and the same error text. A Go panic
-//! (`template.Must` on a parse error) must be declined.
+//! (`template.Must` on a parse error) must be `Unsupported` carrying Go's crash (D7).
+//!
+//! Go 1.26+ randomizes heap addresses, so a printed pointer differs in every Go run, and a
+//! `dict.Dict` prints its `sync.Map` internals with a random seed (class G). The port prints
+//! the fixed placeholder `0xc000010000` (`c000010000` for `%x`) instead; the generator records
+//! the hash and length of Go's output (`n`, `nl`) and Go's error (`ne`) with those parts
+//! replaced by the same placeholder, and such a case must match them.
 
 mod common;
 
@@ -45,7 +51,7 @@ fn user_templates_match_go() {
     }
     let mut schemas: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let mut modify_errors = 0;
-    let (mut cases, mut identical, mut declined, mut panics_declined) = (0, 0, 0, 0);
+    let (mut cases, mut identical, mut declined, mut panics) = (0, 0, 0, 0);
     let mut addresses = 0;
     let mut declines: BTreeMap<String, usize> = BTreeMap::new();
     let mut mismatches = Vec::new();
@@ -128,7 +134,7 @@ fn user_templates_match_go() {
         let go_panicked = r["p"].as_str().is_some_and(|p| !p.is_empty());
         if let Err(Error::Unsupported(u)) = &res {
             if go_panicked {
-                panics_declined += 1;
+                panics += 1;
             } else {
                 declined += 1;
                 *declines.entry(u.clone()).or_default() += 1;
@@ -141,17 +147,18 @@ fn user_templates_match_go() {
             Some(h) => h == fnv64(&out),
             None => r["o"].as_str().unwrap_or_default().as_bytes() == out.as_slice(),
         } && r["l"].as_u64() == Some(out.len() as u64);
-        // Go printed a pointer (`0xc000...`, different in every Go run, so the recorded
-        // hash cannot match): the port prints a fixed placeholder of the same width
-        // (crates/gotemplate). Same length and error: the same output up to the address.
-        let address = !same_out
-            && String::from_utf8_lossy(&out).contains("0xc000010000")
-            && r["l"].as_u64() == Some(out.len() as u64);
+        // Go printed a pointer or a `sync.Map`: compare with Go's normalized output/error.
+        let norm_out = match r["n"].as_str() {
+            Some(n) => n == fnv64(&out) && r["nl"].as_u64() == Some(out.len() as u64),
+            None => same_out,
+        };
+        let norm_err = r["ne"].as_str().map(String::from).or_else(|| want_err.clone());
+        let normalized = r.get("n").is_some() || r.get("ne").is_some();
         if !go_panicked && same_out && got_err == want_err {
             identical += 1;
-        } else if !go_panicked && address && got_err == want_err {
+        } else if !go_panicked && normalized && norm_out && got_err == norm_err {
             addresses += 1;
-        } else if mismatches.len() < 30 {
+        } else if mismatches.len() < 100000 {
             mismatches.push(format!(
                 "{kind} t{ti} {sname}: template {:?}\n  go:   o={:?} e={want_err:?} panic={:?}\n  rust: o={:?} e={got_err:?}",
                 templates[ti]["t"].as_str().unwrap_or_default(),
@@ -161,15 +168,16 @@ fn user_templates_match_go() {
             ));
         }
     }
-    let mismatched = cases - identical - addresses - declined - panics_declined - modify_errors;
+    let mismatched = cases - identical - addresses - declined - panics - modify_errors;
     eprintln!(
-        "cases {cases}: identical {identical}, identical up to Go's pointer addresses {addresses}, declined {declined} (+ {panics_declined} Go panics declined), schema ModifySchema errors {modify_errors}, mismatched {mismatched}"
+        "cases {cases}: identical {identical}, identical up to Go's random addresses {addresses}, Go panics (D7) {panics}, Unsupported without a Go panic {declined}, schema ModifySchema errors {modify_errors}, mismatched {mismatched}"
     );
     for (u, n) in &declines {
-        eprintln!("DECLINED {n} {u}");
+        eprintln!("UNSUPPORTED {n} {u}");
     }
     for m in &mismatches {
         eprintln!("MISMATCH {m}");
     }
     assert_eq!(mismatched, 0);
+    assert_eq!(declined, 0);
 }

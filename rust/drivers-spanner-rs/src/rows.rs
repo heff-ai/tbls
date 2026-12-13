@@ -23,7 +23,7 @@ pub struct Decoder {
     chunked: bool,
 }
 
-/// A decoding failure: a Spanner error Go returns, or a decline.
+/// A decoding failure: a Spanner error Go returns, or another error (a recorded Go crash).
 #[derive(Debug)]
 pub enum DecodeError {
     Spanner(SpannerError),

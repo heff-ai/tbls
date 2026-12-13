@@ -718,7 +718,10 @@ fn rsa_key(der: &[u8]) -> Result<Option<Vec<u8>>> {
             extra.push(prime.magnitude);
         }
     }
-    use num_bigint::BigUint;
+    use num_bigint_dig::{BigUint, ModInverse};
+    let modinv = |a: &BigUint, m: &BigUint| -> Option<BigUint> {
+        a.mod_inverse(m).and_then(|x| x.to_biguint())
+    };
     let big = |b: &[u8]| BigUint::from_bytes_be(b);
     let one = BigUint::from(1u8);
     let (bn, bd, bp, bq) = (big(&n.magnitude), big(&d.magnitude), big(&p.magnitude), big(&q.magnitude));
@@ -732,14 +735,14 @@ fn rsa_key(der: &[u8]) -> Result<Option<Vec<u8>>> {
         if bp <= one || bq <= one || primes.iter().any(|x| *x <= one) {
             return Ok(None);
         }
-        let Some(qinv) = bq.modinv(&bp) else {
+        let Some(qinv) = modinv(&bq, &bp) else {
             return Ok(None);
         };
         let mut r = &bp * &bq;
         let mut extra_der = Vec::new();
         for prime in primes {
             // crypto/rsa: prime factors are not relatively prime
-            let Some(coeff) = (&r % &prime).modinv(&prime) else {
+            let Some(coeff) = modinv(&(&r % &prime), &prime) else {
                 return Ok(None);
             };
             let exp = &bd % (&prime - &one);
@@ -778,7 +781,7 @@ fn rsa_key(der: &[u8]) -> Result<Option<Vec<u8>>> {
             if bn <= one || bp <= two || bq <= two || bd >= bn {
                 return Ok(None);
             }
-            if !bp.bit(0) {
+            if p.magnitude.last().is_none_or(|b| b & 1 == 0) {
                 return Ok(None);
             }
             let dp = &bd % (&bp - &one);

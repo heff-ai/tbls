@@ -526,13 +526,18 @@ pub fn spanner_direct_path(ctx: &Ctx) -> (bool, Option<&'static str>) {
     let v = ctx.env.get("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS");
     let enabled = !v.is_empty() && parse_bool(&v) == Some(true);
     // isDirectPathXdsOverInterconnectUsed: the variable when it parses, else the endpoint
-    // (spanner.googleapis.com has no `-interconnect.` infix or `force-xds`).
+    // (`spanner.<universe>:443`; the mTLS one only in googleapis.com) with the `-direct.`
+    // infix or `force-xds`.
+    let universe = client_universe(ctx);
     let interconnect = ctx
         .env
         .lookup("GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT")
         .and_then(|v| parse_bool(&v))
-        .unwrap_or(false);
-    let gdu = client_universe(ctx) == "googleapis.com";
+        .unwrap_or_else(|| {
+            let ep = format!("spanner.{universe}:443");
+            ep.contains("-direct.") || ep.contains("force-xds")
+        });
+    let gdu = universe == "googleapis.com";
     // isDirectPathEnabled (the endpoint is spanner.<googleapis.com>:443 whenever the
     // universe is the default one).
     let dp_enabled = enabled && gdu && !env_true(ctx, "GOOGLE_CLOUD_DISABLE_DIRECT_PATH");
@@ -899,6 +904,27 @@ mod direct_path_tests {
                 ("GOOGLE_CLOUD_UNIVERSE_DOMAIN", "example.com"),
             ])),
             (false, Some(DIRECTPATH_INTERCONNECT_UNIVERSE))
+        );
+        // Without the variable, an endpoint with the `-direct.` infix (here from the
+        // universe) counts as Interconnect, as in grpctransport.
+        assert_eq!(
+            spanner_direct_path(&ctx(&[
+                ("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS", "true"),
+                ("GOOGLE_CLOUD_UNIVERSE_DOMAIN", "corp-direct.example"),
+            ])),
+            (false, Some(DIRECTPATH_INTERCONNECT_UNIVERSE))
+        );
+        // An unparsable variable falls back to the endpoint check.
+        assert_eq!(
+            spanner_direct_path(&ctx(&[
+                ("GOOGLE_SPANNER_ENABLE_DIRECT_ACCESS", "true"),
+                (
+                    "GOOGLE_CLOUD_ENABLE_DIRECT_PATH_XDS_OVER_INTERCONNECT",
+                    "maybe"
+                ),
+                ("GOOGLE_CLOUD_UNIVERSE_DOMAIN", "example.com"),
+            ])),
+            (false, Some(DIRECTPATH_NOT_ENABLED))
         );
     }
 

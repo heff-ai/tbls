@@ -18,8 +18,9 @@
 //! # Ok::<(), schema_rs::Error>(())
 //! ```
 //!
-//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`, and
-//! `Unsupported(reason)` means the caller must fall back to the Go original.
+//! Errors are [`schema_rs::Error`]: `Go(msg)` is exactly the Go `err.Error()`;
+//! `Unsupported(..)` only carries a Go crash recorded with `godiag` (first line, exit 2) or
+//! another crate's `Unsupported` answer passed on unchanged.
 
 #![forbid(unsafe_code)]
 
@@ -33,6 +34,7 @@ pub mod goasn1;
 pub mod gob64;
 pub mod gonorm;
 pub mod gostr;
+pub mod mlog;
 mod mongodb;
 pub mod ocsp;
 pub mod options;

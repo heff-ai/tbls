@@ -39,6 +39,9 @@ gcpauth = { path = "../crates/gcpauth" }
 aes = { version = "0.9", default-features = false }
 des = { version = "0.9", default-features = false }
 crypto-bigint = { version = "0.7", default-features = false, features = ["alloc"] }
+# Multi-prime RSA client keys (CRT values recomputed as Go does): the big-integer crate the
+# rsa crate in gohttp's tree already uses (pure Rust).
+num-bigint-dig = { version = "0.8", default-features = false, features = ["std", "u64_digit"] }
 p256 = { version = "0.14", default-features = false, features = ["arithmetic", "std"] }
 p384 = { version = "0.14", default-features = false, features = ["arithmetic", "std"] }
 p521 = { version = "0.14", default-features = false, features = ["arithmetic", "std"] }
@@ -50,6 +53,8 @@ ruzstd = { version = "0.9", default-features = false, features = ["std", "hash"]
 # and read preference modes; strconv.Quote with Go's IsPrint tables.
 datasource-rs = { path = "../datasource-rs" }
 gojson = { path = "../crates/gojson" }
+# mongo-go-driver logging to stdout/stderr with Go's os.File write semantics (src/mlog.rs).
+gostdio = { path = "../crates/gostdio" }
 # SASLprep's NFKC step (src/saslprep.rs); pure Rust.
 unicode-normalization = "0.1"
 # The Azure identity provider's JSON reply (MONGODB-OIDC).

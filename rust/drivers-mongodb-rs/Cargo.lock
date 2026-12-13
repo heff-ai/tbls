@@ -426,10 +426,12 @@ dependencies = [
  "gohttp",
  "gojson",
  "gonet",
+ "gostdio",
  "gosys",
  "hmac 0.12.1",
  "md-5",
  "miniz_oxide",
+ "num-bigint-dig",
  "p256",
  "p384",
  "p521",
@@ -1032,6 +1034,7 @@ dependencies = [
  "num-iter",
  "num-traits",
  "rand",
+ "serde",
  "smallvec",
  "zeroize",
 ]
@@ -1285,6 +1288,7 @@ version = "0.8.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e058c7de0b26af77780c769414d6257830bb240f3c38477dbc2c16e5f54d6d4c"
 dependencies = [
+ "libc",
  "rand_chacha",
  "rand_core 0.6.4",
 ]
