@@ -177,3 +177,16 @@ fn direct_path_as_go() {
     assert!(go.contains("could not find VirtualHost for \"spanner.googleapis.com\""), "{go}");
     assert!(rs.contains("could not find VirtualHost for \"spanner.googleapis.com\""), "{rs}");
 }
+
+#[test]
+fn dbg_resolve() {
+    let Ok(bin) = std::env::var("SPANNER_DP_PROBE") else { return };
+    let p = start(&bin, &["-scenario", "agg", "-target", "spanner.googleapis.com"]);
+    let mut roots = gohttp::x509::CertPool::new();
+    roots.append_certs_from_pem(&std::fs::read(p.get("ca")).unwrap());
+    let s = gcpauth::xds::Settings { td_target: format!("dns:///{}", p.get("td")), metadata_base: p.get("metadata"), roots: Some(roots) };
+    let plan = gcpauth::DirectPathPlan { target: "spanner.googleapis.com".into(), authority: "spanner.googleapis.com".into(), force_xds: false };
+    let t0 = Instant::now();
+    let r = gcpauth::xds::resolve(&plan, &s, None, Some(Instant::now() + Duration::from_secs(5)));
+    eprintln!("{:?} {:?}", t0.elapsed(), r.as_ref().map(|c| c.priorities(&c.route("/google.spanner.v1.Spanner/CreateSession", &[]).unwrap())));
+}

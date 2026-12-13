@@ -370,6 +370,9 @@ pub(super) struct LegacyConn<S: Socket> {
     hs_done: bool,
     /// The version the ServerHello selected.
     sh_version: Option<u16>,
+    /// `KeyLogWriter` and the ClientHello random it is given.
+    key_log: Option<super::KeyLogWriter>,
+    client_random: Vec<u8>,
 }
 
 impl<S: Socket> LegacyConn<S> {
@@ -379,6 +382,11 @@ impl<S: Socket> LegacyConn<S> {
 
     fn write_out(&mut self) -> Result<()> {
         let out = self.tls.take_output();
+        if self.client_random.is_empty() {
+            // The first record is the ClientHello: header (5), type and length (4), version
+            // (2), then the random.
+            self.client_random = out.get(11..43).unwrap_or_default().to_vec();
+        }
         if !out.is_empty() {
             if let Err(e) = self.rec.sock.write_all(&out) {
                 return Err(net_op_error(&self.rec.sock, "write", &e));
@@ -528,7 +536,33 @@ impl<S: Socket> LegacyConn<S> {
             }
             self.read_one(false)?;
         }
+        self.log_keys();
         Ok(())
+    }
+
+    /// `KeyLogWriter` entries of the completed handshake (crypto/tls writes them while it
+    /// derives the secrets; every one is known once the handshake is complete).
+    fn log_keys(&self) {
+        let Some(w) = &self.key_log else { return };
+        let cr = &self.client_random;
+        if let Some(ms) = self
+            .tls
+            .tls12_main_secret()
+            .or_else(|| self.tls.legacy_main_secret())
+        {
+            w.log("CLIENT_RANDOM", cr, ms);
+        } else if let Some(s) = self.tls.tls13_secrets() {
+            for (label, secret) in [
+                ("CLIENT_HANDSHAKE_TRAFFIC_SECRET", s.client_handshake_traffic_secret()),
+                ("SERVER_HANDSHAKE_TRAFFIC_SECRET", s.server_handshake_traffic_secret()),
+                ("CLIENT_TRAFFIC_SECRET_0", s.client_application_traffic_secret()),
+                ("SERVER_TRAFFIC_SECRET_0", s.server_application_traffic_secret()),
+            ] {
+                if let Some(secret) = secret {
+                    w.log(label, cr, secret);
+                }
+            }
+        }
     }
 
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
@@ -643,6 +677,17 @@ impl<S: Socket> Conn<S> {
         match &self.engine {
             Engine::Rustls(c) => c.version(),
             Engine::Legacy(c) => c.have_vers().unwrap_or(0),
+        }
+    }
+
+    /// `ConnectionState().CipherSuite` (0 before the handshake).
+    pub fn cipher_suite(&self) -> u16 {
+        match &self.engine {
+            Engine::Rustls(c) => c
+                .tls
+                .negotiated_cipher_suite()
+                .map_or(0, |s| u16::from(s.suite())),
+            Engine::Legacy(c) => c.tls.cipher_suite().unwrap_or(0),
         }
     }
 
@@ -849,6 +894,8 @@ pub(super) fn client_detailed<S: Socket>(
         hs: Vec::new(),
         hs_done: false,
         sh_version: None,
+        key_log: cfg.key_log_writer.clone(),
+        client_random: Vec::new(),
     };
     if let Some(d) = deadline {
         let left = d.saturating_duration_since(Instant::now());
