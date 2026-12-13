@@ -1092,14 +1092,20 @@ decision under the standing rules: deterministic behaviour, user-facing function
   Go is a race (the `DescribeEndpoints` request can reach the server before or after the
   request that started it, and whether a request made while it is still in flight uses its
   result depends on timing). The port's sequence is the one Go produces when the discovery
-  finishes before the next request. Proof: `drivers-dynamo-rs/tests/aws.rs`, 10
+  finishes before the next request. A discovery started by the last operation also completes
+  in the port, where Go may exit first (its request and the SDK `WARN` line about its reply can
+  then be missing in Go; stdout, files and exit code are unaffected). Proof: `drivers-dynamo-rs/tests/aws.rs`, 10
   `endpoint_discovery_*` cases (routed through the discovered host, host with port, other
   partition, expired, first valid of several, empty, `DescribeEndpoints` error / no route,
   shared-config switch, `auto`), compared byte for byte (requests incl. SigV4, output, warnings)
   with Go probe runs; the case scripts delay the first `ListTables` reply so that Go's
   goroutine finishes first, and the recorded run is one whose arrival order is Go's invocation
   order (Go needed 1 to 3 runs per case; in 6 unselected runs per case Go's routing was the same
-  every time and only the arrival order of `DescribeEndpoints` varied).
+  every time and only the arrival order of `DescribeEndpoints` varied). Front door
+  (`drivers-dynamo-rs/tests/frontdoor/run.py --only endpoint_discovery_*`, Go `./tbls` vs
+  `rust/app`, 130 steps on the real clock): stdout, files and exit codes identical except the
+  known `out-xlsx` deviations every case has; the remaining differences are only the arrival
+  order of requests and, in `endpoint_discovery_enabled`, the trailing discovery above.
 - Idle-connection log lines (`crates/gohttp/src/http.rs` `log_unsolicited`): when bytes follow
   a response on a keep-alive connection, Go's `persistConn.readLoop` peeks into its 4096-byte
   buffer and logs `Unsolicited response received on idle HTTP channel starting with "<bytes>";
