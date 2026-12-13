@@ -623,6 +623,16 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   exposes the master secret (key-log hook). Always Encrypted decrypt errors use Go's texts.
 - P3 verifier (2026-12-13): output-gviz-rs draws PNG/JPG ER diagrams above usvg's 1,000,000-node limit in parts (same pixels) and writes Go's 0x0 JPEG / empty PNG for an empty page (`pad=0` template) instead of failing; ledger "P3 verifier". Cross-package P3 items (`note_non_nil_slices` calls in cmd-rs/datasource-rs) still open.
 
+- G2 (2026-12-13, ADR-031): gohttp retries a TLS handshake that a server refused for lack of a
+  shared cipher suite with tlskit and Go's ClientHello (`tls::client_redial`; `dial`, HTTP
+  transport and drivers-mssql-rs re-dial; certificate/host/auth failures never retried);
+  vendored `rust/vendor/tlskit` sends client certificates over TLS 1.0/1.1; `tls::KeyLogWriter`
+  gives mssql EPA `tls-unique` over gohttp; ML-DSA client keys. Proof: `tests/tls_fallback.rs`
+  182/182 vs Go (live, probe `tests/probes/tlsfallback.go.txt`), `tests/mldsa_keypair.rs`
+  14/14, lib/pq TLS 1.0/1.1 client certificates 20/20, mssql `g2-*` 8/8 (`cbt match`). Still
+  to wire by their owners (one call each, ledger G2): lib/pq, MySQL, MongoDB, Spanner gRPC, S2A
+  re-dial; `SignHash::Md5Sha1` for remote RSA keys over TLS 1.0/1.1 (with gcpauth's match).
+
 ## Open questions for the user
 
 See "Open questions" in [MAP.md](MAP.md): defaults taken overnight (ADR-002/003/004/006/008),

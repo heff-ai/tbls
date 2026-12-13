@@ -149,7 +149,12 @@ bridged units, ADR-002) is not an exception.
    build scripts, `links =`, `cc`/`bindgen`/`*-sys` crates) before adopting it.
 4. No exception needed (2026-12-13, ADR-030): `tlskit` 0.1.0 (Apache-2.0) in `crates/gohttp`
    for TLS 1.0/1.1 and TLS 1.2 CBC: pure Rust, no dependencies, no build script, `no_std`,
-   `unsafe` forbidden. Listed here because it is a new TLS dependency (pinned `=0.1.0`).
+   `unsafe` forbidden. Listed here because it is a new TLS dependency. Since G2 (ADR-031) it is
+   vendored with a narrow patch in `rust/vendor/tlskit` (`vendor/PATCHES.md`); also used by
+   `drivers-mssql-rs` for the EPA `tls-unique` PRF.
+5. No exception needed (2026-12-13, G2): `ml-dsa` 0.1.3 (RustCrypto, Apache-2.0 OR MIT) in
+   `crates/gohttp` for ML-DSA client keys; its tree is RustCrypto crates only (no `*-sys`, no
+   build script beyond `autocfg` of `num-traits`).
 
 ## ADR-012: Review of the graphviz-pure diagrams (ADR-009 acceptance)
 Status: accepted (2026-12-10); the re-recording it allows happens when the ER renderer is wired
@@ -1277,7 +1282,7 @@ as approved deviations (D15), like the ER images of ADR-013.
    read-only (D10).
 
 ## ADR-030: TLS 1.0/1.1 and TLS 1.2 CBC through tlskit, only where the configuration permits TLS 1.0/1.1
-Status: implemented (2026-12-13); two remaining gaps await the user's decision (below)
+Status: implemented (2026-12-13); both remaining gaps closed by ADR-031 (G2, 2026-12-13)
 Context: Go 1.27.3 connects with TLS 1.0/1.1 or a TLS 1.2 CBC suite when the server offers
 nothing better. It offers TLS 1.0/1.1 only when `MinVersion` is lowered (go-mssqldb `tlsmin`,
 lib/pq `ssl_min_protocol_version` / `ssl_max_protocol_version`, S2A), and its four ECDHE CBC
@@ -1297,13 +1302,15 @@ Decision:
   tlskit's `sigverify` / ed25519-dalek. Every other configuration stays on rustls.
 - go-mssqldb `tlsmin=1.0|1.1` with `InsecureSkipVerify` goes through gohttp too.
 - A TLS 1.0/1.1 server asking for a client certificate that the configuration has: refused
-  (`Error::Unsupported`), never answered without it.
+  (`Error::Unsupported`), never answered without it. Superseded by ADR-031 point 2 (G2): the
+  vendored tlskit sends it.
 Consequences: proved against Go (`crypto/tls` matrix 130/133, lib/pq front door 27/30, SQL
 Server 2019 TLS 1.0 front door 13/13; the differences are exactly the gaps below). Not at parity,
 for the user to decide:
 1. Default configuration against a TLS 1.2 server with only CBC suites (rustls path): accept,
    route all configurations through tlskit, or rustls-then-tlskit with a second connection.
 2. TLS 1.0/1.1 with a client certificate: upstream request, a vendored patch, or accept.
+Both decided in ADR-031 and implemented in G2 (proof there).
 
 
 ## ADR-031: legacy TLS fallback, vendored tlskit client certificates, FTS5 version-row order (user decisions, 2026-12-13)
@@ -1315,9 +1322,35 @@ for the user to decide:
    configured setting (minimum and maximum version, roots, server name, client certificate,
    FIPS); TLS 1.0/1.1 are offered only when the configuration permits them, as Go does. Go
    connects to TLS-1.2-CBC-only servers with default settings; this makes Rust do the same.
+   Implemented (G2, 2026-12-13): `gohttp::tls::client_redial` / `negotiation_failure` /
+   `retry_permitted` / `client_tlskit`. A retry happens only for the server's
+   `handshake_failure`, `insufficient_security` or `protocol_version` alert before any
+   ServerHello, or a ServerHello with a version or suite rustls did not offer; never after
+   certificate, host name, authentication or other failures; not in FIPS 140-3 mode (Go's FIPS
+   hello has no CBC suites either). `tls::dial`, the HTTP transport (dial, proxy, tunnel again)
+   and drivers-mssql-rs (the whole session again: dial, PRELOGIN, then tlskit, for verifying
+   and `trustservercertificate` setups) re-dial; the server sees two connections where Go makes
+   one. Proof: `crates/gohttp/tests/tls_fallback.rs` vs Go servers, 182 cases identical with
+   connection counts checked (one Rust connection for expired / wrong-host certificates and
+   for client-certificate refusals; two only for CBC-only and TLS-1.0-only servers); mssql
+   fakes (`g2-*` cases) 8/8 identical. Not wired yet (their owners' crates call
+   `tls::client` without a re-dial, listed in HANDOFF): lib/pq (`pq/conn.rs`: front door vs
+   Go against a PostgreSQL 15 with `ssl_ciphers=ECDHE-RSA-AES128-SHA`, TLS 1.2 only: Go
+   connects, Rust `remote error: tls: handshake failure`), go-sql-driver/mysql, MongoDB,
+   Spanner gRPC, S2A.
 2. **Vendored tlskit patch for client certificates over TLS 1.0/1.1** (`rust/vendor/tlskit`):
    narrowly scoped, pure Rust, documented, tested against Go (client-certificate
    authentication and certificate validation). No upstream submission as part of the migration.
+   Implemented (G2, 2026-12-13): `vendor/PATCHES.md` (about 60 changed lines in five files;
+   plus one line letting a TLS 1.3 client key sign with ML-DSA). Go's selection (certificate
+   type, acceptable CAs; always with `GetClientCertificate`), Go's signatures (RSA PKCS #1 v1.5
+   over `MD5 || SHA-1`, ECDSA over SHA-1) and Go's Ed25519 refusal text. Proof: the Go matrix
+   above (Go servers verify the client certificate) and lib/pq `sslcert` front door vs
+   `./tbls` against PostgreSQL 15 limited to TLS 1.0 / 1.1 with `clientcert=verify-ca`: 20/20
+   identical (RSA, P-256, P-384, Ed25519, no certificate, wrong root, wrong host, default
+   configuration, `ssl_max_protocol_version`). Open: a remote RSA key (ECP/S2A signer) over
+   TLS 1.0/1.1 needs `gohttp::tls::SignHash::Md5Sha1`, which breaks gcpauth's exhaustive match
+   (its owner's change; S2A's own signer refuses `crypto.MD5SHA1` in Go too).
 3. **FTS5 `%_config` views with conflicting `version` rows whose order SQLite's planner
    decides:** Rust uses a deterministic, documented order (the order of a plain scan of the
    view's rows as the evaluator produces them) instead of modelling the planner. Ordinary,

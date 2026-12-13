@@ -860,5 +860,220 @@
 [
 "pl_ties_same",
 "CREATE VIEW f_config(k, v, o) AS SELECT * FROM (VALUES('version', 4, 1), ('version', 4, 1), ('x', 9, 1)) ORDER BY 3"
+],
+[
+"p4r_json_extract",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (json_extract('{\"a\":[1,{\"b\":40}]}', '$.a[1].b')) AS v"
+],
+[
+"p4r_json_arrow",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ('{\"x\":{\"y\":[7,8,41]}}' -> 'x' ->> '$.y[#-1]') AS v"
+],
+[
+"p4r_json5",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (json_valid('{a:1,/*c*/b:[0x10,.5,+1,Infinity],}', 2) * 40 + json_valid('{a:1}')) AS v"
+],
+[
+"p4r_json_errpos",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (json_error_position('[1,2,,3]') * 10) AS v"
+],
+[
+"p4r_json_patch",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (length(json_patch('{\"a\":1,\"b\":{\"c\":2}}', '{\"b\":{\"c\":null,\"d\":3},\"e\":4}'))) AS v"
+],
+[
+"p4r_json_set",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (length(json_set('[1,2]', '$[#]', json('{\"z\":[1]}'), '$.x', 1))) AS v"
+],
+[
+"p4r_jsonb",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (length(jsonb('{\"a\":\"é\",\"b\":[1,2.5,null,true]}'))) AS v"
+],
+[
+"p4r_json_pretty",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (length(json_pretty('{\"a\":[1,{\"b\":2}]}'))) AS v"
+],
+[
+"p4r_json_group",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT length(json_group_array(value)) + length(json_group_object(key, value)) FROM json_each('[1,[2,3],{\"k\":\"v\"}]'))) AS v"
+],
+[
+"p4r_json_tree",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT sum(id) + count(*) FROM json_tree('{\"a\":[1,{\"b\":2}],\"c\":\"x\"}'))) AS v"
+],
+[
+"p4r_json_each_root",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT group_concat(fullkey) FROM json_each('{\"a\":{\"b\":1,\"c\":[2]}}', '$.a')) IS '$.a.b,$.a.c') AS v"
+],
+[
+"p4r_json_each_view",
+"CREATE VIEW f_config AS SELECT key AS k, value AS v FROM json_each('{\"x\":1,\"version\":4,\"y\":2}')"
+],
+[
+"p4r_json_malformed_path",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (json_extract('[1]', 'x')) AS v"
+],
+[
+"p4r_json_subtype",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (subtype(json_array(1)) + subtype('[1]' ->> '$')) AS v"
+],
+[
+"p4r_date_strftime",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (strftime('%j', '2024-03-01') + 0) AS v"
+],
+[
+"p4r_date_julian",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (julianday('2024-03-01') - julianday('2024-01-01')) AS v"
+],
+[
+"p4r_date_unixepoch",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (unixepoch('1970-01-02 00:00:41') - 86400) AS v"
+],
+[
+"p4r_date_modifiers",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (strftime('%d', '2024-01-31', '+1 month', 'start of month', '+40 days') + 0) AS v"
+],
+[
+"p4r_date_timediff",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (length(timediff('2024-03-01 12:00:00', '2023-01-31 01:02:03.5'))) AS v"
+],
+[
+"p4r_date_weekday",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (strftime('%w%u%W%V', '2024-12-29', 'weekday 3') + 0) AS v"
+],
+[
+"p4r_date_subsec",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (unixepoch('2024-01-01 00:00:00.567', 'subsec') * 100 % 100) AS v"
+],
+[
+"p4r_date_bad",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (coalesce(date('2024-13-01'), 41)) AS v"
+],
+[
+"p4r_pragma_ti",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT count(*) FROM pragma_table_info('f_content')) + (SELECT count(*) FROM pragma_table_xinfo('f_idx'))) AS v"
+],
+[
+"p4r_pragma_fkcheck",
+"CREATE TABLE p(id INTEGER PRIMARY KEY, x UNIQUE); CREATE TABLE c(a REFERENCES p(id), d REFERENCES nope(z)); INSERT INTO p VALUES(1,'a'); INSERT INTO c VALUES(1, NULL), (2, NULL), (NULL, 1); CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT group_concat(rowid || parent || fkid) FROM pragma_foreign_key_check) IS '2p13nope0') AS v"
+],
+[
+"p4r_pragma_tablelist",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT group_concat(name) FROM pragma_table_list) IS 'f,f_data,f_idx,f_content,f_docsize,f_config,sqlite_schema,sqlite_temp_schema') AS v"
+],
+[
+"p4r_pragma_tablelist_n",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT unicode(substr(group_concat(name, ''), 3, 1)) FROM pragma_table_list)) AS v"
+],
+[
+"p4r_pragma_compile",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT count(*) FROM pragma_compile_options) + sqlite_compileoption_used('THREADSAFE')) AS v"
+],
+[
+"p4r_pragma_modules",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT unicode(substr(group_concat(name, ''), 20, 1)) FROM pragma_module_list)) AS v"
+],
+[
+"p4r_pragma_misc",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT cache_spill FROM pragma_cache_spill) % 100 + (SELECT synchronous FROM pragma_synchronous)) AS v"
+],
+[
+"p4r_pragma_index",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT count(*) FROM pragma_index_list('f_idx')) + (SELECT count(*) FROM pragma_index_xinfo('sqlite_autoindex_f_idx_1')) * 10) AS v"
+],
+[
+"p4r_pragma_temp",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT page_size FROM pragma_page_size('temp')) / 1000 + (SELECT page_count FROM pragma_page_count('temp'))) AS v"
+],
+[
+"p4r_pragma_unknown_db",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT count(*) FROM pragma_table_info('f', 'aux'))) AS v"
+],
+[
+"p4r_fts3tok",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT count(*) FROM fts3tokenize)) AS v"
+],
+[
+"p4r_u16_hex",
+"PRAGMA encoding='UTF-16le'; CREATE VIRTUAL TABLE f USING fts5(a,b); DROP TABLE f_config; CREATE VIEW f_config AS SELECT 'version' AS k, (length(hex('ab')) * 10 + ('Ā' < 'a')) AS v",
+0
+],
+[
+"p4r_u16be_cmp",
+"PRAGMA encoding='UTF-16be'; CREATE VIRTUAL TABLE f USING fts5(a,b); DROP TABLE f_config; CREATE VIEW f_config AS SELECT 'version' AS k, (('😀' < '豈') * 40 + octet_length('é')) AS v",
+0
+],
+[
+"p4r_u16_cast",
+"PRAGMA encoding='UTF-16le'; CREATE VIRTUAL TABLE f USING fts5(a,b); DROP TABLE f_config; CREATE VIEW f_config AS SELECT 'version' AS k, (unicode(CAST(x'41004200' AS TEXT))) AS v",
+0
+],
+[
+"p4r_rtree_deep",
+"PRAGMA page_size=512; CREATE VIRTUAL TABLE r USING rtree(id, x0, x1); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<300) INSERT INTO r SELECT i*7919 % 10007, i, i+1 FROM n; CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT id FROM r LIMIT 1) % 1000) AS v"
+],
+[
+"p4r_rtree_check",
+"PRAGMA page_size=512; CREATE VIRTUAL TABLE r USING rtree(id, x0, x1); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<300) INSERT INTO r SELECT i*7919 % 10007, i, i+1 FROM n; CREATE VIEW f_config AS SELECT 'version' AS k, (length(rtreecheck('r')) + rtreedepth((SELECT data FROM r_node WHERE nodeno=1))) AS v"
+],
+[
+"p4r_rtree_node",
+"PRAGMA page_size=512; CREATE VIRTUAL TABLE r USING rtree(id, x0, x1); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<300) INSERT INTO r SELECT i*7919 % 10007, i, i+1 FROM n; CREATE VIEW f_config AS SELECT 'version' AS k, (length(rtreenode(1, (SELECT data FROM r_node WHERE nodeno=1)))) AS v"
+],
+[
+"p4r_fts5_content",
+"CREATE TABLE src(id INTEGER PRIMARY KEY, a, b); INSERT INTO src VALUES(1,'x y','p'),(5,'z','q'),(3,'w','r'); CREATE VIRTUAL TABLE e5 USING fts5(a, b, content='src', content_rowid='id'); CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT sum(rowid) + length(group_concat(a)) FROM e5)) AS v"
+],
+[
+"p4r_fts5_contentless",
+"CREATE VIRTUAL TABLE c5 USING fts5(a, content=''); INSERT INTO c5(rowid, a) VALUES(30,'x'),(11,'y'); CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT sum(rowid) + count(a) FROM c5)) AS v"
+],
+[
+"p4r_fts4_contentless",
+"CREATE VIRTUAL TABLE c4 USING fts4(a, content=''); INSERT INTO c4(docid, a) VALUES(3,'x'); CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT count(*) FROM c4)) AS v"
+],
+[
+"p4r_fts4_langid",
+"CREATE VIRTUAL TABLE t4l USING fts4(a, languageid='langid'); INSERT INTO t4l(a, langid) VALUES('x', 1), ('y', 0), ('z', 1); CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT count(*) * 20 FROM t4l WHERE langid=1)) AS v"
+],
+[
+"p4r_generated",
+"CREATE TABLE g(a, b AS (a*2) VIRTUAL, c AS (a||'x') STORED, d AS (b+1)); INSERT INTO g(a) VALUES(1),(2),(5); CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT sum(b) + sum(d) FROM g)) AS v"
+],
+[
+"p4r_add_column",
+"CREATE TABLE ac(a); INSERT INTO ac VALUES(1),(2); ALTER TABLE ac ADD COLUMN d INTEGER DEFAULT '7'; ALTER TABLE ac ADD COLUMN e DEFAULT (-3.5); INSERT INTO ac VALUES(3, 9, NULL); CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT sum(d) + count(e) FROM ac)) AS v"
+],
+[
+"p4r_printf_ord",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (length(printf('%r %r %05r %#Q', 1, 12, 23, char(1)))) AS v"
+],
+[
+"p4r_unistr",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (unicode(unistr('\\+01F600')) % 1000 + length(unistr_quote('a''b'))) AS v"
+],
+[
+"p4r_auth",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (auth_enabled() + authenticate('u', 'p') + 4) AS v"
+],
+[
+"p4r_auth_err",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (auth_user_add('u', 'p', 'x')) AS v"
+],
+[
+"p4r_rec_orderby",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x<9 ORDER BY 1 DESC LIMIT 4) SELECT sum(x) FROM c)) AS v"
+],
+[
+"p4r_rowvalue_between",
+"CREATE VIEW f_config AS SELECT 'version' AS k, (((1,2) BETWEEN (0,0) AND (3,3)) * 40 + ((1,2) BETWEEN (1,3) AND (3,3))) AS v"
+],
+[
+"p4r_right_json",
+"CREATE TABLE t(a); INSERT INTO t VALUES(1),(3); CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT count(*) * 10 + count(t.a) FROM t RIGHT JOIN json_each('[1,2,7]') j ON t.a = j.value)) AS v"
+],
+[
+"p4r_flatten",
+"CREATE VIEW f_config AS SELECT 'version' AS k, ((SELECT group_concat(v, '') FROM (SELECT v FROM (SELECT column1 AS v FROM (VALUES(9),(4),(7)) LIMIT 2) ORDER BY v DESC)) + 0) AS v"
 ]
 ]

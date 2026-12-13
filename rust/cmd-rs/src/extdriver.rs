@@ -72,7 +72,9 @@ fn run_bytes_path(bin: &[u8], env: &[goexec::EnvEntry]) -> Result<Schema, Fail> 
         },
         Err(goexec::StartError::Errno(n)) => {
             let t = gosys::errno::errno_text(i64::from(n)).unwrap_or_else(|| format!("errno {n}"));
-            Err(fail([b"fork/exec ".as_slice(), bin, b": ", t.as_bytes()].concat()))
+            Err(fail(
+                [b"fork/exec ".as_slice(), bin, b": ", t.as_bytes()].concat(),
+            ))
         }
         // goexec reports every failure on the platforms tbls is built for as Go's text.
         Err(goexec::StartError::Go(t) | goexec::StartError::Unsupported(t)) => {

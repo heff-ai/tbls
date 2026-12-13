@@ -123,9 +123,8 @@ impl Sqlite {
         s: &mut Schema,
         shadow_tables: &mut Vec<String>,
     ) -> Result<()> {
-        // ADR-018: text that is not UTF-8 is carried as escapes (`schema_rs::gostr`) when the
-        // command prints Go's bytes (`allow_go_bytes`); until every command sets it, `Unsupported`
-        // (cross-package: cmd-rs).
+        // ADR-018: text that is not UTF-8 is carried as escapes (`schema_rs::gostr`); every
+        // command prints them as Go's bytes (cmd-rs calls `allow_go_bytes` in all six).
         crate::goscan::reset_go_bytes();
         let r = {
             // The driver's strings carry Go's bytes as escapes (`go_count` counts runes).
@@ -135,12 +134,6 @@ impl Sqlite {
         let saw = crate::goscan::saw_go_bytes()
             || matches!(&r, Err(Error::Go(m)) if schema_rs::gostr::has_escapes(m));
         if saw {
-            if !schema_rs::gostr::go_bytes_allowed() {
-                return Err(Error::Unsupported(
-                    "sqlite-catalog: text that is not valid UTF-8 (this command does not print it as Go's bytes yet)"
-                        .into(),
-                ));
-            }
             s.set_holds_go_bytes(true);
         }
         r

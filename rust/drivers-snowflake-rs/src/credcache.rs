@@ -373,10 +373,16 @@ mod fsimpl {
         if val.is_empty() {
             return Err(format!("environment variable {var} not set"));
         }
-        let md = std::fs::metadata(&val)
-            .map_err(|e| format!("failed to stat {var}={val}, due to {}", pe("stat", &val, &e)))?;
+        let md = std::fs::metadata(&val).map_err(|e| {
+            format!(
+                "failed to stat {var}={val}, due to {}",
+                pe("stat", &val, &e)
+            )
+        })?;
         if !md.is_dir() {
-            return Err(format!("environment variable {var}={val} is not a directory"));
+            return Err(format!(
+                "environment variable {var}={val} is not a directory"
+            ));
         }
         let mut p = val.clone();
         for s in segments {

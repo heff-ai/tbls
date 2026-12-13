@@ -169,8 +169,7 @@ pub fn analyze(c: &Config) -> Result<Schema, Fail> {
             env,
         } => {
             let env = setenv(env);
-            let s =
-                drivers_bq_rs::analyze_bigquery(&project_id, &dataset_id, &schema_name, &env)?;
+            let s = drivers_bq_rs::analyze_bigquery(&project_id, &dataset_id, &schema_name, &env)?;
             return Ok(with_slices(s, true, false));
         }
         Analysis::Spanner { db, env, .. } => {

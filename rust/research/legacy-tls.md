@@ -132,6 +132,14 @@ of `client_detailed`, `Conn` now wrapping the rustls connection or the legacy on
 
 ## Remaining gaps (Go connects, Rust does not)
 
+Update (G2, 2026-12-13, ADR-031): gaps 1 and 2 are closed. Gap 1: rustls first, then a second
+connection with tlskit and Go's ClientHello when the server refused rustls' offer
+(`gohttp::tls::client_redial`; `tls::dial`, the HTTP transport and drivers-mssql-rs re-dial;
+lib/pq, MySQL, MongoDB, Spanner and S2A still need the one-call change in their crates). Gap 2:
+vendored tlskit patch (`rust/vendor/PATCHES.md`). Proof: `crates/gohttp/tests/tls_fallback.rs`
+182/182 against Go; lib/pq front door 20/20 against PostgreSQL 15 at TLS 1.0 / 1.1 with
+client certificates. The list below is the state before G2.
+
 1. **Default configuration (MinVersion 1.2) against a TLS 1.2 server that offers only CBC
    suites.** Go offers the CBC suites in every ClientHello. rustls has none, and this
    integration keeps rustls for these configurations, as the user asked. Options for the

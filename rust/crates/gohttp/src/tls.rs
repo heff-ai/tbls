@@ -5,8 +5,10 @@
 //! Go's record-layer checks on the first records (`first record does not look like a TLS
 //! handshake`, `oversized record received ...`, EOF at/inside a record) are done here, record
 //! by record, before rustls sees the bytes. Certificate verification is Go's
-//! (`crate::verify`), not webpki's. Handshake failures that may come from the two stacks
-//! offering different capabilities (cipher suites, versions, groups) decline.
+//! (`crate::verify`), not webpki's. A server that refuses rustls' offer for lack of a shared
+//! cipher suite or version gets a second connection with tlskit and Go's ClientHello
+//! ([`client_redial`], ADR-031); configurations permitting TLS 1.0/1.1 run on tlskit
+//! (`legacy`, ADR-030).
 
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -190,8 +192,8 @@ impl std::fmt::Debug for VerifyPeerCertificate {
 
 /// The socket under a TLS connection: what Go's `net.Conn` gives the error texts.
 pub trait Socket: Read + Write {
-    /// (local, remote) addresses for `read tcp L->R: ...` texts (`None`: unknown, the
-    /// texts decline).
+    /// (local, remote) addresses for `read tcp L->R: ...` texts (`None`: unknown; the
+    /// texts then name no addresses).
     fn addrs(&self) -> Option<(SocketAddr, SocketAddr)> {
         None
     }
@@ -297,7 +299,7 @@ impl std::fmt::Display for GoIoError {
 
 impl std::error::Error for GoIoError {}
 
-/// The Go error inside an `io::Error` from this crate (other errors decline).
+/// The Go error inside an `io::Error` from this crate (other errors: their own text).
 pub fn go_error_of(e: &io::Error) -> Error {
     if let Some(g) = e.get_ref().and_then(|x| x.downcast_ref::<GoIoError>()) {
         return g.0.clone();

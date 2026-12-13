@@ -1042,7 +1042,10 @@ mod tests {
         assert_eq!(t.driver_dsn, "u:p\u{10FFE9}@tcp(h)/db?x=%FF");
         let a = analyze(&Dsn::new("sq:/tmp/x%FF.db")).unwrap();
         let Analysis::Sql(t) = a else { panic!("{a:?}") };
-        assert_eq!(crate::gobytes::unescape(&t.driver_dsn), b"/tmp/x\xff.db?_loc=auto");
+        assert_eq!(
+            crate::gobytes::unescape(&t.driver_dsn),
+            b"/tmp/x\xff.db?_loc=auto"
+        );
     }
 
     /// Formerly declined: a `tbls-driver-*` found in a PATH directory whose name is not

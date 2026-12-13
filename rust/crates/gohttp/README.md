@@ -12,10 +12,12 @@ webpki's. Configurations that permit TLS 1.0/1.1 (`min_version` below TLS 1.2, o
 140-3 mode) run on tlskit instead (`src/tls/legacy.rs`, ADR-030): TLS 1.0/1.1 and the TLS 1.2
 CBC suites with Go's single ClientHello.
 
-Since wave 11 (P5, 2026-12-11) nothing here declines to Go; `Error::Unsupported` is kept in
-the API for callers and is returned only by the legacy TLS path when a TLS 1.0/1.1 server asks
-for a client certificate the configuration has (below). Where Go and this crate both fail, a few rare internal texts
-are meaningful Rust texts instead of Go's (listed below).
+Since wave 11 (P5, 2026-12-11) nothing here declines to Go. Since G2 (2026-12-13) the TLS
+client returns no `Error::Unsupported` at all: TLS 1.0/1.1 client certificates are sent
+(vendored tlskit patch), and a TLS 1.2 server with only CBC suites gets a connection with the
+default configuration (rustls, then a second connection with tlskit; ADR-031). Where Go and
+this crate both fail, a few rare internal texts are meaningful Rust texts instead of Go's
+(listed below).
 
 ## API (sync, no async runtime)
 
@@ -85,6 +87,9 @@ gohttp::tls::TcpConn::new(std::net::TcpStream) // TcpStream + the addresses Go k
 // or a stream that already spoke a pre-TLS protocol, e.g. Postgres SSLRequest)
 gohttp::tls::client<S: Socket>(conn: S, cfg: &Config) -> Result<tls::Conn<S>>
 gohttp::tls::client_detailed(conn, cfg, deadline: Option<Instant>) // + RecordHeaderError header, ctx deadline
+gohttp::tls::client_redial(conn, cfg, deadline, &mut |first_err| Some(new_socket)) // ADR-031 retry
+gohttp::tls::client_tlskit(conn, cfg, deadline)   // the second connection, for drivers that redo a preamble
+gohttp::tls::negotiation_failure(&rustls_err, server_hello_seen) / retry_permitted(&cfg)
 // tls.DialWithDialer(&net.Dialer{Timeout}, network, addr, cfg)
 gohttp::tls::dial(network: &str, addr: &str, cfg: &Config, timeout: Option<Duration>)
     -> Result<tls::Conn<tls::TcpConn>>
@@ -266,15 +271,49 @@ Evaluation of the existing crates (purecrypto rejected, tlskit adopted):
   `verified_chains`), then the handshake signature (tlskit `sigverify`, ed25519-dalek). Go's
   texts for the common failures, including `tls: server selected unsupported protocol version
   %x`.
-- Client certificates: TLS 1.2/1.3 (Go's acceptable-CA rule). TLS 1.0/1.1: tlskit cannot send
-  one; a server that asks while the configuration has one gets `handshake_failure`, and the
-  caller gets `Error::Unsupported` (never a connection without the certificate). NEEDS USER
-  APPROVAL (fix upstream / vendored patch / accept).
+- Client certificates, every version (ADR-031 point 2, G2): tlskit is vendored in
+  `rust/vendor/tlskit` with a narrow patch (`rust/vendor/PATCHES.md`) that answers a TLS 1.0/1.1
+  CertificateRequest with the chain and a `CertificateVerify` (RSA: PKCS #1 v1.5 over `MD5 ||
+  SHA-1`, no DigestInfo; ECDSA: SHA-1; `src/tls/legacy/key.rs` signs with the key itself, P-224
+  to P-521 included). The chain is chosen as Go's `getClientCertificate` +
+  `SupportsCertificate` do before TLS 1.2: the request must list the key's certificate type
+  (`rsa_sign`, `ecdsa_sign`) and, when it lists CAs, one of the chain's issuers; with
+  `get_client_certificate` (lib/pq) the certificate is always sent, and an Ed25519 key then
+  fails with Go's `tls: Ed25519 public keys are not supported before TLS 1.2`. A remote ECDSA
+  key signs `crypto.SHA1`; a remote RSA key cannot be asked for `crypto.MD5SHA1` until
+  `SignHash` has that value (it would break gcpauth's exhaustive match: listed for its owner).
 - `ocsp_response()` is empty on this path (no `status_request`; its users never lower the
   version).
-- NEEDS USER APPROVAL: with the default configuration Go also offers the CBC suites, so it
-  connects to a TLS 1.2 server offering only CBC; the rustls path cannot (options in the
-  research note).
+
+## The rustls-then-tlskit retry (ADR-031 point 1, G2, 2026-12-13)
+
+rustls stays the engine of every configuration that does not permit TLS 1.0/1.1. Go's
+ClientHello also offers four ECDHE CBC suites (TLS 1.2), so Go connects where rustls cannot: a
+TLS 1.2 server with only CBC suites. `tls::client_redial(conn, cfg, deadline, redial)` makes a
+second connection with tlskit (Go's ClientHello for the same `cfg`: versions, roots, server
+name, ALPN, client certificates, verification; TLS 1.0/1.1 only when `min_version` permits
+them) only when `tls::negotiation_failure` holds for the rustls error: the server's
+`handshake_failure`, `insufficient_security` or `protocol_version` alert in answer to the
+ClientHello (before any ServerHello), or a ServerHello with a version or suite rustls did not
+offer; and `tls::retry_permitted(cfg)` (TLS 1.2 offered, FIPS 140-3 mode off: Go's FIPS hello
+has no CBC suites). Certificate, host name, authentication and all other failures are returned
+from the first connection, never retried. The retry's error, if it fails too, is Go's (its
+ClientHello is Go's). `tls::dial` and the HTTP transport (TCP dial, proxy TLS, SOCKS, CONNECT
+tunnel again) re-dial by themselves; `tls::client`/`client_detailed` never retry (no way to
+open a second socket); a driver whose TLS follows its own preamble calls `client_redial` with a
+closure that redoes it, or `tls::client_tlskit` on its second session (drivers-mssql-rs).
+The server sees two connections where Go makes one.
+
+`tls::Config::key_log_writer` (`KeyLogWriter`, Go's `Config.KeyLogWriter`): the label, the
+ClientHello random and the secret of each NSS key log line crypto/tls writes (`CLIENT_RANDOM`
+for TLS 1.0-1.2; the four TLS 1.3 traffic secrets), on both engines; `KeyLogWriter::nss_line`
+formats Go's line. `Conn::cipher_suite()` is `ConnectionState().CipherSuite`. go-mssqldb's EPA
+`tls-unique` uses both (drivers-mssql-rs `cbt.rs`).
+
+ML-DSA client keys (G2): `x509_key_pair` accepts ML-DSA-44/65/87 PKCS #8 keys (seed form) for an
+ML-DSA leaf, with Go 1.27's texts for the other forms (`src/tls/mldsa.rs`, RustCrypto `ml-dsa`),
+and the TLS 1.3 CertificateVerify signs with them (schemes 0x0904-0x0906, pure ML-DSA, empty
+context) when the server lists the key's scheme, on rustls and on tlskit.
 - A `Socket` whose reads/writes already fail with a `GoIoError` (go-mssqldb's TDS framing)
   has that error returned unchanged, as crypto/tls does, on both paths.
 
@@ -328,13 +367,15 @@ Probes live outside the repo (`/tmp/claude-0/s/471792556918/scratchpad/probes/go
 | test | oracle | result |
 |---|---|---|
 | `tests/x509_corpus.rs` | `cmd/x509corpus`: random chains (RSA/ECDSA/Ed25519/P-521 keys, expiry, CA flags, path length, key usage, EKU, SANs/IPs/wildcards/CN-only, critical extensions, decoy CAs with same subjects, missing/extra intermediates, self-signed leaves, time zones) and `Certificate.Verify` | 592 cases committed: 592 identical, 0 declined, 0 different (wave 11 P5), plus 20 `x509_p5_corpus` cases (name constraints, RSA-PSS, P-224): 20 identical; 10,000 more (seeds 2-11) run in scratch: 9,347 identical, 437 declined, 0 different |
-| `tests/http_diff.rs` | `cmd/httpclient` (net/http, crypto/tls) against the same in-process scripted servers (`tests/support`, `examples/testserver.rs`), incl. `ResponseHeaderTimeout`, SOCKS5 (auth, failures, IPv4/IPv6/FQDN targets, TLS through SOCKS), `ConnectionState` OCSP staples and verified chains; independent verification (2026-12-10) added 101 adversarial cases (SOCKS5 user/password/FQDN/port limits, socks5h, SOCKS with RHT/timeouts/redirects/keep-alive, RHT with HEAD/POST/CONNECT proxies/redirects/TLS 1.2, request header and method shapes, NextProtos and version errors, ConnectionState variants) | 354 cases: 353 identical, 1 declined (TLS 1.0-only, user decision), 0 different (wave 11 P5 added 11 `p5-*` cases); Go recorded twice, identical; `garbage-server` races in Go (3 texts over 30 runs, `fixtures/http_go_alternatives.json`) |
+| `tests/http_diff.rs` | `cmd/httpclient` (net/http, crypto/tls) against the same in-process scripted servers (`tests/support`, `examples/testserver.rs`), incl. `ResponseHeaderTimeout`, SOCKS5 (auth, failures, IPv4/IPv6/FQDN targets, TLS through SOCKS), `ConnectionState` OCSP staples and verified chains; independent verification (2026-12-10) added 101 adversarial cases (SOCKS5 user/password/FQDN/port limits, socks5h, SOCKS with RHT/timeouts/redirects/keep-alive, RHT with HEAD/POST/CONNECT proxies/redirects/TLS 1.2, request header and method shapes, NextProtos and version errors, ConnectionState variants) | 354 cases: 354 identical (G2, 2026-12-13: the TLS 1.0-only case too), 0 declined, 0 different (wave 11 P5 added 11 `p5-*` cases); Go recorded twice, identical; `garbage-server` races in Go (3 texts over 30 runs, `fixtures/http_go_alternatives.json`) |
 | `tests/h2_client.rs` (live) | `cmd/httpclient` against Go's net/http server (`probes/h2server.go.txt`) with HTTP/2 (`h2tls`) and without (`h1tls`); 70 adversarial cases (Connection/Upgrade/Te/Transfer-Encoding/Keep-Alive headers, invalid and uppercase Hosts, 60 headers, a 20 KB header, DEL/UTF-8 values, custom methods, GET bodies, HEAD and redirects, RHT with a 70 KB body and with reuse) | 170 cases: 161 identical, 9 declined (HTTP/1.1 Trailer; HTTP/2 connection-specific headers and an invalid Host), 0 different; Go recorded twice on fresh servers, identical (`/conn` prints fixed-width ids, so the expected bodies do not depend on the server's connection count); `GODEBUG` is ignored (D6), so the `http2client=0` runs of Go are no longer expected to match |
 | `tests/kx_parity.rs` | `probes/kxprobe.go.txt`: Go's ClientHello; Go servers restricted to one key exchange each | supported_groups, key_share groups/lengths and versions identical (TLS 1.3 and 1.2-only); under the 12 `GODEBUG` values of `fixtures/kx_hello_godebug.json` (Go's hellos with `tlsmlkem=0`, ...) the port sends Go's hello with `GODEBUG` unset (D6, 24 ClientHellos); live: 14 servers, 11 identical, 3 declined (hybrid-only servers at TLS 1.2: Go gets handshake_failure), 0 different (the `GODEBUG=tlsmlkem=0` / `tlssecpmlkem=0` oracles `fixtures/kx_handshake_tlsmlkem0.json` / `..._tlssecpmlkem0.json` describe Go only since D6) |
 | `tests/ocsp_corpus.rs` | `probes/ocspcorpus.go.txt`: x/crypto/ocsp v0.58.0 + crypto/x509 on generated responses, requests and byte mutations | committed seed (wave 11 P5): 1,062 responses (637 identical, 425 both fail with the meaningful DER text, 0 declined, 0 different), 240 requests (127/113/0/0), 32 certificate field sets identical; seeds 2-6 in scratch: 25,370 responses (11,272 identical, 14,098 declined, 0 different), 6,300 requests (2,405/3,895/0); seeds 7-8 with 12 mutations (verification): 3,540 responses (1,832 identical, 1,708 declined, 0 different), 840 requests (368/472/0) |
 | `tests/proxy_table.rs` | `cmd/proxytable` (`httpproxy.Config.ProxyFunc`) | 3,000 identical, 0 different |
 | `tests/roots_table.rs` | `cmd/roots` (`x509.SystemCertPool` with `SSL_CERT_FILE`/`SSL_CERT_DIR`) | 16 identical; live default roots (ignored test) identical (121 certs) |
 | `tests/keypair_table.rs` | `cmd/keypair` (`tls.LoadX509KeyPair`) | 108 pairs: 98 identical, 10 declined (asn1 texts), 0 different |
+| `tests/mldsa_keypair.rs` | `probes/mldsakeys.go.txt` (`tls.X509KeyPair` with ML-DSA-44/65/87 leaves and keys built from a recipe, no key bytes stored) | 14 cases identical (G2) |
+| `tests/tls_fallback.rs` (live: `GOHTTP_TLS_PROBE`, `GOHTTP_TLS_CERTS`) | `probes/tlsfallback.go.txt`: Go `crypto/tls` servers (TLS 1.2 CBC-only RSA/ECDSA, with client authentication, expired and wrong-host certificates on CBC and AEAD servers, RSA-key-exchange-only, TLS 1.0/1.1-only with and without client authentication, TLS 1.3 requiring a certificate) × 14 client configurations (default, insecure, wrong name, `min_version` 1.0, `max_version` 1.1, RSA/P-256/P-384/Ed25519/ML-DSA-65 client certificates, `GetClientCertificate`) against Go's `tls.DialWithDialer` | 182 cases identical (answers and the server's view of version, suite and client certificate), and the server saw exactly one Rust connection except the fallback cases (two: CBC-only / TLS 1.0-only servers with configurations rustls serves); G2 |
 | `tests/tz_table.rs` | `cmd/tz` (`-tags timetzdata`) | 98: 91 identical, 7 declined (zone only in embedded tzdata), 0 different |
 | `tests/h2_replay.rs` | `cmd/h2probe` (x/net/http2 server + Transport) | replay of a recorded Go h2c server: identical to Go's client; live (h2c and TLS/ALPN, 9 requests each incl. flow control, CONTINUATION, HPACK dynamic table, trailers, RST_STREAM): identical |
 

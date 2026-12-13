@@ -192,17 +192,28 @@ Nothing in this crate hands a run back to Go any more (ledger section P8 in
   proof: `cbt::tests::tls_unique_like_go_probe` against crypto/tls' `TLSUnique` with
   `tests/probes/tls_unique.go.txt`, SHA-256 and SHA-384 suites, and the `ntlm-epa-tls12*`
   cases, where `fakesql.py` checks the binding against Python's `tls-unique`: Go and Rust
-  both `cbt match`); over TLS 1.3 or without TLS nothing is bound, as in go-mssqldb.
-  OPEN (an error, not a fallback): the same over TLS 1.2 with certificate verification
-  (`encrypt=true` without `trustservercertificate`, `tlsmin=1.0|1.1`), whose handshake runs
-  in gohttp, which does not give the master secret (needs a `KeyLogWriter`-like hook in
-  crates/gohttp).
+  both `cbt match`); over TLS 1.3 or without TLS nothing is bound, as in go-mssqldb. The
+  handshakes that run in gohttp (certificate verification, `tlsmin=1.0|1.1`, the ADR-031
+  second session) give the master secret through gohttp's `KeyLogWriter` and the version and
+  suite through `Conn::version()` / `cipher_suite()`: `cbt::tls_unique_of` (TLS 1.0/1.1 and
+  1.2 Finished PRFs of the vendored tlskit; G2). Proof: `g2-epa-*` cases of
+  `tests/probes/ms_cases.py.txt` (verifying TLS 1.2, `tlsmin=1.0`, TLS 1.2 CBC-only front with
+  and without verification, TLS 1.0 front): Go and Rust identical, `fakesql.py` logs `cbt
+  match` for both programs; `cbt::tests::tls_unique_of_gohttp_connections_matches_the_rustls_computation`.
+- TLS 1.2 servers with only CBC suites (ADR-031 point 1, G2): Go's ClientHello offers CBC
+  suites, rustls' does not. When the server refuses rustls' offer (`handshake_failure`,
+  `insufficient_security` or `protocol_version` before any ServerHello: `gohttp::tls::negotiation_failure`),
+  the session is opened again (dial, PRELOGIN) and the handshake made with Go's ClientHello
+  through gohttp's tlskit engine (`client_tlskit`), for the verifying and the
+  `trustservercertificate` setups alike; every other TLS failure is returned at once. The
+  server sees two connections where Go makes one. Proof: `g2-epa-verify-cbc`,
+  `g2-epa-trust-cbc`, `g2-cbc-default`, `g2-verify-tls10-default` (Go and Rust identical).
 - Always Encrypted values without a key store provider: go-mssqldb's recovered panic texts
   (`Unable to find provider <store> to decrypt CEK`, the index error of its
   `cekValues[ordinal]` lookup, `invalid ordinal, cekTable only has N entries`).
 
-`Unsupported` is only passed on from `gonet` / `gohttp` / `azidentity` (recorded Go crashes,
-or gohttp's refusal of a TLS 1.0/1.1 client certificate, which go-mssqldb never sends).
+`Unsupported` is only passed on from `gonet` / `gohttp` / `azidentity` (recorded Go crashes;
+gohttp's TLS client no longer returns it).
 `tlsmin=1.0|1.1` runs on gohttp's legacy TLS path (tlskit, ADR-030), also with
 `TrustServerCertificate` / `encrypt=false` (proof: SQL Server 2019 with `tlsprotocols = 1.0`,
 13/13 identical to Go, [research/legacy-tls.md](../research/legacy-tls.md)).

@@ -330,13 +330,10 @@ fn parse_params(cfg: &mut Config, params: &str) -> Result<()> {
             "writeTimeout" => cfg.write_timeout = positive(parse_duration(value).map_err(go)?),
             "maxAllowedPacket" => cfg.max_allowed_packet = atoi(value)?,
             "connectionAttributes" => {
-                cfg.connection_attributes =
-                    go_unescape(value, true).map_err(|e| match e {
-                        gohttp::Error::Go(t) => {
-                            go(format!("invalid connectionAttributes value: {t}"))
-                        }
-                        u => from_http(u),
-                    })?;
+                cfg.connection_attributes = go_unescape(value, true).map_err(|e| match e {
+                    gohttp::Error::Go(t) => go(format!("invalid connectionAttributes value: {t}")),
+                    u => from_http(u),
+                })?;
             }
             _ => {
                 let v = query_unescape(value)?;

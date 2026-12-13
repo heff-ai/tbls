@@ -1501,6 +1501,48 @@ impl Database {
                         Value::Text("BINARY".into()),
                         Value::Integer(0),
                     ]);
+                } else {
+                    // A WITHOUT ROWID table's indexes carry the rest of the row: its PRIMARY
+                    // KEY index every other column (convertToWithoutRowidTable), any other
+                    // index the PRIMARY KEY columns it lacks (sqlite3CreateIndex).
+                    let is_pk = ix.idx_type == IDX_PK;
+                    let extra: Vec<(usize, String, bool)> = if is_pk {
+                        t.cols
+                            .iter()
+                            .enumerate()
+                            .filter(|(i, c)| {
+                                c.generated != 2
+                                    && !ix.cols.iter().any(|&k| usize::try_from(k).ok() == Some(*i))
+                            })
+                            .map(|(i, c)| (i, c.coll.clone().unwrap_or_else(|| "BINARY".into()), false))
+                            .collect()
+                    } else {
+                        match t.pk_index() {
+                            Some(pk) => pk
+                                .cols
+                                .iter()
+                                .enumerate()
+                                .filter_map(|(k, &c)| {
+                                    let c = usize::try_from(c).ok()?;
+                                    if ix.cols.iter().any(|&x| usize::try_from(x).ok() == Some(c)) {
+                                        return None;
+                                    }
+                                    Some((c, pk.colls.get(k).cloned().unwrap_or_else(|| "BINARY".into()), false))
+                                })
+                                .collect(),
+                            None => Vec::new(),
+                        }
+                    };
+                    for (n, (c, coll, desc)) in extra.into_iter().enumerate() {
+                        rows.push(vec![
+                            Value::Integer(i64::try_from(ix.cols.len() + n).unwrap_or(0)),
+                            Value::Integer(i64::try_from(c).unwrap_or(0)),
+                            t.cols.get(c).map(|x| Value::Text(x.name.clone())).unwrap_or(Value::Null),
+                            Value::Integer(i64::from(desc)),
+                            Value::Text(coll),
+                            Value::Integer(0),
+                        ]);
+                    }
                 }
             }
             return Ok(Rows::new(&cols, rows));

@@ -75,7 +75,11 @@ def case(name, setup, args, env=None):
     print(("SAME   " if same else "DIFFER ") + name)
     if not same:
         for k, (g, r) in enumerate(zip(res[0], res[1])):
-            if g != r:
+            if g != r and k == 3:
+                for f in sorted(set(g) | set(r)):
+                    if g.get(f) != r.get(f):
+                        print("   file %r go=%r\n        rs=%r" % (f, str(g.get(f))[:300], str(r.get(f))[:300]))
+            elif g != r:
                 print("   field %d go=%r\n            rs=%r" % (k, str(g)[:400], str(r)[:400]))
     return same
 
@@ -124,7 +128,7 @@ def nonnil_setup(dsn, exclude):
         with open(os.path.join(d, "idx.tmpl"), "w") as f:
             f.write(TMPL)
         with open(os.path.join(d, "c.yml"), "w") as f:
-            f.write("dsn: %s\ndocPath: out\ntemplates:\n  md:\n    index: idx.tmpl\nexclude: %s\n"
+            f.write("dsn: %s\ndocPath: out\ner:\n  skip: true\ntemplates:\n  md:\n    index: idx.tmpl\nexclude: %s\n"
                     % (dsn.replace("@", d), exclude))
     return setup
 
