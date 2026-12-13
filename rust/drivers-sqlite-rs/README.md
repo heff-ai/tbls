@@ -83,8 +83,7 @@ driver.analyze(&mut s)?;
 - `GO_SQLITE_VERSION` (`3.54.1`).
 - Re-exports `schema_rs::{Error, Result}`. `Error::Go(msg)` displays exactly the Go
   `err.Error()`; `Error::Unsupported(reason)` remains only for the items listed under
-  "Needs the user's approval" below (there is no Go original to fall back to after the app
-  lift).
+  "What is left" below.
 
 Each `analyze`/`info` call reads the file afresh (one consistent snapshot per call, like
 one go-sqlite3 connection). The files are never written: see "Files Go writes" below.
@@ -99,7 +98,8 @@ sends (`sqlite_version()`, the `sqlite_master` queries, `PRAGMA table_xinfo` /
 `sqlite_fts5 sqlite_json1`): `driver.database_version` is `3.54.1`, a view using
 `soundex()` fails with `no such function: soundex`, a `dbstat` table with
 `no such module: dbstat`, and so on. Where that crate cannot be sure to answer like SQLite
-it answers `Unsupported`, which this driver passes on. See
+(the planner-dependent fts5 config rows, fts4aux/fts5vocab rows) it answers `Unsupported`,
+which this driver passes on. See
 `rust/crates/sqlite-catalog/src/lib.rs` and `rust/research/pure-rust-sqlite.md`.
 
 ## Faithfulness notes (all kept from Go)
@@ -145,36 +145,36 @@ The answers are identical, but go-sqlite3 changes the files and this port only r
   directory, a file created for `modeof=` (this one is created, with the mode, as before for
   missing files).
 
-## Needs the user's approval (wave 11, feature-parity ledger P4)
+## What is left (feature-parity ledger P4, P4R)
 
-Everything else that used to be handed to the Go original is now answered as the Go build
-answers it (wave 11). What remains `Unsupported`:
+Everything that used to be handed to the Go original is answered by the Rust code (waves 11,
+P4R). What remains `Unsupported` (the Go original answers until the app lift):
 
-- A table or index name spliced into the driver's PRAGMA that turns it into a statement other
-  than PRAGMA (SELECT, BEGIN, INSERT, ...), a PRAGMA setter or a pragma that writes or reads
-  every row: go-sqlite3 runs it (writes included); this crate has no SQL engine.
-- An fts5 `%_config` table that is a view or virtual table is now evaluated by
-  `sqlite-catalog` (`src/eval/`, ADR-029 point 2; `tests/fts5cfg.rs`, 215 Go-recorded
-  databases). Still `Unsupported`: `version` rows that disagree in an order only SQLite's query
-  planner decides (index scans, join loop order, LIMIT-subquery flattening), UTF-16 databases,
-  and the JSON, date/time and `pragma_*` functions (`rust/research/fts5-config-view.md`).
-- Text that is not valid UTF-8 when the calling command has not called
-  `schema_rs::gostr::allow_go_bytes(true)` (ADR-018; the command's crates decide).
-  DSN query pairs that decode to bytes that are not UTF-8 (`?foo=%ff`, `_loc=x%ff`) are answered
-  by the driver itself (Go's ParseQuery bytes, `Invalid ...` texts); the front door still stops
-  earlier, in `datasource_rs::dburl` (cross-package).
+- An fts5 `%_config` that is a view or virtual table is evaluated by `sqlite-catalog`
+  (`src/eval/`, ADR-029 point 2; `tests/fts5cfg.rs`, 268 Go-recorded databases, 266 identical):
+  SQL functions incl. JSON (json.c over JSONB), date/time (date.c, `localtime` with the C
+  library's TZ rules), `pragma_*` table-valued functions, `json_each`/`json_tree`, UTF-16
+  databases, deep rtree scans, `rtreecheck`, fts4/fts5 `content=` and contentless tables,
+  VIRTUAL generated columns, ALTER TABLE ADD COLUMN defaults, recursive CTEs with ORDER BY,
+  the LIMIT-subquery flattening. Still `Unsupported`: `version` rows that disagree in an order
+  only SQLite's query planner decides (index scans, join loop order; awaiting the user's
+  decision, `rust/research/fts5-config-view.md`), and the rows of fts4aux / fts5vocab tables
+  read by such a view (FTS index decoding, not ported).
 - The files Go writes (below): the answers are identical, the files are not written.
+
+Names are escaped (ADR-029 point 1, approved security fix): a table or index name holding a
+backtick is doubled inside ``PRAGMA ...(`name`)``, so a crafted name reads its own object
+where Go runs the SQL it carries; a NUL still cuts the text SQLite sees, as in Go. File names
+are opened as Go's bytes (an escaped run carries bytes that are not UTF-8 as
+`schema_rs::gostr` escapes; `open.rs` parses `gostr::unescape(name)`), test
+`w11_open::escaped_byte_path_opens_go_bytes`. Text that is not UTF-8 is always handed out
+as Go's bytes (every command calls `allow_go_bytes`).
 
 Windows: the win32 VFS is reproduced natively (full path, read/write then read-only open,
 FormatMessage texts, the same pragma and second-connection model); other processes' locks
 are not probed with LockFileEx (listed for a live Windows check).
 
-Table and index names containing a backtick or NUL are answered: Go splices them into
-``PRAGMA ...(`name`)`` and go-sqlite3 runs whatever text that makes (cut at the NUL, one
-statement after the other); `sqlite-catalog` reproduces that (syntax errors such as
-`near "b": syntax error`, `unrecognized token: "`a"`, `incomplete input`, comments, other
-pragmas). A name that makes a statement other than a PRAGMA (which could write) is
-`Unsupported`. The sixth and later view columns of one name get counter suffixes (`a:5`, `a:6`,
+The sixth and later view columns of one name get counter suffixes (`a:5`, `a:6`,
 ..., collision-free; ADR-017) instead of SQLite's random ones. Hot rollback journals are rolled
 back in memory, read-only (D10, ADR-016 addendum; `tests/probes/journal_probe.py`). Corrupt files, `pragma_*` table-valued functions in
 views, nested joins, multi-row VALUES and the other view constructs are answered as SQLite

@@ -22,6 +22,9 @@ pub enum SignHash {
     Sha256,
     Sha384,
     Sha512,
+    /// `crypto.MD5SHA1`: the 36-byte `MD5 || SHA-1` digest crypto/tls signs with an RSA key in
+    /// TLS 1.0 and 1.1 (PKCS #1 v1.5 without a DigestInfo prefix).
+    Md5Sha1,
 }
 
 impl SignHash {
@@ -33,6 +36,7 @@ impl SignHash {
             SignHash::Sha256 => 32,
             SignHash::Sha384 => 48,
             SignHash::Sha512 => 64,
+            SignHash::Md5Sha1 => 36,
         }
     }
 
@@ -43,6 +47,11 @@ impl SignHash {
             SignHash::Sha256 => sha2::Sha256::digest(m).to_vec(),
             SignHash::Sha384 => sha2::Sha384::digest(m).to_vec(),
             SignHash::Sha512 => sha2::Sha512::digest(m).to_vec(),
+            SignHash::Md5Sha1 => {
+                let mut d = tlskit::md5::md5(m).to_vec();
+                d.extend_from_slice(&sha1::Sha1::digest(m));
+                d
+            }
         }
     }
 }
@@ -159,10 +168,8 @@ impl Remote {
 
 impl Remote {
     /// The TLS 1.0/1.1 `CertificateVerify` (legacy path, G2): `Sign(rand, digest, opts)` with
-    /// crypto/tls's digest: the SHA-1 half with `crypto.SHA1` for ECDSA. RSA needs
-    /// `crypto.MD5SHA1`, which [`SignHash`] cannot express without a change to its users
-    /// (gcpauth's ECP `SignOpts::from_tls`); until then such a key reports Go's
-    /// `crypto.MD5SHA1` request as an error. `None` for keys Go cannot use before TLS 1.2
+    /// crypto/tls's digest: the whole `MD5 || SHA-1` with `crypto.MD5SHA1` for RSA, the SHA-1
+    /// half with `crypto.SHA1` for ECDSA. `None` for keys Go cannot use before TLS 1.2
     /// (`legacyTypeAndHashFromPublicKey`).
     pub(crate) fn legacy_type(&self) -> Option<u8> {
         match self.kind {
@@ -175,10 +182,7 @@ impl Remote {
     /// See [`Remote::legacy_type`]; the error is Go's text.
     pub(crate) fn sign_legacy(&self, md5_sha1: &[u8; 36]) -> std::result::Result<Vec<u8>, String> {
         match self.kind {
-            PubKind::Rsa(_) => Err(
-                "tls: the remote signer cannot be asked for a crypto.MD5SHA1 (TLS 1.0/1.1) signature in this build"
-                    .into(),
-            ),
+            PubKind::Rsa(_) => (self.sign)(md5_sha1, SignerOpts::Hash(SignHash::Md5Sha1)),
             PubKind::Ecdsa(_) => (self.sign)(
                 md5_sha1.get(16..).unwrap_or_default(),
                 SignerOpts::Hash(SignHash::Sha1),
@@ -441,6 +445,42 @@ mod tests {
         // TLS 1.3 list.
         assert!(tls13_scheme(S::from(0x0905)));
         assert!(!tls13_scheme(S::RSA_PKCS1_SHA256) && !tls13_scheme(S::ECDSA_SHA1_Legacy));
+    }
+
+    /// TLS 1.0/1.1 (`crypto/tls` `signedKeyAgreement` / `CertificateVerify` before TLS 1.2):
+    /// RSA keys are asked for `crypto.MD5SHA1` over the whole 36-byte digest, ECDSA keys for
+    /// `crypto.SHA1` over its SHA-1 half (R2).
+    #[test]
+    fn legacy_digests_as_go() {
+        let got = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let g2 = got.clone();
+        let sign: Arc<SignFn> = Arc::new(move |d: &[u8], o| {
+            g2.lock().unwrap().push((d.to_vec(), o));
+            Ok(vec![7])
+        });
+        let mut digest = [0u8; 36];
+        for (i, b) in digest.iter_mut().enumerate() {
+            *b = i as u8;
+        }
+        let rsa = Remote {
+            sign: sign.clone(),
+            kind: PubKind::Rsa(256),
+        };
+        assert_eq!(rsa.legacy_type(), Some(1));
+        assert_eq!(rsa.sign_legacy(&digest).unwrap(), vec![7]);
+        let ec = Remote {
+            sign,
+            kind: PubKind::Ecdsa(Curve::P256),
+        };
+        assert_eq!(ec.sign_legacy(&digest).unwrap(), vec![7]);
+        let got = got.lock().unwrap();
+        assert_eq!(got[0], (digest.to_vec(), SignerOpts::Hash(SignHash::Md5Sha1)));
+        assert_eq!(got[1], (digest[16..].to_vec(), SignerOpts::Hash(SignHash::Sha1)));
+        assert_eq!(SignHash::Md5Sha1.size(), 36);
+        // crypto.MD5SHA1's digest: MD5 then SHA-1 of the message.
+        let d = SignHash::Md5Sha1.digest(b"abc");
+        assert_eq!(&d[..16], &tlskit::md5::md5(b"abc"));
+        assert_eq!(&d[16..], sha1::Sha1::digest(b"abc").as_slice());
     }
 
     #[test]

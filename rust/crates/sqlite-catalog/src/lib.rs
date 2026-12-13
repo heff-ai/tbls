@@ -32,12 +32,13 @@
 //! of one name are named with a counter instead of SQLite's random number (ADR-017, see
 //! [`Database::set_deterministic_suffixes`]).
 //!
-//! What is still `Unsupported` (wave 11, reported to the user): statements a spliced name
-//! turns into other than PRAGMA (SELECT, BEGIN, ...), PRAGMA setters and the pragmas that
-//! write or read every row through a spliced name, an fts5 `%_config` that is a view or
-//! virtual table (their rows need an SQL engine), and view columns with SQLite's random suffix
-//! when [`Database::set_deterministic_suffixes`] is off (the model the tests against C SQLite
-//! use). SQLite's limits are reproduced (expression height 1000 across subqueries and inlined
+//! What is still `Unsupported` (reported to the user): an fts5 `%_config` view whose
+//! `version` rows disagree in an order only SQLite's query planner decides, the rows of
+//! fts4aux / fts5vocab tables read by such a view, and view columns with SQLite's random
+//! suffix when [`Database::set_deterministic_suffixes`] is off (the model the tests against C
+//! SQLite use; the driver never switches it off). The driver escapes the names it puts in its
+//! PRAGMAs (ADR-029 point 1), so a statement other than one PRAGMA is an internal error here.
+//! SQLite's limits are reproduced (expression height 1000 across subqueries and inlined
 //! views, VIEW/subquery nesting 1000, the parser's `Recursion limit`), and the schema load's
 //! build errors are SQLite's (CREATE TABLE AS, TEMP rows, triggers, CHECK and generated column
 //! resolution, non-constant DEFAULT, NULLS FIRST/LAST, REAL and BLOB schema values).

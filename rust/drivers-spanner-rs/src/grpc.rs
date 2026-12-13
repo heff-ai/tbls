@@ -874,7 +874,24 @@ impl H2Transport {
                     None => h2::dial_tls(addr, &cfg, timeout).map_err(conn_err)?,
                     Some(p) => {
                         let sock = connect_tunnel(p, addr, timeout)?;
-                        let t = tls::client(sock, &cfg).map_err(conn_err)?;
+                        // A second tunnel when the server shares no cipher suite with rustls
+                        // (ADR-031); its own failure is reported as the first one would be.
+                        let mut tunnel_err = None;
+                        let mut redial = |_: &tls::HandshakeError| match connect_tunnel(
+                            p, addr, timeout,
+                        ) {
+                            Ok(s) => Some(Ok(s)),
+                            Err(e) => {
+                                tunnel_err = Some(e);
+                                Some(Err(gohttp::Error::Go(String::new())))
+                            }
+                        };
+                        let r = tls::client_redial(sock, &cfg, None, &mut redial);
+                        let t = match (r, tunnel_err) {
+                            (Ok(t), _) => t,
+                            (Err(_), Some(e)) => return Err(e),
+                            (Err(h), None) => return Err(conn_err(h.error)),
+                        };
                         if t.negotiated_protocol().as_deref() != Some("h2") {
                             // grpc-go 1.67+ enforces ALPN.
                             return Err(CallError::Connect(ALPN_MISSING.into()));

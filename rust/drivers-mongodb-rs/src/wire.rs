@@ -280,23 +280,29 @@ pub fn dial(
         if cfg.server_name.is_empty() {
             cfg.server_name = tls_server_name(addr);
         }
-        let conn =
-            gohttp::tls::client_detailed(unix, &cfg, deadline).map_err(|h| from_gohttp(h.error))?;
+        // A second connection when the server shares no cipher suite with rustls (ADR-031).
+        let mut redial = |_: &gohttp::tls::HandshakeError| Some(dial_unix(addr).map_err(to_gohttp));
+        let conn = gohttp::tls::client_redial(unix, &cfg, deadline, &mut redial)
+            .map_err(|h| from_gohttp(h.error))?;
         if !cfg.insecure_skip_verify {
             verify_ocsp(tls, &conn.verified_chains(), &conn.ocsp_response())?;
         }
         return Ok(Box::new(conn));
     }
-    let tcp = gonet::Dialer {
-        timeout,
-        ..dialer.clone()
-    }
-    .dial("tcp", addr)
-    .map_err(|e| match e {
-        gonet::Error::Go(s) => Error::Go(s),
-        gonet::Error::Unsupported(s) => Error::Unsupported(s),
-    })?;
-    let _ = tcp.set_nodelay(true);
+    let dial_tcp = |timeout: Option<Duration>| -> Result<std::net::TcpStream> {
+        let tcp = gonet::Dialer {
+            timeout,
+            ..dialer.clone()
+        }
+        .dial("tcp", addr)
+        .map_err(|e| match e {
+            gonet::Error::Go(s) => Error::Go(s),
+            gonet::Error::Unsupported(s) => Error::Unsupported(s),
+        })?;
+        let _ = tcp.set_nodelay(true);
+        Ok(tcp)
+    };
+    let tcp = dial_tcp(timeout)?;
     let Some(tls) = tls else {
         return Ok(Box::new(tcp));
     };
@@ -304,12 +310,38 @@ pub fn dial(
     if cfg.server_name.is_empty() {
         cfg.server_name = tls_server_name(addr);
     }
-    let conn = gohttp::tls::client_detailed(gohttp::tls::TcpConn::new(tcp), &cfg, deadline)
-        .map_err(|h| from_gohttp(h.error))?;
+    // A second connection to the same address, within the same deadline, when the server
+    // shares no cipher suite with rustls (ADR-031; Go's ClientHello offers the CBC suites).
+    let mut redial = |_: &gohttp::tls::HandshakeError| {
+        let left = deadline.map(|d| d.saturating_duration_since(Instant::now()));
+        if left.is_some_and(|l| l.is_zero()) {
+            return Some(Err(gohttp::Error::Go("context deadline exceeded".into())));
+        }
+        Some(
+            dial_tcp(left)
+                .map(gohttp::tls::TcpConn::new)
+                .map_err(to_gohttp),
+        )
+    };
+    let conn = gohttp::tls::client_redial(
+        gohttp::tls::TcpConn::new(tcp),
+        &cfg,
+        deadline,
+        &mut redial,
+    )
+    .map_err(|h| from_gohttp(h.error))?;
     if !cfg.insecure_skip_verify {
         verify_ocsp(tls, &conn.verified_chains(), &conn.ocsp_response())?;
     }
     Ok(Box::new(conn))
+}
+
+/// A dial error of the TLS retry as gohttp's error (Go's text kept).
+fn to_gohttp(e: Error) -> gohttp::Error {
+    match e {
+        Error::Go(s) => gohttp::Error::Go(s),
+        Error::Unsupported(s) => gohttp::Error::Unsupported(s),
+    }
 }
 
 /// `configureTLS`'s OCSP step (`ocsp.Verify`) after a verified handshake. The client sets

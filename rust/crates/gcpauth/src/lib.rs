@@ -206,18 +206,20 @@ fn on_compute_engine(ctx: &Ctx) -> bool {
     })
 }
 
-/// `internal/compute.manufacturer()`: the DMI product name on Linux, the `Manufacturer`
-/// line of `powershell.exe "Get-WmiObject -Class Win32_BIOS"` on Windows, nothing elsewhere.
+/// `internal/compute.manufacturer()`: the DMI product name on Linux; on Windows the BIOS
+/// manufacturer, which Go reads from the `Manufacturer` line of `powershell.exe
+/// "Get-WmiObject -Class Win32_BIOS"` and the port reads in-process from the registry value
+/// that `Win32_BIOS.Manufacturer` reports (`HKLM\HARDWARE\DESCRIPTION\System\BIOS`
+/// `SystemManufacturer`; built-in features run no external programs: ADR-032, same answer);
+/// nothing elsewhere.
 fn manufacturer(ctx: &Ctx) -> std::result::Result<Option<Vec<u8>>, String> {
     if cfg!(windows) {
-        let cmd = [
-            "powershell.exe".to_string(),
-            "Get-WmiObject -Class Win32_BIOS".to_string(),
-        ];
-        let out = cert::run_helper_env(ctx.env.as_ref(), &cmd)?;
-        return windows_manufacturer(&out)
-            .map(Some)
-            .ok_or_else(|| "cannot determine the machine's manufacturer".to_string());
+        let _ = ctx;
+        return windows_manufacturer(gosys::registry::local_machine_string(
+            WINDOWS_BIOS_KEY,
+            "SystemManufacturer",
+        ))
+        .map(Some);
     }
     if !cfg!(target_os = "linux") {
         return Ok(None);
@@ -231,20 +233,21 @@ fn manufacturer(ctx: &Ctx) -> std::result::Result<Option<Vec<u8>>, String> {
     }
 }
 
-/// The Windows `manufacturer()` parse: the first line (after trimming one trailing `\n`)
-/// that starts with `Manufacturer`, from its first `:` on, leading colons trimmed.
-fn windows_manufacturer(out: &[u8]) -> Option<Vec<u8>> {
-    let out = out.strip_suffix(b"\n").unwrap_or(out);
-    out.split(|&c| c == b'\n')
-        .find(|l| l.starts_with(b"Manufacturer"))
-        .map(|l| match l.iter().position(|&c| c == b':') {
-            Some(i) => {
-                let rest = l.get(i..).unwrap_or_default();
-                let n = rest.iter().take_while(|&&c| c == b':').count();
-                rest.get(n..).unwrap_or_default().to_vec()
-            }
-            None => Vec::new(),
-        })
+/// The registry key of the BIOS values `Win32_BIOS` reports on Windows.
+const WINDOWS_BIOS_KEY: &str = r"HARDWARE\DESCRIPTION\System\BIOS";
+
+/// The Windows `manufacturer()` answer from the registry read: the value's text, or Go's
+/// `cannot determine the machine's manufacturer` when there is none (Go's answer for output
+/// without a `Manufacturer` line); a failed read is reported with the system's text.
+fn windows_manufacturer(
+    v: std::result::Result<String, gosys::registry::RegError>,
+) -> std::result::Result<Vec<u8>, String> {
+    use gosys::registry::RegError;
+    match v {
+        Ok(name) => Ok(name.into_bytes()),
+        Err(RegError::Os(2)) => Err("cannot determine the machine's manufacturer".into()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// `isRunningOnGCE`: Linux trims spaces and accepts "Google" or "Google Compute Engine";
@@ -955,16 +958,24 @@ mod direct_path_tests {
     use super::*;
 
     /// grpc-go / cloud.google.com/go/auth `manufacturer()` + `isRunningOnGCE` per OS (Go's
-    /// own googlecloud_test.go cases plus the powershell parse).
+    /// own googlecloud_test.go cases; on Windows the registry value instead of PowerShell's
+    /// `Manufacturer` line, ADR-032).
     #[test]
     fn manufacturer_parse_as_go() {
-        let ps = b"\r\nSMBIOSBIOSVersion : Google\r\nManufacturer      : Google\r\nName              : Google\r\n";
-        let m = windows_manufacturer(ps).unwrap();
-        assert_eq!(m, b" Google\r");
+        use gosys::registry::RegError;
+        // `Manufacturer : Google` in Win32_BIOS is the registry's `Google`.
+        let m = windows_manufacturer(Ok("Google".into())).unwrap();
         assert!(is_running_on_gce(&m, true));
+        assert!(is_running_on_gce(b" Google\r", true));
         assert!(!is_running_on_gce(b"Dell Inc.", true));
-        assert_eq!(windows_manufacturer(b"Name : x\n"), None);
-        assert_eq!(windows_manufacturer(b"Manufacturer\n").unwrap(), b"");
+        assert_eq!(
+            windows_manufacturer(Err(RegError::Os(2))),
+            Err("cannot determine the machine's manufacturer".to_string())
+        );
+        assert_eq!(
+            windows_manufacturer(Err(RegError::Os(5))),
+            Err(RegError::Os(5).to_string())
+        );
         assert!(is_running_on_gce(b"Google\n", false));
         assert!(is_running_on_gce(b"Google Compute Engine\n", false));
         assert!(!is_running_on_gce(b"Google Compute Engine", true));

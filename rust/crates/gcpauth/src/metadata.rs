@@ -72,12 +72,7 @@ fn on_gce_uncached(ctx: &Ctx) -> bool {
             let _ = tx.send(ok);
         });
     }
-    let try_harder = {
-        let b = std::fs::read(&ctx.process.product_name_path).unwrap_or_default();
-        let name = String::from_utf8_lossy(&b);
-        let name = name.trim();
-        name == "Google" || name == "Google Compute Engine"
-    };
+    let try_harder = system_info_suggests_gce(ctx);
     if try_harder {
         let first = rx.recv().unwrap_or(false);
         if first {
@@ -86,6 +81,32 @@ fn on_gce_uncached(ctx: &Ctx) -> bool {
         return rx.recv_timeout(Duration::from_secs(5)).unwrap_or(false);
     }
     rx.recv().unwrap_or(false)
+}
+
+/// `systemInfoSuggestsGCE`: on Linux the DMI product name is "Google" or "Google Compute
+/// Engine"; on Windows the registry's `SYSTEM\HardwareConfig\Current` `SystemProductName`,
+/// trimmed, starts with "Google" (`golang.org/x/sys/windows/registry`, read in-process
+/// through gosys); false elsewhere.
+fn system_info_suggests_gce(ctx: &Ctx) -> bool {
+    if cfg!(windows) {
+        return windows_product_suggests_gce(
+            gosys::registry::local_machine_string(
+                r"SYSTEM\HardwareConfig\Current",
+                "SystemProductName",
+            )
+            .ok(),
+        );
+    }
+    let b = std::fs::read(&ctx.process.product_name_path).unwrap_or_default();
+    let name = String::from_utf8_lossy(&b);
+    let name = name.trim();
+    name == "Google" || name == "Google Compute Engine"
+}
+
+/// The Windows `systemInfoSuggestsGCE` test of `SystemProductName` (`None`: the key or value
+/// could not be read).
+fn windows_product_suggests_gce(product: Option<String>) -> bool {
+    product.is_some_and(|s| s.trim().starts_with("Google"))
 }
 
 fn random_below(n: u64) -> u64 {
@@ -272,5 +293,21 @@ impl ComputeUniverseDomain {
                 }
             })
             .clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// metadata v0.10.0 `syscheck_windows.go`: `strings.HasPrefix(strings.TrimSpace(s),
+    /// "Google")`; an unreadable key or value is false.
+    #[test]
+    fn windows_product_name_as_go() {
+        let f = |s: &str| super::windows_product_suggests_gce(Some(s.to_string()));
+        assert!(f("Google Compute Engine"));
+        assert!(f("  Google\r\n"));
+        assert!(f("GoogleX"));
+        assert!(!f("VMware Virtual Platform"));
+        assert!(!f(""));
+        assert!(!super::windows_product_suggests_gce(None));
     }
 }

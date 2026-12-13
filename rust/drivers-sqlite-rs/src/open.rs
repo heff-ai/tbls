@@ -700,7 +700,8 @@ pub(crate) fn open(dsn: &str) -> Result<Opened> {
         None => None,
     };
     let Some(vfs) = find_vfs(vfs_name.as_deref()) else {
-        let v = schema_rs::gostr::from_go_bytes(vfs_name.as_deref().unwrap_or_default()).into_owned();
+        let v =
+            schema_rs::gostr::from_go_bytes(vfs_name.as_deref().unwrap_or_default()).into_owned();
         return Err(go(format!("no such vfs: {v}")));
     };
     let immutable = uri.boolean("immutable")?;

@@ -343,6 +343,18 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   before app lift: `datasource_rs::dburl` declines such queries first, and no command calls
   `schema_rs::gostr::allow_go_bytes(true)`, so a SQLite schema with non-UTF-8 text still falls
   back to Go in every command (Go succeeds there).
+- Wave 11 package P4R (2026-12-13; sqlite-catalog, drivers-sqlite-rs; ledger section P4R):
+  the fts5 `%_config` evaluator now ports JSON (`eval/json.rs`, JSONB), date/time
+  (`eval/date.rs`, glibc `localtime_r` rules in `eval/localtime.rs`), `pragma_*` TVFs (SQLite
+  hash orders in `sqlhash.rs`), UTF-16 databases, deep rtree scans and rtreecheck, fts
+  `content=`/contentless, VIRTUAL generated columns, ADD COLUMN defaults, recursive CTE ORDER BY,
+  the LIMIT-subquery flattening and the remaining functions (fts5cfg 268 Go-recorded, 266
+  identical; ~14,000 expressions vs go-sqlite3 0 unexplained). ADR-029 point 1 implemented
+  (backticks escaped: crafted names read their own object; w11/analyze/open expectations
+  marked). `open.rs` opens Go's bytes of escaped file names: cmd-rs can drop its
+  "sqlite: a database path that is not UTF-8" stop in `source.rs` (P1/INT). Still
+  `Unsupported`: planner-dependent `version` row orders (user decision) and fts4aux/fts5vocab
+  rows (not ported); Windows `localtime` without `TZ` reads UTC.
 - Wave 11 package P11 (2026-12-11; drivers-databricks-rs; ledger section P11): no Go fallback
   left (`Error::Unsupported` only for recorded Go panics). DSN driver options (incl. the
   user's `userAgentEntry`), session parameters in key order (D8), Reyden/`useKernel` as Go's
@@ -632,6 +644,13 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   14/14, lib/pq TLS 1.0/1.1 client certificates 20/20, mssql `g2-*` 8/8 (`cbt match`). Still
   to wire by their owners (one call each, ledger G2): lib/pq, MySQL, MongoDB, Spanner gRPC, S2A
   re-dial; `SignHash::Md5Sha1` for remote RSA keys over TLS 1.0/1.1 (with gcpauth's match).
+- INT integration pass (2026-12-13): no non-crash decline origin left in cmd-rs, app (except
+  the lift's aggregation), datasource-rs, schema-rs, config-rs, output-*-rs and the
+  mysql/postgres/clickhouse/snowflake/dynamo/databricks/mssql-DSN drivers. Closed: SQLite byte
+  paths, `tbls-driver-*` in non-UTF-8 PATH dirs, gosnowflake package init (cache dir + WARN) in
+  every run, nil-vs-empty slices (`schema_rs::NonNilSlices`), Databricks nil-table FK crash
+  (D7), Go bytes on the wire for `%FF` DSN parts (MySQL, PostgreSQL runes, SQL Server UCS-2,
+  ClickHouse native, Snowflake). Probe `cmd-rs/tests/probes/w11_int_probe.py` 25/25; ledger "INT".
 
 ## Open questions for the user
 

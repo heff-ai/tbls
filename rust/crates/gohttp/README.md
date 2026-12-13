@@ -280,8 +280,10 @@ Evaluation of the existing crates (purecrypto rejected, tlskit adopted):
   (`rsa_sign`, `ecdsa_sign`) and, when it lists CAs, one of the chain's issuers; with
   `get_client_certificate` (lib/pq) the certificate is always sent, and an Ed25519 key then
   fails with Go's `tls: Ed25519 public keys are not supported before TLS 1.2`. A remote ECDSA
-  key signs `crypto.SHA1`; a remote RSA key cannot be asked for `crypto.MD5SHA1` until
-  `SignHash` has that value (it would break gcpauth's exhaustive match: listed for its owner).
+  key signs `crypto.SHA1` over the SHA-1 half; a remote RSA key is asked for
+  `crypto.MD5SHA1` (`SignHash::Md5Sha1`, the 36-byte `MD5 || SHA-1`), as crypto/tls asks Go's
+  `crypto.Signer` (R2; gcpauth's ECP signer passes it on as `crypto.Hash(8)`, S2A refuses it
+  with Go's `unknown signature algorithm`).
 - `ocsp_response()` is empty on this path (no `status_request`; its users never lower the
   version).
 

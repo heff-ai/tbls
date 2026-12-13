@@ -741,8 +741,9 @@ impl Conn {
             client |= CLIENT_CONNECT_WITH_DB;
         }
         self.capabilities = client & server_caps;
-        self.write_handshake_response(&auth_resp, &plugin)?;
-        self.handle_auth_result(auth_data, &plugin)
+        // The scramble of a second connection the TLS handshake made (ADR-031), if any.
+        let redialed = self.write_handshake_response(&auth_resp, &plugin)?;
+        self.handle_auth_result(redialed.unwrap_or(auth_data), &plugin)
     }
 
     /// `readHandshakePacket`: (scramble, server capabilities, plugin).
@@ -861,8 +862,16 @@ impl Conn {
     }
 
     /// `writeHandshakeResponsePacket`: with TLS, the first 32 bytes go first as the SSL
-    /// request packet, then the handshake, then the whole packet over TLS.
-    fn write_handshake_response(&mut self, auth_resp: &[u8], plugin: &str) -> Result<()> {
+    /// request packet, then the handshake, then the whole packet over TLS. When the TLS
+    /// handshake needed a second connection (ADR-031), the auth response is made again for
+    /// that connection's scramble, which is returned.
+    fn write_handshake_response(
+        &mut self,
+        auth_resp: &[u8],
+        plugin: &str,
+    ) -> Result<Option<Vec<u8>>> {
+        let mut auth_resp = std::borrow::Cow::Borrowed(auth_resp);
+        let mut redialed = None;
         let mut data = Vec::with_capacity(128);
         data.extend_from_slice(&self.capabilities.to_le_bytes());
         data.extend_from_slice(&0u32.to_le_bytes());
@@ -871,12 +880,15 @@ impl Conn {
         data.extend_from_slice(&[0u8; 23]);
         if self.tls.is_some() {
             self.write_packet(&data)?;
-            self.start_tls()?;
+            if let Some(scramble) = self.start_tls(&data)? {
+                auth_resp = std::borrow::Cow::Owned(self.auth(&scramble, plugin, true)?);
+                redialed = Some(scramble);
+            }
         }
         data.extend_from_slice(&crate::gobytes::wire(&self.cfg.user));
         data.push(0);
         append_lenenc_int(&mut data, auth_resp.len() as u64);
-        data.extend_from_slice(auth_resp);
+        data.extend_from_slice(&auth_resp);
         if self.capabilities & CLIENT_CONNECT_WITH_DB != 0 {
             data.extend_from_slice(&crate::gobytes::wire(&self.cfg.db_name));
             data.push(0);
@@ -888,7 +900,8 @@ impl Conn {
             append_lenenc_int(&mut data, attrs.len() as u64);
             data.extend_from_slice(&attrs);
         }
-        self.write_packet(&data)
+        self.write_packet(&data)?;
+        Ok(redialed)
     }
 
     /// `encodeConnectionAttributes`.
@@ -919,19 +932,49 @@ impl Conn {
         attrs
     }
 
-    /// `tls.Client(mc.netConn, mc.cfg.TLS).Handshake()` (and `VerifyConnection`).
-    fn start_tls(&mut self) -> Result<()> {
+    /// `tls.Client(mc.netConn, mc.cfg.TLS).Handshake()` (and `VerifyConnection`). When the
+    /// server shares no cipher suite with rustls (ADR-031), a second connection is dialed,
+    /// its handshake packet read and `ssl_request` sent again before Go's ClientHello; its
+    /// scramble is returned.
+    fn start_tls(&mut self, ssl_request: &[u8]) -> Result<Option<Vec<u8>>> {
         let Some(setup) = self.tls.clone() else {
-            return Ok(());
+            return Ok(None);
+        };
+        let cfg = self.cfg.clone();
+        // (scramble, raw socket) of the second connection.
+        let mut fresh: Option<(Vec<u8>, Option<RawSock>)> = None;
+        let mut again = || -> std::result::Result<Stream, gohttp::Error> {
+            let (stream, scramble, raw) =
+                Self::redial_preamble(&cfg, ssl_request).map_err(|e| match e {
+                    Error::Go(t) => gohttp::Error::Go(t),
+                    Error::Unsupported(t) => gohttp::Error::Unsupported(t),
+                })?;
+            fresh = Some((scramble, raw));
+            Ok(stream)
         };
         let (stream, peer) = match std::mem::replace(&mut self.stream, Stream::Closed) {
             Stream::Tcp(tcp) => {
-                let conn = tls::client(tls::TcpConn::new(tcp), &setup.cfg).map_err(from_http)?;
+                let mut redial = |_: &tls::HandshakeError| {
+                    Some(again().and_then(|s| match s {
+                        Stream::Tcp(t) => Ok(tls::TcpConn::new(t)),
+                        _ => Err(gohttp::Error::Go("internal error: TLS over TLS".into())),
+                    }))
+                };
+                let conn =
+                    tls::client_redial(tls::TcpConn::new(tcp), &setup.cfg, None, &mut redial)
+                        .map_err(|h| from_http(h.error))?;
                 let peer = conn.peer_certificates();
                 (Stream::Tls(Box::new(conn)), peer)
             }
             Stream::Unix(u) => {
-                let conn = tls::client(UnixSock(u), &setup.cfg).map_err(from_http)?;
+                let mut redial = |_: &tls::HandshakeError| {
+                    Some(again().and_then(|s| match s {
+                        Stream::Unix(u) => Ok(UnixSock(u)),
+                        _ => Err(gohttp::Error::Go("internal error: TLS over TLS".into())),
+                    }))
+                };
+                let conn = tls::client_redial(UnixSock(u), &setup.cfg, None, &mut redial)
+                    .map_err(|h| from_http(h.error))?;
                 let peer = conn.peer_certificates();
                 (Stream::Tls(Box::new(conn)), peer)
             }
@@ -943,7 +986,31 @@ impl Conn {
         }
         self.stream = stream;
         self.tcp_addrs = None;
-        Ok(())
+        Ok(fresh.map(|(scramble, raw)| {
+            self.raw = raw;
+            scramble
+        }))
+    }
+
+    /// The second connection of [`Conn::start_tls`]: dial with the same settings, read the
+    /// server's handshake packet, send the same SSL request packet (sequence 1). The socket,
+    /// the new scramble and the raw socket for liveness checks.
+    fn redial_preamble(
+        cfg: &Config,
+        ssl_request: &[u8],
+    ) -> Result<(Stream, Vec<u8>, Option<RawSock>)> {
+        let mut mc = Self::dial(cfg)?;
+        // Nothing of this connection reaches `COM_QUIT` (its socket moves to TLS).
+        mc.closed = true;
+        let (scramble, _, _) = mc.read_handshake_packet()?;
+        if mc.tls.is_none() {
+            return Err(Error::Go(
+                "TLS requested but server does not support TLS".into(),
+            ));
+        }
+        mc.write_packet(ssl_request)?;
+        let stream = std::mem::replace(&mut mc.stream, Stream::Closed);
+        Ok((stream, scramble, mc.raw.take()))
     }
 
     /// `readAuthResult`: (auth data, new plugin).

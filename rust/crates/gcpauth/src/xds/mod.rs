@@ -496,11 +496,17 @@ pub fn resolve(
             "xds: failed to connect to the management server {addr}: {e}"
         ))
     })?;
-    // The waits for responses (watch expiry, deadline) as read timeouts on the socket.
-    let timer = tcp.try_clone().ok();
-    let set_rt = move |d: Duration| {
-        if let Some(t) = &timer {
-            let _ = t.set_read_timeout(Some(d.max(Duration::from_millis(1))));
+    // The waits for responses (watch expiry, deadline) as read timeouts on the socket (the
+    // second one when the TLS handshake re-dialed).
+    let timer = std::sync::Arc::new(std::sync::Mutex::new(tcp.try_clone().ok()));
+    let set_rt = {
+        let timer = timer.clone();
+        move |d: Duration| {
+            if let Ok(t) = timer.lock()
+                && let Some(t) = t.as_ref()
+            {
+                let _ = t.set_read_timeout(Some(d.max(Duration::from_millis(1))));
+            }
         }
     };
     let cfg = gohttp::tls::Config {
@@ -509,8 +515,25 @@ pub fn resolve(
         next_protos: vec!["h2".into()],
         ..gohttp::tls::Config::default()
     };
-    let tls = gohttp::tls::client(gohttp::tls::TcpConn::new(tcp), &cfg).map_err(|e| {
-        let t = match e {
+    // A second connection when the server shares no cipher suite with rustls (ADR-031).
+    let mut redial = |_: &gohttp::tls::HandshakeError| {
+        let left = deadline.map(|d| d.saturating_duration_since(Instant::now()));
+        let r = gonet::Dialer {
+            timeout: left
+                .map(|l| l.min(Duration::from_secs(20)))
+                .or(Some(Duration::from_secs(20))),
+            ..gonet::Dialer::default()
+        }
+        .dial("tcp", &addr)
+        .map_err(gohttp::Error::from);
+        if let (Ok(t), Ok(mut slot)) = (&r, timer.lock()) {
+            *slot = t.try_clone().ok();
+        }
+        Some(r.map(gohttp::tls::TcpConn::new))
+    };
+    let tls = gohttp::tls::client_redial(gohttp::tls::TcpConn::new(tcp), &cfg, None, &mut redial)
+        .map_err(|h| {
+        let t = match h.error {
             gohttp::Error::Go(t) | gohttp::Error::Unsupported(t) => t,
         };
         annotate(format!(

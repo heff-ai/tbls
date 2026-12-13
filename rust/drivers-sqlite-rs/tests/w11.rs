@@ -62,7 +62,10 @@ fn w11_corpus_matches_go() {
                 eprintln!("RUST {file} {got}");
             }
             if got != case["rust"] {
-                bad.push(format!("{file}: {got} vs recorded Rust answer {}", case["rust"]));
+                bad.push(format!(
+                    "{file}: {got} vs recorded Rust answer {}",
+                    case["rust"]
+                ));
             }
             n += 1;
             let _ = fs::remove_dir_all(&dir);

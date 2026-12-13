@@ -1,8 +1,9 @@
 # FTS5 `%_config` as a view or virtual table (ADR-029 point 2)
 
-Status (2026-12-13): implemented by a read-only statement evaluator in `crates/sqlite-catalog/src/eval/`
-for every shape probed except the residue in section 4, which keeps the fallback (the Go
-original) and needs a decision before the lift.
+Status (2026-12-13, P4R): implemented by a read-only statement evaluator in
+`crates/sqlite-catalog/src/eval/` for every shape probed except the planner-dependent row
+orders (section 4, awaiting the user's decision) and fts4aux/fts5vocab rows (not ported),
+which keep the fallback (the Go original) until the lift.
 
 ## 1. What go-sqlite3 does
 
@@ -93,6 +94,29 @@ Proof: `cargo test -p drivers-sqlite-rs --test fts5cfg`: 215 databases analyzed 
 and 35 functions) compared with SQLite 3.53.1 through Python with 0 differences, except where
 3.53 and 3.54 differ (`substr` without a length uses LARGEST_INT64 in 3.54; checked against Go);
 the front door answers `f5cfgview` like Go; replay 545/545.
+
+## 3a. P4R additions (2026-12-13)
+
+Ported since: JSON (`eval/json.rs`: json.c over JSONB, JSON5 parser, canonical/pretty text,
+paths with insert/replace/set/remove/array_insert edits, merge patch, `json_each`/`json_tree`,
+`json_group_array`/`object`, the `JSON` subtype), date and time (`eval/date.rs`: date.c with
+every modifier; `localtime`/`utc` through `eval/localtime.rs`, glibc's `localtime_r` rules:
+`TZ`, `/etc/localtime`, TZif v1-v4 with the POSIX footer), `pragma_*` table-valued functions
+(the pragma answers incl. `foreign_key_check`, `table_list` and `module_list` in SQLite's hash
+order, `index_xinfo` of WITHOUT ROWID tables, the temp schema), UTF-16 databases (TEXT bytes,
+BINARY comparison, casts in the database encoding), deep rtree scans (`rtreeStepToLeaf`'s
+priority queue) and `rtreecheck`/`rtreenode`/`rtreedepth`, fts4/fts5 `content=` (through the
+statement SQLite runs) and contentless tables, fts4 `languageid`, VIRTUAL generated columns,
+ALTER TABLE ADD COLUMN defaults, recursive CTEs with ORDER BY, row-value BETWEEN, RIGHT JOIN of
+a table-valued function, the LIMIT-subquery flattening, `printf` `%r`/`%#Q`/`%j`/`%J`/`%T`/`%S`,
+`unistr`, `unistr_quote`, `sqlite_compileoption_*`, go-sqlite3's `auth_*` callbacks,
+`fts3_tokenizer`, `subtype`. Proof: `tests/fts5cfg.rs` 268 Go-recorded databases (53 new
+`p4r_*`), 266 identical, 2 listed; differential corpora against go-sqlite3 v1.14.53 (SQLite
+3.54.1): ~10,600 JSON, 3,316 date/time (also under five `TZ` settings), 62 pragma, 54 UTF-16
+(le and be), rtree/fts/generated/flattening sets, 0 unexplained differences. Known residue
+(not failures): a lone surrogate kept raw in UTF-16 text, `module_list`/`table_list` details
+that depend on what the connection used before, subtypes through materialized subqueries,
+`integrity_check` answers `ok`, Windows `localtime` without `TZ` reads UTC.
 
 ## 4. What still needs SQLite's machinery, and alternatives
 

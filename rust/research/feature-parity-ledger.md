@@ -651,3 +651,59 @@ Re-scan of the owned files (`gohttp/src/tls.rs`, `src/tls/legacy.rs`, new `src/t
 NEEDS USER APPROVAL: none (everything is pure Rust).
 
 Needs other packages' crates (Go succeeds, Rust still fails; one call each, described for their owners): lib/pq (`drivers-postgres-rs/src/pq/conn.rs`, `tls::client(plain, ..)`), go-sql-driver/mysql (`drivers-mysql-rs/src/proto.rs`), MongoDB (`drivers-mongodb-rs/src/wire.rs`), Spanner gRPC (`drivers-spanner-rs/src/grpc.rs`) and S2A (`crates/gcpauth/src/s2a.rs`) against a TLS 1.2 CBC-only server with a configuration that does not permit TLS 1.0/1.1: call `gohttp::tls::client_redial(sock, &cfg, deadline, &mut |_| Some(<redo the dial and the protocol preamble up to TLS>))` instead of `tls::client` (front door vs Go, PostgreSQL 15 with `ssl_ciphers=ECDHE-RSA-AES128-SHA`, TLS 1.2 only: Go connects, Rust `remote error: tls: handshake failure`). A remote RSA client key (ECP/S2A signer) over TLS 1.0/1.1 needs `gohttp::tls::SignHash::Md5Sha1` (Go's `crypto.MD5SHA1`), which would break gcpauth's exhaustive `SignOpts::from_tls` match: add the variant and its gcpauth arm together (S2A's own Go signer refuses `crypto.MD5SHA1`, so only ECP signers that accept it are affected).
+
+## INT: integration pass before lift (cmd-rs, app, datasource-rs, schema-rs, config-rs, output-*-rs, drivers-mysql/postgres/clickhouse/snowflake/dynamo/databricks-rs, drivers-mssql-rs DSN bytes; wave 11, 2026-12-13)
+
+Re-scan of every crate of the package for `Decline`/`Unsupported`/`decline`/`fallback`: the
+non-crash origins left were closed below; what remains is (a) `Unsupported` carrying a recorded
+Go crash (D7, answered by the front door), (b) passing on another package's `Unsupported`, (c)
+the front-door aggregation (`Fail::Decline` without a crash, `unanswered`) that `app lift`
+turns into the internal-error exit. The 127 class F rows of these crates in
+decline-inventory.json are all ledgered in the P1, P3, P7, P8, P10, P11 and P12 sections above
+(output-rs tmpl.rs:1367 under P3's tmpl.rs:971 re-scan rows; checked by script). Proof:
+`rust/cmd-rs/tests/probes/w11_int_probe.py ./tbls rust/app/target/debug/tbls <dir> --live`
+25/25 identical; `w11_p1_probe.py` 87/88 (xlsx under RLIMIT_FSIZE, ADR-028, both fail);
+`argv_bytes.py` 1526/1526 (was 1470 + 56 known); extdriver e2e 84/84, adv 96 + 3 documented
+(ER images, xlsx container). NEEDS USER APPROVAL: none.
+
+| crate | file:line | Go behaviour | status |
+|---|---|---|---|
+| cmd-rs | source.rs:85 (P1 row source.rs:224/227) | SQLite file name holding bytes that are not UTF-8 (escaped argument, `sq:/d/a%FF.db`) opens/creates exactly that file | implemented (stop removed; drivers-sqlite-rs opens `gostr::unescape(name)`; schema name marked as Go bytes) — `w11_int_probe` `sqbytes-json/yaml/md/new-file` |
+| datasource-rs | datasource.rs:345 | same, at the DSN layer | implemented — `datasource::tests::percent_decoded_bytes_in_driver_dsns` |
+| datasource-rs + cmd-rs | datasource.rs:573 `Found::Bytes` (P12 BLOCKED row) | `tbls-driver-*` in a `PATH` directory that is not UTF-8 runs | implemented (`Analysis::ExtDriver` with escapes, `extdriver::run_bytes_path` via `goexec::run_spec`, ErrDot kept) — `ext_driver_in_a_non_utf8_directory`, `w11_int_probe` `extdrv-zz/yy/xx` |
+| datasource-rs | datasource.rs:892 (X) | library `analyze` without the MySQL `dsn.tls` registration (the front door always passes it) | X: Go-shaped internal error, never a fallback; pinned in `dsn_unsupported.txt` (15 library-only inputs) |
+| drivers-mysql-rs / drivers-postgres-rs | gobytes.rs:40, pq/mod.rs:87 (X) | `go_bytes_gate` stop when `allow_go_bytes` is off | X: the front door turns it on for every command before anything runs (`app/src/units/cmd.rs`); gate kept as a pure marker |
+| cmd-rs | golog.rs (Go package init, not inventoried) | every Go tbls run creates `$HOME/.cache/snowflake` (0700; `XDG_CACHE_HOME`, `SF_TEMPORARY_CREDENTIAL_CACHE_DIR`) and prints gosnowflake's slog `WARN` for an unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` (after databricks-sql-go's init lines) | implemented (`credcache::package_init` in `golog::init`, Go's `lookupCacheDir` texts) — `w11_int_probe` `sfcache-*` (5) |
+| schema-rs, output-rs, cmd-rs | P3 verifier item (note_non_nil_slices) | nil versus empty `Tables`/`Relations`/column relations in user templates (`eq .Relations nil`, `%#v`): drivers' `[]*T{}`, JSON `[]` vs missing, `excludeTableFromSchema`, `Clone` | implemented (`schema_rs::NonNilSlices` recorded by JSON decode, `Filter`, clones and `cmd-rs::source`; read by output-rs) — `non_nil_slices_like_go`, `nil_slices::schema_records_its_non_nil_slices`, `w11_int_probe` `nonnil-*` (9) |
+| schema-rs, output-md-rs, output-xlsx-rs, drivers-databricks-rs | P11 follow-up (FK to an unanalyzed table) | Databricks relation with a nil `Table`/`ParentTable` on the other table's columns: doc / diff / ER / `out -t xlsx` dereference it and panic | implemented as Go's crash (D7: `panic: runtime error: invalid memory address or nil pointer dereference`, exit 2) via `NilElements::relation_tables`; `collect_tables_and_relations_with_a_nil_table`. A user template reading `.Table.Name` of such a relation still prints the placeholder table (Go: template error); both are non-success paths |
+| output-yaml-rs | schema_yaml.rs `output_schema` | `out -t yaml` of a schema holding Go bytes writes unquoted scalars as the bytes | implemented — `w11_int_probe` `sqbytes-yaml` |
+| drivers-mysql-rs | proto.rs/auth.rs/dsn.rs (P12 note: `my://.../testdb%FF`) | Go sends the DSN's bytes (database, user, password hashes, attributes, queries, arguments); `%XX` in the database / parameters keeps bytes | implemented (`gobytes::wire`, `dsn::go_unescape`) — `percent_bytes_stay_go_bytes`, `w11_int_probe --live` `dsnbytes-my` (succeeds as in Go) |
+| drivers-postgres-rs | pq/config.rs `parse_kv` | lib/pq scans the key=value DSN by runes: each invalid byte is U+FFFD on the wire | implemented — `dsn_bytes_are_runes`, live `dsnbytes-pg` (2) |
+| drivers-mssql-rs | tds.rs `ucs2`, ntlm.rs `utf16le` (DSN bytes) | go-mssqldb `str2ucs2` = `utf16.Encode([]rune(s))` (U+FFFD per invalid byte) | implemented (`tds::go_utf16`) — `ucs2_of_go_bytes`, live `dsnbytes-ms` (succeeds as in Go) |
+| drivers-clickhouse-rs | dsn.rs, wire.rs, native.rs | user/password/database `%XX` bytes sent as bytes; server exception text keeps the server's bytes | implemented over the native protocol — `percent_bytes_stay_go_bytes`; manual check vs Go (Go itself alternates with `driver: bad connection`). OPEN (cross-package): over `ch+http(s)` the same values go through gohttp's text header/query API (needs byte strings in crates/gohttp) |
+| drivers-snowflake-rs | config.rs `query_unescape` (neturl.rs:95 caller) | `%XX` in user/password/database/schema/role/warehouse decoding to bytes: Go keeps them (JSON `�`, URL `%XX`, logs bytes) | implemented (no stop; `query_unescape_go`, `write_go_string` of escapes, log lines unescaped) — `int_tests::percent_bytes_stay_go_bytes`, `go_string_of_escapes` |
+
+## P4R: SQLite residue (crates/sqlite-catalog, drivers-sqlite-rs; wave 11, 2026-12-13)
+
+Residue of P4: the fts5 `%_config` evaluator (ADR-029 point 2), the spliced-name statements
+(ADR-029 point 1) and P1's byte path. Proof: `drivers-sqlite-rs/tests/fts5cfg.rs` (268
+Go-recorded databases, 53 new `p4r_*`, 266 identical, 2 listed planner cases), `tests/w11.rs`
+(`adr029_escaped` rows), `tests/w11_open.rs`, differential corpora vs go-sqlite3 v1.14.53
+(scratch oracle, SQLite 3.54.1): ~10,600 JSON, 3,316 date/time (5 `TZ` settings), 62 pragma,
+54 UTF-16 (le/be), rtree/fts/generated/flattening sets.
+
+| crate | file:line (inventory) | Go behaviour | status |
+|---|---|---|---|
+| sqlite-catalog | vtab.rs:974 (fts5 config view), JSON | json.c: every json/jsonb function, `->`/`->>`, JSON5, JSONB, `json_each`/`json_tree`, aggregates, subtype | implemented (`eval/json.rs`) — fts5cfg `p4r_json_*`, `c_jsonerr`, `vw_json_each` |
+| sqlite-catalog | vtab.rs:974, date/time | date.c functions and modifiers; `localtime`/`utc` via `localtime_r` | implemented (`eval/date.rs`, `eval/localtime.rs`: TZ, /etc/localtime, TZif footer rules) — `p4r_date_*`, `s_date`, unit `localtime::tests` |
+| sqlite-catalog | vtab.rs:974, `pragma_*` TVFs | pragmaVtabFilter: the pragma's rows, hidden arg/schema | implemented (`PagerRows::pragma_rows`, foreign_key_check, table_list/module_list hash order `sqlhash.rs`, temp schema, index_xinfo of WITHOUT ROWID) — `p4r_pragma_*`, `vw_pragma`, unit `sqlhash::tests` |
+| sqlite-catalog | lib.rs:427 (UTF-16 database) | TEXT kept in UTF-16: hex/CAST/octet_length/BINARY | implemented (`value::ENC`) — `u16_view`, `p4r_u16_*` |
+| sqlite-catalog | vtab.rs:974, LIMIT flattening | flattenSubquery moves a subquery LIMIT after the outer ORDER BY | implemented (`limit_flattened`) — `s_limit_subq`, `p4r_flatten` |
+| sqlite-catalog | eval minor kinds | fts5 `content=`/contentless, fts4 contentless (`SQL logic error`), fts4 `languageid`, deep rtree scan, rtreecheck/rtreenode/rtreedepth, VIRTUAL generated columns, ADD COLUMN defaults, recursive CTE ORDER BY, row-value BETWEEN, RIGHT JOIN of a TVF, printf `%r`/`%#Q`/`%j`/`%J`/`%T`/`%S`, unistr/unistr_quote, compileoption_*, auth_* callbacks, fts3_tokenizer, subtype, fts3tokenize without input | implemented — `p4r_rtree_*`, `p4r_fts*`, `p4r_generated`, `p4r_add_column`, `p4r_rec_orderby`, `p4r_rowvalue_between`, `p4r_right_json`, `p4r_printf_ord`, `p4r_unistr`, `p4r_auth*`, `p4r_fts3tok` |
+| sqlite-catalog | eval budget | SQLite streams an enormous/endless statement until memory runs out | deterministic: `out of memory` after 400M materialized values (class G) |
+| sqlite-catalog | vtab.rs:1117, lib.rs:456 | `version` rows in an order SQLite's planner chooses (index scans, join loop order) | kept `Unsupported`: awaiting the user's decision (ADR-029 point 2; fixtures `pl_index`, `s_join_filter_perm`) |
+| sqlite-catalog | eval fts4aux/fts5vocab rows | rows of an fts4aux/fts5vocab table read by an fts5 config view (FTS index decoding) | NOT DONE in P4R (pure Rust is possible: FTS3/FTS5 segment decoding and merging, est. 2-3 days); still `Unsupported` |
+| sqlite-catalog | gostmt.rs:141, lib.rs:723 | a name holding a backtick spliced into the driver's PRAGMA: Go runs the SQL it carries | ADR-029 point 1 (approved deviation): names escaped; the real schema is read; the statements are internal errors — w11 `exp/spl*` (`adr029_escaped`), analyze `backtick_*` goldens, open.rs 30 rows counted as escaped |
+| drivers-sqlite-rs | open.rs (P1 item) | `sq:` path that is not UTF-8: SQLite opens Go's bytes | implemented: `parse_uri(&gostr::unescape(name))`, error texts as Go bytes — `w11_open::escaped_byte_path_opens_go_bytes` |
+| drivers-sqlite-rs | sqlite.rs:133 (A, D3) | non-UTF-8 text when a command does not print Go's bytes | resolved: every command allows Go's bytes; the driver always hands them out |
+| sqlite-catalog | localtime on Windows (P) | msvcrt `localtime` with the system time zone | Windows without `TZ`: UTC (needs `GetTimeZoneInformation`, i.e. unsafe windows-sys in a `forbid(unsafe_code)` crate); `TZ` in POSIX form is honoured; listed for the user / live Windows check |

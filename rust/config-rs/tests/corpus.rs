@@ -127,17 +127,13 @@ fn fnv(s: &str) -> String {
     format!("{h:016x}")
 }
 
-/// The front door runs on the main thread (8 MiB stack); the parser recurses once per nesting
-/// level as Go's does, so run the corpus with a main-thread-sized stack, not the 2 MiB of a
-/// test thread (the deepest flagged inputs overflowed it).
+/// The front door runs every command on a thread with the largest stack the OS grants
+/// (`gostack::LARGE_STACKS`, app `main.rs`); the parser recurses once per nesting level as
+/// Go's does, so run the corpus on the same kind of thread (the deep-nesting inputs complete
+/// there as in Go).
 #[test]
 fn corpus_matches_go() {
-    std::thread::Builder::new()
-        .stack_size(8 << 20)
-        .spawn(corpus_matches_go_inner)
-        .expect("thread")
-        .join()
-        .expect("corpus");
+    gostack::run_on_large_stack(corpus_matches_go_inner);
 }
 
 fn corpus_matches_go_inner() {

@@ -2,7 +2,9 @@
 //! virtual table. go-sqlite3's `sqlite3Fts5ConfigLoad` runs `SELECT k, v FROM
 //! 'main'.'<t>_config'` and keeps the last `version` row; sqlite-catalog evaluates the
 //! statement itself (`src/eval`). Each database of `tests/fixtures/fts5cfg/` (built by
-//! `gen.py.txt` from `cases.json`) was analyzed by Go's `./tbls out -t json`;
+//! `gen.py.txt` from `cases.json`; the `p4r_*` cases cover JSON, date/time, `pragma_*`
+//! table-valued functions, UTF-16, rtree, fts content tables, generated columns, defaults and
+//! the other P4R pieces) was analyzed by Go's `./tbls out -t json`;
 //! `expected.jsonl` holds Go's error text or the FNV-1a hash of its JSON. Cases listed in
 //! `unsupported.txt` need SQLite's query planner (rust/research/fts5-config-view.md) and must
 //! answer `Unsupported`; every other case must match Go exactly.

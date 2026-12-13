@@ -24,6 +24,7 @@ regex = "1"
 godiag = { path = "../crates/godiag" }
 
 [dev-dependencies]
+gostack = { path = "../crates/gostack" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [lints.clippy]

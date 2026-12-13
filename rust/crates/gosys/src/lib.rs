@@ -13,6 +13,8 @@
 //! - [`osfile`], `os.Rename`'s system call (`MoveFileExW` on windows);
 //! - [`user`], `os/user.Current()` on darwin (libSystem's `getpwuid_r`) and lib/pq's windows
 //!   user name (`GetUserNameExW`);
+//! - [`registry`], string values under `HKEY_LOCAL_MACHINE` (`golang.org/x/sys/windows/registry`
+//!   `OpenKey` + `GetStringValue`, `RegGetValueW`), for gcpauth's windows machine checks;
 //! - [`filepath`], `path/filepath` and `internal/filepathlite` for Unix and Windows (`Clean`,
 //!   `Join`, `Split`, `Dir`, `Base`, `Ext`, `IsAbs`, `VolumeName` with drive letters, UNC and
 //!   `\\?\` / `\\.\` device paths, `SplitList` with windows' quotes), and `Abs` / `os.Getwd`
@@ -36,6 +38,7 @@ pub mod filepath;
 pub mod oserror;
 pub mod osfile;
 pub mod process;
+pub mod registry;
 pub mod signal;
 pub mod tables;
 pub mod user;

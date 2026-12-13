@@ -27,6 +27,8 @@ pub enum Hash {
     Sha256 = 5,
     Sha384 = 6,
     Sha512 = 7,
+    /// `crypto.MD5SHA1`: crypto/tls asks an RSA key for it in TLS 1.0 and 1.1.
+    Md5Sha1 = 8,
 }
 
 impl Hash {
@@ -37,6 +39,7 @@ impl Hash {
             Hash::Sha256 => 32,
             Hash::Sha384 => 48,
             Hash::Sha512 => 64,
+            Hash::Md5Sha1 => 36,
         }
     }
 }
@@ -129,6 +132,7 @@ impl SignOpts {
             H::Sha256 => Hash::Sha256,
             H::Sha384 => Hash::Sha384,
             H::Sha512 => Hash::Sha512,
+            H::Md5Sha1 => Hash::Md5Sha1,
         };
         match o {
             gohttp::tls::SignerOpts::Hash(x) => SignOpts::Hash(h(x)),
@@ -834,5 +838,27 @@ impl RpcConn {
             GVal::Bytes(b) => Ok(b),
             _ => Err("gob: type mismatch".into()),
         }
+    }
+}
+
+#[cfg(all(test, feature = "gohttp"))]
+mod tests {
+    use super::*;
+
+    /// crypto/tls's TLS 1.0/1.1 RSA request reaches the signer as `crypto.Hash(8)`
+    /// (`crypto.MD5SHA1`, 36-byte digest), as Go's ECP client passes `opts` through (R2).
+    #[test]
+    fn md5sha1_from_tls() {
+        use gohttp::tls::{SignHash, SignerOpts};
+        assert_eq!(
+            SignOpts::from_tls(SignerOpts::Hash(SignHash::Md5Sha1)),
+            SignOpts::Hash(Hash::Md5Sha1)
+        );
+        assert_eq!(Hash::Md5Sha1 as u64, 8);
+        assert_eq!(Hash::Md5Sha1.size(), 36);
+        assert_eq!(
+            SignOpts::from_tls(SignerOpts::Pss(SignHash::Sha256)),
+            SignOpts::Pss(Hash::Sha256)
+        );
     }
 }

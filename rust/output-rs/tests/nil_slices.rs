@@ -109,7 +109,8 @@ fn source_slices_recorded_for_one_run() {
         "schema",
         r#"{{printf "%#v" .Tables}}|{{printf "%#v" .Relations}}"#,
     );
-    let (s, mut c) = loaded(r#"{"name":"empty","tables":[]}"#);
+    // No `tables` key: nil in Go (`"tables": []` decodes non-nil, `Schema::non_nil_slices`).
+    let (s, mut c) = loaded(r#"{"name":"empty"}"#);
     c.templates.dot.schema = t.path();
     let render = || {
         let mut out = Vec::new();
@@ -128,6 +129,32 @@ fn source_slices_recorded_for_one_run() {
     assert_eq!(render(), "[]*schema.Table{}|[]*schema.Relation(nil)");
     // Recorded for that run only (a later schema can reuse the address).
     assert_eq!(render(), "[]*schema.Table(nil)|[]*schema.Relation(nil)");
+}
+
+/// Integration pass: what the data source recorded in the schema itself
+/// (`Schema::set_non_nil_slices`: JSON `"tables": []`, a driver's `[]*T{}`) lasts beyond the
+/// run.
+#[test]
+fn schema_records_its_non_nil_slices() {
+    let t = Tmpl::new(
+        "schema",
+        r#"{{printf "%#v" .Tables}}|{{printf "%#v" .Relations}}"#,
+    );
+    let (mut s, mut c) = loaded(r#"{"name":"empty","tables":[]}"#);
+    c.templates.dot.schema = t.path();
+    let render = |s: &schema_rs::Schema| {
+        let mut out = Vec::new();
+        let r = Dot::new(&c).output_schema(&mut out, s);
+        text(r, out).expect("render")
+    };
+    assert_eq!(render(&s), "[]*schema.Table{}|[]*schema.Relation(nil)");
+    s.set_non_nil_slices(schema_rs::NonNilSlices {
+        tables: true,
+        relations: true,
+        column_relations: false,
+    });
+    assert_eq!(render(&s), "[]*schema.Table{}|[]*schema.Relation{}");
+    assert_eq!(render(&s), "[]*schema.Table{}|[]*schema.Relation{}");
 }
 
 /// Group table names Go normalizes in place while rendering a viewpoint are not carried

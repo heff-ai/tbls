@@ -1,7 +1,7 @@
-//! The SQL functions of the Go build (func.c, printf.c, date.c of SQLite 3.54.1) for the
-//! read-only evaluator. Functions that need machinery this crate does not have (JSON, the
-//! FTS/R-Tree auxiliary functions, extension loading, compile options) answer
-//! `Unsupported`; see `rust/research/fts5-config-view.md`.
+//! The SQL functions of the Go build (func.c, printf.c of SQLite 3.54.1, the rtree and
+//! compile-option functions, go-sqlite3's user-authentication callbacks) for the read-only
+//! evaluator; JSON is in [`super::json`], date and time in [`super::date`]. The FTS auxiliary
+//! functions fail outside a full-text query as in SQLite (`unable to use function ...`).
 
 use std::cmp::Ordering;
 

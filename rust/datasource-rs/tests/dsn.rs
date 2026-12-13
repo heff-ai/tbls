@@ -312,6 +312,12 @@ fn dsn_corpus_matches_go() {
         }
         match analysis {
             Err(Error::Unsupported(_)) => t.unsupported("analyze", input, tls_v),
+            // A library call without the MySQL driver's `dsn.tls` registration (the front door
+            // always passes it, cmd-rs `source.rs`): an internal error, pinned with the
+            // inputs that reach it (`dsn_unsupported.txt`).
+            Err(Error::Go(m)) if m.starts_with("internal error: dsn.tls for mysql") => {
+                t.unsupported("analyze", input, tls_v)
+            }
             Err(Error::Go(m)) => {
                 // %#v of a *url.Userinfo: Go prints a heap address (the probe recorded it as
                 // PTR), the port a fixed placeholder.

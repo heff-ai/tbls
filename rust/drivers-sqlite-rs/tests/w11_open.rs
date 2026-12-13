@@ -168,7 +168,10 @@ fn escaped_byte_path_opens_go_bytes() {
     let whole = analyze(p.to_str().expect("utf-8")).expect("plain");
     assert_eq!(analyze(&escaped).expect("byte path"), whole);
     // file: URIs too (percent-decoding happens inside sqlite3ParseUri).
-    assert_eq!(analyze(&format!("file:{escaped}?mode=ro")).expect("uri"), whole);
+    assert_eq!(
+        analyze(&format!("file:{escaped}?mode=ro")).expect("uri"),
+        whole
+    );
     // A missing byte name is created (no file with the U+FFFD or escape spelling appears).
     let mut raw2 = d.as_os_str().as_bytes().to_vec();
     raw2.extend_from_slice(b"/new\xfe.db");

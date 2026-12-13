@@ -619,13 +619,7 @@ fn json5_whitespace(z: &[u8]) -> usize {
                     return n;
                 }
             }
-            0xef => {
-                if at(n + 1) == 0xbb && at(n + 2) == 0xbf {
-                    n += 3;
-                } else {
-                    return n;
-                }
-            }
+            0xef if at(n + 1) == 0xbb && at(n + 2) == 0xbf => n += 3,
             _ => return n,
         }
     }
@@ -2580,6 +2574,39 @@ fn odd_args(name: &str, n: usize) -> Result<(), Error> {
 
 /// The JSON scalar functions: (value, subtype), or None when `name` is not one of them.
 pub fn scalar(name: &str, args: &[Arg]) -> Option<Result<Out, Error>> {
+    if !matches!(
+        name,
+        "json"
+            | "jsonb"
+            | "json_remove"
+            | "jsonb_remove"
+            | "json_array"
+            | "jsonb_array"
+            | "json_object"
+            | "jsonb_object"
+            | "json_quote"
+            | "json_array_length"
+            | "json_error_position"
+            | "json_extract"
+            | "jsonb_extract"
+            | "->"
+            | "->>"
+            | "json_insert"
+            | "jsonb_insert"
+            | "json_set"
+            | "jsonb_set"
+            | "json_array_insert"
+            | "jsonb_array_insert"
+            | "json_replace"
+            | "jsonb_replace"
+            | "json_patch"
+            | "jsonb_patch"
+            | "json_type"
+            | "json_pretty"
+            | "json_valid"
+    ) {
+        return None;
+    }
     let blob = name.starts_with("jsonb");
     let arg = |k: usize| args.get(k).map(|a| a.v.clone()).unwrap_or(V::Null);
     Some((|| -> Result<Out, Error> {
@@ -2822,39 +2849,6 @@ pub fn scalar(name: &str, args: &[Arg]) -> Option<Result<Out, Error>> {
             _ => Err(runtime("")),
         }
     })())
-    .filter(|_| {
-        matches!(
-            name,
-            "json"
-                | "jsonb"
-                | "json_remove"
-                | "jsonb_remove"
-                | "json_array"
-                | "jsonb_array"
-                | "json_object"
-                | "jsonb_object"
-                | "json_quote"
-                | "json_array_length"
-                | "json_error_position"
-                | "json_extract"
-                | "jsonb_extract"
-                | "->"
-                | "->>"
-                | "json_insert"
-                | "jsonb_insert"
-                | "json_set"
-                | "jsonb_set"
-                | "json_array_insert"
-                | "jsonb_array_insert"
-                | "json_replace"
-                | "jsonb_replace"
-                | "json_patch"
-                | "jsonb_patch"
-                | "json_type"
-                | "json_pretty"
-                | "json_valid"
-        )
-    })
 }
 
 fn all_alnum(z: &[u8]) -> bool {

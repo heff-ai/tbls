@@ -12,7 +12,8 @@
 //! (`cmd ::= PRAGMA nm dbnm [EQ|LP nmnum|minus_num RP]`) with its syntax errors
 //! (`near "X": syntax error`, `incomplete input`, `unrecognized token: "X"`), unknown pragma
 //! names (no-ops), schema names (`main`; `unknown database X`), and the pragmas the driver
-//! sends. Any other statement (it could write) is `Unsupported`.
+//! sends. Any other statement is an internal error: the driver escapes the names it puts in
+//! its PRAGMAs (ADR-029 point 1), so its text is always one PRAGMA.
 
 use crate::token::{self, tk};
 use crate::{Error, Result};

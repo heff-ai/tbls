@@ -1000,7 +1000,46 @@ impl Conn {
         let Stream::Plain(plain) = std::mem::replace(self.r.get_mut(), Stream::Closed) else {
             return Err(crate::pq::internal("TLS over TLS"));
         };
-        let conn = match tls::client(plain, &up.cfg) {
+        // ADR-031: when the server shares no cipher suite with rustls, a second connection
+        // (dial, deadline, SSLRequest again) for Go's ClientHello.
+        let deadline = match &plain {
+            Plain::Tcp(s) => s.deadline,
+            Plain::Unix(..) => connect_timeout(cfg).map(|t| Instant::now() + t),
+        };
+        let direct = cfg.ssl_negotiation == "direct";
+        let mut redial = |_: &tls::HandshakeError| {
+            let as_http = |e: Error| match e {
+                Error::Go(t) => gohttp::Error::Go(t),
+                Error::Unsupported(t) => gohttp::Error::Unsupported(t),
+            };
+            let again = || -> std::result::Result<Plain, gohttp::Error> {
+                let Stream::Plain(mut p) = dial(cfg).map_err(as_http)? else {
+                    return Err(gohttp::Error::Go("pq: TLS over TLS".into()));
+                };
+                p.set_deadline(deadline)
+                    .map_err(|e| gohttp::Error::Go(e.to_string()))?;
+                if !direct {
+                    let mut req = Vec::with_capacity(8);
+                    req.extend_from_slice(&8i32.to_be_bytes());
+                    req.extend_from_slice(&80_877_103i32.to_be_bytes());
+                    // `net.OpError` texts of the second socket.
+                    let (w, r) = (p.op_prefix("write"), p.op_prefix("read"));
+                    p.write_all(&req)
+                        .map_err(|e| gohttp::Error::Go(format!("{w}: {e}")))?;
+                    let mut b = [0u8; 1];
+                    p.read_exact(&mut b).map_err(|e| match e.kind() {
+                        std::io::ErrorKind::UnexpectedEof => gohttp::Error::Go("EOF".into()),
+                        _ => gohttp::Error::Go(format!("{r}: {e}")),
+                    })?;
+                    if b[0] != b'S' {
+                        return Err(gohttp::Error::Go(ERR_SSL_NOT_SUPPORTED.into()));
+                    }
+                }
+                Ok(p)
+            };
+            Some(again())
+        };
+        let conn = match tls::client_redial(plain, &up.cfg, None, &mut redial).map_err(|h| h.error) {
             Ok(c) => c,
             // `tls.Client` does not handshake: Go sees this error when `startup` writes,
             // unless the upgrade verifies the CA itself (it handshakes first then).
