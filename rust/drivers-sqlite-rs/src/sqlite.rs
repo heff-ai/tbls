@@ -10,7 +10,7 @@ use schema_rs::{
 };
 
 use crate::goscan::{GoRows, Scan, catalog_error, query};
-use crate::open::{Target, Wait};
+use crate::open::{NestedWrites, Target, Wait};
 use sqlite_catalog::{Database, OpenOptions};
 use std::path::PathBuf;
 
@@ -63,6 +63,8 @@ pub struct Sqlite {
     opts: OpenOptions,
     /// What tbls' second connection runs into (see `open::Wait`).
     wait: Wait,
+    /// What tbls' later connections write when database/sql opens them (ADR-029 point 3).
+    nested: NestedWrites,
 }
 
 /// Go `fk`.
@@ -82,7 +84,8 @@ impl Sqlite {
     /// go-sqlite3 (see `open.rs`): the DSN parameters and their errors, `file:` URIs
     /// (`mode`, `cache`, `vfs`, `immutable`, `nolock`), the open errors with their OS
     /// error texts, and a missing file created (0 bytes, mode 0644 before the umask), which
-    /// then analyzes as an empty schema. The files are never written otherwise.
+    /// then analyzes as an empty schema; `_auto_vacuum` / `_journal_mode` writes are made as
+    /// go-sqlite3 makes them (ADR-029 point 3, `write.rs`).
     pub fn open(dsn: &str) -> Result<Self> {
         let o = crate::open::open(dsn)?;
         Ok(Sqlite {
@@ -92,7 +95,43 @@ impl Sqlite {
             },
             opts: o.opts,
             wait: o.wait,
+            nested: o.nested,
         })
+    }
+
+    /// database/sql opens connection number `n` (go-sqlite3 runs its open-time pragmas on
+    /// it): on a WAL auto-vacuum database its `PRAGMA auto_vacuum` commits again.
+    fn open_connection(&self, opened: &mut u32, n: u32) -> Result<()> {
+        if *opened >= n {
+            return Ok(());
+        }
+        *opened = n;
+        if let (Some(e), Some(p)) = (self.nested.wal_auto_vacuum, &self.path) {
+            crate::write::wal_txn(
+                p,
+                self.nested.busy_timeout,
+                self.nested.no_locks,
+                crate::write::Change::AutoVacuum(e),
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The second connection waits `ms` for the first one's lock, then fails; its own
+    /// auto-vacuum write is rolled back, which deletes the `-journal`.
+    fn nested_failure(&self, ms: i64) -> Error {
+        let e = match crate::open::busy_wait(ms, || Ok(true)) {
+            Err(e) => e,
+            Ok(()) => Error::Go("database is locked".into()),
+        };
+        if self.nested.failure_deletes_journal
+            && let Some(p) = &self.path
+        {
+            let mut j = p.as_os_str().to_os_string();
+            j.push("-journal");
+            let _ = std::fs::remove_file(PathBuf::from(j));
+        }
+        e
     }
 
     /// Read the database's schema (a snapshot, like one connection's view of it).
@@ -141,6 +180,8 @@ impl Sqlite {
 
     fn analyze_inner(&self, s: &mut Schema, shadow_tables: &mut Vec<String>) -> Result<()> {
         let db = self.load()?;
+        // database/sql connections opened so far (Ping's first one).
+        let mut conns: u32 = 1;
         let d = info(&db)?;
         s.driver = Some(d);
 
@@ -195,8 +236,9 @@ impl Sqlite {
 
             // The nested query runs on database/sql's second connection.
             if let Wait::Nested(ms) = self.wait {
-                crate::open::busy_wait(ms, || Ok(true))?;
+                return Err(self.nested_failure(ms));
             }
+            self.open_connection(&mut conns, 2)?;
 
             // columns
             let column_rows = query(
@@ -322,6 +364,8 @@ impl Sqlite {
 
                 // Go `var cols []string`: nil until a column is appended.
                 let mut cols: Option<Vec<String>> = None;
+                // A third connection (the table list and the index list hold two).
+                self.open_connection(&mut conns, 3)?;
                 let info_rows = query(
                     &db,
                     &format!("PRAGMA index_info(`{}`)", ident(&index_name)?),

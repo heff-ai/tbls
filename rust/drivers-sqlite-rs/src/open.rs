@@ -8,7 +8,8 @@
 //! where go-sqlite3 appends `sqlite3_system_errno` (`SQLITE_CANTOPEN`, `SQLITE_IOERR`).
 //! Nothing here declines: the journal mode and auto-vacuum pragmas, other processes' locks
 //! (SQLite's busy handler) and the odd journal and WAL files are answered as go-sqlite3
-//! answers them, without writing the user's files (see the README's "Files SQLite writes").
+//! answers them; the writes the pragmas make go through `crate::write` (ADR-029 point 3, see
+//! the README's "Files SQLite writes").
 
 use std::path::PathBuf;
 
@@ -48,6 +49,24 @@ pub(crate) struct Opened {
     pub(crate) target: Target,
     pub(crate) opts: OpenOptions,
     pub(crate) wait: Wait,
+    /// What tbls' later connections write when they open (ADR-029 point 3).
+    pub(crate) nested: NestedWrites,
+}
+
+/// The writes of the connections database/sql opens while tbls' nested queries run (each
+/// runs go-sqlite3's open-time pragmas again).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct NestedWrites {
+    /// `PRAGMA auto_vacuum = N` commits again on a WAL auto-vacuum database (every new
+    /// connection moves the change counter).
+    pub(crate) wal_auto_vacuum: Option<i32>,
+    /// The busy timeout those connections wait with.
+    pub(crate) busy_timeout: i64,
+    /// Without locking (`nolock=1`, `unix-none`, dot-file locks): no byte-range locks.
+    pub(crate) no_locks: bool,
+    /// The failing nested connection had begun its own auto-vacuum write in rollback mode:
+    /// its rollback deletes the `-journal` (also one an earlier commit left behind).
+    pub(crate) failure_deletes_journal: bool,
 }
 
 /// SQLite's busy handler (`sqliteDefaultBusyCallback`): sleep in growing steps while `blocked`
@@ -732,6 +751,7 @@ pub(crate) fn open(dsn: &str) -> Result<Opened> {
             target: Target::Memory,
             opts: OpenOptions::default(),
             wait: Wait::None,
+            nested: NestedWrites::default(),
         });
     }
     file_open(&p, &uri, vfs, immutable, nolock)
@@ -1530,7 +1550,8 @@ fn file_open(p: &GoParams, uri: &Uri, vfs: Vfs, immutable: bool, nolock: bool) -
 }
 
 /// What the first connection's open-time pragmas do (`_auto_vacuum`, `_journal_mode`,
-/// `_locking_mode`, in go-sqlite3's order) and what tbls' second connection then runs into.
+/// `_locking_mode`, in go-sqlite3's order), including the writes they make (ADR-029 point 3,
+/// `crate::write`), and what tbls' later connections then run into.
 #[allow(clippy::too_many_arguments)]
 fn finish_open(
     p: &GoParams,
@@ -1542,16 +1563,20 @@ fn finish_open(
     dotfile: bool,
     first_read_error: Option<Error>,
 ) -> Result<Opened> {
+    use crate::write::{self, Change, JournalMode};
     const EBADF: i32 = 9;
     let OpenOptions {
         read_only,
         immutable,
         ..
     } = opts;
-    // The schema as the first read sees it (errors are the first statement's).
-    // (auto-vacuum database, page count) of the database as the first read loads it.
+    let no_locks = no_locking || dotfile;
+    // (auto-vacuum database, page count) of the database as the next read loads it; a write
+    // makes the next read load it again.
     let mut loaded: Option<std::result::Result<(bool, u32), Error>> = None;
-    let mut load = || -> Result<(bool, u32)> {
+    let load = |loaded: &mut Option<std::result::Result<(bool, u32), Error>>,
+                opts: OpenOptions|
+     -> Result<(bool, u32)> {
         if let Some(e) = &first_read_error {
             return Err(e.clone());
         }
@@ -1563,11 +1588,19 @@ fn finish_open(
             })
             .clone()
     };
+    let mut opts = opts;
+    let mut hot = hot;
+    let mut wal = wal;
+    // A WAL database read by a pragma before `PRAGMA locking_mode` has its WAL open with the
+    // shared-memory index; exclusive locking mode then takes the EXCLUSIVE lock only at a
+    // write (`sqlite3PagerBegin`), which none of the later statements make.
+    let wal_open_shared = wal && (p.auto_vacuum >= 0 || !p.journal_mode.is_empty());
 
     let mut conn_writes = false;
+    let mut av_written = false;
     if p.auto_vacuum >= 0 {
         // PRAGMA auto_vacuum loads the schema (before the _auth checks).
-        let (is_av, n_pages) = load()?;
+        let (is_av, n_pages) = load(&mut loaded, opts)?;
         if p.auto_vacuum > 0 {
             // sqlite3BtreeSetAutoVacuum refuses (silently) to switch a non-empty database
             // on or off; an empty or auto-vacuum database gets a write transaction.
@@ -1576,9 +1609,25 @@ fn finish_open(
                 if read_only {
                     return Err(go("attempt to write a readonly database"));
                 }
-                // Every connection writes page 1 (the files are not written here, see the
-                // README); a second connection then waits for the first one's SHARED lock in
-                // rollback mode.
+                let change = Change::AutoVacuum(p.auto_vacuum);
+                if wal {
+                    write::wal_txn(&path, p.busy_timeout, no_locks, change)?;
+                } else {
+                    write::rollback_txn(
+                        &path,
+                        p.busy_timeout,
+                        no_locks,
+                        hot,
+                        JournalMode::Delete,
+                        change,
+                    )?;
+                }
+                hot = false;
+                opts.journal_not_hot = false;
+                loaded = None;
+                av_written = true;
+                // A second connection then waits for the first one's SHARED lock in rollback
+                // mode.
                 conn_writes = is_av;
             }
         }
@@ -1591,14 +1640,26 @@ fn finish_open(
     let mut wal_after = wal;
     if !p.journal_mode.is_empty() && !immutable {
         // PRAGMA journal_mode reads the schema first.
-        load()?;
+        load(&mut loaded, opts)?;
         let want_wal = p.journal_mode == "WAL";
         if want_wal && !wal {
             if read_only {
                 return Err(go("attempt to write a readonly database"));
             }
-            // Converted to WAL (header bytes 18/19; not written here, see the README).
+            // sqlite3BtreeSetVersion(2), committed with the rollback journal.
+            write::rollback_txn(
+                &path,
+                p.busy_timeout,
+                no_locks,
+                hot,
+                JournalMode::Delete,
+                Change::Version(2),
+            )?;
+            hot = false;
+            opts.journal_not_hot = false;
+            loaded = None;
             wal_after = true;
+            wal = true;
             conn_writes = conn_writes || p.locking_exclusive;
         } else if !want_wal && wal {
             if read_only {
@@ -1606,16 +1667,22 @@ fn finish_open(
                 // descriptor fails with EBADF.
                 return Err(go(format!("disk I/O error: {}", go_errno(EBADF))));
             }
-            // Checkpointed and switched back to a rollback journal (not written here).
+            let mode = JournalMode::from_go(&p.journal_mode).unwrap_or(JournalMode::Delete);
+            // Checkpointed, -wal/-shm removed, header back to a rollback journal.
+            write::leave_wal(&path, p.busy_timeout, no_locks, mode)?;
+            loaded = None;
             wal_after = false;
         }
     }
+    let _ = (wal, hot);
     let mut wait = Wait::None;
     if p.locking_exclusive && !immutable && !no_locking {
-        if wal_after {
+        if wal_after && wal_open_shared {
+            // No exclusive lock is taken (see above).
+        } else if wal_after {
             if read_only {
                 // pagerExclusiveLock on a read-only descriptor: EBADF at the first read.
-                load()?;
+                load(&mut loaded, opts)?;
                 return Err(go(format!("disk I/O error: {}", go_errno(EBADF))));
             }
             // WAL in exclusive locking mode holds the EXCLUSIVE lock from the first read on.
@@ -1625,7 +1692,8 @@ fn finish_open(
             wait = Wait::Nested(p.busy_timeout);
         }
     }
-    if conn_writes && !wal_after && !read_only {
+    let av_rollback_nested = conn_writes && av_written && !wal_after && !read_only;
+    if av_rollback_nested {
         // The second connection's own PRAGMA auto_vacuum must commit while the first one
         // holds SHARED (rollback mode).
         wait = Wait::Nested(p.busy_timeout);
@@ -1635,11 +1703,24 @@ fn finish_open(
         // table list is read, the second cannot read.
         wait = Wait::Nested(p.busy_timeout);
     }
-    let _ = &mut load;
+    let mut nested = NestedWrites {
+        busy_timeout: p.busy_timeout,
+        no_locks,
+        failure_deletes_journal: av_rollback_nested,
+        ..NestedWrites::default()
+    };
+    if p.auto_vacuum > 0 && wait == Wait::None && wal_after && !read_only {
+        // Every later connection's PRAGMA auto_vacuum commits again in WAL mode when the
+        // database is an auto-vacuum one by then.
+        if load(&mut loaded, opts).map(|(is_av, _)| is_av).unwrap_or(false) {
+            nested.wal_auto_vacuum = Some(p.auto_vacuum);
+        }
+    }
     Ok(Opened {
-        target: Target::File(path),
+        target: Target::File(path.clone()),
         opts,
         wait,
+        nested,
     })
 }
 

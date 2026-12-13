@@ -1,0 +1,42 @@
+"""Record what go-sqlite3 (Go ./tbls) leaves in the files for the write cases (ADR-029 point 3).
+
+    python3 gen.py.txt /path/to/tbls/tbls > writes.jsonl
+
+Each line: {"files", "dsn", "go_ok", "go_err", "files_after": {name: sha256}}. Journal files are
+hashed with their record checksums zeroed (SQLite draws the checksum nonce at random). The
+inputs are this directory's databases (`mkfx.py.txt` built them with Python's sqlite3).
+"""
+import hashlib, json, os, shutil, subprocess, sys
+GO = sys.argv[1]
+HERE = os.path.dirname(os.path.abspath(__file__))
+BASE = '/tmp/w1-writes-gen'
+
+def masked(name, data, d):
+    if name.endswith('-journal') and len(data) > 512:
+        db = open(os.path.join(d, name[:-len('-journal')]), 'rb').read()
+        ps = int.from_bytes(db[16:18], 'big') if len(db) >= 18 else 4096
+        ps = 65536 if ps == 1 else ps
+        b = bytearray(data); o = 512
+        while o + 8 + ps <= len(b):
+            b[o + 4 + ps:o + 8 + ps] = b'\0\0\0\0'; o += 8 + ps
+        data = bytes(b)
+    return hashlib.sha256(data).hexdigest()
+
+def state(d):
+    return {n: masked(n, open(os.path.join(d, n), 'rb').read(), d) for n in sorted(os.listdir(d))}
+
+dbs = ['plain.db', 'plain1k.db', 'av_full.db', 'av_incr.db', 'av_incr_free.db', 'av_full_free.db', 'plain_free.db', 'empty0.db']
+walf = {'wal_nofile.db': ['wal_nofile.db'], 'wal_frames.db': ['wal_frames.db', 'wal_frames.db-wal'], 'av_wal.db': ['av_wal.db'],
+        'av_incr_wal_frames.db': ['av_incr_wal_frames.db', 'av_incr_wal_frames.db-wal']}
+allf = {**{x: [x] for x in dbs}, **walf}
+params = ['_journal_mode=WAL', '_journal_mode=DELETE', '_journal_mode=TRUNCATE', '_journal_mode=PERSIST', '_journal_mode=MEMORY',
+          '_journal_mode=OFF', '_auto_vacuum=1', '_auto_vacuum=2', '_auto_vacuum=0', '_auto_vacuum=1&_journal_mode=WAL',
+          '_auto_vacuum=2&_journal_mode=PERSIST', '_auto_vacuum=1&_journal_mode=TRUNCATE', '_auto_vacuum=2&_journal_mode=DELETE',
+          '_auto_vacuum=1&_busy_timeout=200', '_journal_mode=WAL&_locking_mode=EXCLUSIVE&_busy_timeout=200']
+cases = [(fs, name + '?' + p) for name, fs in allf.items() for p in params] + [([], 'missing.db?' + p) for p in params]
+for fs, dsn in cases:
+    d = os.path.join(BASE, 'go'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    for f in fs: shutil.copy(os.path.join(HERE, f), d)
+    p = subprocess.run([GO, 'out', '-t', 'json', '--dsn', 'sq:' + os.path.join(d, dsn)], capture_output=True, timeout=120)
+    err = p.stderr.decode('utf-8', 'replace').strip().replace(d, '{d}')
+    print(json.dumps({'files': fs, 'dsn': dsn, 'go_ok': p.returncode == 0, 'go_err': err, 'files_after': state(d)}), flush=True)

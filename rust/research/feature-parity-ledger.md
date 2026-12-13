@@ -905,3 +905,7 @@ lint_unrelated_order 97/97 among Go's orders, gotemplate e2e 83/83, datasource-g
 164/167 + 176/179 + 70/70 (the 6 others: ADR-024 dumps, and Go's own race between
 `net/http: request canceled` and `context deadline exceeded` on client timeouts, which the
 committed fixtures recorded the other way round).
+Gates: fmt, clippy `--all-targets -D warnings` and tests of all 24 crates (gostack's
+`recursion_stops_at_the_end_of_the_stack` now stops at 100x the small stack instead of touching
+the whole 16 GiB reservation, which the OOM killer ended on a loaded 15 GB machine); clippy
+`--lib -D warnings` for x86_64-pc-windows-gnu and aarch64-apple-darwin (48/48); replay 545/545.

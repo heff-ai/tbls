@@ -154,6 +154,8 @@ for lab, d in [
 
 import subprocess, tempfile
 K = tempfile.mkdtemp(prefix='w12keys-') + '/'
+import atexit, shutil
+atexit.register(shutil.rmtree, K, True)
 for pk, trad in (('ck3p8.pem', False), ('ck3.pem', True)):
     subprocess.run(['openssl', 'genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048',
                     '-pkeyopt', 'rsa_keygen_primes:3', '-out', K + 'k.pem'], check=True, capture_output=True)

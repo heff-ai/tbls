@@ -688,6 +688,13 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   those side effects (21/21). Verifier: awscore's `*url.Error` texts now hide the endpoint
   password as Go's `stripPassword` does (`u:***@`; `url_error_strips_password`).
 
+- W12-core pre-lift audit (2026-12-13; ledger "W12-core"): no decline-to-Go path in the core
+  and output crates; all 111 class F rows have ledger lines; sweep `scripts/core_adv_w12/`
+  (354 new cases vs `./tbls`, 352 identical + 2 ADR-028) found one difference, fixed:
+  go-graphviz's cgraph lexer carries the rest of the last good graph's closing line into the
+  next parse (`doc` reports `syntax error in line 2` for a later image), now
+  `output-gviz-rs` `LEXER_CARRY`. All existing harnesses of these crates re-run green.
+
 ## Open questions for the user
 
 See "Open questions" in [MAP.md](MAP.md): defaults taken overnight (ADR-002/003/004/006/008),

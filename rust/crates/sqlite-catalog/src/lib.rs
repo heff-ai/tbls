@@ -90,12 +90,13 @@ mod sqlhash;
 pub mod text;
 mod token;
 mod vtab;
+pub mod write;
 
 use std::collections::HashMap;
 use std::fmt;
 use std::path::Path;
 
-pub use file::{MasterRow, Value, super_journal_name};
+pub use file::{MasterRow, Value, WalFrames, super_journal_name, wal_frames};
 
 use file::Pager;
 use schema::{Column, IDX_APPDEF, IDX_PK, IDX_UNIQUE, Schema, TabKind, Table};
@@ -127,6 +128,13 @@ fn on_deep_stack<T: Send>(f: impl FnOnce() -> Result<T> + Send) -> Result<T> {
 /// rollback with the file SQLite itself rolled back (D10).
 pub fn rolled_back_image(path: impl AsRef<Path>) -> Result<Vec<u8>> {
     Pager::open(path.as_ref(), OpenOptions::default())?.file_image()
+}
+
+/// The bytes SQLite's `pager_playback` leaves in a database file whose content is `db` when
+/// `journal` (its `-journal`) is hot, computed in memory (the caller writes them: a
+/// connection that must write first rolls the hot journal back, ADR-029 point 3).
+pub fn rolled_back_image_of(db: Vec<u8>, journal: Vec<u8>) -> Result<Vec<u8>> {
+    Pager::from_images(db, None, Some(journal))?.file_image()
 }
 
 /// `column = ?` with a bound text parameter: byte equality in a UTF-8 database; in a UTF-16

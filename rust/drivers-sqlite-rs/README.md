@@ -64,7 +64,7 @@ driver.analyze(&mut s)?;
     rollback, or with `_auto_vacuum=1|2` on an auto-vacuum rollback database, the first
     nested query waits the busy timeout and fails with `database is locked`, as in Go.
   - `_journal_mode` / `_auto_vacuum` / `_locking_mode` as go-sqlite3 runs them at open:
-    conversions and auto-vacuum writes are answered as Go answers them (see "Files Go
+    conversions and auto-vacuum writes are made as Go makes them (see "Files SQLite
     writes"); a read-only connection gets `attempt to write a readonly database` or, leaving
     WAL or taking WAL's exclusive lock, `disk I/O error: bad file descriptor`.
   - `modeof=` (stat'ed first, `disk I/O error: <errno>`; the mode of a new or empty file),
@@ -86,7 +86,7 @@ driver.analyze(&mut s)?;
   is answered by the Rust code (see "What is left" below).
 
 Each `analyze`/`info` call reads the file afresh (one consistent snapshot per call, like
-one go-sqlite3 connection). The files are never written: see "Files Go writes" below.
+one go-sqlite3 connection). The files are written only where the DSN asks for it: see "Files SQLite writes" below.
 
 ## SQLite
 
@@ -125,25 +125,47 @@ order of fts5 `%_config` rows that disagree, the crate reads them in its plain s
   the `rows.Next()` loop (only `primaryKeyColumns` checks `rows.Err()`). The port reads rows
   the same way.
 
-## Files Go writes and this port does not (pending the user's decision)
+## Files SQLite writes (ADR-029 point 3, approved)
 
-The answers are identical, but go-sqlite3 changes the files and this port only reads them
-(the same choice as for hot journals, `research/decisions-pending.md` D10):
+The writes the DSN asks for are made as go-sqlite3 makes them (`src/write.rs`, pages computed
+by `sqlite_catalog::write`), leaving the files byte-identical to what Go leaves once its
+connections are closed (`tests/writes.rs`: 255 Go-recorded cases):
 
-- A WAL database (`-wal` file): Go checkpoints it into the database file when its last
-  connection closes and deletes the `-wal` and `-shm` files; a read-only connection
-  (`mode=ro`, a read-only file) creates a `-shm` file and leaves it. This port reads the
-  committed frames of the `-wal` (as `walIndexRecover` does) and leaves the files alone.
-- A hot rollback journal: Go rolls it back into the database file and deletes it; a
-  journal SQLite finds not hot (bad header, empty database) is deleted too. This port plays
-  it back in memory.
-- `_journal_mode=WAL` on a rollback database (header bytes 18/19, change counter), another
-  mode on a WAL database (checkpoint, `-wal`/`-shm` removed), `_auto_vacuum=1|2` on an
-  auto-vacuum database (incremental-vacuum flag, page 1 rewritten; incremental to full
-  truncates) or on an empty file (page 1 written, 4096 bytes), `PRAGMA journal_mode=WAL` on
-  an empty file (page 1), the `-wal`/`-shm` files SQLite creates, the dot-file lock
-  directory, a file created for `modeof=` (this one is created, with the mode, as before for
-  missing files).
+- `_auto_vacuum=1|2` on an auto-vacuum database: `BTREE_INCR_VACUUM`, the change counter, and
+  for full auto-vacuum the free pages vacuumed at commit (`autoVacuumCommit`: pages relocated,
+  pointer map and parent pointers updated, the file truncated); on an empty or missing file,
+  page 1 of a new database (4096 bytes). In rollback mode the second connection's own write
+  then times out (`database is locked`, as before) and its rollback deletes the `-journal`;
+  in WAL mode every connection database/sql opens commits again (the change counter moves
+  once per connection, as in Go).
+- `_journal_mode=WAL` on a rollback database (header bytes 18/19, change counter; page 1 of an
+  empty file) and any other mode on a WAL database (`sqlite3PagerCloseWal`: the committed
+  frames checkpointed, `-wal`/`-shm` removed, then bytes 18/19 committed with the new mode's
+  journal: `TRUNCATE` leaves an empty `-journal`, `PERSIST` one with a zeroed header; its
+  record checksums use a fixed nonce instead of SQLite's random one, class G).
+- Under SQLite's locks: SHARED, RESERVED, PENDING/EXCLUSIVE byte ranges (`fcntl`), the busy
+  handler with `_busy_timeout` (another reader or writer: `database is locked` after the
+  timeout); leaving WAL with another connection attached fails at once (`database is
+  locked`, no busy handler, as `pagerExclusiveLock`). A rollback journal is written and synced
+  before the database file; a hot journal is rolled back first. Without locking (`nolock=1`,
+  `unix-none`) no locks are taken.
+- WAL mode: alone (the EXCLUSIVE lock is free), the write and the committed frames land in the
+  database file and `-wal`/`-shm` are removed, which is what Go's last connection leaves after
+  its close checkpoint; with another connection attached the frames are appended to the
+  `-wal` and the wal-index in the `-shm` is updated under its locks (`src/walappend.rs`; a new
+  log gets fixed salts instead of random ones, class G). Checked with a live Python sqlite3
+  connection holding a read or write transaction: same answers and exit codes as Go, the
+  database identical, the other connection and the `sqlite3` CLI read the result and pass
+  `integrity_check`.
+- Windows: the win32 VFS's `LockFileEx` byte ranges are not in `std`; a whole-file lock held
+  for the write excludes other connections (a WAL connection elsewhere makes the write wait
+  and fail instead of appending to its WAL). On the list for a live Windows check.
+
+Not done (approved deviation, consistency unaffected): housekeeping SQLite does without being
+asked — the close checkpoint of a WAL nothing was written to (the `-wal` is left as it was;
+SQLite reads it on the next open), deleting a stale `-wal` next to an empty database, the
+`-shm` a read-only connection creates, dot-file lock directories. A hot journal with nothing
+to write is still played back in memory (D10).
 
 ## What is left (feature-parity ledger P4, P4R, S3)
 

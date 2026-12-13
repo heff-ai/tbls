@@ -28,6 +28,8 @@ mod goscan;
 mod open;
 mod sqlite;
 mod tz;
+mod walappend;
+mod write;
 
 pub use schema_rs::{Error, Result};
 

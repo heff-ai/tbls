@@ -472,6 +472,34 @@ fn wal_recover(data: Vec<u8>) -> Result<Option<Wal>, Error> {
     }))
 }
 
+/// The committed frames of a `-wal` file (`walIndexRecover`): the newest committed
+/// version of each page and the database size the last commit recorded.
+pub struct WalFrames {
+    pub page_size: u32,
+    pub n_page: u32,
+    pub pages: HashMap<u32, Vec<u8>>,
+}
+
+/// Recover the committed frames of `data` (a `-wal` file's bytes); `None` when it holds no
+/// committed frame.
+pub fn wal_frames(data: Vec<u8>) -> Result<Option<WalFrames>, Error> {
+    let page_size = be32(&data, 8).unwrap_or(0);
+    let Some(w) = wal_recover(data)? else {
+        return Ok(None);
+    };
+    let ps = page_size as usize;
+    let pages = w
+        .frames
+        .iter()
+        .filter_map(|(&p, &o)| w.data.get(o..o + ps).map(|d| (p, d.to_vec())))
+        .collect();
+    Ok(Some(WalFrames {
+        page_size,
+        n_page: w.n_page,
+        pages,
+    }))
+}
+
 /// What identifies a snapshot: the file header's change counter, the WAL size and the journal
 /// size (for detecting a concurrent writer).
 pub type Fingerprint = (Vec<u8>, u64, Option<u64>);

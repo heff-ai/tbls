@@ -220,21 +220,24 @@ mod tests {
 
     #[test]
     fn recursion_stops_at_the_end_of_the_stack() {
-        fn down(n: usize) -> usize {
-            if !has_room(0) {
+        // `cap` stops the descent once the claim is proven: touching all of a 16 GiB stack
+        // gets the test killed for lack of memory on a loaded machine.
+        fn down(n: usize, cap: usize) -> usize {
+            if n >= cap || !has_room(0) {
                 return n;
             }
             let pad = std::hint::black_box([0u8; 1024]);
-            down(n + 1) + usize::from(pad[0])
+            down(n + 1, cap) + usize::from(pad[0])
         }
         let small = std::thread::Builder::new()
             .stack_size(4 << 20)
-            .spawn(|| down(0))
+            .spawn(|| down(0, usize::MAX))
             .map(|h| h.join().unwrap_or(0))
             .unwrap_or(0);
         assert!(small > 1000, "{small}");
-        let big = run_on_large_stack(|| down(0));
-        assert!(big > 100 * small, "{big} vs {small}");
+        let cap = 100 * small + 1;
+        let big = run_on_large_stack(move || down(0, cap));
+        assert!(big == cap, "{big} vs {small}");
     }
 
     #[test]

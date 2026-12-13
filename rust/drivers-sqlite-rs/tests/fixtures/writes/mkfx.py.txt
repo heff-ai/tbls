@@ -1,0 +1,33 @@
+import sqlite3, os, shutil, sys
+D = sys.argv[1]
+os.makedirs(D, exist_ok=True)
+def build(name, pre, script, keep_wal=False):
+    p = os.path.join(D, name)
+    for s in ('', '-wal', '-shm', '-journal'):
+        if os.path.exists(p + s): os.remove(p + s)
+    c = sqlite3.connect(p, isolation_level=None)
+    for x in pre: c.execute(x)
+    c.executescript(script)
+    if keep_wal:
+        # copy while open: -wal holds frames
+        shutil.copy(p, p + '.k'); shutil.copy(p + '-wal', p + '.k-wal')
+    c.close()
+    if keep_wal:
+        os.replace(p + '.k', p); os.replace(p + '.k-wal', p + '-wal')
+T = "create table a(id integer primary key, x text); create table b(id integer primary key, a_id int references a(id)); create index ib on b(a_id); insert into a(x) values ('one'),('two');"
+BIG = "create table c(x); " + "".join("insert into c values (randomblob(1500));" for _ in range(12)) + "delete from c where rowid % 2 = 0;"
+build('plain.db', [], T)
+build('plain1k.db', ['pragma page_size=1024'], T)
+build('av_full.db', ['pragma auto_vacuum=1'], T)
+build('av_incr.db', ['pragma auto_vacuum=2'], T)
+build('av_incr_free.db', ['pragma auto_vacuum=2'], T + BIG)
+build('plain_free.db', [], T + BIG)
+build('wal_nofile.db', ['pragma journal_mode=wal'], T)
+build('wal_frames.db', ['pragma journal_mode=wal', 'pragma wal_autocheckpoint=0'], T, keep_wal=True)
+build('av_wal.db', ['pragma auto_vacuum=1', 'pragma journal_mode=wal'], T)
+build('av_incr_wal_frames.db', ['pragma auto_vacuum=2', 'pragma journal_mode=wal', 'pragma wal_autocheckpoint=0'], T + BIG, keep_wal=True)
+open(os.path.join(D, 'empty0.db'), 'wb').close()
+# full AV with free pages: incremental with free pages, flag switched to full
+b = bytearray(open(os.path.join(D, 'av_incr_free.db'), 'rb').read())
+b[64:68] = (0).to_bytes(4, 'big')
+open(os.path.join(D, 'av_full_free.db'), 'wb').write(b)

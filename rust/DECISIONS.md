@@ -1295,6 +1295,24 @@ as approved deviations (D15), like the ER images of ADR-013.
    `-wal`/`-shm` on close, dot-lock files), provided database consistency, concurrent access,
    locking correctness and later usability are unaffected; hot-journal recovery stays
    read-only (D10).
+   Status (W1, 2026-12-13): implemented. `sqlite_catalog::write` computes SQLite's pages
+   (`newDatabase`, `sqlite3BtreeSetVersion`, `BTREE_INCR_VACUUM`, `autoVacuumCommit` with page
+   relocation and the pointer map, the change counter); `drivers-sqlite-rs/src/write.rs` takes
+   SQLite's `fcntl` locks with the busy handler, writes and syncs the rollback journal before
+   the database file (DELETE/TRUNCATE/PERSIST endings), rolls a hot journal back before a
+   write, checkpoints and removes `-wal`/`-shm` when leaving WAL; a WAL-mode write lands in the
+   database file when no other connection is attached (the state Go's last close leaves) and
+   is appended to the `-wal` with the wal-index updated when one is (`src/walappend.rs`).
+   Later database/sql connections' own writes are reproduced (WAL: one commit per connection;
+   rollback: the failing second connection deletes the `-journal`). Proof: `tests/writes.rs`
+   (255 Go-recorded cases, files byte-identical; the PERSIST journal's record checksums use a
+   fixed nonce, SQLite's is random: class G) and live concurrent-connection runs (Python
+   sqlite3 holding read/write transactions: same answers, database identical, the other
+   connection and the sqlite3 CLI read the result, `integrity_check` ok; the WAL differs only
+   in SQLite's random salts and the read-mark slots). Housekeeping stays not done: the close
+   checkpoint of a WAL nothing was written to, stale `-wal` deletion next to an empty database,
+   the read-only `-shm`, dot-file lock directories. Windows: whole-file lock instead of
+   `LockFileEx` byte ranges (live check list).
 
 ## ADR-030: TLS 1.0/1.1 and TLS 1.2 CBC through tlskit, only where the configuration permits TLS 1.0/1.1
 Status: implemented (2026-12-13); both remaining gaps closed by ADR-031 (G2, 2026-12-13)
