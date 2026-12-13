@@ -1,0 +1,7 @@
+bin.name = "tbls"
+args = ["out", "databricks://127.0.0.1/sql/1.0/warehouses/x?catalog=c&token=t", "-t", "json"]
+env.add.DATABRICKS_CONFIG_FILE = "case/dbx.cfg"
+env.add.DATABRICKS_CONFIG_PROFILE = "nope"
+status.code = 1
+fs.sandbox = true
+fs.base = "obl-databricks-workspace-client-error.in"

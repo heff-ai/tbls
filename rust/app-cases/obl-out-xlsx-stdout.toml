@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["out", "sq://testdata/testdb.sqlite3", "-t", "xlsx"]
+status.code = 0
+fs.sandbox = true
+binary = true

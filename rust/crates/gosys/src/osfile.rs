@@ -22,6 +22,37 @@ pub fn rename(from: &str, to: &str) -> Option<std::io::Result<()>> {
     }
 }
 
+/// `(*os.File).Close()`'s system call, as a Rust I/O result (the caller formats Go's
+/// `*PathError` with op `close`). Rust's `File` ignores a failing close when dropped; Go
+/// reports it (`close <name>: <errno>`; e.g. `EIO` from a delayed write error on NFS or a
+/// full disk). Unix: `close(2)` once, never retried (Go's `poll.FD.destroy` calls
+/// `syscall.Close` once; Linux frees the descriptor even when it reports `EINTR`).
+/// Windows: `CloseHandle`, as Go's `syscall.CloseHandle`.
+pub fn close(f: std::fs::File) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::fd::IntoRawFd;
+        let fd = f.into_raw_fd();
+        // SAFETY: `fd` was just taken out of an owned `File`, so it is open and nothing
+        // else closes it.
+        #[allow(unsafe_code)]
+        let r = unsafe { libc::close(fd) };
+        if r == -1 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+    #[cfg(windows)]
+    {
+        crate::winapi::close_handle(f)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        drop(f);
+        Ok(())
+    }
+}
+
 /// Whether [`rename`] answers for these paths: always (windows paths Go's `fixLongPath`
 /// changes get the same `\\?\` form, [`add_extended_prefix`]).
 pub fn rename_reproduced(_from: &str, _to: &str) -> bool {

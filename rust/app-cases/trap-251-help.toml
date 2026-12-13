@@ -1,4 +1,0 @@
-bin.name = "tbls"
-args = ["help", "👍🏽 thumbs"]
-status.code = 0
-fs.sandbox = true

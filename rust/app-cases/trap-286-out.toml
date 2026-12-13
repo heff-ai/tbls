@@ -1,4 +1,5 @@
 bin.name = "tbls"
-args = ["out", "my://root:mypass@localhost:33306/testdb", "-c", "héllo wörld", "-t", "dot"]
+args = ["out", "spanner://p/i/d", "-t", "héllo wörld"]
+env.add.GOOGLE_APPLICATION_CREDENTIALS_JSON = "not json"
 status.code = 1
 fs.sandbox = true

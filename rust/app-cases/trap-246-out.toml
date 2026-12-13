@@ -1,4 +1,4 @@
 bin.name = "tbls"
-args = ["out", "-t", "json", "-o", "héllo wörld"]
+args = ["out", "foo://a b/c", "-t", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

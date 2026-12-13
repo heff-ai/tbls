@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "sq://testdata/testdb.sqlite3", "-t", "dot", "--include=user*,posts", "--exclude=user_options"]
+status.code = 0
+fs.sandbox = true

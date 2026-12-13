@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["diff", "sq://testdata/testdb.sqlite3", "sample/sqlite", "-c", "case/tbls.yml"]
+status.code = 1
+fs.sandbox = true
+fs.base = "obl-diff-docs-index-template-error.in"

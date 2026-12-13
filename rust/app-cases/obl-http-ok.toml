@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "http://localhost:8123/?query=SELECT%20%27%7B%22name%22%3A%22x%22%2C%22tables%22%3A%5B%7B%22name%22%3A%22a%22%2C%22type%22%3A%22TABLE%22%2C%22columns%22%3A%5B%7B%22name%22%3A%22id%22%2C%22type%22%3A%22int%22%2C%22nullable%22%3Afalse%7D%5D%7D%5D%7D%27%20FORMAT%20TSVRaw", "-t", "json"]
+status.code = 0
+fs.sandbox = true

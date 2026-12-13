@@ -1,4 +1,6 @@
 bin.name = "tbls"
-args = ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "héllo wörld", "-t", "md"]
+args = ["out", "-t", "héllo wörld"]
+env.add.TBLS_DOC_PATH = "case/doc"
 status.code = 1
 fs.sandbox = true
+fs.base = "trap-256-out.in"

@@ -18,9 +18,9 @@ name = "gosys"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", default-features = false, features = ["Win32_System_Diagnostics_Debug", "Win32_Storage_FileSystem", "Win32_Security_Authentication_Identity", "Win32_Foundation", "Win32_Security", "Win32_System_Threading", "Win32_UI_Shell", "Win32_System_Registry", "Win32_System_Time", "Win32_System_IO", "Win32_System_Memory", "Win32_System_SystemInformation"] }
 
-# getpwuid_r and sysconf, which Go's darwin os/user calls in libSystem (src/darwin.rs): OS
-# bindings only.
-[target.'cfg(target_os = "macos")'.dependencies]
+# getpwuid_r and sysconf, which Go's darwin os/user calls in libSystem (src/darwin.rs), and
+# close(2) on every unix (osfile::close: Go's (*os.File).Close error): OS bindings only.
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [lints.rust]

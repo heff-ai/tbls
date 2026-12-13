@@ -1,1 +1,1 @@
-unsupported format '日本語'
+authentication required: provide either 'token' for PAT authentication or both 'client_id' and 'client_secret' for OAuth authentication

@@ -1,0 +1,1 @@
+template: b:1:4: executing "b" at <index .Table.Columns 0>: error calling index: reflect: slice index out of range

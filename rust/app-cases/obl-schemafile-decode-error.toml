@@ -1,0 +1,6 @@
+bin.name = "tbls"
+args = ["out", "-t", "json"]
+env.add.TBLS_DOC_PATH = "case/doc"
+status.code = 1
+fs.sandbox = true
+fs.base = "obl-schemafile-decode-error.in"

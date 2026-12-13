@@ -109,6 +109,12 @@ pub(crate) fn create(env: &GoEnv, path: &str) -> Result<File> {
         .map_err(|e| path_error("open", path, &e))
 }
 
+/// Go `f.Close()` on a file [`create`] opened: `close <path>: <errno>` when the system call
+/// fails (Rust's `File` would drop that error).
+pub(crate) fn close(f: File, path: &str) -> Result<()> {
+    gosys::osfile::close(f).map_err(|e| path_error("close", path, &e))
+}
+
 /// Go `os.ReadFile(path)`.
 pub(crate) fn read_file(env: &GoEnv, path: &str) -> Result<Vec<u8>> {
     if path.contains('\0') {

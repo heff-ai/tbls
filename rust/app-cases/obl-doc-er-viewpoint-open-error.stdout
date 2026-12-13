@@ -1,0 +1,19 @@
+case/doc/schema.svg
+case/doc/users.svg
+case/doc/user_options.svg
+case/doc/posts.svg
+case/doc/comments.svg
+case/doc/comment_stars.svg
+case/doc/logs.svg
+case/doc/post_comments.svg
+case/doc/CamelizeTable.svg
+case/doc/hyphen-table.svg
+case/doc/check_constraints.svg
+case/doc/syslog.svg
+case/doc/access_log.svg
+case/doc/search_posts.svg
+case/doc/search_comments.svg
+case/doc/search_logs.svg
+case/doc/search_users.svg
+case/doc/viewpoint-0.svg
+open [CWD]/case/doc/viewpoint-0.svg: is a directory

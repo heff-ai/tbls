@@ -1,4 +1,5 @@
 bin.name = "tbls"
-args = ["out", "-t", "svg", "--table", "héllo wörld", "--distance", "2", "-o", "users.svg"]
+args = ["out", "-c", "missing-input.txt", "-t", "json"]
 status.code = 1
 fs.sandbox = true
+fs.base = "trap-243-out.in"

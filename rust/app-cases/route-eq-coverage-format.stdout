@@ -1,0 +1,70 @@
+{
+  "name": "testdb.sqlite3",
+  "coverage": 7.4,
+  "tables": [
+    {
+      "name": "users",
+      "coverage": 0
+    },
+    {
+      "name": "user_options",
+      "coverage": 0
+    },
+    {
+      "name": "posts",
+      "coverage": 7.1
+    },
+    {
+      "name": "comments",
+      "coverage": 0
+    },
+    {
+      "name": "comment_stars",
+      "coverage": 0
+    },
+    {
+      "name": "logs",
+      "coverage": 0
+    },
+    {
+      "name": "post_comments",
+      "coverage": 87.5
+    },
+    {
+      "name": "CamelizeTable",
+      "coverage": 0
+    },
+    {
+      "name": "hyphen-table",
+      "coverage": 0
+    },
+    {
+      "name": "check_constraints",
+      "coverage": 0
+    },
+    {
+      "name": "syslog",
+      "coverage": 0
+    },
+    {
+      "name": "access_log",
+      "coverage": 0
+    },
+    {
+      "name": "search_posts",
+      "coverage": 0
+    },
+    {
+      "name": "search_comments",
+      "coverage": 0
+    },
+    {
+      "name": "search_logs",
+      "coverage": 0
+    },
+    {
+      "name": "search_users",
+      "coverage": 0
+    }
+  ]
+}

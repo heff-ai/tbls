@@ -1,4 +1,5 @@
 bin.name = "tbls"
-args = ["out", "my://root:mypass@localhost:33306/testdb", "-c", "héllo wörld", "-t", "mermaid"]
+args = ["out", "spanner://p/i/d?creds=case/none.json", "-t", "héllo wörld"]
+env.add.GOOGLE_IMPERSONATE_SERVICE_ACCOUNT = "sa@p.iam.gserviceaccount.com"
 status.code = 1
 fs.sandbox = true

@@ -1,4 +1,4 @@
 bin.name = "tbls"
-args = ["out", "-t", "md", "--viewpoint", "héllo wörld", "-o", "comments-on-post.md"]
+args = ["out", "clickhouse://default@localhost:9000/testdb?max_columns_to_read=1", "-t", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

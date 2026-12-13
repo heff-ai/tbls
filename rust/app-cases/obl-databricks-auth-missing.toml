@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "databricks://host/sql/1.0/warehouses/x?catalog=c", "-t", "json"]
+status.code = 1
+fs.sandbox = true

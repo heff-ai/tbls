@@ -1,0 +1,215 @@
+[[waive]]
+adr = "ADR-034"
+date = "2026-12-13"
+reason = "UNREACHABLE: expr.Compile with expr.AsBool() (expr v1.17.8) appends a cast to bool, so expr.Run returns a bool or an error and the type assertion at when.go:52-54 never fails (Go probe: '[1,true][0]' fails in Run, '123' in Compile); tbls-expr keeps the same structure (eval.rs final OpCast)."
+items = ['error:cmdutil/when.go#IsAllowedToExecute:return false, fmt.Errorf("expected bool, but got %T", result']
+
+[[waive]]
+adr = "ADR-035"
+date = "2026-12-13"
+reason = "UNREACHABLE: config.New's only error source is setDefault (config.go:292-305), which has no error return other than nil; Config::new in config-rs is infallible for the same reason."
+items = ["error:config/config.go#New:return nil, err"]
+
+[[waive]]
+adr = "ADR-036"
+date = "2026-12-13"
+reason = "UNREACHABLE: dynamo.New (drivers/dynamo/dynamo.go:44) always returns a nil error, so aws.go:47 never returns; drivers-dynamo-rs Dynamo::new is infallible."
+items = ["error:datasource/aws.go#AnalyzeDynamodb:return s, err~4"]
+
+[[waive]]
+adr = "ADR-037"
+date = "2026-12-13"
+reason = 'UNREACHABLE: sql.Open("azuresql", ...) at azuresql.go:80 fails only for an unregistered driver name, and go-mssqldb/azuread registers azuresql at init; the DSN is parsed later by the connector (the recorded obl-azuresql-* cases fail at Ping, azuresql.go:85).'
+items = ["error:datasource/azuresql.go#AnalyzeAzureSQL:return nil, err~2"]
+
+[[waive]]
+adr = "ADR-038"
+date = "2026-12-13"
+reason = "UNREACHABLE (dead code): datasource.go:94-96 tests the same err as line 90, whose branch already returned through AnalyzeWithExtDriver, so err is nil here; datasource-rs has no such branch."
+items = ["error:datasource/datasource.go#Analyze:return nil, err"]
+
+[[waive]]
+adr = "ADR-039"
+date = "2026-12-13"
+reason = "UNREACHABLE: mysql.New / mariadb.New (datasource.go:156-162) fail only when an option fails, and the only options (ShowAutoIcrrement, HideAutoIcrrement, mysql.go:34-52) always return nil."
+items = ["error:datasource/datasource.go#Analyze:return nil, err~3"]
+
+[[waive]]
+adr = "ADR-040"
+date = "2026-12-13"
+reason = "UNREACHABLE: line 90 sends every driver outside supportDriversWithDburl to AnalyzeWithExtDriver, and the switch at datasource.go:146-176 has a case for each of the seven listed drivers (postgres, mysql, sqlite3, sqlserver/azuresql, snowflake, clickhouse), so the default never runs."
+items = ["""error:datasource/datasource.go#Analyze:return s, fmt.Errorf("unsupported driver '%s'", u.Driver)"""]
+
+[[waive]]
+adr = "ADR-041"
+date = "2026-12-13"
+reason = "UNREACHABLE: bq.New (drivers/bq/bq.go:24) always returns a nil error, so gcp.go:38 never returns."
+items = ["error:datasource/gcp.go#AnalyzeBigquery:return s, err~2"]
+
+[[waive]]
+adr = "ADR-042"
+date = "2026-12-13"
+reason = "UNREACHABLE: spanner.New (drivers/spanner/spanner.go:20) always returns a nil error, so gcp.go:110 never returns (the recorded obl-spanner-emulator-analyze-error passes through it to Analyze)."
+items = ["error:datasource/gcp.go#AnalyzeSpanner:return s, err~2"]
+
+[[waive]]
+adr = "ADR-043"
+date = "2026-12-13"
+reason = "NOT AN ERROR PATH (detector false positive): gcp.go:94 is NewBigqueryClient's success return; err is nil there (every failing err returned above it, all six recorded as obl-bq-* cases)."
+items = ["error:datasource/gcp.go#NewBigqueryClient:return client, projectID, datasetID, err"]
+
+[[waive]]
+adr = "ADR-044"
+date = "2026-12-13"
+reason = "UNREACHABLE: mongodb.New (drivers/mongodb/mongodb.go:29) always returns a nil error, so mongo.go:62 never returns."
+items = ["error:datasource/mongo.go#AnalyzeMongodb:return s, err~4"]
+
+[[waive]]
+adr = "ADR-045"
+date = "2026-12-13"
+reason = "NOT AN ERROR PATH (detector false positive): bq.New's signature has an error result but its body only returns nil (bq.go:24-30)."
+items = ["error:drivers/bq/bq.go#New:func New(ctx context.Context, client *bigquery.Client, datas"]
+
+[[waive]]
+adr = "ADR-046"
+date = "2026-12-13"
+reason = "NOT AN ERROR PATH (detector false positive): dynamo.New's body only returns nil as its error (dynamo.go:44-48)."
+items = ["error:drivers/dynamo/dynamo.go#New:func New(ctx context.Context, client *dynamodb.Client) (*Dyn"]
+
+[[waive]]
+adr = "ADR-047"
+date = "2026-12-13"
+reason = "UNREACHABLE: mariadb.New propagates mysql.New's error, which needs a failing option; both options return nil (mysql.go:34-52)."
+items = ["error:drivers/mariadb/mariadb.go#New:return nil, err"]
+
+[[waive]]
+adr = "ADR-048"
+date = "2026-12-13"
+reason = "NOT AN ERROR PATH (detector false positive): mongodb.New's body only returns nil as its error (mongodb.go:29-35)."
+items = ["error:drivers/mongodb/mongodb.go#New:func New(ctx context.Context, client *mongo.Client, dbName s"]
+
+[[waive]]
+adr = "ADR-049"
+date = "2026-12-13"
+reason = "UNREACHABLE: the option loop at mysql.go:59-64 fails only for a failing option, and ShowAutoIcrrement/HideAutoIcrrement always return nil."
+items = ["error:drivers/mysql/mysql.go#New:return nil, err"]
+
+[[waive]]
+adr = "ADR-050"
+date = "2026-12-13"
+reason = "NOT AN ERROR PATH (detector false positive): spanner.New's body only returns nil as its error (spanner.go:20-25)."
+items = ["error:drivers/spanner/spanner.go#New:func New(ctx context.Context, client *spanner.Client) (*Span"]
+
+[[waive]]
+adr = "ADR-051"
+date = "2026-12-13"
+reason = "IRRELEVANT TO THE CLI (library-only, ADR-001): deprecated Go API (datasource.go:271) with no caller in the tbls binary; the Rust alias analyze_json_string exists anyway (datasource-rs) and its body is AnalyzeJSONStringOrFile, which the obl-out/ls-schema-json-from-docpath cases record."
+items = ["export:datasource/datasource.go#AnalyzeJSONString"]
+
+[[waive]]
+adr = "ADR-052"
+date = "2026-12-13"
+reason = "IRRELEVANT TO THE CLI (library-only, ADR-001): the error result of the deprecated AnalyzeJSONString, which the tbls binary never calls; its errors are AnalyzeJSONStringOrFile's, recorded by obl-schemafile-decode-error and obl-schemafile-repair-error."
+items = ["error:datasource/datasource.go#AnalyzeJSONString:func AnalyzeJSONString(str string) (*schema.Schema, error) {"]
+
+[[waive]]
+adr = "ADR-053"
+date = "2026-12-13"
+reason = "IRRELEVANT TO THE CLI (test-only): testutil.NewSchema is a Go test fixture builder (testutil/, out of scope per MAP.md), not linked into the tbls binary."
+items = ["export:testutil/schema.go#NewSchema"]
+
+[[waive]]
+adr = "ADR-054"
+date = "2026-12-13"
+reason = "ENVIRONMENT-ONLY, SIMULATED (D13): os.Open of <docPath>/schema.json failing after os.Stat succeeded cannot be set up by an app case (files are text); rust/scripts/env_faults.py makes schema.json a unix socket (open: no such device or address, Go DEBUG=1 stack datasource.go:287) for out and ls: Go netgo and the front door identical (13/13 of the script)."
+items = ["error:datasource/datasource.go#AnalyzeJSONStringOrFile:return nil, err"]
+
+[[waive]]
+adr = "ADR-055"
+date = "2026-12-13"
+reason = "ENVIRONMENT-ONLY, SIMULATED (D13): filepath.Abs fails only when os.Getwd fails; rust/scripts/env_faults.py runs doc with ER images in a removed working directory (getwd: no such file or directory, Go stack gviz.go:105): Go netgo and the front door identical."
+items = ["error:output/gviz/gviz.go#Output:return errors.WithStack(err)"]
+
+[[waive]]
+adr = "ADR-056"
+date = "2026-12-13"
+reason = "ENVIRONMENT-ONLY, SIMULATED (D13): filepath.Abs in diff fails only when os.Getwd fails; rust/scripts/env_faults.py runs diff with a relative doc path in a removed working directory (Go stack md.go:321): Go netgo and the front door identical."
+items = ['error:output/md/md.go#DiffSchemaAndDocs:return "", errors.WithStack(err)']
+
+[[waive]]
+adr = "ADR-057"
+date = "2026-12-13"
+reason = "ENVIRONMENT-ONLY, SIMULATED (D13): filepath.Abs(docPath) fails only when os.Getwd fails; rust/scripts/env_faults.py runs doc --without-er in a removed working directory (Go stack md.go:138): Go netgo and the front door identical."
+items = ["error:output/md/md.go#Output:return errors.WithStack(err)"]
+
+[[waive]]
+adr = "ADR-058"
+date = "2026-12-13"
+reason = "ENVIRONMENT-ONLY, FAULT-INJECTED (D13): Close of a table page fails only on an I/O error (NFS, full disk). Rust dropped close errors; now output-md-rs closes through gosys::osfile::close and reports Go's 'close <path>: <errno>'. rust/scripts/env_faults.py injects EIO into close(2) with strace -P (first and last table page): Go netgo and the front door identical (stdout up to the failing page, exit 1)."
+items = ["error:output/md/md.go#Output:return errors.WithStack(err)~7"]
+
+[[waive]]
+adr = "ADR-059"
+date = "2026-12-13"
+reason = "ENVIRONMENT-ONLY, FAULT-INJECTED (D13): Close of a viewpoint page fails only on an I/O error; output-md-rs now checks it (gosys::osfile::close). rust/scripts/env_faults.py injects EIO into close(2) of viewpoint-0.md with strace: Go netgo and the front door identical (also README.md's deferred close, out -o and completion -o)."
+items = ["error:output/md/md.go#Output:return errors.WithStack(err)~10"]
+
+[[waive]]
+adr = "ADR-060"
+date = "2026-12-13"
+reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): bq.New runs only after NewBigqueryClient succeeds, and the next step is a BigQuery API call (oauth2.googleapis.com / bigquery.googleapis.com; offline it retries or answers through the network), so no deterministic app case reaches it; proven by drivers-bq-rs tests/replay.rs replay_matches_go (65 scenarios recorded from Go against fakebq, 311 API requests identical) and tests/probes/frontdoor.py (2,114 front-door steps vs Go, 0 mismatches)."
+items = ["export:drivers/bq/bq.go#New"]
+
+[[waive]]
+adr = "ADR-061"
+date = "2026-12-13"
+reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): BigQuery Analyze errors come from the BigQuery API (no emulator variable in cloud.google.com/go/bigquery v1.86.2; a refused proxy retries); proven by drivers-bq-rs replay_matches_go (Go-recorded fakebq scenarios incl. API errors) and the cloud sweep rust/scripts/cloud_adv_w12.py (125 cases, 0 mismatches)."
+items = ["error:datasource/gcp.go#AnalyzeBigquery:return s, err~3"]
+
+[[waive]]
+adr = "ADR-062"
+date = "2026-12-13"
+reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): databricks.New runs only after NewWorkspaceClient succeeds, which fetches https://<host>/.well-known/databricks-config (a timestamped WARN and about five minutes of retries offline); proven by drivers-databricks-rs tests/replay.rs and tests/recorded.rs (Go-recorded scripted-server fixtures, mock server) and rust/scripts/cloud_adv_w12.py."
+items = ["export:drivers/databricks/databricks.go#New"]
+
+[[waive]]
+adr = "ADR-063"
+date = "2026-12-13"
+reason = """ENVIRONMENT-DEPENDENT, SIMULATED (D13): sql.Open("databricks") at databricks.go:84 is reached only after NewWorkspaceClient's network fetch (see databricks.New); its DSN errors are proven by drivers-databricks-rs tests (dsn/sqlgo fixtures recorded from Go) and the cloud sweep."""
+items = ["error:datasource/databricks.go#AnalyzeDatabricks:return nil, err~3"]
+
+[[waive]]
+adr = "ADR-064"
+date = "2026-12-13"
+reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): Databricks Analyze errors need a workspace (Thrift-over-HTTP and SDK REST); proven by drivers-databricks-rs tests/replay.rs + tests/recorded.rs (Go-recorded server transcripts incl. error responses) and rust/scripts/cloud_adv_w12.py."
+items = ["error:datasource/databricks.go#AnalyzeDatabricks:return nil, err~4"]
+
+[[waive]]
+adr = "ADR-065"
+date = "2026-12-13"
+reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): snowflake.New runs after db.Ping, i.e. after a successful Snowflake login (datasource.go:138), and offline login errors carry random request ids and a timestamped slog line; proven by drivers-snowflake-rs tests/replay.rs (Go-recorded scripted-server cases) and its front-door probes vs Go; the DSN-parse errors before it are recorded (obl-analyze-dburl-open-error*)."
+items = ["export:drivers/snowflake/snowflake.go#New"]
+
+[[waive]]
+adr = "ADR-066"
+date = "2026-12-13"
+reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): Analyze on azuresql:// runs only after an Azure AD login succeeds (the compose SQL Server rejects the azuread connector's login, recorded as obl-azuresql-login-error); proven by the drivers-mssql-rs fake TDS + fake Entra/IMDS differential vs Go (I4) and the shared mssql Analyze recorded by the ms:// azuresqldb cases."
+items = ["error:datasource/azuresql.go#AnalyzeAzureSQL:return nil, err~4"]
+
+[[waive]]
+adr = "ADR-067"
+date = "2026-12-13"
+reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): fsys.ReadFile errors need a GitHub API answering the repository; proven by datasource-github-rs tests/probes/e2e.py (scripted fake GitHub API, 167 + 179 + 70 cases vs Go, 0 mismatches)."
+items = ["error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err~3"]
+
+[[waive]]
+adr = "ADR-068"
+date = "2026-12-13"
+reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): the JSON decode of a fetched GitHub file needs the API to serve it; proven by datasource-github-rs tests/probes/e2e.py and tests/json_corpus.rs (encoding/json errors vs Go)."
+items = ["error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err~4"]
+
+[[waive]]
+adr = "ADR-069"
+date = "2026-12-13"
+reason = "ENVIRONMENT-DEPENDENT, SIMULATED (D13): Repair of a fetched GitHub schema needs the API to serve it; proven by datasource-github-rs tests/probes/e2e.py (Repair errors among the fake API cases) and the recorded Repair errors of the same schema-rs code (obl-json-repair-error, obl-schemafile-repair-error)."
+items = ["error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err~5"]

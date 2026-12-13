@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "postgres+unix:/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/db?sslmode=disable"]
+status.code = 1
+fs.sandbox = true

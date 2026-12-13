@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "http://127.0.0.1:1/schema.json", "-t", "json"]
+status.code = 1
+fs.sandbox = true

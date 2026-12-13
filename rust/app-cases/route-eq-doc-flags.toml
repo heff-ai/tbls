@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["doc", "--dsn=sq://testdata/testdb.sqlite3", "-c", "testdata/test_tbls.yml", "--force=true", "--er-format=mermaid", "--adjust-table=true", "--base-url=https://example.com/b", "case/doc"]
+status.code = 0
+fs.sandbox = true

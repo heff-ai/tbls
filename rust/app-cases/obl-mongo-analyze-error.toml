@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "mongodb://localhost:27017/tbls_no_such_db", "-t", "json"]
+status.code = 1
+fs.sandbox = true

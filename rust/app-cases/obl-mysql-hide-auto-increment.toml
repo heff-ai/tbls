@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "my://root:mypass@localhost:33308/testdb?hide_auto_increment", "-t", "json"]
+status.code = 0
+fs.sandbox = true

@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["out", "-c", "case/tbls.yml", "-t", "json"]
+status.code = 1
+fs.sandbox = true
+fs.base = "obl-dsn-tls-unsupported-datasource.in"

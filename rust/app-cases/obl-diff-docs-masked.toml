@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["diff", "json://case/a%zz.json", "sample/sqlite"]
+status.code = 1
+fs.sandbox = true
+fs.base = "obl-diff-docs-masked.in"

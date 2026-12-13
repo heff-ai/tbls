@@ -1,0 +1,6 @@
+bin.name = "tbls"
+args = ["out", "github://k1LoW/tbls/testdata/test_schema.json", "-t", "json"]
+env.add.GITHUB_API_URL = "http://127.0.0.1:1/"
+env.add.GITHUB_TOKEN = "dummy"
+status.code = 1
+fs.sandbox = true

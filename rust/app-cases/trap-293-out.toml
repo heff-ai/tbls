@@ -1,4 +1,5 @@
 bin.name = "tbls"
-args = ["out", "my://root:mypass@localhost:33308/testdb", "-c", "testdata/test_tbls.yml", "-t", "héllo wörld"]
+args = ["out", "héllo wörld", "-c", "case/tbls.yml", "-t", "md"]
 status.code = 1
 fs.sandbox = true
+fs.base = "trap-293-out.in"

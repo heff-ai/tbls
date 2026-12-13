@@ -1,0 +1,7 @@
+bin.name = "tbls"
+args = ["doc", "-c", "case/tbls.yml", "--without-er"]
+env.add.TBLS_TEST_DOC = "case/expanded-doc"
+env.add.TBLS_TEST_DSN = "sq://testdata/testdb.sqlite3"
+status.code = 0
+fs.sandbox = true
+fs.base = "w6-config-env-expand-doc.in"

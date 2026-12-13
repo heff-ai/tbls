@@ -1,0 +1,4 @@
+NAME    	TYPE 	COMMENT                             
+ユーザー	TABLE	利用者テーブル ±§                	
+café_☕ 	VIEW 	emoji 🍣 and ½ ambiguous ‐ widths	
+plain   	TABLE	ascii                              	

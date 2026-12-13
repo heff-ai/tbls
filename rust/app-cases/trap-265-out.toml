@@ -1,4 +1,4 @@
 bin.name = "tbls"
-args = ["out", "👍🏽 thumbs", "-c", "testdata/test_tbls_postgres.yml", "-t", "yaml"]
+args = ["out", "mongodb://localhost:27017", "-t", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

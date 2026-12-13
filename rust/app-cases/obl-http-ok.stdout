@@ -1,0 +1,16 @@
+{
+  "name": "x",
+  "tables": [
+    {
+      "name": "a",
+      "type": "TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "nullable": false
+        }
+      ]
+    }
+  ]
+}

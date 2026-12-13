@@ -1,4 +1,4 @@
 bin.name = "tbls"
-args = ["out", "pg://postgres:pgpass@localhost:55432/testdb?sslmode=disable", "-c", "héllo wörld", "-t", "config"]
+args = ["out", "http://127.0.0.1:1/schema.json", "-t", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

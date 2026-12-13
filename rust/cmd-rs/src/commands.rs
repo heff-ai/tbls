@@ -212,7 +212,14 @@ fn out_inner(p: &Parsed) -> Result<Done, Fail> {
             Err(e) => return open_error(p, &out_path, &e),
         };
         // EPIPE on `-o /dev/stderr` with a broken stderr is this write's error in Go.
-        if let Err(e) = gostdio::file_writes(|| std::io::Write::write_all(&mut f, &bytes)) {
+        let written = gostdio::file_writes(|| std::io::Write::write_all(&mut f, &bytes));
+        // The deferred `file.Close()` (cmd/out.go:129-135) runs when RunE returns, before
+        // cobra prints RunE's error; a failure is printed (printError) and exits 1 instead.
+        if let Err(e) = gosys::osfile::close(f) {
+            let (Ok(text) | Err(text)) = gosys::oserror::path_error_any("close", &out_path, &e);
+            return Err(Fail::GoBytes(p.bytes(&text)));
+        }
+        if let Err(e) = written {
             // The bytes before the failure stay in the file (e.g. past RLIMIT_FSIZE). yaml and
             // config print with fmt.Fprint and ignore the error; the encoder, the templates
             // and the image writer return the *PathError, which comes before a template's own

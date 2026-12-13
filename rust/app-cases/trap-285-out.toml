@@ -1,4 +1,4 @@
 bin.name = "tbls"
-args = ["out", "my://root:mypass@localhost:33306/testdb", "-c", "héllo wörld", "-t", "md"]
+args = ["out", "spanner://p/i/d?creds=a%00b", "-t", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

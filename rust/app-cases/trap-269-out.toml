@@ -1,4 +1,4 @@
 bin.name = "tbls"
-args = ["out", "👍🏽 thumbs", "-c", "testdata/test_tbls_postgres.yml", "-t", "mermaid"]
+args = ["out", "dynamodb://a b", "-t", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

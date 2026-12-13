@@ -1,0 +1,7 @@
+NAME         	TYPE 	COMMENT 
+users        	table	       	
+user_options 	table	       	
+posts        	table	       	
+comments     	table	       	
+comment_stars	table	       	
+logs         	table	       	

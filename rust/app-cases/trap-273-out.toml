@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "azuresql://host", "-t", "héllo wörld"]
+status.code = 1
+fs.sandbox = true

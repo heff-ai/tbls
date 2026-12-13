@@ -1,1 +1,1 @@
-unsupported driver ''
+parse "dynamodb://a b": invalid character " " in host name

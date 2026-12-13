@@ -1,4 +1,0 @@
-bin.name = "tbls"
-args = ["out", "👍🏽 thumbs", "-c", "testdata/test_tbls.yml", "-t", "plantuml"]
-status.code = 1
-fs.sandbox = true

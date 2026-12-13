@@ -1,4 +1,4 @@
 bin.name = "tbls"
-args = ["out", "pg://postgres:pgpass@localhost:55418/testdb?sslmode=disable", "-t", "👍🏽 thumbs"]
+args = ["out", "databricks://host/sql/1.0/warehouses/x?token=t", "-t", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

@@ -1,0 +1,6 @@
+bin.name = "tbls"
+args = ["ls", "--dsn", "json://case/schema.json", "-l"]
+env.add.RUNEWIDTH_EASTASIAN = "0"
+status.code = 0
+fs.sandbox = true
+fs.base = "w6-ls-long-unicode.in"

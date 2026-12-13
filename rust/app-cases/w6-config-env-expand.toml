@@ -1,0 +1,7 @@
+bin.name = "tbls"
+args = ["out", "-c", "case/tbls.yml", "-t", "md"]
+env.add.TBLS_TEST_DSN = "sq://testdata/testdb.sqlite3"
+env.add.TBLS_TEST_NAME = "expanded"
+status.code = 0
+fs.sandbox = true
+fs.base = "w6-config-env-expand.in"

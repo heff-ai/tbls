@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "snowflake://u:p@acct/db/sch?loginTimeout=abc", "-t", "json"]
+status.code = 1
+fs.sandbox = true

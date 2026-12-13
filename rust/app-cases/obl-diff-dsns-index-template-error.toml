@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["diff", "sq://testdata/testdb.sqlite3", "json://testdata/testdb.json", "-c", "case/tbls.yml"]
+status.code = 1
+fs.sandbox = true
+fs.base = "obl-diff-dsns-index-template-error.in"

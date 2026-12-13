@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["doc", "sq://testdata/testdb.sqlite3", "case/doc", "--without-er", "-c", "case/tbls.yml"]
+status.code = 1
+fs.sandbox = true
+fs.base = "obl-doc-md-viewpoint-template-error.in"

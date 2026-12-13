@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["doc", "héllo wörld", "sample/sqlite/README.md"]
+status.code = 1
+fs.sandbox = true

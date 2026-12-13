@@ -1,0 +1,1 @@
+parse "foo://a b/c": invalid character " " in host name

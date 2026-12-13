@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["completion", "fish", "-o=completion.eq.fish"]
+status.code = 0
+fs.sandbox = true

@@ -1,0 +1,582 @@
+diff 'sample/sqlite/README.md' 'tbls doc sq://testdata/testdb.sqlite3'
+--- sample/sqlite/README.md
++++ tbls doc sq://testdata/testdb.sqlite3
+@@ -10,24 +10,24 @@
+ 
+ ## Tables
+ 
+-| Name | Columns | Comment | Type | Labels |
+-| ---- | ------- | ------- | ---- | ------ |
+-| [users](users.md) | 6 |  | table |  |
+-| [user_options](user_options.md) | 4 |  | table |  |
+-| [posts](posts.md) | 6 |  | table | `green` `red` `blue` |
+-| [comments](comments.md) | 6 |  | table |  |
+-| [comment_stars](comment_stars.md) | 6 |  | table |  |
+-| [logs](logs.md) | 7 |  | table |  |
+-| [post_comments](post_comments.md) | 7 | post and comments View table | view |  |
+-| [CamelizeTable](CamelizeTable.md) | 2 |  | table |  |
+-| [hyphen-table](hyphen-table.md) | 3 |  | table |  |
+-| [check_constraints](check_constraints.md) | 6 |  | table |  |
+-| [syslog](syslog.md) | 1 |  | virtual table |  |
+-| [access_log](access_log.md) | 1 |  | virtual table |  |
+-| [search_posts](search_posts.md) | 2 |  | virtual table |  |
+-| [search_comments](search_comments.md) | 1 |  | virtual table |  |
+-| [search_logs](search_logs.md) | 1 |  | virtual table |  |
+-| [search_users](search_users.md) | 2 |  | virtual table |  |
++| Name                                      | Columns | Comment                      | Type          | Labels               |
++| ----------------------------------------- | ------- | ---------------------------- | ------------- | -------------------- |
++| [users](users.md)                         | 6       |                              | table         |                      |
++| [user_options](user_options.md)           | 4       |                              | table         |                      |
++| [posts](posts.md)                         | 6       |                              | table         | `green` `red` `blue` |
++| [comments](comments.md)                   | 6       |                              | table         |                      |
++| [comment_stars](comment_stars.md)         | 6       |                              | table         |                      |
++| [logs](logs.md)                           | 7       |                              | table         |                      |
++| [post_comments](post_comments.md)         | 7       | post and comments View table | view          |                      |
++| [CamelizeTable](CamelizeTable.md)         | 2       |                              | table         |                      |
++| [hyphen-table](hyphen-table.md)           | 3       |                              | table         |                      |
++| [check_constraints](check_constraints.md) | 6       |                              | table         |                      |
++| [syslog](syslog.md)                       | 1       |                              | virtual table |                      |
++| [access_log](access_log.md)               | 1       |                              | virtual table |                      |
++| [search_posts](search_posts.md)           | 2       |                              | virtual table |                      |
++| [search_comments](search_comments.md)     | 1       |                              | virtual table |                      |
++| [search_logs](search_logs.md)             | 1       |                              | virtual table |                      |
++| [search_users](search_users.md)           | 2       |                              | virtual table |                      |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/users.md' 'sq://testdata/testdb.sqlite3 users'
+--- sample/sqlite/users.md
++++ sq://testdata/testdb.sqlite3 users
+@@ -20,31 +20,31 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment | Labels |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- | ------ |
+-| id | INTEGER |  | true | [user_options](user_options.md) [posts](posts.md) [comments](comments.md) [comment_stars](comment_stars.md) [logs](logs.md) |  |  |  |
+-| username | TEXT |  | false |  |  |  |  |
+-| password | TEXT |  | false |  |  |  | `secure` `encrypted` |
+-| email | TEXT |  | false |  |  |  | `secure` |
+-| created | NUMERIC |  | false |  |  |  |  |
+-| updated | NUMERIC |  | true |  |  |  |  |
++| Name     | Type    | Default | Nullable | Children                                                                                                                    | Parents | Comment | Labels               |
++| -------- | ------- | ------- | -------- | --------------------------------------------------------------------------------------------------------------------------- | ------- | ------- | -------------------- |
++| id       | INTEGER |         | true     | [user_options](user_options.md) [posts](posts.md) [comments](comments.md) [comment_stars](comment_stars.md) [logs](logs.md) |         |         |                      |
++| username | TEXT    |         | false    |                                                                                                                             |         |         |                      |
++| password | TEXT    |         | false    |                                                                                                                             |         |         | `secure` `encrypted` |
++| email    | TEXT    |         | false    |                                                                                                                             |         |         | `secure`             |
++| created  | NUMERIC |         | false    |                                                                                                                             |         |         |                      |
++| updated  | NUMERIC |         | true     |                                                                                                                             |         |         |                      |
+ 
+ ## Constraints
+ 
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| id | PRIMARY KEY | PRIMARY KEY (id) |
+-| sqlite_autoindex_users_2 | UNIQUE | UNIQUE (email) |
+-| sqlite_autoindex_users_1 | UNIQUE | UNIQUE (username) |
+-| - | CHECK | CHECK(length(username) > 4) |
++| Name                     | Type        | Definition                  |
++| ------------------------ | ----------- | --------------------------- |
++| id                       | PRIMARY KEY | PRIMARY KEY (id)            |
++| sqlite_autoindex_users_2 | UNIQUE      | UNIQUE (email)              |
++| sqlite_autoindex_users_1 | UNIQUE      | UNIQUE (username)           |
++| -                        | CHECK       | CHECK(length(username) > 4) |
+ 
+ ## Indexes
+ 
+-| Name | Definition |
+-| ---- | ---------- |
+-| users_username_key | CREATE UNIQUE INDEX users_username_key ON users(username) |
+-| sqlite_autoindex_users_2 | UNIQUE (email) |
+-| sqlite_autoindex_users_1 | UNIQUE (username) |
++| Name                     | Definition                                                |
++| ------------------------ | --------------------------------------------------------- |
++| users_username_key       | CREATE UNIQUE INDEX users_username_key ON users(username) |
++| sqlite_autoindex_users_2 | UNIQUE (email)                                            |
++| sqlite_autoindex_users_1 | UNIQUE (username)                                         |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/user_options.md' 'sq://testdata/testdb.sqlite3 user_options'
+--- sample/sqlite/user_options.md
++++ sq://testdata/testdb.sqlite3 user_options
+@@ -19,18 +19,18 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| user_id | INTEGER |  | true |  | [users](users.md) |  |
+-| show_email | INTEGER | 0 | false |  |  |  |
+-| created | NUMERIC |  | false |  |  |  |
+-| updated | NUMERIC |  | true |  |  |  |
++| Name       | Type    | Default | Nullable | Children | Parents           | Comment |
++| ---------- | ------- | ------- | -------- | -------- | ----------------- | ------- |
++| user_id    | INTEGER |         | true     |          | [users](users.md) |         |
++| show_email | INTEGER | 0       | false    |          |                   |         |
++| created    | NUMERIC |         | false    |          |                   |         |
++| updated    | NUMERIC |         | true     |          |                   |         |
+ 
+ ## Constraints
+ 
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| user_id | PRIMARY KEY | PRIMARY KEY (user_id) |
++| Name                  | Type        | Definition                                                                                   |
++| --------------------- | ----------- | -------------------------------------------------------------------------------------------- |
++| user_id               | PRIMARY KEY | PRIMARY KEY (user_id)                                                                        |
+ | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE |
+ 
+ ## Relations
+diff 'sample/sqlite/posts.md' 'sq://testdata/testdb.sqlite3 posts'
+--- sample/sqlite/posts.md
++++ sq://testdata/testdb.sqlite3 posts
+@@ -25,36 +25,36 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | INTEGER |  | true | [comments](comments.md) [logs](logs.md) |  |  |
+-| user_id | INTEGER |  | false |  | [users](users.md) |  |
+-| title | TEXT |  | false |  |  |  |
+-| body | TEXT |  | false |  |  | post body |
+-| created | NUMERIC |  | false |  |  |  |
+-| updated | NUMERIC |  | true |  |  |  |
++| Name    | Type    | Default | Nullable | Children                                | Parents           | Comment   |
++| ------- | ------- | ------- | -------- | --------------------------------------- | ----------------- | --------- |
++| id      | INTEGER |         | true     | [comments](comments.md) [logs](logs.md) |                   |           |
++| user_id | INTEGER |         | false    |                                         | [users](users.md) |           |
++| title   | TEXT    |         | false    |                                         |                   |           |
++| body    | TEXT    |         | false    |                                         |                   | post body |
++| created | NUMERIC |         | false    |                                         |                   |           |
++| updated | NUMERIC |         | true     |                                         |                   |           |
+ 
+ ## Constraints
+ 
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| id | PRIMARY KEY | PRIMARY KEY (id) |
++| Name                  | Type        | Definition                                                                                   |
++| --------------------- | ----------- | -------------------------------------------------------------------------------------------- |
++| id                    | PRIMARY KEY | PRIMARY KEY (id)                                                                             |
+ | - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE MATCH NONE |
+ 
+ ## Indexes
+ 
+-| Name | Definition |
+-| ---- | ---------- |
++| Name              | Definition                                       |
++| ----------------- | ------------------------------------------------ |
+ | posts_user_id_idx | CREATE INDEX posts_user_id_idx ON posts(user_id) |
+ 
+ ## Triggers
+ 
+-| Name | Definition |
+-| ---- | ---------- |
+-| update_posts_updated | CREATE TRIGGER update_posts_updated AFTER UPDATE ON posts FOR EACH ROW<br />BEGIN<br />  UPDATE posts SET updated = current_timestamp WHERE id = OLD.id;<br />END |
+-| posts_fts_insert | CREATE TRIGGER posts_fts_insert AFTER INSERT ON posts BEGIN<br />  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);<br />END |
+-| posts_fts_delete | CREATE TRIGGER posts_fts_delete AFTER DELETE ON posts BEGIN<br />  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);<br />END |
+-| posts_fts_update | CREATE TRIGGER posts_fts_update AFTER UPDATE ON posts BEGIN<br />  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);<br />  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);<br />END |
++| Name                 | Definition                                                                                                                                                                                                                                                                      |
++| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
++| update_posts_updated | CREATE TRIGGER update_posts_updated AFTER UPDATE ON posts FOR EACH ROW<br />BEGIN<br />  UPDATE posts SET updated = current_timestamp WHERE id = OLD.id;<br />END                                                                                                               |
++| posts_fts_insert     | CREATE TRIGGER posts_fts_insert AFTER INSERT ON posts BEGIN<br />  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);<br />END                                                                                                                  |
++| posts_fts_delete     | CREATE TRIGGER posts_fts_delete AFTER DELETE ON posts BEGIN<br />  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);<br />END                                                                                           |
++| posts_fts_update     | CREATE TRIGGER posts_fts_update AFTER UPDATE ON posts BEGIN<br />  INSERT INTO search_posts(search_posts, rowid, title, body) VALUES('delete', old.id, old.title, old.body);<br />  INSERT INTO search_posts(rowid, title, body) VALUES (new.id, new.title, new.body);<br />END |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/comments.md' 'sq://testdata/testdb.sqlite3 comments'
+--- sample/sqlite/comments.md
++++ sq://testdata/testdb.sqlite3 comments
+@@ -23,30 +23,30 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | INTEGER |  | true | [logs](logs.md) |  |  |
+-| post_id | INTEGER |  | false | [comment_stars](comment_stars.md) | [posts](posts.md) |  |
+-| user_id | INTEGER |  | false | [comment_stars](comment_stars.md) | [users](users.md) |  |
+-| comment | TEXT |  | false |  |  |  |
+-| created | NUMERIC |  | false |  |  |  |
+-| updated | NUMERIC |  | true |  |  |  |
++| Name    | Type    | Default | Nullable | Children                          | Parents           | Comment |
++| ------- | ------- | ------- | -------- | --------------------------------- | ----------------- | ------- |
++| id      | INTEGER |         | true     | [logs](logs.md)                   |                   |         |
++| post_id | INTEGER |         | false    | [comment_stars](comment_stars.md) | [posts](posts.md) |         |
++| user_id | INTEGER |         | false    | [comment_stars](comment_stars.md) | [users](users.md) |         |
++| comment | TEXT    |         | false    |                                   |                   |         |
++| created | NUMERIC |         | false    |                                   |                   |         |
++| updated | NUMERIC |         | true     |                                   |                   |         |
+ 
+ ## Constraints
+ 
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| id | PRIMARY KEY | PRIMARY KEY (id) |
+-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+-| - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (post_id) REFERENCES posts (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+-| sqlite_autoindex_comments_1 | UNIQUE | UNIQUE (post_id, user_id) |
++| Name                        | Type        | Definition                                                                                     |
++| --------------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
++| id                          | PRIMARY KEY | PRIMARY KEY (id)                                                                               |
++| - (Foreign key ID: 0)       | FOREIGN KEY | FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
++| - (Foreign key ID: 1)       | FOREIGN KEY | FOREIGN KEY (post_id) REFERENCES posts (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
++| sqlite_autoindex_comments_1 | UNIQUE      | UNIQUE (post_id, user_id)                                                                      |
+ 
+ ## Indexes
+ 
+-| Name | Definition |
+-| ---- | ---------- |
++| Name                         | Definition                                                              |
++| ---------------------------- | ----------------------------------------------------------------------- |
+ | comments_post_id_user_id_idx | CREATE INDEX comments_post_id_user_id_idx ON comments(post_id, user_id) |
+-| sqlite_autoindex_comments_1 | UNIQUE (post_id, user_id) |
++| sqlite_autoindex_comments_1  | UNIQUE (post_id, user_id)                                               |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/comment_stars.md' 'sq://testdata/testdb.sqlite3 comment_stars'
+--- sample/sqlite/comment_stars.md
++++ sq://testdata/testdb.sqlite3 comment_stars
+@@ -23,28 +23,28 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | INTEGER |  | true | [logs](logs.md) |  |  |
+-| user_id | INTEGER |  | false |  |  |  |
+-| comment_post_id | INTEGER |  | false |  | [comments](comments.md) |  |
+-| comment_user_id | INTEGER |  | false |  | [users](users.md) [comments](comments.md) |  |
+-| created | NUMERIC |  | false |  |  |  |
+-| updated | NUMERIC |  | true |  |  |  |
++| Name            | Type    | Default | Nullable | Children        | Parents                                   | Comment |
++| --------------- | ------- | ------- | -------- | --------------- | ----------------------------------------- | ------- |
++| id              | INTEGER |         | true     | [logs](logs.md) |                                           |         |
++| user_id         | INTEGER |         | false    |                 |                                           |         |
++| comment_post_id | INTEGER |         | false    |                 | [comments](comments.md)                   |         |
++| comment_user_id | INTEGER |         | false    |                 | [users](users.md) [comments](comments.md) |         |
++| created         | NUMERIC |         | false    |                 |                                           |         |
++| updated         | NUMERIC |         | true     |                 |                                           |         |
+ 
+ ## Constraints
+ 
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| id | PRIMARY KEY | PRIMARY KEY (id) |
+-| - (Foreign key ID: 0) | FOREIGN KEY | FOREIGN KEY (comment_user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+-| - (Foreign key ID: 1) | FOREIGN KEY | FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments (post_id, user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
+-| sqlite_autoindex_comment_stars_1 | UNIQUE | UNIQUE (user_id, comment_post_id, comment_user_id) |
++| Name                             | Type        | Definition                                                                                                                               |
++| -------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
++| id                               | PRIMARY KEY | PRIMARY KEY (id)                                                                                                                         |
++| - (Foreign key ID: 0)            | FOREIGN KEY | FOREIGN KEY (comment_user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE                                   |
++| - (Foreign key ID: 1)            | FOREIGN KEY | FOREIGN KEY (comment_post_id, comment_user_id) REFERENCES comments (post_id, user_id) ON UPDATE NO ACTION ON DELETE NO ACTION MATCH NONE |
++| sqlite_autoindex_comment_stars_1 | UNIQUE      | UNIQUE (user_id, comment_post_id, comment_user_id)                                                                                       |
+ 
+ ## Indexes
+ 
+-| Name | Definition |
+-| ---- | ---------- |
++| Name                             | Definition                                         |
++| -------------------------------- | -------------------------------------------------- |
+ | sqlite_autoindex_comment_stars_1 | UNIQUE (user_id, comment_post_id, comment_user_id) |
+ 
+ ## Relations
+diff 'sample/sqlite/logs.md' 'sq://testdata/testdb.sqlite3 logs'
+--- sample/sqlite/logs.md
++++ sq://testdata/testdb.sqlite3 logs
+@@ -21,21 +21,21 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | INTEGER |  | true |  |  |  |
+-| user_id | INTEGER |  | false |  | [users](users.md) |  |
+-| post_id | INTEGER |  | true |  | [posts](posts.md) |  |
+-| comment_id | INTEGER |  | true |  | [comments](comments.md) |  |
+-| comment_star_id | INTEGER |  | true |  | [comment_stars](comment_stars.md) |  |
+-| payload | TEXT |  | true |  |  |  |
+-| created | NUMERIC |  | false |  |  |  |
++| Name            | Type    | Default | Nullable | Children | Parents                           | Comment |
++| --------------- | ------- | ------- | -------- | -------- | --------------------------------- | ------- |
++| id              | INTEGER |         | true     |          |                                   |         |
++| user_id         | INTEGER |         | false    |          | [users](users.md)                 |         |
++| post_id         | INTEGER |         | true     |          | [posts](posts.md)                 |         |
++| comment_id      | INTEGER |         | true     |          | [comments](comments.md)           |         |
++| comment_star_id | INTEGER |         | true     |          | [comment_stars](comment_stars.md) |         |
++| payload         | TEXT    |         | true     |          |                                   |         |
++| created         | NUMERIC |         | false    |          |                                   |         |
+ 
+ ## Constraints
+ 
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| id | PRIMARY KEY | PRIMARY KEY (id) |
++| Name | Type        | Definition       |
++| ---- | ----------- | ---------------- |
++| id   | PRIMARY KEY | PRIMARY KEY (id) |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/post_comments.md' 'sq://testdata/testdb.sqlite3 post_comments'
+--- sample/sqlite/post_comments.md
++++ sq://testdata/testdb.sqlite3 post_comments
+@@ -20,23 +20,23 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | INTEGER |  | true |  |  | comments.id |
+-| title | TEXT |  | true |  |  | posts.title |
+-| post_user | TEXT |  | true |  |  | posts.users.username |
+-| comment | TEXT |  | true |  |  |  |
+-| comment_user | TEXT |  | true |  |  | comments.users.username |
+-| created | NUMERIC |  | true |  |  | comments.created |
+-| updated | NUMERIC |  | true |  |  | comments.updated |
++| Name         | Type    | Default | Nullable | Children | Parents | Comment                 |
++| ------------ | ------- | ------- | -------- | -------- | ------- | ----------------------- |
++| id           | INTEGER |         | true     |          |         | comments.id             |
++| title        | TEXT    |         | true     |          |         | posts.title             |
++| post_user    | TEXT    |         | true     |          |         | posts.users.username    |
++| comment      | TEXT    |         | true     |          |         |                         |
++| comment_user | TEXT    |         | true     |          |         | comments.users.username |
++| created      | NUMERIC |         | true     |          |         | comments.created        |
++| updated      | NUMERIC |         | true     |          |         | comments.updated        |
+ 
+ ## Referenced Tables
+ 
+-| Name | Columns | Comment | Type | Labels |
+-| ---- | ------- | ------- | ---- | ------ |
+-| [posts](posts.md) | 6 |  | table | `green` `red` `blue` |
+-| [comments](comments.md) | 6 |  | table |  |
+-| [users](users.md) | 6 |  | table |  |
++| Name                    | Columns | Comment | Type  | Labels               |
++| ----------------------- | ------- | ------- | ----- | -------------------- |
++| [posts](posts.md)       | 6       |         | table | `green` `red` `blue` |
++| [comments](comments.md) | 6       |         | table |                      |
++| [users](users.md)       | 6       |         | table |                      |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/CamelizeTable.md' 'sq://testdata/testdb.sqlite3 CamelizeTable'
+--- sample/sqlite/CamelizeTable.md
++++ sq://testdata/testdb.sqlite3 CamelizeTable
+@@ -16,16 +16,16 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | INTEGER |  | true |  |  |  |
+-| created | NUMERIC |  | false |  |  |  |
++| Name    | Type    | Default | Nullable | Children | Parents | Comment |
++| ------- | ------- | ------- | -------- | -------- | ------- | ------- |
++| id      | INTEGER |         | true     |          |         |         |
++| created | NUMERIC |         | false    |          |         |         |
+ 
+ ## Constraints
+ 
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| id | PRIMARY KEY | PRIMARY KEY (id) |
++| Name | Type        | Definition       |
++| ---- | ----------- | ---------------- |
++| id   | PRIMARY KEY | PRIMARY KEY (id) |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/hyphen-table.md' 'sq://testdata/testdb.sqlite3 hyphen-table'
+--- sample/sqlite/hyphen-table.md
++++ sq://testdata/testdb.sqlite3 hyphen-table
+@@ -17,17 +17,17 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | INTEGER |  | true |  |  |  |
+-| hyphen-column | TEXT |  | false |  |  |  |
+-| created | NUMERIC |  | false |  |  |  |
++| Name          | Type    | Default | Nullable | Children | Parents | Comment |
++| ------------- | ------- | ------- | -------- | -------- | ------- | ------- |
++| id            | INTEGER |         | true     |          |         |         |
++| hyphen-column | TEXT    |         | false    |          |         |         |
++| created       | NUMERIC |         | false    |          |         |         |
+ 
+ ## Constraints
+ 
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| id | PRIMARY KEY | PRIMARY KEY (id) |
++| Name | Type        | Definition       |
++| ---- | ----------- | ---------------- |
++| id   | PRIMARY KEY | PRIMARY KEY (id) |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/check_constraints.md' 'sq://testdata/testdb.sqlite3 check_constraints'
+--- sample/sqlite/check_constraints.md
++++ sq://testdata/testdb.sqlite3 check_constraints
+@@ -22,38 +22,38 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| id | INTEGER |  | true |  |  |  |
+-| col | TEXT |  | true |  |  |  |
+-| brackets | TEXT |  | false |  |  |  |
+-| checkcheck | TEXT |  | false |  |  |  |
+-| downcase | TEXT |  | false |  |  |  |
+-| nl | TEXT |  | false |  |  |  |
++| Name       | Type    | Default | Nullable | Children | Parents | Comment |
++| ---------- | ------- | ------- | -------- | -------- | ------- | ------- |
++| id         | INTEGER |         | true     |          |         |         |
++| col        | TEXT    |         | true     |          |         |         |
++| brackets   | TEXT    |         | false    |          |         |         |
++| checkcheck | TEXT    |         | false    |          |         |         |
++| downcase   | TEXT    |         | false    |          |         |         |
++| nl         | TEXT    |         | false    |          |         |         |
+ 
+ ## Constraints
+ 
+-| Name | Type | Definition |
+-| ---- | ---- | ---------- |
+-| id | PRIMARY KEY | PRIMARY KEY (id) |
+-| sqlite_autoindex_check_constraints_4 | UNIQUE | UNIQUE (nl) |
+-| sqlite_autoindex_check_constraints_3 | UNIQUE | UNIQUE (downcase) |
+-| sqlite_autoindex_check_constraints_2 | UNIQUE | UNIQUE (checkcheck) |
+-| sqlite_autoindex_check_constraints_1 | UNIQUE | UNIQUE (brackets) |
+-| - | CHECK | CHECK(length(col) > 4) |
+-| - | CHECK | CHECK(((length(brackets) > 4))) |
+-| - | CHECK | CHECK(length(checkcheck) > 4) |
+-| - | CHECK | check(length(downcase) > 4) |
+-| - | CHECK | check(length(nl) > 4 OR nl != 'ln') |
++| Name                                 | Type        | Definition                          |
++| ------------------------------------ | ----------- | ----------------------------------- |
++| id                                   | PRIMARY KEY | PRIMARY KEY (id)                    |
++| sqlite_autoindex_check_constraints_4 | UNIQUE      | UNIQUE (nl)                         |
++| sqlite_autoindex_check_constraints_3 | UNIQUE      | UNIQUE (downcase)                   |
++| sqlite_autoindex_check_constraints_2 | UNIQUE      | UNIQUE (checkcheck)                 |
++| sqlite_autoindex_check_constraints_1 | UNIQUE      | UNIQUE (brackets)                   |
++| -                                    | CHECK       | CHECK(length(col) > 4)              |
++| -                                    | CHECK       | CHECK(((length(brackets) > 4)))     |
++| -                                    | CHECK       | CHECK(length(checkcheck) > 4)       |
++| -                                    | CHECK       | check(length(downcase) > 4)         |
++| -                                    | CHECK       | check(length(nl) > 4 OR nl != 'ln') |
+ 
+ ## Indexes
+ 
+-| Name | Definition |
+-| ---- | ---------- |
+-| sqlite_autoindex_check_constraints_4 | UNIQUE (nl) |
+-| sqlite_autoindex_check_constraints_3 | UNIQUE (downcase) |
++| Name                                 | Definition          |
++| ------------------------------------ | ------------------- |
++| sqlite_autoindex_check_constraints_4 | UNIQUE (nl)         |
++| sqlite_autoindex_check_constraints_3 | UNIQUE (downcase)   |
+ | sqlite_autoindex_check_constraints_2 | UNIQUE (checkcheck) |
+-| sqlite_autoindex_check_constraints_1 | UNIQUE (brackets) |
++| sqlite_autoindex_check_constraints_1 | UNIQUE (brackets)   |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/syslog.md' 'sq://testdata/testdb.sqlite3 syslog'
+--- sample/sqlite/syslog.md
++++ sq://testdata/testdb.sqlite3 syslog
+@@ -15,7 +15,7 @@
+ 
+ | Name | Type | Default | Nullable | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| logs |  |  | true |  |  |  |
++| logs |      |         | true     |          |         |         |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/access_log.md' 'sq://testdata/testdb.sqlite3 access_log'
+--- sample/sqlite/access_log.md
++++ sq://testdata/testdb.sqlite3 access_log
+@@ -15,7 +15,7 @@
+ 
+ | Name | Type | Default | Nullable | Children | Parents | Comment |
+ | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| logs |  |  | true |  |  |  |
++| logs |      |         | true     |          |         |         |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/search_posts.md' 'sq://testdata/testdb.sqlite3 search_posts'
+--- sample/sqlite/search_posts.md
++++ sq://testdata/testdb.sqlite3 search_posts
+@@ -18,10 +18,10 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| title |  |  | true |  |  |  |
+-| body |  |  | true |  |  |  |
++| Name  | Type | Default | Nullable | Children | Parents | Comment |
++| ----- | ---- | ------- | -------- | -------- | ------- | ------- |
++| title |      |         | true     |          |         |         |
++| body  |      |         | true     |          |         |         |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/search_comments.md' 'sq://testdata/testdb.sqlite3 search_comments'
+--- sample/sqlite/search_comments.md
++++ sq://testdata/testdb.sqlite3 search_comments
+@@ -16,9 +16,9 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| comment |  |  | true |  |  |  |
++| Name    | Type | Default | Nullable | Children | Parents | Comment |
++| ------- | ---- | ------- | -------- | -------- | ------- | ------- |
++| comment |      |         | true     |          |         |         |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/search_logs.md' 'sq://testdata/testdb.sqlite3 search_logs'
+--- sample/sqlite/search_logs.md
++++ sq://testdata/testdb.sqlite3 search_logs
+@@ -17,9 +17,9 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| payload |  |  | true |  |  |  |
++| Name    | Type | Default | Nullable | Children | Parents | Comment |
++| ------- | ---- | ------- | -------- | -------- | ------- | ------- |
++| payload |      |         | true     |          |         |         |
+ 
+ ## Relations
+ 
+diff 'sample/sqlite/search_users.md' 'sq://testdata/testdb.sqlite3 search_users'
+--- sample/sqlite/search_users.md
++++ sq://testdata/testdb.sqlite3 search_users
+@@ -17,10 +17,10 @@
+ 
+ ## Columns
+ 
+-| Name | Type | Default | Nullable | Children | Parents | Comment |
+-| ---- | ---- | ------- | -------- | -------- | ------- | ------- |
+-| username |  |  | true |  |  |  |
+-| email |  |  | true |  |  |  |
++| Name     | Type | Default | Nullable | Children | Parents | Comment |
++| -------- | ---- | ------- | -------- | -------- | ------- | ------- |
++| username |      |         | true     |          |         |         |
++| email    |      |         | true     |          |         |         |
+ 
+ ## Relations
+ 

@@ -351,12 +351,26 @@ fn completion_run(parsed: &Parsed, env: &Env) -> Outcome {
         Err(CreateError::Write(e)) => match gosys::oserror::path_error_any("write", &path, &e) {
             Ok(text) | Err(text) => print_error_bytes(env, &bytes(&text, escaped)),
         },
+        // The deferred `o.Close()` failing (cmd/completion.go:74-78): `fmt.Fprintf(os.Stderr,
+        // "%s\n", err)` and `os.Exit(1)`, after the script was written.
+        Err(CreateError::Close(e)) => {
+            let (Ok(text) | Err(text)) = gosys::oserror::path_error_any("close", &path, &e);
+            let mut line = bytes(&text, escaped);
+            line.push(b'\n');
+            Outcome::Done(Done {
+                stdout: Vec::new(),
+                stderr: line,
+                code: 1,
+                ..Done::default()
+            })
+        }
     }
 }
 
 enum CreateError {
     Open(std::io::Error),
     Write(std::io::Error),
+    Close(std::io::Error),
 }
 
 /// `os.Create(path)` (O_RDWR|O_CREATE|O_TRUNC, 0666) and the generator's write.
@@ -370,7 +384,10 @@ fn create_and_write(path: &std::path::Path, bytes: &[u8]) -> Result<(), CreateEr
     opts.mode(0o666);
     let mut f = opts.open(path).map_err(CreateError::Open)?;
     // EPIPE on `-o /dev/stdout` with a broken stdout is the write's error in Go.
-    gostdio::file_writes(|| f.write_all(bytes)).map_err(CreateError::Write)
+    let written = gostdio::file_writes(|| f.write_all(bytes));
+    // The deferred close runs after a write error too, and its failure exits first.
+    gosys::osfile::close(f).map_err(CreateError::Close)?;
+    written.map_err(CreateError::Write)
 }
 
 /// `rootCmd.RunE` (`cmd/root.go:118-197`); `args` are the raw words (DisableFlagParsing).

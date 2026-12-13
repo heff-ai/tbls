@@ -1548,3 +1548,219 @@ driver's `invalid DSN: invalid format: parse "https://token:...@..."` texts
 
 
 ADR-033 addendum (2026-12-13): the same masking applies to drivers-databricks-rs `invalid DSN: invalid format: parse "https://token:***@..."` errors (the access token is the userinfo password); test `sqlgo::adr033_tests::invalid_dsn_masks_the_token`. gonet `parse_port` now wraps `uint32` multiplication as Go does (no overflow panic in debug builds; `tbls out my://u@h:99999999999/db` matches Go).
+
+## ADR-034: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:cmdutil/when.go#IsAllowedToExecute:return false, fmt.Errorf("expected bool, but got %T", result`
+Decision: waived, because UNREACHABLE: expr.Compile with expr.AsBool() (expr v1.17.8) appends a cast to bool, so expr.Run returns a bool or an error and the type assertion at when.go:52-54 never fails (Go probe: '[1,true][0]' fails in Run, '123' in Compile); tbls-expr keeps the same structure (eval.rs final OpCast).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-035: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:config/config.go#New:return nil, err`
+Decision: waived, because UNREACHABLE: config.New's only error source is setDefault (config.go:292-305), which has no error return other than nil; Config::new in config-rs is infallible for the same reason.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-036: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/aws.go#AnalyzeDynamodb:return s, err~4`
+Decision: waived, because UNREACHABLE: dynamo.New (drivers/dynamo/dynamo.go:44) always returns a nil error, so aws.go:47 never returns; drivers-dynamo-rs Dynamo::new is infallible.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-037: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/azuresql.go#AnalyzeAzureSQL:return nil, err~2`
+Decision: waived, because UNREACHABLE: sql.Open("azuresql", ...) at azuresql.go:80 fails only for an unregistered driver name, and go-mssqldb/azuread registers azuresql at init; the DSN is parsed later by the connector (the recorded obl-azuresql-* cases fail at Ping, azuresql.go:85).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-038: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/datasource.go#Analyze:return nil, err`
+Decision: waived, because UNREACHABLE (dead code): datasource.go:94-96 tests the same err as line 90, whose branch already returned through AnalyzeWithExtDriver, so err is nil here; datasource-rs has no such branch.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-039: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/datasource.go#Analyze:return nil, err~3`
+Decision: waived, because UNREACHABLE: mysql.New / mariadb.New (datasource.go:156-162) fail only when an option fails, and the only options (ShowAutoIcrrement, HideAutoIcrrement, mysql.go:34-52) always return nil.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-040: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/datasource.go#Analyze:return s, fmt.Errorf("unsupported driver '%s'", u.Driver)`
+Decision: waived, because UNREACHABLE: line 90 sends every driver outside supportDriversWithDburl to AnalyzeWithExtDriver, and the switch at datasource.go:146-176 has a case for each of the seven listed drivers (postgres, mysql, sqlite3, sqlserver/azuresql, snowflake, clickhouse), so the default never runs.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-041: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/gcp.go#AnalyzeBigquery:return s, err~2`
+Decision: waived, because UNREACHABLE: bq.New (drivers/bq/bq.go:24) always returns a nil error, so gcp.go:38 never returns.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-042: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/gcp.go#AnalyzeSpanner:return s, err~2`
+Decision: waived, because UNREACHABLE: spanner.New (drivers/spanner/spanner.go:20) always returns a nil error, so gcp.go:110 never returns (the recorded obl-spanner-emulator-analyze-error passes through it to Analyze).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-043: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/gcp.go#NewBigqueryClient:return client, projectID, datasetID, err`
+Decision: waived, because NOT AN ERROR PATH (detector false positive): gcp.go:94 is NewBigqueryClient's success return; err is nil there (every failing err returned above it, all six recorded as obl-bq-* cases).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-044: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/mongo.go#AnalyzeMongodb:return s, err~4`
+Decision: waived, because UNREACHABLE: mongodb.New (drivers/mongodb/mongodb.go:29) always returns a nil error, so mongo.go:62 never returns.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-045: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:drivers/bq/bq.go#New:func New(ctx context.Context, client *bigquery.Client, datas`
+Decision: waived, because NOT AN ERROR PATH (detector false positive): bq.New's signature has an error result but its body only returns nil (bq.go:24-30).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-046: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:drivers/dynamo/dynamo.go#New:func New(ctx context.Context, client *dynamodb.Client) (*Dyn`
+Decision: waived, because NOT AN ERROR PATH (detector false positive): dynamo.New's body only returns nil as its error (dynamo.go:44-48).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-047: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:drivers/mariadb/mariadb.go#New:return nil, err`
+Decision: waived, because UNREACHABLE: mariadb.New propagates mysql.New's error, which needs a failing option; both options return nil (mysql.go:34-52).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-048: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:drivers/mongodb/mongodb.go#New:func New(ctx context.Context, client *mongo.Client, dbName s`
+Decision: waived, because NOT AN ERROR PATH (detector false positive): mongodb.New's body only returns nil as its error (mongodb.go:29-35).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-049: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:drivers/mysql/mysql.go#New:return nil, err`
+Decision: waived, because UNREACHABLE: the option loop at mysql.go:59-64 fails only for a failing option, and ShowAutoIcrrement/HideAutoIcrrement always return nil.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-050: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:drivers/spanner/spanner.go#New:func New(ctx context.Context, client *spanner.Client) (*Span`
+Decision: waived, because NOT AN ERROR PATH (detector false positive): spanner.New's body only returns nil as its error (spanner.go:20-25).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-051: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `export:datasource/datasource.go#AnalyzeJSONString`
+Decision: waived, because IRRELEVANT TO THE CLI (library-only, ADR-001): deprecated Go API (datasource.go:271) with no caller in the tbls binary; the Rust alias analyze_json_string exists anyway (datasource-rs) and its body is AnalyzeJSONStringOrFile, which the obl-out/ls-schema-json-from-docpath cases record.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-052: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/datasource.go#AnalyzeJSONString:func AnalyzeJSONString(str string) (*schema.Schema, error) {`
+Decision: waived, because IRRELEVANT TO THE CLI (library-only, ADR-001): the error result of the deprecated AnalyzeJSONString, which the tbls binary never calls; its errors are AnalyzeJSONStringOrFile's, recorded by obl-schemafile-decode-error and obl-schemafile-repair-error.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-053: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `export:testutil/schema.go#NewSchema`
+Decision: waived, because IRRELEVANT TO THE CLI (test-only): testutil.NewSchema is a Go test fixture builder (testutil/, out of scope per MAP.md), not linked into the tbls binary.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-054: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/datasource.go#AnalyzeJSONStringOrFile:return nil, err`
+Decision: waived, because ENVIRONMENT-ONLY, SIMULATED (D13): os.Open of <docPath>/schema.json failing after os.Stat succeeded cannot be set up by an app case (files are text); rust/scripts/env_faults.py makes schema.json a unix socket (open: no such device or address, Go DEBUG=1 stack datasource.go:287) for out and ls: Go netgo and the front door identical (13/13 of the script).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-055: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:output/gviz/gviz.go#Output:return errors.WithStack(err)`
+Decision: waived, because ENVIRONMENT-ONLY, SIMULATED (D13): filepath.Abs fails only when os.Getwd fails; rust/scripts/env_faults.py runs doc with ER images in a removed working directory (getwd: no such file or directory, Go stack gviz.go:105): Go netgo and the front door identical.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-056: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:output/md/md.go#DiffSchemaAndDocs:return "", errors.WithStack(err)`
+Decision: waived, because ENVIRONMENT-ONLY, SIMULATED (D13): filepath.Abs in diff fails only when os.Getwd fails; rust/scripts/env_faults.py runs diff with a relative doc path in a removed working directory (Go stack md.go:321): Go netgo and the front door identical.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-057: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:output/md/md.go#Output:return errors.WithStack(err)`
+Decision: waived, because ENVIRONMENT-ONLY, SIMULATED (D13): filepath.Abs(docPath) fails only when os.Getwd fails; rust/scripts/env_faults.py runs doc --without-er in a removed working directory (Go stack md.go:138): Go netgo and the front door identical.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-058: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:output/md/md.go#Output:return errors.WithStack(err)~7`
+Decision: waived, because ENVIRONMENT-ONLY, FAULT-INJECTED (D13): Close of a table page fails only on an I/O error (NFS, full disk). Rust dropped close errors; now output-md-rs closes through gosys::osfile::close and reports Go's 'close <path>: <errno>'. rust/scripts/env_faults.py injects EIO into close(2) with strace -P (first and last table page): Go netgo and the front door identical (stdout up to the failing page, exit 1).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-059: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:output/md/md.go#Output:return errors.WithStack(err)~10`
+Decision: waived, because ENVIRONMENT-ONLY, FAULT-INJECTED (D13): Close of a viewpoint page fails only on an I/O error; output-md-rs now checks it (gosys::osfile::close). rust/scripts/env_faults.py injects EIO into close(2) of viewpoint-0.md with strace: Go netgo and the front door identical (also README.md's deferred close, out -o and completion -o).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-060: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `export:drivers/bq/bq.go#New`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): bq.New runs only after NewBigqueryClient succeeds, and the next step is a BigQuery API call (oauth2.googleapis.com / bigquery.googleapis.com; offline it retries or answers through the network), so no deterministic app case reaches it; proven by drivers-bq-rs tests/replay.rs replay_matches_go (65 scenarios recorded from Go against fakebq, 311 API requests identical) and tests/probes/frontdoor.py (2,114 front-door steps vs Go, 0 mismatches).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-061: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/gcp.go#AnalyzeBigquery:return s, err~3`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): BigQuery Analyze errors come from the BigQuery API (no emulator variable in cloud.google.com/go/bigquery v1.86.2; a refused proxy retries); proven by drivers-bq-rs replay_matches_go (Go-recorded fakebq scenarios incl. API errors) and the cloud sweep rust/scripts/cloud_adv_w12.py (125 cases, 0 mismatches).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-062: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `export:drivers/databricks/databricks.go#New`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): databricks.New runs only after NewWorkspaceClient succeeds, which fetches https://<host>/.well-known/databricks-config (a timestamped WARN and about five minutes of retries offline); proven by drivers-databricks-rs tests/replay.rs and tests/recorded.rs (Go-recorded scripted-server fixtures, mock server) and rust/scripts/cloud_adv_w12.py.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-063: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/databricks.go#AnalyzeDatabricks:return nil, err~3`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): sql.Open("databricks") at databricks.go:84 is reached only after NewWorkspaceClient's network fetch (see databricks.New); its DSN errors are proven by drivers-databricks-rs tests (dsn/sqlgo fixtures recorded from Go) and the cloud sweep.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-064: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/databricks.go#AnalyzeDatabricks:return nil, err~4`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): Databricks Analyze errors need a workspace (Thrift-over-HTTP and SDK REST); proven by drivers-databricks-rs tests/replay.rs + tests/recorded.rs (Go-recorded server transcripts incl. error responses) and rust/scripts/cloud_adv_w12.py.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-065: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `export:drivers/snowflake/snowflake.go#New`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): snowflake.New runs after db.Ping, i.e. after a successful Snowflake login (datasource.go:138), and offline login errors carry random request ids and a timestamped slog line; proven by drivers-snowflake-rs tests/replay.rs (Go-recorded scripted-server cases) and its front-door probes vs Go; the DSN-parse errors before it are recorded (obl-analyze-dburl-open-error*).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-066: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/azuresql.go#AnalyzeAzureSQL:return nil, err~4`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): Analyze on azuresql:// runs only after an Azure AD login succeeds (the compose SQL Server rejects the azuread connector's login, recorded as obl-azuresql-login-error); proven by the drivers-mssql-rs fake TDS + fake Entra/IMDS differential vs Go (I4) and the shared mssql Analyze recorded by the ms:// azuresqldb cases.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-067: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err~3`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): fsys.ReadFile errors need a GitHub API answering the repository; proven by datasource-github-rs tests/probes/e2e.py (scripted fake GitHub API, 167 + 179 + 70 cases vs Go, 0 mismatches).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-068: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err~4`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): the JSON decode of a fetched GitHub file needs the API to serve it; proven by datasource-github-rs tests/probes/e2e.py and tests/json_corpus.rs (encoding/json errors vs Go).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-069: Waive 1 obligation
+Status: accepted (2026-12-13)
+Context: no recorded case exercises 1 obligation: `error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err~5`
+Decision: waived, because ENVIRONMENT-DEPENDENT, SIMULATED (D13): Repair of a fetched GitHub schema needs the API to serve it; proven by datasource-github-rs tests/probes/e2e.py (Repair errors among the fake API cases) and the recorded Repair errors of the same schema-rs code (obl-json-repair-error, obl-schemafile-repair-error).
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again

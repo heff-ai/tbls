@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["out", "bq://p/d", "-t", "json"]
+env.add.GOOGLE_APPLICATION_CREDENTIALS_JSON = "not json"
+status.code = 1
+fs.sandbox = true

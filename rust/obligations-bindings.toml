@@ -1,0 +1,747 @@
+# Obligation bindings (D14, 2026-12-13): which recorded case exercises each obligation.
+# Reconciled against the 189-item registry in research/obligations-reconciliation.md.
+# Recording: 674 cases, re-recorded with the netgo reference build (ADR-021/D4, ADR-013
+# procedure); every case named here replays green against the front door and was compared
+# with the netgo Go build (rust-anything app replay --build ./tbls: identical except the
+# ADR-009/013 ER images and the ADR-028 xlsx relationship ids).
+
+# ---- Group A (49): verified by the review; cases already recorded ----
+
+[[bind]]
+obligation = "export:cmd/root.go#Execute"
+cases = ["cli:version", "cli:doc-sqlite", "cli:example-022", "cli:root-unknown-command", "cli:completion-bash"]
+reason = "Every recorded CLI case enters through Execute; these cover a command, usage error, unknown command and completion; replay 674/674 with 0% fallback. Rust: rust/app/src/main.rs:8 (main) -> rust/app/src/units/mod.rs:14 (dispatch) -> rust/cobra-rs/src/cli.rs:116 (execute)."
+
+[[bind]]
+obligation = "export:config/config.go#Adjust"
+cases = ["cli:doc-sqlite-dsn-flag", "cli:doc-adjust", "cli:diff-adjust"]
+reason = "--adjust-table and -j recorded on doc and diff; adjusted Markdown tables are in the recorded outputs. Rust: rust/config-rs/src/config.rs:214 (ConfigOption::Adjust), applied at :238."
+
+[[bind]]
+obligation = "export:config/config.go#BaseURL"
+cases = ["cli:doc-sqlite-base-url", "cli:doc-sqlite-dsn-flag"]
+reason = "-b and --base-url recorded; the base URL appears in the recorded Markdown links. Rust: rust/config-rs/src/config.rs:224 (ConfigOption::BaseUrl)."
+
+[[bind]]
+obligation = "export:config/config.go#DSNURL"
+cases = ["cli:doc-sqlite", "cli:doc-sqlite-dsn-flag", "cli:lint-when-env-false", "cli:coverage-sqlite-json"]
+reason = "DSN from the positional argument and from --dsn on doc, lint and coverage. Rust: rust/config-rs/src/config.rs:210 (ConfigOption::DsnUrl)."
+
+[[bind]]
+obligation = "export:config/config.go#Distance"
+cases = ["cli:ls-mysql-table-distance", "cli:out-sqlite-dot-table-distance"]
+reason = "--distance recorded on ls and out with --table. Rust: rust/config-rs/src/config.rs:222 (ConfigOption::Distance)."
+
+[[bind]]
+obligation = "export:config/config.go#DocPath"
+cases = ["cli:doc-sqlite", "cli:doc-mysql", "cli:doc-postgres"]
+reason = "doc DSN DOC_PATH: the files are written under the recorded doc path. Rust: rust/config-rs/src/config.rs:212 (ConfigOption::DocPath)."
+
+[[bind]]
+obligation = "export:config/config.go#ERFormat"
+cases = ["cli:diff-sqlite-er-format", "cli:doc-sqlite-rm-dist", "cli:doc-png", "cli:doc-mermaid"]
+reason = "--er-format and -t recorded (svg, png, mermaid). Rust: rust/config-rs/src/config.rs:220 (ConfigOption::ErFormat)."
+
+[[bind]]
+obligation = "export:config/config.go#ERSkip"
+cases = ["cli:doc-sqlite-without-er"]
+reason = "--without-er recorded: no ER images written. Rust: rust/config-rs/src/config.rs:218 (ConfigOption::ErSkip)."
+
+[[bind]]
+obligation = "export:config/config.go#Exclude"
+cases = ["cli:ls-mysql-include-exclude-label", "cli:out-mysql-json-include-exclude"]
+reason = "--exclude recorded on ls and out. Rust: rust/config-rs/src/config.rs:228 (ConfigOption::Exclude)."
+
+[[bind]]
+obligation = "export:config/config.go#Include"
+cases = ["cli:ls-mysql-include-exclude-label", "cli:out-mysql-json-include-exclude", "cli:doc-sqlite-table-filter"]
+reason = "--include and --table recorded on ls, out and doc. Rust: rust/config-rs/src/config.rs:226 (ConfigOption::Include)."
+
+[[bind]]
+obligation = "export:config/config.go#IncludeLabels"
+cases = ["cli:ls-mysql-include-exclude-label", "cli:out-mysql-label"]
+reason = "--label recorded on ls and out. Rust: rust/config-rs/src/config.rs:230 (ConfigOption::IncludeLabels)."
+
+[[bind]]
+obligation = "export:config/config.go#New"
+cases = ["cli:doc-sqlite", "cli:out-sqlite-json", "cli:lint-sqlite", "cli:diff-sqlite", "cli:ls-sqlite-long", "cli:coverage-sqlite"]
+reason = "Called by doc, out, lint, diff, ls and coverage; one recorded case per command. Rust: rust/config-rs/src/config.rs:297 (Config::new)."
+
+[[bind]]
+obligation = "export:config/config.go#Sort"
+cases = ["cli:out-mysql-sort-json", "cli:diff-mysql-sort"]
+reason = "--sort recorded on out and diff. Rust: rust/config-rs/src/config.rs:216 (ConfigOption::Sort)."
+
+[[bind]]
+obligation = "export:config/naming.go#SelectNamingStrategy"
+cases = ["cli:doc-detect-relations", "cli:doc-detect-relations-singular", "cli:out-detect-relations-json"]
+reason = "Default and singularTableName strategies recorded through detectVirtualRelations configs. Rust: rust/config-rs/src/naming.rs:22."
+
+[[bind]]
+obligation = "export:coverage/coverage.go#Measure"
+cases = ["cli:coverage-sqlite", "cli:coverage-sqlite-json", "cli:coverage-mysql", "cli:coverage-postgres"]
+reason = "coverage recorded on three databases in both output styles. Rust: rust/coverage-rs/src/lib.rs:41 (measure)."
+
+[[bind]]
+obligation = "export:datasource/aws.go#AnalyzeDynamodb"
+cases = ["cli:doc-dynamodb", "cli:out-dynamodb-json", "cli:lint-dynamodb", "cli:diff-dynamodb"]
+reason = "DynamoDB Local (compose) recorded for doc/out/lint/diff. Rust: rust/datasource-rs/src/datasource.rs:516 (prepare_dynamodb) + rust/drivers-dynamo-rs/src/dynamo.rs:26 (analyze_dynamodb)."
+
+[[bind]]
+obligation = "export:datasource/datasource.go#Analyze"
+cases = ["cli:doc-sqlite", "cli:doc-postgres", "cli:doc-mysql", "cli:doc-mssql", "cli:doc-clickhouse", "cli:doc-no-dsn"]
+reason = "Every SQL data source in compose plus the no-DSN failure are recorded. Rust: rust/datasource-rs/src/datasource.rs:170 (analyze_with_path) + rust/cmd-rs/src/source.rs:24 (analyze)."
+
+[[bind]]
+obligation = "export:datasource/datasource.go#AnalyzeJSON"
+cases = ["cli:diff-json-sqlite"]
+reason = "diff json://testdata/testdb.json sample/sqlite decodes the JSON schema (exit 1 is the diff result). Rust: rust/datasource-rs/src/datasource.rs:354 (analyze_json)."
+
+[[bind]]
+obligation = "export:datasource/mongo.go#AnalyzeMongodb"
+cases = ["cli:doc-mongo", "cli:out-mongo-json", "cli:lint-mongo", "cli:diff-mongo"]
+reason = "MongoDB (compose) recorded for doc/out/lint/diff. Rust: rust/datasource-rs/src/datasource.rs:563 (prepare_mongodb) + rust/drivers-mongodb-rs/src/mongodb.rs:28 (analyze_mongodb)."
+
+[[bind]]
+obligation = "export:dict/dict.go#New"
+cases = ["cli:doc-dict", "cli:out-sqlite-json"]
+reason = "dict_test_tbls.yml translations recorded in doc-dict; every config load builds the merged dict. Rust: rust/schema-rs/src/dict.rs:17 (Dict::new)."
+
+[[bind]]
+obligation = "export:drivers/clickhouse/clickhouse.go#New"
+cases = ["cli:doc-clickhouse", "cli:out-clickhouse-json", "cli:lint-clickhouse"]
+reason = "ClickHouse (compose) recorded. Rust: rust/drivers-clickhouse-rs/src/clickhouse.rs:113 (open), :147 (analyze)."
+
+[[bind]]
+obligation = "export:drivers/dynamo/dynamo.go#New"
+cases = ["cli:doc-dynamodb", "cli:out-dynamodb-json"]
+reason = "DynamoDB Local recorded. Rust: rust/drivers-dynamo-rs/src/dynamo.rs:26, :122."
+
+[[bind]]
+obligation = "export:drivers/mariadb/mariadb.go#New"
+cases = ["cli:doc-mariadb", "cli:out-mariadb-json", "cli:lint-mariadb"]
+reason = "MariaDB 10.5 (compose) recorded. Rust: rust/drivers-mysql-rs/src/mysql.rs:114 (open_mariadb)."
+
+[[bind]]
+obligation = "export:drivers/mongodb/mongodb.go#New"
+cases = ["cli:doc-mongo", "cli:out-mongo-json"]
+reason = "MongoDB recorded. Rust: rust/drivers-mongodb-rs/src/mongodb.rs:28, :79."
+
+[[bind]]
+obligation = "export:drivers/mssql/mssql.go#New"
+cases = ["cli:doc-mssql", "cli:doc-azuresql", "cli:out-mssql-json"]
+reason = "SQL Server testdb and azuresqldb (ms://) recorded. Rust: rust/drivers-mssql-rs/src/mssql.rs:59/:66 (open, open_sql), :97 (analyze)."
+
+[[bind]]
+obligation = "export:drivers/mysql/mysql.go#New"
+cases = ["cli:doc-mysql", "cli:doc-mysql56", "cli:out-mysql-json"]
+reason = "MySQL 5.6 and 8 recorded. Rust: rust/drivers-mysql-rs/src/mysql.rs:109 (open), :132 (analyze)."
+
+[[bind]]
+obligation = "export:drivers/postgres/postgres.go#New"
+cases = ["cli:doc-postgres", "cli:doc-postgres95", "cli:doc-postgres18"]
+reason = "PostgreSQL 9.5, 15 and 18 recorded. Rust: rust/drivers-postgres-rs/src/postgres.rs:214/:220 (open, open_target), :256 (analyze)."
+
+[[bind]]
+obligation = "export:drivers/sqlite/sqlite.go#New"
+cases = ["cli:doc-sqlite", "cli:out-sqlite-json", "cli:lint-sqlite"]
+reason = "testdata/testdb.sqlite3 recorded across commands. Rust: rust/drivers-sqlite-rs/src/sqlite.rs:81 (open), :132 (analyze) on crates/sqlite-catalog (ADR-016)."
+
+[[bind]]
+obligation = "export:output/config/config.go#New"
+cases = ["cli:out-sqlite-config", "cli:out-mysql-config"]
+reason = "-t config recorded. Rust: rust/output-yaml-rs/src/config_yaml.rs:577 (output_config)."
+
+[[bind]]
+obligation = "export:output/dot/dot.go#New"
+cases = ["cli:out-sqlite-dot", "cli:out-mysql-dot"]
+reason = "-t dot recorded. Rust: rust/output-rs/src/dot.rs:229."
+
+[[bind]]
+obligation = "export:output/gviz/gviz.go#New"
+cases = ["cli:doc-sqlite", "cli:doc-png", "cli:doc-font"]
+reason = "SVG and PNG ER images recorded from the Rust build (ADR-013). Rust: rust/output-gviz-rs/src/lib.rs:48 (Gviz::new)."
+
+[[bind]]
+obligation = "export:output/gviz/gviz.go#Output"
+cases = ["cli:doc-sqlite", "cli:doc-png", "cli:doc-exists-no-force"]
+reason = "Image files and the exists error recorded. Rust: rust/output-gviz-rs/src/lib.rs:171 (output)."
+
+[[bind]]
+obligation = "export:output/json/json.go#New"
+cases = ["cli:out-sqlite-json", "cli:out-postgres-json"]
+reason = "-t json recorded. Rust: rust/schema-rs/src/json/mod.rs:71 (to_json_output)."
+
+[[bind]]
+obligation = "export:output/md/md.go#DiffSchemaAndDocs"
+cases = ["cli:diff-sqlite", "cli:diff-mysql", "cli:diff-missing-docpath"]
+reason = "diff against sample docs recorded. Rust: rust/output-md-rs/src/doc.rs:265."
+
+[[bind]]
+obligation = "export:output/md/md.go#DiffSchemas"
+cases = ["cli:diff-postgres18-vs-postgres"]
+reason = "DSN vs DSN diff recorded (exit 1 = differences). Rust: rust/output-md-rs/src/doc.rs:196."
+
+[[bind]]
+obligation = "export:output/md/md.go#New"
+cases = ["cli:out-sqlite-md", "cli:doc-sqlite"]
+reason = "-t md and doc recorded. Rust: rust/output-md-rs/src/md.rs:102."
+
+[[bind]]
+obligation = "export:output/md/md.go#Output"
+cases = ["cli:doc-sqlite", "cli:doc-sqlite-without-er", "cli:doc-sqlite-rm-dist"]
+reason = "doc file trees recorded. Rust: rust/output-md-rs/src/doc.rs:112."
+
+[[bind]]
+obligation = "export:output/mermaid/mermaid.go#New"
+cases = ["cli:out-sqlite-mermaid", "cli:doc-mermaid"]
+reason = "-t mermaid recorded. Rust: rust/output-rs/src/mermaid.rs:71."
+
+[[bind]]
+obligation = "export:output/output.go#Funcs"
+cases = ["cli:out-sqlite-md", "cli:out-sqlite-dot", "cli:out-sqlite-plantuml", "cli:out-sqlite-mermaid"]
+reason = "The embedded md/dot/plantuml/mermaid templates call these functions. Caveat: user templates (config templates:) are not ported and fall back, see the cross-cutting findings. Rust: rust/output-rs/src/funcs.rs."
+
+[[bind]]
+obligation = "export:output/output.go#LabelJoin"
+cases = ["cli:out-sqlite-md", "cli:doc-sqlite"]
+reason = "test_tbls.yml labels (`sample` `tbls`) are joined in the recorded README. Rust: rust/output-rs/src/funcs.rs:73."
+
+[[bind]]
+obligation = "export:output/plantuml/plantuml.go#New"
+cases = ["cli:out-sqlite-plantuml", "cli:out-mysql-plantuml"]
+reason = "-t plantuml recorded. Rust: rust/output-rs/src/plantuml.rs:85."
+
+[[bind]]
+obligation = "export:schema/cardinality.go#ToCardinality"
+cases = ["cli:out-sqlite-json", "cli:diff-json-sqlite"]
+reason = "test_tbls.yml relation 'cardinality: exactly one' becomes exactly_one in the recorded JSON; testdb.json cardinalities decode in diff-json-sqlite. Rust: rust/schema-rs/src/cardinality.rs:55."
+
+[[bind]]
+obligation = "export:schema/schema.go#ViewpointName"
+cases = ["cli:doc-viewpoints", "cli:out-viewpoints-md-0"]
+reason = "viewpoint-N.md/.svg written by doc-viewpoints. Rust: rust/schema-rs/src/model.rs:199 (viewpoint_name)."
+
+[[bind]]
+obligation = "flag:main.go#--base-url"
+cases = ["cli:doc-sqlite-dsn-flag"]
+reason = "The evidence pass only looked at cli:trap-224-doc (exit 1); cli:doc-sqlite-dsn-flag records --base-url https://example.com with exit 0 and the links appear in dbdoc/*.md. Rust: rust/cobra-rs/src/model.rs (flag table) -> rust/config-rs/src/config.rs:224."
+
+[[bind]]
+obligation = "error:cmdutil/when.go#IsAllowedToExecute:return false, errors.WithStack(err)"
+cases = ["cli:out-when-bad-expr", "cli:trap-235-out", "cli:trap-236-when", "unit:rust/cmdutil-rs:205", "unit:rust/cmdutil-rs:207"]
+reason = "Recorded stdout holds the exact compile error ('unexpected token EOF (1:2)' with the caret lines); the cmdutil unit cases hold more compile errors. Rust: rust/crates/tbls-expr/src/lib.rs:40 (is_allowed_to_execute), rust/cmd-rs/src/commands.rs:15 (when)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#Analyze:return nil, errors.WithStack(err)~2"
+cases = ["cli:out-unreachable-pg", "cli:out-mysql-bad-password", "cli:example-020-doc", "cli:example-001-doc"]
+reason = "Recorded stdout holds Ping's errors: 'dial tcp 127.0.0.1:1: connect: connection refused', 'Error 1045 (28000): Access denied ...', DNS failure. Rust: the drivers' open functions (e.g. rust/drivers-postgres-rs/src/postgres.rs:220, rust/drivers-mysql-rs/src/mysql.rs:109) with crates/gonet error texts."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeWithExtDriver:return nil, fmt.Errorf(\"unsupported driver '%s'\", scheme)"
+cases = ["cli:doc-no-dsn", "cli:trap-224-doc", "cli:trap-233-lint"]
+reason = "Recorded stdout 'unsupported driver ''' (230 recorded cases end with it). Rust: rust/datasource-rs/src/datasource.rs:436-451."
+
+[[bind]]
+obligation = "error:output/gviz/gviz.go#Output:return errors.New(\"output ER diagram files already exists\")"
+cases = ["cli:doc-exists-no-force"]
+reason = "Recorded stdout holds the exact error. Rust: rust/output-gviz-rs/src/lib.rs:201-202."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemaAndDocs:return \"\", errors.WithStack(err)~6"
+cases = ["cli:diff-missing-docpath"]
+reason = "Recorded stdout 'open [CWD]/sample/no_such_dir: no such file or directory'. Rust: rust/output-md-rs/src/doc.rs:310 (read_dir_names)."
+
+# ---- Group B (84): recorded from the review's proposed inputs (D14) ----
+
+[[bind]]
+obligation = "export:datasource/datasource.go#AnalyzeHTTPResource"
+cases = ["cli:obl-http-ok"]
+reason = "http(s):// JSON schema data source (Go datasource/datasource.go:187). Recorded input(s) obl-http-ok: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: NOT ported in the CLI: rust/datasource-rs/src/datasource.rs:189 returns Unsupported (crates/gohttp in progress, other agent)."
+
+[[bind]]
+obligation = "export:datasource/datasource.go#AnalyzeJSONStringOrFile"
+cases = ["cli:obl-out-schema-json-from-docpath", "cli:obl-ls-schema-json-from-docpath"]
+reason = "reads <docPath>/schema.json instead of the database (out, ls, coverage) (Go datasource/datasource.go:276). Recorded input(s) obl-out-schema-json-from-docpath, obl-ls-schema-json-from-docpath: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:366 + rust/cmd-rs/src/source.rs:11 (schema_from_json_or_dsn)."
+
+[[bind]]
+obligation = "export:datasource/datasource.go#AnalyzeWithExtDriver"
+cases = ["cli:obl-ext-driver-ok"]
+reason = "external driver tbls-driver-<scheme> on PATH (approved extensibility, ADR-011 exception 2) (Go datasource/datasource.go:301). Recorded input(s) obl-ext-driver-ok: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: lookup ported: rust/datasource-rs/src/datasource.rs:436."
+
+[[bind]]
+obligation = "export:drivers/mysql/mysql.go#HideAutoIcrrement"
+cases = ["cli:obl-mysql-hide-auto-increment"]
+reason = "?hide_auto_increment DSN option (Go drivers/mysql/mysql.go:45). Recorded input(s) obl-mysql-hide-auto-increment: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:241-248 (query removal) + rust/drivers-mysql-rs/src/mysql.rs:75 (Options.hide_auto_increment)."
+
+[[bind]]
+obligation = "export:drivers/mysql/mysql.go#ShowAutoIcrrement"
+cases = ["cli:obl-mysql-show-auto-increment"]
+reason = "?show_auto_increment DSN option (Go drivers/mysql/mysql.go:35). Recorded input(s) obl-mysql-show-auto-increment: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:241-248 + rust/drivers-mysql-rs/src/mysql.rs:74 (Options.show_auto_increment)."
+
+[[bind]]
+obligation = "export:drivers/redshift/redshift.go#New"
+cases = ["cli:obl-redshift-on-postgres"]
+reason = "Redshift driver (rs:// / redshift://) (Go drivers/redshift/redshift.go:14). Recorded input(s) obl-redshift-on-postgres: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/drivers-postgres-rs/src/postgres.rs:198 (new_redshift)."
+
+[[bind]]
+obligation = "export:output/output.go#ShowOnlyFirstParagraph"
+cases = ["cli:obl-md-first-paragraph"]
+reason = "format.showOnlyFirstParagraph (Go output/output.go:90). Recorded input(s) obl-md-first-paragraph: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-rs/src/funcs.rs:55."
+
+[[bind]]
+obligation = "error:cmdutil/when.go#IsAllowedToExecute:return false, errors.WithStack(err)~2"
+cases = ["cli:obl-when-runtime-error"]
+reason = "expr.Run (runtime) error of --when (Go cmdutil/when.go:50). Recorded input(s) obl-when-runtime-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/crates/tbls-expr/src/eval.rs:55 (run) via lib.rs:40."
+
+[[bind]]
+obligation = "error:config/naming.go#SelectNamingStrategy:return nil, fmt.Errorf(\"naming strategy does not exist. stra"
+cases = ["cli:obl-config-naming-strategy-invalid"]
+reason = "unknown detectVirtualRelations.strategy (Go config/naming.go:58). Recorded input(s) obl-config-naming-strategy-invalid: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/config-rs/src/naming.rs:22-31."
+
+[[bind]]
+obligation = "error:datasource/aws.go#AnalyzeDynamodb:return s, err"
+cases = ["cli:obl-dynamo-url-parse-error"]
+reason = "url.Parse error of a dynamodb:// DSN (Go datasource/aws.go:22). Recorded input(s) obl-dynamo-url-parse-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:516 (prepare_dynamodb)."
+
+[[bind]]
+obligation = "error:datasource/aws.go#AnalyzeDynamodb:return s, err~2"
+cases = ["cli:obl-dynamo-setenv-error"]
+reason = "os.Setenv of an aws_* query value fails (Go datasource/aws.go:28). Recorded input(s) obl-dynamo-setenv-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:516, check_setenv."
+
+[[bind]]
+obligation = "error:datasource/aws.go#AnalyzeDynamodb:return s, err~3"
+cases = ["cli:obl-dynamo-loadconfig-error"]
+reason = "config.LoadDefaultConfig error (bad AWS profile) (Go datasource/aws.go:35). Recorded input(s) obl-dynamo-loadconfig-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/drivers-dynamo-rs/src/dynamo.rs:26 (analyze_dynamodb)."
+
+[[bind]]
+obligation = "error:datasource/aws.go#AnalyzeDynamodb:return s, err~5"
+cases = ["cli:obl-dynamo-analyze-error"]
+reason = "DynamoDB ListTables error during Analyze (Go datasource/aws.go:53). Recorded input(s) obl-dynamo-analyze-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/drivers-dynamo-rs/src/dynamo.rs:122 (analyze)."
+
+[[bind]]
+obligation = "error:datasource/azuresql.go#AnalyzeAzureSQL:return nil, err"
+cases = ["cli:obl-azuresql-no-dbname"]
+reason = "prepareAzureSQLURL error (no database name, key collisions, dsn.tls) (Go datasource/azuresql.go:73). Recorded input(s) obl-azuresql-no-dbname: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:799 (prepare_azuresql_url)."
+
+[[bind]]
+obligation = "error:datasource/databricks.go#AnalyzeDatabricks:return nil, err"
+cases = ["cli:obl-databricks-url-parse-error"]
+reason = "url.Parse error of a databricks:// DSN (Go datasource/databricks.go:40). Recorded input(s) obl-databricks-url-parse-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:599 (prepare_databricks)."
+
+[[bind]]
+obligation = "error:datasource/databricks.go#AnalyzeDatabricks:return nil, errors.New(\"no catalog name in the connection st"
+cases = ["cli:obl-databricks-no-catalog"]
+reason = "no catalog in the DSN (Go datasource/databricks.go:45). Recorded input(s) obl-databricks-no-catalog: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:599-604."
+
+[[bind]]
+obligation = "error:datasource/databricks.go#AnalyzeDatabricks:return nil, err~2"
+cases = ["cli:obl-databricks-auth-missing"]
+reason = "token / OAuth credential validation (Go datasource/databricks.go:54). Recorded input(s) obl-databricks-auth-missing: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:578 (validate_databricks_auth)."
+
+[[bind]]
+obligation = "error:datasource/databricks.go#AnalyzeDatabricks:return nil, fmt.Errorf(\"failed to create Databricks workspac"
+cases = ["cli:obl-databricks-workspace-client-error"]
+reason = "databricks.NewWorkspaceClient error (config profile resolution) (Go datasource/databricks.go:77). Recorded input(s) obl-databricks-workspace-client-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: in progress (drivers-databricks-rs)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#Analyze:return nil, err~2"
+cases = ["cli:obl-dsn-tls-conflicts-sslmode"]
+reason = "applyTLSConfig error (Go datasource/datasource.go:104). Recorded input(s) obl-dsn-tls-conflicts-sslmode: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs apply_tls_config / apply_postgres_tls."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#Analyze:return nil, err~4"
+cases = ["cli:obl-analyze-clickhouse-driver-error"]
+reason = "driver.Analyze error after a successful Ping (Go datasource/datasource.go:181). Recorded input(s) obl-analyze-clickhouse-driver-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: driver analyze functions, e.g. rust/drivers-clickhouse-rs/src/clickhouse.rs:147."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#Analyze:return nil, fmt.Errorf(\"dsn.tls is not supported for this da"
+cases = ["cli:obl-dsn-tls-unsupported-datasource"]
+reason = "dsn.tls on a datasource without TLS support (Go datasource/datasource.go:58). Recorded input(s) obl-dsn-tls-unsupported-datasource: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:177-186."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#Analyze:return nil, fmt.Errorf(\"dsn.tls: at least one of ca, cert, k"
+cases = ["cli:obl-dsn-tls-empty"]
+reason = "dsn.tls present but empty (Go datasource/datasource.go:55). Recorded input(s) obl-dsn-tls-empty: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:172-176."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#Analyze:return s, fmt.Errorf(\"invalid DSN: parse %s -> %#v\", urlstr,"
+cases = ["cli:obl-dsn-invalid-short"]
+reason = "'invalid DSN: parse %s -> %#v' (dburl Short() without a path) (Go datasource/datasource.go:99). Recorded input(s) obl-dsn-invalid-short: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:225-229 (with a %#v port of dburl.URL)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeGitHubContent:return nil, fmt.Errorf(\"invalid dsn: %s\", dsn.URL)"
+cases = ["cli:obl-github-invalid-dsn"]
+reason = "github:// DSN without owner/repo/path (Go datasource/datasource.go:222). Recorded input(s) obl-github-invalid-dsn: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:192 (Unsupported before the check)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeHTTPResource:return nil, err"
+cases = ["cli:obl-http-newrequest-error"]
+reason = "http.NewRequest error (Go datasource/datasource.go:194). Recorded input(s) obl-http-newrequest-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:189 (Unsupported)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeHTTPResource:return nil, err~2"
+cases = ["cli:obl-http-do-error"]
+reason = "HTTP client error (Go datasource/datasource.go:202). Recorded input(s) obl-http-do-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:189 (Unsupported)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeHTTPResource:return nil, err~3"
+cases = ["cli:obl-http-decode-error"]
+reason = "HTTP body is not JSON (Go datasource/datasource.go:207). Recorded input(s) obl-http-decode-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:189 (Unsupported)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeHTTPResource:return nil, err~4"
+cases = ["cli:obl-http-repair-error"]
+reason = "HTTP JSON fails Repair (Go datasource/datasource.go:210). Recorded input(s) obl-http-repair-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:189 (Unsupported)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeJSON:return nil, err"
+cases = ["cli:obl-json-open-error"]
+reason = "json:// file cannot be opened (Go datasource/datasource.go:258). Recorded input(s) obl-json-open-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:333 (read_go_file), :354."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeJSON:return nil, err~2"
+cases = ["cli:obl-json-decode-error"]
+reason = "json:// file does not decode (Go datasource/datasource.go:262). Recorded input(s) obl-json-decode-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:354 + rust/schema-rs/src/json/decode.rs."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeJSON:return nil, err~3"
+cases = ["cli:obl-json-repair-error"]
+reason = "json:// schema fails Repair (Go datasource/datasource.go:265). Recorded input(s) obl-json-repair-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:354 + rust/schema-rs/src/json/mod.rs:56 (load_json -> repair)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeJSONStringOrFile:return nil, err~2"
+cases = ["cli:obl-schemafile-decode-error"]
+reason = "<docPath>/schema.json does not decode (Go datasource/datasource.go:292). Recorded input(s) obl-schemafile-decode-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:366 + rust/cmd-rs/src/source.rs:11."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeJSONStringOrFile:return nil, err~3"
+cases = ["cli:obl-schemafile-repair-error"]
+reason = "<docPath>/schema.json fails Repair (Go datasource/datasource.go:295). Recorded input(s) obl-schemafile-repair-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:366."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeWithExtDriver:return nil, err"
+cases = ["cli:obl-ext-url-parse-error"]
+reason = "url.Parse error before the external-driver lookup (Go datasource/datasource.go:304). Recorded input(s) obl-ext-url-parse-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:436-437."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeWithExtDriver:return nil, err~2"
+cases = ["cli:obl-ext-driver-run-error"]
+reason = "external driver exits non-zero (Go datasource/datasource.go:319). Recorded input(s) obl-ext-driver-run-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs go_exit_status_message (ported)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeWithExtDriver:return nil, err~3"
+cases = ["cli:obl-ext-driver-decode-error"]
+reason = "external driver output is not JSON (Go datasource/datasource.go:324). Recorded input(s) obl-ext-driver-decode-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:382 (decode_ext_driver_output)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeWithExtDriver:return nil, err~4"
+cases = ["cli:obl-ext-driver-repair-error"]
+reason = "external driver JSON fails Repair (Go datasource/datasource.go:327). Recorded input(s) obl-ext-driver-repair-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:382."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#AnalyzeBigquery:return s, err"
+cases = ["cli:obl-bq-newclient-error", "cli:obl-bq-url-parse-error"]
+reason = "AnalyzeBigquery: NewBigqueryClient error (Go datasource/gcp.go:31). Recorded input(s) obl-bq-newclient-error, obl-bq-url-parse-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:477."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#AnalyzeSpanner:return s, err"
+cases = ["cli:obl-spanner-newclient-error", "cli:obl-spanner-url-parse-error"]
+reason = "AnalyzeSpanner: NewSpannerClient error (Go datasource/gcp.go:103). Recorded input(s) obl-spanner-newclient-error, obl-spanner-url-parse-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:495."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewBigqueryClient:return nil, \"\", \"\", err"
+cases = ["cli:obl-bq-url-parse-error"]
+reason = "url.Parse error of a bq:// DSN (Go datasource/gcp.go:51). Recorded input(s) obl-bq-url-parse-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:477-478."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewBigqueryClient:return nil, \"\", \"\", err~2"
+cases = ["cli:obl-bq-setenv-error"]
+reason = "setEnvGoogleApplicationCredentials fails (Go datasource/gcp.go:63). Recorded input(s) obl-bq-setenv-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:463 (google_credentials_env)."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewBigqueryClient:return nil, \"\", \"\", err~3"
+cases = ["cli:obl-bq-creds-json-error"]
+reason = "GOOGLE_APPLICATION_CREDENTIALS_JSON does not parse (Go datasource/gcp.go:71). Recorded input(s) obl-bq-creds-json-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: crates/gcpauth (in progress)."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewBigqueryClient:return nil, \"\", \"\", err~4"
+cases = ["cli:obl-bq-impersonate-lifetime-error"]
+reason = "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT_LIFETIME does not parse (Go datasource/gcp.go:81). Recorded input(s) obl-bq-impersonate-lifetime-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: crates/gcpauth (in progress)."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewBigqueryClient:return nil, \"\", \"\", err~5"
+cases = ["cli:obl-bq-impersonate-tokensource-error"]
+reason = "impersonation token source error (Go datasource/gcp.go:85). Recorded input(s) obl-bq-impersonate-tokensource-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: crates/gcpauth (in progress)."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewBigqueryClient:return nil, \"\", \"\", err~6"
+cases = ["cli:obl-bq-newclient-error"]
+reason = "bigquery.NewClient error (credentials) (Go datasource/gcp.go:92). Recorded input(s) obl-bq-newclient-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: crates/gcpauth (in progress)."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewSpannerClient:return nil, \"\", err"
+cases = ["cli:obl-spanner-url-parse-error"]
+reason = "url.Parse error of a spanner:// DSN (Go datasource/gcp.go:123). Recorded input(s) obl-spanner-url-parse-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:495-496."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewSpannerClient:return nil, \"\", err~2"
+cases = ["cli:obl-spanner-setenv-error"]
+reason = "setEnvGoogleApplicationCredentials fails (Go datasource/gcp.go:137). Recorded input(s) obl-spanner-setenv-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:463."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewSpannerClient:return nil, \"\", err~3"
+cases = ["cli:obl-spanner-creds-json-error"]
+reason = "GOOGLE_APPLICATION_CREDENTIALS_JSON does not parse (Go datasource/gcp.go:145). Recorded input(s) obl-spanner-creds-json-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: crates/gcpauth (in progress)."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewSpannerClient:return nil, \"\", err~4"
+cases = ["cli:obl-spanner-impersonate-lifetime-error"]
+reason = "impersonation lifetime does not parse (Go datasource/gcp.go:155). Recorded input(s) obl-spanner-impersonate-lifetime-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: crates/gcpauth (in progress)."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewSpannerClient:return nil, \"\", err~5"
+cases = ["cli:obl-spanner-impersonate-tokensource-error"]
+reason = "impersonation token source error (Go datasource/gcp.go:159). Recorded input(s) obl-spanner-impersonate-tokensource-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: crates/gcpauth (in progress)."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#NewSpannerClient:return nil, \"\", err~6"
+cases = ["cli:obl-spanner-newclient-error"]
+reason = "cloudspanner.NewClient error (credentials) (Go datasource/gcp.go:166). Recorded input(s) obl-spanner-newclient-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: crates/gcpauth (in progress)."
+
+[[bind]]
+obligation = "error:datasource/mongo.go#AnalyzeMongodb:return nil, errors.New(\"no database name in the connection s"
+cases = ["cli:obl-mongo-no-dbname"]
+reason = "no database name in the DSN (Go datasource/mongo.go:32). Recorded input(s) obl-mongo-no-dbname: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:566-569."
+
+[[bind]]
+obligation = "error:datasource/mongo.go#AnalyzeMongodb:return s, err"
+cases = ["cli:obl-mongo-url-parse-error"]
+reason = "url.Parse error of a mongodb:// DSN (Go datasource/mongo.go:27). Recorded input(s) obl-mongo-url-parse-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/datasource-rs/src/datasource.rs:563."
+
+[[bind]]
+obligation = "error:datasource/mongo.go#AnalyzeMongodb:return s, err~2"
+cases = ["cli:obl-mongo-connect-error"]
+reason = "mongo.Connect error (URI option validation) (Go datasource/mongo.go:39). Recorded input(s) obl-mongo-connect-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/drivers-mongodb-rs/src/mongodb.rs:28."
+
+[[bind]]
+obligation = "error:datasource/mongo.go#AnalyzeMongodb:return s, err~3"
+cases = ["cli:obl-mongo-ping-error"]
+reason = "Ping error (authentication failure) (Go datasource/mongo.go:44). Recorded input(s) obl-mongo-ping-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/drivers-mongodb-rs/src/mongodb.rs:28 (SCRAM)."
+
+[[bind]]
+obligation = "error:datasource/mongo.go#AnalyzeMongodb:return s, err~5"
+cases = ["cli:obl-mongo-analyze-error"]
+reason = "Analyze error (listCollections unauthorized) (Go datasource/mongo.go:67). Recorded input(s) obl-mongo-analyze-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/drivers-mongodb-rs/src/mongodb.rs:79 (analyze)."
+
+[[bind]]
+obligation = "error:output/gviz/gviz.go#Output:return errors.WithStack(err)~2"
+cases = ["cli:obl-doc-er-mkdir-error"]
+reason = "MkdirAll(docPath) fails (Go output/gviz/gviz.go:114). Recorded input(s) obl-doc-er-mkdir-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-gviz-rs/src/lib.rs:204."
+
+[[bind]]
+obligation = "error:output/gviz/gviz.go#Output:return errors.WithStack(err)~3"
+cases = ["cli:obl-doc-er-schema-open-error"]
+reason = "schema.<fmt> cannot be created (Go output/gviz/gviz.go:122). Recorded input(s) obl-doc-er-schema-open-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-gviz-rs/src/lib.rs:211."
+
+[[bind]]
+obligation = "error:output/gviz/gviz.go#Output:return errors.WithStack(err)~4"
+cases = ["cli:obl-doc-er-font-error"]
+reason = "schema image rendering fails (Go output/gviz/gviz.go:126). Recorded input(s) obl-doc-er-font-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-gviz-rs/src/lib.rs:183-195."
+
+[[bind]]
+obligation = "error:output/gviz/gviz.go#Output:return errors.WithStack(err)~5"
+cases = ["cli:obl-doc-er-table-open-error"]
+reason = "<table>.<fmt> cannot be created (Go output/gviz/gviz.go:136). Recorded input(s) obl-doc-er-table-open-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-gviz-rs/src/lib.rs:211."
+
+[[bind]]
+obligation = "error:output/gviz/gviz.go#Output:return errors.WithStack(err)~6"
+cases = ["cli:obl-doc-er-table-render-error"]
+reason = "table image rendering fails (Go output/gviz/gviz.go:139). Recorded input(s) obl-doc-er-table-render-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-gviz-rs/src/lib.rs:183-195."
+
+[[bind]]
+obligation = "error:output/gviz/gviz.go#Output:return errors.WithStack(err)~7"
+cases = ["cli:obl-doc-er-viewpoint-open-error"]
+reason = "viewpoint-N.<fmt> cannot be created (Go output/gviz/gviz.go:149). Recorded input(s) obl-doc-er-viewpoint-open-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-gviz-rs/src/lib.rs:211."
+
+[[bind]]
+obligation = "error:output/gviz/gviz.go#Output:return errors.WithStack(err)~8"
+cases = ["cli:obl-doc-er-viewpoint-render-error"]
+reason = "viewpoint image rendering fails (Go output/gviz/gviz.go:152). Recorded input(s) obl-doc-er-viewpoint-render-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-gviz-rs/src/lib.rs:183-195."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemaAndDocs:return \"\", errors.WithStack(err)~2"
+cases = ["cli:obl-diff-docs-index-template-error"]
+reason = "diff DSN DOC_PATH: README rendering fails (Go output/md/md.go:329). Recorded input(s) obl-diff-docs-index-template-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:265."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemaAndDocs:return \"\", errors.WithStack(err)~3"
+cases = ["cli:obl-diff-docs-masked"]
+reason = "diff DSN DOC_PATH: MaskedDSN fails (Go output/md/md.go:340). Recorded input(s) obl-diff-docs-masked: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:280."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemaAndDocs:return \"\", errors.WithStack(err)~4"
+cases = ["cli:obl-diff-docs-table-template-error"]
+reason = "diff DSN DOC_PATH: table rendering fails (Go output/md/md.go:366). Recorded input(s) obl-diff-docs-table-template-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:265."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemaAndDocs:return \"\", errors.WithStack(err)~5"
+cases = ["cli:obl-diff-docs-viewpoint-template-error"]
+reason = "diff DSN DOC_PATH: viewpoint rendering fails (Go output/md/md.go:399). Recorded input(s) obl-diff-docs-viewpoint-template-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:265."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemaAndDocs:return \"\", errors.WithStack(err)~7"
+cases = ["cli:obl-diff-docs-readfile-error"]
+reason = "diff DSN DOC_PATH: an extra *.md cannot be read (Go output/md/md.go:440). Recorded input(s) obl-diff-docs-readfile-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:310-."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemas:return \"\", errors.WithStack(err)"
+cases = ["cli:obl-diff-dsns-index-template-error"]
+reason = "diff DSN DSN: first README rendering fails (Go output/md/md.go:214). Recorded input(s) obl-diff-dsns-index-template-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:196."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemas:return \"\", errors.WithStack(err)~2"
+cases = ["cli:obl-diff-dsns-index-template-error-second"]
+reason = "diff DSN DSN: second README rendering fails (Go output/md/md.go:219). Recorded input(s) obl-diff-dsns-index-template-error-second: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:196."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemas:return \"\", errors.WithStack(err)~3"
+cases = ["cli:obl-diff-dsns-masked-first"]
+reason = "diff DSN DSN: MaskedDSN of the first DSN fails (Go output/md/md.go:224). Recorded input(s) obl-diff-dsns-masked-first: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:209 (masked_dsn)."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemas:return \"\", errors.WithStack(err)~4"
+cases = ["cli:obl-diff-dsns-masked-second"]
+reason = "diff DSN DSN: MaskedDSN of the second DSN fails (Go output/md/md.go:230). Recorded input(s) obl-diff-dsns-masked-second: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:211."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemas:return \"\", errors.WithStack(err)~5"
+cases = ["cli:obl-diff-dsns-table-template-error-first"]
+reason = "diff DSN DSN: table of the first schema fails to render (Go output/md/md.go:257). Recorded input(s) obl-diff-dsns-table-template-error-first: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:196."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemas:return \"\", errors.WithStack(err)~6"
+cases = ["cli:obl-diff-dsns-table-template-error-second"]
+reason = "diff DSN DSN: same-name table of the second schema fails to render (Go output/md/md.go:265). Recorded input(s) obl-diff-dsns-table-template-error-second: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:196."
+
+[[bind]]
+obligation = "error:output/md/md.go#DiffSchemas:return \"\", errors.WithStack(err)~7"
+cases = ["cli:obl-diff-dsns-table-template-error-second-only"]
+reason = "diff DSN DSN: table only in the second schema fails to render (Go output/md/md.go:294). Recorded input(s) obl-diff-dsns-table-template-error-second-only: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:196."
+
+[[bind]]
+obligation = "error:output/md/md.go#Output:return errors.New(\"output files already exists\")"
+cases = ["cli:obl-doc-md-exists"]
+reason = "'output files already exists' (Go output/md/md.go:142). Recorded input(s) obl-doc-md-exists: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:91."
+
+[[bind]]
+obligation = "error:output/md/md.go#Output:return errors.WithStack(err)~2"
+cases = ["cli:obl-doc-md-mkdir-error"]
+reason = "MkdirAll(docPath) fails (Go output/md/md.go:147). Recorded input(s) obl-doc-md-mkdir-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs:93."
+
+[[bind]]
+obligation = "error:output/md/md.go#Output:return errors.WithStack(err)~3"
+cases = ["cli:obl-doc-md-readme-create-error"]
+reason = "README.md cannot be created (Go output/md/md.go:159). Recorded input(s) obl-doc-md-readme-create-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs (README create, deferred Close)."
+
+[[bind]]
+obligation = "error:output/md/md.go#Output:return errors.WithStack(err)~4"
+cases = ["cli:obl-doc-md-index-template-error"]
+reason = "README rendering fails (Go output/md/md.go:163). Recorded input(s) obl-doc-md-index-template-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/md.rs:731 (output_schema), :300."
+
+[[bind]]
+obligation = "error:output/md/md.go#Output:return errors.WithStack(err)~5"
+cases = ["cli:obl-doc-md-table-create-error"]
+reason = "<table>.md cannot be created (Go output/md/md.go:172). Recorded input(s) obl-doc-md-table-create-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs (table loop)."
+
+[[bind]]
+obligation = "error:output/md/md.go#Output:return errors.WithStack(err)~6"
+cases = ["cli:obl-doc-md-table-template-error"]
+reason = "table rendering fails (Go output/md/md.go:176). Recorded input(s) obl-doc-md-table-template-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/md.rs:570."
+
+[[bind]]
+obligation = "error:output/md/md.go#Output:return errors.WithStack(err)~8"
+cases = ["cli:obl-doc-md-viewpoint-create-error"]
+reason = "viewpoint-N.md cannot be created (Go output/md/md.go:190). Recorded input(s) obl-doc-md-viewpoint-create-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/doc.rs (viewpoint loop)."
+
+[[bind]]
+obligation = "error:output/md/md.go#Output:return errors.WithStack(err)~9"
+cases = ["cli:obl-doc-md-viewpoint-template-error"]
+reason = "viewpoint rendering fails (Go output/md/md.go:194). Recorded input(s) obl-doc-md-viewpoint-template-error: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/output-md-rs/src/md.rs:643."
+
+[[bind]]
+obligation = "error:schema/cardinality.go#ToCardinality:return \"\", fmt.Errorf(\"invalid cardinality: %s\", in)"
+cases = ["cli:obl-config-relation-cardinality-invalid", "cli:obl-json-cardinality-invalid"]
+reason = "'invalid cardinality: %s' (Go schema/cardinality.go:52). Recorded input(s) obl-config-relation-cardinality-invalid, obl-json-cardinality-invalid: Go netgo build and the Rust front door print the same stdout, stderr, exit code and files, answered natively (no fallback journal entry). Rust: rust/schema-rs/src/cardinality.rs:55."
+
+# ---- Group C items an offline recording reaches (D13/D14, 2026-12-13) ----
+
+[[bind]]
+obligation = "error:datasource/datasource.go#Analyze:return nil, errors.WithStack(err)"
+cases = ["cli:obl-analyze-dburl-open-error", "cli:obl-analyze-dburl-open-error-snowflake-timeout"]
+reason = "dburl.Open error (Go datasource.go:135). The review's C1 claim (unreachable) was wrong: gosnowflake implements driver.DriverContext, so sql.Open parses the DSN and returns its errors (Go DEBUG=1 stack: datasource.go:135 < cmd.go:22 < out.go:79). Recorded: authenticator=bogus (260011) and loginTimeout=abc (strconv.ParseInt); Go netgo and Rust identical, answered natively."
+
+[[bind]]
+obligation = "export:datasource/azuresql.go#AnalyzeAzureSQL"
+cases = ["cli:obl-azuresql-login-error", "cli:obl-azuresql-dial-error", "cli:obl-azuresql-no-dbname"]
+reason = "azuresql:// data source, ported (I3: crates/azidentity + drivers-mssql-rs, cmd-rs arm). Recorded against the compose SQL Server: login failure (mssql 18456), dial failure and the missing database name; the Azure AD token flows themselves need Entra ID and are proven by the drivers-mssql-rs fake TDS + fake Entra/IMDS differential (I4, vs Go ./tbls). Go netgo and Rust identical."
+
+[[bind]]
+obligation = "error:datasource/azuresql.go#AnalyzeAzureSQL:return nil, err~3"
+cases = ["cli:obl-azuresql-login-error", "cli:obl-azuresql-dial-error"]
+reason = "db.Ping failure of azuresql:// (Go azuresql.go:85; DEBUG=1 stack azuresql.go:85 < datasource.go:86): login failed (18456) against the compose SQL Server and connection refused; Go netgo and Rust identical, answered natively."
+
+[[bind]]
+obligation = "export:datasource/gcp.go#AnalyzeSpanner"
+cases = ["cli:obl-spanner-emulator-analyze-error", "cli:obl-spanner-url-parse-error", "cli:obl-spanner-newclient-error"]
+reason = "spanner:// data source: with SPANNER_EMULATOR_HOST=127.0.0.1:1 the client is built, spanner.New runs and Analyze fails (DeadlineExceeded after Go's 30 s, gcp.go:112-114); plus the offline client errors. Success paths are proven by drivers-spanner-rs tests/replay.rs (emulator and Go recordings). Go netgo and Rust identical."
+
+[[bind]]
+obligation = "export:datasource/gcp.go#NewSpannerClient"
+cases = ["cli:obl-spanner-emulator-analyze-error", "cli:obl-spanner-newclient-error", "cli:obl-spanner-creds-json-error"]
+reason = "Spanner client construction: succeeds with SPANNER_EMULATOR_HOST (obl-spanner-emulator-analyze-error reaches Analyze) and fails offline for bad credentials; Go netgo and Rust identical."
+
+[[bind]]
+obligation = "export:drivers/spanner/spanner.go#New"
+cases = ["cli:obl-spanner-emulator-analyze-error"]
+reason = "spanner.New is reached once NewSpannerClient succeeds (emulator host); the case then fails in Analyze (spanner.go:62 < gcp.go:112 in Go's DEBUG=1 stack). Go netgo and Rust identical."
+
+[[bind]]
+obligation = "error:datasource/gcp.go#AnalyzeSpanner:return s, err~3"
+cases = ["cli:obl-spanner-emulator-analyze-error"]
+reason = "Spanner Analyze error (Go gcp.go:114): SPANNER_EMULATOR_HOST=127.0.0.1:1, spanner: code = \"DeadlineExceeded\"; Go netgo and Rust identical, answered natively."
+
+[[bind]]
+obligation = "export:datasource/gcp.go#AnalyzeBigquery"
+cases = ["cli:obl-bq-url-parse-error", "cli:obl-bq-newclient-error", "cli:obl-bq-creds-json-error", "cli:obl-bq-setenv-error"]
+reason = "bq:// data source: the recorded cases enter AnalyzeBigquery and fail in NewBigqueryClient (offline). Its success path needs the BigQuery API and is proven by simulation: drivers-bq-rs tests/replay.rs replay_matches_go (65 scenarios recorded from Go against fakebq) and tests/probes/frontdoor.py (2,114 front-door steps vs Go, 0 mismatches)."
+
+[[bind]]
+obligation = "export:datasource/gcp.go#NewBigqueryClient"
+cases = ["cli:obl-bq-url-parse-error", "cli:obl-bq-setenv-error", "cli:obl-bq-creds-json-error", "cli:obl-bq-impersonate-lifetime-error", "cli:obl-bq-impersonate-tokensource-error", "cli:obl-bq-newclient-error"]
+reason = "BigQuery client construction: every error return recorded (URL, setenv, credentials JSON, impersonation lifetime and token source, client); Go netgo and Rust identical. Success is proven with drivers-bq-rs replay_matches_go (65 Go-recorded scenarios)."
+
+[[bind]]
+obligation = "export:datasource/databricks.go#AnalyzeDatabricks"
+cases = ["cli:obl-databricks-url-parse-error", "cli:obl-databricks-no-catalog", "cli:obl-databricks-auth-missing", "cli:obl-databricks-workspace-client-error"]
+reason = "databricks:// data source: recorded up to the workspace client (offline errors). The connected path needs a Databricks workspace (host-metadata fetch with a timestamped WARN, minutes of retries offline) and is proven by drivers-databricks-rs tests/replay.rs + tests/recorded.rs (Go-recorded scripted-server fixtures, mock server) and the cloud sweep rust/scripts/cloud_adv_w12.py."
+
+[[bind]]
+obligation = "export:datasource/datasource.go#AnalyzeGitHubContent"
+cases = ["cli:obl-github-invalid-dsn", "cli:obl-github-no-credentials", "cli:obl-github-api-refused"]
+reason = "github:// data source, ported (datasource-github-rs). Recorded: invalid DSN, no credentials (factory.NewGithubClient, datasource.go:228) and the API refusing (ghfs.New, :233, GITHUB_API_URL=http://127.0.0.1:1/). Reading a file needs a GitHub API: proven by datasource-github-rs tests/probes/e2e.py (167 + 179 + 70 cases vs Go against a scripted fake API, 0 mismatches)."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err"
+cases = ["cli:obl-github-no-credentials"]
+reason = "factory.NewGithubClient error (Go datasource.go:228): no token in the environment, no gh on PATH, empty HOME/XDG config: 'no credentials found'; Go netgo and Rust identical, answered natively."
+
+[[bind]]
+obligation = "error:datasource/datasource.go#AnalyzeGitHubContent:return nil, err~2"
+cases = ["cli:obl-github-api-refused"]
+reason = "ghfs.New error (Go datasource.go:233; DEBUG=1 stack): GITHUB_API_URL=http://127.0.0.1:1/ with a token, the repository lookup is refused; Go netgo and Rust identical, answered natively."
+
+[[bind]]
+obligation = "export:output/xlsx/xlsx.go#New"
+cases = ["cli:obl-out-xlsx-file", "cli:obl-out-xlsx-stdout"]
+reason = "out -t xlsx to a file and to stdout (D15, ADR-028): the Rust workbook is deterministic (relationship ids rId3...); Go's differs on every run only in those ids. Checked: output-xlsx-rs example xlsx_compare reports 'same' for Go's workbook vs each recorded one (file and stdout); contents proven per ADR-015 (7,530 workbooks vs Go)."

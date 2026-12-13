@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["doc", "héllo wörld", "case/doc", "-f"]
+status.code = 1
+fs.sandbox = true
+fs.base = "trap-297-doc.in"

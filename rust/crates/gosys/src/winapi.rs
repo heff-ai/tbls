@@ -71,6 +71,22 @@ pub(crate) fn move_file_ex_replace(from: &str, to: &str) -> std::io::Result<()> 
     }
 }
 
+/// `syscall.CloseHandle(h)` for an owned file (Go's `(*os.File).Close` on windows).
+pub(crate) fn close_handle(f: std::fs::File) -> std::io::Result<()> {
+    use std::os::windows::io::IntoRawHandle;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    let h = f.into_raw_handle();
+    // SAFETY: `h` was just taken out of an owned `File`, so it is open and nothing else
+    // closes it.
+    #[allow(unsafe_code)]
+    let ok = unsafe { CloseHandle(h as _) };
+    if ok == 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
 /// `syscall.GetUserNameEx(NameSamCompatible, &name[0], &size)` with lib/pq's buffer (128
 /// units, size 127, no retry): the name (`UTF16ToString`), or the error code
 /// (`errnoErr(GetLastError())`; Go turns 0 into `EINVAL`).

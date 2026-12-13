@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["diff", "json://case/a.json", "json://case/b.json", "-c", "case/tbls.yml"]
+status.code = 1
+fs.sandbox = true
+fs.base = "obl-diff-dsns-index-template-error-second.in"

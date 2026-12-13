@@ -1,0 +1,6 @@
+bin.name = "tbls"
+args = ["out", "héllo wörld", "-t", "json"]
+env.add.PATH = "testdata/bin:/usr/bin:/bin"
+status.code = 1
+fs.sandbox = true
+fs.base = "trap-250-out.in"

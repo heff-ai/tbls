@@ -1,4 +1,7 @@
 bin.name = "tbls"
-args = ["out", "", "-t", "dot"]
+args = ["out", "héllo wörld", "-t", "json"]
+env.add.DATABRICKS_CONFIG_FILE = "case/dbx.cfg"
+env.add.DATABRICKS_CONFIG_PROFILE = "nope"
 status.code = 1
 fs.sandbox = true
+fs.base = "trap-277-out.in"

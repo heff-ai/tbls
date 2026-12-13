@@ -1,0 +1,1 @@
+dsn.tls: at least one of ca, cert, key, verify must be set (check that env vars referenced under dsn.tls are set)

@@ -1,0 +1,1 @@
+failed to create Databricks workspace client: resolve: case/dbx.cfg has no nope profile configured. Config: host=https://127.0.0.1, token=***, profile=nope, config_file=case/dbx.cfg. Env: DATABRICKS_CONFIG_PROFILE, DATABRICKS_CONFIG_FILE

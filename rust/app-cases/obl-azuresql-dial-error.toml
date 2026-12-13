@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "azuresql://SA:x@127.0.0.1:1?database=azuresqldb", "-t", "json"]
+status.code = 1
+fs.sandbox = true

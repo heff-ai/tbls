@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["diff", "json://case/b.json", "json://case/a%zz.json"]
+status.code = 1
+fs.sandbox = true
+fs.base = "obl-diff-dsns-masked-second.in"

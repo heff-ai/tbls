@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["ls", "-c", "testdata/mysql_testdb_tbls.yml"]
+status.code = 0
+fs.sandbox = true

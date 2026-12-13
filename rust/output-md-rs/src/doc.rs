@@ -95,21 +95,57 @@ fn write_pages(
         return Err(Error::Go("output files already exists".into()));
     }
     gofs::mkdir_all(env, &full_path)?;
+    // README.md stays open until Go's deferred `f.Close()` runs at the end of `Output`; a
+    // failing close then replaces whatever `Output` returns (md.go:152-157).
+    let mut readme: Option<(std::fs::File, String)> = None;
+    let result = write_each_page(pages, &full_path, doc_path, env, stdout, &mut readme);
+    if let Some((f, path)) = readme {
+        gofs::close(f, &path)?;
+    }
+    result
+}
+
+/// The loop of [`write_pages`]: README.md (left open in `readme`), then every table and
+/// viewpoint page, each closed with its error checked (md.go:179, :197).
+fn write_each_page(
+    pages: Vec<Page>,
+    full_path: &str,
+    doc_path: &str,
+    env: &GoEnv,
+    stdout: &mut dyn Write,
+    readme: &mut Option<(std::fs::File, String)>,
+) -> Result<()> {
     for (i, page) in pages.into_iter().enumerate() {
-        let target = gopath::join(&full_path, &page.file);
-        let mut f = match gofs::create(env, &target) {
+        let target = gopath::join(full_path, &page.file);
+        let f = match gofs::create(env, &target) {
             Ok(f) => f,
             // README.md: Go's deferred `f.Close()` on the nil *os.File replaces the error
             // with os.ErrInvalid.
             Err(Error::Go(_)) if i == 0 => return Err(Error::Go("invalid argument".into())),
             Err(e) => return Err(e),
         };
-        let body = page.body?;
-        write_all(&mut f, &target, &body.bytes())?;
-        if let Some(e) = body.err {
-            return Err(e);
+        if i == 0 {
+            let f = &mut readme.insert((f, target.clone())).0;
+            write_page(f, &target, page.body)?;
+            let _ = writeln!(stdout, "{}", gopath::join(doc_path, &page.file));
+        } else {
+            // On a template or write error Go ignores the close (`_ = f.Close()`).
+            let mut f = f;
+            write_page(&mut f, &target, page.body)?;
+            let _ = writeln!(stdout, "{}", gopath::join(doc_path, &page.file));
+            gofs::close(f, &target)?;
         }
-        let _ = writeln!(stdout, "{}", gopath::join(doc_path, &page.file));
+    }
+    Ok(())
+}
+
+/// Write one rendered page; a template error after the rendered part is returned once
+/// that part is written (text/template writes as it executes).
+fn write_page(f: &mut std::fs::File, target: &str, body: Result<crate::md::Page>) -> Result<()> {
+    let body = body?;
+    write_all(f, target, &body.bytes())?;
+    if let Some(e) = body.err {
+        return Err(e);
     }
     Ok(())
 }

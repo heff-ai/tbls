@@ -1,0 +1,1 @@
+template: index:1:4: executing "index" at <index .Schema.Tables 0>: error calling index: reflect: slice index out of range

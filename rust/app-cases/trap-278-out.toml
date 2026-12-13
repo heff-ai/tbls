@@ -1,4 +1,4 @@
 bin.name = "tbls"
-args = ["out", "", "-t", "plantuml"]
+args = ["out", "bq://a b/d", "-t", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["out", "foodb://x", "-t", "json"]
+env.add.PATH = "testdata/bin:/usr/bin:/bin"
+status.code = 0
+fs.sandbox = true

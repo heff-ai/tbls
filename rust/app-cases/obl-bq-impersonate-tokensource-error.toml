@@ -1,0 +1,5 @@
+bin.name = "tbls"
+args = ["out", "bq://p/d?creds=case/none.json", "-t", "json"]
+env.add.GOOGLE_IMPERSONATE_SERVICE_ACCOUNT = "sa@p.iam.gserviceaccount.com"
+status.code = 1
+fs.sandbox = true

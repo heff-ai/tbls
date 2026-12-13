@@ -1,4 +1,4 @@
 bin.name = "tbls"
-args = ["out", "", "-t", "mermaid"]
+args = ["out", "bq://p/d?creds=a%00b", "-t", "héllo wörld"]
 status.code = 1
 fs.sandbox = true

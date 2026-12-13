@@ -1,1 +1,1 @@
-failed to load config file: open [CWD]/héllo wörld: no such file or directory
+Get "http://127.0.0.1:1/schema.json": dial tcp 127.0.0.1:1: connect: connection refused

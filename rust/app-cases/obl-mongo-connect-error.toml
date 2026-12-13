@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "mongodb://localhost:27017/test?connectTimeoutMS=abc", "-t", "json"]
+status.code = 1
+fs.sandbox = true

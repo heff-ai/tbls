@@ -1,0 +1,1 @@
+parse "spanner://a b/i/d": invalid character " " in host name

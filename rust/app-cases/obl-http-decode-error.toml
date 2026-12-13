@@ -1,0 +1,4 @@
+bin.name = "tbls"
+args = ["out", "http://localhost:8123/", "-t", "json"]
+status.code = 1
+fs.sandbox = true
