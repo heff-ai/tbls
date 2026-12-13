@@ -238,6 +238,22 @@ fn dsn_corpus_matches_go() {
     let path_env = format!("{fs}/bin:");
 
     let expected = read_jsonl("dsn_expected.jsonl");
+    // ADR-033 (deliberate deviation): where Go's analyze error echoes a password, the port
+    // prints it masked. `dsn_adr033_expected.jsonl` (generated from the Go probe: `net/url`
+    // texts with the quoted URL masked; `invalid DSN` texts are Go's own output for the
+    // masked URL) replaces Go's text for exactly those inputs, and every entry must be used.
+    let adr033: std::collections::BTreeMap<(String, String), String> =
+        read_jsonl("dsn_adr033_expected.jsonl")
+            .into_iter()
+            .map(|r| {
+                let k = (
+                    r["url"].as_str().expect("url").to_string(),
+                    r["tls"].to_string(),
+                );
+                (k, r["err"].as_str().expect("err").to_string())
+            })
+            .collect();
+    let mut adr033_used = BTreeSet::new();
     let mut t = Tally::default();
     for rec in &expected {
         let input = rec["in"]["url"].as_str().expect("url");
@@ -325,8 +341,12 @@ fn dsn_corpus_matches_go() {
                     &format!("(*url.Userinfo)({})", datasource_rs::dburl::USERINFO_ADDR),
                     "(*url.Userinfo)(PTR)",
                 );
+                let key = (input.to_string(), tls_v.to_string());
                 let want = if panics {
                     None
+                } else if let Some(w) = adr033.get(&key) {
+                    adr033_used.insert(key.clone());
+                    Some(w.as_str())
                 } else if !dry["err"].is_null() {
                     dry["err"].as_str()
                 } else {
@@ -366,6 +386,16 @@ fn dsn_corpus_matches_go() {
     }
     drop(listener);
     let _ = std::fs::remove_file(&sock);
+
+    assert_eq!(
+        adr033_used.len(),
+        adr033.len(),
+        "unused dsn_adr033_expected.jsonl entries"
+    );
+    // Every masked text holds no password of its input: the mask replaced it.
+    for ((url, _), err) in &adr033 {
+        assert!(err.contains("***"), "{url}: {err}");
+    }
 
     let pinned_path = fixtures().join("dsn_unsupported.txt");
     let got_unsupported: Vec<String> = t.unsupported.iter().cloned().collect();

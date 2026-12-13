@@ -1497,3 +1497,51 @@ system's text instead of PowerShell's exec error (`Failed to read manufacturer, 
 ...`, logged once). Needs a live Windows check (listed in HANDOFF): unit tests cover the
 parsing and error mapping on every host and a real `RegGetValueW` round trip under
 `cfg(windows)`; wine in this container crashes on start, so that test has not run here.
+
+
+## ADR-033: credentials masked in the DSN error texts of datasource-rs (deliberate deviation, T4, 2026-12-13)
+
+Context: Go tbls echoes the DSN it could not use. `datasource.Analyze` returns
+`invalid DSN: parse <urlstr> -> %#v` of the `*dburl.URL` when the DSN names no database
+(`pg://u:pass@h`), and `net/url`'s `parse "<url>": <reason>` for a URL it cannot parse
+(`my://u:pass@h:abc/db`). Both print the password: in the URL, and in the `%#v`'s `DSN:` field
+in the driver's own syntax (`DSN:"host=h password=pass user=u"`, `DSN:"u:pass@tcp(h)/"`,
+`DSN:"sqlserver://h?password=pass"`). The rules put "never print credentials" above incidental
+Go behaviour (priority order, 2026-12-11), as for ADR-020's `credential_process` masking and
+the DEBUG redaction of ADR-025.
+
+Decision: every error `datasource_rs::analyze*` returns prints the same text with
+- the userinfo password (what `net/url` takes for it: after the first `:` of the userinfo,
+  which ends at the authority's last `@`; also when the password holds an unescaped `?` or `#`)
+  replaced by `***`, the mask Go's own `net/http` writes for URLs in its errors
+  (`stripPassword`); the user name stays;
+- the values of credential query parameters replaced by `***`: names (lowercased, without
+  `_ - . + space`) containing password, passwd, pwd, secret, token, passcode, passphrase,
+  signature, privatekey, apikey, accountkey, sharedkey or credentialsjson, or equal to pass,
+  key, sig or sas (`ms://h?password=...`, `dynamodb://r?aws_secret_access_key=...`);
+- for `invalid DSN`, the `%#v` of the URL dburl parses from the masked string: exactly what Go
+  prints for that string, so the driver DSN carries `***` in its own syntax and every other
+  field is Go's.
+An empty password (`u:@h`) and a user name alone are kept (nothing secret is shown). The
+`neturl::parse` / `dburl::parse` library functions keep Go's `url.Error` text (drivers-mssql-rs,
+drivers-postgres-rs and drivers-databricks-rs compare them with Go); only `analyze`'s errors
+are masked (`src/redact.rs`, `datasource.rs` `analyze_impl`, `invalid_dsn`).
+
+Consequences: exit code (1) and stream (stderr) unchanged; only the masked characters differ
+from Go. Proof: `datasource-rs` DSN corpus vs the Go probe, 0 mismatches with 169 inputs
+expected masked (`tests/fixtures/dsn_adr033_expected.jsonl`: 148 `net/url` texts masked, 21
+`invalid DSN` texts that are Go's own `datasource.Analyze` output for the masked URL);
+`datasource::tests::analyze_errors_mask_credentials` and `redact::tests::*` with passwords
+assembled at run time; front door `tbls out "pg://u:<pw>@h"` prints `parse pg://u:***@h ->`
+... `DSN:"host=h password=*** user=u"`, identical to Go's `./tbls out "pg://u:***@h"` (and
+`DEBUG=1` prints no password).
+Recorded cases: no case in `rust/app-cases` expects such an error (none holds an `invalid
+DSN` text or a `parse "<url with password>"` text), so the re-record lists none for ADR-033.
+(The `out-*-config.stdout` cases print the config's DSN with its password: that is
+`out -t config` output, not an error of datasource-rs, and is unchanged.)
+Harness rows that now differ from Go by the mask only (approved deviation, not regressions):
+`rust/scripts/sql_adv_w12.py` `my_no_db` (out-json, out-md, ls); the historical
+`drivers-postgres-rs/tests/probes/adv_result.txt` rows `sslmode-env-dbname`, `url-nodb`,
+`url-nodb-noslash`. Not covered here (other crates' own errors, reported): the databricks
+driver's `invalid DSN: invalid format: parse "https://token:...@..."` texts
+(`drivers-databricks-rs`).

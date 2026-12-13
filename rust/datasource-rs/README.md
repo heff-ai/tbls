@@ -91,3 +91,19 @@ always passes it) is an internal error, never Go.
   internal error, never a fallback. `neturl::unescape_utf8`'s `Unsupported` is a signal its
   callers consume (drivers-sqlite-rs turns it into Go's bytes); snowflake now uses the
   byte-preserving `query_unescape_go`.
+
+## Credentials masked in analyze errors (ADR-033, wave 12, 2026-12-13)
+
+Deliberate deviation (rule: never print credentials). Go echoes the DSN it could not use:
+`net/url`'s `parse "<url>": ...` and `invalid DSN: parse <url> -> &dburl.URL{...}`, whose
+`DSN:` field repeats the password in the driver's syntax (`password=...`, `u:...@tcp(h)/`).
+`analyze` (every entry point) prints these texts with the userinfo password and the values
+of credential query parameters (names containing password, passwd, pwd, secret, token,
+passcode, passphrase, signature, privatekey, apikey, accountkey, sharedkey,
+credentialsjson, or equal to pass, key, sig, sas) replaced by `***` (`src/redact.rs`).
+For `invalid DSN` the `%#v` is that of the URL parsed from the masked string, i.e. exactly
+what Go prints for that string (`DSN:"host=h password=*** user=u"`); every other byte is
+Go's. Exit code and stream are unchanged (exit 1, stderr). The library functions
+`neturl::parse` and `dburl::parse` keep Go's url.Error text (other crates compare them with
+Go). Tests: `redact::tests::*`, `datasource::tests::analyze_errors_mask_credentials`, and
+the DSN corpus (`tests/fixtures/dsn_adr033_expected.jsonl`, 169 inputs, from the Go probe).

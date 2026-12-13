@@ -17,6 +17,7 @@ use crate::error::{Error, Result};
 #[cfg(unix)]
 use crate::gopath;
 use crate::neturl::{self, Values, values_add, values_get, values_set};
+use crate::redact;
 
 /// `config.TLS`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -198,7 +199,21 @@ pub fn analyze_with_path(dsn: &Dsn, path_env: &str) -> Result<Analysis> {
     analyze_impl(dsn, path_env, None)
 }
 
+/// [`analyze_inner`] with credentials masked in its error texts (ADR-033): Go echoes the DSN
+/// in `net/url`'s `parse "<url>": ...` errors; the port prints `***` for the userinfo
+/// password and credential query values there.
 fn analyze_impl(
+    dsn: &Dsn,
+    path_env: &str,
+    mysql_tls: Option<MysqlTlsRegister<'_>>,
+) -> Result<Analysis> {
+    analyze_inner(dsn, path_env, mysql_tls).map_err(|e| match e {
+        Error::Go(m) => Error::Go(redact::redact_message(&m)),
+        e => e,
+    })
+}
+
+fn analyze_inner(
     dsn: &Dsn,
     path_env: &str,
     mysql_tls: Option<MysqlTlsRegister<'_>>,
@@ -263,8 +278,7 @@ fn analyze_impl(
     let short = u.short();
     let splitted: Vec<&str> = short.split('/').collect();
     if splitted.len() < 2 {
-        let v = u.go_syntax()?;
-        return Err(Error::go(format!("invalid DSN: parse {urlstr} -> {v}")));
+        return Err(invalid_dsn(&urlstr, &u)?);
     }
     if let Some(t) = &dsn.tls {
         apply_tls_config(&mut u, t, mysql_tls)?;
@@ -540,6 +554,29 @@ fn look_path(file: &str, path_env: &str) -> Option<Found> {
 #[cfg(not(unix))]
 fn look_path(file: &str, path_env: &str) -> Option<Found> {
     goexec::safeexec_look_path(file, path_env).map(Found::Path)
+}
+
+/// tbls' `invalid DSN: parse <urlstr> -> %#v` error with the credentials masked (ADR-033):
+/// the URL through [`redact::redact_url`], and the `%#v` of the URL Go parses from that
+/// masked string, so the `DSN:` field carries `***` in the driver's own syntax and every
+/// other field is Go's. Were the masked string not to parse (masking only removes
+/// characters `net/url` accepted), the original value is shown with its `DSN:` masked whole.
+fn invalid_dsn(urlstr: &str, u: &DbUrl) -> Result<Error> {
+    let masked = redact::redact_url(urlstr);
+    let v = if masked == urlstr {
+        u.go_syntax()?
+    } else {
+        match dburl::parse(&masked) {
+            Ok(Parsed::Url(m)) => m.go_syntax()?,
+            _ => {
+                let mut c = u.clone();
+                c.dsn = redact::MASK.to_string();
+                c.url.raw_query = redact::redact_query(&c.url.raw_query);
+                c.go_syntax()?
+            }
+        }
+    };
+    Ok(Error::go(format!("invalid DSN: parse {masked} -> {v}")))
 }
 
 /// Go `datasource.AnalyzeWithExtDriver`, up to running the command.
@@ -944,6 +981,45 @@ pub fn prepare_azuresql_url(urlstr: &str, t: Option<&Tls>) -> Result<(String, St
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    /// ADR-033: the invalid-DSN and `net/url` errors of `analyze` never print the password
+    /// (assembled at run time); everything else is Go's text (Go's own output for the
+    /// masked URL, see `tests/fixtures/dsn_adr033_expected.jsonl`).
+    #[test]
+    fn analyze_errors_mask_credentials() {
+        let pw = format!("{}{}", "Sup3r", "Secr3t");
+        let err = |url: String| match analyze_with_path(&Dsn::new(url), "") {
+            Err(Error::Go(m)) => m,
+            other => panic!("{other:?}"),
+        };
+        let addr = format!("(*url.Userinfo)({})", dburl::USERINFO_ADDR);
+        let m = err(format!("pg://u:{pw}@h"));
+        assert!(!m.contains(&pw), "{m}");
+        assert_eq!(
+            m,
+            format!(
+                "invalid DSN: parse pg://u:***@h -> &dburl.URL{{URL:url.URL{{Scheme:\"pg\", Opaque:\"\", User:{addr}, Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}}, OriginalScheme:\"pg\", Transport:\"tcp\", SchemeName:\"postgres\", Driver:\"postgres\", Dialect:\"postgres\", DSN:\"host=h password=*** user=u\", hostPortDB:[]string{{\"h\", \"\", \"\"}}}}"
+            )
+        );
+        let m = err(format!("my://u:{pw}@h/"));
+        assert!(
+            !m.contains(&pw) && m.contains(r#"DSN:"u:***@tcp(h)/""#),
+            "{m}"
+        );
+        let m = err(format!("ms://h?database=d&password={pw}"));
+        assert!(!m.contains(&pw), "{m}");
+        assert!(
+            m.starts_with("invalid DSN: parse ms://h?database=d&password=*** -> "),
+            "{m}"
+        );
+        let m = err(format!("pg://u:{pw}@h:x/db"));
+        assert_eq!(
+            m,
+            r#"parse "pg://u:***@h:x/db": invalid port ":x" after host"#
+        );
+        // Without credentials the texts are Go's, unchanged.
+        assert!(err("pg://u@h".into()).starts_with("invalid DSN: parse pg://u@h -> "));
+    }
 
     /// A reader that hands out `parts` one read at a time, then blocks forever (a FIFO whose
     /// writer keeps it open) — reading past the parts fails the test.

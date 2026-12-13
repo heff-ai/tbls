@@ -38,3 +38,11 @@ To regenerate (needs Go and the module cache):
 
 `dsn_unsupported.txt` pins the inputs for which the port returns `Unsupported`; the
 test fails if that set changes.
+
+`dsn_adr033_expected.jsonl` (ADR-033, credentials masked in analyze errors): for the 169
+corpus inputs whose Go analyze error echoes a password, the text the port prints instead.
+`net/url` texts are Go's with the quoted URL masked; the 21 `invalid DSN` texts are Go's own
+output (`datasource.Analyze`) for the masked URL. `generator/adr033_gen.py.txt` writes it,
+building `generator/adr033_probe.go.txt` into the tbls module with `go run -overlay`
+(`internal/zz033probe/main.go` exists only in the overlay; the repository is not modified).
+`tests/dsn.rs` uses each entry exactly once.

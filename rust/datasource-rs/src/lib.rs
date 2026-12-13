@@ -17,6 +17,7 @@ pub mod gopath;
 pub mod goquote;
 pub mod netip;
 pub mod neturl;
+pub mod redact;
 
 pub use datasource::{
     Analysis, DriverKind, Dsn, MysqlTlsRegister, SqlTarget, Tls, analyze, analyze_json,

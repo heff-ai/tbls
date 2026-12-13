@@ -1,0 +1,31 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"regexp"
+
+	"github.com/k1LoW/tbls/config"
+	"github.com/k1LoW/tbls/datasource"
+)
+
+var ptrRe = regexp.MustCompile(`\(\*url\.Userinfo\)\(0x[0-9a-f]+\)`)
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	for sc.Scan() {
+		u := sc.Text()
+		_, err := datasource.Analyze(config.DSN{URL: u})
+		m := map[string]any{"url": u, "err": nil}
+		if err != nil {
+			m["err"] = ptrRe.ReplaceAllString(err.Error(), "(*url.Userinfo)(PTR)")
+		}
+		_ = enc.Encode(m)
+	}
+	fmt.Fprint(os.Stderr, "")
+}

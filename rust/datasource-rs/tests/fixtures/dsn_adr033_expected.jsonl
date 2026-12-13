@@ -1,0 +1,169 @@
+{"url": "azuresql://$${AZURESQL_CLIENT_ID}@$${AZURESQL_TENANT_ID}:$${AZURESQL_CLIENT_SECRET}@$${AZURESQL_HOST}/$${AZURESQL_DB}", "tls": null, "err": "parse \"azuresql://$${AZURESQL_CLIENT_ID}@$${AZURESQL_TENANT_ID}:***@$${AZURESQL_HOST}/$${AZURESQL_DB}\": invalid character \"{\" in host name"}
+{"url": "my://${MYSQL_USER}:${MYSQL_PASSWORD}@hostname:3306/${MYSQL_DATABASE}", "tls": null, "err": "parse \"my://${MYSQL_USER}:***@hostname:3306/${MYSQL_DATABASE}\": net/url: invalid userinfo"}
+{"url": "pg://root:${TBLS_TEST_PG_PASS}@localhost:55432/testdb?sslmode=disable", "tls": null, "err": "parse \"pg://root:***@localhost:55432/testdb?sslmode=disable\": net/url: invalid userinfo"}
+{"url": "pg://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"pg://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "pg://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"pg://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "pg://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"pg://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "pg://u:p@[::1/db", "tls": null, "err": "parse \"pg://u:***@[::1/db\": missing ']' in host"}
+{"url": "pg://u:p@h:abc/db", "tls": null, "err": "parse \"pg://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "pg://u:p@H%41/db", "tls": null, "err": "parse \"pg://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "pg://u:p@x[1]/db", "tls": null, "err": "parse \"pg://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "pg://u:p@[]/db", "tls": null, "err": "parse \"pg://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "pg://u:p@[1::2::3]/db", "tls": null, "err": "parse \"pg://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "pg://u:p@[g::1]/db", "tls": null, "err": "parse \"pg://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "pg://u:p@h/%zz", "tls": null, "err": "parse \"pg://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "pg://u:p@h/db#%zz", "tls": null, "err": "parse \"pg://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "my://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"my://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "my://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"my://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "my://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"my://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "my://u:p@[::1/db", "tls": null, "err": "parse \"my://u:***@[::1/db\": missing ']' in host"}
+{"url": "my://u:p@h:abc/db", "tls": null, "err": "parse \"my://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "my://u:p@H%41/db", "tls": null, "err": "parse \"my://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "my://u:p@x[1]/db", "tls": null, "err": "parse \"my://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "my://u:p@[]/db", "tls": null, "err": "parse \"my://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "my://u:p@[1::2::3]/db", "tls": null, "err": "parse \"my://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "my://u:p@[g::1]/db", "tls": null, "err": "parse \"my://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "my://u:p@h/%zz", "tls": null, "err": "parse \"my://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "my://u:p@h/db#%zz", "tls": null, "err": "parse \"my://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "maria://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"maria://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "maria://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"maria://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "maria://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"maria://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "maria://u:p@[::1/db", "tls": null, "err": "parse \"maria://u:***@[::1/db\": missing ']' in host"}
+{"url": "maria://u:p@h:abc/db", "tls": null, "err": "parse \"maria://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "maria://u:p@H%41/db", "tls": null, "err": "parse \"maria://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "maria://u:p@x[1]/db", "tls": null, "err": "parse \"maria://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "maria://u:p@[]/db", "tls": null, "err": "parse \"maria://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "maria://u:p@[1::2::3]/db", "tls": null, "err": "parse \"maria://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "maria://u:p@[g::1]/db", "tls": null, "err": "parse \"maria://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "maria://u:p@h/%zz", "tls": null, "err": "parse \"maria://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "maria://u:p@h/db#%zz", "tls": null, "err": "parse \"maria://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "ms://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"ms://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "ms://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"ms://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "ms://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"ms://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "ms://u:p@[::1/db", "tls": null, "err": "parse \"ms://u:***@[::1/db\": missing ']' in host"}
+{"url": "ms://u:p@h:abc/db", "tls": null, "err": "parse \"ms://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "ms://u:p@H%41/db", "tls": null, "err": "parse \"ms://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "ms://u:p@x[1]/db", "tls": null, "err": "parse \"ms://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "ms://u:p@[]/db", "tls": null, "err": "parse \"ms://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "ms://u:p@[1::2::3]/db", "tls": null, "err": "parse \"ms://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "ms://u:p@[g::1]/db", "tls": null, "err": "parse \"ms://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "ms://u:p@h/%zz", "tls": null, "err": "parse \"ms://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "ms://u:p@h/db#%zz", "tls": null, "err": "parse \"ms://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "sq://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"sq://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "sq://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"sq://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "sq://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"sq://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "sq://u:p@[::1/db", "tls": null, "err": "parse \"sq://u:***@[::1/db\": missing ']' in host"}
+{"url": "sq://u:p@h:abc/db", "tls": null, "err": "parse \"sq://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "sq://u:p@H%41/db", "tls": null, "err": "parse \"sq://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "sq://u:p@x[1]/db", "tls": null, "err": "parse \"sq://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "sq://u:p@[]/db", "tls": null, "err": "parse \"sq://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "sq://u:p@[1::2::3]/db", "tls": null, "err": "parse \"sq://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "sq://u:p@[g::1]/db", "tls": null, "err": "parse \"sq://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "sq://u:p@h/%zz", "tls": null, "err": "parse \"sq://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "sq://u:p@h/db#%zz", "tls": null, "err": "parse \"sq://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "sf://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"sf://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "sf://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"sf://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "sf://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"sf://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "sf://u:p@[::1/db", "tls": null, "err": "parse \"sf://u:***@[::1/db\": missing ']' in host"}
+{"url": "sf://u:p@h:abc/db", "tls": null, "err": "parse \"sf://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "sf://u:p@H%41/db", "tls": null, "err": "parse \"sf://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "sf://u:p@x[1]/db", "tls": null, "err": "parse \"sf://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "sf://u:p@[]/db", "tls": null, "err": "parse \"sf://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "sf://u:p@[1::2::3]/db", "tls": null, "err": "parse \"sf://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "sf://u:p@[g::1]/db", "tls": null, "err": "parse \"sf://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "sf://u:p@h/%zz", "tls": null, "err": "parse \"sf://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "sf://u:p@h/db#%zz", "tls": null, "err": "parse \"sf://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "ch://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"ch://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "ch://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"ch://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "ch://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"ch://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "ch://u:p@[::1/db", "tls": null, "err": "parse \"ch://u:***@[::1/db\": missing ']' in host"}
+{"url": "ch://u:p@h:abc/db", "tls": null, "err": "parse \"ch://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "ch://u:p@H%41/db", "tls": null, "err": "parse \"ch://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "ch://u:p@x[1]/db", "tls": null, "err": "parse \"ch://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "ch://u:p@[]/db", "tls": null, "err": "parse \"ch://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "ch://u:p@[1::2::3]/db", "tls": null, "err": "parse \"ch://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "ch://u:p@[g::1]/db", "tls": null, "err": "parse \"ch://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "ch://u:p@h/%zz", "tls": null, "err": "parse \"ch://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "ch://u:p@h/db#%zz", "tls": null, "err": "parse \"ch://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "rs://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"rs://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "rs://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"rs://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "rs://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"rs://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "rs://u:p@[::1/db", "tls": null, "err": "parse \"rs://u:***@[::1/db\": missing ']' in host"}
+{"url": "rs://u:p@h:abc/db", "tls": null, "err": "parse \"rs://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "rs://u:p@H%41/db", "tls": null, "err": "parse \"rs://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "rs://u:p@x[1]/db", "tls": null, "err": "parse \"rs://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "rs://u:p@[]/db", "tls": null, "err": "parse \"rs://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "rs://u:p@[1::2::3]/db", "tls": null, "err": "parse \"rs://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "rs://u:p@[g::1]/db", "tls": null, "err": "parse \"rs://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "rs://u:p@h/%zz", "tls": null, "err": "parse \"rs://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "rs://u:p@h/db#%zz", "tls": null, "err": "parse \"rs://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "cr://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"cr://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "cr://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"cr://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "cr://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"cr://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "cr://u:p@[::1/db", "tls": null, "err": "parse \"cr://u:***@[::1/db\": missing ']' in host"}
+{"url": "cr://u:p@h:abc/db", "tls": null, "err": "parse \"cr://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "cr://u:p@H%41/db", "tls": null, "err": "parse \"cr://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "cr://u:p@x[1]/db", "tls": null, "err": "parse \"cr://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "cr://u:p@[]/db", "tls": null, "err": "parse \"cr://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "cr://u:p@[1::2::3]/db", "tls": null, "err": "parse \"cr://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "cr://u:p@[g::1]/db", "tls": null, "err": "parse \"cr://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "cr://u:p@h/%zz", "tls": null, "err": "parse \"cr://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "cr://u:p@h/db#%zz", "tls": null, "err": "parse \"cr://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "azuresql://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"azuresql://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "azuresql://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"azuresql://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "azuresql://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"azuresql://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "azuresql://u:p@[::1/db", "tls": null, "err": "parse \"azuresql://u:***@[::1/db\": missing ']' in host"}
+{"url": "azuresql://u:p@h:abc/db", "tls": null, "err": "parse \"azuresql://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "azuresql://u:p@H%41/db", "tls": null, "err": "parse \"azuresql://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "azuresql://u:p@x[1]/db", "tls": null, "err": "parse \"azuresql://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "azuresql://u:p@[]/db", "tls": null, "err": "parse \"azuresql://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "azuresql://u:p@[1::2::3]/db", "tls": null, "err": "parse \"azuresql://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "azuresql://u:p@[g::1]/db", "tls": null, "err": "parse \"azuresql://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "azuresql://u:p@h/%zz", "tls": null, "err": "parse \"azuresql://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "azuresql://u:p@h/db#%zz", "tls": null, "err": "parse \"azuresql://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "postgres://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"postgres://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "postgres://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"postgres://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "postgres://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"postgres://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "postgres://u:p@[::1/db", "tls": null, "err": "parse \"postgres://u:***@[::1/db\": missing ']' in host"}
+{"url": "postgres://u:p@h:abc/db", "tls": null, "err": "parse \"postgres://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "postgres://u:p@H%41/db", "tls": null, "err": "parse \"postgres://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "postgres://u:p@x[1]/db", "tls": null, "err": "parse \"postgres://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "postgres://u:p@[]/db", "tls": null, "err": "parse \"postgres://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "postgres://u:p@[1::2::3]/db", "tls": null, "err": "parse \"postgres://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "postgres://u:p@[g::1]/db", "tls": null, "err": "parse \"postgres://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "postgres://u:p@h/%zz", "tls": null, "err": "parse \"postgres://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "postgres://u:p@h/db#%zz", "tls": null, "err": "parse \"postgres://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "mysql://a b:p@h:1/db?a=1", "tls": null, "err": "parse \"mysql://a b:***@h:1/db?a=1\": net/url: invalid userinfo"}
+{"url": "mysql://u:%zz@h:1/db?a=1", "tls": null, "err": "parse \"mysql://u:***@h:1/db?a=1\": invalid URL escape \"%zz\""}
+{"url": "mysql://u:p@[1.2.3.4]/db", "tls": null, "err": "parse \"mysql://u:***@[1.2.3.4]/db\": invalid IP-literal"}
+{"url": "mysql://u:p@[::1/db", "tls": null, "err": "parse \"mysql://u:***@[::1/db\": missing ']' in host"}
+{"url": "mysql://u:p@h:abc/db", "tls": null, "err": "parse \"mysql://u:***@h:abc/db\": invalid port \":abc\" after host"}
+{"url": "mysql://u:p@H%41/db", "tls": null, "err": "parse \"mysql://u:***@H%41/db\": invalid URL escape \"%41\""}
+{"url": "mysql://u:p@x[1]/db", "tls": null, "err": "parse \"mysql://u:***@x[1]/db\": invalid IP-literal"}
+{"url": "mysql://u:p@[]/db", "tls": null, "err": "parse \"mysql://u:***@[]/db\": invalid host: ParseAddr(\"\"): unable to parse IP"}
+{"url": "mysql://u:p@[1::2::3]/db", "tls": null, "err": "parse \"mysql://u:***@[1::2::3]/db\": invalid host: ParseAddr(\"1::2::3\"): multiple :: in address (at \":3\")"}
+{"url": "mysql://u:p@[g::1]/db", "tls": null, "err": "parse \"mysql://u:***@[g::1]/db\": invalid host: ParseAddr(\"g::1\"): each colon-separated field must have at least one digit (at \"g::1\")"}
+{"url": "mysql://u:p@h/%zz", "tls": null, "err": "parse \"mysql://u:***@h/%zz\": invalid URL escape \"%zz\""}
+{"url": "mysql://u:p@h/db#%zz", "tls": null, "err": "parse \"mysql://u:***@h/db#%zz\": invalid URL escape \"%zz\""}
+{"url": "databricks://h:x/?catalog=c&token=t", "tls": null, "err": "parse \"databricks://h:x/?catalog=c&token=***\": invalid port \":x\" after host"}
+{"url": "pg://u:p@h", "tls": null, "err": "invalid DSN: parse pg://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"pg\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"pg\", Transport:\"tcp\", SchemeName:\"postgres\", Driver:\"postgres\", Dialect:\"postgres\", DSN:\"host=h password=*** user=u\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "pg://u:***@h"}
+{"url": "pg://u:p@h/", "tls": null, "err": "invalid DSN: parse pg://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"pg\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"pg\", Transport:\"tcp\", SchemeName:\"postgres\", Driver:\"postgres\", Dialect:\"postgres\", DSN:\"host=h password=*** user=u\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "pg://u:***@h/"}
+{"url": "my://u:p@h", "tls": null, "err": "invalid DSN: parse my://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"my\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"my\", Transport:\"tcp\", SchemeName:\"mysql\", Driver:\"mysql\", Dialect:\"mysql\", DSN:\"u:***@tcp(h)/\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "my://u:***@h"}
+{"url": "my://u:p@h/", "tls": null, "err": "invalid DSN: parse my://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"my\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"my\", Transport:\"tcp\", SchemeName:\"mysql\", Driver:\"mysql\", Dialect:\"mysql\", DSN:\"u:***@tcp(h)/\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "my://u:***@h/"}
+{"url": "maria://u:p@h", "tls": null, "err": "invalid DSN: parse maria://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"maria\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"maria\", Transport:\"tcp\", SchemeName:\"mysql\", Driver:\"mysql\", Dialect:\"mysql\", DSN:\"u:***@tcp(h)/\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "maria://u:***@h"}
+{"url": "maria://u:p@h/", "tls": null, "err": "invalid DSN: parse maria://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"maria\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"maria\", Transport:\"tcp\", SchemeName:\"mysql\", Driver:\"mysql\", Dialect:\"mysql\", DSN:\"u:***@tcp(h)/\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "maria://u:***@h/"}
+{"url": "ms://u:p@h", "tls": null, "err": "invalid DSN: parse ms://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"ms\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"ms\", Transport:\"tcp\", SchemeName:\"sqlserver\", Driver:\"sqlserver\", Dialect:\"sqlserver\", DSN:\"sqlserver://u:%2A%2A%2A@h\", hostPortDB:[]string(nil)}", "masked_url": "ms://u:***@h"}
+{"url": "ms://u:p@h/", "tls": null, "err": "invalid DSN: parse ms://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"ms\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"ms\", Transport:\"tcp\", SchemeName:\"sqlserver\", Driver:\"sqlserver\", Dialect:\"sqlserver\", DSN:\"sqlserver://u:%2A%2A%2A@h/\", hostPortDB:[]string(nil)}", "masked_url": "ms://u:***@h/"}
+{"url": "sq://u:p@h", "tls": null, "err": "invalid DSN: parse sq://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"sq\", Opaque:\"h\", User:(*url.Userinfo)(PTR), Host:\"\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"sq\", Transport:\"tcp\", SchemeName:\"sqlite3\", Driver:\"sqlite3\", Dialect:\"sqlite3\", DSN:\"h?_loc=auto\", hostPortDB:[]string(nil)}", "masked_url": "sq://u:***@h"}
+{"url": "sf://u:p@h", "tls": null, "err": "invalid DSN: parse sf://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"sf\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"sf\", Transport:\"tcp\", SchemeName:\"snowflake\", Driver:\"snowflake\", Dialect:\"snowflake\", DSN:\"u:***@h/\", hostPortDB:[]string(nil)}", "masked_url": "sf://u:***@h"}
+{"url": "sf://u:p@h/", "tls": null, "err": "invalid DSN: parse sf://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"sf\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"sf\", Transport:\"tcp\", SchemeName:\"snowflake\", Driver:\"snowflake\", Dialect:\"snowflake\", DSN:\"u:***@h/\", hostPortDB:[]string(nil)}", "masked_url": "sf://u:***@h/"}
+{"url": "ch://u:p@h", "tls": null, "err": "invalid DSN: parse ch://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"ch\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"ch\", Transport:\"tcp\", SchemeName:\"clickhouse\", Driver:\"clickhouse\", Dialect:\"clickhouse\", DSN:\"clickhouse://u:%2A%2A%2A@h:9000/\", hostPortDB:[]string(nil)}", "masked_url": "ch://u:***@h"}
+{"url": "ch://u:p@h/", "tls": null, "err": "invalid DSN: parse ch://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"ch\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"ch\", Transport:\"tcp\", SchemeName:\"clickhouse\", Driver:\"clickhouse\", Dialect:\"clickhouse\", DSN:\"clickhouse://u:%2A%2A%2A@h:9000/\", hostPortDB:[]string(nil)}", "masked_url": "ch://u:***@h/"}
+{"url": "rs://u:p@h", "tls": null, "err": "invalid DSN: parse rs://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"rs\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"rs\", Transport:\"tcp\", SchemeName:\"redshift\", Driver:\"postgres\", Dialect:\"redshift\", DSN:\"postgres://u:%2A%2A%2A@h:5439/\", hostPortDB:[]string(nil)}", "masked_url": "rs://u:***@h"}
+{"url": "rs://u:p@h/", "tls": null, "err": "invalid DSN: parse rs://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"rs\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"rs\", Transport:\"tcp\", SchemeName:\"redshift\", Driver:\"postgres\", Dialect:\"redshift\", DSN:\"postgres://u:%2A%2A%2A@h:5439/\", hostPortDB:[]string(nil)}", "masked_url": "rs://u:***@h/"}
+{"url": "cr://u:p@h", "tls": null, "err": "invalid DSN: parse cr://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"cr\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"cr\", Transport:\"tcp\", SchemeName:\"cockroachdb\", Driver:\"postgres\", Dialect:\"cockroachdb\", DSN:\"postgres://u:%2A%2A%2A@h:26257/?sslmode=disable\", hostPortDB:[]string(nil)}", "masked_url": "cr://u:***@h"}
+{"url": "cr://u:p@h/", "tls": null, "err": "invalid DSN: parse cr://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"cr\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"cr\", Transport:\"tcp\", SchemeName:\"cockroachdb\", Driver:\"postgres\", Dialect:\"cockroachdb\", DSN:\"postgres://u:%2A%2A%2A@h:26257/?sslmode=disable\", hostPortDB:[]string(nil)}", "masked_url": "cr://u:***@h/"}
+{"url": "postgres://u:p@h", "tls": null, "err": "invalid DSN: parse postgres://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"postgres\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"postgres\", Transport:\"tcp\", SchemeName:\"postgres\", Driver:\"postgres\", Dialect:\"postgres\", DSN:\"host=h password=*** user=u\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "postgres://u:***@h"}
+{"url": "postgres://u:p@h/", "tls": null, "err": "invalid DSN: parse postgres://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"postgres\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"postgres\", Transport:\"tcp\", SchemeName:\"postgres\", Driver:\"postgres\", Dialect:\"postgres\", DSN:\"host=h password=*** user=u\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "postgres://u:***@h/"}
+{"url": "mysql://u:p@h", "tls": null, "err": "invalid DSN: parse mysql://u:***@h -> &dburl.URL{URL:url.URL{Scheme:\"mysql\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"mysql\", Transport:\"tcp\", SchemeName:\"mysql\", Driver:\"mysql\", Dialect:\"mysql\", DSN:\"u:***@tcp(h)/\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "mysql://u:***@h"}
+{"url": "mysql://u:p@h/", "tls": null, "err": "invalid DSN: parse mysql://u:***@h/ -> &dburl.URL{URL:url.URL{Scheme:\"mysql\", Opaque:\"\", User:(*url.Userinfo)(PTR), Host:\"h\", Path:\"/\", Fragment:\"\", RawQuery:\"\", RawPath:\"\", RawFragment:\"\", ForceQuery:false, OmitHost:false}, OriginalScheme:\"mysql\", Transport:\"tcp\", SchemeName:\"mysql\", Driver:\"mysql\", Dialect:\"mysql\", DSN:\"u:***@tcp(h)/\", hostPortDB:[]string{\"h\", \"\", \"\"}}", "masked_url": "mysql://u:***@h/"}

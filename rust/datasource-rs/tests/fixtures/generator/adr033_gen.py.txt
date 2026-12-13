@@ -1,0 +1,61 @@
+import json, re, subprocess, sys
+FIX='/home/user/tbls/rust/datasource-rs/tests/fixtures/'
+PARTS=["password","passwd","pwd","secret","token","passcode","passphrase","signature","privatekey","apikey","accountkey","sharedkey","credentialsjson"]
+def secret(k):
+    n=re.sub(r"[_\-. +]","",k).lower()
+    return n in ("pass","key","sig","sas") or any(p in n for p in PARTS)
+def mask(s):
+    m=re.match(r"[A-Za-z][A-Za-z0-9+\-.]*:",s)
+    out=s
+    if m:
+        a=m.end()+(2 if s[m.end():].startswith("//") else 0)
+        reg=s[a:]; end=reg.find('/'); end=len(reg) if end<0 else end
+        qs=[i for i in (reg.find('?',0,end),reg.find('#',0,end)) if i>=0]; q=min(qs) if qs else end
+        at=reg.rfind('@',0,q)
+        if at<0: at=reg.rfind('@',0,end)
+        if at>=0:
+            c=reg.find(':',0,at)
+            if c>=0 and c+1<at:
+                out=s[:a+c+1]+"***"+s[a+at:]
+    # query
+    pre=out; i=None
+    # query after userinfo '@' (masked part has no ?)
+    at=out.find("***@")
+    base=at+4 if at>=0 else 0
+    qi=out.find('?',base)
+    if qi<0: return out
+    tail=out[qi+1:]; h=tail.find('#'); frag=''
+    if h>=0: tail,frag=tail[:h],tail[h:]
+    parts=[]
+    for kv in tail.split('&'):
+        if '=' in kv:
+            k,v=kv.split('=',1)
+            if v and secret(k): kv=k+'=***'
+        parts.append(kv)
+    return out[:qi+1]+'&'.join(parts)+frag
+def mask_msg(m):
+    return re.sub(r'parse "((?:[^"\\]|\\.)*)"', lambda mo: 'parse "'+mask(mo.group(1))+'"', m)
+rows=[]; need_go=[]
+for l in open(FIX+'dsn_expected.jsonl'):
+    d=json.loads(l)
+    u=d['in']['url']; dry=d.get('dry') or {}
+    err=dry.get('err') or dry.get('real_err') or d.get('real_err')
+    if not err: continue
+    if err.startswith('invalid DSN: parse '):
+        mu=mask(u)
+        if mu!=u:
+            assert d['in'].get('tls') is None, u
+            need_go.append((u,mu,d['in'].get('tls')))
+        continue
+    me=mask_msg(err)
+    if me!=err: rows.append({"url":u,"tls":d["in"].get("tls"),"err":me})
+inp='\n'.join(mu for _,mu,_ in need_go)+'\n'
+r=subprocess.run(['go','run','-tags','timetzdata sqlite_fts5 sqlite_json1 minicore_disabled','-overlay','/tmp/claude-0/s/471792556918/scratchpad/w11-T4/overlay.json','./internal/zz033probe'],input=inp,capture_output=True,text=True,cwd='/home/user/tbls',env={**__import__('os').environ,'GOFLAGS':'-mod=mod','GOPROXY':'off'})
+outs=[json.loads(x) for x in r.stdout.splitlines()]
+assert len(outs)==len(need_go), r.stderr
+for (u,mu,tls),o in zip(need_go,outs):
+    assert o['url']==mu and o['err'].startswith('invalid DSN: parse '+mu+' -> '), o
+    rows.append({"url":u,"tls":tls,"err":o['err'],"masked_url":mu})
+with open(FIX+'dsn_adr033_expected.jsonl','w') as f:
+    for x in rows: f.write(json.dumps(x,ensure_ascii=False)+'\n')
+print(len(rows), sum(1 for x in rows if 'masked_url' in x))
