@@ -59,3 +59,26 @@ cross-cutting behaviour of the command layer.
   directory, `ls`/`lint`/`coverage`/`out`/`doc`/`diff` and byte patterns over the
   `bytes_dbs.py` SQLite databases, RLIMIT_FSIZE writes); unit tests `golog::tests`,
   `gobytes::tests`.
+
+## Integration pass (wave 11, 2026-12-13)
+
+- No stop is left in this crate that sends a command to Go. A SQLite file name holding bytes
+  that are not UTF-8 (an escaped run's argument or `sq:/dir/a%FF.db`) opens exactly Go's bytes
+  (formerly a stop); the schema name is then Go's bytes in every output.
+- `tbls-driver-*` found in a `PATH` directory whose name is not UTF-8 runs through
+  `goexec::run_spec` with the path's bytes (`extdriver::run_bytes_path`; formerly a stop in
+  datasource-rs).
+- gosnowflake's package init runs in every command (`golog::init`): `$HOME/.cache/snowflake`
+  (0700, or `XDG_CACHE_HOME` / `SF_TEMPORARY_CREDENTIAL_CACHE_DIR`) is created as Go creates it,
+  and the slog `WARN` line for an unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` is printed after
+  databricks-sql-go's init lines (Go's package order).
+- `source.rs` records which empty slices the data source builds non-nil
+  (`schema_rs::NonNilSlices`: PostgreSQL/Redshift, MySQL/MariaDB, SQLite, SQL Server, Azure SQL,
+  Spanner both; Snowflake, MongoDB, DynamoDB, BigQuery `Tables`; ClickHouse and Databricks
+  neither), so templates see `ne .Relations nil` / `%#v` as Go does.
+- What is left is the aggregation the orchestrator's `app lift` turns into an internal error:
+  `Fail::Decline` carrying a recorded Go crash (answered by the front door, ADR-024) or an
+  `Unsupported` passed on from a crate of another package.
+- Proof: `tests/probes/w11_int_probe.py <go> <rust> <dir> [--live]` (25 cases, 25 identical:
+  `sqbytes-*`, `extdrv-*`, `sfcache-*`, `nonnil-*`, live `dsnbytes-*`); `w11_p1_probe.py` 87/88
+  (the remaining one is xlsx under RLIMIT_FSIZE, ADR-028).

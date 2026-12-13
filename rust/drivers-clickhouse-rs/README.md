@@ -317,3 +317,9 @@ the ping race) and dburl's `%#v` heap pointer (datasource-rs). Unit tests: slog 
 times, Duration texts, time zones, scans (`convertAssign`), values (big ints, decimals,
 floats, times, enums), ZSTD frames, binding.
 
+## Integration pass (wave 11, 2026-12-13)
+
+- User, password and database decoded from `%XX` to bytes that are not UTF-8 keep Go's bytes
+  (native protocol strings are written as bytes); server exception messages keep the server's
+  bytes. Test `percent_bytes_stay_go_bytes`. Over the HTTP protocol the same values still go
+  through gohttp's text headers/query (needs byte strings in crates/gohttp).

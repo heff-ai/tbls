@@ -50,3 +50,8 @@ that cannot be created, Go's nil `*os.File`; a nil trigger).
 
 `cargo run --example xlsx -- <schema.json> <out.xlsx> [config.yml]` writes the workbook of a
 schema JSON.
+
+## Integration pass (wave 11, 2026-12-13)
+
+- `createTableSheet` raises Go's nil dereference (D7) for a column relation whose table is a
+  nil pointer (Databricks FK of an unanalyzed table).

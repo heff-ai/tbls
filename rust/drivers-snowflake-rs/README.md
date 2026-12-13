@@ -431,3 +431,13 @@ key-pair, OAuth, PAT and MFA-passcode logins, session renewal and query polling 
 timings, the heartbeat on runs over 15 minutes, `HTTPS_PROXY` through a real proxy.
 
 See `tests/fixtures/README.md` to regenerate the fixtures.
+
+## Integration pass (wave 11, 2026-12-13)
+
+- `%XX` in DSN user/password/database/schema/role/warehouse that decodes to bytes that are not
+  UTF-8 keeps Go's bytes (formerly a stop): JSON writes `\ufffd` per byte (`write_go_string`),
+  URL parameters `%XX`, log lines the bytes. Tests `int_tests::percent_bytes_stay_go_bytes`,
+  `gojson::tests::go_string_of_escapes`.
+- `credcache::package_init` returns the slog `WARN` line Go prints at package init for an
+  unusable `SF_TEMPORARY_CREDENTIAL_CACHE_DIR` (Go's `lookupCacheDir` texts); cmd-rs runs it
+  for every command.

@@ -301,3 +301,12 @@ short handshake scramble (`authData[:20]` of the 8-byte copy: `slice bounds out 
 A short auth-switch scramble is zero-padded (Go reads stale read-buffer bytes; the server
 rejects it either way). A server key that is not RSA is Go's `interface conversion` panic
 (wave 11).
+
+## Integration pass (wave 11, 2026-12-13)
+
+- Go's bytes on the wire for DSN parts and queries holding bytes that are not UTF-8
+  (`gobytes::wire`: user, password hashes, database, connection attributes, `COM_QUERY`,
+  prepared arguments, interpolation); `%XX` in the database name and parameter values keeps the
+  bytes (`dsn::go_unescape`). `my://.../testdb%FF` now succeeds as in Go. Test
+  `percent_bytes_stay_go_bytes`; front door `w11_int_probe.py --live`.
+- `go_bytes_gate` no longer stops: the front door enables Go bytes for every command.

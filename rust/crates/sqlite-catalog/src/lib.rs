@@ -368,7 +368,10 @@ impl eval::Source for PagerRows<'_> {
             let mut p = self.pager.borrow_mut();
             let n_pages = p.n_pages;
             let header = if n_pages > 0 {
-                p.page(1)?.get(..100).map(<[u8]>::to_vec).unwrap_or_default()
+                p.page(1)?
+                    .get(..100)
+                    .map(<[u8]>::to_vec)
+                    .unwrap_or_default()
             } else {
                 vec![0; 100]
             };
@@ -385,9 +388,7 @@ impl eval::Source for PagerRows<'_> {
             modules: self.pragma_modules.borrow().clone(),
         };
         let q = |s: &str| format!("'{}'", s.replace('\'', "''"));
-        Ok(db
-            .pragma(schema.map(q).as_deref(), name, arg)?
-            .rows)
+        Ok(db.pragma(schema.map(q).as_deref(), name, arg)?.rows)
     }
 }
 
@@ -441,11 +442,17 @@ impl PagerRows<'_> {
                     let found = match lk {
                         None => false,
                         Some(FkLookup::Rowid(p)) => {
-                            let v = apply_affinity(child.first().cloned().unwrap_or(V::Null), schema::AFF_NUMERIC);
+                            let v = apply_affinity(
+                                child.first().cloned().unwrap_or(V::Null),
+                                schema::AFF_NUMERIC,
+                            );
                             match v {
                                 V::Int(key) => {
                                     if !parent_rows.contains_key(&p.name) {
-                                        parent_rows.insert(p.name.clone(), vtab::RowReader::rows(self, p)?);
+                                        parent_rows.insert(
+                                            p.name.clone(),
+                                            vtab::RowReader::rows(self, p)?,
+                                        );
                                     }
                                     parent_rows
                                         .get(&p.name)
@@ -468,7 +475,8 @@ impl PagerRows<'_> {
                                     keyed.iter().zip(cols).all(|(k, (pc, _, coll))| {
                                         let x = pv.get(*pc).map(V::from_value).unwrap_or(V::Null);
                                         !x.is_null()
-                                            && mem_compare(k, &x, *coll) == std::cmp::Ordering::Equal
+                                            && mem_compare(k, &x, *coll)
+                                                == std::cmp::Ordering::Equal
                                     })
                                 })
                             })
@@ -748,7 +756,7 @@ impl vtab::RowReader for PagerRows<'_> {
         if !missing.is_empty() {
             let mut defaults: HashMap<usize, Value> = HashMap::new();
             for &(r, c) in &missing {
-                if !defaults.contains_key(&c) {
+                if let std::collections::hash_map::Entry::Vacant(slot) = defaults.entry(c) {
                     let v = match table.cols.get(c).and_then(|col| col.dflt.clone()) {
                         None => Value::Null,
                         Some(d) => {
@@ -762,7 +770,7 @@ impl vtab::RowReader for PagerRows<'_> {
                             eval::value::apply_affinity(v, aff).to_value()
                         }
                     };
-                    defaults.insert(c, v);
+                    slot.insert(v);
                 }
                 if let (Some(row), Some(v)) = (out.get_mut(r), defaults.get(&c))
                     && let Some(slot) = row.1.get_mut(c)
@@ -773,7 +781,6 @@ impl vtab::RowReader for PagerRows<'_> {
         }
         Ok(out)
     }
-
 }
 
 impl PagerRows<'_> {
@@ -800,7 +807,11 @@ impl PagerRows<'_> {
         let mut sql = format!("SELECT {}", if table.without_rowid { "0" } else { "rowid" });
         for c in &table.cols {
             sql.push_str(", ");
-            sql.push_str(&if c.generated == 2 { "NULL".to_string() } else { q(&c.name) });
+            sql.push_str(&if c.generated == 2 {
+                "NULL".to_string()
+            } else {
+                q(&c.name)
+            });
         }
         sql.push_str(&format!(" FROM 'main'.{} ORDER BY {key}", q(&table.name)));
         let mut select = parser::Parser::new(&sql)
@@ -842,8 +853,10 @@ impl PagerRows<'_> {
         }
         for (i, c) in table.cols.iter().enumerate() {
             if c.generated == 2
-                && let (Some(g), Some(item)) =
-                    (virt.get(&c.name.to_ascii_lowercase()), select.elist.get_mut(i + 1))
+                && let (Some(g), Some(item)) = (
+                    virt.get(&c.name.to_ascii_lowercase()),
+                    select.elist.get_mut(i + 1),
+                )
             {
                 let mut g = g.clone();
                 subst(&mut g, &virt, 0);
@@ -1487,7 +1500,7 @@ impl Database {
                         Value::Integer(i64::try_from(k).unwrap_or(0)),
                         Value::Integer(i64::from(c)),
                         cname,
-                        Value::Integer(0),
+                        Value::Integer(i64::from(ix.descs.get(k).copied().unwrap_or(false))),
                         Value::Text(ix.colls.get(k).cloned().unwrap_or_else(|| "BINARY".into())),
                         Value::Integer(1),
                     ]);
@@ -1514,7 +1527,9 @@ impl Database {
                                 c.generated != 2
                                     && !ix.cols.iter().any(|&k| usize::try_from(k).ok() == Some(*i))
                             })
-                            .map(|(i, c)| (i, c.coll.clone().unwrap_or_else(|| "BINARY".into()), false))
+                            .map(|(i, c)| {
+                                (i, c.coll.clone().unwrap_or_else(|| "BINARY".into()), false)
+                            })
                             .collect()
                     } else {
                         match t.pk_index() {
@@ -1527,7 +1542,11 @@ impl Database {
                                     if ix.cols.iter().any(|&x| usize::try_from(x).ok() == Some(c)) {
                                         return None;
                                     }
-                                    Some((c, pk.colls.get(k).cloned().unwrap_or_else(|| "BINARY".into()), false))
+                                    Some((
+                                        c,
+                                        pk.colls.get(k).cloned().unwrap_or_else(|| "BINARY".into()),
+                                        pk.descs.get(k).copied().unwrap_or(false),
+                                    ))
                                 })
                                 .collect(),
                             None => Vec::new(),
@@ -1537,7 +1556,10 @@ impl Database {
                         rows.push(vec![
                             Value::Integer(i64::try_from(ix.cols.len() + n).unwrap_or(0)),
                             Value::Integer(i64::try_from(c).unwrap_or(0)),
-                            t.cols.get(c).map(|x| Value::Text(x.name.clone())).unwrap_or(Value::Null),
+                            t.cols
+                                .get(c)
+                                .map(|x| Value::Text(x.name.clone()))
+                                .unwrap_or(Value::Null),
                             Value::Integer(i64::from(desc)),
                             Value::Text(coll),
                             Value::Integer(0),
@@ -1559,10 +1581,14 @@ impl Database {
                         .into_iter()
                         .filter(|r| {
                             matches!(r.get(1), Some(Value::Text(n)) if n.eq_ignore_ascii_case(a))
-                                && (!temp || matches!(r.first(), Some(Value::Text(d)) if d == "temp"))
+                                && (!temp
+                                    || matches!(r.first(), Some(Value::Text(d)) if d == "temp"))
                         })
                         .collect();
-                    Ok(Rows::new(&all.columns.iter().map(String::as_str).collect::<Vec<_>>(), rows))
+                    Ok(Rows::new(
+                        &all.columns.iter().map(String::as_str).collect::<Vec<_>>(),
+                        rows,
+                    ))
                 }
                 "integrity_check" | "quick_check" => {
                     if !temp && self.locate(a).is_none_table() {
@@ -1681,9 +1707,7 @@ impl Database {
             | "mmap_size"
             | "analysis_limit"
             | "threads" => int(name, 0),
-            "automatic_index" | "short_column_names" | "trusted_schema" => {
-                int(name, 1)
-            }
+            "automatic_index" | "short_column_names" | "trusted_schema" => int(name, 1),
             "journal_size_limit" => int(name, -1),
             "wal_autocheckpoint" => int(name, 1000),
             "max_page_count" => int(name, 4_294_967_294),
@@ -1744,7 +1768,8 @@ impl Database {
                         Value::Integer(i64::from(t.strict)),
                     ]);
                 }
-                for (db, n) in [("temp", "sqlite_temp_schema")] {
+                {
+                    let (db, n) = ("temp", "sqlite_temp_schema");
                     rows.push(vec![
                         Value::Text(db.into()),
                         Value::Text(n.into()),
@@ -1873,9 +1898,14 @@ fn fk_locate_index<'b>(
     let named: Vec<Option<String>> = fk.cols.iter().map(|(_, c)| c.clone()).collect();
     if n == 1 && parent.ipkey >= 0 {
         let ipk = usize::try_from(parent.ipkey).unwrap_or(0);
-        match &named[0] {
+        match named.first().cloned().flatten() {
             None => return Ok(FkLookup::Rowid(parent)),
-            Some(c) if parent.cols.get(ipk).is_some_and(|pc| schema::stricmp(&pc.name, c)) => {
+            Some(c)
+                if parent
+                    .cols
+                    .get(ipk)
+                    .is_some_and(|pc| schema::stricmp(&pc.name, c)) =>
+            {
                 return Ok(FkLookup::Rowid(parent));
             }
             _ => {}
@@ -1894,7 +1924,11 @@ fn fk_locate_index<'b>(
             for (k, &c) in ix.cols.iter().enumerate() {
                 let c = usize::try_from(c).map_err(|_| mismatch())?;
                 let col = parent.cols.get(c).ok_or_else(mismatch)?;
-                map.push((c, col.affinity, Coll::from_name(ix.colls.get(k).map(String::as_str))));
+                map.push((
+                    c,
+                    col.affinity,
+                    Coll::from_name(ix.colls.get(k).map(String::as_str)),
+                ));
             }
             return Ok(FkLookup::Key(parent, map));
         } else {
@@ -1910,12 +1944,17 @@ fn fk_locate_index<'b>(
                     break;
                 };
                 let dflt = col.coll.clone().unwrap_or_else(|| "BINARY".into());
-                if !ix.colls.get(k).is_some_and(|x| x.eq_ignore_ascii_case(&dflt)) {
+                if !ix
+                    .colls
+                    .get(k)
+                    .is_some_and(|x| x.eq_ignore_ascii_case(&dflt))
+                {
                     ok = false;
                     break;
                 }
                 let Some(j) = named.iter().position(|nm| {
-                    nm.as_deref().is_some_and(|nm| schema::stricmp(nm, &col.name))
+                    nm.as_deref()
+                        .is_some_and(|nm| schema::stricmp(nm, &col.name))
                 }) else {
                     ok = false;
                     break;
@@ -1927,7 +1966,10 @@ fn fk_locate_index<'b>(
             }
             // Child column j compares with parent column c.
             map.sort_by_key(|x| x.0);
-            let map = map.into_iter().map(|(_, c, a, coll)| (c, a, coll)).collect();
+            let map = map
+                .into_iter()
+                .map(|(_, c, a, coll)| (c, a, coll))
+                .collect();
             return Ok(FkLookup::Key(parent, map));
         }
     }

@@ -59,7 +59,13 @@ struct Zone {
 
 fn zone() -> &'static Zone {
     static Z: OnceLock<Zone> = OnceLock::new();
-    Z.get_or_init(|| load(std::env::var_os("TZ").as_ref().map(|s| s.to_string_lossy().into_owned())))
+    Z.get_or_init(|| {
+        load(
+            std::env::var_os("TZ")
+                .as_ref()
+                .map(|s| s.to_string_lossy().into_owned()),
+        )
+    })
 }
 
 /// glibc's `tzset_internal` + `__tzfile_read`.
@@ -104,7 +110,8 @@ fn load(tz: Option<String>) -> Zone {
 
 fn be32(b: &[u8], at: usize) -> Option<i64> {
     let s = b.get(at..at + 4)?;
-    Some(i64::from(i32::from_be_bytes([s[0], s[1], s[2], s[3]])))
+    let a: [u8; 4] = s.try_into().ok()?;
+    Some(i64::from(i32::from_be_bytes(a)))
 }
 
 fn be64(b: &[u8], at: usize) -> Option<i64> {
@@ -358,8 +365,26 @@ fn rule_day(y: i64, d: Date) -> i64 {
             // 1970-01-01 was a Thursday (4).
             let dow = (first + 4).rem_euclid(7);
             let mut day = first + (wd - dow).rem_euclid(7) + (w - 1) * 7;
-            let mdays = [31, if is_leap(y) { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-            let last = first + mdays.get(usize::try_from(m - 1).unwrap_or(0)).copied().unwrap_or(31) - 1;
+            let mdays = [
+                31,
+                if is_leap(y) { 29 } else { 28 },
+                31,
+                30,
+                31,
+                30,
+                31,
+                31,
+                30,
+                31,
+                30,
+                31,
+            ];
+            let last = first
+                + mdays
+                    .get(usize::try_from(m - 1).unwrap_or(0))
+                    .copied()
+                    .unwrap_or(31)
+                - 1;
             while day > last {
                 day -= 7;
             }
@@ -437,14 +462,20 @@ mod tests {
 
     #[test]
     fn posix_rules() {
-        let r = parse_rule(b"EST5EDT,M3.2.0,M11.1.0").expect("rule");
+        let Some(r) = parse_rule(b"EST5EDT,M3.2.0,M11.1.0") else {
+            unreachable!("rule")
+        };
         // 2024-07-01 12:00 UTC is EDT (-4h); 2024-01-01 is EST (-5h).
         assert_eq!(rule_offset(&r, 1_719_835_200), -4 * 3600);
         assert_eq!(rule_offset(&r, 1_704_110_400), -5 * 3600);
-        let r = parse_rule(b"<+0330>-3:30").expect("rule");
+        let Some(r) = parse_rule(b"<+0330>-3:30") else {
+            unreachable!("rule")
+        };
         assert_eq!(rule_offset(&r, 0), 12600);
         // Southern hemisphere (DST across the new year).
-        let r = parse_rule(b"AEST-10AEDT,M10.1.0,M4.1.0/3").expect("rule");
+        let Some(r) = parse_rule(b"AEST-10AEDT,M10.1.0,M4.1.0/3") else {
+            unreachable!("rule")
+        };
         assert_eq!(rule_offset(&r, 1_704_110_400), 11 * 3600);
         assert_eq!(rule_offset(&r, 1_719_835_200), 10 * 3600);
         assert!(parse_rule(b"X5").is_none());
@@ -460,7 +491,9 @@ mod tests {
         let Ok(d) = std::fs::read("/usr/share/zoneinfo/America/New_York") else {
             return;
         };
-        let z = parse_tzif(&d).expect("tzif");
+        let Some(z) = parse_tzif(&d) else {
+            unreachable!("tzif")
+        };
         assert_eq!(offset(&z, 1_719_835_200), -4 * 3600);
         assert_eq!(offset(&z, 1_704_110_400), -5 * 3600);
         // Beyond the table: the footer rule.

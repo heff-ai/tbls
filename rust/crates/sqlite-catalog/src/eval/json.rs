@@ -25,8 +25,8 @@ const JSONB_ARRAY: u8 = 11;
 const JSONB_OBJECT: u8 = 12;
 
 const JSONB_TYPE: [&str; 17] = [
-    "null", "true", "false", "integer", "integer", "real", "real", "text", "text", "text",
-    "text", "array", "object", "", "", "", "",
+    "null", "true", "false", "integer", "integer", "real", "real", "text", "text", "text", "text",
+    "array", "object", "", "", "", "",
 ];
 
 /// Where json_each/json_tree rows keep the subtype of their `value` column (after the ten
@@ -188,8 +188,8 @@ impl JStr {
                     b'u',
                     b'0',
                     b'0',
-                    H[usize::from(c >> 4)],
-                    H[usize::from(c & 0xf)],
+                    H.get(usize::from(c >> 4)).copied().unwrap_or(b'0'),
+                    H.get(usize::from(c & 0xf)).copied().unwrap_or(b'0'),
                 ]);
             }
         }
@@ -357,7 +357,10 @@ impl Parse {
             if i64::from(i) + 2 >= nb {
                 return (0, 0);
             }
-            ((u32::from(self.b(i + 1)) << 8) + u32::from(self.b(i + 2)), 3)
+            (
+                (u32::from(self.b(i + 1)) << 8) + u32::from(self.b(i + 2)),
+                3,
+            )
         } else if x == 14 {
             if i64::from(i) + 4 >= nb {
                 return (0, 0);
@@ -561,7 +564,9 @@ fn json5_whitespace(z: &[u8]) -> usize {
                         if c == b'\n' || c == b'\r' {
                             break;
                         }
-                        if c == 0xe2 && at(j + 1) == 0x80 && (at(j + 2) == 0xa8 || at(j + 2) == 0xa9)
+                        if c == 0xe2
+                            && at(j + 1) == 0x80
+                            && (at(j + 2) == 0xa8 || at(j + 2) == 0xa9)
                         {
                             j += 2;
                             break;
@@ -640,7 +645,11 @@ fn translate_text_to_blob(p: &mut Parse, mut i: u32) -> i64 {
         match c {
             b'{' => {
                 let i_this = p.n_blob();
-                p.append_node(JSONB_OBJECT, u64::from(p.json.len() as u32 - i.min(p.json.len() as u32)), None);
+                p.append_node(
+                    JSONB_OBJECT,
+                    u64::from(p.json.len() as u32 - i.min(p.json.len() as u32)),
+                    None,
+                );
                 p.i_depth += 1;
                 if p.i_depth > JSON_MAX_DEPTH {
                     p.i_err = i;
@@ -675,15 +684,20 @@ fn translate_text_to_blob(p: &mut Parse, mut i: u32) -> i64 {
                             let mut k = j + 1;
                             loop {
                                 let ok = (json_id2(p.zj(k))
-                                    && json5_whitespace(p.json.get(k as usize..).unwrap_or_default())
-                                        == 0)
+                                    && json5_whitespace(
+                                        p.json.get(k as usize..).unwrap_or_default(),
+                                    ) == 0)
                                     || (p.zj(k) == b'\\' && is4(p, k + 1, &mut op));
                                 if !ok {
                                     break;
                                 }
                                 k += 1;
                             }
-                            let key = p.json.get(j as usize..k as usize).unwrap_or_default().to_vec();
+                            let key = p
+                                .json
+                                .get(j as usize..k as usize)
+                                .unwrap_or_default()
+                                .to_vec();
                             p.append_node(op, u64::from(k - j), Some(&key));
                             p.has_nonstd = true;
                             x = i64::from(k);
@@ -773,7 +787,11 @@ fn translate_text_to_blob(p: &mut Parse, mut i: u32) -> i64 {
             }
             b'[' => {
                 let i_this = p.n_blob();
-                p.append_node(JSONB_ARRAY, u64::from(p.json.len() as u32 - i.min(p.json.len() as u32)), None);
+                p.append_node(
+                    JSONB_ARRAY,
+                    u64::from(p.json.len() as u32 - i.min(p.json.len() as u32)),
+                    None,
+                );
                 let i_start = p.n_blob();
                 p.i_depth += 1;
                 if p.i_depth > JSON_MAX_DEPTH {
@@ -858,7 +876,8 @@ fn translate_text_to_blob(p: &mut Parse, mut i: u32) -> i64 {
                         j += 1;
                         c = p.zj(j);
                         if matches!(c, b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't')
-                            || (c == b'u' && is_4hex(p.json.get(j as usize + 1..).unwrap_or_default()))
+                            || (c == b'u'
+                                && is_4hex(p.json.get(j as usize + 1..).unwrap_or_default()))
                         {
                             if opcode == JSONB_TEXT {
                                 opcode = JSONB_TEXTJ;
@@ -870,7 +889,8 @@ fn translate_text_to_blob(p: &mut Parse, mut i: u32) -> i64 {
                             || (c == 0xe2
                                 && p.zj(j + 1) == 0x80
                                 && (p.zj(j + 2) == 0xa8 || p.zj(j + 2) == 0xa9))
-                            || (c == b'x' && is_2hex(p.json.get(j as usize + 1..).unwrap_or_default()))
+                            || (c == b'x'
+                                && is_2hex(p.json.get(j as usize + 1..).unwrap_or_default()))
                         {
                             opcode = JSONB_TEXT5;
                             p.has_nonstd = true;
@@ -896,12 +916,18 @@ fn translate_text_to_blob(p: &mut Parse, mut i: u32) -> i64 {
                     }
                     j += 1;
                 }
-                let s = p.json.get(i as usize + 1..j as usize).unwrap_or_default().to_vec();
+                let s = p
+                    .json
+                    .get(i as usize + 1..j as usize)
+                    .unwrap_or_default()
+                    .to_vec();
                 p.append_node(opcode, u64::from(j - 1 - i), Some(&s));
                 return i64::from(j + 1);
             }
             b't' => {
-                if p.json.get(i as usize..).is_some_and(|z| z.starts_with(b"true"))
+                if p.json
+                    .get(i as usize..)
+                    .is_some_and(|z| z.starts_with(b"true"))
                     && !is_alnum(p.zj(i + 4))
                 {
                     p.blob.push(JSONB_TRUE);
@@ -911,7 +937,9 @@ fn translate_text_to_blob(p: &mut Parse, mut i: u32) -> i64 {
                 return -1;
             }
             b'f' => {
-                if p.json.get(i as usize..).is_some_and(|z| z.starts_with(b"false"))
+                if p.json
+                    .get(i as usize..)
+                    .is_some_and(|z| z.starts_with(b"false"))
                     && !is_alnum(p.zj(i + 5))
                 {
                     p.blob.push(JSONB_FALSE);
@@ -957,7 +985,9 @@ fn translate_text_to_blob(p: &mut Parse, mut i: u32) -> i64 {
             }
             _ => {
                 if c == b'n'
-                    && p.json.get(i as usize..).is_some_and(|z| z.starts_with(b"null"))
+                    && p.json
+                        .get(i as usize..)
+                        .is_some_and(|z| z.starts_with(b"null"))
                     && !is_alnum(p.zj(i + 4))
                 {
                     p.blob.push(JSONB_NULL);
@@ -1047,11 +1077,13 @@ fn parse_number(p: &mut Parse, mut i: u32) -> i64 {
                         } else {
                             p.append_node(JSONB_FLOAT, 5, Some(b"9e999"));
                         }
-                        let tail = if strnicmp(p.json.get(i as usize + 4..).unwrap_or_default(), b"inity") {
-                            9
-                        } else {
-                            4
-                        };
+                        let tail =
+                            if strnicmp(p.json.get(i as usize + 4..).unwrap_or_default(), b"inity")
+                            {
+                                9
+                            } else {
+                                4
+                            };
                         return i64::from(i + tail);
                     }
                     if p.zj(i + 1) == b'.' {
@@ -1065,7 +1097,8 @@ fn parse_number(p: &mut Parse, mut i: u32) -> i64 {
                     if p.zj(i + 2).is_ascii_digit() {
                         p.i_err = i + 1;
                         return -1;
-                    } else if (p.zj(i + 2) == b'x' || p.zj(i + 2) == b'X') && is_xdigit(p.zj(i + 3)) {
+                    } else if (p.zj(i + 2) == b'x' || p.zj(i + 2) == b'X') && is_xdigit(p.zj(i + 3))
+                    {
                         p.has_nonstd = true;
                         t |= 0x01;
                         let mut k = i + 4;
@@ -1142,7 +1175,11 @@ fn parse_number(p: &mut Parse, mut i: u32) -> i64 {
     if p.zj(i) == b'+' {
         i += 1;
     }
-    let s = p.json.get(i as usize..j as usize).unwrap_or_default().to_vec();
+    let s = p
+        .json
+        .get(i as usize..j as usize)
+        .unwrap_or_default()
+        .to_vec();
     p.append_node(JSONB_INT + t, u64::from(j - i), Some(&s));
     i64::from(j)
 }
@@ -1330,11 +1367,7 @@ fn validity_check(p: &Parse, i: u32, i_end: u32, depth: u32) -> u32 {
             while j < k {
                 let c = z(j);
                 if !is_ok(c) && c != b'\'' {
-                    if c == b'"' {
-                        if x == JSONB_TEXTJ {
-                            return j + 1;
-                        }
-                    } else if c <= 0x1f {
+                    if c == b'"' || c <= 0x1f {
                         if x == JSONB_TEXTJ {
                             return j + 1;
                         }
@@ -1353,8 +1386,9 @@ fn validity_check(p: &Parse, i: u32, i_end: u32, depth: u32) -> u32 {
                     } else if x != JSONB_TEXT5 {
                         return j + 1;
                     } else {
-                        let (cc, sz_c) =
-                            unescape_one_char(p.blob.get(j as usize..k as usize).unwrap_or_default());
+                        let (cc, sz_c) = unescape_one_char(
+                            p.blob.get(j as usize..k as usize).unwrap_or_default(),
+                        );
                         if cc == JSON_INVALID_CHAR {
                             return j + 1;
                         }
@@ -1440,7 +1474,10 @@ fn bytes_to_bypass(z: &[u8]) -> usize {
             }
             continue;
         }
-        if at(i + 1) == 0xe2 && i + 3 < n && at(i + 2) == 0x80 && (at(i + 3) == 0xa8 || at(i + 3) == 0xa9)
+        if at(i + 1) == 0xe2
+            && i + 3 < n
+            && at(i + 2) == 0x80
+            && (at(i + 3) == 0xa8 || at(i + 3) == 0xa9)
         {
             i += 4;
             continue;
@@ -1490,7 +1527,10 @@ fn unescape_one_char(z: &[u8]) -> (u32, usize) {
             if n < 4 {
                 return (JSON_INVALID_CHAR, n);
             }
-            ((u32::from(hex_to_int(at(2))) << 4) | u32::from(hex_to_int(at(3))), 4)
+            (
+                (u32::from(hex_to_int(at(2))) << 4) | u32::from(hex_to_int(at(3))),
+                4,
+            )
         }
         0xe2 | b'\r' | b'\n' => {
             let skip = bytes_to_bypass(z);
@@ -1568,7 +1608,7 @@ fn array_count(p: &Parse, root: u32) -> u32 {
 /// `jsonCreateEditSubstructure`.
 fn create_edit_substructure(p: &mut Parse, tail: &[u8]) -> (u32, Parse) {
     let mut ins = Parse::default();
-    if tail.first().is_none() {
+    if tail.is_empty() {
         ins.blob = p.ins.clone();
         return (0, ins);
     }
@@ -1925,7 +1965,7 @@ fn blob_to_text(p: &mut Parse, i: u32, out: &mut JStr) -> u32 {
             out.ch(b'"');
             while !z.is_empty() {
                 let mut k = 0;
-                while k < z.len() && (is_ok(z[k]) || z[k] == b'\'') {
+                while z.get(k).is_some_and(|&c| is_ok(c) || c == b'\'') {
                     k += 1;
                 }
                 if k > 0 {
@@ -1959,7 +1999,7 @@ fn blob_to_text(p: &mut Parse, i: u32, out: &mut JStr) -> u32 {
                             out.malformed = true;
                             z = z.get(z.len().min(2)..).unwrap_or_default();
                             skip2 = false;
-                            z = &z[z.len()..];
+                            z = &[];
                         } else {
                             out.raw(b"\\u00");
                             out.raw(z.get(2..4).unwrap_or_default());
@@ -1980,7 +2020,7 @@ fn blob_to_text(p: &mut Parse, i: u32, out: &mut JStr) -> u32 {
                         {
                             out.malformed = true;
                             skip2 = false;
-                            z = &z[z.len()..];
+                            z = &[];
                         } else {
                             z = z.get(2..).unwrap_or_default();
                         }
@@ -2141,7 +2181,10 @@ fn arg_is_jsonb(v: &V) -> Option<Parse> {
     if !((c & 0x0f) > JSONB_FALSE || sz == 0) {
         return None;
     }
-    if sz > 7 || (c != 0x7b && c != 0x5b && !c.is_ascii_digit()) || validity_check(&p, 0, p.n_blob(), 1) == 0 {
+    if sz > 7
+        || (c != 0x7b && c != 0x5b && !c.is_ascii_digit())
+        || validity_check(&p, 0, p.n_blob(), 1) == 0
+    {
         p.from_text = false;
         return Some(p);
     }
@@ -2451,7 +2494,9 @@ fn dec_or_hex_to_i64(z: &[u8]) -> (i32, i64) {
         }
         let mut k = i;
         while is_xdigit(at(k)) {
-            u = u.wrapping_mul(16).wrapping_add(u64::from(hex_to_int(at(k))));
+            u = u
+                .wrapping_mul(16)
+                .wrapping_add(u64::from(hex_to_int(at(k))));
             k += 1;
         }
         if k - i > 16 {
@@ -2490,7 +2535,7 @@ fn insert_into_blob(args: &[Arg], e_edit: u8, blob: bool) -> Result<Out, Error> 
     };
     let mut i = 1;
     while i + 1 < args.len() {
-        let pa = &args[i];
+        let Some(pa) = args.get(i) else { break };
         if pa.v.is_null() {
             i += 2;
             continue;
@@ -2499,7 +2544,8 @@ fn insert_into_blob(args: &[Arg], e_edit: u8, blob: bool) -> Result<Out, Error> 
         if path.first() != Some(&b'$') {
             return Err(bad_path_error(&path, 0));
         }
-        let ax = function_arg_to_blob(&args[i + 1])?;
+        let Some(val) = args.get(i + 1) else { break };
+        let ax = function_arg_to_blob(val)?;
         let rc;
         if path.len() == 1 {
             if e_edit == JEDIT_REPL || e_edit == JEDIT_SET {
@@ -2580,19 +2626,23 @@ pub fn scalar(name: &str, args: &[Arg]) -> Option<Result<Out, Error>> {
             }
             "json_object" | "jsonb_object" => {
                 if args.len() % 2 == 1 {
-                    return Err(runtime("json_object() requires an even number of arguments"));
+                    return Err(runtime(
+                        "json_object() requires an even number of arguments",
+                    ));
                 }
                 let mut s = JStr::default();
                 s.ch(b'{');
                 let mut k = 0;
                 while k + 1 < args.len() {
-                    let V::Text(label) = &args[k].v else {
+                    let Some(V::Text(label)) = args.get(k).map(|a| &a.v) else {
                         return Err(runtime("json_object() labels must be TEXT"));
                     };
                     s.separator();
                     s.string(label);
                     s.ch(b':');
-                    append_sql_value(&mut s, &args[k + 1]);
+                    if let Some(v) = args.get(k + 1) {
+                        append_sql_value(&mut s, v);
+                    }
                     k += 2;
                 }
                 s.ch(b'}');
@@ -2612,7 +2662,7 @@ pub fn scalar(name: &str, args: &[Arg]) -> Option<Result<Out, Error>> {
                 };
                 let mut i = 0;
                 if args.len() == 2 {
-                    let Some(path) = path_text(&args[1]) else {
+                    let Some(path) = args.get(1).and_then(path_text) else {
                         return Ok((V::Null, 0));
                     };
                     let sub: &[u8] = if path.first() == Some(&b'$') {
@@ -2696,7 +2746,7 @@ pub fn scalar(name: &str, args: &[Arg]) -> Option<Result<Out, Error>> {
                 };
                 let mut i = 0;
                 if args.len() == 2 {
-                    let Some(path) = path_text(&args[1]) else {
+                    let Some(path) = args.get(1).and_then(path_text) else {
                         return Ok((V::Null, 0));
                     };
                     if path.first() != Some(&b'$') {
@@ -2824,7 +2874,7 @@ fn extract(name: &str, args: &[Arg]) -> Result<Out, Error> {
     if args.len() < 2 {
         return Ok((V::Null, 0));
     }
-    let Some(mut p) = parse_func_arg(&args[0].v)? else {
+    let Some(mut p) = parse_func_arg(&args.first().map(|a| a.v.clone()).unwrap_or(V::Null))? else {
         return Ok((V::Null, 0));
     };
     let mut jx = JStr::default();
@@ -3091,7 +3141,9 @@ pub fn aggregate(name: &str, rows: &[Vec<Arg>]) -> Option<Result<Out, Error>> {
         }
         s.ch(if object { b'}' } else { b']' });
         if s.failed() {
-            return Err(runtime(s.err.clone().unwrap_or_else(|| "malformed JSON".into())));
+            return Err(runtime(
+                s.err.clone().unwrap_or_else(|| "malformed JSON".into()),
+            ));
         }
         if object && (has_at || s.buf.first() != Some(&b'{')) {
             let z = std::mem::take(&mut s.buf);
@@ -3381,7 +3433,12 @@ impl EachCursor {
                         let digits = self.path.get(j + 1..j + n).unwrap_or_default();
                         v = V::Int(atoi64(digits).1);
                     } else if self.path.get(j + 1) == Some(&b'"') {
-                        v = V::Text(self.path.get(j + 2..(j + n).saturating_sub(1)).unwrap_or_default().to_vec());
+                        v = V::Text(
+                            self.path
+                                .get(j + 2..(j + n).saturating_sub(1))
+                                .unwrap_or_default()
+                                .to_vec(),
+                        );
                     } else {
                         v = V::Text(self.path.get(j + 1..j + n).unwrap_or_default().to_vec());
                     }
@@ -3415,8 +3472,29 @@ impl EachCursor {
         self.path.truncate(base);
         let pl = self.path_length(p);
         let path = V::Text(self.path.get(..pl).unwrap_or_default().to_vec());
-        let root = V::Text(self.path.get(..self.n_root as usize).unwrap_or_default().to_vec());
-        let st = V::Int(if t >= JSONB_ARRAY { i64::from(JSON_SUBTYPE) } else { 0 });
-        Ok(vec![key, value, typ, atom, id, parent, fullkey, path, json_col.clone(), root, st])
+        let root = V::Text(
+            self.path
+                .get(..self.n_root as usize)
+                .unwrap_or_default()
+                .to_vec(),
+        );
+        let st = V::Int(if t >= JSONB_ARRAY {
+            i64::from(JSON_SUBTYPE)
+        } else {
+            0
+        });
+        Ok(vec![
+            key,
+            value,
+            typ,
+            atom,
+            id,
+            parent,
+            fullkey,
+            path,
+            json_col.clone(),
+            root,
+            st,
+        ])
     }
 }

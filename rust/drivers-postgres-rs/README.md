@@ -339,3 +339,10 @@ exposing the peer name).
 - `cargo run --example why -- '<pg:// url>'` prints what the port answers or why it declines.
 
 See `tests/fixtures/README.md` to regenerate the expectations.
+
+## Integration pass (wave 11, 2026-12-13)
+
+- lib/pq scans the key=value DSN by runes: a byte that is not UTF-8 (`%FF` in the URL) is
+  U+FFFD on the wire, as in Go (`pq: database "testdb\uFFFD" does not exist`). Test
+  `dsn_bytes_are_runes`.
+- `go_bytes_gate` no longer stops: the front door enables Go bytes for every command.

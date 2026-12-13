@@ -370,6 +370,7 @@ impl Builder {
                     c.unique = true;
                 }
                 cols.push(i32::try_from(last).map_err(|e| e.to_string())?);
+                descs.push(false);
                 colls.push(
                     self.tab
                         .cols

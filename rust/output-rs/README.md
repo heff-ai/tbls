@@ -178,3 +178,8 @@ User templates over such a schema run on Go's bytes (`crates/gotemplate` `parse_
 A user template Go cannot parse (`template.Must`) records `panic: <parse error>`; the nil
 `er.distance` and viewpoint-schema guards record a nil dereference. For `out` the front door
 prints what was written before (nothing for these sites) and the first line, exit 2.
+
+## Integration pass (wave 11, 2026-12-13)
+
+- `non_nil_slices` also reads the schema's own record (`Schema::non_nil_slices`, set by the
+  data source), so a driver's empty `Relations` is `[]*schema.Relation{}` in templates.

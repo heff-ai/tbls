@@ -213,9 +213,8 @@ fn compute_jd(p: &mut DateTime) {
     p.i_jd = ((f64::from(x1 + x2 + d + b) - 1524.5) * 86_400_000.0) as i64;
     p.valid_jd = true;
     if p.valid_hms {
-        p.i_jd += i64::from(p.h) * 3_600_000
-            + i64::from(p.m) * 60_000
-            + (p.s * 1000.0 + 0.5) as i64;
+        p.i_jd +=
+            i64::from(p.h) * 3_600_000 + i64::from(p.m) * 60_000 + (p.s * 1000.0 + 0.5) as i64;
         if p.tz != 0 {
             p.i_jd -= i64::from(p.tz) * 60_000;
             p.valid_ymd = false;
@@ -666,10 +665,22 @@ fn number_modifier(z0s: &[u8], p: &mut DateTime) -> bool {
             break;
         }
         if c == b'-' {
-            if n == 5 && get_digits(z.get(1..).unwrap_or_default(), &[(4, 0, 14712, 0)], &mut tmp) == 1 {
+            if n == 5
+                && get_digits(
+                    z.get(1..).unwrap_or_default(),
+                    &[(4, 0, 14712, 0)],
+                    &mut tmp,
+                ) == 1
+            {
                 break;
             }
-            if n == 6 && get_digits(z.get(1..).unwrap_or_default(), &[(5, 0, 14712, 0)], &mut tmp) == 1 {
+            if n == 6
+                && get_digits(
+                    z.get(1..).unwrap_or_default(),
+                    &[(5, 0, 14712, 0)],
+                    &mut tmp,
+                ) == 1
+            {
                 break;
             }
         }
@@ -735,8 +746,7 @@ fn number_modifier(z0s: &[u8], p: &mut DateTime) -> bool {
             return false;
         }
         let mut hm = [0i32; 2];
-        if is_space(at(z, 11)) && get_digits(z.get(12..).unwrap_or_default(), &F_HM, &mut hm) == 2
-        {
+        if is_space(at(z, 11)) && get_digits(z.get(12..).unwrap_or_default(), &F_HM, &mut hm) == 2 {
             z2 = z.get(12..).unwrap_or_default();
             n = 2;
         } else {
@@ -773,7 +783,7 @@ fn number_modifier(z0s: &[u8], p: &mut DateTime) -> bool {
     if !(3..=10).contains(&n) {
         return true;
     }
-    if at(z, n - 1).to_ascii_lowercase() == b's' {
+    if at(z, n - 1).eq_ignore_ascii_case(&b's') {
         n -= 1;
     }
     compute_jd(p);
@@ -784,7 +794,8 @@ fn number_modifier(z0s: &[u8], p: &mut DateTime) -> bool {
     for (i, &(name, limit, xform)) in XFORM.iter().enumerate() {
         let limit = f64::from(limit);
         if name.len() == n
-            && z.get(..n).is_some_and(|w| w.eq_ignore_ascii_case(name.as_bytes()))
+            && z.get(..n)
+                .is_some_and(|w| w.eq_ignore_ascii_case(name.as_bytes()))
             && r > -limit
             && r < limit
         {
@@ -967,7 +978,10 @@ fn strftime(eng: &Engine, argv: &[V]) -> V {
         j = i + 1;
         let cf = at(&fmt, i);
         match cf {
-            b'd' | b'e' => out.extend(fmt_int(if cf == b'd' { "%02d" } else { "%2d" }, i64::from(x.d))),
+            b'd' | b'e' => out.extend(fmt_int(
+                if cf == b'd' { "%02d" } else { "%2d" },
+                i64::from(x.d),
+            )),
             b'f' => {
                 let s = if x.s > 59.999 { 59.999 } else { x.s };
                 out.extend(fmt1("%06.3f", V::Real(s)));
@@ -990,7 +1004,10 @@ fn strftime(eng: &Engine, argv: &[V]) -> V {
                     out.extend(fmt_int("%04d", i64::from(y.y)));
                 }
             }
-            b'H' | b'k' => out.extend(fmt_int(if cf == b'H' { "%02d" } else { "%2d" }, i64::from(x.h))),
+            b'H' | b'k' => out.extend(fmt_int(
+                if cf == b'H' { "%02d" } else { "%2d" },
+                i64::from(x.h),
+            )),
             b'I' | b'l' => {
                 let mut h = x.h;
                 if h > 12 {
@@ -999,7 +1016,10 @@ fn strftime(eng: &Engine, argv: &[V]) -> V {
                 if h == 0 {
                     h = 12;
                 }
-                out.extend(fmt_int(if cf == b'I' { "%02d" } else { "%2d" }, i64::from(h)));
+                out.extend(fmt_int(
+                    if cf == b'I' { "%02d" } else { "%2d" },
+                    i64::from(h),
+                ));
             }
             b'j' => out.extend(fmt_int("%03d", days_after_jan01(&x) + 1)),
             b'J' => out.extend(fmt1("%.16g", V::Real(x.i_jd as f64 / 86_400_000.0))),

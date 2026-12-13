@@ -1,0 +1,47 @@
+{
+  "name": "backtick_index.db",
+  "tables": [
+    {
+      "name": "ok",
+      "type": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "v",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx`v",
+          "def": "CREATE INDEX \"idx`v\" ON ok (v)",
+          "table": "ok",
+          "columns": [
+            "v"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "id",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "ok",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "def": "CREATE TABLE ok (id INTEGER PRIMARY KEY, v TEXT)"
+    }
+  ],
+  "driver": {
+    "name": "sqlite",
+    "database_version": "3.54.1"
+  }
+}

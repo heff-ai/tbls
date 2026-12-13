@@ -156,3 +156,8 @@ texts and labels are Go's bytes; go-runewidth measures each invalid byte as one
 `utf8.RuneError` (`--adjust-table`); directory entries compared by `diff` are escaped the same
 way; the Mermaid ER block is carried through as bytes. Proof:
 `drivers-sqlite-rs/tests/probes/bytes_probe.py`.
+
+## Integration pass (wave 11, 2026-12-13)
+
+- A column relation whose table is a nil pointer in Go (Databricks FK of an unanalyzed table)
+  raises Go's nil dereference (D7) where `md.go` reads `r.Table.Name` / `r.ParentTable.Name`.

@@ -200,6 +200,11 @@ fn run_corpus(corpus: &str) -> Stats {
             // an internal error never equals an answer of SQLite.
             let got = got.map_err(|e| match e {
                 Error::Os { prefix, .. } => Error::Sqlite(prefix),
+                // The driver escapes names (ADR-029 point 1): a statement a backtick turns into
+                // something other than one PRAGMA never reaches the crate from the driver.
+                Error::Internal(m) if m.starts_with("statement other than PRAGMA") => {
+                    Error::Unsupported(m)
+                }
                 Error::Internal(m) => Error::Sqlite(format!("internal error: {m}")),
                 e => e,
             });

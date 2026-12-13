@@ -764,8 +764,8 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
                     if x >= 4 || (mag / 10) % 10 == 1 {
                         x = 0;
                     }
-                    digits.push(ORD[x * 2 + 1]);
-                    digits.push(ORD[x * 2]);
+                    digits.push(ORD.get(x * 2 + 1).copied().unwrap_or(b'h'));
+                    digits.push(ORD.get(x * 2).copied().unwrap_or(b't'));
                 }
                 if mag == 0 {
                     digits.push(b'0');
@@ -944,7 +944,7 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
                     if alt_on && ch <= 0x1f {
                         b.extend_from_slice(b"\\u00");
                         b.push(if ch >= 0x10 { b'1' } else { b'0' });
-                        b.push(HX[usize::from(ch & 0xf)]);
+                        b.push(HX.get(usize::from(ch & 0xf)).copied().unwrap_or(b'0'));
                         continue;
                     }
                     b.push(ch);
@@ -1001,17 +1001,19 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
                         const HX: &[u8; 16] = b"0123456789abcdef";
                         let mut i = 0i64;
                         while i < px {
-                            let Some(&ch) = esc.get(i as usize) else { break };
+                            let Some(&ch) = esc.get(i as usize) else {
+                                break;
+                            };
                             if ch <= 0x1f || ch == b'"' || ch == b'\\' {
                                 b.push(b'\\');
                                 if ch > 0x1f {
                                     b.push(ch);
                                 } else if (1u32 << ch) & 0x3700 != 0 {
-                                    b.push(b"btn?fr"[usize::from(ch - 8)]);
+                                    b.push(b"btn?fr".get(usize::from(ch - 8)).copied().unwrap_or(b'?'));
                                 } else {
                                     b.extend_from_slice(b"u00");
                                     b.push(HX[usize::from(ch >> 4)]);
-                                    b.push(HX[usize::from(ch & 0xf)]);
+                                    b.push(HX.get(usize::from(ch & 0xf)).copied().unwrap_or(b'0'));
                                 }
                             } else {
                                 b.push(ch);
@@ -1023,7 +1025,11 @@ pub(crate) fn printf(args: &[V]) -> Result<V, Error> {
                         }
                     }
                 }
-                let len = if f.altform2 { char_len(&b) as i64 } else { b.len() as i64 };
+                let len = if f.altform2 {
+                    char_len(&b) as i64
+                } else {
+                    b.len() as i64
+                };
                 if width > len {
                     let sp = (width - len) as usize;
                     if f.left || b.is_empty() {
@@ -1439,7 +1445,10 @@ pub fn scalar(
             let is_text = !(matches!(h, V::Blob(_)) && matches!(n, V::Blob(_)));
             // Two BLOBs compare bytes (sqlite3_value_blob); otherwise the UTF-8 text.
             let (hb, nb) = if is_text {
-                (h.as_text().unwrap_or_default(), n.as_text().unwrap_or_default())
+                (
+                    h.as_text().unwrap_or_default(),
+                    n.as_text().unwrap_or_default(),
+                )
             } else {
                 (h.as_bytes(), n.as_bytes())
             };
@@ -1673,7 +1682,10 @@ pub fn scalar(
             None => V::Null,
             Some(z) => {
                 let z = cstr(&z);
-                let z = if z.len() >= 7 && z.get(..7).is_some_and(|p| p.eq_ignore_ascii_case(b"SQLITE_")) {
+                let z = if z.len() >= 7
+                    && z.get(..7)
+                        .is_some_and(|p| p.eq_ignore_ascii_case(b"SQLITE_"))
+                {
                     z.get(7..).unwrap_or_default()
                 } else {
                     z
@@ -1683,19 +1695,25 @@ pub fn scalar(
                     let o = o.as_bytes();
                     o.len() >= n
                         && o.get(..n).is_some_and(|p| p.eq_ignore_ascii_case(z))
-                        && !o.get(n).is_some_and(|&c| c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80)
+                        && !o.get(n).is_some_and(|&c| {
+                            c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80
+                        })
                 })))
             }
         },
         "sqlite_compileoption_get" => {
             let n = arg(0).as_int() as i32;
-            match usize::try_from(n).ok().and_then(|n| crate::COMPILE_OPTIONS.get(n)) {
+            match usize::try_from(n)
+                .ok()
+                .and_then(|n| crate::COMPILE_OPTIONS.get(n))
+            {
                 Some(o) => V::text(*o),
                 None => V::Null,
             }
         }
         // go-sqlite3's user-authentication callbacks (no-ops returning 0; typed arguments).
-        "authenticate" | "auth_user_add" | "auth_user_change" | "auth_user_delete" | "auth_enabled" => {
+        "authenticate" | "auth_user_add" | "auth_user_change" | "auth_user_delete"
+        | "auth_enabled" => {
             let strings = match name {
                 "auth_enabled" => 0,
                 "auth_user_delete" => 1,
@@ -1713,7 +1731,10 @@ pub fn scalar(
             V::Int(0)
         }
         "fts3_tokenizer" => {
-            let z = arg(0).as_text().map(|t| cstr(&t).to_vec()).unwrap_or_default();
+            let z = arg(0)
+                .as_text()
+                .map(|t| cstr(&t).to_vec())
+                .unwrap_or_default();
             if a.len() == 2 {
                 return Err(runtime("fts3tokenize disabled"));
             }
@@ -1727,9 +1748,10 @@ pub fn scalar(
             V::Null
         }
         "rtreedepth" => match arg(0) {
-            V::Blob(b) if b.len() >= 2 => {
-                V::Int(i64::from(u16::from_be_bytes([b[0], b[1]])))
-            }
+            V::Blob(b) if b.len() >= 2 => V::Int(i64::from(u16::from_be_bytes([
+                b.first().copied().unwrap_or(0),
+                b.get(1).copied().unwrap_or(0),
+            ]))),
             _ => return Err(runtime("Invalid argument to rtreedepth()")),
         },
         "rtreenode" => {
@@ -1741,7 +1763,10 @@ pub fn scalar(
             if z.is_empty() || z.len() < 4 {
                 return Ok(V::Null);
             }
-            let ncell = usize::from(u16::from_be_bytes([z[2], z[3]]));
+            let ncell = usize::from(u16::from_be_bytes([
+                z.get(2).copied().unwrap_or(0),
+                z.get(3).copied().unwrap_or(0),
+            ]));
             let per = 8 + 8 * ndim as usize;
             if z.len() < 4 + ncell * per {
                 return Ok(V::Null);
@@ -1760,7 +1785,9 @@ pub fn scalar(
                     let mut f = [0u8; 4];
                     f.copy_from_slice(z.get(off + 8 + 4 * k..off + 12 + 4 * k).unwrap_or(&[0; 4]));
                     o.push(b' ');
-                    if let V::Text(t) = printf(&[V::text("%g"), V::Real(f64::from(f32::from_be_bytes(f)))])? {
+                    if let V::Text(t) =
+                        printf(&[V::text("%g"), V::Real(f64::from(f32::from_be_bytes(f)))])?
+                    {
                         o.extend(t);
                     }
                 }
@@ -1780,7 +1807,9 @@ pub fn scalar(
                     arg(1).as_text()
                 }
             };
-            let tab = tab.map(|t| crate::text::from_go_bytes(cstr(&t)).into_owned()).unwrap_or_default();
+            let tab = tab
+                .map(|t| crate::text::from_go_bytes(cstr(&t)).into_owned())
+                .unwrap_or_default();
             if eng.schema().find_table(&tab).is_none() {
                 return Err(runtime("SQL logic error"));
             }

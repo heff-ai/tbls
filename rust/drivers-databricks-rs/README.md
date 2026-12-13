@@ -422,3 +422,9 @@ Thrift columns (index out of range) are recorded panics too. (Compressed Arrow b
 without their length prefix and malformed LZ4/ZSTD frames were recorded as panics here at
 first; arrow-go's `Reader.next` recovers those, so they are errors now: see "Formerly
 declined".) Foreign-key relations of one table keep query order (D8).
+
+## Integration pass (wave 11, 2026-12-13)
+
+- A foreign key from or to a table that was not analyzed records Go's nil `Table` /
+  `ParentTable` (`NilElements::relation_tables`); outputs that dereference it (doc, diff,
+  `out -t xlsx`, ER) raise Go's nil-pointer crash (D7) instead of printing the placeholder.

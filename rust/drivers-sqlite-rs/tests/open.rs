@@ -49,7 +49,7 @@ fn open_differential_replay() {
     let base = std::env::temp_dir().join(format!("drivers-sqlite-rs-open-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     let mut bad = Vec::new();
-    let (mut same, mut declined, mut newly) = (0, 0, 0);
+    let (mut same, mut declined, mut newly, mut escaped) = (0, 0, 0, 0);
     // ADR-018: text that is not UTF-8 is answered as Go's bytes (the `out`/`doc` commands).
     schema_rs::gostr::allow_go_bytes(true);
     for (n, line) in text.lines().enumerate() {
@@ -104,16 +104,34 @@ fn open_differential_replay() {
             Err(Error::Go(m)) => {
                 // The recorded texts are JSON: U+FFFD for each byte that is not UTF-8.
                 let m = lossy(&m).replace(d, "{d}");
+                let go_err = case["go"]["error"].as_str().unwrap_or("");
+                let tokenizer = |e: &str| {
+                    e.ends_with("syntax error")
+                        || e == "incomplete input"
+                        || e.starts_with("unrecognized token")
+                };
                 if case["go"]["error"].as_str() == Some(m.as_str()) {
                     same += 1;
+                } else if tokenizer(go_err) && tokenizer(&m) && dir_has_backtick(&dir) {
+                    // ADR-029 point 1: a name holding a backtick and a NUL fails in both (the
+                    // NUL still ends the SQL SQLite sees), with the tokenizer error of the
+                    // escaped text instead of the spliced one.
+                    escaped += 1;
                 } else {
                     bad.push(format!("{n} {dsn}: error {m:?}, Go {}", case["go"]));
                 }
             }
             Ok(s) => {
-                let h = fnv1a64(&s.to_json_output(false));
+                let json = s.to_json_output(false);
+                let h = fnv1a64(&json);
+                let go_err = case["go"]["error"].as_str().unwrap_or("");
                 if case["go"]["json_fnv"].as_str() == Some(h.as_str()) {
                     same += 1;
+                } else if go_err.ends_with("syntax error") && json.contains(&b'`') {
+                    // ADR-029 point 1 (approved): Go splices a name holding a backtick into its
+                    // PRAGMA unescaped and fails on the broken SQL; the name is escaped here and
+                    // the real schema is read.
+                    escaped += 1;
                 } else {
                     bad.push(format!("{n} {dsn}: JSON {h}, Go {}", case["go"]));
                 }
@@ -123,7 +141,7 @@ fn open_differential_replay() {
     }
     let _ = fs::remove_dir_all(&base);
     eprintln!(
-        "open replay: {same} identical, {newly} declined when recorded and identical now, {declined} declined"
+        "open replay: {same} identical, {newly} declined when recorded and identical now, {declined} declined, {escaped} backtick names read (ADR-029)"
     );
     assert!(
         bad.is_empty(),
@@ -132,4 +150,14 @@ fn open_differential_replay() {
         bad.join("\n")
     );
     assert!(same > 0);
+}
+
+/// Whether a file of the case holds a backtick (a table or index name with one).
+fn dir_has_backtick(dir: &std::path::Path) -> bool {
+    fs::read_dir(dir)
+        .map(|it| {
+            it.filter_map(Result::ok)
+                .any(|e| fs::read(e.path()).is_ok_and(|b| b.contains(&b'`')))
+        })
+        .unwrap_or(false)
 }

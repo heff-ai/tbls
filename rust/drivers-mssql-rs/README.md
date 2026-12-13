@@ -300,3 +300,9 @@ Duplicate connection-string keys (`splitConnectionStringURL`) are checked in URL
 of Go's random map orders (ADR-026; front-door probe in `rust/cmd-rs/tests/probes/
 crash_order.py`). The empty peer-certificate guard of `VerifyConnection` is a recorded crash
 (ADR-024; crypto/tls rejects an empty chain first).
+
+## Integration pass (wave 11, 2026-12-13)
+
+- DSN parts holding bytes that are not UTF-8 are encoded as go-mssqldb does
+  (`utf16.Encode([]rune(s))`: one U+FFFD per invalid byte) in the login packet, NTLM and RPC
+  strings (`tds::go_utf16`). Test `ucs2_of_go_bytes`; `ms://.../testdb%FF` identical to Go.

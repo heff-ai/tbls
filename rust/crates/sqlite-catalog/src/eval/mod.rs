@@ -114,6 +114,10 @@ pub struct Rows {
     pub alts: Vec<Vec<usize>>,
 }
 
+/// A recursive CTE's ORDER BY: the result columns it sorts by and their (collation, DESC,
+/// NULLS FIRST).
+type QueueOrder = (Vec<usize>, Vec<(Coll, bool, bool)>);
+
 /// The truth of `x >= a` and `x <= b` of a BETWEEN.
 type BetweenParts = (Option<bool>, Option<bool>);
 
@@ -195,7 +199,9 @@ impl RCheck {
             .find(|(id, _)| *id == key)
             .map(|(_, v)| v.get(1).map(V::as_int).unwrap_or(0));
         match found {
-            None => self.msg(format!("Mapping ({key} -> {val}) missing from {name} table")),
+            None => self.msg(format!(
+                "Mapping ({key} -> {val}) missing from {name} table"
+            )),
             Some(ii) if ii != val => self.msg(format!(
                 "Found ({key} -> {ii}) in {name} table, expected ({key} -> {val})"
             )),
@@ -221,13 +227,19 @@ impl RCheck {
         }
         let mut depth = depth_in;
         if parent.is_none() {
-            depth = i64::from(u16::from_be_bytes([data[0], data[1]]));
+            depth = i64::from(u16::from_be_bytes([
+                data.first().copied().unwrap_or(0),
+                data.get(1).copied().unwrap_or(0),
+            ]));
             if depth > 40 {
                 self.msg(format!("Rtree depth out of range ({depth})"));
                 return Ok(());
             }
         }
-        let n_cell = usize::from(u16::from_be_bytes([data[2], data[3]]));
+        let n_cell = usize::from(u16::from_be_bytes([
+            data.get(2).copied().unwrap_or(0),
+            data.get(3).copied().unwrap_or(0),
+        ]));
         let per = 8 + self.n_dim * 8;
         if 4 + n_cell * per > data.len() {
             self.msg(format!(
@@ -1146,9 +1158,14 @@ impl<'a> Engine<'a> {
                 let Some(&ci) = hidden.get(k) else { break };
                 let Some(text) = v.as_text() else { continue };
                 let end = text.iter().position(|&b| b == 0).unwrap_or(text.len());
-                let s = crate::text::from_go_bytes(text.get(..end).unwrap_or_default())
-                    .into_owned();
-                match t.cols.get(ci).map(|c| c.name.to_ascii_lowercase()).as_deref() {
+                let s =
+                    crate::text::from_go_bytes(text.get(..end).unwrap_or_default()).into_owned();
+                match t
+                    .cols
+                    .get(ci)
+                    .map(|c| c.name.to_ascii_lowercase())
+                    .as_deref()
+                {
                     Some("arg") => arg = Some(s),
                     _ => schema = Some(s),
                 }
@@ -1163,7 +1180,12 @@ impl<'a> Engine<'a> {
                 let mut row: Vec<V> = r.iter().take(n_res).map(V::from_value).collect();
                 row.resize(n_res, V::Null);
                 for &ci in &hidden {
-                    let v = match t.cols.get(ci).map(|c| c.name.to_ascii_lowercase()).as_deref() {
+                    let v = match t
+                        .cols
+                        .get(ci)
+                        .map(|c| c.name.to_ascii_lowercase())
+                        .as_deref()
+                    {
                         Some("arg") => arg.as_deref(),
                         _ => schema.as_deref(),
                     };
@@ -1216,7 +1238,8 @@ impl<'a> Engine<'a> {
             "fts3tokenize" => Err(runtime("SQL logic error")),
             "fts4aux" => self.fts4aux_rows(t, args),
             "fts5vocab" => self.fts5vocab_rows(t, args),
-            _ => Err(runtime(format!("no such module: {module}"))),        }
+            _ => Err(runtime(format!("no such module: {module}"))),
+        }
     }
 
     /// fts4aux rows (the terms of an fts3/fts4 index with their document and occurrence
@@ -1274,7 +1297,9 @@ impl<'a> Engine<'a> {
                     if let Some(slot) = row.get_mut(i) {
                         *slot = V::Int(rowid);
                     }
-                } else if lang.as_deref().is_some_and(|l| crate::schema::stricmp(&c.name, l))
+                } else if lang
+                    .as_deref()
+                    .is_some_and(|l| crate::schema::stricmp(&c.name, l))
                     && let Some(slot) = row.get_mut(i)
                 {
                     *slot = langid.clone();
@@ -1304,7 +1329,11 @@ impl<'a> Engine<'a> {
                     let rows = self.src.query_sql(&sql)?;
                     let mut out = Vec::new();
                     for r in rows {
-                        let rowid = r.first().map(V::from_value).map(|v| v.as_int()).unwrap_or(0);
+                        let rowid = r
+                            .first()
+                            .map(V::from_value)
+                            .map(|v| v.as_int())
+                            .unwrap_or(0);
                         let v: Vec<V> = r.iter().skip(1).map(V::from_value).collect();
                         out.push(make(rowid, v, V::Int(0)));
                     }
@@ -1367,7 +1396,11 @@ impl<'a> Engine<'a> {
         let nodes = self.ordinary_rows(nt)?;
         let corrupt = || runtime("database disk image is malformed");
         let node = |id: i64| -> Result<Vec<u8>, Error> {
-            match nodes.iter().find(|(n, _)| *n == id).map(|(_, r)| r.get(1).cloned()) {
+            match nodes
+                .iter()
+                .find(|(n, _)| *n == id)
+                .map(|(_, r)| r.get(1).cloned())
+            {
                 Some(Some(V::Blob(b))) => Ok(b),
                 Some(Some(V::Null)) | Some(None) => Ok(Vec::new()),
                 Some(Some(v)) => Ok(v.as_bytes()),
@@ -1404,12 +1437,15 @@ impl<'a> Engine<'a> {
         }
         let mut s_point: Option<Pt> = None;
         let mut heap: Vec<Pt> = Vec::new();
+        fn lv(heap: &[Pt], i: usize) -> usize {
+            heap.get(i).map(|p| p.level).unwrap_or(usize::MAX)
+        }
         fn enqueue(heap: &mut Vec<Pt>, p: Pt) -> usize {
             heap.push(p);
             let mut i = heap.len() - 1;
             while i > 0 {
                 let j = (i - 1) / 2;
-                if heap[i].level >= heap[j].level {
+                if lv(heap, i) >= lv(heap, j) {
                     break;
                 }
                 heap.swap(i, j);
@@ -1449,14 +1485,14 @@ impl<'a> Engine<'a> {
                     break;
                 }
                 let k = j + 1;
-                if k < n && heap[k].level < heap[j].level {
-                    if heap[k].level < heap[i].level {
+                if k < n && lv(heap, k) < lv(heap, j) {
+                    if lv(heap, k) < lv(heap, i) {
                         heap.swap(i, k);
                         i = k;
                     } else {
                         break;
                     }
-                } else if heap[j].level < heap[i].level {
+                } else if lv(heap, j) < lv(heap, i) {
                     heap.swap(i, j);
                     i = j;
                 } else {
@@ -1470,14 +1506,19 @@ impl<'a> Engine<'a> {
                 None => heap.first_mut(),
             }
         }
-        new_point(&mut s_point, &mut heap, Pt { level: depth + 1, id: 1, icell: 0 });
+        new_point(
+            &mut s_point,
+            &mut heap,
+            Pt {
+                level: depth + 1,
+                id: 1,
+                icell: 0,
+            },
+        );
         let mut out = Vec::new();
         loop {
             // rtreeStepToLeaf
-            loop {
-                let Some(mut p) = s_point.or_else(|| heap.first().copied()) else {
-                    break;
-                };
+            while let Some(mut p) = s_point.or_else(|| heap.first().copied()) {
                 if p.level == 0 {
                     break;
                 }
@@ -1498,9 +1539,17 @@ impl<'a> Engine<'a> {
                     let x = if level > 0 {
                         let mut b = [0u8; 8];
                         b.copy_from_slice(data.get(off..off + 8).unwrap_or(&[0; 8]));
-                        Pt { level, id: i64::from_be_bytes(b), icell: 0 }
+                        Pt {
+                            level,
+                            id: i64::from_be_bytes(b),
+                            icell: 0,
+                        }
                     } else {
-                        Pt { level, id: p.id, icell: p.icell - 1 }
+                        Pt {
+                            level,
+                            id: p.id,
+                            icell: p.icell - 1,
+                        }
                     };
                     if level > 0 && heap.iter().any(|q| q.id == x.id) {
                         return Err(corrupt());
@@ -1542,9 +1591,16 @@ impl<'a> Engine<'a> {
                 });
             }
             if let Some(aux) = &aux {
-                let a = aux.iter().find(|(id, _)| *id == rowid).map(|(_, r)| r.clone());
+                let a = aux
+                    .iter()
+                    .find(|(id, _)| *id == rowid)
+                    .map(|(_, r)| r.clone());
                 for k in 0..n_aux {
-                    row.push(a.as_ref().and_then(|r| r.get(2 + k).cloned()).unwrap_or(V::Null));
+                    row.push(
+                        a.as_ref()
+                            .and_then(|r| r.get(2 + k).cloned())
+                            .unwrap_or(V::Null),
+                    );
                 }
             }
             row.resize(ncol, V::Null);
@@ -1572,7 +1628,8 @@ impl<'a> Engine<'a> {
         // `SELECT * FROM T`'s column count (an rtree declares one column per argument).
         let n_cols = match &t.kind {
             TabKind::Virtual { module, args }
-                if module.eq_ignore_ascii_case("rtree") || module.eq_ignore_ascii_case("rtree_i32") =>
+                if module.eq_ignore_ascii_case("rtree")
+                    || module.eq_ignore_ascii_case("rtree_i32") =>
             {
                 args.len()
             }
@@ -1618,14 +1675,19 @@ impl<'a> Engine<'a> {
             }
             n_err += 1;
         };
-        for (suffix, rows, expect) in [("_rowid", &rowids, n_leaf), ("_parent", &parents, n_nonleaf)] {
+        for (suffix, rows, expect) in [
+            ("_rowid", &rowids, n_leaf),
+            ("_parent", &parents, n_nonleaf),
+        ] {
             let Some(rows) = rows else {
                 return Err(runtime("SQL logic error"));
             };
             let actual = rows.len() as i64;
             if actual != expect {
                 msg(
-                    format!("Wrong number of entries in %{suffix} table - expected {expect}, actual {actual}"),
+                    format!(
+                        "Wrong number of entries in %{suffix} table - expected {expect}, actual {actual}"
+                    ),
                     &mut report,
                 );
             }
@@ -1695,7 +1757,11 @@ impl<'a> Engine<'a> {
                 let rows = self.src.query_sql(&sql)?;
                 let mut out = Vec::new();
                 for r in rows {
-                    let rowid = r.first().map(V::from_value).map(|v| v.as_int()).unwrap_or(0);
+                    let rowid = r
+                        .first()
+                        .map(V::from_value)
+                        .map(|v| v.as_int())
+                        .unwrap_or(0);
                     let mut row = vec![V::Null; t.cols.len()];
                     for (k, &i) in user.iter().enumerate() {
                         if let Some(slot) = row.get_mut(i) {
@@ -1785,7 +1851,7 @@ impl<'a> Engine<'a> {
         };
         // With ORDER BY the queue is a priority queue: the smallest row by the ORDER BY terms
         // (then the insertion sequence: OP_Sequence) is taken next.
-        let order: Option<(Vec<usize>, Vec<(Coll, bool, bool)>)> = s.order_by.as_ref().map(|ob| {
+        let order: Option<QueueOrder> = s.order_by.as_ref().map(|ob| {
             let idx = ob
                 .iter()
                 .map(|t| usize::from(t.order_by_col).saturating_sub(1))
@@ -1808,7 +1874,9 @@ impl<'a> Engine<'a> {
                 None => queue.pop_front(),
                 Some((idx, specs)) => {
                     let key = |r: &Vec<V>| -> Vec<V> {
-                        idx.iter().map(|&i| r.get(i).cloned().unwrap_or(V::Null)).collect()
+                        idx.iter()
+                            .map(|&i| r.get(i).cloned().unwrap_or(V::Null))
+                            .collect()
                     };
                     let mut best: Option<(usize, Vec<V>)> = None;
                     for (k, r) in queue.iter().enumerate() {
@@ -2596,7 +2664,9 @@ impl<'a> Engine<'a> {
                     .unwrap_or(V::Null));
             }
         }
-        Err(internal(format!("a column of cursor {cursor} out of scope")))
+        Err(internal(format!(
+            "a column of cursor {cursor} out of scope"
+        )))
     }
 
     /// Evaluate an expression (and leave its subtype in `self.subtype`: function results and
@@ -2630,7 +2700,9 @@ impl<'a> Engine<'a> {
             tk::TRUEFALSE => Ok(V::Int(i64::from(e.token.eq_ignore_ascii_case("true")))),
             tk::COLUMN => {
                 let Some(c) = e.col else {
-                    return Err(Error::Internal("query evaluation: an unresolved column".into()));
+                    return Err(Error::Internal(
+                        "query evaluation: an unresolved column".into(),
+                    ));
                 };
                 let v = self.lookup(cx, c.cursor, c.icol)?;
                 // json_each/json_tree rows carry the subtype of their `value` column after
@@ -2793,8 +2865,12 @@ impl<'a> Engine<'a> {
                 };
                 if x.op == tk::VECTOR || is_vector_select(x) {
                     // `x BETWEEN a AND b` is `x>=a AND x<=b` over row values.
-                    let ge = self.vector_compare(&Expr::new(tk::GE, ""), x, a, cx)?.truth();
-                    let le = self.vector_compare(&Expr::new(tk::LE, ""), x, b, cx)?.truth();
+                    let ge = self
+                        .vector_compare(&Expr::new(tk::GE, ""), x, a, cx)?
+                        .truth();
+                    let le = self
+                        .vector_compare(&Expr::new(tk::LE, ""), x, b, cx)?
+                        .truth();
                     return Ok(match and_or(true, ge, le) {
                         None => V::Null,
                         Some(v) => V::Int(i64::from(v)),
@@ -2977,8 +3053,12 @@ impl<'a> Engine<'a> {
             return Ok(None);
         };
         if x.op == tk::VECTOR || is_vector_select(x) {
-            let ge = self.vector_compare(&Expr::new(tk::GE, ""), x, a, cx)?.truth();
-            let le = self.vector_compare(&Expr::new(tk::LE, ""), x, b, cx)?.truth();
+            let ge = self
+                .vector_compare(&Expr::new(tk::GE, ""), x, a, cx)?
+                .truth();
+            let le = self
+                .vector_compare(&Expr::new(tk::LE, ""), x, b, cx)?
+                .truth();
             return Ok(Some((ge, le)));
         }
         let xv = self.expr(x, cx)?;
@@ -3375,7 +3455,8 @@ impl<'a> Engine<'a> {
             .find_map(|a| self.expr_coll(a))
             .map(|c| Coll::from_name(Some(&c)))
             .unwrap_or(Coll::Binary);
-        let mut argrows: Vec<(Vec<V>, Vec<u8>)> = rows.into_iter().map(|(_, a, s)| (a, s)).collect();
+        let mut argrows: Vec<(Vec<V>, Vec<u8>)> =
+            rows.into_iter().map(|(_, a, s)| (a, s)).collect();
         if e.has(ep::DISTINCT) {
             let mut kept: Vec<(Vec<V>, Vec<u8>)> = Vec::new();
             for a in argrows {

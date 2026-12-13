@@ -80,3 +80,14 @@ always passes it) is an internal error, never Go.
 - `aws_*` parameters: the first in the URL is set; colliding SQL Server keys are walked in URL
   order (`neturl::query_key_order`), one of Go's random orders (ADR-026). DSN corpus: 0
   mismatches, 94 fewer declines (`tests/fixtures/dsn_unsupported.txt`).
+
+## Integration pass (wave 11, 2026-12-13)
+
+- `sq:` paths holding bytes that are not UTF-8 are handed to drivers-sqlite-rs as escapes
+  (no stop); a `tbls-driver-*` match in a non-UTF-8 `PATH` directory is `Analysis::ExtDriver`
+  with Go's bytes (cmd-rs runs it; ErrDot for a relative match as for UTF-8 paths). Tests
+  `percent_decoded_bytes_in_driver_dsns`, `ext_driver_in_a_non_utf8_directory`.
+- The MySQL `dsn.tls` registration missing (only library callers of `analyze`) is a Go-shaped
+  internal error, never a fallback. `neturl::unescape_utf8`'s `Unsupported` is a signal its
+  callers consume (drivers-sqlite-rs turns it into Go's bytes); snowflake now uses the
+  byte-preserving `query_unescape_go`.

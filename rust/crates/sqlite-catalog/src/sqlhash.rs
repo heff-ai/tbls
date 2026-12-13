@@ -19,7 +19,11 @@ pub fn order<'a>(keys: &[&'a str]) -> Vec<&'a str> {
     let mut list: Vec<&'a str> = Vec::new();
     // (count, chain head) per bucket.
     let mut ht: Vec<(u32, Option<&'a str>)> = Vec::new();
-    fn insert<'a>(list: &mut Vec<&'a str>, bucket: Option<&mut (u32, Option<&'a str>)>, k: &'a str) {
+    fn insert<'a>(
+        list: &mut Vec<&'a str>,
+        bucket: Option<&mut (u32, Option<&'a str>)>,
+        k: &'a str,
+    ) {
         let mut head = None;
         if let Some(b) = bucket {
             head = if b.0 > 0 { b.1 } else { None };
@@ -51,7 +55,11 @@ pub fn order<'a>(keys: &[&'a str]) -> Vec<&'a str> {
             }
         }
         let n = ht.len();
-        let b = if n > 0 { Some((str_hash(k) as usize) % n) } else { None };
+        let b = if n > 0 {
+            Some((str_hash(k) as usize) % n)
+        } else {
+            None
+        };
         insert(&mut list, b.and_then(|b| ht.get_mut(b)), k);
     }
     list

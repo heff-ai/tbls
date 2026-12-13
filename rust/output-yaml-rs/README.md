@@ -90,3 +90,8 @@ quoting of the escapes after encoding). `out -t yaml`: a scalar outside a `Marsh
 that goccy quotes is `strconv.Quote` of the bytes (`\xNN`), one it does not quote keeps the
 bytes (`lib::tests::bytes_outside_marshal_values_are_quoted_like_go`). Proof: `drivers-sqlite-rs/tests/probes/bytes_probe.py`,
 `bytes_adversarial.py`, `bytes_fuzz.py`; `tests/go_bytes.rs`.
+
+## Integration pass (wave 11, 2026-12-13)
+
+- `output_schema` writes the scalars goccy leaves unquoted with Go's bytes when the schema
+  holds them (`holds_go_bytes`), e.g. a SQLite schema name from `sq:/dir/a%FF.db`.
