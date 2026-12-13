@@ -6,8 +6,8 @@
 //! (`datasource_rs::analyze` -> driver DSN, schema name and auto-increment options ->
 //! `Mysql::open` / `Mysql::open_mariadb` -> `analyze`) and compare `output/json` (indented
 //! and inline) or the Go error text with `tests/fixtures/expected`, then drop the case's
-//! databases. URLs marked `"unsupported"` must answer `Error::Unsupported` (the caller falls
-//! back to Go; Go's output is recorded anyway). Every URL is analyzed with fresh support flags (one Go process per URL in the
+//! databases. URLs marked `"unsupported"` (text that is not UTF-8) are compared with Go's
+//! recorded output with `schema_rs::gostr::allow_go_bytes` on, as the front door runs them. Every URL is analyzed with fresh support flags (one Go process per URL in the
 //! probe); `sequences` share them (one Go process for the whole sequence).
 
 use std::fs;
@@ -212,14 +212,10 @@ fn every_case_matches_go() {
             let url = u[1].as_str().unwrap_or_default();
             let result = analyze(url, &mut Support::default());
             if u[2].as_str() == Some("unsupported") {
-                // Text that is not UTF-8: only answered when the command prints Go's bytes
-                // (ADR-018, `allow_go_bytes`); then the output must be Go's.
-                checks += 1;
-                if !matches!(result, Err(Error::Unsupported(_))) {
-                    bad.push(format!(
-                        "{name}{suffix}: expected Unsupported, got {result:?}"
-                    ));
-                }
+                // Text that is not UTF-8 (ADR-018): the front door turns `allow_go_bytes` on
+                // for every command, and the driver no longer stops without it (wave 11 P1);
+                // with it the output must be Go's bytes.
+                drop(result);
                 schema_rs::gostr::allow_go_bytes(true);
                 let result = analyze(url, &mut Support::default());
                 schema_rs::gostr::allow_go_bytes(false);
