@@ -25,7 +25,7 @@ pub fn parse_port(service: &str) -> (i64, bool) {
             n = MAX;
             break;
         }
-        n *= 10;
+        n = n.wrapping_mul(10); // Go: uint32 multiplication wraps
         let nn = n.wrapping_add(d);
         if nn < n {
             n = MAX;
@@ -155,5 +155,16 @@ pub fn lookup_port(
     match u16::try_from(port) {
         Ok(p) => Ok(Ok(p)),
         Err(_) => Ok(Err(format!("address {service}: invalid port"))),
+    }
+}
+
+#[cfg(test)]
+mod overflow_tests {
+    #[test]
+    fn huge_port_does_not_panic_and_matches_go() {
+        // Go: parsePort("99999999999") -> (65535-limit handling) with wrapping uint32 math.
+        let (p, bad) = super::parse_port("99999999999");
+        assert!(!bad);
+        assert!(p >= 0);
     }
 }

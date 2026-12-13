@@ -59,10 +59,14 @@ OUT_FORMATS = ["json", "yaml", "md", "dot", "plantuml", "mermaid", "config"]
 cases = []
 
 
-def add(name, args, env=None):
+def add(name, args, env=None, files=None, remove=None):
     c = {"name": name, "args": args}
     if env:
         c["env"] = env
+    if files:
+        c["files"] = files
+    if remove:
+        c["remove"] = remove
     cases.append(c)
 
 
@@ -142,6 +146,69 @@ add("out-when-bad-expr", ["out", SQ, "--when", "(("])
 add("root-when-false", ["--when", "false", "doc"])
 add("root-no-args", [])
 add("root-unknown-command", ["nosuchcommand"])
+
+# --- Wave 12 (D14, D15): obligation inputs, `--flag=value` routing, wave 6 inputs ---
+# The reviewed group-B inputs (and the D15 xlsx cases) of the obligation review.
+import os as _os
+_here = _os.path.dirname(_os.path.abspath(__file__))
+with open(_os.path.join(_here, "..", "research", "obligations-proposed-inputs.jsonl")) as _f:
+    for _line in _f:
+        if _line.strip():
+            cases.append(json.loads(_line))
+
+# `--flag=value` and `-f=value` spellings (pflag; rust/research/fallback-audit.md item 1).
+add("route-eq-out-format", ["out", SQ, "--format=mermaid"])
+add("route-eq-out-dsn-short-t", ["out", "--dsn=" + SQ, "-t=plantuml"])
+add("route-eq-out-table-distance", ["out", SQ, "-t", "json", "--table=posts", "--distance=1"])
+add("route-eq-out-include-exclude", ["out", SQ, "-t", "dot", "--include=user*,posts", "--exclude=user_options"])
+add("route-eq-out-label", ["out", SQ, "-c=testdata/test_tbls.yml", "--label=green", "-t", "json"])
+add("route-eq-out-config-out", ["out", SQ, "--config=testdata/test_tbls.yml", "-t", "md", "--out=README.eq.md"])
+add("route-eq-out-short-o", ["out", SQ, "-t", "yaml", "-o=schema.eq.yml"])
+add("route-eq-out-sort-when", ["out", SQ, "--sort=true", "--when=true", "-t", "json"])
+add("route-eq-out-when-false", ["out", SQ, "--when=false"])
+add("route-eq-out-viewpoint", ["out", SQ, "-c", "testdata/test_tbls.yml", "--viewpoint=0", "-t", "md"])
+add("route-eq-doc-flags", ["doc", "--dsn=" + SQ, "-c", "testdata/test_tbls.yml", "--force=true", "--er-format=mermaid", "--adjust-table=true", "--base-url=https://example.com/b", "case/doc"])
+add("route-eq-doc-short-bools", ["doc", SQ, "-c=testdata/test_tbls.yml", "-f=true", "-j=true", "--without-er=true", "--rm-dist=false", "case/doc2"])
+add("route-eq-doc-table", ["doc", SQ, "-c", "testdata/test_tbls.yml", "--table=posts", "--er-format=mermaid", "case/doc3"])
+add("route-eq-ls-long", ["ls", "--dsn=" + SQ, "-c=testdata/test_tbls.yml", "--long=true", "--table=users", "--distance=1"])
+add("route-eq-ls-include-label", ["ls", "--dsn=" + SQ, "-c", "testdata/test_tbls.yml", "--include=post*", "--exclude=post_comments", "--label=green"])
+add("route-eq-coverage-format", ["coverage", "--dsn=" + SQ, "-c=testdata/test_tbls.yml", "--format=json"])
+add("route-eq-coverage-short-t", ["coverage", SQ, "-t=json", "--when=true"])
+add("route-eq-lint-dsn-config", ["lint", "--dsn=" + SQ, "--config=testdata/test_tbls.yml"])
+add("route-eq-diff-flags", ["diff", SQ, "-c=testdata/test_tbls.yml", "--er-format=svg", "--sort=false", "sample/sqlite"])
+add("route-eq-diff-adjust", ["diff", SQ, "--config=testdata/test_tbls.yml", "--adjust-table=true", "sample/sqlite"])
+add("route-eq-completion-out", ["completion", "zsh", "--out=completion.eq.zsh"])
+add("route-eq-completion-short-o", ["completion", "fish", "-o=completion.eq.fish"])
+add("route-eq-root-when", ["--when=false", "doc"])
+add("route-eq-bool-bad-value", ["doc", SQ, "--force=maybe", "case/doc4"])
+add("route-eq-int-bad-value", ["out", SQ, "--distance=x"])
+add("route-eq-empty-value", ["out", "--dsn=", "-t", "json"])
+
+# Wave 6 inputs: config ${VAR} expansion, ls -l widths with Unicode names, missing external driver.
+add("w6-config-env-expand", ["out", "-c", "case/tbls.yml", "-t", "md"],
+    {"TBLS_TEST_DSN": SQ, "TBLS_TEST_NAME": "expanded"},
+    {"case/tbls.yml": "dsn: ${TBLS_TEST_DSN}\nname: ${TBLS_TEST_NAME}\ndocPath: ${TBLS_TEST_UNSET:-case/doc}\ncomments:\n  - table: users\n    tableComment: \"$TBLS_TEST_NAME users\"\n"})
+add("w6-config-env-expand-doc", ["doc", "-c", "case/tbls.yml", "--without-er"],
+    {"TBLS_TEST_DSN": SQ, "TBLS_TEST_DOC": "case/expanded-doc"},
+    {"case/tbls.yml": "dsn: ${TBLS_TEST_DSN}\ndocPath: ${TBLS_TEST_DOC}\n"})
+_uni = json.dumps({"name": "unicode", "tables": [
+    {"name": "ユーザー", "type": "TABLE", "comment": "利用者テーブル ±§", "columns": [{"name": "id", "type": "int", "nullable": False}]},
+    {"name": "café_☕", "type": "VIEW", "comment": "emoji 🍣 and ½ ambiguous ‐ widths", "columns": [{"name": "x", "type": "text", "nullable": True}]},
+    {"name": "plain", "type": "TABLE", "comment": "ascii", "columns": [{"name": "y", "type": "text", "nullable": True}]}]})
+add("w6-ls-long-unicode", ["ls", "--dsn", "json://case/schema.json", "-l"], {"RUNEWIDTH_EASTASIAN": "0"}, {"case/schema.json": _uni})
+add("w6-ls-long-unicode-eastasian", ["ls", "--dsn=json://case/schema.json", "-l"], {"RUNEWIDTH_EASTASIAN": "1"}, {"case/schema.json": _uni})
+add("w6-ext-driver-missing", ["out", "nosuchext://x", "-t", "json"], {"PATH": "testdata/bin:/usr/bin:/bin"})
+
+# Obligations of the registry's group C that an offline recording can reach (D13/D14).
+add("obl-analyze-dburl-open-error", ["out", "snowflake://u:p@acct/db/sch?authenticator=bogus", "-t", "json"])
+add("obl-analyze-dburl-open-error-snowflake-timeout", ["out", "snowflake://u:p@acct/db/sch?loginTimeout=abc", "-t", "json"])
+add("obl-azuresql-login-error", ["out", "azuresql://SA:wrong@localhost:11433?database=azuresqldb&TrustServerCertificate=true", "-t", "json"])
+add("obl-azuresql-dial-error", ["out", "azuresql://SA:x@127.0.0.1:1?database=azuresqldb", "-t", "json"])
+add("obl-spanner-emulator-analyze-error", ["out", "spanner://p1/i1/db1", "-t", "json"], {"SPANNER_EMULATOR_HOST": "127.0.0.1:1"})
+add("obl-github-no-credentials", ["out", "github://k1LoW/tbls/testdata/test_schema.json", "-t", "json"],
+    {"GITHUB_API_URL": "http://127.0.0.1:1/", "GITHUB_TOKEN": "", "GH_TOKEN": "", "GITHUB_ENTERPRISE_TOKEN": "", "GH_ENTERPRISE_TOKEN": "", "HOME": "case/home", "XDG_CONFIG_HOME": "case/home", "GH_CONFIG_DIR": "case/home", "PATH": "/nonexistent"})
+add("obl-github-api-refused", ["out", "github://k1LoW/tbls/testdata/test_schema.json", "-t", "json"],
+    {"GITHUB_API_URL": "http://127.0.0.1:1/", "GITHUB_TOKEN": "dummy"})
 
 for c in cases:
     print(json.dumps(c))

@@ -1527,7 +1527,7 @@ An empty password (`u:@h`) and a user name alone are kept (nothing secret is sho
 drivers-postgres-rs and drivers-databricks-rs compare them with Go); only `analyze`'s errors
 are masked (`src/redact.rs`, `datasource.rs` `analyze_impl`, `invalid_dsn`).
 
-Consequences: exit code (1) and stream (stderr) unchanged; only the masked characters differ
+Consequences: exit code (1) and stream (stdout, where Go's tbls prints these errors) unchanged; only the masked characters differ
 from Go. Proof: `datasource-rs` DSN corpus vs the Go probe, 0 mismatches with 169 inputs
 expected masked (`tests/fixtures/dsn_adr033_expected.jsonl`: 148 `net/url` texts masked, 21
 `invalid DSN` texts that are Go's own `datasource.Analyze` output for the masked URL);
@@ -1545,3 +1545,6 @@ Harness rows that now differ from Go by the mask only (approved deviation, not r
 `url-nodb-noslash`. Not covered here (other crates' own errors, reported): the databricks
 driver's `invalid DSN: invalid format: parse "https://token:...@..."` texts
 (`drivers-databricks-rs`).
+
+
+ADR-033 addendum (2026-12-13): the same masking applies to drivers-databricks-rs `invalid DSN: invalid format: parse "https://token:***@..."` errors (the access token is the userinfo password); test `sqlgo::adr033_tests::invalid_dsn_masks_the_token`. gonet `parse_port` now wraps `uint32` multiplication as Go does (no overflow panic in debug builds; `tbls out my://u@h:99999999999/db` matches Go).

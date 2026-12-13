@@ -115,10 +115,10 @@ pub fn parse_dsn(dsn: &str) -> Result<SqlConfig> {
     };
     let u = match neturl::parse(&full) {
         Ok(u) => u,
-        Err(datasource_rs::Error::Go(e)) => {
-            return Err(go(request_error("invalid DSN: invalid format", Some(&e))));
-        }
-        Err(datasource_rs::Error::Unsupported(e)) => {
+        // ADR-033: the quoted URL in net/url's error carries the access token as the userinfo
+        // password (`token:<pat>@host`); it is masked as `***`, as datasource-rs does.
+        Err(datasource_rs::Error::Go(e)) | Err(datasource_rs::Error::Unsupported(e)) => {
+            let e = datasource_rs::redact::redact_message(&e);
             return Err(go(request_error("invalid DSN: invalid format", Some(&e))));
         }
     };
@@ -2864,4 +2864,19 @@ fn staging_backoff(
     env.random_bytes(&mut b);
     let r = u64::from_le_bytes(b) % u64::try_from(half.as_nanos()).unwrap_or(1).max(1);
     half + Duration::from_nanos(r)
+}
+
+#[cfg(test)]
+mod adr033_tests {
+    #[test]
+    fn invalid_dsn_masks_the_token() {
+        let tok = format!("{}{}", "dapi", "0".repeat(8));
+        let dsn = format!("token:{tok}@host%zz:443/sql/1.0/warehouses/w");
+        let err = match super::parse_dsn(&dsn) {
+            Err(e) => format!("{e:?}"),
+            Ok(_) => panic!("expected an error"),
+        };
+        assert!(!err.contains(&tok), "token leaked: {err}");
+        assert!(err.contains("token:***@"), "{err}");
+    }
 }
