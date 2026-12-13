@@ -6,8 +6,8 @@
 //! Per OS, as Go 1.27.3 and `cli/safeexec` v1.0.1 do it: linux checks execute permission like
 //! `faccessat(..., X_OK, AT_EACCESS)` from `/proc/self/status`; darwin calls `faccessat`;
 //! windows looks up `tbls-<name>` with `PATHEXT` (`safeexec.LookPath`, which skips the current
-//! directory) and runs `.exe`/`.com` files found under an absolute `PATH` entry (other
-//! matches decline). Error and exit texts come from `gosys` (errno, signal, windows'
+//! directory) and runs whatever it finds with goexec's `CreateProcessW` runner, as Go's
+//! `exec.Cmd` does. Error and exit texts come from `gosys` (errno, signal, windows'
 //! hexadecimal exit codes).
 
 use std::ffi::OsString;

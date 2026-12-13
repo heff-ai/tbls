@@ -328,7 +328,7 @@ cases: 1,470 identical, 0 declined, 56 known: datasource-rs dburl dump text), `a
 
 ## P10 Snowflake (drivers-snowflake-rs; wave 11b, 2026-12-11)
 
-Status keys as above; NEEDS USER APPROVAL: none. Tests are in `rust/drivers-snowflake-rs` (unit tests `src/*`, `tests/*`); differential runs against Go `./tbls`: 55 replay cases at `tracing=trace` and 16 easy-logging cases (scratch harness, see the crate README "Logging").
+Status keys as above; NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys). Tests are in `rust/drivers-snowflake-rs` (unit tests `src/*`, `tests/*`); differential runs against Go `./tbls`: 55 replay cases at `tracing=trace` and 16 easy-logging cases (scratch harness, see the crate README "Logging").
 
 | crate | inventory site | behaviour | status |
 |---|---|---|---|
@@ -526,7 +526,7 @@ plus an ER-template case through the front door with `TBLS_RUST_NO_FALLBACK=1` a
 | output-xlsx-rs | (deviation) | `$TMPDIR/tbls.xlsx<random>` copy Go leaves behind | created and written as Go does (same failures), then removed: privacy deviation (ADR-019 style, ADR-028 addendum) + `lib::tests::temp_files_like_go` |
 | output-md-rs | (wave 9, restored) | ER images + pages of a schema holding text that is not UTF-8 | implemented (the stopped run's decline was removed; doc renders the images through output-gviz-rs) |
 
-NEEDS USER APPROVAL: none.
+NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys).
 
 ### P3 re-run (wave 11, 2026-12-13): audit and residue
 
@@ -546,7 +546,7 @@ regenerated corpus exposed 78 cases where the port now answered differently from
 | output-rs | tmpl.rs (re-scan; corpus t1085) | group table names Go normalized in place, nil viewpoint groups: address-keyed records leaked into later runs (a reused address made another schema's groups read as normalized) | fixed: forgotten when the outermost `tmpl::Run` ends + `tests/nil_slices.rs` `normalized_groups_do_not_leak_into_a_later_run` |
 | output-md-rs | tests/user_templates.rs (harness) | Go 1.27 heap addresses (any 0x1000_0000_0000..0x7fff_ffff_ffff, also `%d` decimal) | generator normalizes them; corpus regenerated (21,887 records: 15,658 identical, 2,641 identical up to addresses, 3,588 ModifySchema errors, 0 Unsupported, 0 mismatched) |
 
-NEEDS USER APPROVAL: none.
+NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys).
 
 ### P3 verifier (wave 11, 2026-12-13)
 
@@ -558,7 +558,7 @@ Two sites where Go succeeds and the port failed, found by the verifier (render.r
 | output-gviz-rs | render.rs:217 (re-checked) | empty page (template `digraph g { pad=0 }`, also with `dpi`): Go writes a 0x0 JPEG (591 bytes) per table, exit 0; the port failed with `SVG has an invalid size` | implemented: Go's frame (`src/go_empty.jpg`), empty PNG files + `render::part_tests::an_empty_page_is_what_go_writes`; front door vs `./tbls doc` on the testdb: same stdout, exit 0, identical table JPEGs |
 | output-gviz-rs | (G) | same with png: go-graphviz writes empty files, then fails at the 17th render with `failed to read wasm memory: (ptr, size) = ...` (wasm memory corruption) | deterministic: empty files for every image, exit 0 (as Go for up to 16 images) |
 
-NEEDS USER APPROVAL: none.
+NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys).
 
 ## P9: MongoDB + DynamoDB (drivers-mongodb-rs, drivers-dynamo-rs; wave 11, 2026-12-13)
 
@@ -597,7 +597,7 @@ lsids and one goroutine race), the offline harnesses (`tests/mock.rs` 143/143, `
 
 Residue of P6R (Go succeeds, Rust errored) and a re-scan of the four crates. No decline-to-Go
 path is left in gcpauth, drivers-spanner-rs or drivers-bq-rs: the remaining `Unsupported`
-constructors are ADR-024 crash records (`godiag::crash`). NEEDS USER APPROVAL: none. Proof
+constructors are ADR-024 crash records (`godiag::crash`). NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys). Proof
 probes (scratch, see the crate READMEs): `p6r2probe` (ECP), `s2aprobe` (s2a-go v0.1.11),
 `dpprobe` (grpc-go v1.84.0 copy). Gates: fmt, clippy -D warnings (native, windows-gnu,
 aarch64-apple-darwin), cargo test of the four crates, front door, replay 545/545, fallback 0.0%.
@@ -664,7 +664,7 @@ decline-inventory.json are all ledgered in the P1, P3, P7, P8, P10, P11 and P12 
 `rust/cmd-rs/tests/probes/w11_int_probe.py ./tbls rust/app/target/debug/tbls <dir> --live`
 25/25 identical; `w11_p1_probe.py` 87/88 (xlsx under RLIMIT_FSIZE, ADR-028, both fail);
 `argv_bytes.py` 1526/1526 (was 1470 + 56 known); extdriver e2e 84/84, adv 96 + 3 documented
-(ER images, xlsx container). NEEDS USER APPROVAL: none.
+(ER images, xlsx container). NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys).
 
 | crate | file:line | Go behaviour | status |
 |---|---|---|---|
@@ -730,7 +730,7 @@ tree had no diff in these crates at the start). New in this package (all Go-succ
 | drivers-spanner-rs | grpc.rs (non-proxy TLS via gohttp `h2::dial_tls`) | G2 made Spanner re-dial with CBC suites, which grpc-go never offers (Rust connected where Go refuses: a TLS downgrade) | fixed: `dial_grpc_tls` (no retry, grpc-go's full ALPN text); proxy path keeps `tls::client`; tests `grpc::r2_tests::grpc_tls_as_grpc_go`, `rust/scripts/r2_spanner_tls.sh` (CBC-only identical DeadlineExceeded, AEAD identical output) |
 | gcpauth | s2a.rs, xds/mod.rs TLS dials | same grpc-go rule (S2A also TLS 1.3 only) | no retry by design; test `tests/s2a_tls_r2.rs` (Go error, one connection) |
 
-NEEDS USER APPROVAL: none.
+NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys).
 
 ### R2 verifier (wave 11, 2026-12-13)
 
@@ -744,7 +744,7 @@ where no caller reaches them). All 34 class F rows have ledger lines. Re-run onc
 |---|---|---|---|
 | gcpauth | lib.rs `manufacturer` (Windows) | R2 read `SystemManufacturer` (SMBIOS type 1); `Win32_BIOS.Manufacturer`, which Go's PowerShell line reports, is the SMBIOS type 0 BIOS vendor | fixed: reads `HARDWARE\DESCRIPTION\System\BIOS` `BIOSVendor`; test `direct_path_tests::manufacturer_parse_as_go` (key and value name pinned); ADR-032 corrected |
 
-NEEDS USER APPROVAL: none.
+NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys).
 
 ## FIN: final residue (crates/awscore, crates/tbls-expr, crates/goyaml, drivers-bq-rs, cmd-rs snowflake init, drivers-snowflake-rs init; wave 11, 2026-12-13)
 
@@ -803,7 +803,7 @@ directory, Rust does not). ADR-019's entry was not changed by INT. Harness:
 `cmd-rs/tests/probes/w11_int_probe.py` compares Go's result with these side effects removed
 (`adr019`, every case): 21/21 identical.
 
-NEEDS USER APPROVAL: none.
+NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys).
 
 FIN verifier (2026-12-13): `crates/awscore/src/http.rs` `HttpClient::send` printed the
 endpoint URL of net/http's `*url.Error` with its password (`AWS_CONTAINER_CREDENTIALS_FULL_URI=
@@ -930,7 +930,9 @@ every file's bytes), `tests/writes.rs` (195 Go-recorded cases), `tests/fts5cfg.r
 | drivers-sqlite-rs | write.rs / walappend.rs (found) | the writes under SQLite's locks: busy handler on RESERVED/EXCLUSIVE (`database is locked` after `_busy_timeout`), leaving WAL with another connection attached fails at once, a WAL write with another connection attached appends frames and updates the wal-index | implemented — `tests/writes.rs::wal_write_with_another_connection_attached` (Python sqlite3 holder; skipped without python3), scratch concurrent harness vs Go (12/12 same answers and exit codes, database identical; the WAL differs only in SQLite's random salts and read-mark slots) |
 | drivers-sqlite-rs | open.rs `finish_open` (found) | `_journal_mode=WAL&_locking_mode=EXCLUSIVE` on a database already in WAL: the WAL is opened with shared memory before the locking mode is set, no EXCLUSIVE lock is taken, nested queries succeed (Go exit 0; Rust failed `database is locked`) | fixed (`wal_open_shared`) — `tests/writes.rs` (`wal_nofile`/`wal_frames`/`av_wal`/`av_incr_wal_frames` `..._locking_mode=EXCLUSIVE`) |
 | sqlite-catalog | integrity.rs (S3 OPEN row) | fts3/fts4/fts5 `xIntegrity`: checksum of the index against the tokenized content, fts5 `%_docsize` sizes, totals record, row counts, segment pages against `%_idx`; texts `malformed inverted index for FTS<n> table main.<t>`, `fts5: corruption found reading blob <rowid> from table "<t>"`, `fts5: corruption on page <p>, segment <s>, table "<t>"` | implemented (`src/ftsck/`: fts3 `simple`/`unicode61`, fts5 `unicode61`/`ascii`/`trigram` tokenizers with SQLite's Unicode tables copied verbatim; `eval/fts5vocab.rs` `index_cksum`, `eval/fts3aux.rs` `scan_doclists`) — fts5cfg `w1_ic_*` (69 cases: healthy, content/row/docsize/averages/leaf/idx/segdir damage; prefix indexes, detail none/column, columnsize=0, UNINDEXED, remove_diacritics 0/2, tokenchars, categories, languageid, external content, contentless), unit `ftsck::tok::tests` |
-| sqlite-catalog | ftsck (found, OPEN) | the content checksum of a table whose tokenizer is `porter` (fts3/fts4 and fts5): Go reports a damaged content table (`malformed inverted index ...`), Rust reports `ok` for it (index damage is still reported) | OPEN: implementable in pure Rust (port of fts3_porter.c `porter_stemmer` and fts5's `fts5PorterStep*`, ~600 lines), not done in this package for time; reachable only through an fts5 `%_config` view over `pragma_integrity_check` on a porter table whose content table was edited behind the index |
+| sqlite-catalog | ftsck (found) | the content checksum of a table whose tokenizer is `porter` (fts3/fts4 and fts5, fts5 `porter` over any parent tokenizer): Go reports a damaged content table, Rust reported `ok` | implemented by the W1 verifier (`src/ftsck/porter.rs`: fts3_porter.c `porter_stemmer` + `copy_stemmer`, fts5_tokenize.c `fts5PorterCb` + steps) — unit `ftsck::porter::tests::porter_tokens_as_sqlite`, `porter_oracle` (ignored; 134,657 words x fts3/fts5/fts5-ascii identical to SQLite 3.53 fts3tokenize/fts5vocab), fts5cfg `w1v_p3_*`/`w1v_p4_*`/`w1v_p5*_*` (26 Go-recorded cases: different stem, same stem, copy stemmer, diacritics, parents ascii/unicode61 args/trigram) |
+| sqlite-catalog | ftsck mod.rs (found by the W1 verifier) | fts5 content edited behind the index with the token counts unchanged: Go reports `fts5: checksum mismatch for table "t"` (set by `sqlite3Fts5IndexIntegrityCheck`), Rust reported `malformed inverted index for FTS5 table main.t` | fixed (`Damage::Checksum`) — fts5cfg `w1v_f5_cksum`, `w1v_f5col_cksum`, `w1v_p5*_content` |
+| drivers-sqlite-rs | write.rs `mod lock` / walappend.rs `append` (cfg not unix) | Windows: a write (`_auto_vacuum`/`_journal_mode`) while another connection has the database open in WAL mode: Go appends to the WAL; Rust waits and fails `database is locked` | OPEN (class P): pure Rust is possible (windows-sys `LockFileEx`), but this crate forbids `unsafe` and gosys (not owned by W1) has no byte-range lock wrapper; needs `gosys` safe `lock_file_ex(file, offset, len, exclusive, fail_immediately)` / `unlock_file_ex`, then the unix lock code applies unchanged; plus a live Windows check |
 | sqlite-catalog | file.rs `walk` (S3 verifier row) | lenient table-cursor reading of damaged pages in integrity_check | already implemented by the S3 verifier (re-checked; nothing left) |
 
 Not done (approved housekeeping, ADR-029 point 3): the close checkpoint of a WAL nothing was
@@ -940,7 +942,7 @@ Python's sqlite3 read every result and pass `integrity_check`; `tests/writes.rs`
 housekeeping cases). Windows: whole-file lock (`File::try_lock`) instead of `LockFileEx` byte
 ranges for the writes (live Windows check list).
 
-NEEDS USER APPROVAL: none.
+NEEDS USER APPROVAL: none. OPEN: the Windows WAL append above (shared-crate change in gosys).
 
 Existing harnesses re-run once (Go `./tbls` vs the front door, 2026-12-13): every mismatch is an
 approved deviation or harness noise, none a Go-succeeds failure — xlsx container/temp leak

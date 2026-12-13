@@ -49,10 +49,10 @@ pub fn analyze_http_resource(url: &str, headers: &BTreeMap<String, String>) -> R
     // transport's 10 s TLS handshake timeout. The port reports the error its own transport
     // saw first, which is always one of Go's possible texts.
     let mut resp = gohttp::http::analyze_http_resource_get(url, &headers).map_err(from_http)?;
-    // Bytes after a response on a keep-alive connection: Go's transport may log them to
-    // stderr (`Unsolicited response received on idle HTTP channel ...`) from its read loop,
-    // racing the process exit (G). That internal transport diagnostic is not printed; the
-    // result is Go's (the bytes never reach the decoder).
+    // Bytes after a response on a keep-alive connection: Go's transport logs them to stderr
+    // (`Unsolicited response received on idle HTTP channel ...`) from its read loop once the
+    // body is read; gohttp prints the same line when the connection is released (W12-net).
+    // The bytes never reach the decoder.
     decode_stream(&mut resp.body)
 }
 

@@ -16,11 +16,13 @@ CA = {"SSL_CERT_FILE": os.path.join(PKI, "ca.pem")}
 import re
 UNSOL = re.compile(rb"\d{4}/\d\d/\d\d \d\d:\d\d:\d\d Unsolicited response received on idle HTTP channel starting with [^\n]*\n")
 
+LOGTIME = re.compile(rb"(?m)^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d ")
+
 def unsolicited(x):
     """net/http's readLoop logs bytes found after a response on an idle keep-alive connection
-    (`Unsolicited response received on idle HTTP channel ...`); the port does not print this
-    internal transport diagnostic (datasource-http-rs README; W12-net ledger)."""
-    return (x[0], x[1], UNSOL.sub(b"", x[2]), x[3])
+    (`Unsolicited response received on idle HTTP channel ...`, standard logger): only the
+    clock second of the log line may differ between the two runs."""
+    return (x[0], x[1], LOGTIME.sub(b"T ", x[2]), x[3])
 
 def ok_head(extra=b"", body=SCHEMA):
     return b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n%s\r\n" % (len(body), extra)
@@ -47,6 +49,15 @@ http("deflate", ok_head(b"Content-Encoding: deflate\r\n", gz) + gz)
 http("http10-close", b"HTTP/1.0 200 OK\r\n\r\n" + SCHEMA)
 http("short-body", b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % (len(SCHEMA) + 10) + SCHEMA)
 http("long-body", b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % (len(SCHEMA) - 10) + SCHEMA, norm=unsolicited)
+http("unsolicited-408", ok_head() + SCHEMA + b"HTTP/1.1 408 Request Timeout\r\n\r\n", norm=unsolicited)
+http("unsolicited-binary", ok_head() + SCHEMA + b"\xff\x00\xe9\xe4\xb8\xadx\"\\", norm=unsolicited,
+     env={"TZ": "Asia/Tokyo"})
+# More stray bytes than one read: Go shows what its 4096-byte bufio buffer holds, which
+# depends on how the JSON decoder's reads bypassed it; the port shows the rest of its last
+# read (W12-net ledger: same line, the quoted prefix may be shorter). Compared up to 1 KiB.
+QUOTED = re.compile(rb'(starting with "[^"]{0,1024})[^"]*(")')
+http("unsolicited-big", ok_head() + SCHEMA + b"z" * 9000,
+     norm=lambda x: unsolicited((x[0], x[1], QUOTED.sub(rb"\1...\2", x[2]), x[3])))
 http("status-404", b"HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nnot found")
 http("status-500-json", ok_head(body=b'{"error":1}').replace(b"200 OK", b"500 Internal Server Error") + b'{"error":1}')
 http("status-204", b"HTTP/1.1 204 No Content\r\n\r\n")

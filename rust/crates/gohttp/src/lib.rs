@@ -1,7 +1,8 @@
 //! Go's TLS, X.509 and HTTP client (Go 1.27.3 on Linux) in pure Rust, with Go's error texts.
 //!
-//! See the crate README for the API other crates code against, the proof and what is
-//! declined with [`Error::Unsupported`].
+//! See the crate README for the API other crates code against and the proof. Nothing in
+//! this crate returns [`Error::Unsupported`] (W12 pre-lift audit); the variant stays for
+//! the callers' matches.
 
 pub mod h2;
 pub mod http;
@@ -28,7 +29,8 @@ mod winverify;
 pub enum Error {
     /// Go returns an error whose `Error()` text is this, exactly.
     Go(String),
-    /// Go's behavior here is not reproduced (the caller should decline).
+    /// Not produced by this crate (kept for the callers' matches; gonet's variant, which is
+    /// never produced either, converts to it).
     Unsupported(String),
 }
 

@@ -699,8 +699,11 @@ tbls as the original (ADR-021, D4). Steps, from `/home/user/tbls`:
   go-sqlite3 makes them under SQLite's locks (`sqlite_catalog::write`, driver `write.rs`,
   `walappend.rs` for a WAL with other connections attached); `tests/writes.rs` replays 195
   Go-recorded cases byte for byte (needs ~2 min: Go's 5 s busy timeouts). fts3/fts4/fts5
-  `xIntegrity` damage detection (`src/ftsck/`, fts5cfg `w1_ic_*`); porter tokenizers remain
-  OPEN for the content checksum. Re-record writes: `tests/fixtures/writes/gen.py.txt`.
+  `xIntegrity` damage detection (`src/ftsck/`, fts5cfg `w1_ic_*`); the W1 verifier added both
+  porter stemmers (`ftsck/porter.rs`, 134,657 words x 3 tokenizers identical to SQLite via
+  `FTSCK_PORTER_ORACLE`, fts5cfg `w1v_*`) and fts5's `checksum mismatch` text. Still OPEN:
+  Windows WAL append with another connection attached (needs a gosys `LockFileEx` wrapper).
+  Re-record writes: `tests/fixtures/writes/gen.py.txt`.
 
 ## Open questions for the user
 

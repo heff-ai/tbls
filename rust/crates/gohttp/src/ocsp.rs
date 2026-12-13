@@ -12,9 +12,10 @@
 //!   allowed, as for OCSP), and [`GoTime`] for the `time.Time` values (`String()`,
 //!   `IsZero()`).
 //!
-//! Go decodes with `encoding/asn1`; its error texts (`asn1: structure error: ...`) are not
-//! reproduced: input Go's decoder would reject, or that this stricter reader does not accept,
-//! declines (`Unsupported`). Certificates Go's `x509.ParseCertificate` rejects decline too.
+//! Go decodes with `encoding/asn1`; DER this reader rejects is reported as
+//! `asn1: structure error: malformed DER` (both fail; Go's exact asn1 text is not
+//! reproduced). The differential corpus (`tests/ocsp_corpus.rs`) has no input Go accepts
+//! and this reader rejects.
 
 use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha384, Sha512};
@@ -188,7 +189,7 @@ fn ocsp_signature_algorithm(oid: &[u8]) -> SignatureAlgorithm {
 }
 
 /// x509's `getSignatureAlgorithmFromAI` for a certificate's signatureAlgorithm (the
-/// AlgorithmIdentifier's content). RSA-PSS (parameter matching) declines.
+/// AlgorithmIdentifier's content), RSA-PSS parameters included.
 pub fn certificate_signature_algorithm(c: &Certificate) -> Result<SignatureAlgorithm> {
     use SignatureAlgorithm as S;
     let mut r = Reader::new(&c.signature_alg);
@@ -477,7 +478,7 @@ fn strip_zeros(b: &[u8]) -> &[u8] {
     b.get(i..).unwrap_or_default()
 }
 
-/// `ecdsa.VerifyASN1` on the curves Go's x509 parses (P-224 declines).
+/// `ecdsa.VerifyASN1` on the curves Go's x509 parses (P-224, P-256, P-384, P-521).
 pub(crate) fn verify_ecdsa(c: &Certificate, digest: &[u8], sig: &[u8]) -> Result<()> {
     use ecdsa::signature::hazmat::PrehashVerifier;
     let fail = || Error::Go("x509: ECDSA verification failure".into());
@@ -529,8 +530,8 @@ struct Tlv<'a> {
 }
 
 /// A cursor over a SEQUENCE's content with `encoding/asn1`'s field rules. Every place where
-/// Go's decoder fails returns `None` (decline); where this reader is stricter it also returns
-/// `None`, never a different success.
+/// Go's decoder fails returns `None` (malformed DER); where this reader is stricter it also
+/// returns `None`, never a different success.
 struct Reader<'a> {
     data: &'a [u8],
     pos: usize,
@@ -540,7 +541,7 @@ struct Reader<'a> {
 fn header(d: &[u8], pos: usize) -> Option<(u8, usize, usize)> {
     let tag = *d.get(pos)?;
     if tag & 0x1f == 0x1f {
-        return None; // high tag numbers: decline
+        return None; // high tag numbers: malformed here
     }
     let l0 = *d.get(pos + 1)?;
     if l0 < 0x80 {
@@ -736,7 +737,7 @@ fn parse_bool(b: &[u8]) -> Option<bool> {
     }
 }
 
-/// `parseBitString` + `RightAlign` (padding bits decline).
+/// `parseBitString` + `RightAlign` (padding bits: malformed).
 fn bit_string(b: &[u8]) -> Option<Vec<u8>> {
     let (&pad, rest) = b.split_first()?;
     (pad == 0).then(|| rest.to_vec())
@@ -906,7 +907,7 @@ fn time_field(t: &Tlv<'_>) -> Option<GoTime> {
 }
 
 /// Whether `asn1.Unmarshal(b, &rdn)` succeeds with nothing left over (`pkix.RDNSequence`):
-/// `Some(true)` yes, `Some(false)` Go certainly fails, `None` not decided here (decline).
+/// `Some(true)` yes, `Some(false)` Go certainly fails, `None` not decided here (malformed).
 fn rdn_check(b: &[u8]) -> Option<bool> {
     // A well-formed element with tag byte `tag` at the start of `r`; `Some(None)` when the
     // bytes there certainly fail Go's checks for that tag.

@@ -1,7 +1,7 @@
 //! Go's `x509.Certificate.Verify` (`verify.go`, Go 1.27.3) for TLS server certificates:
 //! system roots, leaf validity, `VerifyHostname`, `buildChains` with Go's candidate order and
-//! hint errors, extended key usage, distrusted SPKI hashes. Name constraints and certificate
-//! policy constraints are not evaluated: a candidate chain that needs them declines.
+//! hint errors, extended key usage, distrusted SPKI hashes, name constraints
+//! (`src/constraints.rs`) and certificate policies (`src/policies.rs`).
 
 use std::sync::Arc;
 
@@ -45,7 +45,7 @@ const DISTRUSTED_SPKI_HASHES: &[&str] = &[
     "92c063d67e8f14db71d288e11266ffdaf69cbf115f7bab14f3bc2f68d25e0e30",
 ];
 
-/// An error inside chain building: a Go error text, or a decline.
+/// An error inside chain building: a Go error text (`Unsupported` is never produced).
 #[derive(Debug, Clone)]
 enum VErr {
     Go(String),
@@ -492,7 +492,7 @@ pub(crate) fn check_signature_from_text(
 }
 
 /// `c.CheckSignatureFrom(parent)`: `Ok(Ok(()))` valid, `Ok(Err(go text))` invalid,
-/// `Err` decline.
+/// `Err` an error passed on from the signature check.
 fn check_signature_from(
     c: &Certificate,
     parent: &Certificate,

@@ -394,9 +394,9 @@ const OID_X25519: &[u8] = &[0x2b, 0x65, 0x6e];
 /// `id-ml-dsa-44/65/87` (2.16.840.1.101.3.4.3.17-19) without the last arc.
 const OID_MLDSA_PREFIX: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03];
 
-/// `x509.ParseCertificate` (the fields verification reads). Certificates Go would parse
-/// differently are rejected; callers treat rejection as Go's "skip" (`AppendCertsFromPEM`)
-/// or decline (TLS).
+/// `x509.ParseCertificate` (the fields verification reads). Certificates Go rejects are
+/// rejected (`x509: malformed certificate`, see [`parse_error_text`]); callers treat
+/// rejection as Go's "skip" (`AppendCertsFromPEM`) or Go's handshake failure (TLS).
 pub fn parse_certificate(der: &[u8]) -> Result<Certificate> {
     parse(der).ok_or_else(bad)
 }

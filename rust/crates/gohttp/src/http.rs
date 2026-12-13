@@ -253,10 +253,33 @@ type H2Pool = Arc<Mutex<HashMap<String, Vec<(H2Conn, Instant)>>>>;
 
 static UNSOLICITED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// `persistConn.readLoopPeekFailLocked`: bytes waiting on a connection that goes idle are
+/// logged with the standard logger (`log.Printf`, `LstdFlags`: local date and time) unless
+/// they start an `HTTP/1.x 408` answer (closed silently). The peek succeeded, so `err=<nil>`;
+/// Go's 4096-byte read buffer bounds what it can show.
+fn log_unsolicited(buf: &[u8]) {
+    let buf = buf.get(..4096).unwrap_or(buf);
+    if buf.len() >= 12 && buf.starts_with(b"HTTP/1.") && buf.get(9..12) == Some(b"408") {
+        return;
+    }
+    let Ok(q) = go_quote_bytes(buf) else { return };
+    let (secs, _) = crate::gotime::now();
+    let t = secs + i64::from(crate::gotime::local_offset(secs).unwrap_or(0));
+    let (y, m, d) = crate::gotime::civil_from_days(t.div_euclid(86_400));
+    let r = t.rem_euclid(86_400);
+    let line = format!(
+        "{y:04}/{m:02}/{d:02} {:02}:{:02}:{:02} Unsolicited response received on idle HTTP channel starting with {q}; err=<nil>\n",
+        r / 3600,
+        r % 3600 / 60,
+        r % 60
+    );
+    gostdio::print(gostdio::Stream::Stderr, line.as_bytes());
+}
+
 /// Whether, in this process, an HTTP/1.x connection went idle with bytes already waiting
 /// after its response: Go's `persistConn.readLoop` then writes `Unsolicited response
-/// received on idle HTTP channel starting with ...` to the standard logger (stderr), which
-/// is not reproduced. Callers that must match Go's stderr decline when this is set.
+/// received on idle HTTP channel starting with ...` to the standard logger (stderr), as
+/// [`log_unsolicited`] does.
 pub fn unsolicited_response_seen() -> bool {
     UNSOLICITED.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -879,13 +902,15 @@ impl Body {
         // persistConn.readLoop: bytes already waiting on a connection that goes idle are
         // logged (`Unsolicited response received on idle HTTP channel ...`) and the
         // connection closed; the log is not reproduced, only noted.
-        if self
+        if let Some(buf) = self
             .inner
             .conn
             .as_ref()
-            .is_some_and(|c| !c.buffered().is_empty())
+            .map(|c| c.buffered())
+            .filter(|b| !b.is_empty())
         {
             UNSOLICITED.store(true, std::sync::atomic::Ordering::Relaxed);
+            log_unsolicited(buf);
             self.inner.conn = None;
             return;
         }
@@ -1000,8 +1025,8 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 /// `gzip.NewReader` + `io.ReadAll` (multistream) over `data`: the decoded bytes, or Go's
-/// error text (`gzip: invalid header`, `gzip: invalid checksum`, `unexpected EOF`; corrupt
-/// deflate data declines).
+/// error text (`gzip: invalid header`, `gzip: invalid checksum`, `unexpected EOF`, `flate:
+/// corrupt input before offset N`).
 pub fn gunzip_bytes(data: &[u8]) -> Result<Vec<u8>> {
     match gunzip(data, None) {
         (d, None) => Ok(d),
@@ -1141,7 +1166,8 @@ fn gunzip_into(
     }
 }
 
-/// `readMIMEHeader` (no size limits besides Go's 10 MB response header cap, declined).
+/// `readMIMEHeader` (no size limits of its own; the transport's `MaxResponseHeaderBytes` is
+/// [`PConn::read_limit`]).
 fn read_mime_header(conn: &mut PConn) -> std::result::Result<Header, RErr> {
     let mut h = Header::new();
     if let Some(c) = conn.peek_byte()?

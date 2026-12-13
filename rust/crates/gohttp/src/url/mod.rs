@@ -261,7 +261,6 @@ pub fn values_encode(v: &Values) -> String {
 }
 
 /// Go `url.ParseQuery`: the values found and the first error (as Go's message), if any.
-/// `Unsupported` is returned (as the outer error) when a pair decodes to invalid UTF-8.
 pub fn parse_query(query: &str) -> Result<(Values, Option<String>)> {
     let mut m = Values::new();
     let mut err: Option<String> = None;

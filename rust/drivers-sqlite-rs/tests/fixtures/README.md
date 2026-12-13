@@ -50,6 +50,12 @@ to `cases.json` / `expected.jsonl`.
 `pragma_integrity_check('t')` through the `f_config` view (the integrity message mapped to a
 `version` number); built and recorded with `gen.py.txt` like the others.
 
+`w1v_*` (W1 verifier): `porter` tables (fts3, fts4, fts5 `porter` over unicode61, ascii,
+unicode61 with arguments and trigram) whose content was edited behind the index, to a
+different stem, the same stem, the same copy-stemmer result, or another diacritic, and fts5
+unicode61 tables edited with the token counts unchanged (`fts5: checksum mismatch`); built
+like the others and appended to `cases.json` / `expected.jsonl`.
+
 ## writes (ADR-029 point 3)
 
 `writes/`: input databases (`mkfx.py.txt`), `gen.py.txt` (records what Go's `./tbls` leaves in

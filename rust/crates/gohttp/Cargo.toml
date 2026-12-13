@@ -13,6 +13,8 @@ name = "gohttp"
 [dependencies]
 # Go's per-OS os.ReadFile/PathError texts and fs.ErrNotExist.
 gosys = { path = "../gosys" }
+# Go's os.Stderr writes for the standard logger line of net/http's read loop.
+gostdio = { path = "../gostdio" }
 gonet = { path = "../gonet" }
 # Go's strconv.Quote with Go's printability tables (%q in error texts).
 gojson = { path = "../gojson" }

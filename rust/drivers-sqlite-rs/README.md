@@ -157,9 +157,12 @@ connections are closed (`tests/writes.rs`: 195 Go-recorded cases: 185 byte-ident
   connection holding a read or write transaction: same answers and exit codes as Go, the
   database identical, the other connection and the `sqlite3` CLI read the result and pass
   `integrity_check`.
-- Windows: the win32 VFS's `LockFileEx` byte ranges are not in `std`; a whole-file lock held
-  for the write excludes other connections (a WAL connection elsewhere makes the write wait
-  and fail instead of appending to its WAL). On the list for a live Windows check.
+- Windows (OPEN, class P): the win32 VFS's `LockFileEx` byte ranges are not in `std` and this
+  crate forbids `unsafe`; a whole-file lock held for the write excludes other connections, so
+  a WAL connection attached elsewhere makes the write wait and fail (`database is locked`)
+  where Go appends to its WAL. Closing it needs a safe `LockFileEx`/`UnlockFileEx` wrapper in
+  `crates/gosys` (windows-sys) for the database and `-shm` lock bytes; then `walappend.rs`
+  runs unchanged. On the list for a live Windows check.
 
 Not done (approved deviation, consistency unaffected): housekeeping SQLite does without being
 asked — the close checkpoint of a WAL nothing was written to (the `-wal` is left as it was;
@@ -181,8 +184,9 @@ P4R, S3); nothing answers `Unsupported`.
   the LIMIT-subquery flattening, subtypes across flattened and scalar subqueries (S3),
   `pragma_integrity_check` / `pragma_quick_check` with SQLite's checks (S3) including the
   fts3/fts4/fts5 `xIntegrity` checks (W1: index checksum against the tokenized content,
-  fts5 sizes, totals and segment pages; tokenizers simple, unicode61, ascii, trigram; the
-  content checksum of `porter` tables is still open, see the ledger), tables and
+  fts5 sizes, totals and segment pages, fts5's own `fts5: checksum mismatch` text;
+  tokenizers simple, unicode61, ascii, trigram and both `porter` stemmers, fts5 `porter`
+  over any parent tokenizer), tables and
   indexes with damaged pages read the way SQLite's cursor reads them (S3 verifier), Windows
   `localtime` with the C runtime's rules (S3). `version` rows that disagree in an order only
   SQLite's query planner decides (index scans, join loop order) are read in the evaluator's

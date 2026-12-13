@@ -1270,6 +1270,7 @@ dependencies = [
  "getrandom 0.4.4",
  "gojson",
  "gonet",
+ "gostdio",
  "gosys",
  "idna",
  "miniz_oxide 0.8.9",
