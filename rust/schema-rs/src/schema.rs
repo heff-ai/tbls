@@ -1193,7 +1193,7 @@ mod tests {
             name: "x".into(),
             ..Default::default()
         });
-        s.exclude_table_from_schema("x");
+        s.exclude_table_from_schema("x").unwrap();
         assert!(s.tables.is_empty());
         assert_eq!(
             s.non_nil_slices(),
@@ -1237,6 +1237,52 @@ mod tests {
                 Err(Error::Unsupported(m)) => assert!(m.contains("nil pointer"), "{m}"),
                 other => panic!("{other:?}"),
             }
+            let _ = godiag::crash::take();
+        }
+    }
+
+    /// `excludeTableFromSchema` reads `r.Table.Name` then `r.ParentTable.Name` of every
+    /// column relation: a nil `Table` always crashes; a nil `ParentTable` crashes unless the
+    /// relation's `Table` is the excluded table (`&&` short-circuits).
+    #[test]
+    fn exclude_table_with_a_nil_relation_table() {
+        for (parent_nil, excluded, crash) in [
+            (false, "a", true),
+            (false, "b", true),
+            (true, "b", true),
+            (true, "a", false),
+        ] {
+            let mut s = Schema::new();
+            let a = s.push_table(Table {
+                name: "a".into(),
+                ..Default::default()
+            });
+            s.push_table(Table {
+                name: "b".into(),
+                ..Default::default()
+            });
+            let c = s.push_column(
+                a,
+                Column {
+                    name: "id".into(),
+                    ..Default::default()
+                },
+            );
+            let r = s.alloc_relation(Relation::new(a, a));
+            if parent_nil {
+                s.column_mut(c).parent_relations.push(r);
+                s.nil_elements_mut().relation_parent_tables.insert(r);
+            } else {
+                s.column_mut(c).child_relations.push(r);
+                s.nil_elements_mut().relation_tables.insert(r);
+            }
+            let res = s.exclude_table_from_schema(excluded);
+            assert_eq!(
+                matches!(&res, Err(Error::Unsupported(m)) if m.contains("nil pointer")),
+                crash,
+                "{parent_nil} {excluded} {res:?}"
+            );
+            assert_eq!(res.is_ok(), !crash);
             let _ = godiag::crash::take();
         }
     }

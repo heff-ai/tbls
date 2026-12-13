@@ -1000,15 +1000,19 @@ impl Conn {
         ssl_request: &[u8],
     ) -> Result<(Stream, Vec<u8>, Option<RawSock>)> {
         let mut mc = Self::dial(cfg)?;
+        let r = (|| {
+            let (scramble, _, _) = mc.read_handshake_packet()?;
+            if mc.tls.is_none() {
+                return Err(Error::Go(
+                    "TLS requested but server does not support TLS".into(),
+                ));
+            }
+            mc.write_packet(ssl_request)?;
+            Ok(scramble)
+        })();
         // Nothing of this connection reaches `COM_QUIT` (its socket moves to TLS).
         mc.closed = true;
-        let (scramble, _, _) = mc.read_handshake_packet()?;
-        if mc.tls.is_none() {
-            return Err(Error::Go(
-                "TLS requested but server does not support TLS".into(),
-            ));
-        }
-        mc.write_packet(ssl_request)?;
+        let scramble = r?;
         let stream = std::mem::replace(&mut mc.stream, Stream::Closed);
         Ok((stream, scramble, mc.raw.take()))
     }

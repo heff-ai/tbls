@@ -353,8 +353,9 @@ Load the `rust-anything` skill (whole-app guide), then read [MAP.md](MAP.md) and
   (backticks escaped: crafted names read their own object; w11/analyze/open expectations
   marked). `open.rs` opens Go's bytes of escaped file names: cmd-rs can drop its
   "sqlite: a database path that is not UTF-8" stop in `source.rs` (P1/INT). Still
-  `Unsupported`: planner-dependent `version` row orders (user decision) and fts4aux/fts5vocab
-  rows (not ported); Windows `localtime` without `TZ` reads UTC.
+  `Unsupported`: planner-dependent `version` row orders (user decision); Windows `localtime`
+  without `TZ` reads UTC. P4R verification (2026-12-13): fts4aux and fts5vocab rows ported
+  (`eval/fts3aux.rs`, `eval/fts5vocab.rs`, 46 new Go-recorded fts5cfg cases, all identical).
 - Wave 11 package P11 (2026-12-11; drivers-databricks-rs; ledger section P11): no Go fallback
   left (`Error::Unsupported` only for recorded Go panics). DSN driver options (incl. the
   user's `userAgentEntry`), session parameters in key order (D8), Reyden/`useKernel` as Go's

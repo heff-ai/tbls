@@ -1276,7 +1276,8 @@ as approved deviations (D15), like the ER images of ADR-013.
    databases; ordinary porting work, estimates in the research note).
    Status (P4R, 2026-12-13): the functions, table-valued functions, UTF-16, the LIMIT-subquery
    flattening and the minor table kinds are ported; only the planner-dependent orders (user
-   decision pending) and fts4aux/fts5vocab rows remain. Point 1 is implemented in
+   decision pending) remain; fts4aux/fts5vocab rows were ported in the P4R verification.
+   Point 1 is implemented in
    drivers-sqlite-rs (`ident` doubles backticks).
 3. **Writes to the database file.** Implemented as Go does: writes the user explicitly asks for
    through the DSN (`_journal_mode` conversion, `_auto_vacuum`) and creating a missing database

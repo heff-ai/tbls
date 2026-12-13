@@ -810,7 +810,7 @@ fn fts5_is_bareword(c: u8) -> bool {
 }
 
 /// `fts5Dequote`: (dequoted, bytes consumed).
-fn fts5_dequote(z: &[u8]) -> (Vec<u8>, usize) {
+pub(crate) fn fts5_dequote(z: &[u8]) -> (Vec<u8>, usize) {
     let q0 = z.first().copied().unwrap_or(0);
     let q = if q0 == b'[' { b']' } else { q0 };
     let mut out = Vec::new();
@@ -1210,6 +1210,61 @@ fn fts5_tokenize_words(arg: &str) -> Option<Vec<String>> {
         p = skip_ws(b, p);
     }
     Some(words)
+}
+
+/// The `detail=` mode of an fts5 table that connected (`fts5ConfigParseSpecial` /
+/// `fts5ConfigSetEnum`): 0 full, 1 none, 2 columns; the last `detail=` option wins. Options
+/// are matched by a prefix of their name in the order `sqlite3Fts5ConfigParse` tries them.
+pub(crate) fn fts5_detail(args: &[String]) -> u8 {
+    let mut detail = 0;
+    for orig in args {
+        let z = orig.as_bytes();
+        let Some((one, p, quoted)) = fts5_gobble(z, 0) else {
+            continue;
+        };
+        let p = skip_ws(z, p);
+        if quoted || z.get(p) != Some(&b'=') {
+            continue;
+        }
+        let p = skip_ws(z, p + 1);
+        let two = match fts5_gobble(z, p) {
+            Some((w, _, _)) if p < z.len() => w,
+            _ => Vec::new(),
+        };
+        let n = one.len();
+        let is = |w: &str| {
+            w.len() >= n
+                && w.as_bytes()
+                    .get(..n)
+                    .is_some_and(|x| x.eq_ignore_ascii_case(&one))
+        };
+        let earlier = [
+            "prefix",
+            "tokenize",
+            "content",
+            "contentless_delete",
+            "contentless_unindexed",
+            "content_rowid",
+            "columnsize",
+            "locale",
+        ];
+        if earlier.iter().any(|w| is(w)) || !is("detail") {
+            continue;
+        }
+        let found: Vec<u8> = [(b"full".as_slice(), 0u8), (b"none", 1), (b"columns", 2)]
+            .iter()
+            .filter(|(w, _)| {
+                two.len() <= w.len()
+                    && w.get(..two.len())
+                        .is_some_and(|x| x.eq_ignore_ascii_case(&two))
+            })
+            .map(|(_, d)| *d)
+            .collect();
+        if let [d] = found.as_slice() {
+            detail = *d;
+        }
+    }
+    detail
 }
 
 fn fts5vocab(args: &[String]) -> Result<String, Error> {

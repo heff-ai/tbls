@@ -19,6 +19,8 @@
 
 pub mod date;
 pub mod fp;
+pub mod fts3aux;
+pub mod fts5vocab;
 pub mod func;
 pub mod json;
 pub mod localtime;
@@ -54,6 +56,8 @@ pub trait Source {
         name: &str,
         arg: Option<&str>,
     ) -> Result<Vec<Vec<Value>>, Error>;
+    /// `sqlite3VtabCallConnect` of a virtual table: its columns, or why it failed.
+    fn vtab_columns(&self, t: &Table) -> Result<Vec<Column>, Error>;
 }
 
 /// A runtime error of the statement (`sqlite3_step` fails; the caller only needs to know that
@@ -1130,6 +1134,10 @@ impl<'a> Engine<'a> {
                         .all(|x| t.without_rowid && x.idx_type == crate::schema::IDX_PK),
                 ))
             }
+            TabKind::Virtual { module, args } if module.eq_ignore_ascii_case("fts4aux") => {
+                let langid = self.fts4aux_langid(it.cursor, parent, cx)?;
+                Ok((self.fts4aux_rows(t, args, langid)?, true))
+            }
             TabKind::Virtual { module, args } => {
                 let rows = self.vtab_rows(t, module, args)?;
                 Ok((rows, true))
@@ -1236,30 +1244,294 @@ impl<'a> Engine<'a> {
             "rtree" | "rtree_i32" => self.rtree_rows(t, args, m == "rtree_i32"),
             // fts3tokenize has no rows without an `input = ?` constraint (`SQL logic error`).
             "fts3tokenize" => Err(runtime("SQL logic error")),
-            "fts4aux" => self.fts4aux_rows(t, args),
+            "fts4aux" => self.fts4aux_rows(t, args, 0),
             "fts5vocab" => self.fts5vocab_rows(t, args),
             _ => Err(runtime(format!("no such module: {module}"))),
         }
     }
 
-    /// fts4aux rows (the terms of an fts3/fts4 index with their document and occurrence
-    /// counts) need the FTS3 segment b-trees decoded and merged: not ported (reported to the
-    /// user; the Go original still answers until the lift).
-    fn fts4aux_rows(&self, t: &Table, _args: &[String]) -> Result<Vec<SrcRow>, Error> {
-        Err(Error::Unsupported(format!(
-            "query evaluation: the rows of the fts4aux table {} (FTS3 index decoding)",
-            t.name
-        )))
+    /// The language id `fts3auxBestIndexMethod` / `fts3auxFilterMethod` pass for the fts4aux
+    /// table of `cursor`: the last usable `languageid = <constant>` term of the WHERE clause
+    /// (either side, BINARY collation), as `sqlite3_value_int`, negative values read as 0;
+    /// 0 without one. The other constraints only narrow the term range, which the WHERE
+    /// clause filters the same way afterwards.
+    fn fts4aux_langid(&self, cursor: i32, parent: &Select, cx: &Cx) -> Result<i64, Error> {
+        fn constant(e: &Expr) -> bool {
+            e.col.is_none()
+                && e.select.is_none()
+                && e.win.is_none()
+                && e.op != tk::COLLATE
+                && e.op != tk::COLUMN
+                && e.op != tk::AGG_FUNCTION
+                && e.left.as_deref().is_none_or(constant)
+                && e.right.as_deref().is_none_or(constant)
+                && e.list.iter().flatten().all(constant)
+        }
+        let is_langid = |e: &Expr| {
+            e.op == tk::COLUMN
+                && e.col
+                    .as_ref()
+                    .is_some_and(|c| c.cursor == cursor && c.icol == 4)
+        };
+        let mut on = HashMap::new();
+        let mut terms = Vec::new();
+        if let Some(w) = &parent.where_ {
+            split_where(w, &mut on, &mut terms);
+        }
+        let mut value: Option<&Expr> = None;
+        for t in terms {
+            if t.op != tk::EQ {
+                continue;
+            }
+            let (Some(l), Some(r)) = (t.left.as_deref(), t.right.as_deref()) else {
+                continue;
+            };
+            if is_langid(l) && constant(r) {
+                value = Some(r);
+            } else if is_langid(r) && constant(l) {
+                value = Some(l);
+            }
+        }
+        let Some(e) = value else { return Ok(0) };
+        let mut c = cx.with_frames(&[]);
+        let v = self.expr(e, &mut c)?;
+        Ok(i64::from((v.as_int() as i32).max(0)))
     }
 
-    /// fts5vocab rows (the terms of an fts5 index) need the FTS5 segment structure decoded
-    /// and merged: not ported (reported to the user; the Go original still answers until the
-    /// lift).
-    fn fts5vocab_rows(&self, t: &Table, _args: &[String]) -> Result<Vec<SrcRow>, Error> {
-        Err(Error::Unsupported(format!(
-            "query evaluation: the rows of the fts5vocab table {} (FTS5 index decoding)",
-            t.name
-        )))
+    /// fts4aux rows (`fts3auxFilterMethod` with no term constraint): the terms of the
+    /// fts3/fts4 index named by the module argument for language id `langid`, from its
+    /// `%_segdir` and `%_segments` tables (see [`fts3aux`]).
+    fn fts4aux_rows(&self, t: &Table, args: &[String], langid: i64) -> Result<Vec<SrcRow>, Error> {
+        let fts = crate::token::dequote(args.first().map(String::as_str).unwrap_or("").trim());
+        let schema = self.src.schema();
+        // sqlite3Fts3AllSegdirs: "SELECT idx, start_block, leaves_end_block, end_block, root
+        // FROM 'main'.'<t>_segdir' WHERE level BETWEEN ? AND ? ORDER BY level DESC, idx ASC".
+        // A table or column that does not exist fails the statement's preparation, which
+        // xFilter reports as SQLITE_ERROR without a message.
+        let logic = || runtime("SQL logic error");
+        let corrupt = || runtime("database disk image is malformed");
+        let Some(sd) = schema.find_table(&format!("{fts}_segdir")) else {
+            return Err(logic());
+        };
+        if !matches!(sd.kind, TabKind::Ordinary) {
+            return Err(logic());
+        }
+        let col = |name: &str| sd.col_index(name).ok_or_else(logic);
+        let (c_level, c_idx, c_start, c_leaves, c_root) = (
+            col("level")?,
+            col("idx")?,
+            col("start_block")?,
+            col("leaves_end_block")?,
+            col("root")?,
+        );
+        col("end_block")?;
+        let lo = langid * fts3aux::MAXLEVEL;
+        let hi = lo + fts3aux::MAXLEVEL - 1;
+        let in_range = |v: &V| match v {
+            V::Int(i) => (lo..=hi).contains(i),
+            V::Real(r) => *r >= lo as f64 && *r <= hi as f64,
+            _ => false,
+        };
+        let rows = self.ordinary_rows(sd)?;
+        let mut picked: Vec<&Rc<Vec<V>>> = rows
+            .iter()
+            .map(|(_, r)| r)
+            .filter(|r| r.get(c_level).is_some_and(in_range))
+            .collect();
+        let get = |r: &Rc<Vec<V>>, i: usize| r.get(i).cloned().unwrap_or(V::Null);
+        picked.sort_by(|a, b| {
+            mem_compare(&get(b, c_level), &get(a, c_level), Coll::Binary)
+                .then_with(|| mem_compare(&get(a, c_idx), &get(b, c_idx), Coll::Binary))
+        });
+        let segdirs: Vec<fts3aux::Segdir> = picked
+            .iter()
+            .map(|r| fts3aux::Segdir {
+                start_block: get(r, c_start).as_int(),
+                leaves_end_block: get(r, c_leaves).as_int(),
+                root: match get(r, c_root) {
+                    V::Null => None,
+                    v => Some(v.as_bytes()),
+                },
+            })
+            .collect();
+        // sqlite3Fts3ReadBlock: sqlite3_blob_open on '<t>_segments'.block; any failure
+        // (no such table or row, a value that is not TEXT or BLOB) is FTS_CORRUPT_VTAB.
+        let blocks: Option<(Rc<Vec<SrcRow>>, usize)> =
+            match schema.find_table(&format!("{fts}_segments")) {
+                Some(st) if matches!(st.kind, TabKind::Ordinary) && !st.without_rowid => {
+                    match st.col_index("block") {
+                        Some(c) => Some((self.ordinary_rows(st)?, c)),
+                        None => None,
+                    }
+                }
+                _ => None,
+            };
+        let block = |id: i64| -> Result<Vec<u8>, fts3aux::Corrupt> {
+            let Some((rows, c)) = &blocks else {
+                return Err(fts3aux::Corrupt);
+            };
+            let i = rows
+                .binary_search_by(|(rowid, _)| rowid.cmp(&id))
+                .map_err(|_| fts3aux::Corrupt)?;
+            match rows.get(i).and_then(|(_, r)| r.get(*c)) {
+                Some(v @ (V::Text(_) | V::Blob(_))) => Ok(v.as_bytes()),
+                _ => Err(fts3aux::Corrupt),
+            }
+        };
+        let terms = fts3aux::scan(segdirs, &block).map_err(|_| corrupt())?;
+        self.spend(terms.len() as u64)?;
+        let mut out = Vec::new();
+        let mut rowid: i64 = 0;
+        for (term, stat) in terms {
+            for (i, (n_doc, n_occ)) in stat.iter().enumerate() {
+                if i > 0 && *n_doc <= 0 {
+                    continue;
+                }
+                rowid += 1;
+                let col = if i == 0 {
+                    V::text("*")
+                } else {
+                    V::Int(i as i64 - 1)
+                };
+                let mut row = vec![
+                    V::Text(term.clone()),
+                    col,
+                    V::Int(*n_doc),
+                    V::Int(*n_occ),
+                    V::Int(langid),
+                ];
+                row.resize(t.cols.len(), V::Null);
+                out.push((rowid, Rc::new(row)));
+            }
+        }
+        Ok(out)
+    }
+
+    /// fts5vocab rows (`fts5VocabOpenMethod` + `fts5VocabFilterMethod` without constraints):
+    /// the terms of the fts5 table named by the first module argument (see [`fts5vocab`]).
+    fn fts5vocab_rows(&self, t: &Table, args: &[String]) -> Result<Vec<SrcRow>, Error> {
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let dequote = |a: &str| -> String {
+            match a.as_bytes().first() {
+                Some(b'"' | b'\'' | b'[' | b'`') => {
+                    crate::text::from_go_bytes(&crate::vtab::fts5_dequote(a.as_bytes()).0)
+                        .into_owned()
+                }
+                _ => a.to_string(),
+            }
+        };
+        let tbl = dequote(arg(0));
+        let ty = dequote(arg(1));
+        let kind = if ty.eq_ignore_ascii_case("col") {
+            fts5vocab::Kind::Col
+        } else if ty.eq_ignore_ascii_case("row") {
+            fts5vocab::Kind::Row
+        } else {
+            fts5vocab::Kind::Instance
+        };
+        let schema = self.src.schema();
+        // `SELECT t.<tbl> FROM main.<tbl> AS t WHERE t.<tbl> MATCH '*id'`: a table that is
+        // missing, is not fts5 or does not connect leaves no fts5 cursor.
+        let no_table = || runtime(format!("no such fts5 table: main.{tbl}"));
+        let Some(ft) = schema.find_table(&tbl) else {
+            return Err(no_table());
+        };
+        let TabKind::Virtual {
+            module,
+            args: ft_args,
+        } = &ft.kind
+        else {
+            return Err(no_table());
+        };
+        if !module.eq_ignore_ascii_case("fts5") {
+            return Err(no_table());
+        }
+        let cols = match self.src.vtab_columns(ft) {
+            Ok(c) => c,
+            Err(Error::Sqlite(_)) => return Err(no_table()),
+            Err(e) => return Err(e),
+        };
+        let names: Vec<String> = cols
+            .iter()
+            .filter(|c| !c.hidden)
+            .map(|c| c.name.clone())
+            .collect();
+        let detail = crate::vtab::fts5_detail(ft_args);
+        let data = match schema.find_table(&format!("{}_data", ft.name)) {
+            Some(d) if matches!(d.kind, TabKind::Ordinary) && !d.without_rowid => d
+                .col_index("block")
+                .map(|c| self.ordinary_rows(d).map(|r| (r, c)))
+                .transpose()?,
+            _ => None,
+        };
+        let idx = match schema.find_table(&format!("{}_idx", ft.name)) {
+            Some(x) if matches!(x.kind, TabKind::Ordinary) => {
+                match (
+                    x.col_index("segid"),
+                    x.col_index("term"),
+                    x.col_index("pgno"),
+                ) {
+                    (Some(a), Some(b), Some(c)) => Some((self.ordinary_rows(x)?, a, b, c)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        struct St {
+            data: Option<(Rc<Vec<SrcRow>>, usize)>,
+            idx: Option<(Rc<Vec<SrcRow>>, usize, usize, usize)>,
+        }
+        impl fts5vocab::Store for St {
+            fn data(&self, rowid: i64) -> Result<Vec<u8>, fts5vocab::Fail> {
+                let Some((rows, c)) = &self.data else {
+                    return Err(fts5vocab::Fail::Corrupt);
+                };
+                let i = rows
+                    .binary_search_by(|(r, _)| r.cmp(&rowid))
+                    .map_err(|_| fts5vocab::Fail::Corrupt)?;
+                match rows.get(i).and_then(|(_, r)| r.get(*c)) {
+                    Some(v @ (V::Text(_) | V::Blob(_))) => Ok(v.as_bytes()),
+                    _ => Err(fts5vocab::Fail::Corrupt),
+                }
+            }
+            fn idx_page(&self, segid: i64) -> Result<Option<i64>, fts5vocab::Fail> {
+                let Some((rows, cs, ct, cp)) = &self.idx else {
+                    return Err(fts5vocab::Fail::Logic);
+                };
+                let key = V::Blob(b"0".to_vec());
+                let mut best: Option<(&V, i64)> = None;
+                for (_, r) in rows.iter() {
+                    let (Some(s), Some(t)) = (r.get(*cs), r.get(*ct)) else {
+                        continue;
+                    };
+                    if mem_compare(s, &V::Int(segid), Coll::Binary) != Ordering::Equal
+                        || mem_compare(t, &key, Coll::Binary) == Ordering::Greater
+                    {
+                        continue;
+                    }
+                    if best
+                        .is_none_or(|(b, _)| mem_compare(t, b, Coll::Binary) == Ordering::Greater)
+                    {
+                        let pg = r.get(*cp).map(V::as_int).unwrap_or(0);
+                        best = Some((t, i64::from(pg as i32)));
+                    }
+                }
+                Ok(best.map(|(_, p)| p))
+            }
+        }
+        let st = St { data, idx };
+        let rows = fts5vocab::rows(&st, detail, &names, kind).map_err(|f| match f {
+            fts5vocab::Fail::Corrupt => runtime("database disk image is malformed"),
+            fts5vocab::Fail::Logic => runtime("SQL logic error"),
+        })?;
+        self.spend(rows.len() as u64)?;
+        Ok(rows
+            .into_iter()
+            .map(|(rowid, mut r)| {
+                r.resize(t.cols.len(), V::Null);
+                (rowid, Rc::new(r))
+            })
+            .collect())
     }
 
     /// fts3/fts4 full scan: `%_content` in docid order (contentless tables give NULLs,

@@ -174,3 +174,146 @@ fn ecp_key_tls_as_go() {
     assert_eq!(n, 12);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A remote RSA key over TLS 1.0 and 1.1 (R2): crypto/tls asks the signer for
+/// `crypto.MD5SHA1` (gohttp `SignHash::Md5Sha1`, passed to the ECP signer as `crypto.Hash(8)`).
+/// Go's ECP client (`client.Cred` + `GetClientCertificate`, `MinVersion` lowered) and the port
+/// against a Go server limited to the version that requires a client certificate and checks
+/// its signature (`RequireAnyClientCert`); an ECDSA key signs `crypto.SHA1` the same way.
+///
+/// Needs `GOHTTP_TLS_PROBE` / `GOHTTP_TLS_CERTS` (gohttp `tests/probes/tlsfallback.go.txt`,
+/// the server) and `GCPAUTH_R2_PROBE` / `GCPAUTH_R2_CERTS` (`tests/fixtures/probe/r2probe.go.txt`,
+/// Go's ECP client and a signing ECP signer); skipped when unset.
+#[test]
+fn ecp_rsa_key_tls10_tls11_as_go() {
+    let (Ok(server_bin), Ok(server_certs), Ok(bin), Ok(certs)) = (
+        std::env::var("GOHTTP_TLS_PROBE"),
+        std::env::var("GOHTTP_TLS_CERTS"),
+        std::env::var("GCPAUTH_R2_PROBE"),
+        std::env::var("GCPAUTH_R2_CERTS"),
+    ) else {
+        eprintln!(
+            "GOHTTP_TLS_PROBE / GOHTTP_TLS_CERTS / GCPAUTH_R2_PROBE / GCPAUTH_R2_CERTS unset: skipped"
+        );
+        return;
+    };
+    let certs = PathBuf::from(certs);
+    let server_certs = PathBuf::from(server_certs);
+    let dir = std::env::temp_dir().join(format!("gcpauth-ecp-r2-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // `libs.ecp`: the probe's signer for the RSA client key.
+    let script = dir.join("signer.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nexec '{bin}' ecpsigner '{}'\n",
+            certs.join("client-rsa.both.pem").display()
+        ),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let cfg = dir.join("cfg.json");
+    std::fs::write(
+        &cfg,
+        format!(
+            "{{\"cert_configs\":{{}},\"libs\":{{\"ecp\":\"{}\"}}}}",
+            script.display()
+        ),
+    )
+    .unwrap();
+    let ca = server_certs.join("ca.pem");
+    let mut n = 0;
+    for (max, wire) in [("1.0", "0301"), ("1.1", "0302")] {
+        let mut child = Command::new(&server_bin)
+            .args(["server", "-dir"])
+            .arg(&server_certs)
+            .args([
+                "-cert",
+                "server-rsa",
+                "-min",
+                max,
+                "-max",
+                max,
+                "-clientauth",
+                "any",
+            ])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut out = BufReader::new(child.stdout.take().unwrap());
+        let mut line = String::new();
+        out.read_line(&mut line).unwrap();
+        let addr = line.trim().strip_prefix("LISTEN ").unwrap().to_string();
+        let s = Server(child, addr.clone());
+        let go = Command::new(&bin)
+            .arg("ecpclient")
+            .arg("-config")
+            .arg(&cfg)
+            .arg("-ca")
+            .arg(&ca)
+            .args(["-addr", &addr, "-min", "1.0"])
+            .output()
+            .unwrap();
+        let go = String::from_utf8_lossy(&go.stdout).trim_end().to_string();
+        let rs = rust_tls10_client(&cfg, &ca, &addr);
+        assert_eq!(rs, go, "TLS {max}");
+        assert!(
+            go.starts_with(&format!("OK v={wire} ")) && go.ends_with(" peer=client-rsa"),
+            "TLS {max}: {go}"
+        );
+        drop(s);
+        n += 1;
+    }
+    assert_eq!(n, 2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The port's side of [`ecp_rsa_key_tls10_tls11_as_go`]: the ECP key's certificate on a
+/// gohttp TLS client that permits TLS 1.0 (as Go's `MinVersion: tls.VersionTLS10`).
+fn rust_tls10_client(cfg: &Path, ca: &Path, addr: &str) -> String {
+    use std::io::Read;
+    let ctx = Ctx {
+        http: Arc::new(NoHttp),
+        env: Arc::new(MapEnv(Vec::new())),
+        clock: Arc::new(SystemClock),
+        process: Arc::new(ProcessState::new()),
+    };
+    let key = match gcpauth::ecp::cred(&ctx, cfg.to_str().unwrap()) {
+        Ok(k) => k,
+        Err(e) => return format!("ERR {e:?}"),
+    };
+    let cert = match gcpauth::cert::ClientCert::Ecp(key).tls_certificate() {
+        Ok(c) => c,
+        Err(e) => return format!("ERR certificate: {e}"),
+    };
+    let mut roots = gohttp::x509::CertPool::new();
+    roots.append_certs_from_pem(&std::fs::read(ca).unwrap());
+    let tcfg = gohttp::tls::Config {
+        server_name: "localhost".into(),
+        root_cas: Some(roots),
+        min_version: gohttp::tls::VERSION_TLS10,
+        certificates: vec![cert],
+        get_client_certificate: true,
+        ..gohttp::tls::Config::default()
+    };
+    let mut c = match gohttp::tls::dial("tcp", addr, &tcfg, Some(std::time::Duration::from_secs(5)))
+    {
+        Ok(c) => c,
+        Err(e) => return format!("ERR {e}"),
+    };
+    let mut buf = Vec::new();
+    let mut b = [0u8; 1];
+    while !buf.ends_with(b"\n") {
+        match c.read(&mut b) {
+            Ok(1) => buf.push(b[0]),
+            Ok(_) => break,
+            Err(e) => return format!("ERR {e}"),
+        }
+    }
+    String::from_utf8_lossy(&buf).trim_end().to_string()
+}

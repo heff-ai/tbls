@@ -33,8 +33,8 @@
 //! [`Database::set_deterministic_suffixes`]).
 //!
 //! What is still `Unsupported` (reported to the user): an fts5 `%_config` view whose
-//! `version` rows disagree in an order only SQLite's query planner decides, the rows of
-//! fts4aux / fts5vocab tables read by such a view, and view columns with SQLite's random
+//! `version` rows disagree in an order only SQLite's query planner decides, and view columns
+//! with SQLite's random
 //! suffix when [`Database::set_deterministic_suffixes`] is off (the model the tests against C
 //! SQLite use; the driver never switches it off). The driver escapes the names it puts in its
 //! PRAGMAs (ADR-029 point 1), so a statement other than one PRAGMA is an internal error here.
@@ -390,6 +390,10 @@ impl eval::Source for PagerRows<'_> {
         };
         let q = |s: &str| format!("'{}'", s.replace('\'', "''"));
         Ok(db.pragma(schema.map(q).as_deref(), name, arg)?.rows)
+    }
+
+    fn vtab_columns(&self, t: &Table) -> Result<Vec<Column>> {
+        self.connect(t)
     }
 }
 

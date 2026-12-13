@@ -98,7 +98,7 @@ sends (`sqlite_version()`, the `sqlite_master` queries, `PRAGMA table_xinfo` /
 `sqlite_fts5 sqlite_json1`): `driver.database_version` is `3.54.1`, a view using
 `soundex()` fails with `no such function: soundex`, a `dbstat` table with
 `no such module: dbstat`, and so on. Where that crate cannot be sure to answer like SQLite
-(the planner-dependent fts5 config rows, fts4aux/fts5vocab rows) it answers `Unsupported`,
+(the planner-dependent fts5 config rows, awaiting the user's decision) it answers `Unsupported`,
 which this driver passes on. See
 `rust/crates/sqlite-catalog/src/lib.rs` and `rust/research/pure-rust-sqlite.md`.
 
@@ -158,8 +158,11 @@ P4R). What remains `Unsupported` (the Go original answers until the app lift):
   VIRTUAL generated columns, ALTER TABLE ADD COLUMN defaults, recursive CTEs with ORDER BY,
   the LIMIT-subquery flattening. Still `Unsupported`: `version` rows that disagree in an order
   only SQLite's query planner decides (index scans, join loop order; awaiting the user's
-  decision, `rust/research/fts5-config-view.md`), and the rows of fts4aux / fts5vocab tables
-  read by such a view (FTS index decoding, not ported).
+  decision, `rust/research/fts5-config-view.md`). The rows of fts4aux and fts5vocab tables
+  read by such a view are decoded from the FTS3/FTS5 index (`eval/fts3aux.rs`,
+  `eval/fts5vocab.rs`: segment merge, newest entry wins, deletes, tombstones, all three
+  detail modes and vocab types, the `languageid =` constraint of fts4aux); fts5cfg cases
+  `w11v_aux_*`, `w11v_vocab_*`.
 - The files Go writes (below): the answers are identical, the files are not written.
 
 Names are escaped (ADR-029 point 1, approved security fix): a table or index name holding a

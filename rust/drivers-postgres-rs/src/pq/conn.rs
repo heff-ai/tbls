@@ -1039,7 +1039,8 @@ impl Conn {
             };
             Some(again())
         };
-        let conn = match tls::client_redial(plain, &up.cfg, None, &mut redial).map_err(|h| h.error) {
+        let r = tls::client_redial(plain, &up.cfg, None, &mut redial).map_err(|h| h.error);
+        let conn = match r {
             Ok(c) => c,
             // `tls.Client` does not handshake: Go sees this error when `startup` writes,
             // unless the upgrade verifies the CA itself (it handshakes first then).

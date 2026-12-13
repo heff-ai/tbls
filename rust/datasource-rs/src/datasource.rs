@@ -186,8 +186,8 @@ pub fn analyze(dsn: &Dsn) -> Result<Analysis> {
 /// driver and returns its name (`tbls-dsn-N`). Supplied by the MySQL driver crate.
 pub type MysqlTlsRegister<'a> = &'a dyn Fn(&Tls, bool) -> Result<String>;
 
-/// [`analyze`] with the MySQL `dsn.tls` registration (without one, MySQL with dsn.tls is
-/// `Unsupported`).
+/// [`analyze`] with the MySQL `dsn.tls` registration (without one, MySQL with dsn.tls is an
+/// internal error for library callers; the front door always passes it).
 pub fn analyze_with_mysql_tls(dsn: &Dsn, register: MysqlTlsRegister<'_>) -> Result<Analysis> {
     let path = path_env();
     analyze_impl(dsn, &path, Some(register))
@@ -870,7 +870,7 @@ fn apply_sqlserver_tls(t: &Tls, values: &mut Values, raw_query: &str) -> Result<
 }
 
 /// `applyTLSConfig`. MySQL registers a `crypto/tls` config with the driver through
-/// `mysql_tls` (`Unsupported` without one).
+/// `mysql_tls` (an internal error without one; library callers only).
 fn apply_tls_config(u: &mut DbUrl, t: &Tls, mysql_tls: Option<MysqlTlsRegister<'_>>) -> Result<()> {
     validate_tls_options(t)?;
     let mut values = u.url.query()?;

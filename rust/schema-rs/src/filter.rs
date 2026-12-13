@@ -79,7 +79,7 @@ impl Schema {
         let (_, excludes) = self.separate_tables_that_are_included_or_not(opt)?;
         for t in excludes {
             let name = self.table(t).name.clone();
-            self.exclude_table_from_schema(&name);
+            self.exclude_table_from_schema(&name)?;
         }
         let (_, excluded_funcs) = self.separate_functions_that_are_included_or_not(opt)?;
         let names: Vec<String> = excluded_funcs
@@ -160,15 +160,35 @@ impl Schema {
     }
 
     /// Go `excludeTableFromSchema`.
-    pub(crate) fn exclude_table_from_schema(&mut self, name: &str) {
+    pub(crate) fn exclude_table_from_schema(&mut self, name: &str) -> Result<()> {
         let keep = |s: &Schema, r: RelationId| {
             let rel = s.relation(r);
             s.table(rel.table).name != name && s.table(rel.parent_table).name != name
+        };
+        // `r.Table.Name != name && r.ParentTable.Name != name` on a column relation whose
+        // `Table` / `ParentTable` is a nil pointer (`NilElements::relation_tables`, a
+        // Databricks foreign key to or from a table that was not analyzed): Go's nil-pointer
+        // crash (D7), in Go's evaluation order (`&&` short-circuits).
+        let crashes = |s: &Schema, r: RelationId| {
+            let n = s.nil_elements();
+            if n.relation_side_nil(r, false) {
+                return true;
+            }
+            s.table(s.relation(r).table).name != name && n.relation_side_nil(r, true)
         };
         let all = self.tables.clone();
         for &t in &all {
             for ci in 0..self.table(t).columns.len() {
                 let c = self.table(t).columns[ci];
+                let col = self.column(c);
+                if col
+                    .child_relations
+                    .iter()
+                    .chain(col.parent_relations.iter())
+                    .any(|&r| crashes(self, r))
+                {
+                    return Err(crate::Error::unsupported(godiag::crash::nil_dereference()));
+                }
                 let children: Vec<RelationId> = self
                     .column(c)
                     .child_relations
@@ -206,6 +226,7 @@ impl Schema {
             relations: self.relations.is_empty(),
             column_relations: true,
         };
+        Ok(())
     }
 
     /// Go `SeparateFunctionsThatAreIncludedOrNot`: positions in `self.functions`.

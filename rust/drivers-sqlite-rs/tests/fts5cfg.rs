@@ -4,7 +4,8 @@
 //! statement itself (`src/eval`). Each database of `tests/fixtures/fts5cfg/` (built by
 //! `gen.py.txt` from `cases.json`; the `p4r_*` cases cover JSON, date/time, `pragma_*`
 //! table-valued functions, UTF-16, rtree, fts content tables, generated columns, defaults and
-//! the other P4R pieces) was analyzed by Go's `./tbls out -t json`;
+//! the other P4R pieces; the `w11v_aux_*` / `w11v_vocab_*` cases the rows of fts4aux and
+//! fts5vocab tables) was analyzed by Go's `./tbls out -t json`;
 //! `expected.jsonl` holds Go's error text or the FNV-1a hash of its JSON. Cases listed in
 //! `unsupported.txt` need SQLite's query planner (rust/research/fts5-config-view.md) and must
 //! answer `Unsupported`; every other case must match Go exactly.

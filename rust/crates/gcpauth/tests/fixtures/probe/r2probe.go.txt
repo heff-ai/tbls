@@ -1,0 +1,282 @@
+// R2 probe (Go 1.27.3): CBC-only TLS servers in front of real services, a CONNECT proxy,
+// and Go's ECP client/signer for remote RSA keys over TLS 1.0/1.1.
+//
+//	r2 gencerts DIR
+//	r2 tlspipe -dir DIR -cert NAME -target HOST:PORT [-max 1.2] [-suites c013] [-alpn h2]
+//	r2 connectproxy -to HOST:PORT
+//	r2 ecpsigner CERTKEY.pem          (net/rpc signer, real signatures)
+//	r2 ecpclient -config CFG -ca CA -addr HOST:PORT -min 1.0
+package main
+
+import (
+	"bufio"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/gob"
+	"encoding/pem"
+	"flag"
+	"fmt"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/rpc"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/googleapis/enterprise-certificate-proxy/client"
+)
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func writePEM(path, typ string, der []byte) {
+	must(os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: typ, Bytes: der}), 0o600))
+}
+
+func gencerts(dir string) {
+	must(os.MkdirAll(dir, 0o755))
+	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	caTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "r2 CA"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(240 * time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTmpl, caTmpl, caKey.Public(), caKey)
+	must(err)
+	ca, _ := x509.ParseCertificate(caDER)
+	writePEM(filepath.Join(dir, "ca.pem"), "CERTIFICATE", caDER)
+	serial := int64(2)
+	leaf := func(name string, server bool, dns []string) {
+		key, _ := rsa.GenerateKey(rand.Reader, 2048)
+		t := &x509.Certificate{
+			SerialNumber: big.NewInt(serial), Subject: pkix.Name{CommonName: name},
+			NotBefore: time.Now().Add(-48 * time.Hour), NotAfter: time.Now().Add(240 * time.Hour),
+			DNSNames: dns, KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		}
+		serial++
+		if server {
+			t.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+			t.IPAddresses = []net.IP{net.ParseIP("127.0.0.1")}
+		} else {
+			t.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
+		}
+		der, err := x509.CreateCertificate(rand.Reader, t, ca, key.Public(), caKey)
+		must(err)
+		writePEM(filepath.Join(dir, name+".pem"), "CERTIFICATE", der)
+		k := x509.MarshalPKCS1PrivateKey(key)
+		writePEM(filepath.Join(dir, name+".key"), "RSA PRIVATE KEY", k)
+		both := append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
+			pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: k})...)
+		must(os.WriteFile(filepath.Join(dir, name+".both.pem"), both, 0o600))
+	}
+	leaf("server", true, []string{"localhost", "spanner.googleapis.com"})
+	leaf("client-rsa", false, nil)
+}
+
+func version(s string) uint16 {
+	switch s {
+	case "1.0":
+		return tls.VersionTLS10
+	case "1.1":
+		return tls.VersionTLS11
+	case "1.2":
+		return tls.VersionTLS12
+	case "1.3":
+		return tls.VersionTLS13
+	}
+	return 0
+}
+
+func pipe(a, b net.Conn) {
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { io.Copy(a, b); wg.Done() }()
+	go func() { io.Copy(b, a); wg.Done() }()
+	wg.Wait()
+	a.Close()
+	b.Close()
+}
+
+// ---- ECP signer (the net/rpc protocol of enterprise-certificate-proxy's signer) ----
+
+type SignArgs struct {
+	Digest []byte
+	Opts   crypto.SignerOpts
+}
+
+type EnterpriseCertSigner struct{ cert *tls.Certificate }
+
+type Connection struct {
+	io.ReadCloser
+	io.WriteCloser
+}
+
+func (c *Connection) Close() error { c.ReadCloser.Close(); return c.WriteCloser.Close() }
+
+func (k *EnterpriseCertSigner) CertificateChain(ignored struct{}, chain *[][]byte) error {
+	*chain = k.cert.Certificate
+	return nil
+}
+
+func (k *EnterpriseCertSigner) Public(ignored struct{}, pub *[]byte) (err error) {
+	cert, err := x509.ParseCertificate(k.cert.Certificate[0])
+	if err != nil {
+		return err
+	}
+	*pub, err = x509.MarshalPKIXPublicKey(cert.PublicKey)
+	return err
+}
+
+func (k *EnterpriseCertSigner) Sign(args SignArgs, resp *[]byte) (err error) {
+	fmt.Fprintf(os.Stderr, "SIGN hash=%d len=%d\n", args.Opts.HashFunc(), len(args.Digest))
+	*resp, err = k.cert.PrivateKey.(crypto.Signer).Sign(rand.Reader, args.Digest, args.Opts)
+	return err
+}
+
+func main() {
+	if len(os.Args) > 2 && os.Args[1] == "gencerts" {
+		gencerts(os.Args[2])
+		return
+	}
+	if len(os.Args) > 2 && os.Args[1] == "ecpsigner" {
+		gob.Register(crypto.SHA256)
+		gob.Register(&rsa.PSSOptions{})
+		data, err := os.ReadFile(os.Args[2])
+		must(err)
+		cert, err := tls.X509KeyPair(data, data)
+		must(err)
+		must(rpc.Register(&EnterpriseCertSigner{cert: &cert}))
+		rpc.ServeConn(&Connection{os.Stdin, os.Stdout})
+		return
+	}
+	mode := os.Args[1]
+	fs := flag.NewFlagSet(mode, flag.ExitOnError)
+	dir := fs.String("dir", ".", "")
+	certName := fs.String("cert", "server", "")
+	target := fs.String("target", "", "")
+	maxV := fs.String("max", "1.2", "")
+	minV := fs.String("min", "", "")
+	suites := fs.String("suites", "c013", "")
+	alpn := fs.String("alpn", "", "")
+	to := fs.String("to", "", "")
+	config := fs.String("config", "", "")
+	caPath := fs.String("ca", "", "")
+	addr := fs.String("addr", "", "")
+	must(fs.Parse(os.Args[2:]))
+	switch mode {
+	case "tlspipe":
+		cert, err := tls.LoadX509KeyPair(filepath.Join(*dir, *certName+".pem"), filepath.Join(*dir, *certName+".key"))
+		must(err)
+		cfg := &tls.Config{Certificates: []tls.Certificate{cert}, MaxVersion: version(*maxV)}
+		for _, s := range strings.Split(*suites, ",") {
+			v, err := strconv.ParseUint(s, 16, 16)
+			must(err)
+			cfg.CipherSuites = append(cfg.CipherSuites, uint16(v))
+		}
+		if *alpn != "" {
+			cfg.NextProtos = []string{*alpn}
+		}
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		must(err)
+		fmt.Println("LISTEN", ln.Addr())
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			fmt.Println("ACCEPT")
+			go func(c net.Conn) {
+				tc := tls.Server(c, cfg)
+				if err := tc.Handshake(); err != nil {
+					fmt.Println("HANDSHAKE-ERR", err)
+					c.Close()
+					return
+				}
+				st := tc.ConnectionState()
+				fmt.Printf("OK v=%04x cs=%04x alpn=%s\n", st.Version, st.CipherSuite, st.NegotiatedProtocol)
+				u, err := net.Dial("tcp", *target)
+				if err != nil {
+					tc.Close()
+					return
+				}
+				pipe(tc, u)
+			}(c)
+		}
+	case "connectproxy":
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		must(err)
+		fmt.Println("LISTEN", ln.Addr())
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				br := bufio.NewReader(c)
+				req, err := http.ReadRequest(br)
+				if err != nil || req.Method != "CONNECT" {
+					c.Close()
+					return
+				}
+				fmt.Println("CONNECT", req.Host)
+				if !strings.HasPrefix(req.Host, "spanner.googleapis.com:") {
+					io.WriteString(c, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+					c.Close()
+					return
+				}
+				u, err := net.Dial("tcp", *to)
+				if err != nil {
+					io.WriteString(c, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+					c.Close()
+					return
+				}
+				io.WriteString(c, "HTTP/1.1 200 OK\r\n\r\n")
+				pipe(c, u)
+			}(c)
+		}
+	case "ecpclient":
+		key, err := client.Cred(*config)
+		if err != nil {
+			fmt.Println("ERR", err)
+			return
+		}
+		defer key.Close()
+		pool := x509.NewCertPool()
+		b, err := os.ReadFile(*caPath)
+		must(err)
+		pool.AppendCertsFromPEM(b)
+		cfg := &tls.Config{
+			MinVersion: version(*minV), RootCAs: pool, ServerName: "localhost",
+			GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+				return &tls.Certificate{Certificate: key.CertificateChain(), PrivateKey: key}, nil
+			},
+		}
+		c, err := tls.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}, "tcp", *addr, cfg)
+		if err != nil {
+			fmt.Println("ERR", err)
+			return
+		}
+		defer c.Close()
+		_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+		line, err := bufio.NewReader(c).ReadString('\n')
+		if err != nil {
+			fmt.Println("ERR", err)
+			return
+		}
+		fmt.Print(line)
+	}
+}

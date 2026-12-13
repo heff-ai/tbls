@@ -282,8 +282,8 @@ pub fn dial(
         }
         // A second connection when the server shares no cipher suite with rustls (ADR-031).
         let mut redial = |_: &gohttp::tls::HandshakeError| Some(dial_unix(addr).map_err(to_gohttp));
-        let conn = gohttp::tls::client_redial(unix, &cfg, deadline, &mut redial)
-            .map_err(|h| from_gohttp(h.error))?;
+        let conn =
+            tls_handshake(unix, &cfg, deadline, &mut redial).map_err(|h| from_gohttp(h.error))?;
         if !cfg.insecure_skip_verify {
             verify_ocsp(tls, &conn.verified_chains(), &conn.ocsp_response())?;
         }
@@ -323,17 +323,47 @@ pub fn dial(
                 .map_err(to_gohttp),
         )
     };
-    let conn = gohttp::tls::client_redial(
-        gohttp::tls::TcpConn::new(tcp),
-        &cfg,
-        deadline,
-        &mut redial,
-    )
-    .map_err(|h| from_gohttp(h.error))?;
+    let conn = tls_handshake(gohttp::tls::TcpConn::new(tcp), &cfg, deadline, &mut redial)
+        .map_err(|h| from_gohttp(h.error))?;
     if !cfg.insecure_skip_verify {
         verify_ocsp(tls, &conn.verified_chains(), &conn.ocsp_response())?;
     }
     Ok(Box::new(conn))
+}
+
+/// The TLS handshake with the ADR-031 retry (`client_redial`), and one more case: a server
+/// that closes the connection in answer to rustls' ClientHello instead of sending an alert
+/// (MongoDB's OpenSSL/asio does so when no cipher suite is shared: Go connects with its CBC
+/// suites) is retried once with Go's ClientHello too, when the configuration permits the
+/// retry and none was made yet. Certificate, host name and other failures are never retried.
+fn tls_handshake<S: gohttp::tls::Socket>(
+    sock: S,
+    cfg: &gohttp::tls::Config,
+    deadline: Option<Instant>,
+    redial: &mut dyn FnMut(&gohttp::tls::HandshakeError) -> Option<gohttp::Result<S>>,
+) -> std::result::Result<gohttp::tls::Conn<S>, gohttp::tls::HandshakeError> {
+    let mut redials = 0;
+    let mut counted = |h: &gohttp::tls::HandshakeError| {
+        redials += 1;
+        redial(h)
+    };
+    match gohttp::tls::client_redial(sock, cfg, deadline, &mut counted) {
+        Err(h)
+            if redials == 0
+                && h.error == gohttp::Error::Go("EOF".into())
+                && gohttp::tls::retry_permitted(cfg) =>
+        {
+            match redial(&h) {
+                Some(Ok(s)) => gohttp::tls::client_tlskit(s, cfg, deadline),
+                Some(Err(error)) => Err(gohttp::tls::HandshakeError {
+                    error,
+                    record_header: None,
+                }),
+                None => Err(h),
+            }
+        }
+        r => r,
+    }
 }
 
 /// A dial error of the TLS retry as gohttp's error (Go's text kept).

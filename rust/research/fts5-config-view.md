@@ -2,8 +2,10 @@
 
 Status (2026-12-13, P4R): implemented by a read-only statement evaluator in
 `crates/sqlite-catalog/src/eval/` for every shape probed except the planner-dependent row
-orders (section 4, awaiting the user's decision) and fts4aux/fts5vocab rows (not ported),
-which keep the fallback (the Go original) until the lift.
+orders (section 4, awaiting the user's decision), which keep the fallback (the Go original)
+until the lift. fts4aux and fts5vocab rows are decoded from the index since the P4R
+verification (`eval/fts3aux.rs`, `eval/fts5vocab.rs`; fts5cfg `w11v_aux_*`, `w11v_vocab_*`,
+46 Go-recorded databases, all identical).
 
 ## 1. What go-sqlite3 does
 
@@ -127,7 +129,7 @@ that depend on what the connection used before, subtypes through materialized su
 | UTF-16 databases (fixture `u16_view`) | SQLite compares BINARY text as UTF-16 bytes and `hex()`/`CAST(t AS BLOB)` see UTF-16; the evaluator works in UTF-8 | encode per database, ~1 day |
 | JSON functions and `json_each`/`json_tree` (fixtures `c_jsonerr`, `vw_json_each`) | not ported yet (SQLite's JSON5 parser, JSONB, canonical output) | port json.c, ~3-4 days |
 | Date and time functions (fixture `s_date`) | not ported yet; `localtime` needs the zone database | port date.c, ~1-2 days (drivers-sqlite-rs already reads Go's zone files) |
-| `pragma_*` table-valued functions (fixture `vw_pragma`), `fts3tokenize`, fts4aux/fts5vocab rows | not ported yet | reuse the crate's PRAGMA answers, ~1 day; tokenizers ~1 day |
+| `pragma_*` table-valued functions (fixture `vw_pragma`), `fts3tokenize`, fts4aux/fts5vocab rows | ported (P4R; fts4aux/fts5vocab in the P4R verification) | reuse the crate's PRAGMA answers, ~1 day; tokenizers ~1 day |
 | fts5 `content=`/contentless and fts4 contentless tables read by the view, rtree deeper than one node, VIRTUAL generated columns and ALTER TABLE ADD COLUMN defaults in tables the view reads, `sqlite_compileoption_*`, rtree/auth functions | not ported yet | ~1-2 days together |
 
 All of these answer `Unsupported` (the Go original runs them until the lift); none becomes an

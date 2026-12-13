@@ -474,8 +474,14 @@ mod tests {
         };
         assert_eq!(ec.sign_legacy(&digest).unwrap(), vec![7]);
         let got = got.lock().unwrap();
-        assert_eq!(got[0], (digest.to_vec(), SignerOpts::Hash(SignHash::Md5Sha1)));
-        assert_eq!(got[1], (digest[16..].to_vec(), SignerOpts::Hash(SignHash::Sha1)));
+        assert_eq!(
+            got[0],
+            (digest.to_vec(), SignerOpts::Hash(SignHash::Md5Sha1))
+        );
+        assert_eq!(
+            got[1],
+            (digest[16..].to_vec(), SignerOpts::Hash(SignHash::Sha1))
+        );
         assert_eq!(SignHash::Md5Sha1.size(), 36);
         // crypto.MD5SHA1's digest: MD5 then SHA-1 of the message.
         let d = SignHash::Md5Sha1.digest(b"abc");

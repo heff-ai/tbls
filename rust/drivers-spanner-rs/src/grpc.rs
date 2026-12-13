@@ -785,7 +785,7 @@ impl H2Transport {
             root_cas: dp.settings.roots.clone(),
             ..tls::Config::default()
         };
-        let c = h2::dial_tls(addr, &cfg, timeout).map_err(conn_err)?;
+        let c = dial_grpc_tls(addr, &cfg, timeout).map_err(conn_err)?;
         Ok(Conn::Tls(Box::new(c)))
     }
 
@@ -871,27 +871,11 @@ impl H2Transport {
                     (e, _) => conn_err(e),
                 };
                 let c = match proxy {
-                    None => h2::dial_tls(addr, &cfg, timeout).map_err(conn_err)?,
+                    None => dial_grpc_tls(addr, &cfg, timeout).map_err(conn_err)?,
                     Some(p) => {
                         let sock = connect_tunnel(p, addr, timeout)?;
-                        // A second tunnel when the server shares no cipher suite with rustls
-                        // (ADR-031); its own failure is reported as the first one would be.
-                        let mut tunnel_err = None;
-                        let mut redial = |_: &tls::HandshakeError| match connect_tunnel(
-                            p, addr, timeout,
-                        ) {
-                            Ok(s) => Some(Ok(s)),
-                            Err(e) => {
-                                tunnel_err = Some(e);
-                                Some(Err(gohttp::Error::Go(String::new())))
-                            }
-                        };
-                        let r = tls::client_redial(sock, &cfg, None, &mut redial);
-                        let t = match (r, tunnel_err) {
-                            (Ok(t), _) => t,
-                            (Err(_), Some(e)) => return Err(e),
-                            (Err(h), None) => return Err(conn_err(h.error)),
-                        };
+                        // No ADR-031 retry: see `dial_grpc_tls`.
+                        let t = tls::client(sock, &cfg).map_err(conn_err)?;
                         if t.negotiated_protocol().as_deref() != Some("h2") {
                             // grpc-go 1.67+ enforces ALPN.
                             return Err(CallError::Connect(ALPN_MISSING.into()));
@@ -903,6 +887,35 @@ impl H2Transport {
             }
         }
     }
+}
+
+/// grpc-go's TLS dial (`credentials.NewTLS`, ALPN `h2` enforced) and the HTTP/2 preface.
+/// `applyDefaults` limits the ClientHello to the HTTP/2-permitted suites (RFC 7540 appendix
+/// A removes every CBC suite), which is rustls' offer: a server with only CBC suites fails
+/// in Go too (`remote error: tls: handshake failure`), so there is no ADR-031 second
+/// connection with Go's CBC suites here (gohttp's `h2::dial_tls` makes one).
+fn dial_grpc_tls(
+    addr: &str,
+    cfg: &tls::Config,
+    timeout: Option<Duration>,
+) -> gohttp::Result<h2::Conn<tls::Conn<tls::TcpConn>>> {
+    let deadline = timeout.map(|t| Instant::now() + t);
+    let raw = gonet::Dialer {
+        timeout,
+        ..gonet::Dialer::default()
+    }
+    .dial("tcp", addr)?;
+    let mut cfg = cfg.clone();
+    cfg.next_protos = vec!["h2".into()];
+    if cfg.server_name.is_empty() {
+        let colon = addr.rfind(':').unwrap_or(addr.len());
+        cfg.server_name = addr.get(..colon).unwrap_or_default().to_string();
+    }
+    let c = tls::client_detailed(tls::TcpConn::new(raw), &cfg, deadline).map_err(|h| h.error)?;
+    if c.negotiated_protocol().as_deref() != Some("h2") {
+        return Err(gohttp::Error::Go(ALPN_MISSING.into()));
+    }
+    h2::Conn::handshake(c)
 }
 
 /// The method a DirectPath channel connects for before its first RPC is known (the client's
@@ -1083,5 +1096,84 @@ mod s2a_tests {
             connection_desc("dial tcp 127.0.0.1:1: connect: connection refused"),
             "transport: Error while dialing: dial tcp 127.0.0.1:1: connect: connection refused"
         );
+    }
+}
+
+/// grpc-go's TLS dial against Go `crypto/tls` servers (gohttp's `tests/probes/tlsfallback.go.txt`,
+/// `GOHTTP_TLS_PROBE` / `GOHTTP_TLS_CERTS`; skipped when unset): a TLS 1.2 server with only
+/// CBC suites fails as grpc-go does (its ClientHello has only HTTP/2-permitted suites) with one
+/// connection, and a server without ALPN gets grpc-go's ALPN text after the handshake (R2).
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic)]
+mod r2_tests {
+    use std::io::{BufRead, BufReader, Read};
+    use std::process::{Command, Stdio};
+
+    fn server(
+        bin: &str,
+        dir: &str,
+        args: &[&str],
+    ) -> (
+        std::process::Child,
+        BufReader<std::process::ChildStdout>,
+        String,
+    ) {
+        let mut child = Command::new(bin)
+            .args(["server", "-dir", dir, "-cert", "server-rsa"])
+            .args(args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut out = BufReader::new(child.stdout.take().unwrap());
+        let mut line = String::new();
+        out.read_line(&mut line).unwrap();
+        let addr = line.trim().strip_prefix("LISTEN ").unwrap().to_string();
+        (child, out, addr)
+    }
+
+    fn accepts(
+        mut child: std::process::Child,
+        mut out: BufReader<std::process::ChildStdout>,
+    ) -> usize {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let _ = child.kill();
+        let _ = child.wait();
+        let mut rest = String::new();
+        let _ = out.read_to_string(&mut rest);
+        rest.lines().filter(|l| *l == "ACCEPT").count()
+    }
+
+    #[test]
+    fn grpc_tls_as_grpc_go() {
+        let (Ok(bin), Ok(dir)) = (
+            std::env::var("GOHTTP_TLS_PROBE"),
+            std::env::var("GOHTTP_TLS_CERTS"),
+        ) else {
+            eprintln!("GOHTTP_TLS_PROBE / GOHTTP_TLS_CERTS unset: skipped");
+            return;
+        };
+        let mut roots = gohttp::x509::CertPool::new();
+        roots.append_certs_from_pem(&std::fs::read(format!("{dir}/ca.pem")).unwrap());
+        let cfg = super::tls::Config {
+            server_name: "localhost".into(),
+            root_cas: Some(roots),
+            ..super::tls::Config::default()
+        };
+        let timeout = Some(std::time::Duration::from_secs(5));
+        let err = |r: gohttp::Result<_>| match r {
+            Ok(_) => panic!("connected"),
+            Err(gohttp::Error::Go(t) | gohttp::Error::Unsupported(t)) => t,
+        };
+        // CBC only: no second connection with CBC suites (Go fails the same way).
+        let (c, o, addr) = server(&bin, &dir, &["-max", "1.2", "-suites", "c013"]);
+        let e = err(super::dial_grpc_tls(&addr, &cfg, timeout));
+        assert_eq!(e, "remote error: tls: handshake failure");
+        assert_eq!(accepts(c, o), 1);
+        // AEAD suites, no ALPN: the handshake succeeds, then grpc-go's ALPN check.
+        let (c, o, addr) = server(&bin, &dir, &[]);
+        let e = err(super::dial_grpc_tls(&addr, &cfg, timeout));
+        assert_eq!(e, super::ALPN_MISSING);
+        assert_eq!(accepts(c, o), 1);
     }
 }
