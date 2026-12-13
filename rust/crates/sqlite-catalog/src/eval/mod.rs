@@ -17,6 +17,7 @@
 //! subqueries, bare columns and order-sensitive aggregates) is the one SQLite must produce, and
 //! the caller answers `Unsupported` when it is not and it matters.
 
+pub mod date;
 pub mod func;
 pub mod value;
 
@@ -30,7 +31,7 @@ use crate::ast::{Expr, Select, SortItem, SrcItem, Window, ep, jt, sf};
 use crate::file::Value;
 use crate::schema::{AFF_INTEGER, Column, Schema, TabKind, Table, affinity_type};
 use crate::token::tk;
-use value::{Coll, V, apply_affinity, compare_affinity, compare_with_affinity, mem_compare};
+use value::{Coll, V, compare_affinity, compare_with_affinity, mem_compare};
 
 /// `SQLITE_AFF_DEFER` (resolve.rs).
 const AFF_DEFER: u8 = 0x58;
@@ -316,7 +317,7 @@ impl<'a> Engine<'a> {
         let Some(le) = &s.limit else { return Ok(()) };
         let mut cx = outer.with_frames(&[]);
         let must_be_int = |v: V| -> Result<i64, Error> {
-            let v = value::apply_affinity(v, value::numeric_affinity_code());
+            let v = value::apply_affinity(v, crate::schema::AFF_NUMERIC);
             match v {
                 V::Int(i) => Ok(i),
                 _ => Err(runtime("datatype mismatch")),
@@ -745,7 +746,7 @@ impl<'a> Engine<'a> {
         for a in args {
             if let Some((k, v)) = a.split_once('=') {
                 let k = k.trim();
-                let v = crate::schema::dequote(v.trim());
+                let v = crate::token::dequote(v.trim());
                 if k.eq_ignore_ascii_case("content") {
                     content = Some(v);
                 } else if k.eq_ignore_ascii_case("languageid") {
@@ -1306,7 +1307,7 @@ impl<'a> Engine<'a> {
                     Some(a) => self.expr(a, &mut cx)?,
                     None => V::Null,
                 };
-                let nb = match value::apply_affinity(a, value::numeric_affinity_code()) {
+                let nb = match V::Int(a.as_int()) {
                     V::Int(i) if i > 0 => i,
                     _ => return Err(runtime("argument of ntile must be a positive integer")),
                 };

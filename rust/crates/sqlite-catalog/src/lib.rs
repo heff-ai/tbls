@@ -73,6 +73,7 @@
 #![forbid(unsafe_code)]
 
 mod ast;
+mod eval;
 mod file;
 mod functions;
 mod gostmt;

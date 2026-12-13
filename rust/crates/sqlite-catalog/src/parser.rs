@@ -1799,11 +1799,18 @@ impl<'a> Parser<'a> {
             w.frame_type = self.peek();
             self.i += 1;
             if self.eat(tk::BETWEEN) {
-                w.start = self.frame_bound(true)?;
+                let (k, e) = self.frame_bound(true)?;
+                w.e_start = k;
+                w.start = e;
                 self.expect(tk::AND)?;
-                w.end = self.frame_bound(false)?;
+                let (k, e) = self.frame_bound(false)?;
+                w.e_end = k;
+                w.end = e;
             } else {
-                w.start = self.frame_bound(true)?;
+                let (k, e) = self.frame_bound(true)?;
+                w.e_start = k;
+                w.start = e;
+                w.e_end = tk::CURRENT;
             }
             if self.eat(tk::EXCLUDE) {
                 match self.peek() {
@@ -1814,8 +1821,12 @@ impl<'a> Parser<'a> {
                     tk::CURRENT => {
                         self.i += 1;
                         self.expect(tk::ROW)?;
+                        w.e_exclude = tk::CURRENT;
                     }
-                    tk::GROUP | tk::TIES => self.i += 1,
+                    tk::GROUP | tk::TIES => {
+                        w.e_exclude = self.peek();
+                        self.i += 1;
+                    }
                     _ => return self.err(),
                 }
             }
@@ -1823,25 +1834,30 @@ impl<'a> Parser<'a> {
         Ok(w)
     }
 
-    fn frame_bound(&mut self, start: bool) -> PResult<Option<Box<Expr>>> {
+    /// One frame bound: its kind (`TK_UNBOUNDED`, `TK_CURRENT`, `TK_PRECEDING`,
+    /// `TK_FOLLOWING`) and offset expression.
+    fn frame_bound(&mut self, start: bool) -> PResult<(u8, Option<Box<Expr>>)> {
         if self.peek() == tk::UNBOUNDED {
             self.i += 1;
             if start {
                 self.expect(tk::PRECEDING)?;
-            } else {
-                self.expect(tk::FOLLOWING)?;
+                return Ok((tk::UNBOUNDED, None));
             }
-            return Ok(None);
+            self.expect(tk::FOLLOWING)?;
+            return Ok((tk::UNBOUNDED, None));
         }
         if self.peek() == tk::CURRENT && self.peek_at(1) == tk::ROW {
             self.i += 2;
-            return Ok(None);
+            return Ok((tk::CURRENT, None));
         }
         let e = self.expr()?;
-        if !self.eat(tk::PRECEDING) {
+        let kind = if self.eat(tk::PRECEDING) {
+            tk::PRECEDING
+        } else {
             self.expect(tk::FOLLOWING)?;
-        }
-        Ok(Some(Box::new(e)))
+            tk::FOLLOWING
+        };
+        Ok((kind, Some(Box::new(e))))
     }
 
     // ------------------------------------------------------------------ expressions

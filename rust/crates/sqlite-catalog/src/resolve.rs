@@ -444,6 +444,28 @@ pub fn view_columns(
     }
 }
 
+/// A view resolved as `SELECT * FROM view` resolves it, for evaluation: the table arena the
+/// resolved tree refers to, the view's resolved SELECT and its column names. A prepare error
+/// is `Error::Sqlite` with SQLite's message.
+pub(crate) fn resolve_view(
+    schema: &Schema,
+    vtabs: &VtabCols,
+    view: &Table,
+) -> Result<(Vec<Table>, Select, Vec<String>), Error> {
+    let mut cache = ViewCache::new(true);
+    view_columns(schema, vtabs, &mut cache, view)?;
+    let key = view.name.to_ascii_lowercase();
+    let Some((id, sel)) = cache.views.remove(&key) else {
+        return internal("view not computed");
+    };
+    let names = cache
+        .arena
+        .get(id)
+        .map(|t| t.cols.iter().map(|c| c.name.clone()).collect())
+        .unwrap_or_default();
+    Ok((cache.arena, sel, names))
+}
+
 /// `%r`: 1st, 2nd, 3rd, 4th, ..., 11th, 12th, 13th, 21st.
 fn ordinal(n: usize) -> String {
     let x = n % 10;
@@ -2610,6 +2632,9 @@ impl Ctx<'_> {
                     w.end = d.end.clone();
                     w.frame_type = d.frame_type;
                     w.implicit_frame = d.implicit_frame;
+                    w.e_start = d.e_start;
+                    w.e_end = d.e_end;
+                    w.e_exclude = d.e_exclude;
                 }
             }
         } else if let Some(base) = w.base.clone() {

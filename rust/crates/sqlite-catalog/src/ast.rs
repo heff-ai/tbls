@@ -62,6 +62,11 @@ pub struct Window {
     pub over_name_only: bool,
     /// No frame was given (`bImplicitFrame`).
     pub implicit_frame: bool,
+    /// `eStart` / `eEnd`: `TK_UNBOUNDED`, `TK_CURRENT`, `TK_PRECEDING` or `TK_FOLLOWING`.
+    pub e_start: u8,
+    pub e_end: u8,
+    /// `eExclude`: 0 (or `TK_NO`), `TK_CURRENT`, `TK_GROUP` or `TK_TIES`.
+    pub e_exclude: u8,
 }
 
 /// SQLite's `Expr`.
